@@ -107,6 +107,7 @@ type Store struct {
 	// V0.passkey-unlock (passkey.go): the clients' passkeys, the windows to set
 	// one up, the sessions' challenges and unlocks, and the failed unlocks.
 	passkeys       map[string][]Passkey
+	rootKeys       map[string][]RootKey // V0.root-key: Run as root keys, by client
 	enrol          map[string]time.Time // by client
 	challenges     map[string]challenge // by session hash
 	grants         map[string]*grant    // by session hash
@@ -157,6 +158,9 @@ func Open(kv kvstore.Table, now func() time.Time) (*Store, error) {
 		return nil, err
 	}
 	if err := s.openPasskeys(); err != nil {
+		return nil, err
+	}
+	if err := s.openRootKeys(); err != nil {
 		return nil, err
 	}
 	s.DropUnused()

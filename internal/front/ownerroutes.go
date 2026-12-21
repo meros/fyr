@@ -168,6 +168,13 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
 	})
+	// V0.root-key: the Run as root keys clients made, and whether this
+	// machine's helper has each (fyr root key add reads it).
+	mux.HandleFunc("GET /root/keys", func(w http.ResponseWriter, r *http.Request) {
+		if needAuth(w) {
+			api.WriteJSON(w, 200, f.rootState("", true))
+		}
+	})
 	mux.HandleFunc("GET /device/list", func(w http.ResponseWriter, r *http.Request) {
 		if needAuth(w) {
 			api.WriteJSON(w, 200, map[string]any{"devices": f.opt.Auth.List(), "blocked": f.opt.Auth.Blocked()})

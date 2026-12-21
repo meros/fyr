@@ -7,20 +7,52 @@ import { type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { AddDeviceQR } from "./add-device-qr.tsx";
-import { blockedLine, codeShow, deviceLine, devicesNeed, sessionLines, splitDevices, typedCode, type AuthState, type DeviceRow } from "./devices.ts";
-import { ConfirmButton, Empty, Group, LoadError, Row, Skeleton, Switch, useSet } from "./settings/settings-rows.tsx";
+import {
+  blockedLine,
+  codeShow,
+  deviceLine,
+  devicesNeed,
+  sessionLines,
+  splitDevices,
+  typedCode,
+  type AuthState,
+  type DeviceRow,
+} from "./devices.ts";
+import {
+  ConfirmButton,
+  Empty,
+  Group,
+  LoadError,
+  Row,
+  Skeleton,
+  Switch,
+  useSet,
+} from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
-import { confirm, enrol, inDesktopApp, passkeysWork } from "./unlock.ts";
+import { RootKeyGroup } from "./root-key-ui.tsx";
+import {
+  confirm,
+  enrol,
+  forgetRootKey,
+  inDesktopApp,
+  makeRootKey,
+  passkeysWork,
+} from "./unlock.ts";
 
 type DevicesApi = Pick<Api, "authState" | "authAct">;
 
 /** The state of Settings → Sign-in, read by the page and by the nav's line; it reloads every 5 s while shown. */
-export function useAuthState(api: Partial<DevicesApi>, live: boolean): { s: AuthState | null; err: string | null; reload(): void } {
+export function useAuthState(
+  api: Partial<DevicesApi>,
+  live: boolean,
+): { s: AuthState | null; err: string | null; reload(): void } {
   const [s, setS] = useState<AuthState | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const load = () => {
     if (!api.authState) return;
-    void api.authState().then((r) => (r.ok ? (setS(r.data), setErr(null)) : setErr(r.error)));
+    void api
+      .authState()
+      .then((r) => (r.ok ? (setS(r.data), setErr(null)) : setErr(r.error)));
   };
   /* eslint-disable react-hooks/exhaustive-deps -- polls while live and reloads when the auth API appears (a boolean); load is a new function each render */
   useEffect(() => {
@@ -33,7 +65,17 @@ export function useAuthState(api: Partial<DevicesApi>, live: boolean): { s: Auth
   return { s, err, reload: load };
 }
 
-export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: number; st: { s: AuthState | null; err: string | null; reload(): void }; /** optional extra group at the bottom */ bottom?: ComponentChildren }) {
+export function DevicesPage({
+  api,
+  now,
+  st,
+  bottom,
+}: {
+  api: DevicesApi;
+  now: number;
+  st: { s: AuthState | null; err: string | null; reload(): void };
+  /** optional extra group at the bottom */ bottom?: ComponentChildren;
+}) {
   const env = useSet();
   const { s, err, reload } = st;
   const [busy, setBusy] = useState(false);
@@ -54,7 +96,10 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
       </>
     );
 
-  const act = async (action: Parameters<DevicesApi["authAct"]>[0], body: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+  const act = async (
+    action: Parameters<DevicesApi["authAct"]>[0],
+    body: Record<string, unknown>,
+  ): Promise<Record<string, unknown> | null> => {
     setBusy(true);
     setMsg(null);
     const r = await api.authAct(action, body);
@@ -99,7 +144,11 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
       {/* What waits for the owner is first on the page. Each waiting device is counted (settings-nav.ts
           settingsCounts), so its row carries the amber chip. */}
       {waiting.length > 0 && (
-        <Group label="Waiting" title={`Waiting for you (${devicesNeed(s)})`} foot="Allow a device only if it is yours: the code on its screen is the same as here.">
+        <Group
+          label="Waiting"
+          title={`Waiting for you (${devicesNeed(s)})`}
+          foot="Allow a device only if it is yours: the code on its screen is the same as here."
+        >
           {waiting.map((d) => (
             <Row
               key={d.id}
@@ -110,10 +159,18 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
               end={
                 <>
                   <span class="pst needs-login">Waiting</span>
-                  <Button class="btn" disabled={ro || !you} onClick={() => void act("approve", { id: d.id })}>
+                  <Button
+                    class="btn"
+                    disabled={ro || !you}
+                    onClick={() => void act("approve", { id: d.id })}
+                  >
                     Allow
                   </Button>
-                  <Button class="btn" disabled={ro || !you} onClick={() => void act("deny", { id: d.id })}>
+                  <Button
+                    class="btn"
+                    disabled={ro || !you}
+                    onClick={() => void act("deny", { id: d.id })}
+                  >
                     Deny
                   </Button>
                 </>
@@ -122,7 +179,12 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           ))}
         </Group>
       )}
-      <Group label="Devices" title="Signed in" foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host." how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can. With a passkey it unlocks writes for 5 minutes at a time: switching it to read-only, or Allow unlock setup on its row, lets it set one up in the next 10 minutes (press the lock mark on it). Adding or approving a device and pairing a host need a full device's passkey (Confirm with passkey on its row, or the browser asks when you press), or fyr device and fyr pair on the machine that runs Fyr, which never ask for one.">
+      <Group
+        label="Devices"
+        title="Signed in"
+        foot="Signing a device out ends it on every host. A read-only device reads everything and changes only its own view, on every host."
+        how="Sign out ends all its sessions and closes what they have open; the devices it added go with it. A device on Tailscale cannot sign in again until you allow it. Read-only holds on every host, and for the servers of threads too: a read-only device opens none. It cannot add, approve or sign out another device, or switch itself back; a full device or fyr device readonly on the host can. With a passkey it unlocks writes for 5 minutes at a time: switching it to read-only, or Allow unlock setup on its row, lets it set one up in the next 10 minutes (press the lock mark on it). Adding or approving a device and pairing a host need a full device's passkey (Confirm with passkey on its row, or the browser asks when you press), or fyr device and fyr pair on the machine that runs Fyr, which never ask for one."
+      >
         {signedIn.length === 0 && <Empty text="No device is signed in." />}
         {signedIn.map((d) => (
           <DeviceItem
@@ -140,8 +202,22 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
           />
         ))}
       </Group>
+      {/* V0.root-key: this device's Run as root key (both fronts; the page's width is the only difference). */}
+      {you && s.root && (
+        <RootKeyGroup
+          root={s.root}
+          host={typeof location !== "undefined" ? location.hostname : ""}
+          disabled={ro}
+          onMake={() => void ceremony(makeRootKey)}
+          onForget={(id) => void ceremony(() => forgetRootKey(id))}
+        />
+      )}
       {!!s.blocked?.length && (
-        <Group label="Signed out" title="Signed out" foot="These devices cannot sign in, on any host, until you allow them.">
+        <Group
+          label="Signed out"
+          title="Signed out"
+          foot="These devices cannot sign in, on any host, until you allow them."
+        >
           {s.blocked.map((b) => (
             <Row
               key={b.id}
@@ -149,7 +225,11 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
               title={b.name}
               desc={blockedLine(b, now)}
               end={
-                <Button class="btn" disabled={ro || !you} onClick={() => void act("allow", { id: b.id })}>
+                <Button
+                  class="btn"
+                  disabled={ro || !you}
+                  onClick={() => void act("allow", { id: b.id })}
+                >
                   Allow again
                 </Button>
               }
@@ -166,16 +246,37 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
         }}
       />
       {/* One word for the act: a waiting device is allowed by its row's Allow, or by typing its code here. */}
-      <Group label="Allow by code" title="Allow by code" foot="Type the code a device that is not signed in shows, or run fyr device approve on the host.">
+      <Group
+        label="Allow by code"
+        title="Allow by code"
+        foot="Type the code a device that is not signed in shows, or run fyr device approve on the host."
+      >
         <Row
           stack
           title="Code"
           end={
             <span class="codein">
               <span class="inl">
-                <input class="mono" type="text" aria-label="Code of the device to allow" autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="ABCD-1234" value={code} disabled={ro || !you} onInput={(e) => setCode(typedCode((e.target as HTMLInputElement).value))} />
+                <input
+                  class="mono"
+                  type="text"
+                  aria-label="Code of the device to allow"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck={false}
+                  placeholder="ABCD-1234"
+                  value={code}
+                  disabled={ro || !you}
+                  onInput={(e) =>
+                    setCode(typedCode((e.target as HTMLInputElement).value))
+                  }
+                />
               </span>
-              <Button class="btn" disabled={ro || !you || code.length !== 8} onClick={() => void approve()}>
+              <Button
+                class="btn"
+                disabled={ro || !you || code.length !== 8}
+                onClick={() => void approve()}
+              >
                 Allow
               </Button>
             </span>
@@ -183,7 +284,12 @@ export function DevicesPage({ api, now, st, bottom }: { api: DevicesApi; now: nu
         />
       </Group>
       {bottom}
-      {!you && <div class="note">Sign in to change anything here: run <span class="mono">fyr open</span> on the host.</div>}
+      {!you && (
+        <div class="note">
+          Sign in to change anything here: run{" "}
+          <span class="mono">fyr open</span> on the host.
+        </div>
+      )}
     </>
   );
 }
@@ -215,9 +321,12 @@ function DeviceItem({
   onPasskey(f: typeof enrol): void;
 }) {
   const ses = sessionLines(d, now);
-  const setupOpen = !!d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now;
+  const setupOpen =
+    !!d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now;
   // A passkey belongs to an address (0042): this device's own counts at the name this page was opened by.
-  const here = typeof location !== "undefined" && !!d.unlock?.includes(location.hostname.toLowerCase());
+  const here =
+    typeof location !== "undefined" &&
+    !!d.unlock?.includes(location.hostname.toLowerCase());
   const full = !d.readOnly && !d.blocked;
   // A desktop app confirms through the machine's owner socket when a press needs it (unlock.ts askConfirm), so its own
   // row offers no passkey: its web view has none to use. The phone's row does.
@@ -262,7 +371,12 @@ function DeviceItem({
               read-only device cannot switch itself back: the front refuses it (rule 5), so its own switch is off. */}
           <label class="devro">
             <span>Read-only</span>
-            <Switch on={!!d.readOnly} label={`${d.name} is read-only`} disabled={disabled || (you && !!d.readOnly)} onChange={onReadOnly} />
+            <Switch
+              on={!!d.readOnly}
+              label={`${d.name} is read-only`}
+              disabled={disabled || (you && !!d.readOnly)}
+              onChange={onReadOnly}
+            />
           </label>
           {/* V0.passkey-unlock (decision 0042 4): a full device lets a read-only one set up its passkey (10 minutes), or
               takes its unlock away. A read-only device does neither for itself (rule 5): the front refuses it. */}
@@ -271,23 +385,47 @@ function DeviceItem({
               Allow unlock setup
             </Button>
           )}
-          {d.readOnly && !you && !!d.unlock?.length && <ConfirmButton label="Remove unlock" disabled={disabled} onConfirm={onUnlockRemove} />}
+          {d.readOnly && !you && !!d.unlock?.length && (
+            <ConfirmButton
+              label="Remove unlock"
+              disabled={disabled}
+              onConfirm={onUnlockRemove}
+            />
+          )}
           {/* V0.passkey-step-up (0030 Amendment 2 (4)): adding or approving a device and pairing a host need a full
               device's passkey. Another full device's row takes its passkey away (fyr open or fyr device unlock-setup on
               the machine lets one set one up); this device's own row sets one up inside its window and confirms with
               it (5 minutes). */}
-          {full && !you && !!d.unlock?.length && <ConfirmButton label="Remove passkey" disabled={disabled} onConfirm={onUnlockRemove} />}
+          {full && !you && !!d.unlock?.length && (
+            <ConfirmButton
+              label="Remove passkey"
+              disabled={disabled}
+              onConfirm={onUnlockRemove}
+            />
+          )}
           {own && !here && setupOpen && passkeysWork() && (
-            <Button class="btn" disabled={disabled} onClick={() => onPasskey(enrol)}>
+            <Button
+              class="btn"
+              disabled={disabled}
+              onClick={() => onPasskey(enrol)}
+            >
               Set up passkey
             </Button>
           )}
           {own && here && (
-            <Button class="btn" disabled={disabled} onClick={() => onPasskey(confirm)}>
+            <Button
+              class="btn"
+              disabled={disabled}
+              onClick={() => onPasskey(confirm)}
+            >
               Confirm with passkey
             </Button>
           )}
-          <ConfirmButton label="Sign out" disabled={disabled} onConfirm={onSignOut} />
+          <ConfirmButton
+            label="Sign out"
+            disabled={disabled}
+            onConfirm={onSignOut}
+          />
         </>
       }
     />

@@ -50,12 +50,30 @@
     ],
     "ownerLogin": "x",
     "ownerSource": "x",
-    "you": "x"
+    "you": "x",
+    "root": {
+      "helper": true,
+      "keys": [
+        {
+          "id": "x",
+          "publicKey": "x",
+          "rpId": "x",
+          "origin": "x",
+          "synced": true,
+          "name": "x",
+          "client": "x",
+          "created": "x",
+          "fingerprint": "x",
+          "added": true
+        }
+      ]
+    }
   },
   "nullable": [
     ".devices",
     ".blocked",
-    ".audit"
+    ".audit",
+    ".root.keys"
   ],
   "optional": [
     ".devices[].agent",
@@ -71,7 +89,10 @@
     ".devices[].code",
     ".devices[].codeUntil",
     ".audit[].detail",
-    ".you"
+    ".you",
+    ".root",
+    ".root.keys[].synced",
+    ".root.keys[].added"
   ],
   "zero": {
     "devices": null,
