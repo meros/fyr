@@ -119,8 +119,8 @@ func splitPieces(t *Thread) [][]*Change {
 // or "" when Fyr does not know it.
 func changeRepo(c *Change) string {
 	r := ""
-	if c.PR != nil && c.PR.Repo != "" {
-		r = c.PR.Repo
+	if fr := c.ForgeRepo(); fr != "" {
+		r = fr
 	} else {
 		r = RecordRepo(c)
 	}

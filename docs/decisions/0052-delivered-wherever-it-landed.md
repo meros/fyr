@@ -35,7 +35,7 @@ V0.settle-auto-merged (three days earlier) had a real reason: an answered questi
 
 ## Left for later slices
 
-- The settled row and the inbox show the delivery (kind, ref, proof) instead of only "settled"; the row's PR slot becomes a delivery slot.
-- The git adapter: a branch merged locally and pushed should make its change landed (today a change opened with `change_open` can stay `working`), and a direct push to the default branch makes no record.
-- The core rule vocabulary still names PRs (`noOpenPR`, "no open PR" in `workDone`); they become "nothing open on any adapter", with the open PR as the GitHub adapter's part.
-- GitHub merge mechanics (merge asks, the train, auto-merge) live in `internal/core`; they move behind the adapter seam with the rest of the PR model.
+- The settled row and the inbox show the delivery (kind, ref, proof) instead of only "settled"; the row's PR slot becomes a delivery slot. *Handed to its own thread by 0053.*
+- The git adapter: a branch merged locally and pushed should make its change landed (today a change opened with `change_open` can stay `working`), and a direct push to the default branch makes no record. *0053: git is read when a Run card's command ends, so a branch the command merged and pushed lands before its result reduces (a branch merged after the thread's last run was the gap); a direct push needs no record, since `settle_request {kind: "pushed"}` delivers it.*
+- The core rule vocabulary still names PRs (`noOpenPR`, "no open PR" in `workDone`); they become "nothing open on any adapter", with the open PR as the GitHub adapter's part. *Built by 0053 (V0.open-work).*
+- GitHub merge mechanics (merge asks, the train, auto-merge) live in `internal/core`; they move behind the adapter seam with the rest of the PR model. *Built by 0053: they are core's forge files behind a test-enforced seam.*

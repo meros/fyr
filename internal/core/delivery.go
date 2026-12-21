@@ -102,8 +102,8 @@ func checkDelivery(t *Thread, d *Delivery) error {
 			}
 			return reject(RejectConflict, "no change of this thread has landed: when your last work is a merge, ask for it with change_request {ask: \"merge\", settle: true}")
 		}
-		if OpenPR(t) {
-			return reject(RejectConflict, "a PR of this thread is still open: end it or merge it first")
+		if open := OpenWork(t); len(open) > 0 {
+			return reject(RejectConflict, "work of this thread is still open (%s): land it or end it first", openWorkLine(open))
 		}
 		d.Ref = changeName(c)
 		d.Proof = string(PhaseLanded)

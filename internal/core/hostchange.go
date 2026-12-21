@@ -146,19 +146,6 @@ func sameCommit(a, b string) bool {
 	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
 }
 
-// MergedPRCovers reports a merged PR that ends rec: the PR's head is rec's
-// newest revision, or either is unknown (V0.88 (2)).
-func MergedPRCovers(p *PR, rec *Change) bool {
-	if !p.Merged() {
-		return false
-	}
-	head := RecordHead(rec)
-	if p.Head == "" || head == "" {
-		return true
-	}
-	return sameCommit(p.Head, head)
-}
-
 // ReduceRecord applies one Input of a record kind to a copy of the record
 // it is about, among the host's records rs (pure). It returns the record
 // before (nil for a new one) and after (nil when the Input is about no
@@ -380,7 +367,7 @@ func lateFollower(t *Thread, rec *Change) *Change {
 	}
 	for i := range t.Changes {
 		c := &t.Changes[i]
-		if c.Observed == "" && c.PR == nil && c.Branch == rec.Branch && c.Phase.InFlight() && sameCheckout(c, rec) && c.CreatedAt.Before(*at) {
+		if c.Observed == "" && !c.HasForgeItem() && c.Branch == rec.Branch && c.Phase.InFlight() && sameCheckout(c, rec) && c.CreatedAt.Before(*at) {
 			return c
 		}
 	}
@@ -479,7 +466,7 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 	// V0.local-merge-landed (2): an observed end confirms the agent's own
 	// word for the same phase, so the change counts as landed by a fact.
 	agentSaid := c.Phase == rec.Phase && c.PhaseBy == ByAgent
-	if !rec.Phase.InFlight() && (c.Phase.InFlight() || agentSaid) && c.PR == nil {
+	if !rec.Phase.InFlight() && (c.Phase.InFlight() || agentSaid) && !c.HasForgeItem() {
 		setPhase(t, c, rec.Phase, ByObserved, now)
 	}
 	if !sameChange(was, c) {

@@ -365,43 +365,6 @@ func transCountersRegressed(s *reduceStep) string {
 	return strings.Join(probs, "; ")
 }
 
-// transPollStoleSeen: routine polling of an already-open PR with no new
-// blocker must never flip Seen -> Done.
-func transPollStoleSeen(s *reduceStep) string {
-	if s.in.Kind != KindPRObserved {
-		return ""
-	}
-	p, ok := s.in.Args.(PR)
-	if !ok || !p.Open() {
-		return ""
-	}
-	if ComputeWith(s.beforeT, s.beforeV, s.now, s.on).State != Seen || ComputeWith(s.afterT, s.afterV, s.now, s.on).State != Done {
-		return ""
-	}
-	existedOpen := false
-	for i := range s.beforeT.Changes {
-		bc := &s.beforeT.Changes[i]
-		if bc.PR.Open() && bc.Phase == PhaseReview && (p.URL == "" || bc.PR.URL == p.URL) {
-			existedOpen = true
-			break
-		}
-	}
-	for i := range s.afterT.Changes {
-		ac := &s.afterT.Changes[i]
-		ab := ac.Blocking()
-		if ab == "" {
-			continue
-		}
-		if bc := FindChange(s.beforeT, ac.ID); bc == nil || bc.Blocking() != ab {
-			return "" // a new blocker explains the move
-		}
-	}
-	if !existedOpen {
-		return ""
-	}
-	return fmt.Sprintf("pr=%s checks=%s moved Seen->Done without new blocker", p.URL, p.Checks)
-}
-
 // transRuleLoop: the rules hit the firing limit during one transition.
 func transRuleLoop(s *reduceStep) string {
 	for _, ev := range s.res.Events {
@@ -760,30 +723,7 @@ func checkChangesInvalid(t *Thread) string {
 			}
 			seenPR[u] = true
 		}
-		if c.PR != nil && c.PhaseBy == ByObserved {
-			switch c.PR.State {
-			case PROpen:
-				if c.Phase != PhaseReview {
-					probs = append(probs, fmt.Sprintf("change %s OPEN PR has observed phase %s", c.ID, c.Phase))
-				}
-			case PRMerged:
-				if c.Phase != PhaseLanded && c.Phase != PhaseLive {
-					probs = append(probs, fmt.Sprintf("change %s MERGED PR has observed phase %s", c.ID, c.Phase))
-				}
-			case PRClosed, PRMissing:
-				if c.Phase != PhaseAbandoned {
-					probs = append(probs, fmt.Sprintf("change %s %s PR has observed phase %s", c.ID, c.PR.State, c.Phase))
-				}
-			}
-		}
-		if c.PR != nil && !c.PR.Open() {
-			for _, k := range c.Conditions {
-				if k.Type == CondChecks || k.Type == CondReview || k.Type == CondConflict || k.Type == CondMerge {
-					probs = append(probs, fmt.Sprintf("change %s non-OPEN PR (%s) still has %s condition", c.ID, c.PR.State, k.Type))
-					break
-				}
-			}
-		}
+		probs = append(probs, forgeChangeProblems(c)...)
 		if c.Phase.Reached(PhaseLanded) && c.LandedAt == nil {
 			probs = append(probs, fmt.Sprintf("change %s phase %s missing landedAt", c.ID, c.Phase))
 		}
@@ -799,7 +739,7 @@ func checkChangesInvalid(t *Thread) string {
 	}
 	if t.MainChange != "" {
 		c := FindChange(t, t.MainChange)
-		if c == nil || c.PR == nil || c.Dismissed {
+		if c == nil || !c.HasForgeItem() || c.Dismissed {
 			probs = append(probs, fmt.Sprintf("mainChange %q does not point to an active PR change", t.MainChange))
 		}
 	}

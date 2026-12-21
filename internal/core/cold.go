@@ -32,7 +32,7 @@ func Cold(t *Thread, v *View, now time.Time, after time.Duration) bool {
 	for i := range t.Changes {
 		c := &t.Changes[i]
 		if c.LandedAt != nil && c.LandedAt.After(cut) || c.Done != nil && c.Done.At.After(cut) ||
-			c.PR != nil && c.PR.MergedAt != nil && c.PR.MergedAt.After(cut) {
+			forgeMergedAfter(c, cut) {
 			return false
 		}
 	}
@@ -112,9 +112,6 @@ func slimChange(c *Change) Change {
 	if w := c.Workspace; w != nil {
 		out.Workspace = &Workspace{Path: w.Path, MadeByFyr: w.MadeByFyr}
 	}
-	if p := c.PR; p != nil {
-		out.PR = &PR{URL: p.URL, Repo: p.Repo, Number: p.Number, Title: p.Title, State: p.State, Branch: p.Branch,
-			Head: p.Head, MergeSHA: p.MergeSHA, MergedAt: p.MergedAt}
-	}
+	slimForge(&out, c)
 	return out
 }

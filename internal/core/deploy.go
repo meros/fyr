@@ -82,24 +82,6 @@ func deployWhen(c *Change, since time.Time, seen bool) When {
 		When{Kind: WhenEnded, Change: c.ID})
 }
 
-// watchMerge arms the watch when the PR merged and the change is not live.
-// A change that already has a deploy condition was watched before.
-func watchMerge(t *Thread, c *Change, p PR, now time.Time) {
-	if !p.Merged() || p.MergeSHA == "" || p.Repo == "" || c.Phase != PhaseLanded || FindRule(t, deployRuleID(c.ID)) != nil || deploySeen(c) {
-		return
-	}
-	at := now
-	if p.MergedAt != nil {
-		at = *p.MergedAt
-	}
-	if now.Sub(at) >= watchNoDeploy {
-		return
-	}
-	ArmRule(t, Rule{ID: deployRuleID(c.ID), Purpose: PurposeDeploy, About: c.ID, When: deployWhen(c, at, false),
-		Then: Then{Kind: KindRuleEnd}, After: AfterDisarm, CreatedBy: BySystem,
-		Observe: &Observe{Observer: ObsDeploy, Repo: p.Repo, SHA: p.MergeSHA, Since: at}}, now)
-}
-
 // deploySeen reports a deployment of the change observed: a deploy
 // condition.
 func deploySeen(c *Change) bool {
@@ -218,14 +200,15 @@ func SelfDeployCandidates(t *Thread, repo string) []DeployRef {
 	for i := range t.Changes {
 		c := &t.Changes[i]
 		if selfDeployable(c, repo) {
-			out = append(out, DeployRef{Change: c.ID, Repo: repo, SHA: c.PR.MergeSHA})
+			sha, _ := c.LandedCommit()
+			out = append(out, DeployRef{Change: c.ID, Repo: repo, SHA: sha})
 		}
 	}
 	return out
 }
 
 func selfDeployable(c *Change, repo string) bool {
-	if c.Kind != KindCode || c.Phase != PhaseLanded || c.PR == nil || c.PR.MergeSHA == "" || repo == "" {
+	if sha, _ := c.LandedCommit(); c.Kind != KindCode || c.Phase != PhaseLanded || sha == "" || repo == "" {
 		return false
 	}
 	return slices.ContainsFunc(c.Targets, func(x string) bool {

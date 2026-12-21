@@ -145,21 +145,26 @@ type When struct {
 
 // The Condition kinds. Each reads the thread record only.
 const (
-	WhenRunEnded  = "runEnded"      // anchored: a run ended after the Rule was armed
-	WhenReached   = "changeReached" // {change, phase}: the change got at least that far
-	WhenCondition = "condition"     // {change, type, status}: a condition of the change has that status
-	WhenAt        = "at"            // anchored: {at}: now ≥ at
-	WhenQuota     = "quota"         // anchored: {provider, window, at}: now ≥ the provider window's reset time (V0.quota-reset-wake)
-	WhenIdleFor   = "idleFor"       // {ms}: nothing happened on the thread for ms
-	WhenIdle      = "idle"          // no run is live and the last one did not fail
-	WhenMoved     = "changeMoved"   // anchored: {change}: the change's phase, conditions or evidence moved since the last firing
-	WhenEnded     = "changeEnded"   // {change}: the change ended (abandoned or reverted)
-	WhenHeadMoved = "headMoved"     // anchored: {change}: the change's PR head differs from the head at arming, whoever pushed (V0.watch-head-moved)
-	WhenWorkOver  = "workOver"      // V0.185: no work goes on, or the thread needs the owner
-	WhenWorkDone  = "workDone"      // V0.203: no work goes on, nothing waits for the owner, no PR is open
-	WhenNoOpenPR  = "noOpenPR"      // V0.settle-merge-fixes (2): no PR of the thread is open
-	WhenWatchGone = "watchGone"     // V0.snooze-every-wait: {rule}: the thread's watch with that id is no longer armed (it fired or was cancelled)
+	WhenRunEnded    = "runEnded"      // anchored: a run ended after the Rule was armed
+	WhenReached     = "changeReached" // {change, phase}: the change got at least that far
+	WhenCondition   = "condition"     // {change, type, status}: a condition of the change has that status
+	WhenAt          = "at"            // anchored: {at}: now ≥ at
+	WhenQuota       = "quota"         // anchored: {provider, window, at}: now ≥ the provider window's reset time (V0.quota-reset-wake)
+	WhenIdleFor     = "idleFor"       // {ms}: nothing happened on the thread for ms
+	WhenIdle        = "idle"          // no run is live and the last one did not fail
+	WhenMoved       = "changeMoved"   // anchored: {change}: the change's phase, conditions or evidence moved since the last firing
+	WhenEnded       = "changeEnded"   // {change}: the change ended (abandoned or reverted)
+	WhenHeadMoved   = "headMoved"     // anchored: {change}: the change's PR head differs from the head at arming, whoever pushed (V0.watch-head-moved)
+	WhenWorkOver    = "workOver"      // V0.185: no work goes on, or the thread needs the owner
+	WhenWorkDone    = "workDone"      // V0.203: no work goes on, nothing waits for the owner, nothing is open
+	WhenNothingOpen = "nothingOpen"   // V0.open-work: no adapter has open work on the thread (NothingOpen)
+	WhenWatchGone   = "watchGone"     // V0.snooze-every-wait: {rule}: the thread's watch with that id is no longer armed (it fired or was cancelled)
 )
+
+// whenNoOpenPR is the name nothingOpen had before V0.open-work
+// (V0.settle-merge-fixes (2)). A stored Rule may still read it, and it
+// means the same.
+const whenNoOpenPR = "noOpenPR"
 
 // AgentWhens are the kinds the agent may use in its own Rules.
 // workDone only alone and with then settle (V0.one-tool-vocabulary: it was
@@ -240,8 +245,8 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 		return truth(WorkOverAt(t, now))
 	case WhenWorkDone:
 		return truth(WorkDoneAt(t, now))
-	case WhenNoOpenPR:
-		return truth(!OpenPR(t))
+	case WhenNothingOpen, whenNoOpenPR:
+		return truth(NothingOpen(t))
 	case WhenWatchGone:
 		x := FindRule(t, w.Rule)
 		return truth(x == nil || x.Status != RuleArmed)
@@ -256,7 +261,7 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 	case WhenEnded:
 		return truth(c.Phase.Ended())
 	case WhenCondition:
-		if at, ok := armed["pr:"+c.ID]; ok && prFact(w.Type) && c.PR.Open() && !readAfter(c.PR, at) {
+		if forgeUnread(c, w, armed) {
 			// V0.checks-follow-head: not known until GitHub is read again.
 			return unknown
 		}
@@ -347,41 +352,6 @@ func (w When) anchor(t *Thread, armed map[string]string) {
 // prFact: a condition the PR poller reads from GitHub, about the PR's head.
 func prFact(typ CondType) bool {
 	return typ == CondChecks || typ == CondReview || typ == CondConflict
-}
-
-// anchorPR anchors each PR fact the agent's watch reads to the PR read the
-// change holds now (V0.checks-follow-head, #120): the watch holds only on a
-// later read: one GitHub was asked for after now, and after the read the
-// change holds. A watch armed right after a push would otherwise fire on
-// the previous head's checks before the poller has read the new head. Only
-// a PR Fyr polls is anchored, so a watch never waits on a read that does
-// not come. It reports whether the watch reads one, so Fyr reads the PR at
-// once.
-func (w When) anchorPR(t *Thread, armed map[string]string, now time.Time) bool {
-	read := false
-	w.walk(func(x When) bool {
-		if x.Kind != WhenCondition || !prFact(x.Type) {
-			return false
-		}
-		c := FindChange(t, x.Change)
-		if c == nil || !c.PR.Open() || c.PR.CheckedAt == nil || !slices.Contains(PRURLs(t, now), c.PRURL()) {
-			return false
-		}
-		at := now
-		if c.PR.CheckedAt.After(at) {
-			at = *c.PR.CheckedAt
-		}
-		armed["pr:"+c.ID] = at.UTC().Format(time.RFC3339Nano)
-		read = true
-		return false
-	})
-	return read
-}
-
-// readAfter: the PR was read from GitHub after the anchored read at.
-func readAfter(p *PR, at string) bool {
-	t0, err := time.Parse(time.RFC3339Nano, at)
-	return err != nil || (p.CheckedAt != nil && p.CheckedAt.After(t0))
 }
 
 // changeDigest is what changeMoved compares: the change's phase, PR,

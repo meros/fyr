@@ -36,8 +36,8 @@ func ChangeLine(c *Change) string {
 	var b strings.Builder
 	b.WriteString(c.ID)
 	switch {
-	case c.PR != nil && c.PR.Repo != "" && c.PR.Number > 0:
-		fmt.Fprintf(&b, " · %s#%d", c.PR.Repo, c.PR.Number)
+	case c.ForgeRepo() != "" && c.ForgeNumber() > 0:
+		fmt.Fprintf(&b, " · %s#%d", c.ForgeRepo(), c.ForgeNumber())
 	case c.Key != "" && c.Key != c.ID:
 		fmt.Fprintf(&b, " · %s", c.Key)
 	}

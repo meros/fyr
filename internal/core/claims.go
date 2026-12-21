@@ -172,31 +172,10 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		// V0.slot-queued-waits: the host holds a heavy job until it has room.
 		moving(ClaimSlot, Waiting, QueuedText)
 	}
-	if c, n := threadNeed(t, on); n != nil {
-		// V0.101: a change that is ready, or stopped on a failure.
-		yours(ClaimNeed, Blocked, needGroup(t, on), c.Title+": "+n.Text, n.Text, c.Title)
-	}
-	if a := PendingRequest(t); a != nil {
-		// V0.149 (5): a command the agent asked the owner to run.
-		yours(ClaimRunRequest, Blocked, GroupApprove, "Run: "+a.Why, "Run", a.Why)
-	}
-	if a := RunningRequest(t); a != nil {
-		// V0.waiting-for-command: the command the owner pressed Run on runs.
-		moving(ClaimCommand, Waiting, "Waiting for command: "+a.Why)
-	}
-	if s := mergingText(t); s != "" {
-		// V0.merge-in-flight: a merge Fyr started that GitHub has not
-		// reported yet.
-		moving(ClaimMerging, Waiting, s)
-	}
 	if t.SettleAsk != nil && !t.SettleAsk.Auto {
 		// V0.delivered: an auto delivery settles by itself and asks nothing.
 		// V0.settle-offer-your-move, V0.settle-subgroup: the agent offers to settle.
 		yours(ClaimSettleOffer, Blocked, GroupSettle, SettleOfferText(t.SettleAsk), "Settle", settleWhy(t.SettleAsk))
-	}
-	if r := ciWait(t); r != "" {
-		// V0.ci-wait-moves: CI the thread waits on.
-		moving(ClaimCI, Waiting, r)
 	}
 	if s := watchWait(t, now, counts); s != "" {
 		// V0.watch-waits: the agent's own armed watch is work still coming.
@@ -211,6 +190,10 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 	if slices.ContainsFunc(t.Rules, func(r Rule) bool { return quietRule(r) && counts(r) }) {
 		quiet(ClaimRule, "waits for its own rule")
 	}
+	// Decision 0053: what the adapters wait on (the forge's ready change,
+	// merge in flight and CI; a Run card), each in its place in ClaimOrder.
+	out = append(out, adapterClaims(t, now, on)...)
+	slices.SortStableFunc(out, func(a, b Claim) int { return claimRank(a.Kind) - claimRank(b.Kind) })
 	return out
 }
 

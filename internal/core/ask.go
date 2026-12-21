@@ -385,11 +385,7 @@ func requestedChange(t *Thread, ref string, now time.Time) (*Change, []Event, er
 	}
 	if url, ok := CanonicalPR(ref); ok {
 		if repo, n := parsePRURL(url); n != 0 {
-			p := PR{URL: url, Repo: repo, Number: n, State: PROpen, Checks: ChecksPending}
-			if c := trackingChange(t, repo); c != nil {
-				p.Branch = c.Branch
-			}
-			PRObserved(t, p, now)
+			forgeLink(t, url, repo, n, now)
 			if c := changeByPR(t, url); c != nil {
 				return c, []Event{{"pr.linked", map[string]any{"url": url}}}, nil
 			}
@@ -480,21 +476,6 @@ func sameMerge(a, b map[string]any) bool {
 		return string(out)
 	}
 	return rest(a) == rest(b)
-}
-
-// askElsewhere is the other thread's merge ask on the same PR and head as
-// req, or nil (V0.merge-ask-one-per-pr (5)).
-func askElsewhere(others []OtherAsk, req EffectReq) *OtherAsk {
-	if req.Action != FyrMerge {
-		return nil
-	}
-	for i := range others {
-		o := others[i]
-		if samePR(o.PR, req.Args["pr"]) && sameHead(o.Head, req.Args["head"]) {
-			return &o
-		}
-	}
-	return nil
 }
 
 // replaceAsks closes the thread's older asks that the ask by replaced

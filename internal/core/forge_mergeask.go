@@ -448,3 +448,18 @@ func heldNeed(t *Thread, c *Change) *Need {
 	}
 	return nil
 }
+
+// askElsewhere is the other thread's merge ask on the same PR and head as
+// req, or nil (V0.merge-ask-one-per-pr (5)).
+func askElsewhere(others []OtherAsk, req EffectReq) *OtherAsk {
+	if req.Action != FyrMerge {
+		return nil
+	}
+	for i := range others {
+		o := others[i]
+		if samePR(o.PR, req.Args["pr"]) && sameHead(o.Head, req.Args["head"]) {
+			return &o
+		}
+	}
+	return nil
+}

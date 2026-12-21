@@ -247,16 +247,6 @@ const (
 	TaskStopped   TaskStatus = "stopped"
 )
 
-// Checks is the rollup of a PR's checks.
-type Checks string
-
-const (
-	ChecksPass    Checks = "pass"
-	ChecksFail    Checks = "fail"
-	ChecksPending Checks = "pending"
-	ChecksNone    Checks = "none"
-)
-
 // Names are the values of a vocabulary as plain strings.
 func Names[T ~string](xs []T) []string {
 	s := make([]string, len(xs))

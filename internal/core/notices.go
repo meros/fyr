@@ -617,14 +617,6 @@ func condWords(typ CondType) (string, string, string) {
 	return "Deploy to " + strings.TrimPrefix(string(typ), condDeployPrefix), "succeeded", "failed"
 }
 
-// changeName names a change in a notice.
-func changeName(c *Change) string {
-	if c.PR != nil && c.PR.Number != 0 {
-		return fmt.Sprintf("PR #%d", c.PR.Number)
-	}
-	return fmt.Sprintf("%q", c.Title)
-}
-
 // fact.blocks (blocks true): a fact that makes a change fail or block (CI
 // failed, a conflict, changes requested, a deploy failed, closed). fact.moves
 // (blocks false): a fact that moves it forward (checks passed, approved,
@@ -685,15 +677,12 @@ func factNotices(r Reduced, blocks bool) []Notice {
 		switch {
 		case blocks && c.Phase.Ended():
 			state = string(c.Phase)
-			if c.PR.Closed() {
-				state = "closed"
-			}
-			if c.PR != nil && c.PR.State == PRMissing {
-				state = "does not exist on GitHub" // V0.72
+			if w := forgeEndWord(c); w != "" {
+				state = w
 			}
 		case !blocks && c.Phase == PhaseLanded:
 			state = string(PhaseLanded)
-			if c.PR.Merged() {
+			if c.ForgeMerged() {
 				state = "merged"
 			}
 		case !blocks && c.Phase == PhaseLive:
@@ -731,15 +720,6 @@ func recordNotices(r Reduced) []Notice {
 	}
 	key := "phase:" + id
 	return []Notice{{About: "change:" + id, Key: key, Subject: "Branch " + a.After.Branch, States: []string{state}, said: key + "@" + changeHead(&a.After), state: state}}
-}
-
-// changeHead is what a fact about c is said on (V0.95 (2)): the PR's head
-// commit, else the newest revision, else the head the observer stored.
-func changeHead(c *Change) string {
-	if c.PR != nil && c.PR.Head != "" {
-		return c.PR.Head
-	}
-	return RecordHead(c)
 }
 
 // owner: a change by the owner to the thread's settings, project or settle

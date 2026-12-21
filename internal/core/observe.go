@@ -1,6 +1,8 @@
 package core
 
-import "time"
+import (
+	"time"
+)
 
 // Observations are facts reported by the agent or by GitHub. They change a
 // thread without a user command. Each function is pure.
@@ -135,23 +137,6 @@ func DecisionClosed(t *Thread, id string) {
 	}
 	if len(t.Decisions) == 0 {
 		t.Decisions = nil
-	}
-}
-
-// PRObserved links a PR to the thread as its main PR (#32): the agent opened
-// or named it. Its code change keeps the snapshot and becomes the thread's
-// main change. A PR the owner dismissed never comes back (V0.36), and a link
-// never overwrites what GitHub already reported about the PR.
-func PRObserved(t *Thread, p PR, now time.Time) {
-	c := changeByPR(t, p.URL)
-	if c != nil && c.Dismissed {
-		return
-	}
-	if c == nil || c.PR == nil || c.PR.CheckedAt == nil || p.CheckedAt != nil {
-		c = ChangePRObserved(t, p, now)
-	}
-	if c != nil {
-		t.MainChange = c.ID
 	}
 }
 
