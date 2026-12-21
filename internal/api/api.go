@@ -311,11 +311,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any, limit int64, emptyOK 
 	if err == nil || (emptyOK && errors.Is(err, io.EOF)) {
 		return true
 	}
-	var big *http.MaxBytesError
-	if errors.As(err, &big) {
-		WriteJSON(w, http.StatusRequestEntityTooLarge, Reply{Error: "request body too large"})
+	if st := httpguard.ReadStatus(err); st == http.StatusRequestEntityTooLarge {
+		WriteJSON(w, st, Reply{Error: httpguard.TooLargeText})
 	} else {
-		WriteJSON(w, http.StatusBadRequest, Reply{Error: "bad JSON: " + err.Error()})
+		WriteJSON(w, st, Reply{Error: "bad JSON: " + err.Error()})
 	}
 	return false
 }

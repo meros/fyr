@@ -23,19 +23,31 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) error 
 	return json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v)
 }
 
+// TooLargeText is the answer to a body over its cap, in either reply format.
+const TooLargeText = "request body too large"
+
+// ReadStatus is the status of a ReadJSON failure: 413 when the body was over
+// its cap, else 400. The JSON reply (api.DecodeBody) and the text reply
+// (DecodeJSON) both answer by it.
+func ReadStatus(err error) int {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return http.StatusRequestEntityTooLarge
+	}
+	return http.StatusBadRequest
+}
+
 // DecodeJSON reads the request body into v like ReadJSON and answers a failure
-// itself: 413 when the body is over limit, else 400 with badText. It reports
-// whether v was filled.
+// itself as plain text: 413 when the body is over limit, else 400 with
+// badText. It reports whether v was filled.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, v any, limit int64, badText string) bool {
 	err := ReadJSON(w, r, v, limit)
 	if err == nil {
 		return true
 	}
-	var big *http.MaxBytesError
-	if errors.As(err, &big) {
-		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+	if st := ReadStatus(err); st == http.StatusRequestEntityTooLarge {
+		http.Error(w, TooLargeText, st)
 	} else {
-		http.Error(w, badText, http.StatusBadRequest)
+		http.Error(w, badText, st)
 	}
 	return false
 }

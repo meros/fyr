@@ -248,7 +248,7 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("GET /api/load", s.load)
 	mux.HandleFunc("GET /api/threads/{id}/load", s.threadLoad)
 	mux.HandleFunc("POST /api/board/visit", s.boardVisit)
-	mux.HandleFunc("POST /api/search", s.search)
+	mux.HandleFunc("POST /api/search", api.Handle(1<<20, api.ShapeError, s.search))
 	// V0.102: the repos and the owner's auto-merge setting of each.
 	mux.HandleFunc("GET /api/autoMerge", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoMergeRepos()) })
 	mux.HandleFunc("GET /api/systemAgents", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.SystemAgentsView()) }) // V0.115
@@ -330,11 +330,11 @@ func withActor(mode actorMode, self string, next http.Handler) http.Handler {
 		if h := r.Header.Get(principal.Header); h != "" {
 			var err error
 			if p, err = principal.Parse(h); err != nil {
-				api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "malformed " + principal.Header})
+				api.Fail(w, http.StatusUnauthorized, "malformed "+principal.Header)
 				return
 			}
 		} else {
-			api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "missing " + principal.Header})
+			api.Fail(w, http.StatusUnauthorized, "missing "+principal.Header)
 			return
 		}
 		if p.IsAnonymous() && !previewRead(r) {
@@ -349,17 +349,17 @@ func withActor(mode actorMode, self string, next http.Handler) http.Handler {
 			// 0030 Amendment 1: over a link the owner's own machine is not a caller, and an
 			// install speaks as itself: the id the handshake proved, nothing else.
 			if p.Kind == principal.KindLocal || (p.Kind == principal.KindInstall && p.ID != li.install) {
-				api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "that principal is not taken over a link"})
+				api.Fail(w, http.StatusUnauthorized, "that principal is not taken over a link")
 				return
 			}
 			p.Front = li.install // the key the link proved, whatever the header says
 			if p.Kind == principal.KindDevice && li.gate != nil {
 				switch {
 				case li.gate.DeviceRevoked(p.ID):
-					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "that device was revoked"})
+					api.Fail(w, http.StatusUnauthorized, "that device was revoked")
 					return
 				case !previewRead(r) && !li.gate.DeviceKnown(p.ID): // a preview's 80-bit id is its key (V0.preview-link-gate)
-					api.WriteJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "no member signed that device in"})
+					api.Fail(w, http.StatusUnauthorized, "no member signed that device in")
 					return
 				}
 			}
@@ -491,7 +491,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		evs, err = s.Engine.Events(r.PathValue("id"), after, limit)
 	}
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		api.Error(w, 500, err.Error())
 		return
 	}
 	if evs == nil {
@@ -534,7 +534,7 @@ type SearchReply struct {
 func (s *Server) threadCommands(w http.ResponseWriter, r *http.Request) {
 	cmds, from, ok := s.Engine.ThreadCommands(r.PathValue("id"), s.defaultProfile())
 	if !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
+		api.Error(w, 404, noSuchThread)
 		return
 	}
 	api.WriteJSON(w, 200, ThreadCommandsReply{Commands: cmds, From: from})
@@ -560,7 +560,20 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, ds[0])
 		return
 	}
-	api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
+	api.Error(w, 404, noSuchThread)
+}
+
+// noSuchThread is the error of a route whose {id} names no thread.
+const noSuchThread = "no such thread"
+
+// threadOf is the thread the path's {id} names. When there is none it answers
+// 404 {"error":"no such thread"} and reports false.
+func (s *Server) threadOf(w http.ResponseWriter, r *http.Request) (core.Thread, bool) {
+	t, ok := s.Engine.Thread(r.PathValue("id"))
+	if !ok {
+		api.Error(w, 404, noSuchThread)
+	}
+	return t, ok
 }
 
 // fullEvent returns one event whole (V0.38): the stream and the list cut
@@ -568,16 +581,16 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 func (s *Server) fullEvent(w http.ResponseWriter, r *http.Request) {
 	seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 	if err != nil || seq <= 0 {
-		api.WriteJSON(w, 400, map[string]any{"error": "seq must be a positive number"})
+		api.Error(w, 400, "seq must be a positive number")
 		return
 	}
 	evs, err := s.Engine.Events(r.PathValue("id"), seq-1, 1)
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		api.Error(w, 500, err.Error())
 		return
 	}
 	if len(evs) == 0 || evs[0].Seq != seq {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such event"})
+		api.Error(w, 404, "no such event")
 		return
 	}
 	api.WriteJSON(w, 200, evs[0])
@@ -586,9 +599,8 @@ func (s *Server) fullEvent(w http.ResponseWriter, r *http.Request) {
 // changes serves the Changes tab (SPEC 0.5 V0.25): the branch diff of the
 // thread's folder, or with ?path= one file's patch.
 func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.Engine.Thread(r.PathValue("id"))
+	t, ok := s.threadOf(w, r)
 	if !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
 	if r.URL.Query().Has("path") {
@@ -597,14 +609,14 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Has("since") { // V0.65: from the seen head
 			p, err = git.FilePatchSince(r.Context(), t.Cwd, r.URL.Query().Get("path"), r.URL.Query().Get("since"))
 			if errors.Is(err, git.ErrBadSince) {
-				api.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+				api.Error(w, 400, err.Error())
 				return
 			}
 		} else {
 			p, err = git.FilePatch(r.Context(), t.Cwd, r.URL.Query().Get("path"))
 		}
 		if err != nil {
-			api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			api.Error(w, 500, err.Error())
 			return
 		}
 		api.WriteJSON(w, 200, p)
@@ -612,7 +624,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := git.Summary(r.Context(), t.Cwd)
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		api.Error(w, 500, err.Error())
 		return
 	}
 	if !c.Git {
@@ -629,7 +641,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 		if look.Files != nil || look.Head != "" {
 			since, err := git.SinceSeen(r.Context(), t.Cwd, c, git.Seen{Head: look.Head, Files: look.Files})
 			if err != nil {
-				api.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+				api.Error(w, 500, err.Error())
 				return
 			}
 			since.At = look.At
@@ -646,9 +658,8 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 // ?change=<id> selects one of the thread's PRs; absent selects the main PR.
 // Failures are 200 {error}, so the tab can say what went wrong.
 func (s *Server) prDetail(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.Engine.Thread(r.PathValue("id"))
+	t, ok := s.threadOf(w, r)
 	if !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
 		return
 	}
 	q := r.URL.Query()
@@ -662,19 +673,19 @@ func (s *Server) prDetail(w http.ResponseWriter, r *http.Request) {
 		if ref != "" {
 			msg = "That PR is not linked to this thread."
 		}
-		api.WriteJSON(w, 200, map[string]any{"error": msg})
+		api.Error(w, 200, msg)
 		return
 	}
 	pr := c.PR
 	if s.PR == nil {
-		api.WriteJSON(w, 200, map[string]any{"error": "This host does not read PR details."})
+		api.Error(w, 200, "This host does not read PR details.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	d, err := s.PR.Get(ctx, pr.URL, r.URL.Query().Get("fresh") == "1")
 	if err != nil {
-		api.WriteJSON(w, 200, map[string]any{"error": err.Error()})
+		api.Error(w, 200, err.Error())
 		return
 	}
 	api.WriteJSON(w, 200, d)
@@ -682,11 +693,10 @@ func (s *Server) prDetail(w http.ResponseWriter, r *http.Request) {
 
 // handoverPlan answers which rung a handover to ?profile= would use (V0.45).
 func (s *Server) handoverPlan(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if _, ok := s.Engine.Thread(id); !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
+	if _, ok := s.threadOf(w, r); !ok {
 		return
 	}
+	id := r.PathValue("id")
 	if s.HandoverPlan == nil {
 		api.WriteJSON(w, 200, agent.Plan{Rung: agent.RungAdopt})
 		return
@@ -720,11 +730,11 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	m, err := s.Attach.Save(name, r.Header.Get("Content-Type"), r.Body)
 	if errors.Is(err, attach.ErrTooLarge) {
-		api.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "error": err.Error()})
+		api.Fail(w, http.StatusRequestEntityTooLarge, err.Error())
 		return
 	}
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+		api.Fail(w, 500, err.Error())
 		return
 	}
 	api.WriteJSON(w, 200, m)
@@ -761,11 +771,11 @@ func (s *Server) projectIcon(w http.ResponseWriter, r *http.Request) {
 func (s *Server) projectIconUpload(w http.ResponseWriter, r *http.Request) {
 	b, err := io.ReadAll(io.LimitReader(r.Body, projicon.MaxBytes+1))
 	if err != nil {
-		api.WriteJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+		api.Fail(w, 400, err.Error())
 		return
 	}
 	if len(b) > projicon.MaxBytes {
-		api.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "error": "the picture is over 2 MB"})
+		api.Fail(w, http.StatusRequestEntityTooLarge, "the picture is over 2 MB")
 		return
 	}
 	rep := s.Engine.UploadProjectImage(r.PathValue("id"), b)
@@ -985,7 +995,7 @@ func (s *Server) fsRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
 		l, err := s.FS.List(r.URL.Query().Get("path"))
 		if err != nil {
-			api.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+			api.Error(w, 400, err.Error())
 			return
 		}
 		api.WriteJSON(w, 200, l)
@@ -996,44 +1006,40 @@ func (s *Server) fsRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /api/fs/repos", func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, DirsReply{Dirs: s.FS.Repos()})
 	})
-	mux.HandleFunc("POST /api/fs/mkdir", func(w http.ResponseWriter, r *http.Request) {
-		var b struct {
-			Parent string `json:"parent"`
-			Name   string `json:"name"`
-		}
-		if !api.DecodeBody(w, r, &b, 8<<10) {
-			return
-		}
+	mux.HandleFunc("POST /api/fs/mkdir", api.Handle(8<<10, api.ShapeFail, func(r *http.Request, b mkdirReq) (mkdirReply, error) {
 		p, err := s.FS.Mkdir(b.Parent, b.Name)
-		if err != nil {
-			api.WriteJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "path": p})
-	})
+		return mkdirReply{OK: true, Path: p}, api.WithStatus(400, err)
+	}))
+}
+
+type mkdirReq struct {
+	Parent string `json:"parent"`
+	Name   string `json:"name"`
+}
+
+type mkdirReply struct {
+	OK   bool   `json:"ok"`
+	Path string `json:"path"`
 }
 
 // quota answers GET /api/quota (V0.44): due providers are read, at most 8 s.
 // search answers POST /api/search (V0.ai-search): the threads of this host
 // that fit the owner's words. The request's context ends the model call when
 // the client gives up.
-func (s *Server) search(w http.ResponseWriter, r *http.Request) {
-	var q struct {
-		Query string   `json:"query"`
-		IDs   []string `json:"ids"`
-	}
-	if !api.DecodeBody(w, r, &q, 1<<20) {
-		return
-	}
+func (s *Server) search(r *http.Request, q searchReq) (SearchReply, error) {
 	hits, err := s.Engine.SearchThreads(r.Context(), q.Query, q.IDs)
 	switch {
 	case errors.Is(err, engine.ErrSearchBusy):
-		api.WriteJSON(w, 429, map[string]any{"error": err.Error()})
+		return SearchReply{}, api.WithStatus(429, err)
 	case err != nil:
-		api.WriteJSON(w, 502, map[string]any{"error": err.Error()})
-	default:
-		api.WriteJSON(w, 200, SearchReply{Hits: hits})
+		return SearchReply{}, api.WithStatus(502, err)
 	}
+	return SearchReply{Hits: hits}, nil
+}
+
+type searchReq struct {
+	Query string   `json:"query"`
+	IDs   []string `json:"ids"`
 }
 
 func (s *Server) quota(w http.ResponseWriter, r *http.Request) {
@@ -1056,7 +1062,7 @@ func (s *Server) quota(w http.ResponseWriter, r *http.Request) {
 func (s *Server) usage(w http.ResponseWriter, r *http.Request) {
 	q, err := usage.ParseQuery(r.URL.Query())
 	if err != nil {
-		api.WriteJSON(w, 400, map[string]string{"error": err.Error()})
+		api.Error(w, 400, err.Error())
 		return
 	}
 	if s.Usage == nil {
@@ -1065,7 +1071,7 @@ func (s *Server) usage(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := s.Usage(q)
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		api.Error(w, 500, err.Error())
 		return
 	}
 	api.WriteJSON(w, 200, v)
@@ -1079,7 +1085,7 @@ func (s *Server) usageOverhead(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			err = errors.New("the overhead has no groups")
 		}
-		api.WriteJSON(w, 400, map[string]string{"error": err.Error()})
+		api.Error(w, 400, err.Error())
 		return
 	}
 	if s.UsageOverhead == nil {
@@ -1088,7 +1094,7 @@ func (s *Server) usageOverhead(w http.ResponseWriter, r *http.Request) {
 	}
 	o, err := s.UsageOverhead(q)
 	if err != nil {
-		api.WriteJSON(w, 400, map[string]string{"error": err.Error()})
+		api.Error(w, 400, err.Error())
 		return
 	}
 	api.WriteJSON(w, 200, o)
@@ -1105,7 +1111,7 @@ func (s *Server) usageQuota(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	v, err := s.UsageQuota(ctx)
 	if err != nil {
-		api.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		api.Error(w, 500, err.Error())
 		return
 	}
 	api.WriteJSON(w, 200, v)
@@ -1192,13 +1198,11 @@ func (s *Server) focus(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 400, api.Reply{Error: "device is required"})
 		return
 	}
-	id := r.PathValue("id")
-	if _, ok := s.Engine.Thread(id); !ok {
-		api.WriteJSON(w, 404, map[string]any{"error": "no such thread"})
+	if _, ok := s.threadOf(w, r); !ok {
 		return
 	}
 	if s.Focus != nil {
-		s.Focus(b.Device, id, !b.Off)
+		s.Focus(b.Device, r.PathValue("id"), !b.Off)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
