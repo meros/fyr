@@ -413,7 +413,10 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 	} else if n := len(rec.Revisions); n > 0 {
 		addRevision(c, rec.Revisions[n-1], now)
 	}
-	if !rec.Phase.InFlight() && c.Phase.InFlight() && c.PR == nil {
+	// V0.local-merge-landed (2): an observed end confirms the agent's own
+	// word for the same phase, so the change counts as landed by a fact.
+	agentSaid := c.Phase == rec.Phase && c.PhaseBy == ByAgent
+	if !rec.Phase.InFlight() && (c.Phase.InFlight() || agentSaid) && c.PR == nil {
 		setPhase(t, c, rec.Phase, ByObserved, now)
 	}
 	if !sameChange(was, c) {

@@ -18,6 +18,8 @@ type fakeGit struct {
 	mu    sync.Mutex
 	facts map[string]core.GitFacts
 	ends  map[string][2]bool // path#branch: gone, merged
+	// unknown are the folders that are not a checkout (a removed worktree).
+	unknown map[string]bool
 }
 
 func (g *fakeGit) Facts(dir string) core.GitFacts {
@@ -29,6 +31,9 @@ func (g *fakeGit) Facts(dir string) core.GitFacts {
 func (g *fakeGit) End(dir, branch, _, _ string) (bool, bool, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.unknown[dir] {
+		return false, false, false
+	}
 	e, ok := g.ends[dir+"#"+branch]
 	if !ok {
 		return false, false, true
@@ -186,4 +191,47 @@ func TestTwoWorktreesInOneThread(t *testing.T) {
 func sorted(ids ...string) []string {
 	slices.Sort(ids)
 	return ids
+}
+
+// V0.local-merge-landed (2), (3): a branch merged into its base without a PR
+// lands its change by observation, also when the agent said landed first and
+// Fyr removed the change's worktree since: the branch is read in the thread's
+// folder, a checkout of the same repo.
+func TestLocalMergeLandsAgentsChange(t *testing.T) {
+	t.Parallel()
+	e, _, _ := bare(t)
+	g := &fakeGit{facts: map[string]core.GitFacts{}, ends: map[string][2]bool{}, unknown: map[string]bool{}}
+	e.Git = g
+	root := t.TempDir()
+	wt := filepath.Join(root, "wt-a")
+	id := threadIn(t, e, root)
+	if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeOpen, Thread: id, Args: core.ChangeOpenArgs{Open: core.ChangeOpen{Key: "a", Kind: core.KindCode, Title: "a", Branch: "fix/a", Targets: []string{"repo:github.com/o/r"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	e.mu.Lock()
+	core.FindChange(e.threads[id], "a").Workspace = &core.Workspace{Repo: "github.com/o/r", Path: wt, Branch: "fix/a"}
+	e.mu.Unlock()
+	g.facts[wt] = core.GitFacts{Repo: "github.com/o/r", Path: wt, Branch: "fix/a", Base: "origin/main", Ahead: 1, Head: "a1"}
+	folder := core.GitFacts{Repo: "github.com/o/r", Path: root, Branch: "main", Base: "origin/main"}
+	e.observeGit(id, &folder)
+	if th, _ := e.Thread(id); core.FindChange(&th, "a").Observed == "" {
+		t.Fatalf("not followed: %+v", th.Changes)
+	}
+	// The agent merges into main itself and says landed.
+	if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeUpdate, Thread: id, Args: core.ChangeUpdateArgs{Change: "a", Update: core.ChangeUpdate{Phase: core.PhaseLanded}}}); err != nil {
+		t.Fatal(err)
+	}
+	if th, _ := e.Thread(id); core.FindChange(&th, "a").PhaseBy != core.ByAgent {
+		t.Fatalf("agent's landed: %+v", core.FindChange(&th, "a"))
+	}
+	// Fyr removed the worktree; the branch, merged, lives in the thread's folder.
+	g.mu.Lock()
+	g.unknown[wt] = true
+	g.mu.Unlock()
+	g.end(root, "fix/a", false, true)
+	e.observeGit(id, &folder)
+	th, _ := e.Thread(id)
+	if c := core.FindChange(&th, "a"); c.Phase != core.PhaseLanded || c.PhaseBy != core.ByObserved {
+		t.Fatalf("after git showed the merge: phase %s by %s", c.Phase, c.PhaseBy)
+	}
 }

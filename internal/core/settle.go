@@ -49,7 +49,28 @@ func WorkDoneAt(t *Thread, now time.Time) bool {
 	if NeedsOwnerNowAt(t, now) || workGoing(t, counts, now) {
 		return false
 	}
-	return !OpenPR(t)
+	return !OpenPR(t) && !OpenBranch(t)
+}
+
+// OpenBranch reports a change of the thread with no PR whose branch has
+// commits of its own that git has not shown on its base: it follows a host
+// record still in flight (V0.local-merge-landed (4)). In a project that
+// merges without PRs it is what an open PR is elsewhere. The agent's own
+// landed does not end it; the owner's done, dismiss or end does, and so does
+// the agent's abandon.
+func OpenBranch(t *Thread) bool {
+	return slices.ContainsFunc(t.Changes, func(c Change) bool { return c.openBranch(t) })
+}
+
+func (c *Change) openBranch(t *Thread) bool {
+	if c.PR != nil || c.Observed == "" || c.Dismissed || c.IsDone() || c.Phase.Ended() {
+		return false
+	}
+	if c.Phase.Reached(PhaseLanded) && c.PhaseBy != ByAgent {
+		return false
+	}
+	i := slices.IndexFunc(t.Refs, func(x Ref) bool { return x.ID == c.Observed })
+	return i >= 0 && !t.Refs[i].Ended
 }
 
 // OpenPR reports a PR of the thread that is open and still counts

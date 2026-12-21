@@ -91,9 +91,11 @@ type Git struct{}
 func (Git) Facts(dir string) core.GitFacts { return Facts(dir) }
 
 // End reads whether branch in the checkout at dir is gone, and whether it
-// is merged into base: its tip, or lastHead when it is gone, is an ancestor
-// of base (origin/HEAD, origin/main or origin/master when base is ""). A
-// branch Fyr saw no commit of (lastHead "") is never merged. known is false
+// is merged into base (origin/HEAD, origin/main or origin/master when base
+// is ""). lastHead is the newest head Fyr saw ahead of the base: the branch
+// is merged when lastHead is an ancestor of base and the branch, when it is
+// still there, has no commit of its own that is not on base. A branch Fyr
+// saw no commit of its own on (lastHead "") is never merged. known is false
 // when dir is not a git checkout, or git hangs before the branch is read.
 func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	git, hung := runner(dir)
@@ -105,30 +107,26 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 		return false, false, false // a timeout is no answer: the branch is not known to be gone
 	}
 	gone = tip == ""
+	// #51, V0.76 (1): a branch behind its base has nothing of its own to
+	// merge, so its tip's ancestor test answers true for every base that
+	// moved on. The test is on the head Fyr saw ahead of the base instead.
 	if lastHead == "" {
 		return gone, false, true
 	}
-	commit := tip
-	if gone {
-		commit = lastHead
-	}
-	// #51: a branch that is not ahead of its base has nothing of its own to merge, so its ancestor test
-	// answers true for every base that moved on: behind the base is not merged into it.
-	if !gone {
-		b := base
-		if b == "" {
-			b = "origin/HEAD"
-		}
-		if n, ok := git("rev-list", "--count", b+".."+branch); ok && n == "0" {
-			return gone, false, true
-		}
-	}
+	// V0.local-merge-landed (1): a branch merged without a PR and left in
+	// place is level with its base, or behind it. Commits on it that are not
+	// on the base are work of its own still to land.
 	bases := []string{base}
 	if base == "" {
 		bases = []string{"origin/HEAD", "origin/main", "origin/master"}
 	}
 	for _, b := range bases {
-		if _, ok := git("merge-base", "--is-ancestor", commit, b); ok {
+		if !gone {
+			if n, ok := git("rev-list", "--count", b+".."+branch); !ok || n != "0" {
+				continue
+			}
+		}
+		if _, ok := git("merge-base", "--is-ancestor", lastHead, b); ok {
 			return gone, true, true
 		}
 	}
