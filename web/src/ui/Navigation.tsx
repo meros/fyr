@@ -1,6 +1,7 @@
 // Themeable Navigation, SectionHeader, ListRow, SegmentedControl, Tabs and Meter primitives.
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
+import { SlideMark } from "../motion-ui.tsx";
 import { cx, type Tone } from "./cx.ts";
 import { Badge } from "./Badge.tsx";
 
@@ -42,6 +43,7 @@ export function Tabs<T extends string>({ items, value, onChange, variant = "bar"
 
   return (
     <div ref={listRef} class={cx("ui-tabs", variant, className)} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+      {variant === "bar" && <SlideMark under at={value} />}
       {items.map((it, i) => (
         <button
           key={it.id}
@@ -49,7 +51,7 @@ export function Tabs<T extends string>({ items, value, onChange, variant = "bar"
           role="tab"
           aria-selected={it.id === value}
           tabIndex={i === activeIdx ? 0 : -1}
-          class="ui-tab"
+          class={cx("ui-tab", it.id === value && "on")}
           onClick={() => onChange(it.id)}
         >
           <span>{it.label}</span>

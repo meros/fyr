@@ -533,32 +533,42 @@ a.ui-btn { text-decoration: none; }
   scrollbar-width: none;
 }
 .ui-tabs.bar {
+  position: relative;
   display: flex;
-  gap: 12px;
+  gap: 4px;
   padding: 0;
   border-radius: 0;
   background: transparent;
   border-bottom: var(--ui-border-w) solid var(--ui-line);
 }
+.ui-tabs.bar > .slide.under {
+  background: var(--ui-tab-indicator);
+}
 .ui-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--ui-tab-radius);
+  border-radius: 0;
   background: transparent;
   color: var(--ui-ink-muted);
   font: var(--t-label);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: color 0.12s ease, background-color 0.12s ease;
 }
 .ui-tab:hover { color: var(--ui-ink); }
 .ui-tab[aria-selected="true"] {
   color: var(--ui-ink);
-  border-bottom-color: var(--ui-tab-indicator);
+}
+:where(.ui-tabs.bar) .ui-tab {
+  min-height: 36px;
+  padding: 0 12px;
+}
+:where(.ui-tabs.bar) .ui-tab:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--ui-radius-xs);
 }
 .ui-tabs.pill {
   padding: 4px;
