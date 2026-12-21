@@ -1,6 +1,6 @@
 # V0.peer-v1-gone: an install that speaks only fyr-peer/1 is no longer followed; the one-way route is gone
 
-→ amends V0.174 (1) and (4) (an older peer "keeps the per-request route"; the front sends "over the mesh, else the old `/1` per-request route"), V0.158 (2) (the peer port's ALPN) and decision 0030 Amendment 1 (7), (13) and its acceptance line "an older peer works one way". SPEC 3.17 already states the link as `fyr-peer/2` and needs no change; V0.174 sits in the closed table of SPEC 0.5, so this entry is its amendment.
+→ amends V0.174 (1) and (4) (an older peer "keeps the per-request route"; the front sends "over the mesh, else the old `/1` per-request route"), V0.158 (2) (the peer port's ALPN) and decision 0030 Amendment 1 (7), (13) and its acceptance line "an older peer works one way". SPEC 3.17 (Trust) now says it; V0.174 sits in the closed table of SPEC 0.5, so this entry is its amendment.
 
 Why: every install has spoken the two-way link (`fyr-peer/2`) for a long time, and the one-way route kept a second transport in the front, a second sync path and a status that called a host "up" when it had no link. An install still on a build from before the two-way link is no longer followed; the owner accepted that.
 
