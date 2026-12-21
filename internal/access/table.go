@@ -250,6 +250,13 @@ var frontRoutes = map[string]Class{
 	"POST /api/front/auth/confirm":           View, // V0.passkey-step-up: a full client confirms with its passkey
 	"POST /api/front/auth/lock":              View,
 
+	// V0.root-key: this client makes or forgets its own Run as root key. The
+	// key approves nothing until the owner adds it at the machine with root's
+	// password, and forgetting one only takes trust away.
+	"POST /api/front/root/key/challenge": View,
+	"POST /api/front/root/key":           View,
+	"POST /api/front/root/key/forget":    View,
+
 	"/api/":                Read, // answers that it is not a host's route
 	"/mcp":                 Read, // not found: agents talk to their host
 	"GET /.well-known/fyr": Read,

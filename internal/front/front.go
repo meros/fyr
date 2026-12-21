@@ -77,7 +77,10 @@ type Options struct {
 	ConfigNote func() string
 	// Auth keeps the browser sessions (V0.130); nil keeps none.
 	Auth *session.Store
-	Web  fs.FS // the built client
+	// RootSocket is this machine's fyr-root helper (V0.root-key); empty is
+	// roothelper.DefaultSocket.
+	RootSocket string
+	Web        fs.FS // the built client
 	// MinBackoff is the first wait before reconnecting to a host; default 500 ms.
 	MinBackoff time.Duration
 	// Client talks to the hosts; default a client without a timeout (the
@@ -121,6 +124,7 @@ type Front struct {
 	fwConns   forwardConns           // V0.readonly-client: their open connections, by client
 	opt       Options
 	streams   streams
+	rootView  rootHelperView // V0.root-key: what this machine's fyr-root said
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
 	authTicks atomic.Int64
 	subMu     sync.Mutex

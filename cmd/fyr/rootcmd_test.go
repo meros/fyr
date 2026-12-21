@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/roothelper"
+	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/webauthn/softkey"
 )
 
@@ -115,3 +118,47 @@ func TestAddingAKeyShowsItsFingerprintAndChecksItFirst(t *testing.T) {
 }
 
 func b64url(p []byte) string { return base64.RawURLEncoding.EncodeToString(p) }
+
+// V0.root-key: fyr root key add with no file takes the key a phone made from
+// Fyr's owner socket: the only one that waits, or the one its fingerprint
+// names; one the helper has already is skipped.
+func TestFyrRootKeyAddTakesThePhonesKey(t *testing.T) {
+	data, err := os.MkdirTemp("", "fyrcli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(data)
+	ln, err := net.Listen("unix", session.SocketPath(data, session.OwnerSocket))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := phoneKey("phone · a.example"), phoneKey("tablet · a.example")
+	view := func(k roothelper.Key, added bool) map[string]any {
+		return map[string]any{"id": k.ID, "publicKey": k.PublicKey, "rpId": k.RPID, "origin": k.Origins[0], "name": k.Name,
+			"fingerprint": roothelper.Fingerprint(k.PublicKey), "added": added}
+	}
+	keys := []any{view(a, false)}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"helper": true, "keys": keys})
+	})}
+	go srv.Serve(ln)
+	defer srv.Close()
+	k, err := madeKey(data, "", true)
+	if err != nil || k.ID != a.ID || k.Origins[0] != a.Origins[0] || k.Check() != nil {
+		t.Fatalf("the only one: %+v %v", k, err)
+	}
+	keys = []any{view(a, false), view(b, false)}
+	if _, err := madeKey(data, "", true); err == nil || !strings.Contains(err.Error(), "2 keys wait") {
+		t.Fatalf("two: %v", err)
+	}
+	if k, err := madeKey(data, roothelper.Fingerprint(b.PublicKey), true); err != nil || k.ID != b.ID {
+		t.Fatalf("by fingerprint: %+v %v", k, err)
+	}
+	keys = []any{view(a, true)}
+	if _, err := madeKey(data, "", true); err == nil || !strings.Contains(err.Error(), "no key waits") {
+		t.Fatalf("added already: %v", err)
+	}
+	if k, err := madeKey(data, "", false); err != nil || k.ID != a.ID {
+		t.Fatalf("export: %+v %v", k, err)
+	}
+}

@@ -5,7 +5,12 @@
 //
 // Never interrupt the owner (U26): a refused write asks for the unlock only when the owner pressed or typed in the
 // last few seconds (it was their press that wrote); a write nobody pressed fails as before, and nothing opens.
-import { request, replyError, setLockedHandler, setStepUpHandler } from "./http.ts";
+import {
+  request,
+  replyError,
+  setLockedHandler,
+  setStepUpHandler,
+} from "./http.ts";
 import { frontPath } from "./urls.ts";
 
 /** What the front says of this device's lock (GET /api/front/state `lock`). Times are the front's clock, ISO. */
@@ -19,7 +24,10 @@ export interface LockState {
 }
 
 export function decodeLock(raw: unknown): LockState {
-  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<
+    string,
+    unknown
+  >;
   return {
     ...(typeof r.until === "string" ? { until: r.until } : {}),
     ...(r.unlock === true ? { unlock: true } : {}),
@@ -29,18 +37,35 @@ export function decodeLock(raw: unknown): LockState {
 
 // ---- the lock mark's words (lock-mark-ui.tsx) ----
 
-export const LOCK_TEXT = "This device is read-only: it reads everything and changes only its own view (read marks, snoozes, pins). Switch it back from a full device in Settings → Sign-in, or with fyr device readonly on the host.";
+export const LOCK_TEXT =
+  "This device is read-only: it reads everything and changes only its own view (read marks, snoozes, pins). Switch it back from a full device in Settings → Sign-in, or with fyr device readonly on the host.";
 
 /** What the overlay says, by the lock's state. Pure, for the tests. */
-export function lockWords(o: { unlockedFor: number | null; unlock: boolean; setup: boolean; asking: boolean; works: boolean }): string {
+export function lockWords(o: {
+  unlockedFor: number | null;
+  unlock: boolean;
+  setup: boolean;
+  asking: boolean;
+  works: boolean;
+}): string {
   if (o.unlockedFor !== null) {
     const min = Math.max(1, Math.round(o.unlockedFor / 60_000)); // round: a fresh unlock reads 5, whatever the clocks differ
     return `Writes are unlocked for ${min} more minute${min === 1 ? "" : "s"}. This device still never changes who is trusted.`;
   }
-  if (o.asking) return o.unlock ? "That needs an unlock: use this device's passkey to write for 5 minutes." : "That needs a full device: this one has no unlock set up.";
-  if (o.unlock) return "This device is read-only. Unlock it with its passkey to write for 5 minutes.";
-  if (o.setup) return o.works ? "This device may set up a passkey to unlock writes for 5 minutes at a time. A full device allowed it; the allow ends in 10 minutes." : "This device may set up an unlock, but this browser cannot make a passkey at this address.";
-  return LOCK_TEXT + " To unlock it from this device, allow unlock setup on its row in Settings → Sign-in on a full device.";
+  if (o.asking)
+    return o.unlock
+      ? "That needs an unlock: use this device's passkey to write for 5 minutes."
+      : "That needs a full device: this one has no unlock set up.";
+  if (o.unlock)
+    return "This device is read-only. Unlock it with its passkey to write for 5 minutes.";
+  if (o.setup)
+    return o.works
+      ? "This device may set up a passkey to unlock writes for 5 minutes at a time. A full device allowed it; the allow ends in 10 minutes."
+      : "This device may set up an unlock, but this browser cannot make a passkey at this address.";
+  return (
+    LOCK_TEXT +
+    " To unlock it from this device, allow unlock setup on its row in Settings → Sign-in on a full device."
+  );
 }
 
 /** The minutes label beside the open lock: "4m". */
@@ -51,14 +76,19 @@ export function minutesLeft(ms: number): string {
 // ---- base64url, as the front sends and reads ids and challenges ----
 
 export function fromB64url(s: string): ArrayBuffer {
-  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  const b = atob(
+    s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4),
+  );
   const out = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
   return out.buffer;
 }
 
 export function toB64url(buf: ArrayBuffer | ArrayBufferView): string {
-  const u = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  const u =
+    buf instanceof ArrayBuffer
+      ? new Uint8Array(buf)
+      : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
   let s = "";
   for (const c of u) s += String.fromCharCode(c);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -66,7 +96,13 @@ export function toB64url(buf: ArrayBuffer | ArrayBufferView): string {
 
 type Json = Record<string, unknown>;
 const ids = (l: unknown): { type: "public-key"; id: ArrayBuffer }[] =>
-  Array.isArray(l) ? l.filter((c): c is { id: string } => !!c && typeof (c as Json).id === "string").map((c) => ({ type: "public-key", id: fromB64url(c.id) })) : [];
+  Array.isArray(l)
+    ? l
+        .filter(
+          (c): c is { id: string } => !!c && typeof (c as Json).id === "string",
+        )
+        .map((c) => ({ type: "public-key", id: fromB64url(c.id) }))
+    : [];
 
 /** The front's creation options as the browser takes them. */
 export function creationOptions(pk: Json): PublicKeyCredentialCreationOptions {
@@ -74,48 +110,77 @@ export function creationOptions(pk: Json): PublicKeyCredentialCreationOptions {
   return {
     ...(pk as unknown as PublicKeyCredentialCreationOptions),
     challenge: fromB64url(String(pk.challenge)),
-    user: { id: fromB64url(String(user.id)), name: String(user.name ?? ""), displayName: String(user.displayName ?? "") },
+    user: {
+      id: fromB64url(String(user.id)),
+      name: String(user.name ?? ""),
+      displayName: String(user.displayName ?? ""),
+    },
     excludeCredentials: ids(pk.excludeCredentials),
   };
 }
 
 /** The front's request options as the browser takes them. */
 export function requestOptions(pk: Json): PublicKeyCredentialRequestOptions {
-  return { ...(pk as unknown as PublicKeyCredentialRequestOptions), challenge: fromB64url(String(pk.challenge)), allowCredentials: ids(pk.allowCredentials) };
+  return {
+    ...(pk as unknown as PublicKeyCredentialRequestOptions),
+    challenge: fromB64url(String(pk.challenge)),
+    allowCredentials: ids(pk.allowCredentials),
+  };
 }
 
 /** A passkey's answer as the front reads it. */
 export function credentialBody(c: PublicKeyCredential): Json {
-  const r = c.response as AuthenticatorAttestationResponse & AuthenticatorAssertionResponse;
+  const r = c.response as AuthenticatorAttestationResponse &
+    AuthenticatorAssertionResponse;
   return {
     id: c.id,
     clientDataJSON: toB64url(r.clientDataJSON),
-    ...(r.attestationObject ? { attestationObject: toB64url(r.attestationObject) } : {}),
-    ...(r.authenticatorData ? { authenticatorData: toB64url(r.authenticatorData) } : {}),
+    ...(r.attestationObject
+      ? { attestationObject: toB64url(r.attestationObject) }
+      : {}),
+    ...(r.authenticatorData
+      ? { authenticatorData: toB64url(r.authenticatorData) }
+      : {}),
     ...(r.signature ? { signature: toB64url(r.signature) } : {}),
   };
 }
 
 /** The browser can make and use a passkey here: WebAuthn needs a secure page (https, or localhost). */
 export function passkeysWork(): boolean {
-  return typeof window !== "undefined" && window.isSecureContext && typeof PublicKeyCredential !== "undefined" && !!navigator.credentials;
+  return (
+    typeof window !== "undefined" &&
+    window.isSecureContext &&
+    typeof PublicKeyCredential !== "undefined" &&
+    !!navigator.credentials
+  );
 }
 
 /** Why a ceremony did not end well, in the owner's words. */
 function words(e: unknown): string {
   const name = e instanceof DOMException ? e.name : "";
-  if (name === "NotAllowedError") return "The passkey was not used (cancelled, or the time ran out).";
-  if (name === "InvalidStateError") return "This device already has a passkey for Fyr here.";
-  if (name === "SecurityError") return "This address cannot use passkeys: open Fyr by its https name.";
-  if (name === "NotSupportedError") return "This browser cannot make a passkey here.";
+  if (name === "NotAllowedError")
+    return "The passkey was not used (cancelled, or the time ran out).";
+  if (name === "InvalidStateError")
+    return "This device already has a passkey for Fyr here.";
+  if (name === "SecurityError")
+    return "This address cannot use passkeys: open Fyr by its https name.";
+  if (name === "NotSupportedError")
+    return "This browser cannot make a passkey here.";
   return e instanceof Error ? e.message : String(e);
 }
 
-export type Outcome = { ok: true; until?: string } | { ok: false; error: string; cancelled?: boolean };
+export type Outcome =
+  | { ok: true; until?: string }
+  | { ok: false; error: string; cancelled?: boolean };
 
-async function challenge(purpose: "enrol" | "unlock" | "confirm"): Promise<Json | string> {
+async function challenge(
+  purpose: "enrol" | "unlock" | "confirm",
+): Promise<Json | string> {
   try {
-    const r = await request(frontPath("/auth/passkey/challenge"), { method: "POST", body: { purpose } });
+    const r = await request(frontPath("/auth/passkey/challenge"), {
+      method: "POST",
+      body: { purpose },
+    });
     const pk = (r.json as Json | null)?.publicKey;
     return r.ok && pk && typeof pk === "object" ? (pk as Json) : replyError(r);
   } catch {
@@ -127,7 +192,9 @@ async function finish(path: string, body: Json): Promise<Outcome> {
   try {
     const r = await request(frontPath(path), { method: "POST", body });
     const j = (r.json ?? {}) as Json;
-    return r.ok && j.ok !== false ? { ok: true, ...(typeof j.until === "string" ? { until: j.until } : {}) } : { ok: false, error: replyError(r) };
+    return r.ok && j.ok !== false
+      ? { ok: true, ...(typeof j.until === "string" ? { until: j.until } : {}) }
+      : { ok: false, error: replyError(r) };
   } catch {
     return { ok: false, error: "Fyr is not reachable." };
   }
@@ -135,34 +202,59 @@ async function finish(path: string, body: Json): Promise<Outcome> {
 
 /** Sets up this device's passkey (inside the window a full device opened for it). */
 export async function enrol(): Promise<Outcome> {
-  if (!passkeysWork()) return { ok: false, error: "This browser cannot use passkeys here: open Fyr by its https name." };
+  if (!passkeysWork())
+    return {
+      ok: false,
+      error:
+        "This browser cannot use passkeys here: open Fyr by its https name.",
+    };
   const pk = await challenge("enrol");
   if (typeof pk === "string") return { ok: false, error: pk };
   let c: Credential | null;
   try {
     c = await navigator.credentials.create({ publicKey: creationOptions(pk) });
   } catch (e) {
-    return { ok: false, error: words(e), cancelled: e instanceof DOMException && e.name === "NotAllowedError" };
+    return {
+      ok: false,
+      error: words(e),
+      cancelled: e instanceof DOMException && e.name === "NotAllowedError",
+    };
   }
   if (!c) return { ok: false, error: "No passkey was made.", cancelled: true };
-  const out = await finish("/auth/passkey/enrol", credentialBody(c as PublicKeyCredential));
+  const out = await finish(
+    "/auth/passkey/enrol",
+    credentialBody(c as PublicKeyCredential),
+  );
   if (out.ok) setState({ unlock: true, setupUntil: undefined });
   return out;
 }
 
 /** Unlocks writes for 5 minutes with this device's passkey. */
 export async function unlock(): Promise<Outcome> {
-  if (!passkeysWork()) return { ok: false, error: "This browser cannot use passkeys here: open Fyr by its https name." };
+  if (!passkeysWork())
+    return {
+      ok: false,
+      error:
+        "This browser cannot use passkeys here: open Fyr by its https name.",
+    };
   const pk = await challenge("unlock");
   if (typeof pk === "string") return { ok: false, error: pk };
   let c: Credential | null;
   try {
     c = await navigator.credentials.get({ publicKey: requestOptions(pk) });
   } catch (e) {
-    return { ok: false, error: words(e), cancelled: e instanceof DOMException && e.name === "NotAllowedError" };
+    return {
+      ok: false,
+      error: words(e),
+      cancelled: e instanceof DOMException && e.name === "NotAllowedError",
+    };
   }
-  if (!c) return { ok: false, error: "The passkey was not used.", cancelled: true };
-  const out = await finish("/auth/unlock", credentialBody(c as PublicKeyCredential));
+  if (!c)
+    return { ok: false, error: "The passkey was not used.", cancelled: true };
+  const out = await finish(
+    "/auth/unlock",
+    credentialBody(c as PublicKeyCredential),
+  );
   if (out.ok) setState({ until: out.until, lockedAt: undefined });
   return out;
 }
@@ -170,16 +262,26 @@ export async function unlock(): Promise<Outcome> {
 /** V0.passkey-step-up: confirms with a full device's passkey, so this session may change who is trusted (add or approve
  *  a device, pair a host) for the next 5 minutes. */
 export async function confirm(): Promise<Outcome> {
-  if (!passkeysWork()) return { ok: false, error: "This browser cannot use passkeys here: open Fyr by its https name, or run the command on the machine that runs Fyr." };
+  if (!passkeysWork())
+    return {
+      ok: false,
+      error:
+        "This browser cannot use passkeys here: open Fyr by its https name, or run the command on the machine that runs Fyr.",
+    };
   const pk = await challenge("confirm");
   if (typeof pk === "string") return { ok: false, error: pk };
   let c: Credential | null;
   try {
     c = await navigator.credentials.get({ publicKey: requestOptions(pk) });
   } catch (e) {
-    return { ok: false, error: words(e), cancelled: e instanceof DOMException && e.name === "NotAllowedError" };
+    return {
+      ok: false,
+      error: words(e),
+      cancelled: e instanceof DOMException && e.name === "NotAllowedError",
+    };
   }
-  if (!c) return { ok: false, error: "The passkey was not used.", cancelled: true };
+  if (!c)
+    return { ok: false, error: "The passkey was not used.", cancelled: true };
   return finish("/auth/confirm", credentialBody(c as PublicKeyCredential));
 }
 
@@ -225,7 +327,12 @@ export function subscribeLock(f: () => void): () => void {
 
 /** The lock as the page should show it: the front's state with what the page did since. `skew` is the front's clock
  *  minus this one (the store's clockOffset). Answers when the unlock ends on this device's clock, or null. */
-export function unlockedUntil(front: LockState, l: LocalLock, skew: number, now = Date.now()): number | null {
+export function unlockedUntil(
+  front: LockState,
+  l: LocalLock,
+  skew: number,
+  now = Date.now(),
+): number | null {
   const f = front.until ? Date.parse(front.until) - skew : NaN;
   const m = l.until ? Date.parse(l.until) - skew : NaN;
   let u = 0;
@@ -248,7 +355,10 @@ if (typeof window !== "undefined") {
   const mark = () => {
     lastPress = Date.now();
   };
-  window.addEventListener("pointerdown", mark, { capture: true, passive: true });
+  window.addEventListener("pointerdown", mark, {
+    capture: true,
+    passive: true,
+  });
   window.addEventListener("keydown", mark, { capture: true, passive: true });
 }
 
@@ -266,7 +376,8 @@ let inflight: Promise<boolean> | null = null;
  *  another press, open the lock mark's overlay and wait for it. Resolves true when the device is unlocked, so the
  *  write is sent again; false leaves the refusal as it is (and what was typed where it is). */
 export function askUnlock(now = Date.now()): Promise<boolean> {
-  if (!canUnlock() || now - lastPress > PRESS_FRESH_MS) return Promise.resolve(false);
+  if (!canUnlock() || now - lastPress > PRESS_FRESH_MS)
+    return Promise.resolve(false);
   inflight ??= (async () => {
     const r = await unlock();
     if (r.ok) return true;
@@ -284,14 +395,25 @@ setLockedHandler((now) => askUnlock(now));
 
 // ---- the desktop apps confirm through the machine's owner socket ----
 
-type ConfirmBridge = { postMessage(m: { op: "confirm" }): Promise<{ ok?: boolean; until?: string } | null> };
+type ConfirmBridge = {
+  postMessage(m: {
+    op: "confirm";
+  }): Promise<{ ok?: boolean; until?: string } | null>;
+};
 
 /** V0.passkey-step-up: the desktop app's bridge (Fyr.app on the Mac, fyr-desktop on Linux; their user agents end in
  *  FyrDesktop/…), or null in a browser. The apps confirm through the machine's owner socket, where a phone uses its
  *  passkey: their web views have no passkey to use, and whoever can open the socket is the owner (the owner's choice). */
 function appBridge(): ConfirmBridge | null {
-  if (typeof window === "undefined" || typeof navigator === "undefined" || !/\bFyrDesktop\//.test(navigator.userAgent ?? "")) return null;
-  const w = window as Window & { webkit?: { messageHandlers?: { fyrPush?: ConfirmBridge } } };
+  if (
+    typeof window === "undefined" ||
+    typeof navigator === "undefined" ||
+    !/\bFyrDesktop\//.test(navigator.userAgent ?? "")
+  )
+    return null;
+  const w = window as Window & {
+    webkit?: { messageHandlers?: { fyrPush?: ConfirmBridge } };
+  };
   return w.webkit?.messageHandlers?.fyrPush ?? null;
 }
 
@@ -303,10 +425,16 @@ export function inDesktopApp(): boolean {
 /** The desktop app asks the owner socket to confirm this window's session. */
 export async function appConfirm(): Promise<Outcome> {
   const b = appBridge();
-  if (!b) return { ok: false, error: "Only the desktop app confirms without a passkey." };
+  if (!b)
+    return {
+      ok: false,
+      error: "Only the desktop app confirms without a passkey.",
+    };
   try {
     const r = await b.postMessage({ op: "confirm" });
-    return r?.ok ? { ok: true, ...(r.until ? { until: r.until } : {}) } : { ok: false, error: "The app could not reach the machine's Fyr." };
+    return r?.ok
+      ? { ok: true, ...(r.until ? { until: r.until } : {}) }
+      : { ok: false, error: "The app could not reach the machine's Fyr." };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -353,4 +481,66 @@ export function resetLock(): void {
 /** For tests: the owner pressed now. */
 export function pressedNow(at = Date.now()): void {
   lastPress = at;
+}
+
+/** V0.root-key (decision 0051 3): makes this device's Run as root passkey. The front keeps its public half; it
+ *  approves nothing until the owner adds it at the machine with their password (fyr root key add). */
+export async function makeRootKey(): Promise<
+  Outcome & { fingerprint?: string }
+> {
+  if (!passkeysWork())
+    return {
+      ok: false,
+      error:
+        "This browser cannot use passkeys here: open Fyr by its https name.",
+    };
+  let pk: Json;
+  try {
+    const r = await request(frontPath("/root/key/challenge"), {
+      method: "POST",
+      body: {},
+    });
+    const p = (r.json as Json | null)?.publicKey;
+    if (!r.ok || !p || typeof p !== "object")
+      return { ok: false, error: replyError(r) };
+    pk = p as Json;
+  } catch {
+    return { ok: false, error: "Fyr is not reachable." };
+  }
+  let c: Credential | null;
+  try {
+    c = await navigator.credentials.create({ publicKey: creationOptions(pk) });
+  } catch (e) {
+    return {
+      ok: false,
+      error: words(e),
+      cancelled: e instanceof DOMException && e.name === "NotAllowedError",
+    };
+  }
+  if (!c) return { ok: false, error: "No passkey was made.", cancelled: true };
+  try {
+    const r = await request(frontPath("/root/key"), {
+      method: "POST",
+      body: credentialBody(c as PublicKeyCredential),
+    });
+    const key = (r.json as Json | null)?.key as Json | undefined;
+    return r.ok && key
+      ? { ok: true, fingerprint: String(key.fingerprint ?? "") }
+      : { ok: false, error: replyError(r) };
+  } catch {
+    return { ok: false, error: "Fyr is not reachable." };
+  }
+}
+
+/** Forgets one of this device's Run as root keys, and takes it out of this machine's root helper. */
+export async function forgetRootKey(id: string): Promise<Outcome> {
+  try {
+    const r = await request(frontPath("/root/key/forget"), {
+      method: "POST",
+      body: { ID: id },
+    });
+    return r.ok ? { ok: true } : { ok: false, error: replyError(r) };
+  } catch {
+    return { ok: false, error: "Fyr is not reachable." };
+  }
 }

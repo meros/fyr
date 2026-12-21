@@ -246,6 +246,9 @@ type AuthState struct {
 	OwnerLogin  string                `json:"ownerLogin"`
 	OwnerSource string                `json:"ownerSource"`
 	You         string                `json:"you,omitempty"`
+	// Root is the asking client's Run as root keys and whether this
+	// machine has the helper (V0.root-key).
+	Root *RootState `json:"root,omitempty"`
 }
 
 // authAPI is Settings → Devices (desktop and phone): the browser's calls
@@ -271,6 +274,8 @@ func (f *Front) authAPI(mux muxer) {
 		s := f.authState()
 		if p, ok := signedIn(r); ok {
 			s.You = p.ID
+			rs := f.rootState(p.ID, false)
+			s.Root = &rs
 		}
 		api.WriteJSON(w, 200, s)
 	})
@@ -356,6 +361,7 @@ func (f *Front) authAPI(mux muxer) {
 	})
 	f.readOnlyRoute(mux, need, wide) // V0.readonly-client
 	f.passkeyAPI(mux, need, wide)    // V0.passkey-unlock
+	f.rootKeyAPI(mux, need)          // V0.root-key
 	mux.HandleFunc("POST /api/front/auth/mode", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := need(w, r); !ok {
 			return

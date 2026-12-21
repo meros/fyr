@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/meros/fyr/internal/roothelper"
@@ -23,9 +24,12 @@ import (
 const rootUsage = `usage:
   fyr root status                  whether this host has the helper, and its keys
   fyr root key list                the keys that may approve Run as root
-  fyr root key add FILE|-          add a key (asks for your password)
+  fyr root key add [NAME|FILE|-]   add the key your phone made (Settings → Sign-in → Run as root),
+                                   or one from a file; asks for your password
+  fyr root key export [NAME]       print a phone's key as JSON, to add it on another machine
   fyr root key remove ID|NAME      take a key out (no password: removing takes less trust)
   -socket PATH                     the helper's socket (default ` + roothelper.DefaultSocket + `)
+  -data DIR                        Fyr's data folder (its owner socket)
 `
 
 // helperPaths are where the NixOS module and scripts/install-linux.sh put
@@ -36,6 +40,8 @@ func rootCommand(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 	fl := flag.NewFlagSet("fyr root", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
 	sock := fl.String("socket", roothelper.DefaultSocket, "")
+	home, _ := os.UserHomeDir()
+	data := fl.String("data", filepath.Join(home, ".local", "share", "fyr"), "")
 	if err := fl.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			io.WriteString(stdout, rootUsage)
@@ -80,12 +86,36 @@ func rootCommand(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 		}
 		fmt.Fprintf(stdout, "removed %s\n", a[2])
 		return nil
-	case word == "key add" && len(a) == 3:
-		k, raw, err := readKey(a[2], stdin)
+	case word == "key add" && len(a) <= 3:
+		arg := ""
+		if len(a) == 3 {
+			arg = a[2]
+		}
+		if arg == "-" || isFile(arg) {
+			k, raw, err := readKey(arg, stdin)
+			if err != nil {
+				return err
+			}
+			return rootKeyAdd(k, raw, arg == "-", stdout, stderr)
+		}
+		k, err := madeKey(*data, arg, true)
 		if err != nil {
 			return err
 		}
-		return rootKeyAdd(k, raw, a[2] == "-", stdout, stderr)
+		raw, _ := json.Marshal(k)
+		return rootKeyAdd(k, raw, false, stdout, stderr)
+	case word == "key export" && len(a) <= 3:
+		arg := ""
+		if len(a) == 3 {
+			arg = a[2]
+		}
+		k, err := madeKey(*data, arg, false)
+		if err != nil {
+			return err
+		}
+		b, _ := json.MarshalIndent(k, "", "  ")
+		fmt.Fprintf(stdout, "%s\n", b)
+		return nil
 	}
 	io.WriteString(stderr, rootUsage)
 	return errPrintedHelp
@@ -143,6 +173,61 @@ func rootKeyAdd(k roothelper.Key, raw []byte, fromStdin bool, stdout, stderr io.
 	cmd.Stdin = bytes.NewReader(raw)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	return cmd.Run()
+}
+
+func isFile(p string) bool {
+	if p == "" {
+		return false
+	}
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
+}
+
+// madeKey is a Run as root key a client made (V0.root-key), from Fyr's
+// owner socket: the one named by its name, id or fingerprint, else the only
+// one; notAdded skips the ones this machine's helper has.
+func madeKey(data, name string, notAdded bool) (roothelper.Key, error) {
+	out, err := ownerCall(data, "GET", "/root/keys", nil)
+	if err != nil {
+		return roothelper.Key{}, err
+	}
+	var st struct {
+		Helper bool `json:"helper"`
+		Keys   []struct {
+			ID          string `json:"id"`
+			Key         string `json:"publicKey"`
+			RPID        string `json:"rpId"`
+			Origin      string `json:"origin"`
+			Synced      bool   `json:"synced"`
+			Name        string `json:"name"`
+			Fingerprint string `json:"fingerprint"`
+			Added       bool   `json:"added"`
+		} `json:"keys"`
+	}
+	b, _ := json.Marshal(out)
+	json.Unmarshal(b, &st)
+	squash := func(s string) string { return strings.ReplaceAll(s, " ", "") }
+	var hit []roothelper.Key
+	var names []string
+	for _, k := range st.Keys {
+		if notAdded && k.Added {
+			continue
+		}
+		if name != "" && k.ID != name && k.Name != name && squash(k.Fingerprint) != squash(name) {
+			continue
+		}
+		hit = append(hit, roothelper.Key{ID: k.ID, Name: k.Name, PublicKey: k.Key, RPID: k.RPID, Origins: []string{k.Origin}, Synced: k.Synced})
+		names = append(names, fmt.Sprintf("  %s  %s", k.Fingerprint, k.Name))
+	}
+	switch {
+	case len(hit) == 1:
+		return hit[0], nil
+	case len(hit) == 0 && name != "":
+		return roothelper.Key{}, fmt.Errorf("no key %q waits to be added: make one on your phone in Settings → Sign-in → Run as root", name)
+	case len(hit) == 0:
+		return roothelper.Key{}, errors.New("no key waits to be added: make one on your phone in Settings → Sign-in → Run as root, then run this again")
+	}
+	return roothelper.Key{}, fmt.Errorf("%d keys wait; name one by its fingerprint or name:\n%s", len(hit), strings.Join(names, "\n"))
 }
 
 func isTerminal(f *os.File) bool {
