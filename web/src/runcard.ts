@@ -71,7 +71,8 @@ export function chips(t: Pick<Thread, "runs"> & { offers?: Offer[] }): { prompts
  *  is done ("Settle: PR merged"); a why that only repeats the thread's title says nothing the row does not, so it falls
  *  back to the plain line. */
 export function settleChip(t: Pick<Thread, "settleAsk" | "running" | "settledAt"> & { title?: string }): { label: string; why: string } | null {
-  if (!t.settleAsk || t.running || t.settledAt) return null;
+  // V0.delivered: Fyr settles an auto delivery itself, so it offers nothing.
+  if (!t.settleAsk || t.settleAsk.auto || t.running || t.settledAt) return null;
   let why = t.settleAsk.why?.trim() ?? "";
   if (why && repeatsTitle(why, t.title ?? "")) why = "";
   return { label: why ? `Settle: ${why}` : "Settle: the agent is done", why };

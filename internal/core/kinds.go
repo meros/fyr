@@ -459,7 +459,7 @@ func init() {
 			if a.First {
 				// V0.settled-message-first: a run is work again.
 				if r.T.Settle.At != nil {
-					r.T.Settle.At = nil
+					r.T.Settle = Settle{}
 					dropSettleDone(r.T)
 				}
 				RunStarted(r.T, now)
@@ -511,7 +511,7 @@ func init() {
 			// its background work and can start a turn by itself; that run
 			// is work again, so the thread is not settled any more.
 			if r.T.Settle.At != nil {
-				r.T.Settle.At = nil
+				r.T.Settle = Settle{}
 				dropSettleDone(r.T)
 			}
 			a, _ := in.Args.(RunStartedArgs)

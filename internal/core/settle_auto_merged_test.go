@@ -2,11 +2,11 @@ package core
 
 import "testing"
 
-// V0.settle-auto-merged: on a project set to settle, the agent's
-// settle_request settles only a thread whose work is merged. A thread with no
-// landed change (a question answered, research, a cancel) or with a PR still
-// open gets the owner's Settle chip instead.
-func TestSettleRequestAutoOnlyForMergedWork(t *testing.T) {
+// V0.settle-auto-merged, amended by V0.delivered: kind "merged" is the
+// merged-work delivery. It settles by itself only when a change landed and
+// no PR is open; otherwise the claim is refused and nothing changes. Other
+// kinds settle by themselves too (delivery_test.go).
+func TestMergedDeliveryNeedsLandedWork(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		changes []Change
@@ -21,12 +21,16 @@ func TestSettleRequestAutoOnlyForMergedWork(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			th, v := &Thread{ID: "t_1", Changes: c.changes}, &View{}
-			res := step(t, th, v, Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done", "auto": true}}, ct0)
-			if got := res.Reply == SettleAskAuto; got != c.auto {
-				t.Fatalf("auto = %v, reply %v", got, res.Reply)
+			in := Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done", "kind": "merged", "auto": true}}
+			nt, _, res, err := Reduce(th, v, in, ct0)
+			if !c.auto {
+				if err == nil {
+					t.Fatalf("a merged claim without landed work was taken: %+v", nt.SettleAsk)
+				}
+				return
 			}
-			if !c.auto && (th.SettleAsk == nil || th.SettleAsk.Why != "done") {
-				t.Fatalf("no chip: %+v", th.SettleAsk)
+			if err != nil || res.Reply != SettleAskAuto || nt.Settle.At == nil {
+				t.Fatalf("err %v reply %v settle %+v", err, res.Reply, nt.Settle)
 			}
 		})
 	}

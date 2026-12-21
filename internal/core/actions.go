@@ -186,7 +186,7 @@ func revive(t *Thread, v *View, now time.Time) {
 	t.Failure = nil
 	resetAutoResumes(t)
 	t.FallbackVisited = nil
-	t.Settle.At = nil
+	t.Settle = Settle{}
 	dropSettleDone(t) // a new run: "when done" was for the last one
 	t.SettleAsk = nil // V0.settle-request: so was the agent's word
 	Unsnooze(v)
@@ -959,7 +959,7 @@ func init() {
 			// V0.handover-revives-settled: handing over revives a settled or
 			// snoozed thread (keeping Failure until handover.done so a failed
 			// handover does not lose the failure).
-			t.Settle.At = nil
+			t.Settle = Settle{}
 			t.SettleAsk = nil
 			t.FallbackVisited = nil
 			Unsnooze(v)

@@ -36,8 +36,11 @@ func CloneThread(t *Thread) *Thread {
 	c.Refs = slices.Clone(t.Refs)
 	c.Actions = cloneActions(t.Actions)
 	c.Live = cloneLiveView(t.Live)
-	c.Settle = Settle{At: cloneTimePtr(t.Settle.At)}
+	c.Settle = Settle{At: cloneTimePtr(t.Settle.At), Delivery: clonePtr(t.Settle.Delivery), Why: t.Settle.Why}
 	c.SettleAsk = clonePtr(t.SettleAsk)
+	if c.SettleAsk != nil {
+		c.SettleAsk.Delivery = clonePtr(t.SettleAsk.Delivery)
+	}
 	c.PinnedAt = cloneTimePtr(t.PinnedAt)
 	c.Rules = cloneRules(t.Rules)
 	c.Feed = cloneFeed(t.Feed)

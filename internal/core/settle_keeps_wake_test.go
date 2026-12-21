@@ -82,14 +82,14 @@ func TestFarWakeIsNotWorkGoingOn(t *testing.T) {
 		"near": {SettleWakeAhead - time.Minute, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			// Merged work settles by itself (V0.settle-auto-merged).
+			// A delivery settles by itself on a project that settles (V0.delivered).
 			th, v := &Thread{ID: "t_1", Changes: []Change{{ID: "c_1", Kind: KindCode, Phase: PhaseLanded, PR: &PR{State: PRMerged}, Done: &DoneMark{At: ct0, By: ByObserved, Reason: "merged"}}}}, &View{}
 			at := ct0.Add(c.ahead)
 			step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", Then: "notify", When: When{Kind: WhenAt, At: &at}}}, ct0)
 			if WorkDoneAt(th, ct0) != c.settle {
 				t.Fatalf("WorkDoneAt = %v", !c.settle)
 			}
-			step(t, th, v, Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done", "auto": true}}, ct0)
+			step(t, th, v, Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done", "kind": "merged", "auto": true}}, ct0)
 			if (th.Settle.At != nil) != c.settle {
 				t.Fatalf("settled = %v", th.Settle.At != nil)
 			}

@@ -14,6 +14,14 @@ test("V0.settle-request: the Settle chip shows the agent's why once the run ende
   assert.equal(settleChip({ settleAsk: { at: ask.at }, running: false })?.label, "Settle: the agent is done");
 });
 
+test("V0.delivered: an auto delivery shows no chip, since Fyr settles it itself; the project line names every kind", () => {
+  const at = "2026-12-21T10:00:00Z";
+  assert.equal(settleChip({ settleAsk: { at, why: "question answered", delivery: { kind: "answered" }, auto: true }, running: false }), null);
+  assert.equal(settleChip({ settleAsk: { at, why: "ran: install", delivery: { kind: "ran", ref: "run-1", proof: "exit 0" } }, running: false })?.label, "Settle: ran: install");
+  for (const w of ["merged", "pushed", "a command run", "a file written", "answer"]) assert.ok(agentSettleLine("auto").includes(w), w);
+  assert.ok(!agentSettleLine("auto").includes("PR is merged"));
+});
+
 test("V0.settle-chip-rationale: a why that only repeats the thread's title gives the plain line", () => {
   const at = "2026-11-19T10:00:00Z";
   const chip = (why: string, title: string) => settleChip({ settleAsk: { at, why }, running: false, title })?.label;

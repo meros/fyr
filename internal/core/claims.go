@@ -189,7 +189,8 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		// reported yet.
 		moving(ClaimMerging, Waiting, s)
 	}
-	if t.SettleAsk != nil {
+	if t.SettleAsk != nil && !t.SettleAsk.Auto {
+		// V0.delivered: an auto delivery settles by itself and asks nothing.
 		// V0.settle-offer-your-move, V0.settle-subgroup: the agent offers to settle.
 		yours(ClaimSettleOffer, Blocked, GroupSettle, SettleOfferText(t.SettleAsk), "Settle", settleWhy(t.SettleAsk))
 	}

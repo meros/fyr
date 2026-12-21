@@ -87,7 +87,7 @@ func TestToolDescriptionsCoverPostMergeIntentAndSettleSteering(t *testing.T) {
 			t.Errorf("ChangeRequestDesc lacks %q", w)
 		}
 	}
-	for _, w := range []string{"Q&A", "cancels", "Settle group"} {
+	for _, w := range []string{"kind", "open-ended", "answered", "settle: true on that call"} {
 		if !strings.Contains(tools.SettleRequestDesc, w) {
 			t.Errorf("SettleRequestDesc lacks %q", w)
 		}

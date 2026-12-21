@@ -21,7 +21,7 @@ func TestAfterStepsOrder(t *testing.T) {
 		"rules", "quota.continue", "overload.retry", "goal.restart", "held.release",
 		"done", "void.done", "merge.gate", "settle.land", "then.land", "after.land", "stopped",
 		"noprogress", "report.lost", "split", "notices", "kept.release",
-		"wake.done", "settle.done", "settle.goal", "merge.text", "title.auto", "shelve.return",
+		"wake.done", "settle.done", "settle.goal", "settle.delivered", "merge.text", "title.auto", "shelve.return",
 	}
 	var got []string
 	for _, s := range afterSteps {

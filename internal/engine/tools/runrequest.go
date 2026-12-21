@@ -21,6 +21,7 @@ func runRequestTool(s *mcp.Server, h Host) {
 			"timeoutSec": map[string]any{"type": "integer", "description": "The time limit, default 600, at most 3600."},
 			"id":         Str("Optional: the same id again replaces that request."),
 			"optional":   map[string]any{"type": "boolean", "description": "Nothing waits on it: a chip under your newest message instead of a card in the owner's dock and Your move, gone when the next turn starts if it did not run."},
+			"settle":     map[string]any{"type": "boolean", "description": "The command is your last step: when it exits 0 the thread's work is delivered, Fyr acts as if you called settle_request {kind: \"ran\"} and the result does not wake you; a failure still does."},
 			"alongside":  map[string]any{"type": "boolean", "description": "Keep your earlier cards that the owner has not run yet. Without it this card replaces them, so the owner never runs a command you have moved past. Set it only when the owner must run both."},
 		}, "command", "why"),
 		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
@@ -28,6 +29,9 @@ func runRequestTool(s *mcp.Server, h Host) {
 			req.Root, _ = a["root"].(bool)
 			req.Optional, _ = a["optional"].(bool)
 			req.Alongside, _ = a["alongside"].(bool)
+			if req.Settle, _ = a["settle"].(bool); req.Settle { // V0.delivered: the project's setting, read now as for a merge ask
+				req.SettleAuto = h.SettlesOnRequest(th)
+			}
 			if n, ok := a["timeoutSec"].(float64); ok {
 				req.TimeoutSec = int(n)
 			}
@@ -56,6 +60,9 @@ func runRequestTool(s *mcp.Server, h Host) {
 			}
 			if req.Optional {
 				return fmt.Sprintf("The owner sees it as a chip under your newest message, with %s, until the next turn starts. If they run it, the exit code and the output arrive as a message starting with [Fyr].", how), nil
+			}
+			if req.Settle {
+				return fmt.Sprintf("The owner sees a Run card with %s. When it exits 0 the thread's work is delivered and you are not woken; a failure or Not now arrives as a message starting with [Fyr].%s End your turn.", how, replaced), nil
 			}
 			return fmt.Sprintf("The owner sees a Run card with %s. When they run it, the exit code and the output arrive as a message starting with [Fyr] (a run that lasts over 10 s also tells you once when it started); if they choose Not now, you hear that too.%s End your turn or do other work meanwhile.", how, replaced), nil
 		}})
