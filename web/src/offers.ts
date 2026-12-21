@@ -5,6 +5,7 @@ import { dayMonth, clockTime, ago, clip } from "./format.ts";
 
 import type { Change, ChangeNeed, ChangePhase, Offer, OfferRun, PullRequest, Thread } from "./types.ts";
 import { shortHead, type RowPr } from "./pr.ts";
+import { deliveryWait } from "./delivery.ts";
 import type { Ask } from "./confirm.ts";
 
 const RAIL: ChangePhase[] = ["working", "review", "landed", "live"];
@@ -355,9 +356,12 @@ export function actionEventLine(d: Record<string, unknown> | undefined): { line:
   return { line: ok ? `“${label}” succeeded` : `“${label}” failed${d.exit ? ` (exit ${d.exit})` : ""}`, ok };
 }
 
-/** The thread's "settles when …" chip, or null when nothing is armed. A change is found by id, then key (V0.59 (7)). */
-export function settleLine(t: Pick<Thread, "settleWhenDone" | "settleWhenMerged" | "settleWhen" | "changes">): string | null {
-  if (t.settleWhenDone) return "settles when done";
+/** The thread's "settles when …" chip, or null when nothing is armed. A change is found by id, then key (V0.59 (7)).
+ *  V0.delivery-row: an auto delivery says what it waits for ("settles once read"). */
+export function settleLine(
+  t: Pick<Thread, "settleWhenDone" | "settleWhenMerged" | "settleWhen" | "changes"> & Partial<Pick<Thread, "settledAt" | "settleAsk" | "pinnedAt" | "running" | "activityAt" | "view">>,
+): string | null {
+  if (t.settleWhenDone) return deliveryWait(t) ?? "settles when done";
   if (t.settleWhenMerged) return "settles when merged";
   const w = t.settleWhen;
   if (!w?.change) return null;

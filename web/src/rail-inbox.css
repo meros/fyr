@@ -110,7 +110,12 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .rw .m{grid-column:2/4;grid-row:2;font:var(--t-note);color:var(--ink-muted)}
 .pr{display:inline-block;height:18px;padding:0 8px;border-radius:var(--ui-radius-pill);border:1px solid var(--line);font:var(--t-badge);color:var(--ink-muted);white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums} /* V0.row-calm, V0.multi-pr: "#9999 conflicts +2" whole */
 .pr.ok{color:var(--calm)}.pr.fail{color:var(--signal-ink);border-color:var(--signal-ink)}.pr.merged{background:var(--sunken)}
-.pr.none{display:none}
+.pr.dlv{max-width:100%;font-family:var(--ui)} /* V0.delivery-row: what the thread delivered, when it has no PR */
+.one .cl>.pr.dlv{max-width:min(360px,92cqi)} /* its words and what it waits for need more room than a PR's number */
+.pr.dlv code{font:inherit;background:none;padding:0;border:0;color:inherit}
+.pr.dlv .md-path.on,.tdlv .md-path.on{color:var(--harbour);cursor:pointer;text-decoration:underline;text-decoration-color:var(--harbour-border);text-underline-offset:2px} /* as a path in a message */
+.pr.dlv .md-path.on:hover,.tdlv .md-path.on:hover{text-decoration-color:currentColor}
+.tdlv code{font:inherit;background:none;padding:0;border:0}
 /* V0.rows-quiet, V0.compact-row-title-room (SPEC U16): compact rows give the title the full first line (cut at one line)
    beside the age. Rows without metadata (.no-meta) stay one line of 32 px (48 px on the phone); rows with metadata (↳,
    heavy work, detail, CPU/memory, PR/change/wake chips) place that quiet line on row 2 so titles are never crushed.

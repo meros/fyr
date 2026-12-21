@@ -16,6 +16,8 @@ import { AgentPill, threadAgent } from "./agent-ui.tsx";
 import { layers } from "./back-layer.ts";
 import { CardView } from "./card-ui.tsx";
 import { detailsSummary } from "./header-attention.ts";
+import { rowDelivery } from "./delivery.ts";
+import { DeliveryText } from "./delivery-ui.tsx";
 import { HostMark } from "./host-mark-ui.tsx";
 import { offlineLine, profilesOf, threadProvider, type HostProfiles } from "./hosts.ts";
 import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "./issues.ts";
@@ -73,6 +75,7 @@ export function ThreadDetails(p: ThreadDetailsProps) {
   const tokens = usageLabel(t.usage);
   const wake = wakeChip(t, p.now);
   const settle = settleLine(t);
+  const delivered = rowDelivery(t); // V0.delivery-row
   const change = changeChip(t);
   const prs = threadPrs(t);
   const multiRepo = hasMultipleRepos(prs);
@@ -127,6 +130,8 @@ export function ThreadDetails(p: ThreadDetailsProps) {
             </Button>
           </span>,
         )}
+      {/* V0.delivery-row: what it delivered and where, linked on both fronts */}
+      {delivered && row("Delivered", <span class="tdlv"><DeliveryText t={t} d={delivered} /></span>)}
       {settle &&
         row(
           "Settles",
