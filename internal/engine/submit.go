@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,11 +9,9 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -33,11 +30,11 @@ func (e *Engine) CommandAs(c api.Cmd, actor, front string) api.Reply {
 }
 
 // submit sends a command's Input down the one path: the owner's commands
-// and the agent's thread_send and thread_new. It checks what only the host
-// can know first (a project, a profile, an attachment, a folder on disk),
-// makes the record of a kind that makes one, and takes the path of the
-// kind's record: a thread, a project, or the host for a kind whose reply
-// waits for its effects.
+// and the agent's thread_send and thread_new. It runs the kind's prepare
+// first (prepare.go: what only the host can know or do), makes the record
+// of a kind that makes one, and takes the path of the kind's record: a
+// thread, a project, or the host for a kind whose reply waits for its run
+// (a declared host command, hostcmd.go) or its effects.
 func (e *Engine) submit(in core.Input) api.Reply {
 	k := core.Kinds[in.Kind]
 	if k == nil || !slices.Contains(k.From, in.Source.Principal()) {
@@ -79,20 +76,8 @@ func (e *Engine) submit(in core.Input) api.Reply {
 	if k.Await {
 		return e.await(in, k)
 	}
-	if in.Kind == core.KindThreadsHandover { // V0.quota-account-out: one press, a thread.handover each
-		return e.threadsHandover(in, a)
-	}
-	if in.Kind == hostkinds.KindHostSetupRun { // V0.208: the thread first
-		return e.startHostSetup(in.CmdID)
-	}
-	if in.Kind == core.KindProjectSetupRun { // V0.116: the thread first
-		return e.startSetup(a.Str("id"), in.Source, in.CmdID, true) // V0.linked-values-sync: the owner asked
-	}
-	if in.Kind == core.KindProjectPlaybookRun { // V0.project-playbook: a thread, no record
-		return e.startPlaybookRun(a.Str("id"), in.CmdID)
-	}
-	if in.Kind == core.KindProjectSharedImage { // V0.linked-values-sync: the picture first
-		if r, ok := e.storeSharedImage(a); !ok {
+	if p := prepares[in.Kind]; p != nil { // prepare.go
+		if r, done := p(e, &in, a); done {
 			return r
 		}
 	}
@@ -105,53 +90,6 @@ func (e *Engine) submit(in core.Input) api.Reply {
 	}
 	if k.On == core.RecGoal { // V0.goals-record
 		return e.applyGoal(in)
-	}
-	if in.Kind == "thread.setProject" && a.Str("projectId") != "" {
-		e.mu.Lock()
-		ok := e.projects[a.Str("projectId")] != nil
-		e.mu.Unlock()
-		if !ok {
-			return api.Reply{Error: "no project " + a.Str("projectId"), Status: 400}
-		}
-	}
-	if in.Kind == "thread.handover" || in.Kind == core.KindAutoFallback {
-		profileID := a.Str("profile")
-		if af, ok := in.Args.(core.AutoFallbackArgs); ok && af.Profile != "" {
-			profileID = af.Profile
-		}
-		if e.ProfileExists != nil && profileID != "" && !e.ProfileExists(profileID) {
-			return api.Reply{Error: "no profile " + profileID, Status: 400}
-		}
-		if profileID != "" { // decision 0046, V0.provider-policy: server-side isolation
-			if errMsg := e.checkProviderAllowed(profileID, e.projectForThread(in.Thread)); errMsg != "" {
-				return api.Reply{Error: errMsg, Status: 403}
-			}
-		}
-	}
-	if in.Kind == core.KindWakeOnQuota {
-		prov, win, at, err := e.resolveQuotaReset(context.Background(), in.Thread, a.Str("provider"), a.Str("window"))
-		if err != nil {
-			status := 409
-			if errors.Is(err, core.ErrBadArgs) {
-				status = 400
-			}
-			return api.Reply{Error: err.Error(), Status: status}
-		}
-		args := maps.Clone(a)
-		args["provider"] = prov
-		args["window"] = win
-		args["at"] = at.UTC().Format(time.RFC3339)
-		if args.Str("id") == "" {
-			args["id"] = NewID("w_")
-		}
-		in.Args = args
-	}
-	if in.Kind == "thread.create" || in.Kind == "thread.send" {
-		for _, id := range core.AttachmentIDs(a) {
-			if e.AttachmentExists == nil || !e.AttachmentExists(id) {
-				return api.Reply{Error: "unknown attachment " + id, Status: 400}
-			}
-		}
 	}
 	var fresh *core.Thread
 	var scratch string
@@ -273,7 +211,11 @@ func (e *Engine) await(in core.Input, k *core.InputKind) api.Reply {
 		if err != nil {
 			return rejected(err)
 		}
-		effs, reply = res.Effects, api.Reply{OK: true, Status: 200, Result: res.Reply}
+		if run, ok := hostCmds[in.Kind]; ok { // a declared host command (hostcmd.go)
+			reply = run(e, in, res.Reply)
+		} else {
+			effs, reply = res.Effects, api.Reply{OK: true, Status: 200, Result: res.Reply}
+		}
 	} else {
 		p, err := e.apply(in, nil)
 		if err != nil {

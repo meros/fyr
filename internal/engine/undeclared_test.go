@@ -13,6 +13,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 )
@@ -434,12 +435,12 @@ func TestC9TheCommandsAreTheOwnersOnly(t *testing.T) {
 	e, _, _, _ := undEngine(t)
 	var got []string
 	e.HeavyRemove = func(p string) bool { got = append(got, p); return true }
-	for _, k := range []string{core.KindHeavyRemove, core.KindUndeclaredSettings} {
+	for _, k := range []string{hostkinds.KindHeavyRemove, hostkinds.KindUndeclaredSettings} {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: k, Args: map[string]any{"pattern": "x"}}); err == nil {
 			t.Errorf("%s accepted from an observer", k)
 		}
 	}
-	if r := e.Command(api.Cmd{CommandID: "c1", Action: core.KindHeavyRemove, Args: map[string]any{"pattern": "x"}}); !r.OK || len(got) != 1 {
+	if r := e.Command(api.Cmd{CommandID: "c1", Action: hostkinds.KindHeavyRemove, Args: map[string]any{"pattern": "x"}}); !r.OK || len(got) != 1 {
 		t.Fatalf("%+v %v", r, got)
 	}
 }

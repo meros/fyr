@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 func TestEngineApprovalContext(t *testing.T) {
@@ -133,7 +134,7 @@ func TestEngineSystemAgentsApprovalDefaultAndOverride(t *testing.T) {
 	}
 
 	// Setting $default on JobApproval is allowed without ProfileExists("$default").
-	if r := h.cmd(core.KindSystemAgentsSet, "", core.Args{"job": core.JobApproval, "profile": core.ProfileSystemDefault}); !r.OK {
+	if r := h.cmd(hostkinds.KindSystemAgentsSet, "", core.Args{"job": core.JobApproval, "profile": core.ProfileSystemDefault}); !r.OK {
 		t.Fatalf("set $default on approval: %+v", r)
 	}
 	v2 := h.e.SystemAgentsView()
@@ -147,7 +148,7 @@ func TestEngineSystemAgentsApprovalDefaultAndOverride(t *testing.T) {
 	}
 
 	// Setting $default on a non-thread job is refused.
-	if r := h.cmd(core.KindSystemAgentsSet, "", core.Args{"job": core.JobTitle, "profile": core.ProfileSystemDefault}); r.OK {
+	if r := h.cmd(hostkinds.KindSystemAgentsSet, "", core.Args{"job": core.JobTitle, "profile": core.ProfileSystemDefault}); r.OK {
 		t.Fatalf("$default should be refused for title job: %+v", r)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 )
@@ -234,18 +235,18 @@ func TestRerunClassesAreTheOwnersCommand(t *testing.T) {
 	var got []map[string]any
 	e.RerunSet = func(a map[string]any) error { got = append(got, a); return nil }
 	guardDeps(t, e)
-	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindRerunClasses, Args: map[string]any{"add": "make test"}}); err == nil {
+	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: hostkinds.KindRerunClasses, Args: map[string]any{"add": "make test"}}); err == nil {
 		t.Fatal("accepted from an observer")
 	}
 	for _, bad := range []map[string]any{{}, {"add": "a", "remove": "b"}, {"add": "  "}} {
-		if r := e.Command(api.Cmd{CommandID: "bad", Action: core.KindRerunClasses, Args: bad}); r.OK {
+		if r := e.Command(api.Cmd{CommandID: "bad", Action: hostkinds.KindRerunClasses, Args: bad}); r.OK {
 			t.Fatalf("accepted %v", bad)
 		}
 	}
-	if r := e.Command(api.Cmd{CommandID: "c1", Action: core.KindRerunClasses, Args: map[string]any{"add": " make test "}}); !r.OK || len(got) != 1 || got[0]["add"] != "make test" {
+	if r := e.Command(api.Cmd{CommandID: "c1", Action: hostkinds.KindRerunClasses, Args: map[string]any{"add": " make test "}}); !r.OK || len(got) != 1 || got[0]["add"] != "make test" {
 		t.Fatalf("%+v %v", r, got)
 	}
-	if r := e.Command(api.Cmd{CommandID: "c2", Action: core.KindRerunClasses, Args: map[string]any{"remove": "make test"}}); !r.OK || len(got) != 2 {
+	if r := e.Command(api.Cmd{CommandID: "c2", Action: hostkinds.KindRerunClasses, Args: map[string]any{"remove": "make test"}}); !r.OK || len(got) != 2 {
 		t.Fatalf("%+v %v", r, got)
 	}
 }

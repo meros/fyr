@@ -1,21 +1,12 @@
-// Package hostkinds holds the owner's host commands (V0.core-hostkinds):
-// the provider registry, deploy and update now, the setup wizard's fixes,
-// the host order and the host marks. They change no record of the state, only
-// the host's own setup, through their effects. Core never reads them: they
-// register their InputKinds with core.RegisterKind, and the engine imports
-// this package for the effects it runs.
+// Package hostkinds names the owner's host commands (V0.core-hostkinds) and
+// holds the rules of the host marks. A host command changes the host's own
+// setup, outside the state of any record. Core never reads them: the engine
+// declares each one, with its typed args, their check and its run, in
+// internal/engine/hostcmd_*.go (host.setupRun and threads.handover in
+// prepare.go); the fronts and the tests send them by these names.
 package hostkinds
 
-import (
-	"fmt"
-	"time"
-
-	"github.com/meros/fyr/internal/core"
-)
-
-// The host commands whose reply waits for their effect (#48,
-// InputKind.Await): the provider commands (V0.50) and host setup commands
-// change the host's own setup, outside the state, and report what they did.
+// The host's own setup.
 const (
 	// KindDeployNow is the owner's Restart now (V0.83): a deploy that
 	// waits for running threads switches at once.
@@ -25,6 +16,14 @@ const (
 	KindUpdateNow = "host.updateNow"
 	// KindHostSetupFix runs one setup wizard fix action on the host (decision 0037).
 	KindHostSetupFix = "host.setupFix"
+	// KindHostSetupRun starts this host's mark setup run (V0.208): a thread,
+	// which the owner or the host starts.
+	KindHostSetupRun = "host.setupRun"
+	// KindThreadsHandover is the owner's one press that moves a set of
+	// threads to one provider (V0.quota-account-out (3)): the engine applies
+	// thread.handover to each, so each gets the handover it would get alone.
+	// Its args are {profile, threads: [{id, model?, effort?}]}.
+	KindThreadsHandover = "threads.handover"
 )
 
 // KindRefreshModels asks a provider for its models now (V0.120).
@@ -37,43 +36,69 @@ var ProviderKinds = []string{"provider.import", "provider.create", "provider.upd
 	"provider.mcpList", "provider.mcpAdd", "provider.mcpRemove", "provider.mcpLogin", "provider.mcpLoginCode",
 	"provider.mcpLoginCancel", "provider.mcpLogout"}
 
-// The effects of the host kinds; Request carries the command.
+// The owner's values that every front writes to every host it follows.
 const (
-	EffectProvider core.EffectKind = "provider"
-	// EffectDeployNow stops a deploy's drain (V0.83).
-	EffectDeployNow core.EffectKind = "deploy.now"
-	// EffectUpdateNow starts the install of the newest release (V0.126).
-	EffectUpdateNow core.EffectKind = "update.now"
-	// EffectHostSetupFix runs a setup wizard fix action on the host (decision 0037).
-	EffectHostSetupFix core.EffectKind = "host.setupFix"
+	// KindHostOrderSet is the owner's host order (V0.132, decision 0016):
+	// which host is first, the default for anything that names none, on
+	// every front. The newest (`at`) wins.
+	KindHostOrderSet = "host.hostOrder"
+	// KindProjectGroupsSet is the owner's project groups (decision 0047),
+	// replicated across hosts, newest wins per group.
+	KindProjectGroupsSet = "host.projectGroupsSet"
+	// KindProjectGroupSetProviders is this host's own provider policy for a
+	// project group (decision 0047).
+	KindProjectGroupSetProviders = "projectGroup.setProviders"
 )
 
-// ownerOnly: only the owner sends these; no agent tool does.
-var ownerOnly = []string{core.ByOwner}
+// Heavy work on the host.
+const (
+	// KindJobReset is the owner's Reset of a learned job class (decision
+	// 0029 S3): its cost goes back to the prior until it is learned again.
+	KindJobReset = "host.jobReset"
+	// KindHeavyQueue is the owner's Run now or Cancel of a waiting heavy job
+	// (V0.heavy-queue), so no agent jumps the queue or drops another's job.
+	KindHeavyQueue = "host.heavyQueue"
+	// KindSlotOrderSet is the owner's order of the queue for heavy-job slots
+	// (V0.137): which queued thread gets the next free slot.
+	KindSlotOrderSet = "host.slotOrder"
+	// KindHeavyRemove removes a learned heavy command (V0.164).
+	KindHeavyRemove = "host.heavyRemove"
+	// KindUndeclaredSettings sets the thresholds of undeclared heavy work
+	// (V0.209).
+	KindUndeclaredSettings = "host.undeclaredSettings"
+	// KindServicePatterns adds or removes a service pattern (V0.services-not-jobs).
+	KindServicePatterns = "host.servicePatterns"
+	// KindRerunClasses adds or removes a class the guard may kill and rerun
+	// (V0.rerun-classes).
+	KindRerunClasses = "host.rerunClasses"
+)
 
-// reject is core's rejection of an Input with code.
-func reject(code core.RejectCode, format string, a ...any) *core.Rejection {
-	return &core.Rejection{Code: code, Reason: fmt.Sprintf(format, a...)}
-}
+// The owner's presses on what the host found.
+const (
+	// KindInvariantFix is an invariant card's Fix it (V0.load-invariants,
+	// V0.thread-invariants): a thread in the host's Fyr checkout with the
+	// evidence. Fyr never starts the fix by itself.
+	KindInvariantFix = "host.invariantFix"
+	// KindInvariantDismiss closes an invariant's card; no card of it comes
+	// for a day.
+	KindInvariantDismiss = "host.invariantDismiss"
+	// KindLeftoverEnd ends one leftover process (V0.176).
+	KindLeftoverEnd = "host.leftoverEnd"
+	// KindLeftoverKeep keeps one leftover process for some hours (V0.176).
+	KindLeftoverKeep = "host.leftoverKeep"
+	// KindTempRemove removes a listed temporary folder (V0.176).
+	KindTempRemove = "host.tempRemove"
+)
 
-func init() {
-	command := func(eff core.EffectKind) func(core.Rec, core.Input, time.Time) (core.Result, error) {
-		return func(_ core.Rec, in core.Input, _ time.Time) (core.Result, error) {
-			return core.Result{Effects: []core.Effect{{Kind: eff, Request: &core.EffectReq{Action: in.Kind, Args: core.MapArgs(in)}}}}, nil
-		}
-	}
-	for _, name := range ProviderKinds {
-		core.RegisterKind(&core.InputKind{Name: name, On: core.RecHost, From: ownerOnly, Await: true, Reduce: command(EffectProvider)})
-	}
-	// V0.83: only the owner forces a deploy; no agent tool sends it.
-	core.RegisterKind(&core.InputKind{Name: KindDeployNow, On: core.RecHost, From: ownerOnly, Await: true, Reduce: func(core.Rec, core.Input, time.Time) (core.Result, error) {
-		return core.Result{Effects: []core.Effect{{Kind: EffectDeployNow}}}, nil
-	}})
-	// V0.126: only the owner leaves a local build or updates outside the
-	// quiet period; an agent asks fyr.deploy instead.
-	core.RegisterKind(&core.InputKind{Name: KindUpdateNow, On: core.RecHost, From: ownerOnly, Await: true, Reduce: func(core.Rec, core.Input, time.Time) (core.Result, error) {
-		return core.Result{Effects: []core.Effect{{Kind: EffectUpdateNow}}}, nil
-	}})
-	// Decision 0037: the setup wizard's fixes are owner-only host commands.
-	core.RegisterKind(&core.InputKind{Name: KindHostSetupFix, On: core.RecHost, From: ownerOnly, Await: true, Reduce: command(EffectHostSetupFix)})
-}
+// The owner's settings of the host.
+const (
+	// KindAutoDeploySet switches auto-deploy (V0.111): Fyr approves an
+	// agent's fyr.deploy ask itself once its gate passed the checkout.
+	KindAutoDeploySet = "host.autoDeploy"
+	// KindFreezeAllSet is the owner's freeze of all work on the host and its
+	// thaw (V0.freeze-all).
+	KindFreezeAllSet = "host.freezeAll"
+	// KindSystemAgentsSet picks the provider and model of the calls Fyr
+	// starts itself (V0.115), for all jobs or one.
+	KindSystemAgentsSet = "host.systemAgents"
+)

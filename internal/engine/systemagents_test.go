@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // SPEC V0.115 (1)-(3): the owner sets the system agents' provider and model on
@@ -20,13 +21,13 @@ func TestSystemAgentsSetting(t *testing.T) {
 	if s := h.e.SystemAgents(); s.Default != (core.SystemAgentChoice{}) || len(s.Jobs) != 0 {
 		t.Fatalf("not empty by default: %+v", s)
 	}
-	if r := h.cmd(core.KindSystemAgentsSet, "", core.Args{"profile": "gone", "model": "x"}); r.OK || !strings.Contains(r.Error, `"gone"`) {
+	if r := h.cmd(hostkinds.KindSystemAgentsSet, "", core.Args{"profile": "gone", "model": "x"}); r.OK || !strings.Contains(r.Error, `"gone"`) {
 		t.Fatalf("an unknown provider was accepted: %+v", r)
 	}
-	if r := h.cmd(core.KindSystemAgentsSet, "", core.Args{"profile": "claude", "model": "claude-haiku-5-5"}); !r.OK {
+	if r := h.cmd(hostkinds.KindSystemAgentsSet, "", core.Args{"profile": "claude", "model": "claude-haiku-5-5"}); !r.OK {
 		t.Fatalf("default: %+v", r)
 	}
-	if r := h.cmd(core.KindSystemAgentsSet, "", core.Args{"job": core.JobSetup, "profile": "zai", "model": "glm-4.6"}); !r.OK {
+	if r := h.cmd(hostkinds.KindSystemAgentsSet, "", core.Args{"job": core.JobSetup, "profile": "zai", "model": "glm-4.6"}); !r.OK {
 		t.Fatalf("setup: %+v", r)
 	}
 	s := h.e.SystemAgents()
@@ -58,7 +59,7 @@ func TestSystemAgentsSetting(t *testing.T) {
 	if got := h2.e.SystemAgents().For(core.JobSetup); got.Profile != "zai" {
 		t.Fatalf("after restart %+v", got)
 	}
-	if r := h2.cmdID("clear-setup", core.KindSystemAgentsSet, "", core.Args{"job": core.JobSetup, "clear": true}); !r.OK {
+	if r := h2.cmdID("clear-setup", hostkinds.KindSystemAgentsSet, "", core.Args{"job": core.JobSetup, "clear": true}); !r.OK {
 		t.Fatalf("clear: %+v", r)
 	}
 	if got := h2.e.SystemAgents().For(core.JobSetup); got.Profile != "claude" {

@@ -3,9 +3,8 @@ package core
 import "time"
 
 // The thread kinds whose reply waits for their effect (#48, InputKind.Await)
-// or that bring a thread in from another host. The host's own commands (the
-// provider registry, deploy and update, setup fixes, host order and marks)
-// are in core/hostkinds (V0.core-hostkinds).
+// or that bring a thread in from another host. The host's own commands are
+// named in core/hostkinds and declared in the engine (internal/engine/hostcmd.go).
 const (
 	// KindCancelMessage needs the agent's answer before it can say the agent
 	// never sees the message (V0.33).

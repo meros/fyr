@@ -9,6 +9,7 @@ import (
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 // fakeProcs records the freeze and thaw of the host's job control.
@@ -32,7 +33,7 @@ func TestFreezeAllHoldsMessagesUntilTheThaw(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	procs := &fakeProcs{}
 	h.e.FreezeAllDeps = FreezeAllDeps{Procs: procs}
-	if r := h.cmd(core.KindFreezeAllSet, "", core.Args{"on": true}); !r.OK {
+	if r := h.cmd(hostkinds.KindFreezeAllSet, "", core.Args{"on": true}); !r.OK {
 		t.Fatalf("freeze: %+v", r)
 	}
 	if st := h.e.FreezeAll(); !st.On || st.Since == nil {
@@ -60,7 +61,7 @@ func TestFreezeAllHoldsMessagesUntilTheThaw(t *testing.T) {
 		t.Fatal("an agent started during the freeze")
 	}
 
-	if r := h.cmd(core.KindFreezeAllSet, "", core.Args{"on": false}); !r.OK {
+	if r := h.cmd(hostkinds.KindFreezeAllSet, "", core.Args{"on": false}); !r.OK {
 		t.Fatalf("thaw: %+v", r)
 	}
 	if _, th := procs.counts(); th != 1 {
@@ -75,7 +76,7 @@ func TestFreezeAllHoldsMessagesUntilTheThaw(t *testing.T) {
 // The freeze outlives a restart: the new fyrd freezes again at its start.
 func TestFreezeAllOutlivesARestart(t *testing.T) {
 	h := newHarness(t, time.Minute)
-	if r := h.cmd(core.KindFreezeAllSet, "", core.Args{"on": true}); !r.OK {
+	if r := h.cmd(hostkinds.KindFreezeAllSet, "", core.Args{"on": true}); !r.OK {
 		t.Fatalf("freeze: %+v", r)
 	}
 	h2 := startHarness(t, h.dir, h.db, time.Minute)
@@ -99,7 +100,7 @@ func TestFreezeAllHoldsAutoDeploy(t *testing.T) {
 	guardDeps(t, h.e)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
-	if r := h.cmd(core.KindFreezeAllSet, "", core.Args{"on": true}); !r.OK {
+	if r := h.cmd(hostkinds.KindFreezeAllSet, "", core.Args{"on": true}); !r.OK {
 		t.Fatalf("freeze: %+v", r)
 	}
 	askDeployTool(t, h, id, "/src/fyr")
@@ -109,11 +110,11 @@ func TestFreezeAllHoldsAutoDeploy(t *testing.T) {
 		t.Fatalf("auto-deploy ran during the freeze: %d deploys, gate %d", len(deployCalls(h)), g.calls())
 	}
 	h.e.TrainOnce(context.Background()) // returns at once
-	if r := h.cmd(core.KindFreezeAllSet, "", core.Args{"on": false}); !r.OK {
+	if r := h.cmd(hostkinds.KindFreezeAllSet, "", core.Args{"on": false}); !r.OK {
 		t.Fatalf("thaw: %+v", r)
 	}
 	eventually(t, "the deploy that waited ran", func() bool { return len(deployCalls(h)) == 1 })
-	if r := h.cmd(core.KindFreezeAllSet, "", core.Args{"on": "yes"}); r.OK || !strings.Contains(r.Error, "on must be") {
+	if r := h.cmd(hostkinds.KindFreezeAllSet, "", core.Args{"on": "yes"}); r.OK || !strings.Contains(r.Error, "on must be") {
 		t.Fatalf("a bad argument: %+v", r)
 	}
 }

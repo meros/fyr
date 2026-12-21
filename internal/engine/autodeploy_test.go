@@ -11,6 +11,7 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 const goodCommit = "c0ffee1234567890c0ffee1234567890c0ffee12"
@@ -116,7 +117,7 @@ func TestAutoDeployByTheSetting(t *testing.T) {
 	}
 
 	// The owner turns it off: a new ask waits with no gate and no line.
-	if r := h.cmd(core.KindAutoDeploySet, "", core.Args{"on": false}); !r.OK {
+	if r := h.cmd(hostkinds.KindAutoDeploySet, "", core.Args{"on": false}); !r.OK {
 		t.Fatalf("off: %+v", r)
 	}
 	askDeployTool(t, h, id, "/src/fyr")
@@ -131,7 +132,7 @@ func TestAutoDeployByTheSetting(t *testing.T) {
 	// On again: the waiting clean ask runs at once.
 	h2.e.DeployGate = g.check
 	guardDeps(t, h2.e)
-	if r := h2.cmd(core.KindAutoDeploySet, "", core.Args{"on": true}); !r.OK {
+	if r := h2.cmd(hostkinds.KindAutoDeploySet, "", core.Args{"on": true}); !r.OK {
 		t.Fatalf("on: %+v", r)
 	}
 	eventually(t, "the waiting ask ran", func() bool { return len(deployCalls(h2)) == 1 })
