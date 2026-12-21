@@ -1,0 +1,10 @@
+# V0.kept-sends: a message to a thread with an open card for the owner is kept and delivered after the owner answers
+
+→ V0.22, 5.12, 12.3 (an agent never answers another thread's card). *Amends V0.22: `thread_send` to a thread with an open question or approval is no longer refused.* (#1153: coordinating threads met about 25 refusals in a week; a lead could not pass the owner's answer on to a member because an unrelated card was open there, and had to remember the message and try again by hand.)
+
+1. **Kept, not refused.** `thread_send` to a thread with an open question or approval for the owner (`Decisions`) applies `thread.keep`: the message is stored on the target (`Thread.Kept`: id, sender, text, time) and the sender is told it is kept and goes after the owner answers. The send limit (30 an hour) counts it as before. At most 50 messages wait on one thread.
+2. **Never while a card is open.** A kept message reaches the agent only when no card is open on the thread: after the owner's answer, or after the card is withdrawn or void. The post-reduce step `kept.release` runs after `notices`, so in the reduce that closes the last card the agent hears about its card first and the kept messages come after, in order. A thread in a handover, archived, or waiting for its provider's quota keeps them until that ends.
+3. **Marked.** A kept message goes as the sender's ordinary `thread.send` (`from` the sending thread, "From thread …" to the agent) and begins "(Kept N min while this thread waited on the owner; written before the owner answered, so it is not the owner's answer.)".
+4. **Nothing closes the owner's card.** `thread.keep` changes only `Kept`; an agent still cannot answer or cancel another thread's card, and a direct `thread.send` from an agent to a thread with an open card is still refused.
+
+Tests: `internal/core/kept_test.go` (TestKeptSendWaitsForTheOwnersCards, TestKeptSendNeverAnswersTheCard); `internal/engine/threads_tools_test.go` (TestThreadSend, TestThreadSendKeptUntilTheOwnerAnswers).
