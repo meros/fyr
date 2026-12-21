@@ -227,9 +227,11 @@ func (s *Server) LinkHandler(g PeerGate) http.Handler {
 			http.Error(w, "this install is not in the roster", http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !g.MayDrive(id) {
-			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "this host does not take commands from that install"})
-			return
+		if !g.MayDrive(id) { // 0042 Amendment 1 (5): by the class of the call, not its method
+			r = readOnly(r, map[string]any{"ok": false, "error": "this host does not take commands from that install"})
+			if !allowRoute(w, r) {
+				return
+			}
 		}
 		ctx, cancel := context.WithCancel(r.Context())
 		defer g.Track(id, cancel)()
@@ -248,7 +250,7 @@ type linkInfo struct {
 // routes is the host protocol; mcp adds the agents' endpoint, which only the
 // main port serves.
 func (s *Server) routes(mcp bool) http.Handler {
-	mux := http.NewServeMux()
+	mux := &routeMux{ServeMux: http.NewServeMux()}
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/stream", s.stream)
 	mux.HandleFunc("GET /api/threads/{id}", s.thread)
@@ -791,6 +793,9 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	if !api.DecodeBody(w, r, &c, 64<<20) {
 		return
 	}
+	if !allowKind(w, r, c.Action) {
+		return
+	}
 	actor, front := "", ""
 	if p, ok := principal.From(r.Context()); ok { // the pipe and the peer listener (decision 0030 3.3)
 		actor, front = string(p.Kind)+":"+p.ID, p.Front
@@ -1070,7 +1075,7 @@ const maxZoomPage = 8 << 20
 
 // fsRoutes are the host folder picker's calls (SPEC 0.5 V0.42): read-only
 // except mkdir, confined to the owner's home folder; a refused path is 400.
-func (s *Server) fsRoutes(mux *http.ServeMux) {
+func (s *Server) fsRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
 		l, err := s.FS.List(r.URL.Query().Get("path"))
 		if err != nil {
