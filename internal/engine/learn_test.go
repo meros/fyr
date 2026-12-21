@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
 )
@@ -43,11 +43,11 @@ func TestS3OwnerResetsAClass(t *testing.T) {
 	var reset string
 	e.JobReset = func(class string) bool { reset = class; return class == "fyr: make test" }
 	guardDeps(t, e)
-	r := e.Command(api.Cmd{CommandID: "c1", Action: core.KindJobReset, Args: map[string]any{"class": "fyr: make test"}})
+	r := e.Command(api.Cmd{CommandID: "c1", Action: hostkinds.KindJobReset, Args: map[string]any{"class": "fyr: make test"}})
 	if !r.OK || reset != "fyr: make test" {
 		t.Fatalf("%+v %q", r, reset)
 	}
-	if r := e.Command(api.Cmd{CommandID: "c2", Action: core.KindJobReset, Args: map[string]any{"class": "nope"}}); r.OK {
+	if r := e.Command(api.Cmd{CommandID: "c2", Action: hostkinds.KindJobReset, Args: map[string]any{"class": "nope"}}); r.OK {
 		t.Fatalf("an unknown class: %+v", r)
 	}
 }

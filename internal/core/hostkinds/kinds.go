@@ -41,3 +41,26 @@ const (
 	// project group (decision 0047).
 	KindProjectGroupSetProviders = "projectGroup.setProviders"
 )
+
+// Heavy work on the host.
+const (
+	// KindJobReset is the owner's Reset of a learned job class (decision
+	// 0029 S3): its cost goes back to the prior until it is learned again.
+	KindJobReset = "host.jobReset"
+	// KindHeavyQueue is the owner's Run now or Cancel of a waiting heavy job
+	// (V0.heavy-queue), so no agent jumps the queue or drops another's job.
+	KindHeavyQueue = "host.heavyQueue"
+	// KindSlotOrderSet is the owner's order of the queue for heavy-job slots
+	// (V0.137): which queued thread gets the next free slot.
+	KindSlotOrderSet = "host.slotOrder"
+	// KindHeavyRemove removes a learned heavy command (V0.164).
+	KindHeavyRemove = "host.heavyRemove"
+	// KindUndeclaredSettings sets the thresholds of undeclared heavy work
+	// (V0.209).
+	KindUndeclaredSettings = "host.undeclaredSettings"
+	// KindServicePatterns adds or removes a service pattern (V0.services-not-jobs).
+	KindServicePatterns = "host.servicePatterns"
+	// KindRerunClasses adds or removes a class the guard may kill and rerun
+	// (V0.rerun-classes).
+	KindRerunClasses = "host.rerunClasses"
+)

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard/resource"
 
@@ -140,9 +139,9 @@ func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 	e.Undeclared = func() []resource.Undeclared { return []resource.Undeclared{flagFor(a, *now)} }
 	guardDeps(t, e)
 	for i, c := range []api.Cmd{
-		{Action: core.KindHeavyRemove, Args: map[string]any{"pattern": "make check"}},
-		{Action: core.KindUndeclaredSettings, Args: map[string]any{"on": false}},
-		{Action: core.KindServicePatterns, Args: map[string]any{"add": "rails server"}},
+		{Action: hostkinds.KindHeavyRemove, Args: map[string]any{"pattern": "make check"}},
+		{Action: hostkinds.KindUndeclaredSettings, Args: map[string]any{"on": false}},
+		{Action: hostkinds.KindServicePatterns, Args: map[string]any{"add": "rails server"}},
 		{Action: hostkinds.KindUpdateNow},
 		{Action: hostkinds.KindHostSetupFix, Args: map[string]any{"action": "clt"}},
 	} {

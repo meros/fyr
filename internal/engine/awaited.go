@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"errors"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
@@ -51,12 +50,6 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(500, err.Error())
 		}
 		reply.Result = e.AutoDeploy()
-	case core.EffectJobReset: // decision 0029 S3: the owner's Reset of a learned class
-		c, _ := ef.Request.Args["class"].(string)
-		if e.JobReset == nil || !e.JobReset(c) {
-			return fail(404, "No learned job class "+c)
-		}
-		reply.Result = map[string]any{"class": c}
 	case core.EffectLeftoverEnd: // V0.176
 		id, _ := ef.Request.Args["id"].(string)
 		if e.LeftoverEnd == nil {
@@ -85,63 +78,6 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(409, err.Error())
 		}
 		reply.Result = map[string]any{"path": p}
-	case core.EffectHeavyRemove:
-		p, _ := ef.Request.Args["pattern"].(string)
-		if e.HeavyRemove == nil || !e.HeavyRemove(p) {
-			return fail(404, "No such heavy command")
-		}
-		reply.Result = map[string]any{"pattern": p}
-	case core.EffectServicePatterns: // V0.services-not-jobs
-		if e.ServicePatterns == nil {
-			return fail(409, "This host keeps no service patterns")
-		}
-		add, _ := ef.Request.Args["add"].(string)
-		remove, _ := ef.Request.Args["remove"].(string)
-		if err := e.ServicePatterns(add, remove); err != nil {
-			return fail(400, err.Error())
-		}
-		reply.Result = ef.Request.Args
-	case core.EffectUndeclaredSettings:
-		if e.UndeclaredSettings == nil {
-			return fail(409, "This host cannot change these settings")
-		}
-		if err := e.UndeclaredSettings(ef.Request.Args); err != nil {
-			return fail(400, err.Error())
-		}
-		reply.Result = ef.Request.Args
-	case core.EffectRerunClasses: // V0.rerun-classes
-		if e.RerunSet == nil {
-			return fail(409, "This host cannot kill and rerun jobs")
-		}
-		if err := e.RerunSet(ef.Request.Args); err != nil {
-			return fail(400, err.Error())
-		}
-		reply.Result = ef.Request.Args
-	case core.EffectSlotOrderSet: // V0.137: the owner's order of the slot queue
-		if e.Slots == nil || e.Slots.Off() {
-			return fail(409, "This host has no slots for heavy jobs")
-		}
-		var owners []string
-		for _, x := range ef.Request.Args["owners"].([]any) {
-			owners = append(owners, x.(string))
-		}
-		reply.Result = e.Slots.Reorder(owners)
-	case core.EffectHeavyQueue: // V0.heavy-queue: the owner's Run now or Cancel
-		th, _ := ef.Request.Args["thread"].(string)
-		act, _ := ef.Request.Args["action"].(string)
-		var err error
-		if act == core.HeavyCancel {
-			err = e.HeavyCancel(th)
-		} else {
-			err = e.HeavyFront(th)
-		}
-		if errors.Is(err, ErrNotWaiting) {
-			return fail(409, err.Error())
-		}
-		if err != nil {
-			return fail(500, err.Error())
-		}
-		reply.Result = e.HeavyQueue()
 	case core.EffectSystemAgentsSet: // V0.115: the owner's setting
 		a := ef.Request.Args
 		job, _ := a["job"].(string)

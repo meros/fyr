@@ -11,6 +11,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -23,7 +24,7 @@ func queueOf(e *Engine) map[string]resource.QueueEntry {
 }
 
 func heavyCmd(e *Engine, id, thread, action string) api.Reply {
-	return e.Command(api.Cmd{CommandID: id, Action: core.KindHeavyQueue, Args: map[string]any{"thread": thread, "action": action}})
+	return e.Command(api.Cmd{CommandID: id, Action: hostkinds.KindHeavyQueue, Args: map[string]any{"thread": thread, "action": action}})
 }
 
 func TestHeavyQueueRunningAndQueuedInOneOrder(t *testing.T) {
@@ -220,7 +221,7 @@ func TestHeavyQueueIsOwnerOnly(t *testing.T) {
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
 	e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b1"})
 	for _, act := range []string{core.HeavyFront, core.HeavyCancel} {
-		if _, err := e.Apply(core.Input{Source: core.FromAgent, Thread: b, Kind: core.KindHeavyQueue, Args: map[string]any{"thread": b, "action": act}}); err == nil {
+		if _, err := e.Apply(core.Input{Source: core.FromAgent, Thread: b, Kind: hostkinds.KindHeavyQueue, Args: map[string]any{"thread": b, "action": act}}); err == nil {
 			t.Fatalf("an agent sent %s", act)
 		}
 	}

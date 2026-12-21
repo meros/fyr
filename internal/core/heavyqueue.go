@@ -2,18 +2,13 @@ package core
 
 import (
 	"errors"
-	"strings"
 	"time"
 )
 
-// The owner's actions on the host's one queue of heavy jobs (V0.heavy-queue):
-// Run now moves a waiting job to the front, Cancel drops it. Owner only (a
-// host command with a receipt); no agent tool sends it, so an agent cannot
-// jump the queue or drop another thread's job.
+// The host's one queue of heavy jobs (V0.heavy-queue): the owner's Run now
+// moves a waiting job to the front, Cancel drops it (host.heavyQueue, a host
+// command the engine declares).
 const (
-	KindHeavyQueue = "host.heavyQueue"
-	// EffectHeavyQueue runs the owner's action on the host's queue.
-	EffectHeavyQueue EffectKind = "heavyQueue.act"
 	// KindHeavyCancelled: the owner cancelled the thread's waiting heavy
 	// job; its agent is told once.
 	KindHeavyCancelled = "heavy.cancelled"
@@ -27,16 +22,6 @@ const (
 type HeavyCancelledArgs struct{ Class string }
 
 func init() {
-	RegisterKind(&InputKind{Name: KindHeavyQueue, On: RecHost, From: ownerOnly, Await: true, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-		a := mapArgs(in)
-		th, _ := a["thread"].(string)
-		act, _ := a["action"].(string)
-		th = strings.TrimSpace(th)
-		if th == "" || (act != HeavyFront && act != HeavyCancel) {
-			return Result{}, reject(RejectBadArgs, "host.heavyQueue needs a thread and an action (%s or %s)", HeavyFront, HeavyCancel)
-		}
-		return Result{Effects: []Effect{{Kind: EffectHeavyQueue, Request: &EffectReq{Action: KindHeavyQueue, Args: map[string]any{"thread": th, "action": act}}}}}, nil
-	}})
 	RegisterKind(&InputKind{Name: KindHeavyCancelled, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
 		a, ok := in.Args.(HeavyCancelledArgs)
 		if !ok {
