@@ -166,7 +166,7 @@ func (f *Front) readOnlyRoute(mux muxer, need, wide func(http.ResponseWriter, *h
 			api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "id": c.ID, "device": c.Name, "readOnly": *b.On})
+		api.WriteJSON(w, 200, readOnlyReply(st, c, *b.On))
 	})
 }
 
@@ -225,4 +225,17 @@ func (f *Front) lockForwards(client string) {
 	for _, tr := range trs {
 		tr.CloseIdleConnections()
 	}
+}
+
+// readOnlyReply answers the read-only switch. Switched on, it says when the
+// client's window to set up its unlock ends (V0.readonly-reopens-setup), so
+// the caller sees the window the press opened.
+func readOnlyReply(st *session.Store, c session.ClientRef, on bool) map[string]any {
+	out := map[string]any{"ok": true, "id": c.ID, "device": c.Name, "readOnly": on}
+	if on {
+		if u := st.EnrolUntil(c.ID); !u.IsZero() {
+			out["unlockSetupUntil"] = u.UTC()
+		}
+	}
+	return out
 }

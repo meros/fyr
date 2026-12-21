@@ -134,7 +134,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 			api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "id": c.ID, "device": c.Name, "readOnly": *b.On})
+		api.WriteJSON(w, 200, readOnlyReply(f.opt.Auth, c, *b.On))
 	})
 	// V0.passkey-unlock: the owner socket lets a read-only client set up its
 	// unlock, or takes its unlock away.
