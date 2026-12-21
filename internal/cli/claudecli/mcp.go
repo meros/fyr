@@ -62,10 +62,7 @@ func (a Adapter) MCPCommand(base []string, l cli.Launch, op cli.MCPOp) (cli.MCPR
 	if err != nil {
 		return cli.MCPRun{}, err
 	}
-	run := cli.MCPRun{Binary: l.Binary, Env: env}
-	if run.Binary == "" {
-		run.Binary = "claude"
-	}
+	run := cli.MCPRun{Binary: cli.BinaryOf(l.Binary, a), Env: env}
 	if op.Kind != "list" && op.Kind != "add" {
 		if err := checkName(op.Name); err != nil {
 			return cli.MCPRun{}, err

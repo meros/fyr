@@ -497,7 +497,7 @@ func TestACPSubagentManageListReconciles(t *testing.T) {
 	})
 }
 
-// V0.agy-subagents: ReattachSession restores running subagents, fast-forwards
+// V0.agy-subagents: Reattach restores running subagents, fast-forwards
 // pre-restart child transcript steps without duplicating messages, streams new
 // steps with accurate tool counts, and finishes cleanly.
 func TestACPSubagentReattachFastForwardsWithoutDuplicates(t *testing.T) {

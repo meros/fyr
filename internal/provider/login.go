@@ -67,7 +67,6 @@ type loginRun struct {
 	mu       sync.Mutex
 	kind     string
 	adapter  cli.Adapter
-	loginer  cli.Loginer
 	state    string
 	url      string
 	msg      string
@@ -139,10 +138,6 @@ func (r *Registry) startLogin(id string) api.Reply {
 	if err != nil {
 		return fail(err)
 	}
-	ln, ok := ad.(cli.Loginer)
-	if !ok {
-		return fail(errors.New(p.Name + " cannot sign in through Fyr"))
-	}
 	r.lmu.Lock()
 	if r.logins == nil {
 		r.logins = map[string]*loginRun{}
@@ -155,7 +150,7 @@ func (r *Registry) startLogin(id string) api.Reply {
 	if p.TokenLogin {
 		kind = "token"
 	}
-	l := &loginRun{kind: kind, adapter: ad, loginer: ln, parse: ln.ParseLogin, redact: ln.RedactLogin, state: LoginStarting, expires: time.Now().Add(r.loginTimeout())}
+	l := &loginRun{kind: kind, adapter: ad, parse: ad.ParseLogin, redact: ad.RedactLogin, state: LoginStarting, expires: time.Now().Add(r.loginTimeout())}
 	r.logins[id] = l
 	r.lmu.Unlock()
 	if err := r.runLogin(p, l); err != nil {
@@ -193,7 +188,7 @@ func (r *Registry) runLogin(p Provider, l *loginRun) error {
 	if base == nil {
 		base = launchenv.AgentEnv(l.adapter.Caps().CredentialVars) // #167, V0.review-hangs (1)
 	}
-	spec := l.loginer.LoginSpec(base, dir, l.kind == "token")
+	spec := l.adapter.LoginSpec(base, dir, l.kind == "token")
 	if el, ok := l.adapter.(cli.EndpointLoginer); ok {
 		spec = el.LoginSpecFor(base, dir, l.kind == "token", p.Endpoint) // V0.pi-adapter
 	}

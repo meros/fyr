@@ -2,10 +2,24 @@
 // 0015): an Adapter launches a session process with a provider's auth and
 // endpoint, speaks its protocol, says where its sessions live (handover
 // rung 1) and what it can do. Adapters (claudecli, agycli, picli) sit behind this
-// package boundary as independent siblings, not special cases.
+// package boundary as independent siblings, not special cases; claudecli is
+// the default (adapters.Default).
 //
 // Fyr observes a session through its own events (events.go, decision 0045);
 // each adapter translates its protocol into them.
+//
+// The adapter rule. A new agent CLI is one package that implements Adapter
+// and is listed in package adapters; nothing outside them names the CLI.
+// Every Adapter answers Defaults, Loginer, ModelLister, Printer and
+// Reattacher; the rest (Prober, SessionArchiver, MCPManager,
+// EndpointLoginer, Backgrounder) are optional and asked for by a type
+// assertion. Fyr speaks one tool vocabulary to every CLI: its own MCP tools
+// keep their mcp__fyr__<name> names and the CLI's built-in tools keep
+// Claude Code's names (Bash, Read, Edit, Write, ...). An adapter whose CLI
+// calls them otherwise translates into that vocabulary on the way in and
+// out of it, so allowlists, permission modes and the tool gate read the
+// same names for every CLI. A launch runs BinaryOf(l.Binary, a): the
+// adapter's binary unless a test or wrapper overrides it.
 package cli
 
 import (
@@ -207,10 +221,11 @@ type LinkedSession interface {
 	Pid() int
 }
 
-// Reattacher is an adapter that can speak to a process the runner kept
-// across a restart of fyrd (V0.90).
+// Reattacher speaks to a process the runner kept across a restart of fyrd
+// (V0.90). state is what fyrd knows of the thread's session; an adapter
+// whose protocol carries it all (claude's stream-json) ignores it.
 type Reattacher interface {
-	Reattach(p runner.Pipe, log io.Writer, h Handlers) (Session, error)
+	Reattach(p runner.Pipe, state ReattachState, log io.Writer, h Handlers) (Session, error)
 }
 
 // QueuedMessage is a user message waiting in an adapter's queue across a
@@ -252,12 +267,6 @@ type ReattachState struct {
 	// time, so an adapter that tracks subagents across turns can resume
 	// watching them after a restart (V0.agy-subagents).
 	Tasks []Task
-}
-
-// SessionReattacher is a Reattacher that also takes the thread's known
-// session state when reattaching to a kept process (e.g. ACP).
-type SessionReattacher interface {
-	ReattachSession(p runner.Pipe, state ReattachState, log io.Writer, h Handlers) (Session, error)
 }
 
 // Listing is what a CLI reported when asked for its models (V0.120): the
@@ -318,8 +327,25 @@ type Defaults interface {
 	FastModel(models []Model, modelEnv map[string]string, isEndpoint bool) string
 }
 
-// Adapter is one agent CLI.
+// BinaryOf is the binary a launch runs: its override (tests, a wrapper), else
+// the adapter's own.
+func BinaryOf(override string, d Defaults) string {
+	if override != "" {
+		return override
+	}
+	return d.DefaultBinary()
+}
+
+// Adapter is one agent CLI. Every adapter has these capabilities; the
+// optional ones (Prober, SessionArchiver, MCPManager, EndpointLoginer,
+// Backgrounder on a Session) stay separate interfaces a caller asks for.
 type Adapter interface {
+	Defaults
+	Loginer
+	ModelLister
+	Printer
+	Reattacher
+
 	ID() string
 	Caps() Caps
 	// Env is the environment the auth and endpoint add (pure; tested).

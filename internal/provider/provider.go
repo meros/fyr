@@ -24,27 +24,20 @@ const KindEndpoint = "endpoint"
 
 // adapterFor is the built-in CLI adapter for cliID ("" is claude); an id
 // the registry does not know is an error (V0.adapter-registry).
-func adapterFor(cliID string) (cli.Adapter, error) {
-	if a, ok := adapters.Lookup(cliID); ok {
-		return a, nil
-	}
-	return nil, fmt.Errorf("no CLI adapter %q", adapters.ID(cliID))
-}
+func adapterFor(cliID string) (cli.Adapter, error) { return adapters.Get(cliID) }
 
 // defaultBinary is the adapter's binary; "" for an unknown CLI.
 func defaultBinary(cliID string) string {
-	ad, _ := adapterFor(cliID)
-	if d, ok := ad.(cli.Defaults); ok {
-		return d.DefaultBinary()
+	if ad, ok := adapters.Lookup(cliID); ok {
+		return ad.DefaultBinary()
 	}
 	return ""
 }
 
 // defaultConfigDir is the adapter's config folder; "" for an unknown CLI.
 func defaultConfigDir(cliID string) string {
-	ad, _ := adapterFor(cliID)
-	if d, ok := ad.(cli.Defaults); ok {
-		return d.DefaultConfigDir()
+	if ad, ok := adapters.Lookup(cliID); ok {
+		return ad.DefaultConfigDir()
 	}
 	return ""
 }

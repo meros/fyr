@@ -81,10 +81,7 @@ func (a Adapter) Probe(ctx context.Context, l cli.Launch, prompt string) (cli.Tu
 	if err != nil {
 		return cli.TurnEnded{}, err
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "claude"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	cmd := proc.Command(ctx, bin, probeArgs(l)...)
 	cmd.Dir = l.Dir
 	cmd.Env = streamjson.Env(env...)

@@ -255,10 +255,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 		cleanup()
 		return nil, err
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "agy"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	s, err := startACP(acpSpec{
 		Binary:          bin,
 		Args:            Args(l, geminiDir),
@@ -292,14 +289,9 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	return s, nil
 }
 
-// Reattach speaks ACP over a runner pipe kept across a restart of fyrd (V0.90).
-func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
-	return openACP(p, acpSpec{Log: log}, h, true), nil
-}
-
-// ReattachSession speaks ACP over a runner pipe with the thread's known
-// session state restored across a restart of fyrd (V0.90, V0.agy-reattach-queue).
-func (Adapter) ReattachSession(p runner.Pipe, state cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
+// Reattach speaks ACP over a runner pipe kept across a restart of fyrd, with
+// the thread's known session state restored (V0.90, V0.agy-reattach-queue).
+func (Adapter) Reattach(p runner.Pipe, state cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return openACP(p, acpSpec{
 		Log:                 log,
 		SessionID:           state.SessionID,

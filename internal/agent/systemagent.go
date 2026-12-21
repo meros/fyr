@@ -114,10 +114,6 @@ func (m *Manager) printOn(ctx context.Context, job, thread string, a SystemAgent
 	if err != nil {
 		return "", err
 	}
-	pr, ok := ad.(cli.Printer)
-	if !ok {
-		return "", fmt.Errorf("the %s CLI cannot run a system job", ad.ID())
-	}
 	caps := p.ModelCaps
 	if len(caps) == 0 {
 		caps = ad.Caps().Models
@@ -139,7 +135,7 @@ func (m *Manager) printOn(ctx context.Context, job, thread string, a SystemAgent
 		}
 		l.Key = k
 	}
-	return pr.Print(ctx, l, system, prompt)
+	return ad.Print(ctx, l, system, prompt)
 }
 
 // lowEffort returns "low" when model explicitly declares "low" among its
@@ -171,10 +167,10 @@ func (m *Manager) HaikuModel(p provider.Profile) string {
 			ms = append(ms, c)
 		}
 	}
-	ad, _ := m.adapter(p) // an unknown CLI has no fast model
-	if d, ok := ad.(cli.Defaults); ok {
-		isEndpoint := p.Endpoint.BaseURL != "" || p.Auth.Kind == cli.APIKey
-		return d.FastModel(ms, p.Endpoint.ModelEnv, isEndpoint)
+	ad, err := m.adapter(p)
+	if err != nil {
+		return "" // an unknown CLI has no fast model
 	}
-	return ""
+	isEndpoint := p.Endpoint.BaseURL != "" || p.Auth.Kind == cli.APIKey
+	return ad.FastModel(ms, p.Endpoint.ModelEnv, isEndpoint)
 }

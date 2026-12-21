@@ -292,10 +292,7 @@ func (a Adapter) start(l cli.Launch, h cli.Handlers, print ...string) (cli.Sessi
 			args = append(args, "--system-prompt", print[0])
 		}
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "pi"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	drop := slices.Concat(CredentialVars, l.Unset)
 	full := launchenv.AgentEnv(drop, env...) // #167, V0.review-hangs (1), V0.agent-folder-env
 	p, err := runner.Start(l.Runner, runner.Spawn{ID: l.ProcID, Key: l.RunnerKey, Binary: bin, Args: args, Dir: l.Dir,
@@ -397,13 +394,9 @@ func fnv32(b []byte) uint32 {
 	return h
 }
 
-// Reattach speaks RPC over a runner pipe kept across a restart of fyrd (V0.90).
-func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
-	return open(p, spec{Log: log}, h, true), nil
-}
-
-// ReattachSession is Reattach with the thread's known state (V0.90).
-func (Adapter) ReattachSession(p runner.Pipe, st cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
+// Reattach speaks RPC over a runner pipe kept across a restart of fyrd, with
+// the thread's known state (V0.90).
+func (Adapter) Reattach(p runner.Pipe, st cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return open(p, spec{Log: log, Session: st.SessionID, Model: st.Model, Running: st.Running,
 		Queued: st.Queued, AllowedTools: st.AllowedTools}, h, true), nil
 }

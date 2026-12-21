@@ -34,7 +34,7 @@ func (f *fakePrinterAdapter) DefaultBinary() string { return f.id }
 func (f *fakePrinterAdapter) DefaultConfigDir() string { return "" }
 func (f *fakePrinterAdapter) FastModel(ms []cli.Model, env map[string]string, endpoint bool) string {
 	real, _ := adapters.Lookup(f.id)
-	return real.(cli.Defaults).FastModel(ms, env, endpoint)
+	return real.FastModel(ms, env, endpoint)
 }
 func (f *fakePrinterAdapter) Caps() cli.Caps {
 	return cli.Caps{Auth: []cli.AuthKind{cli.CLILogin}, Models: f.models}

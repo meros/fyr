@@ -57,10 +57,7 @@ func (r *Registry) listModels(ctx context.Context, p Provider, key string) (cli.
 	if l.Auth.Kind == cli.APIKey {
 		l.Key = key
 	}
-	if ml, ok := ad.(cli.ModelLister); ok {
-		return ml.ListModels(ctx, l)
-	}
-	return cli.Listing{Models: caps.Models}, nil
+	return ad.ListModels(ctx, l)
 }
 
 func (r *Registry) isChecking(id string) bool {

@@ -5,6 +5,8 @@
 package adapters
 
 import (
+	"fmt"
+
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
@@ -37,6 +39,15 @@ func ID(id string) string {
 func Lookup(id string) (cli.Adapter, bool) {
 	a, ok := builtin[ID(id)]
 	return a, ok
+}
+
+// Get is Lookup with an error that names the id, for a caller that cannot go
+// on without the adapter.
+func Get(id string) (cli.Adapter, error) {
+	if a, ok := Lookup(id); ok {
+		return a, nil
+	}
+	return nil, fmt.Errorf("no CLI adapter %q", ID(id))
 }
 
 // All are the built-in adapters, Default first.

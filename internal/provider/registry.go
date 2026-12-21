@@ -282,10 +282,7 @@ func (r *Registry) status(p Provider) (string, string) {
 		if el, ok := ad.(cli.EndpointLoginer); ok {
 			return NeedsLogin, el.LoginNeedFor(p.Auth.ConfigDir, p.TokenLogin, p.Endpoint)
 		}
-		if ln, ok := ad.(cli.Loginer); ok {
-			return NeedsLogin, ln.LoginNeed(p.Auth.ConfigDir, p.TokenLogin)
-		}
-		return NeedsLogin, "Sign in to this account on this host."
+		return NeedsLogin, ad.LoginNeed(p.Auth.ConfigDir, p.TokenLogin)
 	}
 	return Ready, ""
 }
@@ -393,8 +390,7 @@ func (r *Registry) List() []DTO {
 		if r.InUse != nil {
 			d.Threads = r.InUse(p.ID)
 		}
-		_, hasLogin := ad.(cli.Loginer)
-		d.CanLogin = p.Auth.Kind == cli.CLILogin && hasLogin
+		d.CanLogin = p.Auth.Kind == cli.CLILogin && ad != nil
 		d.Catalog = catalogDTO(p.Catalog, now)
 		if !p.CheckedAt.IsZero() {
 			t := p.CheckedAt
