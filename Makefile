@@ -8,7 +8,7 @@ unexport FYR_LAYOUT_TIMING
 OUT ?= bin
 BUILD_ID ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null)$(shell git diff --quiet 2>/dev/null || echo -dirty-$$(date +%s))
 
-.PHONY: build web web-deps node-lts go test test-ci test-go test-race test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-layout-timing web-auth
+.PHONY: build web web-deps node-lts go test test-ci test-go test-race test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-auth
 
 build: web go
 
@@ -85,7 +85,8 @@ web-deps: node-lts
 FYR_LAYOUT_TIMING ?= 0
 
 test-web: web-deps
-	cd web && npm run typecheck && npm run lint && npm test && npm run build && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) npm run test:layout && npm run test:auth
+	cd web && npm run build
+	$(MAKE) web-typecheck web-lint web-unit web-layout web-auth
 
 web-typecheck: web-deps
 	$(call cached,web-typecheck,$(WEB_INPUTS)) sh -c 'cd web && npm run typecheck'
@@ -101,17 +102,14 @@ web-unit: web-deps
 web-layout: web-deps
 	$(call cached,web-layout,web/dist web/test/layout.e2e.mjs web/test/fixtures $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) FYR_LAYOUT_SIZES=$(LAYOUT_SIZES) FYR_LAYOUT_TABS=$(LAYOUT_TABS) npm run test:layout'
 
-# Only the wall-time-budgeted layout section (V0.32), run alone after the parallel gate finishes.
-web-layout-timing: web-deps
-	cd web && FYR_LAYOUT_TIMING=only npm run test:layout
-
 # Decision 0030 (4.5): sign-in in a real browser, against scratch fyrds and a fake tailscaled (internal/testkit/authtest).
 # Needs web/dist built (the fyrd it builds embeds it) and Go on the PATH.
 web-auth: web-deps
 	$(call cached,web-auth,web/dist web/test/auth.e2e.mjs go 'cmd:go version' $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && npm run test:auth'
 
 test-timing: web-deps
-	cd web && npm run build && FYR_LAYOUT_TIMING=1 npm run test:layout
+	cd web && npm run build
+	$(MAKE) web-layout FYR_LAYOUT_TIMING=1
 
 # First install: put the build under ~/.local/share/fyr; then run `bin/fyr`.
 install: build

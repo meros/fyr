@@ -98,9 +98,6 @@ export function threadEntry(list: HostLoad[], id: string): { host: HostLoad; ent
   return null;
 }
 
-/** Whether a host sends the one queue (an older host does not: the row falls back to its pool's words). */
-export const hasQueue = (list: HostLoad[], id: string): boolean => list.some((h) => h.queue !== undefined && h.threads?.some((t) => t.id === id));
-
 /** A host's queue as its list shows it: the waiting jobs first, in their order, then the running, paused and undeclared
  *  ones; Fyr's own tests stay in it, marked, with no actions. */
 export function hostQueue(h: HostLoad): HeavyEntry[] {

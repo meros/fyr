@@ -165,11 +165,6 @@ export function recordRoute(route: AppRoute, cause: OpenCause = "owner", mode?: 
   return first.desk;
 }
 
-/** Record that thread `id` opened on the desktop (openStep says how). */
-export function recordOpen(id: string, cause: OpenCause): void {
-  recordRoute({ kind: "thread", id }, cause);
-}
-
 /** Write the open thread's tab into its entry (desktop only: the phone's tab is in its own Nav). */
 export function rememberTab(id: string, tab: string): void {
   if (typeof history === "undefined") return;
@@ -180,11 +175,6 @@ export function rememberTab(id: string, tab: string): void {
 /** V0.status-home: the URL with no thread open: `open` and `tab` gone, every other parameter (the mock's) kept. */
 export function homeUrl(search: string): string {
   return routeUrl(HOME_ROUTE, search);
-}
-
-/** V0.board-view: the URL with the Changes board in the main pane (no thread open), so a reload lands on it. */
-export function boardUrl(search: string): string {
-  return routeUrl({ kind: "changes" }, search);
 }
 
 /** V0.ux-shell-routing-scope: the URL with Settings in the main pane on desktop. */

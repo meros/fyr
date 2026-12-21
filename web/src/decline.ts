@@ -2,9 +2,6 @@
 // not ask why. Change…: one line of text the agent acts on before it asks again. Both fronts (desktop card, phone card,
 // the change card's need line) take their words and the command args from here.
 
-/** the decline of a merge ask, as the host takes it on `thread.answer` */
-export type DeclineReason = "notyet" | "change";
-
 export const NOT_YET = "Not yet";
 export const CHANGE = "Change…";
 export const NOT_YET_DESC = "The agent waits for you or a new head, and does not ask why.";
