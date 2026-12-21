@@ -150,3 +150,11 @@ func (s *Store) ForgetRootKey(id, by string) bool {
 	}
 	return false
 }
+
+// AuditRootPress writes down a Run as root press a read-only client sent
+// with a passkey's answer while locked (V0.root-run): the one write it may.
+func (s *Store) AuditRootPress(client, what string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.auditLocked("root-press", "device:"+client, what)
+}

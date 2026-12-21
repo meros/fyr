@@ -6,17 +6,48 @@ import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
 import type { Offer } from "./types/change.ts";
 import type { Thread } from "./types/thread.ts";
-import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRunCard, requests, shortStore, stopArgs, waitingRequests } from "./runcard.ts";
+import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRootPasskey, pressRunCard, requests, shortStore, stopArgs, waitingRequests, type CardState } from "./runcard.ts";
+import { approveRoot, inDesktopApp, passkeysWork } from "./unlock.ts";
+import { hostPath } from "./urls.ts";
+import { bare } from "./hostid.ts";
 import { sameAsRunCard } from "./decision.ts";
 import { RoundPlaceContext } from "./decision-ui.tsx";
 import { press } from "./confirm.ts";
 import { useAsk } from "./confirm-ui.tsx";
-import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosure, cx, type ActionItem } from "./ui/index.ts";
+import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosure, cx, type ActionButtonKind, type ActionItem } from "./ui/index.ts";
 import { reducedMotion } from "./motion-ui.tsx";
 import { ThreadText } from "./thread-links-ui.tsx";
 import { useFront } from "./front.ts";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
+
+/** V0.root-run: this device's Run as root keys at this address (the front's lock `rootKeys`). AppProviders gives it to
+ *  both fronts, so a root card offers its passkey on the desktop and the phone alike. */
+export const RootKeysContext = createContext<readonly string[]>([]);
+
+type CardThread = Pick<Thread, "runs" | "rootPrompt" | "hostId" | "id" | "rid">;
+
+/** V0.root-run (decision 0051 4): a root card's passkey, when this device has a Run as root key and the browser can
+ *  use it (not the desktop app's window, whose passkeys are not the browser's). The passkey sheet opens only from the
+ *  owner's press on the button; nothing here opens by itself. `error` is what the last press could not do. */
+function useRootPasskey(o: Offer, t: CardThread, host: string | undefined, onRun: Run) {
+  const mine = useContext(RootKeysContext);
+  const ask = useAsk();
+  const [error, setError] = useState("");
+  const hostId = t.hostId;
+  const works = !!o.root && !!hostId && passkeysWork() && !inDesktopApp();
+  const can = works && mine.length > 0;
+  const hint = works && mine.length === 0;
+  const press = async (state: CardState): Promise<boolean> => {
+    if (!hostId) return false;
+    setError("");
+    const begin = hostPath(hostId, `/threads/${encodeURIComponent(t.rid ?? bare(hostId, t.id))}/root/begin`);
+    const r = await pressRootPasskey(o, state, { host }, ask, (pr) => approveRoot(begin, pr, mine), onRun);
+    setError(r.error);
+    return r.sent;
+  };
+  return { can, hint, error, press };
+}
 
 /** The command: short until pressed; a press (a tap, a click, Enter) shows and keeps the full text. */
 function Command({ text, status }: { text: string; status?: "idle" | "running" | "ok" | "failed" }) {
@@ -79,13 +110,14 @@ function DockCommand({ text }: { text: string }) {
 
 /** One run request in the conversation, built on ActionCard (kind="command") + ActionRow.
  *  `docked`: while it waits in the dock (V0.next-step-dock (5)), the conversation holds an anchor pointing there. */
-function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt" | "hostId">; host?: string; onRun: Run; docked?: boolean }) {
-  const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
+function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: CardThread; host?: string; onRun: Run; docked?: boolean }) {
+  const pk = useRootPasskey(o, t, host, onRun);
+  const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt, passkey: pk.can, passkeyHint: pk.hint });
   const ask = useAsk();
   const [all, setAll] = useState(false);
-  const [busy, setBusy] = useState<null | "run" | "stop" | "dismiss">(null);
+  const [busy, setBusy] = useState<null | "run" | "stop" | "dismiss" | "passkey">(null);
   const out = all ? { text: l.output.replace(/\n$/, ""), hidden: 0 } : foldOutput(l.output);
-  const runBusy = async (kind: "run" | "stop" | "dismiss", fn: () => unknown) => {
+  const runBusy = async (kind: "run" | "stop" | "dismiss" | "passkey", fn: () => unknown) => {
     if (busy !== null) return;
     setBusy(kind);
     try {
@@ -102,6 +134,22 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
   if (docked) return <RunAnchor id={o.id} title={l.title} why={l.why} />;
 
   const copyItem: ActionItem = { id: "copy", kind: "copy", text: copyText(o) };
+  // V0.root-run: the passkey goes first on a fresh card (the device that has one is away from the host's screen); Run as
+  // root stays beside it, unchanged.
+  const passkeyItem = (kind: ActionButtonKind, cls?: string): ActionItem[] =>
+    l.passkey
+      ? [
+          {
+            id: "passkey",
+            kind,
+            label: busy === "passkey" ? "Approving…" : l.passkey,
+            loading: busy === "passkey",
+            ...(cls ? { class: cls } : {}),
+            title: "This device's passkey approves exactly this script; the host's root helper checks it and runs it once",
+            onClick: () => void runBusy("passkey", () => pk.press(l.state)),
+          },
+        ]
+      : [];
   const actions: ActionItem[] =
     l.state === "running"
       ? [
@@ -135,11 +183,13 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
               title: l.runOff ?? "Already succeeded; confirms before running again",
               onClick: onPress,
             },
+            ...passkeyItem("ghost", "used"),
           ]
         : [
+            ...passkeyItem(l.state === "fresh" ? "primary" : "secondary"),
             {
               id: "run",
-              kind: l.state === "fresh" ? "primary" : "secondary",
+              kind: l.state === "fresh" && !l.passkey ? "primary" : "secondary",
               label: l.run,
               loading: busy === "run",
               disabled: !!l.runOff,
@@ -181,6 +231,7 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
       <Command text={o.command ?? ""} status={prog} />
       <div class="runc-dir">in {l.folder}</div>
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
+      {pk.error && <Callout tone="err" class="runc-root">{pk.error}</Callout>}
       {(l.output || l.state === "running") && (
         <div class="runc-o">
           {out.hidden > 0 && (
@@ -203,15 +254,35 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
 }
 
 /** Shared action list for a waiting command card (DockRun and NextSteps CompactRunCard). */
-function useRunCardActions(o: Offer, t: Pick<Thread, "runs" | "rootPrompt">, host: string | undefined, onRun: Run, onShow: (id: string) => void) {
-  const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt });
+function useRunCardActions(o: Offer, t: CardThread, host: string | undefined, onRun: Run, onShow: (id: string) => void) {
+  const pk = useRootPasskey(o, t, host, onRun);
+  const l = cardLook(o, t.runs, { host, rootPrompt: t.rootPrompt, passkey: pk.can, passkeyHint: pk.hint });
   const ask = useAsk();
-  const [busy, setBusy] = useState<null | "run" | "dismiss">(null);
+  const [busy, setBusy] = useState<null | "run" | "dismiss" | "passkey">(null);
   const inRound = !!useContext(RoundPlaceContext); // V0.round: its digits, and a close that is not the round's Not now
   const actions: ActionItem[] = [
+    ...(l.passkey
+      ? [
+          {
+            id: "passkey",
+            kind: "primary",
+            label: busy === "passkey" ? "Approving…" : l.passkey,
+            loading: busy === "passkey",
+            title: "This device's passkey approves exactly this script; the host's root helper checks it and runs it once",
+            onClick: () => {
+              if (busy !== null) return;
+              setBusy("passkey");
+              void pk
+                .press(l.state)
+                .then((sent) => sent && onShow(o.id))
+                .finally(() => setBusy(null));
+            },
+          } satisfies ActionItem,
+        ]
+      : []),
     {
       id: "run",
-      kind: "primary",
+      kind: l.passkey ? "secondary" : "primary",
       label: l.run,
       loading: busy === "run",
       disabled: !!l.runOff,
@@ -239,7 +310,7 @@ function useRunCardActions(o: Offer, t: Pick<Thread, "runs" | "rootPrompt">, hos
       },
     },
   ];
-  return { l, busy, actions };
+  return { l, busy, actions, error: pk.error };
 }
 
 /** V0.next-step-dock (3), (4), Decision 0049 Pillar 4: a required run request in the thread dock above the composer,
@@ -255,7 +326,7 @@ export function DockRun({
   onShow,
 }: {
   o: Offer;
-  t: Pick<Thread, "runs" | "rootPrompt" | "hostId">;
+  t: CardThread;
   host?: string;
   more: number;
   collapsed?: boolean;
@@ -264,7 +335,7 @@ export function DockRun({
   onShow(id: string): void;
 }) {
   const { phone } = useFront();
-  const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
+  const { l, busy, actions, error } = useRunCardActions(o, t, host, onRun, onShow);
   return (
     <ActionCard
       kind="command"
@@ -292,6 +363,7 @@ export function DockRun({
     >
       <DockCommand text={o.command ?? ""} />
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
+      {error && <Callout tone="err" class="runc-root">{error}</Callout>}
       <ActionRow actions={actions} busy={busy !== null} rowClass="runc-b" />
     </ActionCard>
   );
@@ -299,8 +371,8 @@ export function DockRun({
 
 /** Decision 0049 Pillar 4: compact inline ActionCard expanded from an optional run chip in NextSteps
  *  (replaces reusing DockRun outside the dock). Shows the full command since no conversation card stands yet. */
-function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Thread, "runs" | "rootPrompt" | "hostId">; host?: string; onRun: Run; onShow(id: string): void }) {
-  const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
+function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: CardThread; host?: string; onRun: Run; onShow(id: string): void }) {
+  const { l, busy, actions, error } = useRunCardActions(o, t, host, onRun, onShow);
   return (
     <ActionCard
       phone={false}
@@ -326,6 +398,7 @@ function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Threa
     >
       <Command text={o.command ?? ""} />
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
+      {error && <Callout tone="err" class="runc-root">{error}</Callout>}
       <ActionRow phone={false} actions={actions} busy={busy !== null} rowClass="runc-b" />
     </ActionCard>
   );

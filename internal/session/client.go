@@ -76,6 +76,9 @@ type Remote struct {
 type Gone struct {
 	Clients  []ClientRef
 	Sessions []string
+	// RootKeys are the ids of the Run as root keys the clients made here
+	// (V0.root-run): the front takes them out of every root helper it reaches.
+	RootKeys []string
 }
 
 // SetRemote sets who lists the other installs' clients (the roster).
@@ -390,11 +393,20 @@ func (s *Store) signOutLocked(id, by string, known *ClientRef) (gone Gone) {
 		delete(s.proofs, h)
 		delete(s.challenges, h)
 	}
+	rootKeys := false
 	for _, c := range gone.Clients { // V0.passkey-unlock: a signed-out client's passkeys go with it
 		delete(s.passkeys, c.ID)
 		s.endClientGrantsLocked(c.ID)
+		for _, k := range s.rootKeys[c.ID] { // V0.root-run: and its Run as root keys (0051 3)
+			gone.RootKeys = append(gone.RootKeys, k.ID)
+			rootKeys = true
+		}
+		delete(s.rootKeys, c.ID)
 	}
 	s.saveJSON(kvPasskeys, s.passkeys)
+	if rootKeys {
+		s.saveJSON(kvRootKeys, s.rootKeys)
+	}
 	s.saveLocked()
 	s.saveJSON(kvNodes, s.nodes)
 	s.auditLocked("revoke", by, strings.Join(names, ", "))

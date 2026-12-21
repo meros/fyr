@@ -56,6 +56,7 @@ import { HostMarksContext } from "./host-mark-ui.tsx";
 import { DeployMark } from "./deploy-ui.tsx";
 import { SystemBanner } from "./system-banner-ui.tsx";
 import { LockMark } from "./lock-mark-ui.tsx";
+import { RootKeysContext } from "./runcard-ui.tsx";
 import type { HostId } from "./hostid.ts";
 import { liveTrain, trainMark } from "./train.ts";
 import { BottomSheet, installPress, Pop } from "./motion-ui.tsx";
@@ -386,6 +387,9 @@ function App() {
     }
   };
 
+  // V0.root-run: one array while the keys stay the same, so a front state that changes nothing else re-renders no card
+  const rootKeysKey = (store.lock.rootKeys ?? []).join(",");
+  const rootKeys = useMemo(() => (rootKeysKey ? rootKeysKey.split(",") : []), [rootKeysKey]);
   const providers: Omit<AppProvidersProps, "children"> = {
     directory,
     threads: store.threads,
@@ -399,6 +403,7 @@ function App() {
     busyCommands: cmds.busyKeys,
     decisionBusy,
     goals: goalsShell,
+    rootKeys,
   };
 
   if (phone) {
@@ -778,6 +783,8 @@ type AppProvidersProps = {
   busyCommands: ComponentProps<typeof BusyCommandsContext.Provider>["value"];
   decisionBusy: boolean;
   goals: ComponentProps<typeof GoalsContext.Provider>["value"];
+  /** V0.root-run: this device's Run as root keys, for a root card's passkey */
+  rootKeys: readonly string[];
   children: ComponentChildren;
 };
 
@@ -826,7 +833,9 @@ function AppProviders(p: AppProvidersProps) {
                       <BusyCommandsContext.Provider value={p.busyCommands}>
                         <DecisionPendingContext.Provider value={p.decisionBusy}>
                           <UsualContext.Provider value={usual}>
-                            <GoalsContext.Provider value={p.goals}>{p.children}</GoalsContext.Provider>
+                            <GoalsContext.Provider value={p.goals}>
+                              <RootKeysContext.Provider value={p.rootKeys}>{p.children}</RootKeysContext.Provider>
+                            </GoalsContext.Provider>
                           </UsualContext.Provider>
                         </DecisionPendingContext.Provider>
                       </BusyCommandsContext.Provider>

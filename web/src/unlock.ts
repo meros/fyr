@@ -21,6 +21,8 @@ export interface LockState {
   unlock?: boolean;
   /** When its window to set up a passkey ends; absent when it has none. */
   setupUntil?: string;
+  /** V0.root-run: this device's Run as root keys at this address (any device, read-only or full). */
+  rootKeys?: string[];
 }
 
 export function decodeLock(raw: unknown): LockState {
@@ -32,6 +34,13 @@ export function decodeLock(raw: unknown): LockState {
     ...(typeof r.until === "string" ? { until: r.until } : {}),
     ...(r.unlock === true ? { unlock: true } : {}),
     ...(typeof r.setupUntil === "string" ? { setupUntil: r.setupUntil } : {}),
+    ...(Array.isArray(r.rootKeys)
+      ? {
+          rootKeys: r.rootKeys.filter(
+            (x): x is string => typeof x === "string" && !!x,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -543,4 +552,118 @@ export async function forgetRootKey(id: string): Promise<Outcome> {
   } catch {
     return { ok: false, error: "Fyr is not reachable." };
   }
+}
+
+// ---- V0.root-run: a Run as root card approved with this device's passkey (decision 0051 4) ----
+
+/** A key of the host's root helper, as its begin answer lists it. */
+export interface HelperKey {
+  id: string;
+  rpId: string;
+  origins?: string[];
+}
+
+/** The keys this device may answer with: the helper's keys that are this device's own (`mine`, the front's lock
+ *  `rootKeys`), for the address and origin the page has. Pure, for the tests. */
+export function rootAllow(
+  keys: readonly HelperKey[],
+  mine: readonly string[],
+  rpId: string,
+  origin: string,
+): string[] {
+  const own = new Set(mine);
+  return keys
+    .filter(
+      (k) =>
+        own.has(k.id) &&
+        k.rpId === rpId &&
+        (k.origins ?? []).includes(origin),
+    )
+    .map((k) => k.id);
+}
+
+/** What action.run carries besides the press: the helper's token and the passkey's assertion over its challenge. */
+export interface RootProof {
+  rootToken: string;
+  assertion: {
+    id: string;
+    clientDataJSON: string;
+    authenticatorData: string;
+    signature: string;
+  };
+}
+
+/** Asks the thread's host for its root helper's challenge over this press's script, and signs it with this device's
+ *  passkey. Only from the owner's press on the card: the passkey sheet is the browser's, and it opens nowhere else.
+ *  `beginPath` is the host's /threads/<id>/root/begin; `press` the card's pressArgs. */
+export async function approveRoot(
+  beginPath: string,
+  press: { on: string; action: string; digest?: string },
+  mine: readonly string[],
+): Promise<
+  { ok: true; proof: RootProof } | { ok: false; error: string; cancelled?: boolean }
+> {
+  if (!passkeysWork())
+    return {
+      ok: false,
+      error:
+        "This browser cannot use passkeys here: open Fyr by its https name.",
+    };
+  let token = "";
+  let challengeB64 = "";
+  let keys: HelperKey[] = [];
+  try {
+    const r = await request(beginPath, { method: "POST", body: press });
+    const root = (r.json as Json | null)?.root as Json | undefined;
+    if (!r.ok || !root) return { ok: false, error: replyError(r) };
+    token = String(root.token ?? "");
+    challengeB64 = String(root.challenge ?? "");
+    keys = Array.isArray(root.keys) ? (root.keys as HelperKey[]) : [];
+  } catch {
+    return { ok: false, error: "Fyr is not reachable." };
+  }
+  const rpId = location.hostname;
+  const allow = rootAllow(keys, mine, rpId, location.origin);
+  if (!token || !challengeB64 || !allow.length)
+    return {
+      ok: false,
+      error:
+        "The host's root helper does not have this device's passkey for this address. Add it at the machine with `fyr root key add`.",
+    };
+  let c: Credential | null;
+  try {
+    c = await navigator.credentials.get({
+      publicKey: {
+        challenge: fromB64url(challengeB64),
+        rpId,
+        allowCredentials: allow.map((id) => ({
+          type: "public-key",
+          id: fromB64url(id),
+        })),
+        userVerification: "required",
+        timeout: 120_000,
+      },
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      error: words(e),
+      cancelled: e instanceof DOMException && e.name === "NotAllowedError",
+    };
+  }
+  if (!c)
+    return { ok: false, error: "The passkey was not used.", cancelled: true };
+  const b = credentialBody(c as PublicKeyCredential);
+  return {
+    ok: true,
+    proof: {
+      rootToken: token,
+      assertion: {
+        id: String(b.id),
+        clientDataJSON: String(b.clientDataJSON ?? ""),
+        authenticatorData: String(b.authenticatorData ?? ""),
+        signature: String(b.signature ?? ""),
+      },
+    },
+  };
 }
