@@ -35,7 +35,7 @@ type Node struct {
 	Tags     []string
 	SharedIn bool
 	Online   bool
-	Expired  bool // the node key has expired
+	Expired  bool   // the node key has expired
 	OS       string // Hostinfo.OS in whois ("android", "iOS"); "" says nothing
 }
 
