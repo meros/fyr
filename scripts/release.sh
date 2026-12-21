@@ -62,7 +62,14 @@ for t in linux-amd64 linux-arm64 darwin-arm64 darwin-amd64; do
     p1=$!
     GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ld" -o "$out/fyr-$t" ./cmd/fyr &
     p2=$!
-    wait "$p1" && wait "$p2"
+    # V0.root-helper: fyr-root, Linux only. scripts/install-linux.sh
+    # --root-helper installs it as root; the updater never fetches it.
+    p3=""
+    if [ "$os" = linux ]; then
+      GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ld" -o "$out/fyr-root-$t" ./cmd/fyr-root &
+      p3=$!
+    fi
+    wait "$p1" && wait "$p2" && { [ -z "$p3" ] || wait "$p3"; }
   ) &
   pids+=("$!")
 done

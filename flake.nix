@@ -66,6 +66,23 @@
           meta.mainProgram = "fyr";
         };
 
+        # fyr-root (decision 0051, V0.root-helper): the root-owned helper.
+        # Only the NixOS module installs it, from the store, owned by root;
+        # Fyr's updater never touches it. Its tests run with fyr's.
+        fyr-root = pkgs.buildGoModule {
+          pname = "fyr-root";
+          version = "0-${rev}";
+          src = ./.;
+          inherit (fyr) vendorHash;
+          overrideModAttrs = _: { name = "fyr-go-modules"; };
+          subPackages = [ "cmd/fyr-root" ];
+          env.CGO_ENABLED = 0;
+          ldflags = [ "-s" "-w" "-X main.version=nix-${rev}" ];
+          doCheck = false;
+          meta.mainProgram = "fyr-root";
+          meta.platforms = pkgs.lib.platforms.linux;
+        };
+
         # Build-only variant of fyr for PR CI (pr.yml, scripts/ci-local.sh, scripts/merge-queue.sh),
         # where `make test-ci` already ran `go test ./...` right before `nix build`. It still verifies
         # the Nix sandbox build, fyr-web (npmDepsHash), and goModules (vendorHash). `fyr` keeps
@@ -160,6 +177,10 @@
             hosts = [ { name = "host-a"; url = "http://host-a:7778"; } ];
           };
           unit = mkSys { cgroups.agentsUnit = false; };
+          # V0.root-helper: the root helper, with one key in the configuration.
+          rooted = mkSys { rootHelper.enable = true; rootHelper.keys = [ { id = "AAAA"; name = "phone"; publicKey = "pQ"; rpId = "host-a.example.ts.net"; origins = [ "https://host-a.example.ts.net" ]; } ]; };
+          rootSock = rooted.config.systemd.sockets.fyr-root.socketConfig;
+          rootSvc = rooted.config.systemd.services."fyr-root@".serviceConfig;
           # V0.agents-budget-share: a host that sets a CPU cap gets it on both layouts.
           capped = mkSys { cgroups.agentsCpuCores = 4; };
           cappedConf = builtins.fromJSON (builtins.unsafeDiscardStringContext capped.config.environment.etc."fyr/config.json".text);
@@ -180,7 +201,7 @@
         assert nixpkgs.lib.hasSuffix "/bin/kill -HUP $MAINPID" fyr.ExecReload;
         assert conf.scanRoots == [ "~/git" ];
         assert conf.quota == { claudeDeepseek = { kind = "deepseek"; keyFile = "/run/secrets/deepseek"; }; };
-        assert nixpkgs.lib.hasInfix "--https=7443 unix:/home/" tn.ExecStart && nixpkgs.lib.hasSuffix "/.local/share/fyr/serve.sock" tn.ExecStart;
+        assert nixpkgs.lib.hasInfix "--https=7443 unix:/home/" (builtins.head tn.ExecStart) && nixpkgs.lib.hasSuffix "/.local/share/fyr/serve.sock" (builtins.head tn.ExecStart);
         # A switch that restarts tailscaled must not leave Serve unpublished.
         assert tn.Restart == "on-failure";
         # V0.51: the default role (both) writes no role, hosts or hostListen.
@@ -221,6 +242,14 @@
         assert nixpkgs.lib.hasInfix ''unit == "fyr.service" && (verb == "start" || verb == "stop" || verb == "restart")'' sys.config.security.polkit.extraConfig;
         assert !(nixpkgs.lib.hasInfix "fyr.service" unit.config.security.polkit.extraConfig);
         assert !(unit.config.environment.etc ? "xdg/autostart/io.github.meros.Fyr.desktop");
+        # V0.root-helper: off by default; on, a socket only the user reaches,
+        # one root process per connection, output to the journal, root's state.
+        assert !(sys.config.systemd.sockets ? fyr-root) && !(sys.config.environment.etc ? "fyr-root/keys.json");
+        assert rootSock.Accept && rootSock.SocketUser == "u" && rootSock.SocketMode == "0600" && rootSock.ListenStream == "/run/fyr-root.sock";
+        assert rootSvc.StandardInput == "socket" && rootSvc.StandardOutput == "journal" && rootSvc.StateDirectoryMode == "0700";
+        assert nixpkgs.lib.hasInfix "/bin/fyr-root serve --owner u --path " rootSvc.ExecStart && nixpkgs.lib.hasPrefix "/nix/store/" rootSvc.ExecStart;
+        assert (builtins.fromJSON rooted.config.environment.etc."fyr-root/keys.json".text).keys == [ { id = "AAAA"; name = "phone"; publicKey = "pQ"; rpId = "host-a.example.ts.net"; origins = [ "https://host-a.example.ts.net" ]; synced = false; } ];
+        assert builtins.any (p: (p.pname or "") == "fyr-root") rooted.config.environment.systemPackages;
         nixpkgs.legacyPackages.x86_64-linux.runCommand "fyr-module-check" { } "touch $out";
 
       nixosModules.fyr = import ./nix/module.nix self;

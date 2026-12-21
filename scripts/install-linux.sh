@@ -8,7 +8,7 @@
 # seed. From then on the running fyrd updates itself to each new release of
 # its channel (signed, verified, smoke-tested).
 #
-#	scripts/install-linux.sh [--print | --uninstall] [--channel stable|main|vX.Y.Z] [--version vX.Y.Z]
+#	scripts/install-linux.sh [--print | --uninstall] [--channel stable|main|vX.Y.Z] [--version vX.Y.Z] [--root-helper]
 #
 # V0.versioned-releases: the channel is the config's updateChannel. A new
 # install follows `stable` (the newest version release, vX.Y.Z, not a
@@ -28,19 +28,28 @@
 # sudo). Run it again to reinstall and restart; --uninstall stops and removes
 # the unit, the root files and the ~/.local/bin/fyr link (the data and the
 # config stay).
+#
+# --root-helper (decision 0051, V0.root-helper) also installs fyr-root, the
+# root-owned helper that lets a passkey on your phone approve a Run as root
+# card: the release's fyr-root as root's file in /usr/local/libexec, and the
+# socket /run/fyr-root.sock that only you may reach. Fyr's updater never
+# replaces it; run this again to update it. pkexec keeps working beside it.
+# Add a key with `fyr root key add`.
 set -euo pipefail
 
 mode=install
+root_helper="" # --root-helper
 channel=""      # --channel
 want_version="" # --version
 usage() {
-  echo "usage: $0 [--print | --uninstall] [--channel stable|main|vX.Y.Z] [--version vX.Y.Z]" >&2
+  echo "usage: $0 [--print | --uninstall] [--channel stable|main|vX.Y.Z] [--version vX.Y.Z] [--root-helper]" >&2
   exit 64
 }
 while [ $# -gt 0 ]; do
   case "$1" in
     --print) mode=print ;;
     --uninstall) mode=uninstall ;;
+    --root-helper) root_helper=1 ;;
     --channel | --version)
       [ $# -ge 2 ] || usage
       if [ "$1" = --channel ]; then channel="$2"; else want_version="$2"; fi
@@ -82,6 +91,10 @@ unit=/etc/systemd/system/fyr.service
 slice=/etc/systemd/system/fyr-agents.slice
 rule=/etc/polkit-1/rules.d/50-fyr-agents.rules
 helper=/usr/local/lib/fyr/agents-pressure-chown
+# V0.root-helper: fyr-root and its units, all root's.
+root_bin=/usr/local/libexec/fyr-root
+root_socket=/etc/systemd/system/fyr-root.socket
+root_service=/etc/systemd/system/fyr-root@.service
 
 # root runs one command of the system part with sudo; --print only shows it.
 root() {
@@ -92,10 +105,11 @@ root() {
 if [ "$mode" = uninstall ]; then
   echo "removing the unit and the root files with sudo:"
   root systemctl disable --now fyr.service || true
-  root rm -f "$unit" "$slice" "$rule" "$helper"
+  root systemctl disable --now fyr-root.socket || true
+  root rm -f "$unit" "$slice" "$rule" "$helper" "$root_socket" "$root_service" "$root_bin"
   [ "$(readlink "$binlink" 2>/dev/null)" != "$data/launcher/fyr" ] || rm -f "$binlink"
   root systemctl daemon-reload
-  echo "stopped and removed fyr.service; data stays in $data, the config in $cfg"
+  echo "stopped and removed fyr.service; data stays in $data, the config in $cfg, fyr-root's keys in /var/lib/fyr-root"
   exit 0
 fi
 
@@ -259,6 +273,38 @@ fi
 exit 0
 EOF
 
+# V0.root-helper: the units of fyr-root, as nix/module.nix makes them. One
+# root process per connection (Accept=yes); the socket is the user's alone,
+# and the helper checks the peer's uid too.
+cat >"$stage/fyr-root.socket" <<EOF
+# Written by scripts/install-linux.sh --root-helper (decision 0051).
+[Unit]
+Description=Fyr's root helper (decision 0051)
+
+[Socket]
+ListenStream=/run/fyr-root.sock
+Accept=yes
+SocketUser=$user
+SocketMode=0600
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target
+EOF
+cat >"$stage/fyr-root@.service" <<EOF
+# Written by scripts/install-linux.sh --root-helper (decision 0051).
+[Unit]
+Description=Fyr's root helper, one connection (decision 0051)
+
+[Service]
+ExecStart=$root_bin serve --owner $user --path /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+StateDirectory=fyr-root
+StateDirectoryMode=0700
+EOF
+
 # The cgroups keys of the config, as the module writes them (nix/module.nix,
 # services.fyr.cgroups defaults). Other keys in the file are kept.
 cgroups='{"enable": true, "serverMemoryLow": "1G", "agentsMemoryHigh": "40%", "agentsMemoryMax": "46%", "agentsMemorySwapMax": "30%"'
@@ -329,6 +375,14 @@ if [ "$mode" = print ]; then
     echo "---- $f"
     cat "$stage/$f"
   done
+  if [ -n "$root_helper" ]; then
+    echo "as $user: download fyr-root-$target with the release and check its SHA256SUMS line"
+    for f in fyr-root.socket fyr-root@.service; do
+      echo
+      echo "---- $f"
+      cat "$stage/$f"
+    done
+  fi
   echo
 fi
 
@@ -370,6 +424,11 @@ if [ "$mode" = install ]; then
   # The running fyrd verifies the signature of every later update; this
   # first install trusts HTTPS to GitHub and checks the sums.
   (cd "$dl" && grep -E "  (fyrd-$target|fyr-$target|manifest.json)\$" SHA256SUMS | sha256sum -c -)
+  if [ -n "$root_helper" ]; then
+    curl -fsSL --retry 3 -o "$dl/fyr-root-$target" "$base/releases/download/$tag/fyr-root-$target" ||
+      { echo "release $tag has no fyr-root-$target (it came before V0.root-helper)" >&2; exit 1; }
+    (cd "$dl" && grep -E "  fyr-root-$target\$" SHA256SUMS | sha256sum -c -)
+  fi
   grep -q "\"commit\": *\"$sha\"" "$dl/manifest.json" || { echo "release $tag is not for commit $sha" >&2; exit 1; }
 
   build="$data/builds/$short"
@@ -426,8 +485,16 @@ if [ "$layout" = scope ]; then
 else
   root rm -f "$slice" "$rule" "$helper"
 fi
+if [ -n "$root_helper" ]; then
+  # V0.root-helper: root's file, never one the user can write; the updater
+  # never replaces it.
+  root install -D -o root -g root -m 0755 "${dl:-<release>}/fyr-root-$target" "$root_bin"
+  root install -D -m 0644 "$stage/fyr-root.socket" "$root_socket"
+  root install -D -m 0644 "$stage/fyr-root@.service" "$root_service"
+fi
 root systemctl daemon-reload
 root systemctl enable fyr.service
+[ -z "$root_helper" ] || root systemctl enable --now fyr-root.socket
 # A restart ends running agent turns; a first install has none.
 root systemctl restart fyr.service
 
@@ -438,6 +505,7 @@ case ":$PATH:" in
   *) echo "the fyr command is $binlink: open a new login shell (~/.profile adds ~/.local/bin to PATH) or add it to PATH" ;;
 esac
 echo "fyrd installs each new release of the $follow channel by itself (Settings → Auto-update)"
+[ -z "$root_helper" ] || echo "fyr-root listens on /run/fyr-root.sock; add your phone's key with fyr root key add (run this script again with --root-helper to update the helper)"
 if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then
   echo "tailnet (optional): to reach Fyr from your phone over Tailscale, set your Tailscale login once (fyr auth owner <you@example.com>) and publish it: sudo tailscale serve --bg --https=7443 unix:$data/serve.sock"
 fi
