@@ -10,6 +10,8 @@ export interface AddDeviceQROutput {
   url: string;
   svg?: string;
   name: string;
+  /** V0.device-add-origin: set when the link is on this computer's loopback name only, which no phone opens. */
+  note?: string;
 }
 
 export interface AddDeviceQRProps {
@@ -49,7 +51,7 @@ export function AddDeviceQR({ api, disabled, compact, onCreated, onError, onOpen
         else setErr(msg);
         return;
       }
-      setAdded({ url: String(r.url ?? ""), svg: typeof r.svg === "string" ? r.svg : undefined, name: label });
+      setAdded({ url: String(r.url ?? ""), svg: typeof r.svg === "string" ? r.svg : undefined, name: label, note: r.reachable === false && typeof r.note === "string" ? r.note : undefined });
       onCreated?.();
     } finally {
       setBusy(false);
@@ -75,6 +77,11 @@ export function AddDeviceQR({ api, disabled, compact, onCreated, onError, onOpen
             {added.svg && <div class="setup-qr-svg" dangerouslySetInnerHTML={{ __html: added.svg }} />}
             <span class="mono setup-qr-url">{added.url}</span>
             <p class="setup-why">Valid once, for 10 minutes.</p>
+            {added.note && (
+              <p class="setup-why" role="note">
+                {added.note}
+              </p>
+            )}
             <div class="setup-acts">
               {added.url && <CopyButton text={added.url} label="Copy link" size="sm" class="btn sm" />}
               <Button size="sm" class="btn sm" disabled={ro} onClick={() => void create()}>
@@ -122,7 +129,7 @@ export function AddDeviceQR({ api, disabled, compact, onCreated, onError, onOpen
         }
       />
       {added && (
-        <Row col class="addout" title={`Link for ${added.name}`}>
+        <Row col class="addout" title={`Link for ${added.name}`} desc={added.note}>
           {added.svg && <img class="qrimg" alt="QR code of the sign-in link" width="192" height="192" src={`data:image/svg+xml;utf8,${encodeURIComponent(added.svg)}`} />}
           <span class="inl linkout">
             <input class="mono" readOnly aria-label="Sign-in link" value={added.url} onFocus={(e) => (e.target as HTMLInputElement).select()} />

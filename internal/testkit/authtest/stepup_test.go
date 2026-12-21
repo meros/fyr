@@ -150,7 +150,12 @@ func TestAddingADeviceNeedsAPasskey(t *testing.T) {
 		{"device", "unlock-remove", me.You},
 		{"device", "unlock-setup", me.You},
 	} {
-		if out, err := f.Fyr(args...); err != nil {
+		out, err := f.Fyr(args...)
+		// V0.device-add-origin: with no tls and no Serve, device add says a phone has no address, which is no passkey prompt.
+		if err != nil && args[1] == "add" && strings.Contains(out, "No address a phone can reach") {
+			continue
+		}
+		if err != nil {
 			t.Errorf("fyr %s: %v %s", strings.Join(args, " "), err, out)
 		}
 	}

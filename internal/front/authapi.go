@@ -356,8 +356,14 @@ func (f *Front) authAPI(mux muxer) {
 		if !api.DecodeOptional(w, r, &b, httpguard.SmallBody) {
 			return
 		}
+		// The browser's own origin when a phone can reach it too (Serve, LAN);
+		// on fyr.localhost the phone's origin, as fyr device add (V0.device-add-origin).
 		origin := originOf(r)
-		api.WriteJSON(w, 200, f.oneTimeLink(func(tok string) string { return origin + "/auth/once#" + tok }, session.HowLink, nameOr(b.Name, "a new device"), p.ID, 10*time.Minute))
+		loopback := origin
+		if httpguard.LocalHost(r.Host) {
+			origin = ""
+		}
+		api.WriteJSON(w, 200, f.addLink(origin, loopback, b.Name, p.ID))
 	})
 	f.readOnlyRoute(mux, need, wide) // V0.readonly-client
 	f.passkeyAPI(mux, need, wide)    // V0.passkey-unlock

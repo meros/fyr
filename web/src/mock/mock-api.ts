@@ -25,6 +25,10 @@ import { baseName } from "../paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
 import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
 
+/** V0.device-add-origin: `?mock=…&noorigin=1` is an install with neither tls nor Tailscale Serve. Read once at load (the
+ *  phone app rewrites the URL when it starts). */
+const MOCK_NO_ORIGIN = mockParam("noorigin") === "1";
+
 /** V0.fast-thread-switch: &lag=<ms> answers a timeline read that late, as a busy host does. */
 const MOCK_LAG = Math.min(Number(mockParam("lag")) || 0, 10_000);
 
@@ -596,7 +600,11 @@ export function createMockApi(scenario: string): Api {
         if (!d) return { ok: false, error: "That code does not work (it may have ended)" };
         if (action === "deny") mockAuth.devices = mockAuth.devices.filter((x) => x !== d);
         else (d.pending = false), (d.how = "code"), delete d.code;
-      } else if (action === "add") return { ok: true, url: "https://desk.tail1234.ts.net:7443/auth/once#k3Jd8sLq0pXn2VwTzYbHrA", svg: MOCK_QR };
+      } else if (action === "add") {
+        if (MOCK_NO_ORIGIN)
+          return { ok: true, url: "http://fyr.localhost:7777/auth/once#k3Jd8sLq0pXn2VwTzYbHrA", svg: MOCK_QR, reachable: false, note: "No address a phone can reach is set up: Fyr is served on this computer only. Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in." };
+        return { ok: true, url: "https://desk.tail1234.ts.net:7443/auth/once#k3Jd8sLq0pXn2VwTzYbHrA", svg: MOCK_QR, reachable: true };
+      }
       return { ok: true };
     },
     async setup(host) {

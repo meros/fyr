@@ -76,6 +76,19 @@ func guard(owner string, next http.Handler, xfyr bool) http.Handler {
 	})
 }
 
+// LocalHost reports whether a Host header (with or without a port) names this
+// machine only: localhost, a name under it, or a loopback address. A link on
+// such a host opens nowhere else.
+func LocalHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	ip := net.ParseIP(host)
+	return localName(host) || (ip != nil && ip.IsLoopback())
+}
+
 // localName: localhost or a name under it (RFC 6761).
 func localName(host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")

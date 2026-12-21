@@ -91,7 +91,7 @@ The app is a PWA: open it in the phone's browser and add it to the home screen. 
 
 The phone needs a trusted HTTPS origin to reach your front (Fyr serves no plain HTTP and no self-signed browser page off loopback). Pick whichever route fits your setup:
 
-- **LAN without Tailscale:** configure `tls` (`cert`, `key`, `listen`, `name`) in `config.json` with a certificate your phone trusts (from your own CA or ACME DNS-01), then pair the phone: `fyr device add` prints a QR code and one-time link (valid for 10 minutes), or type the approval code shown on the phone into `fyr device approve CODE` / Settings → Sign-in.
+- **LAN without Tailscale:** configure `tls` (`cert`, `key`, `listen`, `name`) in `config.json` with a certificate your phone trusts (from your own CA or ACME DNS-01), then pair the phone: `fyr device add` prints a QR code and one-time link (valid for 10 minutes) on that origin, or on Tailscale Serve's when there is no `tls`; with neither it prints no link and says so, or type the approval code shown on the phone into `fyr device approve CODE` / Settings → Sign-in.
 - **Tailscale (optional route, works at home and away):** set your Tailscale login once (`fyr auth owner you@example.com`, or `ownerLogin` in `config.json` / NixOS `services.fyr.ownerLogin`), and publish `serve.sock` with Tailscale Serve (`services.fyr.tailnet.enable = true` on NixOS, or `sudo tailscale serve --bg --https=7443 unix:$HOME/.local/share/fyr/serve.sock`). Fyr is then served on `https://<machine>.<tailnet>.ts.net:7443` to that login only.
 
 On macOS the Tailscale app cannot proxy to Fyr's socket, so the macOS install publishes only the address that other installs use to find it (see below), not the app.
