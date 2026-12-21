@@ -358,8 +358,12 @@ func resultNotices(r Reduced) []Notice {
 			ok, _ := d["ok"].(bool)
 			exit, _ := d["exit"].(int)
 			root, _ := d["root"].(bool)
-			out = append(out, Notice{About: "thread", Key: fmt.Sprintf("result:thread:%v", d["action"]),
-				What: requestResultText(str(d["why"]), root, ok, exit, str(d["output"]))})
+			n := Notice{About: "thread", Key: fmt.Sprintf("result:thread:%v", d["action"]),
+				What: requestResultText(str(d["why"]), root, ok, exit, str(d["output"]))}
+			if d["settles"] == true { // V0.delivered: the card was the agent's last step
+				n.Urgency = Next
+			}
+			out = append(out, n)
 		case ev.Type == "action" && d["ended"] == true:
 			ok, _ := d["ok"].(bool)
 			exit, _ := d["exit"].(int)

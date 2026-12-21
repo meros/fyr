@@ -52,7 +52,7 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 		return res, nil
 	}
 	settles, then := settlesOnLand(r.T, ef), thenOnLand(r.T, ef)
-	if x.OK && ef.Kind == EffectThread && ef.Press != nil && ef.Press.Action.Settle { // V0.offer-new-settle
+	if x.OK && ef.Press != nil && ef.Press.Action.Settle && (ef.Kind == EffectThread || ef.Press.Action.Request) { // V0.offer-new-settle, V0.delivered
 		settles = true
 		res.Events = append(res.Events, settleOnStart(r.T, ef.Press.Action, now)...)
 	}

@@ -254,8 +254,11 @@ export interface ThreadDTO {
   shelvedAt?: string | null;
   settleWhenDone?: boolean;
   settleWhenMerged?: boolean;
-  /** V0.settle-request: the agent said its work is done, on a project that asks the owner; a Settle chip shows */
-  settleAsk?: { at: string; why?: string } | null;
+  /** V0.delivered: what the agent delivered when the thread settled on its word */
+  settle?: { delivery?: Delivery; why?: string };
+  /** V0.settle-request: the agent said its work is done; a Settle chip shows. V0.delivered: delivery says what it
+   *  delivered and where; auto means Fyr settles it itself once nothing waits, so no chip shows */
+  settleAsk?: { at: string; why?: string; delivery?: Delivery; auto?: boolean } | null;
   /** V0.59 (7): settles when the change (an id or a key) reaches the phase */
   settleWhen?: { change: string; phase: string };
   /** V0.wakeups-via-watch, V0.quota-reset-wake: armed wake-ups (timed or quota reset), soonest first; note is the prompt it runs then */
@@ -904,3 +907,10 @@ export interface OfferRun {
   endedAt?: string;
 }
 
+
+/** V0.delivered: what a thread delivered and where (core.Delivery). */
+export type Delivery = {
+  kind: "merged" | "pushed" | "ran" | "wrote" | "handoff" | "sent" | "answered" | "cancelled";
+  ref?: string;
+  proof?: string;
+};

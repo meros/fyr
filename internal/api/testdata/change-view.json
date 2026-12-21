@@ -144,6 +144,7 @@
       "by": "x",
       "at": "2026-01-01T00:00:00Z",
       "running": true,
+      "request": true,
       "ok": true,
       "exit": 1,
       "output": "x",

@@ -537,7 +537,7 @@ export const agentSettleOf = (p: { agentSettle?: string } | undefined): AgentSet
 /** V0.settle-request: what the "Agent says done" row says the choice does. */
 export function agentSettleLine(v: AgentSettle): string {
   return v === "auto"
-    ? "When the agent says its work is done and its PR is merged, Fyr settles the thread once the run ends and nothing waits for you. Other threads (a question answered, research, a cancel) show a Settle chip."
+    ? "When the agent says its work is delivered (merged, pushed, a command run, a file written, handed off, an answer), Fyr settles the thread once the run ends and nothing waits for you; an answer once you have read it. Open-ended threads stay."
     : "When the agent says its work is done, a Settle chip shows under its newest message.";
 }
 

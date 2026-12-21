@@ -17,9 +17,9 @@ func TestAskAndSettleGuidanceClarity(t *testing.T) {
 		want []string
 	}{
 		"prompt ask":    {FyrPrompt, []string{"what is already live or tried", "for a visual or layout choice, mcp__fyr__show the alternatives first"}},
-		"prompt settle": {FyrPrompt, []string{"work left to another thread or person does not count: name who has it in one line", "no PR still needs you"}},
+		"prompt settle": {FyrPrompt, []string{"work left to another thread or person is a handoff", "no PR still needs you"}},
 		"ask tool":      {tools.AskDesc, []string{"what is already live or tried", "show the alternatives with show before the card"}},
-		"settle tool":   {tools.SettleRequestDesc, []string{"Work left to another thread or person does not keep the thread open", "no run_request or merge waiting"}},
+		"settle tool":   {tools.SettleRequestDesc, []string{"Work left to another thread or person is a handoff", "no run_request or merge waiting"}},
 	} {
 		for _, w := range c.want {
 			if !strings.Contains(c.text, w) {

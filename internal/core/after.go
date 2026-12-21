@@ -100,6 +100,8 @@ var afterSteps = []afterStep{
 		func(p *afterPass) { p.result(settleWhenWorkDone(p.rec(), p.in, p.now)) }},
 	{"settle.goal", "after settle.done, for the same reason: the goal's rule settles a thread whose agent is done (V0.goal-rules)",
 		func(p *afterPass) { p.events(goalSettle(p.env.Goal, p.rec(), p.in, p.now)...) }},
+	{"settle.delivered", "after settle.goal: a delivery on a project that settles settles the thread once nothing waits (V0.delivered); the goal's rule had its turn first",
+		func(p *afterPass) { p.events(settleDelivered(p.rec(), p.in, p.now)...) }},
 	{"merge.text", "after settle.done: so does a merge asked in text (V0.settle-merge-fixes (1))",
 		func(p *afterPass) { p.effects(mergeTextAfter(p.before, p.t, p.in).Effects...) }},
 	{"title.auto", "after the run is known: the first run and a clear goal ask for a title (V0.auto-title)",

@@ -48,6 +48,10 @@ type Host interface {
 	// SettlesOnRequest reports that the thread's project settles on the
 	// agent's request (V0.settle-request).
 	SettlesOnRequest(thread string) bool
+	// CheckDelivery checks a delivery Fyr can only check on the host (a
+	// push, a file, a handoff) and returns the ref as Fyr names it and what
+	// it found (V0.delivered). Never called under the engine's lock.
+	CheckDelivery(ctx context.Context, thread string, kind core.DeliveryKind, ref string) (string, string, error)
 	// ResolveQuotaWhen fills every quota node of w from the host's quota
 	// service, or refuses with the reason (V0.quota-reset-wake).
 	ResolveQuotaWhen(ctx context.Context, thread string, w *core.When) error

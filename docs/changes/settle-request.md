@@ -2,6 +2,8 @@
 
 → V0.203, V0.106, V0.next-step-chips, V0.settle-leaves, V0.project-priority. 
 
+*Amended by V0.delivered (decision 0052): the tool takes `kind` and `ref`, and on a project set to settle every kind of delivery settles by itself.*
+
 (1) **The tool.** `settle_request {why}`: the agent says its work is done. The Fyr prompt steers it there: when the work is clearly done and nothing is left behind (every ask answered, nothing waits on the owner, no PR still needs the agent), call it before the turn ends. The tool's description says when not to: while waiting on CI, a review, the owner or a job of its own. `settle_when` stays for "settle once X happens".
 
 (2) **The setting.** A project has *Agent says done*: **Ask me** (the default, stored as none) or **Settle** (`agentSettle: "auto"`). It is this host's record, not a link's shared value. Desktop and phone share the project page.

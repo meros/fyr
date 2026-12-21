@@ -865,7 +865,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 			probs = append(probs, fmt.Sprintf("%s (%q) in Moving, but no work is going on", a.State, a.Reason))
 		}
 	case NeedsYou:
-		if !NeedsOwnerAt(t, now) && t.SettleAsk == nil {
+		if !NeedsOwnerAt(t, now) && (t.SettleAsk == nil || t.SettleAsk.Auto) { // V0.delivered: an auto delivery asks nothing
 			probs = append(probs, fmt.Sprintf("%s (%q) in Your move, but nothing needs the owner", a.State, a.Reason))
 		}
 	}

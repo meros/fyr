@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -18,6 +19,10 @@ import (
 // Settle is when the thread settled. What settles it are its settle Rules.
 type Settle struct {
 	At *time.Time `json:"at,omitempty"`
+	// Delivery and Why are what the agent delivered when Fyr settled the
+	// thread on its word (V0.delivered); the settled row says so.
+	Delivery *Delivery `json:"delivery,omitempty"`
+	Why      string    `json:"why,omitempty"`
 }
 
 const settleDoneRule = "settle:done"
@@ -153,7 +158,10 @@ func SettleWhenMerged(t *Thread, by string, now time.Time) bool {
 // settleNow settles the thread and clears every settle Rule and the pin
 // (V0.104).
 func settleNow(t *Thread, now time.Time) {
-	t.Settle.At = &now
+	t.Settle = Settle{At: &now}
+	if a := t.SettleAsk; a != nil { // V0.delivered: the settled row keeps what was delivered
+		t.Settle.Delivery, t.Settle.Why = a.Delivery, a.Why
+	}
 	t.Starting = nil
 	t.MachineWait = nil
 	t.GateHold = nil
@@ -182,7 +190,14 @@ func dropSettleDone(t *Thread) {
 func autoSettle(r Rule) bool { return r.Purpose == PurposeSettle && r.CreatedBy != ByOwner }
 
 // DropAutoSettle disarms the settle Rules the owner did not arm (V0.106).
-func DropAutoSettle(t *Thread) { DropRules(t, autoSettle) }
+// The agent's auto delivery waited for the pin too: it becomes the
+// owner's Settle chip (V0.delivered), so the word is not lost.
+func DropAutoSettle(t *Thread) {
+	DropRules(t, autoSettle)
+	if t.SettleAsk != nil {
+		t.SettleAsk.Auto = false
+	}
+}
 
 // settlesWhenDoneByOwner reports a "settle when done" that will fire: the
 // owner's, or anyone's on a thread that is not pinned (V0.106).
@@ -194,8 +209,11 @@ func settlesWhenDoneByOwner(t *Thread) bool {
 // Settling reports an armed settle Rule.
 func Settling(t *Thread) bool { return len(RulesOf(t, PurposeSettle)) > 0 }
 
-// SettlesWhenDone reports an armed "settle when done".
-func SettlesWhenDone(t *Thread) bool { return FindRule(t, settleDoneRule) != nil }
+// SettlesWhenDone reports an armed "settle when done", or the agent's
+// delivery that Fyr settles once nothing waits (V0.delivered).
+func SettlesWhenDone(t *Thread) bool {
+	return FindRule(t, settleDoneRule) != nil || (t.SettleAsk != nil && t.SettleAsk.Auto)
+}
 
 // SettleOn is a change settle Rule as clients read it (settleWhen).
 type SettleOn struct {
@@ -243,13 +261,20 @@ func SettleWhenChange(t *Thread) *SettleOn {
 }
 
 // SettleAsk is the agent's word that its work is done (V0.settle-request):
-// when it said so and why.
+// when it said so, why, and what it delivered (V0.delivered).
 type SettleAsk struct {
 	At  time.Time `json:"at"`
 	Why string    `json:"why,omitempty"`
 	// Goal is the goal whose settle rule covered the thread when the agent
 	// asked (V0.goal-rules, goalSettle).
 	Goal string `json:"goal,omitempty"`
+	// Delivery is what the agent delivered and where; nil for a word that
+	// names none (an older agent): that one only ever offers the chip.
+	Delivery *Delivery `json:"delivery,omitempty"`
+	// Auto: the project settles on the agent's word, so Fyr settles the
+	// thread itself once nothing waits (settleDelivered) and the owner sees
+	// no offer.
+	Auto bool `json:"auto,omitempty"`
 }
 
 // SettleAskAuto and SettleAskShown are reduceSettleRequest's replies.
@@ -258,12 +283,14 @@ const (
 	SettleAskShown = "shown"
 )
 
-// reduceSettleRequest is the agent's settle_request (V0.settle-request):
-// its work is done and nothing it asked waits. On a project that settles on
-// request (args.auto, which the engine reads from the project) and a thread
-// whose work is merged (EndsInMergedWork, V0.settle-auto-merged) it arms
-// "settle when done" as the agent's, so the thread settles once the run ends
-// and nothing waits for the owner; otherwise the owner sees a Settle chip.
+// reduceSettleRequest is the agent's settle_request (V0.settle-request,
+// V0.delivered): its work is delivered and nothing it asked waits. args.kind
+// and args.ref say what and where; core checks what it can read (a landed
+// change, a Run card's exit) and the engine passes the host's proof for the
+// rest. On a project that settles on request (args.auto, which the engine
+// reads from the project) Fyr settles the thread once nothing waits;
+// otherwise the owner sees a Settle chip. A word without a kind only
+// offers the chip.
 func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	a := mapArgs(in)
 	t := r.T
@@ -273,26 +300,26 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if t.Settle.At != nil {
 		return Result{}, errors.New("the thread is already settled")
 	}
-	if auto, _ := a["auto"].(bool); auto && EndsInMergedWork(t) {
-		t.SettleAsk = nil
-		SettleWhenDone(t, ByAgent, now)
-		return Result{Reply: SettleAskAuto}, nil
+	var d *Delivery
+	if k := DeliveryKind(a.trimmed("kind")); k != "" {
+		if !k.Valid() {
+			return Result{}, reject(RejectBadArgs, "kind must be one of %s; open-ended work has none: do not call settle_request", strings.Join(Names(deliveryKinds), ", "))
+		}
+		d = &Delivery{Kind: k, Ref: TruncHead(a.trimmed("ref"), 300), Proof: TruncHead(a.trimmed("proof"), 200)}
+		if err := checkDelivery(t, d); err != nil {
+			return Result{}, err
+		}
 	}
-	t.SettleAsk = &SettleAsk{At: now, Why: TruncHead(a.trimmed("why"), 200)}
+	goal := ""
 	if settlesByGoal(r.G, t) {
-		t.SettleAsk.Goal = r.G.ID
+		goal = r.G.ID
+	}
+	auto, _ := a["auto"].(bool)
+	deliver(t, a.trimmed("why"), d, auto && goal == "", goal, now)
+	if t.SettleAsk.Auto || goal != "" {
 		return Result{Reply: SettleAskAuto}, nil
 	}
 	return Result{Reply: SettleAskShown}, nil
-}
-
-// EndsInMergedWork reports a thread whose work is merged
-// (V0.settle-auto-merged): one of its changes landed and none is still
-// open. Only such a thread settles by itself on the agent's word; an answered
-// question, research, a cancel or a pause shows the owner a Settle chip even
-// on a project set to settle.
-func EndsInMergedWork(t *Thread) bool {
-	return !OpenPR(t) && slices.ContainsFunc(t.Changes, func(c Change) bool { return c.landed() && !c.Phase.Ended() })
 }
 
 // keepsSettled reports a wake-up that settling does not suspend

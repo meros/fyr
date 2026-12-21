@@ -44,9 +44,10 @@ type ActionSpec struct {
 	TimeoutSec int    `json:"timeoutSec,omitempty"`
 	Prompt     string `json:"prompt,omitempty"` // agent
 	In         string `json:"in,omitempty"`     // agent: "this" or "new"
-	// Settle is the agent's word on an in: "new" chip of the thread that the
-	// chip is its last step (V0.offer-new-settle): a successful start does
-	// what settle_request would, and SettleAuto is the project's setting for
+	// Settle is the agent's word on an in: "new" chip of the thread, or on a
+	// Run card, that it is its last step (V0.offer-new-settle,
+	// V0.delivered): a successful start or an exit 0 does what
+	// settle_request would, and SettleAuto is the project's setting for
 	// that, read at the offer as for a merge ask's settle: true.
 	Settle     bool `json:"settle,omitempty"`
 	SettleAuto bool `json:"settleAuto,omitempty"`
@@ -74,12 +75,14 @@ type ActionSpec struct {
 // ActionRun is one press of an action and its result. On names the holder
 // ("thread" or "view"; "" on a change).
 type ActionRun struct {
-	On      string     `json:"on,omitempty"`
-	Action  string     `json:"action"`
-	Label   string     `json:"label"`
-	By      string     `json:"by"`
-	At      time.Time  `json:"at"`
-	Running bool       `json:"running,omitempty"`
+	On      string    `json:"on,omitempty"`
+	Action  string    `json:"action"`
+	Label   string    `json:"label"`
+	By      string    `json:"by"`
+	At      time.Time `json:"at"`
+	Running bool      `json:"running,omitempty"`
+	// Request marks a run of a Run card (V0.delivered: ran).
+	Request bool       `json:"request,omitempty"`
 	OK      bool       `json:"ok"`
 	Exit    int        `json:"exit,omitempty"`
 	Output  string     `json:"output,omitempty"` // the last 4 KB
@@ -162,7 +165,10 @@ func (h Holder) declare(a ActionSpec, request bool) error {
 		if a.TimeoutSec < 0 || a.TimeoutSec > maxScriptSec {
 			return fmt.Errorf("timeoutSec must be 0 to %d", maxScriptSec)
 		}
-		a.Prompt, a.In, a.Settle, a.SettleAuto = "", "", false, false
+		a.Prompt, a.In = "", ""
+		if !a.Request || !a.Settle { // V0.delivered: a Run card's settle: true
+			a.Settle, a.SettleAuto = false, false
+		}
 	case RunAgent:
 		if strings.TrimSpace(a.Prompt) == "" {
 			return errors.New("an agent action needs a prompt")
@@ -294,7 +300,7 @@ func (h Holder) EffectArgs(a ActionSpec) map[string]any {
 // sets it to fail, which blocks the thread. A failed script on the thread or
 // its view is a failure line only; it moves ActivityAt so the owner sees it.
 func (h Holder) Started(a ActionSpec, now time.Time) {
-	h.Runs = append(h.Runs, ActionRun{On: h.On, Action: a.ID, Label: a.Label, By: ByOwner, At: now, Running: true})
+	h.Runs = append(h.Runs, ActionRun{On: h.On, Action: a.ID, Label: a.Label, By: ByOwner, At: now, Running: true, Request: a.Request})
 	h.Runs = trimRuns(h.Runs, h.Offers)
 	if h.Change != nil {
 		h.Change.UpdatedAt = now

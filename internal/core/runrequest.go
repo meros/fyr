@@ -55,6 +55,11 @@ type RunRequestArgs struct {
 	TimeoutSec int    `json:"timeoutSec,omitempty"`
 	// Optional: nothing waits on it; a chip, not Your move (V0.next-step-chips).
 	Optional bool `json:"optional,omitempty"`
+	// Settle: the command is the agent's last step; its exit 0 delivers the
+	// thread's work (V0.delivered). SettleAuto is the project's setting,
+	// read by the engine at the request.
+	Settle     bool `json:"settle,omitempty"`
+	SettleAuto bool `json:"settleAuto,omitempty"`
 	// Alongside keeps the agent's earlier cards that wait on the owner
 	// (V0.run-card-replaces): without it a new card replaces them.
 	Alongside bool `json:"alongside,omitempty"`
@@ -193,7 +198,8 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time) (Result, error) 
 		label = "Run as root"
 	}
 	spec := ActionSpec{ID: id, Label: label, Run: RunScript, Argv: RunArgv(a.Command), Cwd: cwd, TimeoutSec: a.TimeoutSec,
-		Request: true, Command: a.Command, Why: strings.TrimSpace(a.Why), Root: a.Root, Optional: a.Optional}
+		Request: true, Command: a.Command, Why: strings.TrimSpace(a.Why), Root: a.Root, Optional: a.Optional,
+		Settle: a.Settle, SettleAuto: a.Settle && a.SettleAuto}
 	if err := h.declare(spec, true); err != nil {
 		return Result{}, err
 	}

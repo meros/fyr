@@ -74,23 +74,42 @@ func watchTool(h Host) mcp.Tool {
 		}}
 }
 
-// SettleRequestDesc is settle_request's description (V0.settle-request, V0.merge-post-intent).
-const SettleRequestDesc = "Tell Fyr this thread's work is done, so it can leave the owner's inbox. Call it at the end of a turn when the task is clearly finished and nothing is left behind: every ask answered, no run_request or merge waiting, no PR open that still needs you, nothing the owner said they want next. Call it after answering standalone Q&A or research turns too (unless actively waiting on an answer or a check) and when the owner cancels or pauses a task: settle offers sit cleanly in their own Settle group where the owner can still reply or sweep them in one click. Work left to another thread or person does not keep the thread open: name who has it in one line and call it. Do not call it while you wait on CI, a review, the owner, or a job of your own, and not when you just asked the owner something. A wake-up of yours 4 h or more ahead (watch {kind: \"at\"} or {kind: \"quota\"}, then notify) does not keep the thread open: keep it armed and call this; it stays armed while the thread is settled, the owner sees when it wakes on the settled row, and when it fires the thread comes back and you get its note. The project decides what happens: on a project set to settle, Fyr settles a thread whose work is merged (a PR of it landed, none open) once the run ends and nothing waits; any other thread (a question answered, research, a cancel) and every thread of a project that asks shows the owner a Settle chip with your why. A new message or run clears it, so call it again when a later turn finishes the work."
+// SettleRequestDesc is settle_request's description (V0.settle-request, V0.merge-post-intent, V0.delivered).
+const SettleRequestDesc = "Tell Fyr this thread's purpose is delivered, so it can leave the owner's inbox. Say what you delivered and where with kind and ref: merged (a change of this thread landed), pushed (ref: the commit; it is on a remote branch), ran (a Run card exited 0; ref: its id, default the newest), wrote (ref: the file's path), handoff (ref: the thread id or the person who has the rest), sent (a message, post, issue or mail left the host; ref: where), answered (your reply is the deliverable: an answer, a report, findings), cancelled (the owner called it off). Fyr checks what it can (a landed change, a Run card's exit, a commit on a remote, a file) and refuses a claim the facts contradict. Call it at the end of a turn when the work is delivered and nothing is left behind: every ask answered, no run_request or merge waiting, no PR open that still needs you, nothing the owner said they want next. Do not call it when the work is open-ended (you explored, proposed options or are in a discussion the owner will likely continue) or paused, while you wait on CI, a review, the owner or a job of your own, or when you just asked the owner something: the thread then waits for the owner with no Settle offer. Work left to another thread or person is a handoff. A wake-up of yours 4 h or more ahead (watch {kind: \"at\"} or {kind: \"quota\"}, then notify) does not keep the thread open: keep it armed and call this; it stays armed while the thread is settled and brings the thread back when it fires. When your last act is a merge, a Run card or a handoff chip, give settle: true on that call instead. The project decides what happens: on a project set to settle, Fyr settles the thread once the run ends and nothing waits (an answer once the owner has read it); on a project that asks, the owner sees a Settle chip with your why. A new message or run clears it, so call it again when a later turn delivers."
 
-// settleRequestTool is settle_request (V0.settle-request): the project's
-// AgentSettle decides whether Fyr settles or the owner does.
+// settleRequestTool is settle_request (V0.settle-request, V0.delivered): the
+// agent says what it delivered; the host checks what only it can; the
+// project's AgentSettle decides whether Fyr settles or the owner does.
 func settleRequestTool(h Host) mcp.Tool {
 	return mcp.Tool{Name: "settle_request",
 		Description: SettleRequestDesc,
-		Schema:      Obj(map[string]any{"why": Str("A few words on why the work is done, not what the thread was about (the owner already sees its title): \"PR #12 merged\", \"question answered\", \"cancelled\", \"pushed to main\". The chip reads \"Settle: <why>\".")}, "why"),
-		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
-			out, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindSettleRequest, Thread: th,
-				Args: core.Args{"why": SArg(a, "why"), "auto": h.SettlesOnRequest(th)}})
+		Schema: Obj(map[string]any{
+			"why":  Str("A few words on why the work is done, not what the thread was about (the owner already sees its title): \"PR #12 merged\", \"question answered\", \"pushed to main\". The chip reads \"Settle: <why>\"."),
+			"kind": map[string]any{"type": "string", "enum": core.Names(core.DeliveryKinds()), "description": "What you delivered: where the work landed."},
+			"ref":  Str("What names it: the commit (pushed), the Run card's id (ran), the file's path (wrote), the thread id or person (handoff), where it went (sent), the change (merged, optional)."),
+		}, "why", "kind"),
+		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
+			kind, ref := core.DeliveryKind(SArg(a, "kind")), SArg(a, "ref")
+			args := core.Args{"why": SArg(a, "why"), "auto": h.SettlesOnRequest(th)}
+			if kind != "" && kind.Valid() {
+				r, proof, err := h.CheckDelivery(ctx, th, kind, ref)
+				if err != nil {
+					return "", err
+				}
+				args["kind"], args["ref"], args["proof"] = string(kind), r, proof
+			} else if kind != "" {
+				args["kind"] = string(kind) // core says which kinds there are
+			}
+			out, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindSettleRequest, Thread: th, Args: args})
 			if err != nil {
 				return "", err
 			}
 			if out == core.SettleAskAuto {
-				return "The thread settles once this run ends, nothing waits for the owner and no PR is open." + h.PinNote(th), nil
+				when := "once this run ends and nothing waits for the owner"
+				if kind.ReadFirst() {
+					when += ", after the owner has read your reply"
+				}
+				return "The thread settles " + when + "." + h.PinNote(th), nil
 			}
 			return "The owner sees a Settle chip with your why; they settle the thread. Do not call it again in this turn.", nil
 		}}
