@@ -1092,6 +1092,26 @@ func scenarios() []scenario {
 		}
 		add(s)
 	}
+	// 22. V0.guard-own-limits: 21 Dec. A cargo nextest whose class was
+	// learned at 2.3 GB grows to 5.7 GB and stalls at its own memory.high,
+	// while four other threads run small learned test jobs and the host has
+	// room. The -old row reads the slice's stall as the agents', as before.
+	{
+		mk := func(name string, p func(*simParams)) scenario {
+			s := scenario{name: name, idle: 2, params: p, learned: map[string]resource.Learned{
+				"cargo nextest": learnedClass(3, 2.3, 600), "go test": learnedClass(2, 0.6, 90)}}
+			big := unit("big", "cargo nextest run", "cargo nextest", kAdmitted, 0, 3, 5.7, 1800)
+			big.Ramp = 0.05 // it links and loads its tests fast: past its limit within one resize
+			s.units = append(s.units, big)
+			for i := range 12 {
+				th := fmt.Sprintf("t%d", i%3)
+				s.units = append(s.units, unit(th, "go test ./...", "go test", kAdmitted, 20*time.Second+time.Duration(i)*60*time.Second, 2, 0.6, 90))
+			}
+			return s
+		}
+		add(mk("own-limit", nil))
+		add(mk("own-limit-old", func(p *simParams) { p.OwnLimits = false }))
+	}
 	// V0.sim-fixes fixed the rest of V0.load-sim's list: a violation of
 	// those scenarios now fails the test.
 	known := map[string]map[string]string{
@@ -1102,6 +1122,9 @@ func scenarios() []scenario {
 		// the agents' stall goes critical again from the work that runs; the
 		// gate never holds more than that one thread, so no release paces it.
 		"incident-retry-class": {invRehold: whyOneThreadRetries},
+		// V0.guard-own-limits: with the job limit lifted at the resize, as
+		// fyrd does, the tree before V0.freeze-charge stalls longer than none.
+		"unknown-limit-old": {invWorse: whyOldMoveLimit},
 	}
 	for i := range out {
 		out[i].expect = known[out[i].name]
@@ -1113,6 +1136,7 @@ func scenarios() []scenario {
 // Each is a finding to fix; remove its line when the fix lands.
 const (
 	whyOldConcurrency   = "the tree before V0.freeze-controller counted a thread's runs at once as one need"
+	whyOldMoveLimit     = "the tree before V0.freeze-charge gives work moved while memory is short the free budget as its limit; it thaws into a crawl at that limit, lifted only at the resize"
 	whyOneThreadRetries = "one thread starts a new run every 30 s into the stall its own runs make; it is the only thread held, so there is no herd"
 )
 
@@ -1332,5 +1356,24 @@ func TestSimLoad(t *testing.T) {
 	t.Logf("\n%s\n%s", head, strings.Join(rows, "\n"))
 	if failed {
 		t.Log("an unexpected violation: fix it, or add it to known in scenarios() with its reason")
+	}
+}
+
+// V0.guard-own-limits: a job held at its own memory.high while the host has
+// room is not memory short: the guard freezes nothing for it, where the
+// slice's reading froze a job beside it.
+func TestSimOwnLimitsFreezeNothingForAJobAtItsOwnLimit(t *testing.T) {
+	t.Parallel()
+	got := map[string]simResult{}
+	for _, sc := range scenarios() {
+		if sc.name == "own-limit" || sc.name == "own-limit-old" {
+			got[sc.name] = runScenario(t, sc)
+		}
+	}
+	if n := got["own-limit-old"].freezes; n == 0 {
+		t.Fatalf("own-limit-old froze nothing: the scenario no longer shows the false episode")
+	}
+	if r := got["own-limit"]; r.freezes != 0 || r.done != r.jobs || len(r.viol) != 0 {
+		t.Fatalf("own-limit: %d freezes, %d/%d done, %v", r.freezes, r.done, r.jobs, r.viol)
 	}
 }

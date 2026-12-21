@@ -287,6 +287,15 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 		}
 		if p, ok := readPSI(filepath.Join(s.Tree.agentsDir(), "memory.pressure")); ok && p.hasFull {
 			l.AgentsMemoryStall = stallLevel(p.full)
+			// V0.guard-own-limits: a stall made by cgroups held at their
+			// own memory.high is read from the others, while there is room
+			// to lift their limits into.
+			if o := s.ownLimits(s.Tree.agentsDir(), p.full); o != nil && l.Headroom != nil && *l.Headroom >= OwnLimitRoom {
+				l.AgentsOwnLimits = o
+				if o.Others < p.full {
+					l.AgentsMemoryStall = stallLevel(o.Others)
+				}
+			}
 		}
 		// V0.oomd-guard: what oomd reads on the unit, and a warning near its
 		// limit.

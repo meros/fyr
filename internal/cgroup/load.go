@@ -55,6 +55,10 @@ type Load struct {
 	MemoryStall       Stall              `json:"memoryStall,omitempty"`
 	AgentsPressure    *float64           `json:"agentsCpuPressure,omitempty"`
 	AgentsMemoryStall Stall              `json:"agentsMemoryStall,omitempty"`
+	// AgentsOwnLimits: cgroups of the agents are held at their own
+	// memory.high, and AgentsMemoryStall is read from the others
+	// (V0.guard-own-limits); nil when none is.
+	AgentsOwnLimits *OwnLimits `json:"agentsOwnLimits,omitempty"`
 	// AgentsSwapFull: agents/memory.swap.current is at SwapFullShare of a
 	// set memory.swap.max (V0.guard-swap).
 	AgentsSwapFull bool `json:"agentsSwapFull,omitempty"`
@@ -196,6 +200,8 @@ type Sampler struct {
 	last   Load
 	usage  map[string]uint64 // cgroup name ("" is agents/) → usage_usec at `at`
 	cached bool
+	// limits: each cgroup of the agents at the last read (V0.guard-own-limits)
+	limits map[string]limitSeen
 	// refaults: the agents' workingset_refault_file at refaultAt (V0.admission-tidy)
 	refaults  uint64
 	refaultAt time.Time
@@ -476,6 +482,9 @@ func (s *Sampler) Signals() resource.Signals {
 	}
 	// V0.freeze-fast-class-name: a fresh trigger is a critical stall for
 	// admission's hold and the guard alike, whatever avg10 says yet.
+	if o := l.AgentsOwnLimits; o != nil { // V0.guard-own-limits
+		sig.OwnLimits, sig.AgentsFull = o.HeldNames(), &o.Full
+	}
 	if ns := s.trig.Load(); ns != 0 {
 		sig = sig.Fresh(time.Unix(0, ns), s.now())
 	}

@@ -22,6 +22,9 @@ func SignalsLine(sig resource.Signals) string {
 	if sig.AgentsStall != "" {
 		out += " agents_stall=" + string(sig.AgentsStall)
 	}
+	if sig.OwnLimits != "" && sig.AgentsFull != nil { // V0.guard-own-limits
+		out += fmt.Sprintf(" agents_full=%.0f%% own_limits=%s", *sig.AgentsFull, sig.OwnLimits)
+	}
 	if sig.Triggered { // V0.freeze-fast-class-name: critical by the trigger, not avg10
 		out += " psi_trigger=fresh"
 	}
