@@ -318,3 +318,56 @@ func TestGoalNotYetAndLandings(t *testing.T) {
 		t.Fatal("not offered again after something changed")
 	}
 }
+
+// SPEC 3.19, V0.goal-closable-points: when the goal's work looks finished,
+// the lead is told once which points no fact can close.
+func TestGoalUnlinkedPoints(t *testing.T) {
+	h := newGoalHost(t)
+	g := func() *Goal { return h.gs["goal_a"] }
+	if !strings.Contains(leadText, "merge") || !strings.Contains(leadText, "check") {
+		t.Fatalf("leadText does not say how a point closes: %s", leadText)
+	}
+	h.ok(FromAgent, KindGoalPoints, points(
+		map[string]any{"text": "Starts in 1 s"},
+		map[string]any{"text": "Ongoing fixes land"},
+		map[string]any{"text": "Feels fast", "check": true}))
+	if got := GoalUnlinked(g(), h.env); got != nil {
+		t.Fatalf("told before any work is done: %v", got)
+	}
+	h.ok(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1"})
+	got := GoalUnlinked(g(), h.env)
+	if !slices.Equal(got, []string{"p2"}) {
+		t.Fatalf("unlinked %v, want [p2]: p1 is done, p3 is a check", got)
+	}
+	res := h.ok(Observer(ObsHost), KindGoalUnlinked, GoalUnlinkedArgs{Goal: "goal_a", Points: got})
+	if len(res.Follow) != 1 || res.Follow[0].Thread != "t1" {
+		t.Fatalf("follow %+v", res.Follow)
+	}
+	what := res.Follow[0].Args.(GoalToldArgs).What
+	for _, w := range []string{"p2", "Ongoing fixes land", "goal {point, change}", "check"} {
+		if !strings.Contains(what, w) {
+			t.Fatalf("the lead's line lacks %q: %s", w, what)
+		}
+	}
+	if GoalUnlinked(g(), h.env) != nil {
+		t.Fatal("told twice")
+	}
+	if res := h.ok(Observer(ObsHost), KindGoalUnlinked, GoalUnlinkedArgs{Goal: "goal_a", Points: got}); len(res.Follow) != 0 {
+		t.Fatal("a second goal.unlinked told again")
+	}
+}
+
+// V0.goal-closable-points: the lead asking to settle is the end of the work
+// even while another point still waits.
+func TestGoalUnlinkedOnTheLeadsSettle(t *testing.T) {
+	h := newGoalHost(t)
+	h.ok(FromAgent, KindGoalPoints, points(map[string]any{"text": "Audited"}, map[string]any{"text": "Starts in 1 s"}))
+	h.ok(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p2", "thread": "t2"})
+	if got := GoalUnlinked(h.gs["goal_a"], h.env); got != nil {
+		t.Fatalf("told while p2 is open: %v", got)
+	}
+	h.env.Look("t1").T.SettleAsk = &SettleAsk{At: goalNow, Why: "done"}
+	if got := GoalUnlinked(h.gs["goal_a"], h.env); !slices.Equal(got, []string{"p1"}) {
+		t.Fatalf("unlinked %v, want [p1]", got)
+	}
+}
