@@ -29,7 +29,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/procfs"
 	"os"
 	"os/exec"
@@ -85,7 +85,7 @@ var regenerable = map[string]bool{
 func gitCmd(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	// NoOptionalLocks: a look never rewrites the index, so it never counts
 	// as work in the worktree. SSHBatch: a fetch never waits for a prompt.
-	return proc.GitWith(ctx, dir, proc.GitOpts{NoOptionalLocks: true, SSHBatch: true}, args...)
+	return git.Cmd(ctx, dir, git.Opts{NoOptionalLocks: true, SSHBatch: true}, args...)
 }
 
 // Bounds of the git calls on a worktree: a repository on a stalled disk or a
@@ -117,26 +117,8 @@ func gitOut(dir string, args ...string) string {
 
 func worktreesOf(dir string) []wtree {
 	var out []wtree
-	for i, blk := range strings.Split(gitOut(dir, "worktree", "list", "--porcelain"), "\n\n") {
-		var w wtree
-		for _, ln := range strings.Split(blk, "\n") {
-			if p, ok := strings.CutPrefix(ln, "worktree "); ok {
-				w.path = p
-			}
-			if b, ok := strings.CutPrefix(ln, "branch refs/heads/"); ok {
-				w.branch = b
-			}
-			if h, ok := strings.CutPrefix(ln, "HEAD "); ok {
-				w.head = h
-			}
-			if ln == "locked" || strings.HasPrefix(ln, "locked ") {
-				w.locked = true
-			}
-		}
-		w.main = i == 0
-		if w.path != "" {
-			out = append(out, w)
-		}
+	for i, w := range git.ParseWorktrees(gitOut(dir, "worktree", "list", "--porcelain")) {
+		out = append(out, wtree{path: w.Path, branch: w.Branch, head: w.Head, locked: w.Locked, main: i == 0})
 	}
 	return out
 }

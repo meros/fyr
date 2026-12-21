@@ -15,8 +15,8 @@ func TestWorktreeSweepGitCalls(t *testing.T) {
 	root, _, repo, wt, commit := sweepRepo(t)
 	p := wt("pushed")
 	commit(p, "pushed")
-	git(t, p, "push", "-q", "origin", "pushed")
-	head := git(t, p, "rev-parse", "HEAD")
+	runGit(t, p, "push", "-q", "origin", "pushed")
+	head := runGit(t, p, "rev-parse", "HEAD")
 	rec := gittest.Record(t, root)
 	tp := &Temps{Dir: t.TempDir(), Now: func() time.Time { return time.Now().Add(48 * time.Hour) }, Auto: true, KV: &memKV{},
 		Threads: func() []TempThread { return []TempThread{{ID: "t", Cwd: repo, Asleep: true}} },

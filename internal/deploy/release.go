@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/release"
 )
 
@@ -118,19 +118,19 @@ func isSHA(s string) bool {
 // lsRemote reads the tag with git ls-remote; an annotated tag's commit is
 // its peeled (^{}) line.
 func (r *Releases) lsRemote(ctx context.Context, tag string) (string, error) {
-	git := r.Git
-	if git == nil {
-		git = func(ctx context.Context, args ...string) ([]byte, error) {
+	run := r.Git
+	if run == nil {
+		run = func(ctx context.Context, args ...string) ([]byte, error) {
 			c, cancel := context.WithTimeout(ctx, 30*time.Second)
 			defer cancel()
-			return proc.Git(c, "", args...).Output()
+			return git.Cmd(c, "", git.Opts{}, args...).Output()
 		}
 	}
 	ref := "refs/tags/" + tag
 	// No credential helper (V0.release-without-gh): a public repo needs
 	// none, and a private one fails here and is read by the API with the
 	// token.
-	out, err := git(ctx, "-c", "credential.helper=", "ls-remote", "--tags", r.webBase()+"/"+r.repo()+".git", ref)
+	out, err := run(ctx, "-c", "credential.helper=", "ls-remote", "--tags", r.webBase()+"/"+r.repo()+".git", ref)
 	if err != nil {
 		return "", err
 	}

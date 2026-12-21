@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func git(t *testing.T, dir string, args ...string) string {
+func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t", "GIT_CONFIG_GLOBAL=/dev/null")
@@ -86,27 +86,27 @@ func TestV176CWorktreesOfSettledThreadsAreListedOnlyAPushedCleanOneCanGo(t *test
 		t.Fatal(err)
 	}
 	origin, repo := filepath.Join(root, "origin.git"), filepath.Join(root, "repo")
-	git(t, root, "init", "-q", "--bare", "-b", "main", origin)
-	git(t, root, "init", "-q", "-b", "main", repo)
+	runGit(t, root, "init", "-q", "--bare", "-b", "main", origin)
+	runGit(t, root, "init", "-q", "-b", "main", repo)
 	write(t, filepath.Join(repo, "f"), "1")
-	git(t, repo, "add", "f")
-	git(t, repo, "commit", "-qm", "1")
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "push", "-q", "origin", "main")
+	runGit(t, repo, "add", "f")
+	runGit(t, repo, "commit", "-qm", "1")
+	runGit(t, repo, "remote", "add", "origin", origin)
+	runGit(t, repo, "push", "-q", "origin", "main")
 	wt := func(name string) string {
 		p := filepath.Join(repo, ".claude", "worktrees", name)
-		git(t, repo, "worktree", "add", "-q", p, "-b", name, "origin/main")
+		runGit(t, repo, "worktree", "add", "-q", p, "-b", name, "origin/main")
 		return p
 	}
 	pushed, dirty, ahead := wt("pushed"), wt("dirty"), wt("ahead")
 	write(t, filepath.Join(pushed, "g"), "2")
-	git(t, pushed, "add", "g")
-	git(t, pushed, "commit", "-qm", "2")
-	git(t, pushed, "push", "-q", "origin", "pushed")
+	runGit(t, pushed, "add", "g")
+	runGit(t, pushed, "commit", "-qm", "2")
+	runGit(t, pushed, "push", "-q", "origin", "pushed")
 	write(t, filepath.Join(dirty, "f"), "dirty")
 	write(t, filepath.Join(ahead, "h"), "3")
-	git(t, ahead, "add", "h")
-	git(t, ahead, "commit", "-qm", "3")
+	runGit(t, ahead, "add", "h")
+	runGit(t, ahead, "commit", "-qm", "3")
 	other := wt("other") // no settled thread's
 
 	tp := &Temps{Dir: t.TempDir(), Now: time.Now, Threads: func() []TempThread {
@@ -212,5 +212,5 @@ func TestLocalWorktreeSweepManualRemove(t *testing.T) {
 	if exists(clean) {
 		t.Fatal("clean worktree stays after Remove")
 	}
-	git(t, repo, "rev-parse", "--verify", "refs/heads/clean")
+	runGit(t, repo, "rev-parse", "--verify", "refs/heads/clean")
 }

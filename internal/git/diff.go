@@ -18,8 +18,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/meros/fyr/internal/proc"
 )
 
 var (
@@ -81,7 +79,7 @@ func runGitIn(ctx context.Context, dir string, stdin io.Reader, stdout io.Writer
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	full := append([]string{"--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off"}, args...)
-	cmd := proc.GitWith(ctx, dir, proc.GitOpts{NoOptionalLocks: true}, full...)
+	cmd := Cmd(ctx, dir, Opts{NoOptionalLocks: true}, full...)
 	cmd.Stdout = stdout
 	cmd.Stdin = stdin
 	err := cmd.Run()
