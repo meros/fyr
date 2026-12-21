@@ -15,6 +15,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/lockwatch"
 
+	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
@@ -22,32 +23,36 @@ import (
 	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/setup"
+	"github.com/meros/fyr/internal/slots"
 	"github.com/meros/fyr/internal/stream"
 	"github.com/meros/fyr/internal/tailnet"
 )
 
-// wireDeploy makes the deployer, the GitHub runners and the setup checker.
-//
-// Needs from earlier steps: pool.
-// Makes: dep, gh, ghBudget, ghMeter, pollGh, setupChecker.
-// Order: main.go sets w.ctx and w.stop (the signal context) before it.
-func (w *wiring) wireDeploy() {
-	cfg := w.cfg
-	ctx := w.ctx
-	data := w.data
-	eng := w.eng
-	h := w.h
-	hostName := w.hostName
-	pool := w.pool
-	reg := w.reg
-	rn := w.rn
-	stop := w.stop
-	tree := w.tree
+// githubParts are fyrd's gh runners: gh acts, poll polls, both counted by
+// meter and paced by budget (V0.173, V0.178).
+type githubParts struct {
+	gh, poll ghclient.Runner
+	budget   *ghclient.Budget
+	meter    *ghclient.Meter
+}
+
+// view is the GitHub budget as Settings → Updates shows it.
+func (g githubParts) view() ghclient.MeterView {
+	v := g.meter.View()
+	v.Paused = g.budget.Paused()
+	return v
+}
+
+// wireDeploy makes the deployer, the GitHub runners and the setup checker,
+// and starts the meter and the update watcher. stop ends fyrd for a deploy;
+// peers is the peer environment once wireListeners has made it.
+func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *slots.Pool, peers func() *peer.Env) (*deploy.Deployer, githubParts, *setup.Checker) {
 	// V0.90: with the runner the agents outlive the switch: no drain.
-	dep := &deploy.Deployer{Data: data, DB: h.st, Host: eng, Quit: stop, Live: BuildID(), Cgroup: tree.Deploy(), Wrap: tree.DeployWrap(), Survive: rn != nil}
-	dep.OnProgress = func(p deploy.Progress) { eng.SetDeploy(p, p.Phase) } // V0.39
+	dep := &deploy.Deployer{Data: b.data, DB: b.h.st, Host: b.eng, Quit: stop, Live: BuildID(), Cgroup: b.tree.Deploy(), Wrap: b.tree.DeployWrap(), Survive: b.rn != nil}
+	dep.OnProgress = func(p deploy.Progress) { b.eng.SetDeploy(p, p.Phase) } // V0.39
 	// V0.survive-update: a launcher that does not say its pid predates
 	// probation-ok, and so does no launcher at all.
 	if launchenv.Current().LauncherPid == 0 {
@@ -58,7 +63,7 @@ func (w *wiring) wireDeploy() {
 	}
 	// V0.82: a self-deploy makes the landed changes its build holds live.
 	dep.OnShipped = func(s deploy.Shipped) {
-		n := eng.SelfDeployed(gitwt.NormalizeRemote(s.Remote), s.Build, s.Contains)
+		n := b.eng.SelfDeployed(gitwt.NormalizeRemote(s.Remote), s.Build, s.Contains)
 		log.Printf("deploy %s (%s): %d changes live", s.Build, s.Commit, n)
 	}
 	// Decision 0027: auto-update installs CI's signed releases only.
@@ -67,8 +72,8 @@ func (w *wiring) wireDeploy() {
 	// V0.178: one budget: polls give way while the account is low or
 	// rate limited; the updater, merges, re-runs and the PR tab run.
 	// V0.persist-runtime-state: GitHub caches, budget and poller state survive restarts.
-	github.UseCache(h.st)
-	ghBudget := &ghclient.Budget{KV: h.st}
+	github.UseCache(b.h.st)
+	ghBudget := &ghclient.Budget{KV: b.h.st}
 	ghMeter := &ghclient.Meter{OnRate: ghBudget.SetRate}
 	metered := ghMeter.Wrap(ghclient.Gh)
 	gh, pollGh := ghBudget.Runner(metered, ghclient.Act), ghBudget.Runner(metered, ghclient.Poll)
@@ -76,32 +81,32 @@ func (w *wiring) wireDeploy() {
 	// V0.release-without-gh: releases are read over HTTPS, no gh; a token
 	// (github.env, else gh's login when gh is there) is optional.
 	// V0.updater-token-only: github.env's token is the updater's alone.
-	dep.Releases = &deploy.Releases{Repo: cfg.UpdateRepo, Key: cfg.UpdateKey, Channel: cfg.UpdateChannel, Token: deploy.TokenFromEnv(updaterToken), KV: h.st, HTTP: &http.Client{Timeout: releaseHTTPTimeout}}
+	dep.Releases = &deploy.Releases{Repo: b.cfg.UpdateRepo, Key: b.cfg.UpdateKey, Channel: b.cfg.UpdateChannel, Token: deploy.TokenFromEnv(updaterToken), KV: b.h.st, HTTP: &http.Client{Timeout: releaseHTTPTimeout}}
 	dep.LiveVersion = version
 	// The channel and updateKey were checked with the config (config.validate).
 	log.Printf("update channel %s; this is %s", dep.Releases.ChannelName(), versionLine())
 	if fp, builtIn, err := dep.Releases.KeyInfo(); err == nil {
 		log.Printf("releases from %s, verified with %s%s", dep.Releases.Name(), fp, map[bool]string{true: " (built in)", false: " (updateKey)"}[builtIn])
 	}
-	dep.OnIdle = eng.AutoDeploySweep
+	dep.OnIdle = b.eng.AutoDeploySweep
 	// V0.host-updates: the fronts follow this host's update state live.
 	dep.OnChange = func() {
-		if eng.Hub != nil {
-			eng.Hub.Send(stream.FrameUpdate, dep.Summary())
+		if b.eng.Hub != nil {
+			b.eng.Hub.Send(stream.FrameUpdate, dep.Summary())
 		}
 	}
 	// #153: follow `deployable`, batched by a quiet period; the watcher
 	// installs through dep (Deployer.startDeploy).
 	// V0.freeze-all: nothing installs while the owner's freeze holds.
-	watcher := &deploy.Watcher{D: dep, On: func() bool { return eng.AutoDeploy().On && !eng.AllFrozen() }}
-	if cfg.UpdateQuietMinutes > 0 {
-		watcher.Quiet = func() time.Duration { return time.Duration(cfg.UpdateQuietMinutes) * time.Minute }
+	watcher := &deploy.Watcher{D: dep, On: func() bool { return b.eng.AutoDeploy().On && !b.eng.AllFrozen() }}
+	if b.cfg.UpdateQuietMinutes > 0 {
+		watcher.Quiet = func() time.Duration { return time.Duration(b.cfg.UpdateQuietMinutes) * time.Minute }
 	}
-	watcher.Every = time.Duration(cfg.UpdateEveryMinutes) * time.Minute
-	serveTarget := "unix:" + session.SocketPath(data, session.ServeSocket)
+	watcher.Every = time.Duration(b.cfg.UpdateEveryMinutes) * time.Minute
+	serveTarget := "unix:" + session.SocketPath(b.data, session.ServeSocket)
 	if runtime.GOOS == "darwin" {
-		if cfg.WellKnownListen != "" {
-			serveTarget = "http://" + cfg.WellKnownListen
+		if b.cfg.WellKnownListen != "" {
+			serveTarget = "http://" + b.cfg.WellKnownListen
 		} else {
 			serveTarget = ""
 		}
@@ -109,23 +114,23 @@ func (w *wiring) wireDeploy() {
 	setupChecker := &setup.Checker{
 		OS:             runtime.GOOS,
 		Arch:           runtime.GOARCH,
-		Host:           hostName,
+		Host:           b.hostName,
 		Home:           home(),
-		Data:           data,
+		Data:           b.data,
 		ServeTarget:    serveTarget,
-		ForwardTargets: forwardTargets(cfg, data),
-		TLSOn:          cfg.TLS.Cert != "" && cfg.TLS.Key != "",
+		ForwardTargets: forwardTargets(b.cfg, b.data),
+		TLSOn:          b.cfg.TLS.Cert != "" && b.cfg.TLS.Key != "",
 		Providers: func() []setup.ProviderInfo {
-			views := reg.List()
+			views := b.reg.List()
 			out := make([]setup.ProviderInfo, len(views))
 			for i, v := range views {
 				out[i] = setup.ProviderInfo{ID: v.ID, Name: v.Name, Status: v.Status}
 			}
 			return out
 		},
-		Projects: func() int { return len(eng.Projects()) },
+		Projects: func() int { return len(b.eng.Projects()) },
 		Tailscale: func() setup.TailscaleInfo {
-			sock := cfg.tsSocket()
+			sock := b.cfg.tsSocket()
 			if !tailnet.Available(sock) {
 				return setup.TailscaleInfo{}
 			}
@@ -133,7 +138,7 @@ func (w *wiring) wireDeploy() {
 			return setup.TailscaleInfo{Available: true, DNSName: dns}
 		},
 		Peers: func(ctx context.Context) setup.PeerInfo {
-			pe := w.peerEnvPtr.Load()
+			pe := peers()
 			if pe == nil {
 				return setup.PeerInfo{}
 			}
@@ -147,78 +152,56 @@ func (w *wiring) wireDeploy() {
 			return setup.PeerInfo{Paired: paired, Candidates: len(pe.Candidates(ctx))}
 		},
 	}
-	eng.DeployDeps = engine.DeployDeps{DeployGate: dep.Gate /* V0.111 */, DeployBusy: dep.Busy, DeployNow: dep.DeployNow /* V0.83: the owner's Restart now */, UpdateNow: func() error { return dep.UpdateNow(watcher.Kick) }, /* V0.126 */
+	b.eng.DeployDeps = engine.DeployDeps{DeployGate: dep.Gate /* V0.111 */, DeployBusy: dep.Busy, DeployNow: dep.DeployNow /* V0.83: the owner's Restart now */, UpdateNow: func() error { return dep.UpdateNow(watcher.Kick) }, /* V0.126 */
 		SetupFix: func(action string, args map[string]any) (any, error) {
 			return setupChecker.Fix(context.Background(), action, args)
 		}}
 	go watcher.Run(ctx)
-	w.dep = dep
-	w.gh = gh
-	w.ghBudget = ghBudget
-	w.ghMeter = ghMeter
-	w.pollGh = pollGh
-	w.setupChecker = setupChecker
+	return dep, githubParts{gh: gh, poll: pollGh, budget: ghBudget, meter: ghMeter}, setupChecker
 }
 
-// wireBackground starts what runs for the life of the host: the poller, the sampler, the watchers.
-//
-// Needs from earlier steps: dep, gh, ghBudget, ghMeter, mgr, pollGh, sampler.
-// Makes: ghView, prDetails.
-// Order: after wireDeploy (w.dep and the GitHub runners).
-func (w *wiring) wireBackground() {
-	cfg := w.cfg
-	ctx := w.ctx
+// wireBackground starts what runs for the life of the host: the poller, the
+// sampler, the watchers. It returns the PR tab's details.
+func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler *cgroup.Sampler, dep *deploy.Deployer, g githubParts) *github.Details {
 	// V0.116: each project from before gets one setup run, a minute after start and 30 s apart.
-	// Here and not in wireProjects: w.ctx is set only after wireGuard.
+	// Here and not in wireProjects: ctx is made only after wireGuard.
 	go func() {
 		select {
 		case <-time.After(setupExistingAfter):
 		case <-ctx.Done():
 			return
 		}
-		if n := w.eng.SetupExisting(ctx, setupExistingEvery); n > 0 {
+		if n := b.eng.SetupExisting(ctx, setupExistingEvery); n > 0 {
 			log.Printf("project setup: started %d runs for projects from before", n)
 		}
 	}()
-	data := w.data
-	dep := w.dep
-	eng := w.eng
-	gh := w.gh
-	ghBudget := w.ghBudget
-	ghMeter := w.ghMeter
-	h := w.h
-	mgr := w.mgr
-	pollGh := w.pollGh
-	sampler := w.sampler
-	tree := w.tree
-	ghView := func() ghclient.MeterView { v := ghMeter.View(); v.Paused = ghBudget.Paused(); return v }
-	prDetails := &github.Details{Gh: gh} // V0.43: the PR tab's details, cached 30 s
-	poller := &github.Poller{Gh: pollGh, Src: engine.PRWatch{E: eng}, KV: h.st}
+	prDetails := &github.Details{Gh: g.gh} // V0.43: the PR tab's details, cached 30 s
+	poller := &github.Poller{Gh: g.poll, Src: engine.PRWatch{E: b.eng}, KV: b.h.st}
 	createPR := func(ctx context.Context, req github.CreatePRReq) (string, error) {
-		r := ghBudget.Runner(ghMeter.Wrap(ghclient.GhIn(req.Dir)), ghclient.Act)
+		r := g.budget.Runner(g.meter.Wrap(ghclient.GhIn(req.Dir)), ghclient.Act)
 		return github.CreatePR(ctx, r, req)
 	}
-	eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Gh: gh, PR: prDetails, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, CreatePR: createPR,
+	b.eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Gh: g.gh, PR: prDetails, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, CreatePR: createPR,
 		MergeFacts: func(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error) {
-			return github.FetchMergeFacts(ctx, gh, url, diff)
+			return github.FetchMergeFacts(ctx, g.gh, url, diff)
 		}}
 	go poller.Run(ctx)
-	go eng.ProbeLoop(ctx) // V0.project-playbook: the stage probes after a merge
-	eng.TrainGh = gh
-	go eng.TrainLoop(ctx)      // V0.merge-train: a pile-up of PRs runs as one merge train
-	go checkModels(ctx, h.reg) // V0.120: each provider's models, once a day
+	go b.eng.ProbeLoop(ctx) // V0.project-playbook: the stage probes after a merge
+	b.eng.TrainGh = g.gh
+	go b.eng.TrainLoop(ctx)      // V0.merge-train: a pile-up of PRs runs as one merge train
+	go checkModels(ctx, b.h.reg) // V0.120: each provider's models, once a day
 	go sampler.Run(ctx)
-	if cfg.Leftovers != "off" {
-		runLeftovers(ctx, tree, sampler, eng, mgr, h, cfg.Worktrees)
+	if b.cfg.Leftovers != "off" {
+		runLeftovers(ctx, b.tree, sampler, b.eng, mgr, b.h, b.cfg.Worktrees)
 	}
 	// V0.147: the stall watchdog. A watched lock held or a request running
 	// past lockwatch.StallAfter writes every goroutine's stack to
 	// <data>/stalls and tells the owner; the engine's lock held past
 	// lockwatch.ExitAfter ends fyrd (exit 70) for the launcher to restart
 	// it; the runner keeps the agents (V0.90). SIGQUIT writes the same dump.
-	wd := &lockwatch.Watchdog{Dir: filepath.Join(data, "stalls"), OnStall: eng.SetStall}
+	wd := &lockwatch.Watchdog{Dir: filepath.Join(b.data, "stalls"), OnStall: b.eng.SetStall}
 	if s, ok := lockwatch.Latest(wd.Dir, time.Now().Add(-engine.StallShown)); ok {
-		eng.SetStall(s) // a stall before this start, such as the exit that led to it
+		b.eng.SetStall(s) // a stall before this start, such as the exit that led to it
 	}
 	go wd.Run(ctx.Done())
 	quitc := make(chan os.Signal, 1)
@@ -230,10 +213,10 @@ func (w *wiring) wireBackground() {
 		os.Exit(2)
 	}()
 	if self, err := os.Executable(); err == nil {
-		go sampler.Probe.RunProbe(ctx, cgroup.ProbeCommand(tree, self), sampler.CPUPressureNow)
+		go sampler.Probe.RunProbe(ctx, cgroup.ProbeCommand(b.tree, self), sampler.CPUPressureNow)
 	}
 	// Decision 0020: the durable effects the last run left run once or land.
-	if err := eng.ResumeEffects(); err != nil {
+	if err := b.eng.ResumeEffects(); err != nil {
 		log.Printf("resume effects: %v", err)
 	}
 	// V0.guard-wake (decision 0036 E5): a PSI trigger on the agents' memory
@@ -241,9 +224,9 @@ func (w *wiring) wireBackground() {
 	// V0.psi-trigger-slice: a refused open (the file not yet the user's, or
 	// the slice not there yet) is tried again each minute.
 	guardWake := make(chan struct{}, 1)
-	psiScope := tree.Layout() == cgroup.LayoutScope // V0.load-invariants: psi-trigger-missing
-	eng.PSITrigger(psiScope, false)
-	if tree == nil {
+	psiScope := b.tree.Layout() == cgroup.LayoutScope // V0.load-invariants: psi-trigger-missing
+	b.eng.PSITrigger(psiScope, false)
+	if b.tree == nil {
 		sampler.OnCritical = func() {
 			select {
 			case guardWake <- struct{}{}:
@@ -251,13 +234,13 @@ func (w *wiring) wireBackground() {
 			}
 		}
 		log.Printf("guard: no cgroup tree; critical memory stalls wake the guard on each %v sample (fallback every %v)", cgroup.ProbeEvery, engineTick)
-	} else if err := cgroup.WatchAgentsPressure(ctx, tree, func() {
+	} else if err := cgroup.WatchAgentsPressure(ctx, b.tree, func() {
 		select {
 		case guardWake <- struct{}{}:
 		default:
 		}
 	}, func() {
-		eng.PSITrigger(psiScope, true)
+		b.eng.PSITrigger(psiScope, true)
 		log.Printf("guard: PSI trigger %q on the agents' memory.pressure, set on a later try", cgroup.PressureTrigger)
 	}); err != nil {
 		if cgroup.PressureRetrying(err) {
@@ -266,7 +249,7 @@ func (w *wiring) wireBackground() {
 			log.Printf("guard: no PSI trigger (%v); the guard reads every 10 s", err)
 		}
 	} else {
-		eng.PSITrigger(psiScope, true)
+		b.eng.PSITrigger(psiScope, true)
 		log.Printf("guard: PSI trigger %q on the agents' memory.pressure", cgroup.PressureTrigger)
 	}
 	go func() {
@@ -277,15 +260,14 @@ func (w *wiring) wireBackground() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				eng.Tick()
+				b.eng.Tick()
 			case <-guardWake:
 				sampler.Triggered() // V0.freeze-fast-class-name: a critical stall for TriggerFresh
 				sampler.Tick()      // fresh signals for the guard
-				eng.GuardNow()
+				b.eng.GuardNow()
 			}
 		}
 	}()
 
-	w.ghView = ghView
-	w.prDetails = prDetails
+	return prDetails
 }
