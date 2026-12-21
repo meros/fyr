@@ -142,7 +142,7 @@ func TestTickFreezesTheJobThatGrewMost(t *testing.T) {
 	if len(st.Frozen) != 1 || st.Frozen[0].Owner != "c" || st.Frozen[0].Mem != 2e9 || st.Frozen[0].Class != "make test" {
 		t.Fatalf("frozen %+v", st.Frozen)
 	}
-	if !st.Short || !st.FrozeHolds["c"].Equal(t0.Add(-time.Minute)) {
+	if !st.Short || !st.FrozeHolds["c"].Since.Equal(t0.Add(-time.Minute)) || st.FrozeHolds["c"].N != 1 {
 		t.Fatalf("state %+v", st)
 	}
 	if n := h.notices("c"); len(n) != 1 || n[0]["paused"] == nil {
@@ -398,7 +398,7 @@ func TestTickMemoryNoticeIgnoresTinyGrowth(t *testing.T) {
 func TestTickLeavesItsInputAlone(t *testing.T) {
 	v := &fakeView{growth: map[string]uint64{"b": 3e9}}
 	in := inputs(v, critical(), hold("a", time.Hour), hold("b", time.Minute))
-	st := State{FrozeHolds: map[string]time.Time{}, UndFroze: map[string]UndFreeze{}}
+	st := State{FrozeHolds: map[string]FrozeHold{}, UndFroze: map[string]UndFreeze{}}
 	h := &host{ok: true, sig: critical()}
 	Run(in, st, h.apply)
 	if len(st.FrozeHolds) != 0 || len(st.Frozen) != 0 {
@@ -425,6 +425,28 @@ func TestTickDoesNotFreezeAThreadThawedOftenThisHour(t *testing.T) {
 	st = Run(in, State{Thaws: map[string][]time.Time{"c": {t0.Add(-2 * time.Hour), thaws[1], thaws[2]}}}, h.apply)
 	if len(st.Frozen) != 1 || st.Frozen[0].Owner != "c" {
 		t.Fatalf("did not freeze with 2 thaws in the hour: %+v", st.Frozen)
+	}
+}
+
+// V0.guard-refreeze: a hold the guard froze and thawed is frozen again when
+// memory stalls critically again. V0.151 froze each hold once, so a background
+// job the wake rule thawed ran unfrozen through an hour of critical stall
+// (load sim "background": 65 min, 3590 s critical).
+func TestTickFreezesAThawedHoldAgain(t *testing.T) {
+	v := &fakeView{growth: map[string]uint64{"a": 1e9, "c": 3e9}}
+	in := inputs(v, critical(), hold("a", time.Hour), hold("c", time.Minute))
+	since := t0.Add(-time.Minute)
+	st0 := State{FrozeHolds: map[string]FrozeHold{"c": {Since: since, N: 1}}, Thaws: map[string][]time.Time{"c": {t0.Add(-30 * time.Second)}}}
+	h := &host{ok: true, sig: critical()}
+	st := Run(in, st0, h.apply)
+	if len(st.Frozen) != 1 || st.Frozen[0].Owner != "c" {
+		t.Fatalf("did not freeze the thawed hold again: %+v", st.Frozen)
+	}
+	if fh := st.FrozeHolds["c"]; !fh.Since.Equal(since) || fh.N != 2 {
+		t.Fatalf("FrozeHolds %+v, want the second freeze of the hold", fh)
+	}
+	if !slices.ContainsFunc(h.applied, func(d Decision) bool { return d.Kind == Log && strings.Contains(d.Msg, "freeze=2/3") }) {
+		t.Fatalf("the log does not count the freeze: %+v", h.applied)
 	}
 }
 

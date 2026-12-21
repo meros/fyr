@@ -75,9 +75,16 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 			log.Printf("slot memory %s: %v", d.Thread, err)
 		}
 	case guard.Freeze:
+		// V0.guard-refreeze: the memory is read before the freeze. The freeze
+		// reclaims the frozen pages to swap (V0.guard-swap), so read after it
+		// a 3 GB job read 0.4 GB, and the wake rule thawed it as fitting.
+		var mem uint64
+		if e.SlotMem != nil {
+			mem = e.SlotMem(d.Thread)
+		}
 		a := guard.Answer{OK: e.SlotFreeze(d.Thread)}
-		if a.OK && e.SlotMem != nil {
-			a.Mem = e.SlotMem(d.Thread)
+		if a.OK {
+			a.Mem = mem
 		}
 		return a
 	case guard.FreezeUndeclared:

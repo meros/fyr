@@ -49,7 +49,8 @@ const (
 	// (Why, Grew); nothing is stopped (decision 0029 S2).
 	NotifyMemory
 	// Freeze freezes Thread's admitted job. Ask: OK, and Mem, the thread's
-	// memory read after the freeze.
+	// memory read just before the freeze (V0.guard-refreeze: the freeze
+	// reclaims its pages, so a read after it is what is left in RAM).
 	Freeze
 	// FreezeUndeclared freezes Thread's undeclared work. Ask: OK.
 	FreezeUndeclared
@@ -222,8 +223,10 @@ type Inputs struct {
 type State struct {
 	// Frozen is what the guard holds frozen now, the newest last.
 	Frozen []Frozen
-	// FrozeHolds are the holds frozen once already (owner → since).
-	FrozeHolds map[string]time.Time
+	// FrozeHolds are the holds the guard froze (owner → the hold and how
+	// often). V0.guard-refreeze: a hold may be frozen again; the thaw cap
+	// (V0.freeze-cycle-cap) bounds how often.
+	FrozeHolds map[string]FrozeHold
 	// UndFroze is, per thread, what the guard froze of its episode.
 	UndFroze map[string]UndFreeze
 	// Short: memory was short at the last tick, since ShortSince.
@@ -250,13 +253,19 @@ type State struct {
 	GateReleased time.Time
 }
 
+// FrozeHold is one hold the guard froze: its grant and how often it froze it.
+type FrozeHold struct {
+	Since time.Time
+	N     int
+}
+
 // clone is s with its own maps and slices, so a tick never writes the
 // caller's.
 func (s State) clone() State {
 	s.Frozen = slices.Clone(s.Frozen)
 	s.FrozeHolds = maps.Clone(s.FrozeHolds)
 	if s.FrozeHolds == nil {
-		s.FrozeHolds = map[string]time.Time{}
+		s.FrozeHolds = map[string]FrozeHold{}
 	}
 	s.UndFroze = maps.Clone(s.UndFroze)
 	if s.UndFroze == nil {

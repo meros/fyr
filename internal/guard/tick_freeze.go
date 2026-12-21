@@ -192,7 +192,12 @@ func (t *tick) freezeJob(sig resource.Signals) {
 	why := Why(sig, t.in.Policy)
 	fj := Frozen{Owner: victim.Owner, Since: victim.Since.Format(time.RFC3339Nano), At: now, Usec: usec, HasUsec: hasUsec, Mem: a.Mem}
 	fj.Class = v.Class(victim.Owner)
-	st.FrozeHolds[victim.Owner] = victim.Since
+	fh := st.FrozeHolds[victim.Owner]
+	if !fh.Since.Equal(victim.Since) {
+		fh = FrozeHold{Since: victim.Since}
+	}
+	fh.N++
+	st.FrozeHolds[victim.Owner] = fh
 	// V0.rerun-classes: a short rerunnable job is killed instead: running it
 	// again later costs less than holding its memory frozen.
 	if entry := t.rerunEntry(fj); entry != "" {
@@ -202,8 +207,9 @@ func (t *tick) freezeJob(sig resource.Signals) {
 	}
 	st.Frozen = append(st.Frozen, fj)
 	// V0.guard-tidy: the fields of `froze undeclared work` (decision 0032
-	// "What the log gives for tuning"). A hold is frozen once (FrozeHolds), so
-	// its freeze is 1/1; its episode is the hold, its command its class.
+	// "What the log gives for tuning"). freeze=n/max is this hold's n-th
+	// freeze, of at most MaxThawsPerHour in the hour (V0.guard-refreeze: the
+	// thaw cap bounds it); its episode is the hold, its command its class.
 	cmd, cores := fj.Class, 0.0
 	if cmd == "" {
 		cmd = "unknown command"
@@ -211,8 +217,8 @@ func (t *tick) freezeJob(sig resource.Signals) {
 	if victim.Need != nil {
 		cores = victim.Need.CPU
 	}
-	t.log("guard: froze job thread=%s freeze=1/1 episode_age=%s cmd=%q why=%q mem=%s cores=%.1f %s held=%d running=%d frozen_now=%d",
-		victim.Owner, now.Sub(victim.Since).Round(time.Second), cmd, why, resource.GB(float64(fj.Mem)), cores, SignalsLine(sig), len(t.in.Held), len(t.in.Running), len(st.Frozen))
+	t.log("guard: froze job thread=%s freeze=%d/%d episode_age=%s cmd=%q why=%q mem=%s cores=%.1f %s held=%d running=%d frozen_now=%d",
+		victim.Owner, fh.N, MaxThawsPerHour, now.Sub(victim.Since).Round(time.Second), cmd, why, resource.GB(float64(fj.Mem)), cores, SignalsLine(sig), len(t.in.Held), len(t.in.Running), len(st.Frozen))
 	t.record(resource.GuardEvent{At: now, Kind: "freeze", Work: "job", Thread: victim.Owner}, sig)
 	t.notify(victim.Owner, map[string]any{"paused": why})
 }
@@ -239,11 +245,13 @@ func (t *tick) cycled(thread string) bool {
 	return true
 }
 
-// freezeVictim is the job to freeze: of the holds not frozen yet, the one whose
+// freezeVictim is the job to freeze: of the holds not frozen now, the one whose
 // memory grew most (V0.load-tuning; freezing a job that uses none frees nothing
 // and stops nothing), the newest of equals. V0.guard-wake (decision 0036 E4,
 // Buck2's "forward progress"): never the oldest hold, which always runs, and
-// never a service.
+// never a service. V0.guard-refreeze: a hold thawed before may be frozen again
+// (V0.151 froze each hold once; then a job the wake rule thawed ran unfrozen
+// through every later stall of its hold), up to the thaw cap (cycled).
 func (t *tick) freezeVictim(held []resource.Holder) (resource.Holder, bool) {
 	var best resource.Holder
 	var bestGrew uint64
@@ -255,8 +263,7 @@ func (t *tick) freezeVictim(held []resource.Holder) (resource.Holder, bool) {
 		}
 	}
 	for _, h := range held {
-		done := t.st.FrozeHolds[h.Owner].Equal(h.Since)
-		if h.Priority || done || t.cycled(h.Owner) || h.Owner == oldest.Owner || t.in.View.Service(h.Owner) {
+		if h.Priority || t.cycled(h.Owner) || h.Owner == oldest.Owner || t.in.View.Service(h.Owner) {
 			continue
 		}
 		grew := t.in.View.Growth(h.Owner)
