@@ -31,6 +31,12 @@ type Signals struct {
 	// within TriggerFresh, so AgentsStall reads critical whatever avg10 says
 	// (V0.freeze-fast-class-name).
 	Triggered bool
+	// OwnLimits names the cgroups held at their own memory.high whose stall
+	// AgentsStall leaves out, and AgentsFull is the agents' full stall
+	// (avg10, percent) before it did (V0.guard-own-limits); "" and nil when
+	// none is held.
+	OwnLimits  string
+	AgentsFull *float64
 	// CPU and Memory are the agents' capacity (V0.142); 0 when unknown.
 	CPU    float64
 	Memory uint64
@@ -88,9 +94,13 @@ func (s Signals) Critical() (bool, string) {
 const TriggerFresh = 20 * time.Second
 
 // Fresh applies a trigger that fired at at: within TriggerFresh of now the
-// agents' stall is critical. A zero at is no trigger.
+// agents' stall is critical. A zero at is no trigger. V0.guard-own-limits:
+// nor is a trigger while the read taken on it (fyrd reads the signals again
+// when the trigger fires) finds the stall in cgroups held at their own
+// memory.high (OwnLimits): the trigger watches the slice, and their stall is
+// the slice's.
 func (s Signals) Fresh(at, now time.Time) Signals {
-	if !at.IsZero() && !now.Before(at) && now.Sub(at) < TriggerFresh {
+	if s.OwnLimits == "" && !at.IsZero() && !now.Before(at) && now.Sub(at) < TriggerFresh {
 		s.Triggered, s.AgentsStall = true, StallCritical
 	}
 	return s

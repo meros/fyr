@@ -74,12 +74,23 @@ type simParams struct {
 	// OldConcurrency: V0.freeze-controller off, a thread's open heavy calls
 	// count as one need (the tree before it).
 	OldConcurrency bool
+	// OwnLimits: V0.guard-own-limits, the agents' stall leaves out the parts
+	// held at their own memory.high while the slice is not at its own (off
+	// is the tree before it).
+	OwnLimits bool
+	// HeldModel: a part held at its own memory.high is modelled as fyrd and
+	// the kernel treat it (V0.guard-own-limits): its limit lifts on its own
+	// stall's avg10 at the resize (every 10 s), not on the second's stall at
+	// once; and its stall is its own, not the host's (21 Dec: the host's
+	// stall read ok in 254 of the 264 episodes the agents' read critical).
+	// Off is the model before it.
+	HeldModel bool
 }
 
 func defaultParams() simParams {
 	return simParams{Cores: 8, Budget: 12 * gb, RAM: 24 * gb, HostBase: 1.5 * gb, CLI: 0.4 * gb, SwapCap: 8 * gb,
 		ReadBack: 400e6, ColdReclaim: 200e6, Evict: 1e9, OomdLimit: 85, OomdFor: 20 * time.Second, JobLimits: true,
-		ReclaimReachesCLI: true, LimitFloor: true}
+		ReclaimReachesCLI: true, LimitFloor: true, OwnLimits: true, HeldModel: true}
 }
 
 type unitKind int
@@ -144,13 +155,15 @@ type simUnit struct {
 	m               float64
 	lastReclaim     time.Duration
 	reclaimed       bool
-	hit             bool // its memory.high was hit (V0.job-limits)
-	stuck           bool // over its memory.high with no swap room for the rest: no progress (decision 0032)
-	turns           bool // its thread's parts take turns: undeclared/'s limit is lifted (V0.guard-tidy)
-	abandoned       bool // its agent killed it (Abandon)
-	byFyr           bool // the guard killed it before oomd could (its agent lives on)
-	gateHeld        bool // its last refusal was the gate's hold, not the pool's queue
-	wakes           int  // the "run it again" wakes its thread had while it waited (V0.gate-pool-one-turn)
+	hit             bool    // its memory.high was hit (V0.job-limits)
+	held            bool    // over its own memory.high this second (V0.guard-own-limits)
+	ownAvg          float64 // its own full stall, avg10 (V0.sim-fixes (2) lifts on it)
+	stuck           bool    // over its memory.high with no swap room for the rest: no progress (decision 0032)
+	turns           bool    // its thread's parts take turns: undeclared/'s limit is lifted (V0.guard-tidy)
+	abandoned       bool    // its agent killed it (Abandon)
+	byFyr           bool    // the guard killed it before oomd could (its agent lives on)
+	gateHeld        bool    // its last refusal was the gate's hold, not the pool's queue
+	wakes           int     // the "run it again" wakes its thread had while it waited (V0.gate-pool-one-turn)
 }
 
 func (u *simUnit) live() bool { return u.state == sRunning }
@@ -217,7 +230,9 @@ type simHost struct {
 	livelock bool
 
 	agentsInst, agentsAvg, hostAvg float64
-	inst2                          []float64 // the last two seconds, for the PSI trigger
+	othersAvg                      float64       // the agents' stall without the parts held at their own limit (V0.guard-own-limits)
+	heldAt                         time.Duration // when a part was last held at its own limit while the slice was not at its own, -1 never
+	inst2                          []float64     // the last two seconds, for the PSI trigger
 	agentsRes, swapUsed, cpuSlow   float64
 	frozenFile                     float64
 	oomdOver                       time.Duration // since when over the limit, -1 when not
@@ -247,7 +262,7 @@ type simKill struct {
 
 func newSimHost(p simParams) *simHost {
 	return &simHost{p: p, threads: map[string]bool{}, learned: map[string]resource.Learned{}, flags: map[string]*simFlag{},
-		holds: map[string]*simHold{}, oomdOver: -1, nextPID: 1000, cpuSlow: 1, swapUsed: p.SwapBase}
+		holds: map[string]*simHold{}, oomdOver: -1, heldAt: -1, nextPID: 1000, cpuSlow: 1, swapUsed: p.SwapBase}
 }
 
 func (h *simHost) add(u *simUnit) {
@@ -400,6 +415,9 @@ func (h *simHost) step() {
 		// V0.sim-fixes (2): while the part's own stall is critical its limit
 		// lifts, and its use × 1.25 is the least it comes back at.
 		ownStall := u.m > 1 && stalled(u.m)*100 >= cgroup.OwnStallLift
+		if h.p.HeldModel {
+			ownStall = u.ownAvg*100 >= cgroup.OwnStallLift && h.t%(10*time.Second) == 0
+		}
 		if h.p.JobLimits && u.high > 0 && !h.lifted && !u.turns && ownStall {
 			u.high = max(u.high, 1.25*(u.res-u.cli))
 		}
@@ -427,6 +445,7 @@ func (h *simHost) step() {
 				}
 			}
 		}
+		u.held = h.p.JobLimits && u.high > 0 && !h.lifted && !u.turns && u.allowed < u.ws
 		run = append(run, u)
 		runWant += u.allowed
 	}
@@ -510,7 +529,9 @@ func (h *simHost) step() {
 		share = h.p.Cores / demand
 	}
 	h.cpuSlow = max(1, demand/h.p.Cores)
-	var wsum, ssum float64
+	var wsum, ssum, osum, oss float64
+	held := false
+	a := 1 - math.Exp(-dt/10)
 	for _, u := range run {
 		g := u.CPU * share
 		u.m = slow(u.target / max(u.ws, 1))
@@ -524,6 +545,13 @@ func (h *simHost) step() {
 			rate, st = 0, 1
 		}
 		u.used = rate
+		u.ownAvg += a * (st - u.ownAvg)
+		if u.held {
+			held = true
+		} else {
+			osum += g
+			oss += g * st
+		}
 		if rate >= 0.25 {
 			u.active = h.t
 			if hd := h.holds[u.Thread]; hd != nil && hd.unit == u {
@@ -542,8 +570,15 @@ func (h *simHost) step() {
 	if wsum > 0 {
 		h.agentsInst = ssum / wsum
 	}
-	a := 1 - math.Exp(-dt/10)
 	h.agentsAvg += a * (h.agentsInst - h.agentsAvg)
+	others := 0.0
+	if osum > 0 {
+		others = oss / osum
+	}
+	h.othersAvg += a * (others - h.othersAvg)
+	if held && phi >= 1 { // held at its own limit, and the slice is not at its own
+		h.heldAt = h.t
+	}
 	h.inst2 = append(h.inst2, h.agentsInst)
 	if len(h.inst2) > 2 {
 		h.inst2 = h.inst2[1:]
@@ -559,7 +594,13 @@ func (h *simHost) step() {
 	}
 	used := h.desktop + h.p.HostBase + h.agentsRes
 	desk := 0.3 * min(1, max(0, (used/h.p.RAM-0.95)/0.05))
-	h.hostAvg += a * (0.6*h.agentsInst + desk - h.hostAvg)
+	// HeldModel: a part held at its own memory.high reclaims and waits
+	// alone; the rest of the host runs on.
+	hostFrom := h.agentsInst
+	if h.p.HeldModel {
+		hostFrom = others
+	}
+	h.hostAvg += a * (0.6*hostFrom + desk - h.hostAvg)
 	// Ends.
 	for _, u := range h.units {
 		if u.live() && u.Work > 0 && u.done >= u.Work {
@@ -695,9 +736,18 @@ func (h *simHost) signals() resource.Signals {
 	hr = float64(int(min(1, max(0, hr))*1000+0.5)) / 1000
 	s := h.cpuSlow
 	unit := h.agentsAvg * 100
-	return resource.Signals{Provider: "cgroups", Slowdown: &s, Headroom: &hr, Stall: level(h.hostAvg), AgentsStall: level(h.agentsAvg),
+	sig := resource.Signals{Provider: "cgroups", Slowdown: &s, Headroom: &hr, Stall: level(h.hostAvg), AgentsStall: level(h.agentsAvg),
 		CPU: h.p.Cores, Memory: uint64(h.p.Budget), SwapFull: h.swapUsed >= cgroup.SwapFullShare*h.p.SwapCap,
 		AgentsMem: uint64(h.agentsRes), UnitStall: &unit, OomdLimit: h.p.OomdLimit}
+	// V0.guard-own-limits: within cgroup.OwnLimitWindow of a part held at its
+	// own limit (the slice not at its own), with cgroup.OwnLimitRoom of
+	// headroom, the agents' stall is the others'.
+	if h.p.OwnLimits && h.heldAt >= 0 && h.t-h.heldAt < cgroup.OwnLimitWindow && hr >= cgroup.OwnLimitRoom {
+		full := unit
+		sig.OwnLimits, sig.AgentsFull = "sim", &full
+		sig.AgentsStall = level(min(h.agentsAvg, h.othersAvg))
+	}
+	return sig
 }
 
 func level(avg float64) resource.Stall {
