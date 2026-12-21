@@ -8,6 +8,7 @@ package engine
 // transaction. Each thread gets its own notices from its own reduce.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"github.com/meros/fyr/internal/gitwt"
@@ -16,6 +17,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
@@ -345,7 +347,7 @@ func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
 // agent manager) and of each workspace of its in-flight changes. A folder
 // that is not a checkout yields nothing.
 func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
-	type check struct{ id, path, alt, branch, base, head string }
+	type check struct{ id, path, alt, repo, branch, base, head string }
 	e.mu.Lock()
 	t := e.threads[threadID]
 	if t == nil {
@@ -375,7 +377,8 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		// V0.local-merge-landed (3): Fyr removes a worktree once it is
 		// pushed; its branch stays in the repo, so the thread's folder, a
 		// checkout of the same repo, can still read it.
-		if folder != nil && folder.Repo != "" && folder.Repo == core.RecordRepo(rec) {
+		k.repo = core.RecordRepo(rec)
+		if folder != nil && folder.Repo != "" && folder.Repo == k.repo {
 			k.alt = folder.Path
 			if k.alt == "" {
 				k.alt = cwd
@@ -391,8 +394,20 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 			log.Printf("thread %s: %s: %v", threadID, kind, err)
 		}
 	}
+	// Without the folder's facts (a Refresh, the goal pass) the thread's
+	// folder is read only when a worktree is gone, once.
+	var cwdFacts *core.GitFacts
 	for _, k := range checks {
 		gone, isMerged, known := git.End(k.path, k.branch, k.base, k.head)
+		if !known && folder == nil && k.repo != "" {
+			if cwdFacts == nil {
+				f := git.Facts(cwd)
+				cwdFacts = &f
+			}
+			if cwdFacts.Repo == k.repo {
+				k.alt = cmp.Or(cwdFacts.Path, cwd)
+			}
+		}
 		if !known && k.alt != "" && k.alt != k.path {
 			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head)
 		}
@@ -458,4 +473,48 @@ func sameJSON(a, b any) bool {
 	x, _ := json.Marshal(a)
 	y, _ := json.Marshal(b)
 	return string(x) == string(y)
+}
+
+// GoalGitEvery is how often the goal pass reads git again for the members of
+// the goals that are not finished (V0.goal-git-pass).
+var GoalGitEvery = 5 * time.Minute
+
+// sweepGoalGit is the goal pass (V0.goal-git-pass): a member of a
+// goal that is not finished may have settled before its branch merged (by
+// the lead, or a Run card), and git is read only after a thread's run. At
+// most every GoalGitEvery it reads git for each whole member that
+// references a host record still in flight with a folder. A cold member is
+// read when it warms. Tick runs it off its own goroutine, one pass at a time.
+func (e *Engine) sweepGoalGit() {
+	e.mu.Lock()
+	now := e.Now()
+	if !e.goalGitAt.IsZero() && now.Sub(e.goalGitAt) < GoalGitEvery {
+		e.mu.Unlock()
+		return
+	}
+	e.goalGitAt = now
+	var ids []string
+	for _, g := range e.goals {
+		if g.FinishedAt != nil {
+			continue
+		}
+		for _, id := range g.Threads {
+			if t := e.threads[id]; t != nil && !slices.Contains(ids, id) && e.awaitsGitLocked(t) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	e.mu.Unlock()
+	for _, id := range ids {
+		e.observeGit(id, nil)
+	}
+}
+
+// awaitsGitLocked reports a reference of t to a host record still in flight
+// whose branch git can read. Call it with e.mu held.
+func (e *Engine) awaitsGitLocked(t *core.Thread) bool {
+	return slices.ContainsFunc(t.Refs, func(ref core.Ref) bool {
+		rec := e.records[ref.ID]
+		return !ref.Ended && rec != nil && rec.Phase.InFlight() && rec.Workspace != nil && rec.Workspace.Path != ""
+	})
 }
