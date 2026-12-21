@@ -29,5 +29,9 @@ func TestDecodeJSONAnswersTooLargeAndBad(t *testing.T) {
 		if ok != (c.want == 0) || (c.want != 0 && w.Code != c.want) {
 			t.Fatalf("%q: ok=%v code=%d", c.body, ok, w.Code)
 		}
+		wantBody := map[int]string{400: "bad\n", 413: "request body too large\n"}[c.want]
+		if c.want != 0 && (w.Body.String() != wantBody || w.Header().Get("Content-Type") != "text/plain; charset=utf-8") {
+			t.Fatalf("%q: %q %q", c.body, w.Header().Get("Content-Type"), w.Body)
+		}
 	}
 }

@@ -1,0 +1,135 @@
+== thread: no such thread
+404 application/json
+{"error":"no such thread"}
+== events/seq: not a number
+400 application/json
+{"error":"seq must be a positive number"}
+== events/seq: no such event
+404 application/json
+{"error":"no such event"}
+== changes: no such thread
+404 application/json
+{"error":"no such thread"}
+== files/stat: no such thread
+404 application/json
+{"error":"no such thread"}
+== files/stat: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== files/stat: too many paths
+400 application/json
+{"error":"too many paths"}
+== files/stat: none
+200 application/json
+{"files":[]}
+== ports: no such thread
+404 application/json
+{"error":"no such thread"}
+== forward: no such thread
+404 application/json
+{"error":"no such thread"}
+== forward: not the thread's port
+404 application/json
+{"error":"no process of this thread listens on that port"}
+== pr: no such thread
+404 application/json
+{"error":"no such thread"}
+== pr: no PR
+200 application/json
+{"error":"This thread has no PR."}
+== pr: not linked
+200 application/json
+{"error":"That PR is not linked to this thread."}
+== handover plan: no such thread
+404 application/json
+{"error":"no such thread"}
+== handover plan: adopt
+200 application/json
+{"rung":"adopt"}
+== handover export: unsupported
+501 application/json
+{"error":"this host does not support trans-host handover export","ok":false}
+== handover export: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== handover import: unsupported
+501 application/json
+{"error":"this host does not support trans-host handover import","ok":false}
+== commands: no such thread
+404 application/json
+{"error":"no such thread"}
+== focus: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: invalid character 'o' in literal null (expecting 'u')"}
+== focus: no device
+400 application/json
+{"ok":false,"error":"device is required"}
+== focus: no such thread
+404 application/json
+{"error":"no such thread"}
+== focus: ok
+204 
+
+== command: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== command: body too large
+413 application/json
+{"ok":false,"error":"request body too large"}
+== search: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== search: body too large
+413 application/json
+{"ok":false,"error":"request body too large"}
+== search: no model
+502 application/json
+{"error":"this host has no AI search"}
+== usage: bad query
+400 application/json
+{"error":"a day is YYYY-MM-DD, not \"x\""}
+== usage: none
+200 application/json
+{"groups":[],"names":{"thread":null,"project":null,"provider":null,"account":null}}
+== usage/overhead: groups
+400 application/json
+{"error":"the overhead has no groups"}
+== usage/overhead: bad query
+400 application/json
+{"error":"a day is YYYY-MM-DD, not \"x\""}
+== usage/quota: none
+200 application/json
+{"accounts":[]}
+== project icon: too large
+413 application/json
+{"error":"the picture is over 2 MB","ok":false}
+== fs/list: outside home
+400 application/json
+{"error":"outside the home folder: /etc"}
+== fs/mkdir: bad JSON
+400 application/json
+{"ok":false,"error":"bad JSON: unexpected EOF"}
+== fs/mkdir: outside home
+400 application/json
+{"error":"outside the home folder: /etc","ok":false}
+== fs/mkdir: ok
+200 application/json
+{"ok":true,"path":"$HOME/made"}
+== actor: missing
+401 application/json
+{"error":"missing Fyr-Actor","ok":false}
+== actor: malformed
+401 application/json
+{"error":"malformed Fyr-Actor","ok":false}
+== actor: signed out
+401 application/json
+{"error":"this device is not signed in","ok":false,"signedOut":true}
+== actor: local over a link
+401 application/json
+{"error":"that principal is not taken over a link","ok":false}
+== actor: revoked device
+401 application/json
+{"error":"that device was revoked","ok":false}
+== actor: unknown device
+401 application/json
+{"error":"no member signed that device in","ok":false}
