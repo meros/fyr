@@ -11,6 +11,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/slots"
 )
 
@@ -343,7 +344,7 @@ func TestThreadInvariantFixStartsThreadWithTailoredPrompt(t *testing.T) {
 	if len(view.Cards) != 1 || view.Cards[0].Kind != InvKindThread || view.Cards[0].ID != InvThreadSettledStillRuns {
 		t.Fatalf("cards: %+v", view.Cards)
 	}
-	r := e.Command(api.Cmd{CommandID: "fix1", Action: core.KindInvariantFix, Args: map[string]any{"id": InvThreadSettledStillRuns}})
+	r := e.Command(api.Cmd{CommandID: "fix1", Action: hostkinds.KindInvariantFix, Args: map[string]any{"id": InvThreadSettledStillRuns}})
 	if !r.OK || r.ThreadID == "" {
 		t.Fatalf("fix: %+v", r)
 	}

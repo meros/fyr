@@ -2,20 +2,14 @@ package core
 
 import (
 	"slices"
-	"strings"
-	"time"
 )
 
 // System agents (V0.115): the model calls Fyr itself starts, not the owner's
 // threads: a thread title (V0.108) and a project setup. The owner picks the
 // provider and the model they run on, for all jobs and per job, on each host;
-// the setting is the owner's alone (KindSystemAgentsSet, a host command with
-// a receipt). No agent tool sends it.
+// the setting is the owner's alone (host.systemAgents, a host command the
+// engine declares). No agent tool sends it.
 const (
-	KindSystemAgentsSet = "host.systemAgents"
-	// EffectSystemAgentsSet stores the owner's setting on the host.
-	EffectSystemAgentsSet EffectKind = "systemAgents.set"
-
 	JobTitle    = "title"                  // V0.108: Regenerate title
 	JobSetup    = "setup"                  // the project setup run: icon, colour and name
 	JobSearch   = "search"                 // V0.ai-search: which threads fit the owner's words
@@ -112,20 +106,6 @@ func (s SystemAgents) For(job string) SystemAgentChoice {
 	default:
 		return SystemAgentChoice{Profile: s.Default.Profile, Model: o.Model}
 	}
-}
-
-func init() {
-	RegisterKind(&InputKind{Name: KindSystemAgentsSet, On: RecHost, From: ownerOnly, Await: true, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-		a := mapArgs(in)
-		job := strings.TrimSpace(a.Str("job"))
-		if job != "" && !IsSystemJob(job) {
-			return Result{}, reject(RejectBadArgs, "unknown system job %q", job)
-		}
-		clr, _ := a["clear"].(bool)
-		args := map[string]any{"job": job, "clear": clr,
-			"profile": strings.TrimSpace(a.Str("profile")), "model": strings.TrimSpace(a.Str("model"))}
-		return Result{Effects: []Effect{{Kind: EffectSystemAgentsSet, Request: &EffectReq{Action: KindSystemAgentsSet, Args: args}}}}, nil
-	}})
 }
 
 // EventDecisionAutoApproved is the quiet timeline event recorded when the

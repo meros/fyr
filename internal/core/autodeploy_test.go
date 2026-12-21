@@ -119,23 +119,6 @@ func TestOnlyAnObserverAutoDeploys(t *testing.T) {
 	}
 }
 
-func TestAutoDeploySettingIsTheOwners(t *testing.T) {
-	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
-	if k := Kinds[KindAutoDeploySet]; k == nil || len(k.From) != 1 || k.From[0] != ByOwner {
-		t.Fatalf("the setting is not the owner's alone: %+v", k)
-	}
-	if _, err := ReduceHost(Input{Source: FromAgent, Kind: KindAutoDeploySet, Args: Args{"on": false}}, now); err == nil {
-		t.Fatal("an agent changed the setting")
-	}
-	if _, err := ReduceHost(Input{Source: FromOwner, Kind: KindAutoDeploySet, Args: Args{"on": "yes"}}, now); err == nil {
-		t.Fatal("on that is not a bool was accepted")
-	}
-	res, err := ReduceHost(Input{Source: FromOwner, Kind: KindAutoDeploySet, Args: Args{"on": false}}, now)
-	if err != nil || len(res.Effects) != 1 || res.Effects[0].Kind != EffectAutoDeploySet || res.Effects[0].Request.Args["on"] != false {
-		t.Fatalf("res %+v %v", res, err)
-	}
-}
-
 // V0.one-tool-vocabulary: only a thread on Fyr's own repo may ask to deploy
 // Fyr; any other thread is told what to call instead.
 func TestFyrDeployOnlyFromFyrsRepo(t *testing.T) {

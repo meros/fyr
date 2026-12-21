@@ -64,3 +64,33 @@ const (
 	// (V0.rerun-classes).
 	KindRerunClasses = "host.rerunClasses"
 )
+
+// The owner's presses on what the host found.
+const (
+	// KindInvariantFix is an invariant card's Fix it (V0.load-invariants,
+	// V0.thread-invariants): a thread in the host's Fyr checkout with the
+	// evidence. Fyr never starts the fix by itself.
+	KindInvariantFix = "host.invariantFix"
+	// KindInvariantDismiss closes an invariant's card; no card of it comes
+	// for a day.
+	KindInvariantDismiss = "host.invariantDismiss"
+	// KindLeftoverEnd ends one leftover process (V0.176).
+	KindLeftoverEnd = "host.leftoverEnd"
+	// KindLeftoverKeep keeps one leftover process for some hours (V0.176).
+	KindLeftoverKeep = "host.leftoverKeep"
+	// KindTempRemove removes a listed temporary folder (V0.176).
+	KindTempRemove = "host.tempRemove"
+)
+
+// The owner's settings of the host.
+const (
+	// KindAutoDeploySet switches auto-deploy (V0.111): Fyr approves an
+	// agent's fyr.deploy ask itself once its gate passed the checkout.
+	KindAutoDeploySet = "host.autoDeploy"
+	// KindFreezeAllSet is the owner's freeze of all work on the host and its
+	// thaw (V0.freeze-all).
+	KindFreezeAllSet = "host.freezeAll"
+	// KindSystemAgentsSet picks the provider and model of the calls Fyr
+	// starts itself (V0.115), for all jobs or one.
+	KindSystemAgentsSet = "host.systemAgents"
+)

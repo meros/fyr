@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 )
@@ -318,7 +318,7 @@ func TestInvariantCardOncePerDayAndDismiss(t *testing.T) {
 	if len(invCards(e, InvLimitUnderPrior)) != 1 || invCount(e, InvLimitUnderPrior) != 2 || invLines(out, InvLimitUnderPrior) != 2 {
 		t.Fatalf("cards %d count %d:\n%s", len(invCards(e, InvLimitUnderPrior)), invCount(e, InvLimitUnderPrior), out)
 	}
-	if r := e.Command(api.Cmd{CommandID: "d1", Action: core.KindInvariantDismiss, Args: map[string]any{"id": InvLimitUnderPrior}}); !r.OK {
+	if r := e.Command(api.Cmd{CommandID: "d1", Action: hostkinds.KindInvariantDismiss, Args: map[string]any{"id": InvLimitUnderPrior}}); !r.OK {
 		t.Fatalf("dismiss: %+v", r)
 	}
 	if len(invCards(e, InvLimitUnderPrior)) != 0 {
@@ -334,7 +334,7 @@ func TestInvariantCardOncePerDayAndDismiss(t *testing.T) {
 	if len(invCards(e, InvLimitUnderPrior)) != 1 {
 		t.Fatal("no card a day after Dismiss")
 	}
-	if r := e.Command(api.Cmd{CommandID: "d2", Action: core.KindInvariantDismiss, Args: map[string]any{"id": InvProbeSilent}}); r.OK {
+	if r := e.Command(api.Cmd{CommandID: "d2", Action: hostkinds.KindInvariantDismiss, Args: map[string]any{"id": InvProbeSilent}}); r.OK {
 		t.Fatal("dismissed a card that is not open")
 	}
 }
@@ -373,7 +373,7 @@ func TestInvariantFixStartsAThreadWithThePrompt(t *testing.T) {
 	e.LogTap().Write([]byte("2026/11/15 09:58:00 fyrd guard: froze job thread=t9\n"))
 	e.violate(violation{id: InvFreezeHeldLong, evidence: "thread=t9 frozen=31m0s"}, *now)
 	fix := func(id string) api.Reply {
-		return e.Command(api.Cmd{CommandID: NewID("c"), Action: core.KindInvariantFix, Args: map[string]any{"id": id}})
+		return e.Command(api.Cmd{CommandID: NewID("c"), Action: hostkinds.KindInvariantFix, Args: map[string]any{"id": id}})
 	}
 	// No Fyr checkout: the button says so.
 	if r := fix(InvFreezeHeldLong); r.OK || !strings.Contains(r.Error, "Fyr checkout") {

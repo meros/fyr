@@ -10,6 +10,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
+	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
 func TestV176TheEndedLineIsOnTheThreadAndANoticeNotAWake(t *testing.T) {
@@ -64,24 +65,24 @@ func TestV176TheOwnersCommandsReachTheHostAndAreTheOwnersOnly(t *testing.T) {
 	e.LeftoverKeep = func(id string, d time.Duration) error { kept, keptFor = append(kept, id), d; return nil }
 	e.TempRemove = func(p string) error { removed = append(removed, p); return nil }
 	guardDeps(t, e)
-	for _, k := range []string{core.KindLeftoverEnd, core.KindLeftoverKeep, core.KindTempRemove} {
+	for _, k := range []string{hostkinds.KindLeftoverEnd, hostkinds.KindLeftoverKeep, hostkinds.KindTempRemove} {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: k, Args: map[string]any{"id": "1@2", "path": "/x"}}); err == nil {
 			t.Errorf("%s accepted from an observer", k)
 		}
 	}
-	if r := e.Command(api.Cmd{CommandID: "c1", Action: core.KindLeftoverEnd, Args: map[string]any{"id": "123@456"}}); !r.OK || len(ended) != 1 || ended[0] != "123@456" {
+	if r := e.Command(api.Cmd{CommandID: "c1", Action: hostkinds.KindLeftoverEnd, Args: map[string]any{"id": "123@456"}}); !r.OK || len(ended) != 1 || ended[0] != "123@456" {
 		t.Fatalf("%+v %v", r, ended)
 	}
-	if r := e.Command(api.Cmd{CommandID: "c2", Action: core.KindLeftoverKeep, Args: map[string]any{"id": "123@456"}}); !r.OK || keptFor != 24*time.Hour {
+	if r := e.Command(api.Cmd{CommandID: "c2", Action: hostkinds.KindLeftoverKeep, Args: map[string]any{"id": "123@456"}}); !r.OK || keptFor != 24*time.Hour {
 		t.Fatalf("%+v %v", r, keptFor)
 	}
-	if r := e.Command(api.Cmd{CommandID: "c3", Action: core.KindLeftoverKeep, Args: map[string]any{"id": "1@1", "hours": 500.0}}); r.OK {
+	if r := e.Command(api.Cmd{CommandID: "c3", Action: hostkinds.KindLeftoverKeep, Args: map[string]any{"id": "1@1", "hours": 500.0}}); r.OK {
 		t.Fatal("a keep over a week")
 	}
-	if r := e.Command(api.Cmd{CommandID: "c4", Action: core.KindTempRemove, Args: map[string]any{"path": "relative"}}); r.OK {
+	if r := e.Command(api.Cmd{CommandID: "c4", Action: hostkinds.KindTempRemove, Args: map[string]any{"path": "relative"}}); r.OK {
 		t.Fatal("a relative path")
 	}
-	if r := e.Command(api.Cmd{CommandID: "c5", Action: core.KindTempRemove, Args: map[string]any{"path": "/tmp/x"}}); !r.OK || removed[0] != "/tmp/x" {
+	if r := e.Command(api.Cmd{CommandID: "c5", Action: hostkinds.KindTempRemove, Args: map[string]any{"path": "/tmp/x"}}); !r.OK || removed[0] != "/tmp/x" {
 		t.Fatalf("%+v", r)
 	}
 	_ = kept

@@ -9,18 +9,11 @@ import (
 // Auto-deploy (V0.111): when the owner's setting is on (the default), Fyr
 // approves an agent's fyr.deploy ask itself once the engine's gate passed
 // the checkout: no uncommitted file, and HEAD on origin's default branch.
-// The setting is the owner's alone (KindAutoDeploySet, a host command with
-// a receipt); the approval, the hold and the wait are an observer's Input
+// The setting is the owner's alone (host.autoDeploy, a host command the
+// engine declares); the approval, the hold and the wait are an observer's Input
 // (KindAutoDeploy). No agent tool sends either.
 const (
-	KindAutoDeploySet = "host.autoDeploy"
-	KindAutoDeploy    = "deploy.autoApproved"
-	// EffectAutoDeploySet stores the owner's setting on the host.
-	EffectAutoDeploySet EffectKind = "autoDeploy.set"
-	// KindFreezeAllSet is the owner's freeze of all work on the host and its
-	// thaw (V0.freeze-all); EffectFreezeAllSet stores it and freezes or thaws.
-	KindFreezeAllSet              = "host.freezeAll"
-	EffectFreezeAllSet EffectKind = "freezeAll.set"
+	KindAutoDeploy = "deploy.autoApproved"
 )
 
 // AutoDeployArgs are what the engine found for one open deploy ask: the
@@ -57,22 +50,7 @@ func AutoDeployAsks(t *Thread) []AutoDeployAsk {
 }
 
 func init() {
-	RegisterKind(&InputKind{Name: KindAutoDeploySet, On: RecHost, From: ownerOnly, Await: true, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-		on, ok := mapArgs(in)["on"].(bool)
-		if !ok {
-			return Result{}, reject(RejectBadArgs, "on must be true or false")
-		}
-		return Result{Effects: []Effect{{Kind: EffectAutoDeploySet, Request: &EffectReq{Action: KindAutoDeploySet, Args: map[string]any{"on": on}}}}}, nil
-	}})
 	RegisterKind(&InputKind{Name: KindAutoDeploy, From: observed, Reduce: reduceAutoDeploy})
-	// V0.freeze-all: the owner's freeze of all work on the host.
-	RegisterKind(&InputKind{Name: KindFreezeAllSet, On: RecHost, From: ownerOnly, Await: true, Reduce: func(_ Rec, in Input, _ time.Time) (Result, error) {
-		on, ok := mapArgs(in)["on"].(bool)
-		if !ok {
-			return Result{}, reject(RejectBadArgs, "on must be true or false")
-		}
-		return Result{Effects: []Effect{{Kind: EffectFreezeAllSet, Request: &EffectReq{Action: KindFreezeAllSet, Args: map[string]any{"on": on}}}}}, nil
-	}})
 }
 
 // AutoDeployWait is the line a deploy ask gets while another deploy runs.
