@@ -58,25 +58,49 @@ const (
 	invShowLines = 60
 )
 
-// invTexts is each invariant in one sentence, as the card says it.
-var invTexts = map[string]string{
-	InvThawIntoCritical:  "The guard thawed work while the agents' memory stalled critically (not at the 30 min ceiling, and not because its processes were gone).",
-	InvFreezeHeldLong:    "Work stayed frozen for more than 30 minutes.",
-	InvFreezeCycling:     "One thread was frozen and thawed more than 3 times within an hour.",
-	InvProbeSilent:       "A load provider runs, but the slowdown probe has given no reading for more than 5 minutes.",
-	InvLimitUnderPrior:   "A job's memory.high was written below the prior (the agents' memory budget divided by the slots setting).",
-	InvPSITriggerMissing: "An hour after fyrd started, the scope layout still has no PSI trigger on the agents' memory stall.",
-	InvShortNothingFroze: "Memory has been short and stalling for more than 10 minutes with flagged work the guard may freeze (beside other heavy work, or in two or more parts), and nothing is frozen or held.",
+// loadInvariant is one invariant of the load guard: its stable id and the one
+// sentence its card says. The guard's event and tick passes check them
+// (invEvent, invTick). A sentence that names a threshold takes it from its
+// constant.
+type loadInvariant struct {
+	id   string
+	text string
 }
+
+// loadInvariants is every load invariant, in the order the Settings list shows.
+var loadInvariants = []loadInvariant{
+	{id: InvThawIntoCritical, text: fmt.Sprintf("The guard thawed work while the agents' memory stalled critically (not at the %d min ceiling, and not because its processes were gone).", int(guard.FreezeCeiling/time.Minute))},
+	{id: InvFreezeHeldLong, text: "Work stayed frozen for more than " + invSpan(InvHeldLong) + "."},
+	{id: InvFreezeCycling, text: fmt.Sprintf("One thread was frozen and thawed more than %d times within %s.", InvCycles, invSpan(InvCycleWindow))},
+	{id: InvShortNothingFroze, text: "Memory has been short and stalling for more than " + invSpan(InvShortAfter) + " with flagged work the guard may freeze (beside other heavy work, or in two or more parts), and nothing is frozen or held."},
+	{id: InvLimitUnderPrior, text: "A job's memory.high was written below the prior (the agents' memory budget divided by the slots setting)."},
+	{id: InvProbeSilent, text: "A load provider runs, but the slowdown probe has given no reading for more than " + invSpan(InvProbeSilentAfter) + "."},
+	{id: InvPSITriggerMissing, text: upperFirst(invSpan(InvPSIWithin)) + " after fyrd started, the scope layout still has no PSI trigger on the agents' memory stall."},
+}
+
+// invOrder is the order the Settings list shows for load invariants.
+var invOrder = func() []string {
+	ids := make([]string, len(loadInvariants))
+	for i, inv := range loadInvariants {
+		ids[i] = inv.id
+	}
+	return ids
+}()
+
+// invTexts is each load invariant's sentence by id.
+var invTexts = func() map[string]string {
+	m := make(map[string]string, len(loadInvariants))
+	for _, inv := range loadInvariants {
+		m[inv.id] = inv.text
+	}
+	return m
+}()
 
 // Invariant kinds: "load" (the memory guard) and "thread" (thread state & transitions).
 const (
 	InvKindLoad   = "load"
 	InvKindThread = "thread"
 )
-
-// invOrder is the order the Settings list shows for load invariants.
-var invOrder = []string{InvThawIntoCritical, InvFreezeHeldLong, InvFreezeCycling, InvShortNothingFroze, InvLimitUnderPrior, InvProbeSilent, InvPSITriggerMissing}
 
 // invKind returns InvKindThread for thread invariants, else InvKindLoad.
 func invKind(id string) string {
