@@ -27,18 +27,12 @@ func (f *Front) peerAPI(mux muxer) {
 		}
 		return true
 	}
-	// wide: pairing widens trust, so the session must have lived a while (step-up).
+	// wide: pairing widens trust, so a passkey must have confirmed the session (step-up).
 	wide := func(w http.ResponseWriter, r *http.Request) bool {
 		if !need(w, r) {
 			return false
 		}
-		if f.opt.Auth != nil {
-			if err := f.opt.Auth.StepUp(sessionID(r)); err != nil {
-				api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": err.Error()})
-				return false
-			}
-		}
-		return true
+		return f.opt.Auth == nil || f.stepUp(w, r)
 	}
 	mux.HandleFunc("GET /api/front/peer/state", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := signedIn(r); !ok && f.opt.Auth != nil {

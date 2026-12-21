@@ -83,9 +83,10 @@ func TestAPasskeyUnlocksAReadOnlyPhoneOnEveryHost(t *testing.T) {
 		}
 	}
 
-	// A full phone has nothing to unlock.
-	if code, o := challenge("enrol"); code != 409 {
-		t.Fatalf("a full phone asked to set up an unlock: %d %+v", code, o)
+	// A full phone sets up no passkey with no window (V0.passkey-step-up: a full
+	// device may set one up inside a window the machine opened).
+	if code, o := challenge("enrol"); code != 403 {
+		t.Fatalf("a full phone asked to set up a passkey with no window: %d %+v", code, o)
 	}
 	if out, err := a.Fyrd.Fyr("device", "readonly", id, "on"); err != nil {
 		t.Fatalf("fyr device readonly: %v %s", err, out)

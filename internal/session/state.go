@@ -390,33 +390,13 @@ func (s *Store) Has(id string) bool {
 	return false
 }
 
-// DefaultStepUp is how old a session has to be to widen trust (approve a device,
-// add one, pair an install): a session that was just made by a link or a code
-// cannot, until it has lived this long, or the owner uses the owner socket
-// (decision 0030 3.4, 0028's step-up).
+// DefaultStepUp is how long a passkey's confirmation lets a session change
+// who is trusted (V0.passkey-step-up, stepup.go).
 const DefaultStepUp = 5 * time.Minute
 
-// SetStepUp sets the age; zero or less turns the rule off.
+// SetStepUp sets that time; zero or less turns the check off.
 func (s *Store) SetStepUp(d time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stepUp = d
-}
-
-// ErrStepUp: the session is too new to change who is trusted.
-var ErrStepUp = errors.New("this session is too new to change who is trusted: wait a few minutes, or run the command on the machine that runs Fyr (fyr device …, fyr pair)")
-
-// StepUp checks that a device's session is old enough to widen trust.
-func (s *Store) StepUp(deviceID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.stepUp <= 0 {
-		return nil
-	}
-	for _, d := range s.devices {
-		if d.ID == deviceID && !d.Pending && s.now().Sub(d.Created) >= s.stepUp {
-			return nil
-		}
-	}
-	return ErrStepUp
 }

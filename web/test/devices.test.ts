@@ -54,3 +54,9 @@ test("V0.readonly-client: a read-only device says so on its line", () => {
   assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true, unlock: ["phone.example.ts.net"] }), NOW), "Tailscale · last used 12 min ago · read-only, unlock set up");
   assert.equal(deviceLine(dev({ how: "tailnet", lastSeen: ago(12), readOnly: true, unlockSetupUntil: new Date(NOW + 60_000).toISOString() }), NOW), "Tailscale · last used 12 min ago · read-only, may set up an unlock now");
 });
+
+test("V0.passkey-step-up: a full device's line says when it has a passkey or may set one up, and nothing otherwise", () => {
+  assert.equal(deviceLine(dev({ how: "local", lastSeen: ago(0), unlock: ["laptop.example.ts.net"] }), NOW), "Link from the host · last used now · passkey set up");
+  assert.equal(deviceLine(dev({ how: "local", lastSeen: ago(0), unlockSetupUntil: new Date(NOW + 60_000).toISOString() }), NOW), "Link from the host · last used now · may set up a passkey now");
+  assert.equal(deviceLine(dev({ how: "link", lastSeen: ago(0) }), NOW), "One-time link · last used now");
+});

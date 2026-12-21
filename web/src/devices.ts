@@ -93,6 +93,7 @@ export function deviceLine(d: DeviceRow, now: number): string {
   if (d.hosts?.length) out.push(`${here ? "also" : "signed in"} on ${d.hosts.join(", ")}`);
   if (d.blocked) out.push("cannot sign in again");
   if (d.readOnly) out.push(unlockWords(d, now));
+  else if (!d.blocked && passkeyWords(d, now)) out.push(passkeyWords(d, now));
   return out.join(" · ");
 }
 
@@ -101,6 +102,14 @@ export function unlockWords(d: Pick<DeviceRow, "unlock" | "unlockSetupUntil">, n
   if (d.unlock?.length) return "read-only, unlock set up";
   if (d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now) return "read-only, may set up an unlock now";
   return "read-only, no unlock yet";
+}
+
+/** V0.passkey-step-up: what a full device's row says of its passkey, which adding or approving a device and pairing a
+ *  host need; nothing when it has none and may not set one up (most computers, until the owner sets one up). */
+export function passkeyWords(d: Pick<DeviceRow, "unlock" | "unlockSetupUntil">, now: number): string {
+  if (d.unlock?.length) return "passkey set up";
+  if (d.unlockSetupUntil && Date.parse(d.unlockSetupUntil) > now) return "may set up a passkey now";
+  return "";
 }
 
 /** The fold under a device with several sessions: its label, and a line for each session the host names. */

@@ -34,6 +34,25 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 			api.WriteJSON(w, 200, map[string]any{"url": link(f.opt.Auth.Once(session.HowLocal, "on "+f.opt.Name))})
 		}
 	})
+	// V0.passkey-step-up: a desktop app confirms its own window's session here
+	// instead of with a passkey (its web view has none to use). The phone
+	// confirms with its passkey; the reason for the difference is the web view,
+	// not the owner's choice of device.
+	mux.HandleFunc("POST /session/confirm", func(w http.ResponseWriter, r *http.Request) {
+		if !needAuth(w) {
+			return
+		}
+		var b struct{ Cookie string }
+		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+			return
+		}
+		until, err := f.opt.Auth.ConfirmLocal(b.Cookie)
+		if err != nil {
+			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "until": until.UTC()})
+	})
 	mux.HandleFunc("POST /device/add", func(w http.ResponseWriter, r *http.Request) {
 		if !needAuth(w) {
 			return

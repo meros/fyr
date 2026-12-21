@@ -528,12 +528,27 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
   public func userContentController(
     _ uc: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void
   ) {
-    guard let n = notifier,
-      Self.canHandlePushMessage(isMainFrame: m.frameInfo.isMainFrame, url: m.frameInfo.request.url, origin: origin),
+    guard Self.canHandlePushMessage(isMainFrame: m.frameInfo.isMainFrame, url: m.frameInfo.request.url, origin: origin),
       let op = (m.body as? [String: Any])?["op"] as? String
     else {
       return replyHandler(nil, "not available")
     }
+    // V0.passkey-step-up: the owner socket confirms this window's own session, so approving or adding a device and
+    // pairing a host work here with no passkey (the owner's choice; the phone confirms with its passkey).
+    if op == "confirm" {
+      guard let o = origin else { return replyHandler(nil, "not signed in") }
+      let data = Agent.data
+      web.configuration.websiteDataStore.httpCookieStore.getAllCookies { jar in
+        let cookie = Session.held(in: jar, origin: o)?.value ?? ""
+        DispatchQueue.global().async {
+          let r: (Any?, String?)
+          do { r = (["ok": true, "until": try Owner.confirm(data: data, cookie: cookie)], nil) } catch { r = (nil, "\(error)") }
+          DispatchQueue.main.async { replyHandler(r.0, r.1) }
+        }
+      }
+      return
+    }
+    guard let n = notifier else { return replyHandler(nil, "not available") }
     let reply: ([String: Any]) -> Void = { r in DispatchQueue.main.async { replyHandler(r, nil) } }
     switch op {
     case "status": n.status(reply)
