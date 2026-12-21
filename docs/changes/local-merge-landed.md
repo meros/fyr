@@ -12,4 +12,4 @@ Why: in a project that merges work into `main` locally and pushes it, without pu
 
 (4) **An unmerged branch holds "settle when done".** A change with no PR that follows a host record still in flight (its branch has commits git has not shown on the base) holds the settle Rule on the work being done as an open PR does, also when the agent said landed. The owner's done, dismiss or end and the agent's abandon release it. Nothing new is settled or ticked by this change.
 
-Not done here: git is read after a thread's run, so a branch merged after its thread's last run is seen at that thread's next run or Refresh.
+Not done here: git is read after a thread's run, so a branch merged after its thread's last run is seen at that thread's next run or Refresh. For the members of a goal, V0.goal-git-pass reads it again (`docs/changes/goal-git-pass.md`).
