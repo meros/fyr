@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/services"
 
 	"github.com/meros/fyr/internal/leftovers"
@@ -73,7 +75,7 @@ type Load struct {
 	UnitMemoryStall *float64 `json:"unitMemoryStall,omitempty"`
 	OomdLimit       float64  `json:"oomdLimit,omitempty"`
 	// Jobs: the measured slot holds per class, the newest first.
-	Jobs []cgroup.JobClass `json:"jobs,omitempty"`
+	Jobs []jobs.JobClass `json:"jobs,omitempty"`
 	// V0.164: the suggested heavy jobs, the ones the owner added, and the
 	// thresholds of "undeclared".
 	HeavyAdded         []resource.Added      `json:"heavyAdded,omitempty"`
@@ -155,7 +157,7 @@ type Sampler struct {
 	Slots Pool // V0.86; optional
 	// Decision 0029 S1: the slowdown probe and the job records; optional.
 	Probe *cgroup.Slowdown
-	Jobs  *cgroup.Jobs
+	Jobs  *jobs.Jobs
 	// Groups keeps the holders' jobs in their own cgroups (S5); optional.
 	Groups *cgroup.JobGroups
 	// Control is the job control the sampler ticks and asks what is paused:

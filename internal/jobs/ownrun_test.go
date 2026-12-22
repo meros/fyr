@@ -1,27 +1,22 @@
-package cgroup
+package jobs
 
 import (
 	"os"
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
 )
 
-func TestIdleHoldIsTheSweeps(t *testing.T) {
-	if idleHold != guard.SlotIdle {
-		t.Fatalf("idleHold %v, guard.SlotIdle %v", idleHold, guard.SlotIdle)
-	}
-}
-
 // ownHost is a Jobs on a clock and a thread reading the test moves.
-func ownHost() (j *Jobs, now *time.Time, r *Reading) {
+func ownHost() (j *Jobs, now *time.Time, r *cgroup.Reading) {
 	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
-	now, r = &at, &Reading{HasCPU: true, hasStall: true, Mem: 400 << 20}
+	now, r = &at, &cgroup.Reading{HasCPU: true, HasStall: true, Mem: 400 << 20}
 	j = &Jobs{Project: func(string) string { return "acme" }, Now: func() time.Time { return *now }}
-	j.Meter = func(string, bool) (Reading, *os.File, bool) { return *r, nil, true }
+	j.Meter = func(string, bool) (cgroup.Reading, *os.File, bool) { return *r, nil, true }
 	return j, now, r
 }
 
@@ -35,7 +30,7 @@ func TestACommandTeachesItsOwnRun(t *testing.T) {
 	r.CPU += 90e6
 	j.CallStarted("t_a", "tu1")
 	*now = now.Add(10 * time.Second)
-	r.CPU, r.stall, r.Mem = r.CPU+13e6, r.stall+5e6, r.Mem+900<<20
+	r.CPU, r.Stall, r.Mem = r.CPU+13e6, r.Stall+5e6, r.Mem+900<<20
 	j.CallDone("t_a", "tu1")
 	l, ok := j.Learned("acme: yarn fix")
 	if !ok || l.Own != 1 || l.Walls[0] != 10 || l.Demand != 2.6 || l.Peak != 900<<20 {
@@ -57,7 +52,7 @@ func TestTheHoldDoesNotTeachAgain(t *testing.T) {
 	p := slots.New(1)
 	p.Now = func() time.Time { return *now }
 	p.Acquire("t_a", resource.Test)
-	tick := func() { j.Tick(nil, map[string]Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
+	tick := func() { j.Tick(nil, map[string]cgroup.Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
 	j.SawCall("t_a", "tu1", "tsc", false)
 	j.CallStarted("t_a", "tu1")
 	tick()
@@ -92,7 +87,7 @@ func TestAHelperBesideAJobIsShared(t *testing.T) {
 	p.Acquire("t_a", resource.Test)
 	j.SawCall("t_a", "bg", "make test", true)
 	j.CallStarted("t_a", "bg")
-	tick := func() { j.Tick(nil, map[string]Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
+	tick := func() { j.Tick(nil, map[string]cgroup.Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
 	tick()
 	j.SawCall("t_a", "tu", "post-status", false)
 	j.CallStarted("t_a", "tu")
@@ -125,5 +120,11 @@ func TestADeniedCommandTeachesNothing(t *testing.T) {
 	j.CallDone("t_a", "tu1")
 	if _, ok := j.Learned("acme: make test"); ok {
 		t.Fatal("learned from a denied command")
+	}
+}
+
+func TestIdleHoldIsTheSweeps(t *testing.T) {
+	if idleHold != guard.SlotIdle {
+		t.Fatalf("idleHold %v, guard.SlotIdle %v", idleHold, guard.SlotIdle)
 	}
 }

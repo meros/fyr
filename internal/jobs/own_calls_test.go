@@ -1,9 +1,10 @@
-package cgroup
+package jobs
 
 import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
 )
@@ -23,7 +24,7 @@ func TestJobsHelperInsideBackgroundHoldNotBlamed(t *testing.T) {
 	j.Now = func() time.Time { return now }
 
 	j.SawCall("t_a", "tu_bg", "make test", true)
-	mem := func(m uint64) map[string]Reading { return map[string]Reading{"t_a": {Mem: m}} }
+	mem := func(m uint64) map[string]cgroup.Reading { return map[string]cgroup.Reading{"t_a": {Mem: m}} }
 	j.Tick(nil, mem(100<<20), p.Snapshot(), nil, nil, now)
 	for s := 5; s <= 380; s += 5 {
 		now = t0.Add(time.Duration(s) * time.Second)
@@ -68,10 +69,10 @@ func TestLearnedTinyStreakRecoversMislearnedHelper(t *testing.T) {
 		now := t0
 		j.Now = func() time.Time { return now }
 		j.SawCall("t_a", "tu_"+class, class, false)
-		j.Tick(nil, map[string]Reading{"t_a": {Mem: 100 << 20}}, p.Snapshot(), nil, nil, now)
+		j.Tick(nil, map[string]cgroup.Reading{"t_a": {Mem: 100 << 20}}, p.Snapshot(), nil, nil, now)
 		now = t0.Add(wall)
 		j.CallDone("t_a", "tu_"+class)
-		j.Tick(nil, map[string]Reading{"t_a": {Mem: 100<<20 + peak}}, p.Snapshot(), nil, nil, now)
+		j.Tick(nil, map[string]cgroup.Reading{"t_a": {Mem: 100<<20 + peak}}, p.Snapshot(), nil, nil, now)
 		p.Release("t_a")
 		j.Tick(nil, nil, p.Snapshot(), nil, nil, now.Add(time.Second))
 	}

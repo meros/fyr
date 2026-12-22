@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/services"
 
 	"github.com/meros/fyr/internal/agent"
@@ -25,7 +27,7 @@ type heavyParts struct {
 	n         int // the slots (cfg.Slots, else slots.Default)
 	pool      *slots.Pool
 	heavyCmds *heavy.Matcher
-	jobs      *cgroup.Jobs
+	jobs      *jobs.Jobs
 	groups    *cgroup.JobGroups
 	stops     *cgroup.ProcStops // V0.guard-finish: nil with the cgroup tree
 	book      *heavy.Book
@@ -63,7 +65,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	if err != nil {
 		log.Fatal(err)
 	}
-	jobs := &cgroup.Jobs{KV: b.h.st, Project: b.eng.ThreadProject, Meter: cgroup.MeterTree(b.tree)}
+	jobs := &jobs.Jobs{KV: b.h.st, Project: b.eng.ThreadProject, Meter: jobs.MeterTree(b.tree)}
 	if !pool.Off() {
 		snap := pool.Snapshot()
 		owners := make([]string, 0, len(snap.Held)+len(snap.Waiting))

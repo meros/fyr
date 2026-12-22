@@ -1,4 +1,4 @@
-package cgroup
+package jobs
 
 // A job's class, and what it learned (decision 0029 S3): the table itself is
 // learn.Costs (V0.cgroup-learn); Jobs measures the jobs and names their

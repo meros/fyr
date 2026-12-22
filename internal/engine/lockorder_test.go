@@ -14,11 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/guard/resource"
 
-	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/lockwatch"
 	"github.com/meros/fyr/internal/slots"
@@ -44,7 +45,7 @@ func TestV147LoadSlotsAndTicksDoNotDeadlock(t *testing.T) {
 	e, _, _ := bare(t)
 	pool := slots.New(1)
 	e.UseSlots(pool)
-	jobs := &cgroup.Jobs{Project: e.ThreadProject}
+	jobs := &jobs.Jobs{Project: e.ThreadProject}
 	e.SlotActive = jobs.Active
 	guardDeps(t, e)
 	proc := t.TempDir()
