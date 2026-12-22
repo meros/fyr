@@ -12,65 +12,6 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// Decision 0046, V0.provider-policy: AllowedProvider enforces both provider-side
-// Projects limits and policy-side fail-closed Strict isolation.
-func TestAllowedProvider(t *testing.T) {
-	t.Parallel()
-	workProj := &core.Project{ID: "p_work", Name: "acme-work"}
-	otherProj := &core.Project{ID: "p_other", Name: "acme-other"}
-
-	unlimited := provider.Profile{ID: "claude"}
-	workOnly := provider.Profile{ID: "work-claude", Projects: []string{"p_work"}}
-
-	// Unlimited provider on non-strict project or scratch thread is allowed.
-	if !AllowedProvider(unlimited, workProj, core.ProviderPolicy{}) {
-		t.Fatal("unlimited provider should be allowed on non-strict project")
-	}
-	if !AllowedProvider(unlimited, nil, core.ProviderPolicy{}) {
-		t.Fatal("unlimited provider should be allowed on scratch thread")
-	}
-
-	// Project-restricted provider is allowed only on its projects, never scratch.
-	if !AllowedProvider(workOnly, workProj, core.ProviderPolicy{}) {
-		t.Fatal("workOnly should be allowed on p_work")
-	}
-	if AllowedProvider(workOnly, otherProj, core.ProviderPolicy{}) {
-		t.Fatal("workOnly must be denied on p_other")
-	}
-	if AllowedProvider(workOnly, nil, core.ProviderPolicy{}) {
-		t.Fatal("workOnly must be denied on scratch thread")
-	}
-
-	// Strict policy with empty lists allows ZERO providers (fail-closed).
-	strictEmpty := core.ProviderPolicy{Strict: true}
-	if AllowedProvider(unlimited, workProj, strictEmpty) {
-		t.Fatal("strict empty policy must deny unlimited provider")
-	}
-	if AllowedProvider(workOnly, workProj, strictEmpty) {
-		t.Fatal("strict empty policy must deny even a project-scoped provider not listed")
-	}
-
-	// Strict policy allows only profiles in Primary or Fallback (and still respects p.Projects).
-	strictListed := core.ProviderPolicy{
-		Primary:  []core.ProviderEntry{{Profile: "work-claude"}},
-		Fallback: []core.ProviderEntry{{Profile: "claude"}},
-		Strict:   true,
-	}
-	if !AllowedProvider(workOnly, workProj, strictListed) {
-		t.Fatal("listed Primary provider should be allowed")
-	}
-	if !AllowedProvider(unlimited, workProj, strictListed) {
-		t.Fatal("listed Fallback provider should be allowed")
-	}
-	if AllowedProvider(provider.Profile{ID: "personal"}, workProj, strictListed) {
-		t.Fatal("unlisted provider must be denied under strict policy")
-	}
-	// Provider-side Projects restriction still wins even if listed in another project's policy.
-	if AllowedProvider(workOnly, otherProj, strictListed) {
-		t.Fatal("provider-side Projects limit must still deny p_other even if listed in policy")
-	}
-}
-
 // Decision 0046, V0.provider-policy: server-side isolation in submit.go for
 // thread.create, thread.handover, threads.handover, and agent thread_new.
 func TestProviderIsolationServerSide(t *testing.T) {

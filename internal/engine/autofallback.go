@@ -11,13 +11,14 @@ import (
 	"github.com/meros/fyr/internal/cli/adapters"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/providerpick"
 	"github.com/meros/fyr/internal/quota"
 )
 
 // Decision 0046 §5 (V0.auto-quota-fallback, #761): serialized per-host
 // automatic mid-thread quota fallback worker. Drains queued thread IDs one at
 // a time (concurrency = 1) so simultaneously quota-stopped threads spread
-// cleanly across peer providers via PickProvider balance scoring instead of
+// cleanly across peer providers via providerpick.Pick balance scoring instead of
 // piling onto a single account.
 type fallbackQueue struct {
 	mu      sync.Mutex
@@ -163,7 +164,7 @@ func isPayPerTokenProfile(p provider.Profile) bool {
 //  3. Eligible cross-CLI Primary
 //  4. Eligible cross-CLI Fallback
 //
-// Inside the first non-empty eligible bucket, PickProvider runs in balance mode
+// Inside the first non-empty eligible bucket, providerpick.Pick runs in balance mode
 // so simultaneously stopped threads spread cleanly across peer accounts.
 func (e *Engine) pickAutoFallback(t *core.Thread, proj *core.Project, policy core.ProviderPolicy, now time.Time) (core.ProviderEntry, provider.Profile, string, bool) {
 	ps, hasProfiles := e.lookupProfiles()
@@ -253,7 +254,7 @@ func (e *Engine) pickAutoFallback(t *core.Thread, proj *core.Project, policy cor
 		if len(bucket) == 0 {
 			continue
 		}
-		res := PickProvider(PickInput{
+		res := providerpick.Pick(providerpick.Input{
 			Policy: core.ProviderPolicy{
 				Primary:  bucket,
 				PickMode: core.PickModeBalance,

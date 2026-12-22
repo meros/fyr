@@ -155,7 +155,7 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 // cwd). When the target project differs from the parent's (with a configured
 // policy), or the parent's profile is disallowed on the target, or the
 // parent's account is QuotaOut, or the target uses PickMode == "balance", the
-// host runs PickProvider for the target project instead of copying
+// host runs providerpick.Pick for the target project instead of copying
 // parent.Profile.
 func childArgs(e *Engine, parent string, args core.Args) (core.Args, error) {
 	p, ok := e.Thread(parent)
