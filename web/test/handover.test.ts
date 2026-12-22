@@ -6,7 +6,7 @@ import { modelChoices, nearestModel } from "../src/model-choice.ts";
 import { buildConversation } from "../src/conversation.ts";
 import { threadMenu } from "../src/menu.ts";
 import { hid, thread } from "./helpers.ts";
-import type { Profile, Project } from "../src/types.ts";
+import type { Profile, Project } from "../src/types/project.ts";
 
 const profiles: Profile[] = [
   { id: "claude", name: "Claude", color: "", models: ["opus", "haiku"], defaultModel: "opus" },

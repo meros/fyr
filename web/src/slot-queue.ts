@@ -4,7 +4,7 @@
 import type { HostLoad } from "./host-load.ts";
 import { waits } from "./heavy-queue.ts";
 import { move } from "./reorder.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** One place in a host's queue. */
 export interface QueueEntry {

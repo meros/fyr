@@ -4,7 +4,9 @@
 
 import { useContext, useRef, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
-import type { Change, Decision, Offer, OfferRun, PlaybookEntry, Project, Thread } from "./types.ts";
+import type { Change, Offer, OfferRun } from "./types/change.ts";
+import type { Decision, Thread } from "./types/thread.ts";
+import type { PlaybookEntry, Project } from "./types/project.ts";
 import { targetLabel } from "./targets.ts";
 import { MenuRows, MoreMenu } from "./menu-ui.tsx";
 import type { MenuItem } from "./menu.ts";

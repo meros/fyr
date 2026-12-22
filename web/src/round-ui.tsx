@@ -34,7 +34,8 @@ import { DockRun } from "./runcard-ui.tsx";
 import { dockRun, settleChip, waitingRuns } from "./runcard.ts";
 import { SECTIONS, type Sections } from "./inbox-order.ts";
 import { isAvailable, type Conn } from "./store.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { ActionCard, ActionRow, Button, Callout, Disclosure, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
 
 interface BodyProps {

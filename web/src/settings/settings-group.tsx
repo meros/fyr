@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { HostInfo, HostProfiles } from "../hosts.ts";
 import type { HostId } from "../hostid.ts";
-import type { Project, ProjectGroup, ProviderPolicy, QuietHours } from "../types.ts";
+import type { Project, ProjectGroup, ProviderPolicy, QuietHours } from "../types/project.ts";
 import { activeTabId, type HostTabItem } from "../host-tabs.ts";
 import { HostTabs } from "../host-tabs-ui.tsx";
 import {

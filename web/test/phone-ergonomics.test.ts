@@ -26,7 +26,7 @@ import { ThemePicker } from "../src/ui/ThemePicker.tsx";
 import { SKINS } from "../src/ui/theme.ts";
 import { Tabs } from "../src/ui/Navigation.tsx";
 import { sections } from "../src/inbox-order.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 import { needsThread, thread } from "./helpers.ts";
 
 const ask = (n = 1, id = "d1"): Decision => ({

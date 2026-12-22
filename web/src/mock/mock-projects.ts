@@ -1,7 +1,7 @@
 // The mock host's projects (V0.23, V0.55), its home folder for the folder picker (V0.42) and the quiet hours'
 // end on the device's clock (V0.46).
 
-import type { Project, QuietHours } from "../types.ts";
+import type { Project, QuietHours } from "../types/project.ts";
 import { quietList } from "../quiet.ts";
 import { LONG_PROJECT } from "./mock-util.ts";
 import { iso } from "./mock-events.ts";

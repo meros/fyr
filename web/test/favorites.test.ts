@@ -10,7 +10,8 @@ import {
   visibleFavorites,
 } from "../src/favorites.ts";
 import { initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
-import type { Profile, Project, Thread } from "../src/types.ts";
+import type { Profile, Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { hid, TH, thread as mkThread } from "./helpers.ts";
 
 const NOW = Date.parse("2026-12-18T12:00:00Z");

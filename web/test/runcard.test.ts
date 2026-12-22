@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { cardLook, cardsKey, copyText, dismissArgs, foldOutput, placeCards, pressRunCard, requests, rerunAsk, shortStore, splitProse, stopArgs } from "../src/runcard.ts";
 import { actionEventLine } from "../src/offers.ts";
 import { buildConversation, roles, type Item } from "../src/conversation.ts";
-import type { FyrEvent, Offer, OfferRun } from "../src/types.ts";
+import type { FyrEvent } from "../src/types/events.ts";
+import type { Offer, OfferRun } from "../src/types/change.ts";
 
 const at = "2026-11-17T09:00:00Z";
 const req = (p: Partial<Offer>): Offer => ({

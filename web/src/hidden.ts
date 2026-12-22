@@ -6,7 +6,8 @@ import { asObject, strings } from "./decode.ts";
 import type { HostInfo } from "./hosts.ts";
 import { linkProjects, projectOf, projectRecords } from "./projects.ts";
 import type { View } from "./store.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 export const HIDDEN_KEY = "fyr.hidden";
 

@@ -4,7 +4,8 @@
 import type { ComponentChildren } from "preact";
 import { useContext, useState } from "preact/hooks";
 import { Button } from "./ui/index.ts";
-import type { Change, ChangeNeed, Thread } from "./types.ts";
+import type { Change, ChangeNeed } from "./types/change.ts";
+import type { Thread } from "./types/thread.ts";
 import { useApi } from "./api-context.ts";
 import { useMerge } from "./merge-ui.tsx";
 import { DecisionPrimary } from "./decision-ui.tsx";

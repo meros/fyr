@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sections, flatOrder } from "../src/inbox-order.ts";
 import { anchorRow, placeOf, stillRows, trackArrivals } from "../src/still-list.ts";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 18, 9, m)).toISOString();

@@ -11,7 +11,10 @@ import { decodeProject, decodeState, decodeThread } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "./hostfeed.ts";
 
-import type { ActionInfo, FyrEvent, Profile, Project, ProjectGroup, ProviderPolicy, StateDTO, Thread, ThreadDTO } from "./types.ts";
+import type { ActionInfo, StateDTO } from "./types/state.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
+import type { Thread, ThreadDTO } from "./types/thread.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 
 

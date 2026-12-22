@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Api } from "./api.ts";
 import { decodeThread } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** How many whole cold threads stay in memory; the oldest read goes first. */
 export const COLD_KEEP = 16;

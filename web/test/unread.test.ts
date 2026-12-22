@@ -8,7 +8,8 @@ import { seenToggle, threadMenu } from "../src/menu.ts";
 import { changeChip } from "../src/offers.ts";
 import { filterEmpty, inView } from "../src/filters.ts";
 import { decodeSectionOpen, foldedRow } from "../src/selection.ts";
-import type { Change, Thread } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const byId = (...ts: Thread[]) => Object.fromEntries(ts.map((t) => [t.id, t]));

@@ -4,7 +4,7 @@
 
 import { relTime } from "./format.ts";
 import { arr, obj } from "./decode.ts";
-import type { Change } from "./types.ts";
+import type { Change } from "./types/change.ts";
 
 export interface ChangedFile {
   path: string;

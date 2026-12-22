@@ -4,7 +4,8 @@
 // reason on one line with a lock (V0.board-view: red is only for a failure), and every Merge of it asks first, on the desktop and the phone alike.
 
 import type { MergeAsk } from "./pr.ts";
-import type { Change, Decision, Thread } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { Decision, Thread } from "./types/thread.ts";
 
 /** Why the merge decision d of thread t is sensitive, or "": the ask's own reason, else its change's. */
 export function decisionSensitive(t: Pick<Thread, "changes"> | null | undefined, d: Decision): string {

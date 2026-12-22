@@ -2,7 +2,7 @@
 
 import { middleTruncate, oneLine } from "../format.ts";
 import { tildePath } from "../paths.ts";
-import type { FyrEventBlock } from "../types.ts";
+import type { FyrEventBlock } from "../types/events.ts";
 
 export interface ToolCall {
   id: string;

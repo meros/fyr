@@ -3,7 +3,7 @@
 // V0.186: a folded section stays folded. V0.192: the current thread's row still shows, alone, in its place (Guest).
 import { asObject } from "./decode.ts";
 import { SECTIONS, isOpen, matchesQuery, sectionOf, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 type Open = Partial<Record<SectionKey, boolean>>;
 

@@ -6,7 +6,7 @@ import { useApi } from "./api-context.ts";
 import { askPerHost, mergeHits, type AiHit } from "./ai-search.ts";
 import { bare, ref } from "./hostfeed.ts";
 import { LINE_ICONS } from "./lucide.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 type Phase = { name: "idle" } | { name: "running" } | { name: "done"; hits: AiHit[]; missed: string } | { name: "failed"; why: string };
 

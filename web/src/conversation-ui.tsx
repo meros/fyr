@@ -6,7 +6,8 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { createContext } from "preact";
 import { memo } from "preact/compat";
 import { reducedMotion, useEnterExit } from "./motion-ui.tsx";
-import type { FyrEvent, Reads, Thread } from "./types.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { Reads, Thread } from "./types/thread.ts";
 import { conversationCache, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "./icons.tsx";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { approvalView } from "../src/approval-view.ts";
 import { askCommit } from "../src/mobile.ts";
 import { goTo, initCard, pickStay, skip, submitState } from "../src/question.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 
 const approval = { id: "a1", kind: "approval", tool: "Bash", input: { command: "git status", description: "Show the tree" } } as Decision;
 const effect = (action: string, args: Record<string, unknown> = {}) => ({ id: "e1", kind: "effect", effect: { action, args, reason: "" } }) as Decision;

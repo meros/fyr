@@ -6,7 +6,7 @@
 // - Right settles (commits at 50 % of the row width), left opens the snooze sheet (at 30 %).
 // - An unavailable direction shows its reason and snaps back.
 
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 const SWIPE_START_PX = 12;
 const SWIPE_MAX_ANGLE = 30;

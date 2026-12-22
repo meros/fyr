@@ -2,7 +2,7 @@
 // folder names. The host resolves and confines every path; these only shape what the owner types and sees.
 
 import { pathSegments, baseName, dirName, tildePath } from "./paths.ts";
-import type { FsDir } from "./types.ts";
+import type { FsDir } from "./types/state.ts";
 
 
 /** The picker's one field: a path (~ or /) browses, anything else searches. */

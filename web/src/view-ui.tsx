@@ -8,7 +8,8 @@ import { bridgeMessage, liveViewOf, pressReply, staleLabel, stateMessage, viewDi
 import { FRAME_ALLOW } from "./previews.ts";
 import { FsBar, FsButton, useFrameFullscreen } from "./preview-ui.tsx";
 import { useApi } from "./api-context.ts";
-import type { Thread, Offer } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
+import type { Offer } from "./types/change.ts";
 
 /** V0.no-interrupt-rest (1): whether the thread had a live view when it was opened here (defaultTab's third
  *  argument). Read in the render the thread opens in, and kept while it stays open. Desktop and phone. */

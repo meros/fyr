@@ -13,7 +13,7 @@ import { Pop, SlideMark, reducedMotion } from "./motion-ui.tsx";
 import { placeToast } from "./toast-spot.ts";
 import { useApi } from "./api-context.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { Boundary } from "./boundary.tsx";
 import { LoadStrip, useLoad } from "./load-ui.tsx";
 import { HomeScreen } from "./home-ui.tsx";

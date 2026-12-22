@@ -26,7 +26,7 @@ import { applySnapshot, initialStore, setGroupProviders, setProjectGroups, state
 import { decodeFront, snapshotOf } from "../src/hostfeed.ts";
 import { escapeTarget, pageUrl, parsePage } from "../src/settings/settings-nav.ts";
 import { backTarget, parseUrl, urlFor } from "../src/nav.ts";
-import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../src/types.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../src/types/project.ts";
 import { hid, thread } from "./helpers.ts";
 
 const hostA = hid("HOST-A");

@@ -20,7 +20,8 @@ import { MoreMenu } from "./menu-ui.tsx";
 import { storedGet, storedSet } from "./prefs.ts";
 import { projectName } from "./projects.ts";
 import { stateLine } from "./rows.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { Button, Input, NoticeBar, cx } from "./ui/index.ts";
 
 export interface GoalPageProps {

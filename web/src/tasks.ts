@@ -1,6 +1,6 @@
 // Background work (SPEC 0.5 V0.16): subagents and background tasks of a thread. Pure.
 
-import type { TaskDTO, Thread } from "./types.ts";
+import type { TaskDTO, Thread } from "./types/thread.ts";
 import { clockTime, relTime, span } from "./format.ts";
 
 function ts(s: string | null | undefined): number {

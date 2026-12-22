@@ -1,7 +1,8 @@
 // Live views (SPEC 0.5 V0.37, decision 0010): the pinned view's model, the bridge messages between the view's iframe
 // and the app (MCP Apps names), and the inbox row's headline. Pure.
 
-import type { Change, Thread } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { Thread } from "./types/thread.ts";
 import { threadPrs } from "./offers.ts";
 import { unpickedTab } from "./no-interrupt.ts";
 

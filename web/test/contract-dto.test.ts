@@ -27,7 +27,7 @@ import { decodeChanges, decodeFilePatch, defaultMode, sinceLabel, sinceLine, sor
 import { buildQuotaCalib, decodeOverhead, decodeUsage, decodeUsageQuota, estimateQuotaShare, flattenQuotaAccounts, mergeOverhead, mergeUsage, overheadKinds } from "../src/usage.ts";
 import { blockedLine, deviceLine, devicesNeed, devicesSummary, sessionLines, splitDevices } from "../src/devices.ts";
 import { candidateWarn, candidateWords, configNote, memberLink, others, viaWords } from "../src/peers.ts";
-import type { Profile } from "../src/types.ts";
+import type { Profile } from "../src/types/project.ts";
 
 const NOW = Date.parse("2026-01-01T00:00:00Z");
 

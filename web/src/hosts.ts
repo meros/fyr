@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.51 (decision 0016): a front lists its hosts; a thread on a host the front cannot reach is shown
 // from the front's cache, marked offline and read-only.
 import { clockTime, dayTime } from "./format.ts";
-import type { Profile } from "./types.ts";
+import type { Profile } from "./types/project.ts";
 import type { DeployProgress } from "./deploy.ts";
 import { channelLabel } from "./updates.ts";
 import { asHostId, type HostId } from "./hostid.ts";

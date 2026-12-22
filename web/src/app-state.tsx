@@ -6,7 +6,7 @@ import { strings } from "./decode.ts";
 import { type Zone, readTheme, usePhone, useViewportVars, useStaticPage } from "./app-util.tsx";
 import { readSkin, type SkinId } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { useApi } from "./api-context.ts";
 import { useThreadCommands } from "./commands.ts";
 import { SECTIONS, flatOrder, matchesQuery, sections, queuedIds, type Arrival, type SectionKey } from "./inbox-order.ts";

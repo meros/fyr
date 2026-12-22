@@ -1,6 +1,6 @@
 // Linking a project across hosts (decision 0034): what the project screen needs, and the Host group's rows.
 import { useState } from "preact/hooks";
-import type { Project } from "./types.ts";
+import type { Project } from "./types/project.ts";
 import { addHosts, linkCandidates, sameRepo } from "./projects.ts";
 import { tildePath } from "./paths.ts";
 import { Row, useSet } from "./settings/settings-rows.tsx";

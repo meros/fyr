@@ -6,7 +6,8 @@ import { applyArchived, archiveBlock, archivedProjects, archiveTargets, inboxThr
 import { linkProjects } from "../src/projects.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import { initialStore, type View } from "../src/store.ts";
-import type { Project, Thread } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { hid, thread } from "./helpers.ts";
 
 const AT = "2026-11-20T10:00:00Z";

@@ -3,7 +3,7 @@
 import { needsGroup, needsGroupRank } from "./rows.ts";
 import type { QueueEntry } from "./slot-queue.ts";
 import { isAvailable, ts } from "./store.ts";
-import type { AttentionState, Thread } from "./types.ts";
+import type { AttentionState, Thread } from "./types/thread.ts";
 
 export type SectionKey = "needs" | "seen" | "working" | "snoozed" | "settled";
 

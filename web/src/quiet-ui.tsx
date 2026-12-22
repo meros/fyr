@@ -2,7 +2,7 @@
 // group of the project page, where the quiet is started by hand and lifted with a 30 s hold.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Project, QuietHours } from "./types.ts";
+import type { Project, QuietHours } from "./types/project.ts";
 import { DEFAULT_QUIET, QUIET_HOLD_MS, QUIET_PRESETS, WEEK, endWords, hasWindow, isAllDay, liftUntil, manualUntil, nextClock, quietLiftChoices, quietLine, quietNote, quietNowChoices, quietNowLine, setAllDay, toggleDay } from "./quiet.ts";
 import { Group, Switch, useSet, type Fold } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";

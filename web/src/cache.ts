@@ -4,7 +4,8 @@
 // events and fetches only newer ones. Without IndexedDB everything still
 // works from the network. Who reads and writes it: sync.ts (each host's copy) and
 // app-connection.tsx (the snapshot and the timelines); api.ts talks HTTP only (V0.api-http-only).
-import type { FyrEvent, StateDTO } from "./types.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { StateDTO } from "./types/state.ts";
 import type { Snapshot } from "./hostfeed.ts";
 
 type Partial = StateDTO & { partial?: boolean };
