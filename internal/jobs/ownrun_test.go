@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -16,7 +17,13 @@ func ownHost() (j *Jobs, now *time.Time, r *cgroup.Reading) {
 	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	now, r = &at, &cgroup.Reading{HasCPU: true, HasStall: true, Mem: 400 << 20}
 	j = &Jobs{Project: func(string) string { return "acme" }, Now: func() time.Time { return *now }}
-	j.Meter = func(string, bool) (cgroup.Reading, *os.File, bool) { return *r, nil, true }
+	j.Meter = func(_ string, start bool) (cgroup.Reading, *peakMeter, bool) {
+		if !start {
+			return *r, nil, true
+		}
+		base := r.Mem
+		return *r, &peakMeter{grew: func() uint64 { return max(r.Mem, base) - base }, close: func() {}}, true
+	}
 	return j, now, r
 }
 
@@ -126,5 +133,122 @@ func TestADeniedCommandTeachesNothing(t *testing.T) {
 func TestIdleHoldIsTheSweeps(t *testing.T) {
 	if idleHold != guard.SlotIdle {
 		t.Fatalf("idleHold %v, guard.SlotIdle %v", idleHold, guard.SlotIdle)
+	}
+}
+
+// tickOf is a tick of j over p's holds.
+func tickOf(j *Jobs, p *slots.Pool, now *time.Time, r *cgroup.Reading) func() {
+	return func() { j.Tick(nil, map[string]cgroup.Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
+}
+
+// V0.own-run-peak: a command that waits at the gate runs nothing: the hold it
+// waits beside is not its, and it is measured by itself once it starts, also
+// when that hold ended meanwhile.
+func TestAQueuedCommandIsNotTheHoldsAndIsMeasuredLater(t *testing.T) {
+	j, now, r := ownHost()
+	p := slots.New(1)
+	p.Now = func() time.Time { return *now }
+	tick := tickOf(j, p, now, r)
+	p.Acquire("t_a", resource.Test)
+	j.SawCall("t_a", "tu_wait", "make test", false) // asked first, still at the gate
+	j.SawCall("t_a", "tu_run", "go vet", false)
+	j.CallStarted("t_a", "tu_run")
+	tick()
+	if c := j.Live("t_a"); c != "go vet" {
+		t.Fatalf("the hold is %q's, which waits", c)
+	}
+	*now = now.Add(20 * time.Second)
+	r.CPU += 40e6
+	r.Mem += 800 << 20
+	j.CallDone("t_a", "tu_run")
+	p.Release("t_a")
+	tick()
+	if l, ok := j.Learned("acme: make test"); ok {
+		t.Fatalf("a waiting command learned another's run: %+v", l)
+	}
+	*now = now.Add(time.Minute)
+	p.Acquire("t_a", resource.Test)
+	j.CallStarted("t_a", "tu_wait")
+	tick()
+	*now = now.Add(90 * time.Second)
+	r.CPU += 90e6
+	j.CallDone("t_a", "tu_wait")
+	p.Release("t_a")
+	tick()
+	for class, wall := range map[string]float64{"acme: go vet": 20, "acme: make test": 90} {
+		if l, _ := j.Learned(class); l.Runs != 1 || l.Own != 1 || l.Walls[0] != wall {
+			t.Errorf("%s learned %+v, want one own run of %v s", class, l, wall)
+		}
+	}
+}
+
+// V0.own-run-peak: a grow's grant replaces the hold under a running command;
+// the command is still measured whole, once.
+func TestACommandOutlivesAReplacedHold(t *testing.T) {
+	j, now, r := ownHost()
+	p := slots.New(1)
+	p.Now = func() time.Time { return *now }
+	tick := tickOf(j, p, now, r)
+	p.Acquire("t_a", resource.Test)
+	j.SawCall("t_a", "tu", "make test", false)
+	j.CallStarted("t_a", "tu")
+	tick()
+	*now = now.Add(30 * time.Second)
+	r.CPU += 60e6
+	tick()
+	p.Release("t_a")
+	p.Acquire("t_a", resource.Test)
+	tick()
+	*now = now.Add(30 * time.Second)
+	r.CPU += 60e6
+	j.CallDone("t_a", "tu")
+	p.Release("t_a")
+	tick()
+	if l, _ := j.Learned("acme: make test"); l.Runs != 1 || l.Own != 1 || l.Walls[0] != 60 || l.Demand != 2 {
+		t.Fatalf("learned %+v, want one own run of 60 s at 2 cores", l)
+	}
+}
+
+// V0.own-run-peak: without a peak a run is no own run: what it held at its end
+// says nothing of its highest.
+func TestARunWithoutAPeakIsNotItsOwn(t *testing.T) {
+	j, now, r := ownHost()
+	j.Meter = func(string, bool) (cgroup.Reading, *peakMeter, bool) { return *r, nil, true }
+	j.SawCall("t_a", "tu", "make test", false)
+	j.CallStarted("t_a", "tu")
+	*now = now.Add(10 * time.Second)
+	r.CPU += 20e6
+	j.CallDone("t_a", "tu")
+	if l, _ := j.Learned("acme: make test"); l.Runs != 1 || l.Own != 0 {
+		t.Fatalf("%+v", l)
+	}
+}
+
+// V0.own-run-peak: the peak is read from the leaves Fyr owns, cli/ from its
+// use at the start and a job/ made for the run in full; a thread without a
+// cli/ has no peak.
+func TestThePeakIsTheLeaves(t *testing.T) {
+	dir := t.TempDir()
+	write := func(leaf, file, v string) {
+		t.Helper()
+		os.MkdirAll(filepath.Join(dir, leaf), 0o755)
+		if err := os.WriteFile(filepath.Join(dir, leaf, file), []byte(v), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if leafPeak(dir) != nil {
+		t.Fatal("a peak without a cli/")
+	}
+	write("cli", "memory.peak", "100\n")
+	write("cli", "memory.current", "100\n")
+	m := leafPeak(dir)
+	if m == nil {
+		t.Fatal("no peak")
+	}
+	defer m.close()
+	write("cli", "memory.peak", "350\n")
+	write("job", "memory.peak", "4000\n")
+	if g := m.grew(); g != 4250 {
+		t.Fatalf("grew %d, want 250 in cli/ and 4000 in job/", g)
 	}
 }

@@ -106,6 +106,9 @@ type hold struct {
 	// oldest first; owner() names the hold's class from them.
 	calls []jobCall
 	busy  bool // a reading above its baseline was seen
+	// waited: a command at the gate was in it when it ended; carried: its
+	// running command went to the thread's next hold (carryLocked).
+	waited, carried bool
 }
 
 // jobCall is one heavy command a thread ran (V0.job-class-own-calls): its
@@ -116,6 +119,7 @@ type jobCall struct {
 	id, class string
 	at, end   time.Time
 	bg        bool
+	waits     bool    // it waits at the gate, or was denied there: it runs nothing (V0.own-run-peak)
 	own       *ownRun // set once it runs, when it can be measured (V0.short-class)
 }
 
@@ -143,14 +147,14 @@ func (h *hold) ownerCall() *jobCall {
 	if len(h.calls) == 0 {
 		return nil
 	}
+	var best *jobCall
 	for i := range h.calls {
-		if h.calls[i].live() {
-			return &h.calls[i]
-		}
-	}
-	best := &h.calls[0]
-	for i := range h.calls[1:] {
-		if c := &h.calls[i+1]; c.end.Sub(c.at) >= best.end.Sub(best.at) {
+		c := &h.calls[i]
+		switch {
+		case c.waits: // V0.own-run-peak
+		case c.live():
+			return c
+		case best == nil || c.end.Sub(c.at) >= best.end.Sub(best.at):
 			best = c
 		}
 	}
@@ -162,11 +166,11 @@ func (h *hold) ownerCall() *jobCall {
 type Jobs struct {
 	KV      kvstore.Table
 	Project func(thread string) string
-	// Meter reads a thread now, with a memory.peak fd reset now (nil without
-	// one), for a command's own start and end (V0.short-class); nil, or false,
+	// Meter reads a thread now, with a meter of its memory peak from now (nil
+	// without one), for a command's own start and end (V0.short-class); nil, or false,
 	// where a thread cannot be read at any moment: then the hold's measures
 	// teach the class. It is called without j.mu.
-	Meter func(thread string, peak bool) (cgroup.Reading, *os.File, bool)
+	Meter func(thread string, peak bool) (cgroup.Reading, *peakMeter, bool)
 	// OnLearn hears the unqualified class names whose learned costs just
 	// updated, outside j.mu (V0.instant-gate-hold). Optional.
 	OnLearn func(classes []string)
@@ -315,7 +319,7 @@ func (j *Jobs) SawCall(thread, toolUse, class string, background bool) {
 	j.mu.Lock()
 	j.load()
 	now := j.now()
-	c := jobCall{id: toolUse, class: class, at: now, bg: background || toolUse == ""}
+	c := jobCall{id: toolUse, class: class, at: now, bg: background || toolUse == "", waits: j.Meter != nil && toolUse != ""}
 	if h := j.holds[thread]; h != nil {
 		h.calls = j.keepLast(append(h.calls, c))
 		h.class = h.owner()
@@ -542,6 +546,7 @@ func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resour
 		h := j.holds[sh.Owner]
 		if h != nil && !h.since.Equal(sh.Since) {
 			delete(j.holds, sh.Owner) // released and taken again between two ticks
+			j.carryLocked(sh.Owner, h, true)
 			h.class = h.owner()
 			done = append(done, ended{sh.Owner, h})
 			h = nil
@@ -617,6 +622,7 @@ func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resour
 	for owner, h := range j.holds {
 		if !live[owner] {
 			delete(j.holds, owner)
+			j.carryLocked(owner, h, false)
 			h.class = h.owner()
 			done = append(done, ended{owner, h})
 		}
@@ -692,7 +698,9 @@ func (j *Jobs) finish(done []ended) {
 		o := e.h.ownerCall()
 		closeOwn(e.h.calls)
 		// V0.short-class: a command measured by itself has taught its class.
-		if !ok || (o != nil && o.own != nil && o.own.done) {
+		// V0.own-run-peak: nor does a hold whose command goes on in the next one,
+		// or that only had commands waiting at the gate.
+		if !ok || (o != nil && o.own != nil && o.own.done) || e.h.carried || (o == nil && e.h.waited) {
 			continue
 		}
 		runs = append(runs, measured{r, o != nil && o.bg && o.own != nil && !o.own.shared, false})

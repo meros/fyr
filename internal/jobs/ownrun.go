@@ -8,6 +8,7 @@ package jobs
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -29,15 +30,59 @@ const idleHold = 2 * time.Minute
 type ownRun struct {
 	at     time.Time
 	r      cgroup.Reading
-	peak   *os.File // memory.peak reset at the start; nil without it
-	shared bool     // another heavy command of the thread ran beside it
-	done   bool     // it ended and taught its class
+	peak   *peakMeter // the memory since the start
+	shared bool       // another heavy command of the thread ran beside it
+	done   bool       // it ended and taught its class
 }
 
 func (o *ownRun) close() {
 	if o != nil && o.peak != nil {
-		o.peak.Close()
+		o.peak.close()
 		o.peak = nil
+	}
+}
+
+// peakMeter reads how much a thread's memory grew at its highest since the
+// meter was made. V0.own-run-peak: a thread's scope is systemd's, so its
+// memory.peak cannot be reset, and a run learned only what it still held at
+// its end. The leaves are Fyr's: the command starts in cli/ and is moved to
+// job/, so its peak is at most the two leaves' together. Another command's
+// reset forgets an earlier peak (the kernel keeps one for all readers); the
+// two ran side by side then, and the run counts as shared.
+type peakMeter struct {
+	grew  func() uint64
+	close func()
+}
+
+// leafPeak is a peakMeter over the thread cgroup dir; nil where cli/'s peak
+// cannot be reset.
+func leafPeak(dir string) *peakMeter {
+	leaf := func(name string) (*os.File, uint64) {
+		d := filepath.Join(dir, name)
+		f := cgroup.OpenPeak(d)
+		return f, cgroup.ReadBytes(filepath.Join(d, "memory.current"))
+	}
+	cli, cli0 := leaf(cgroup.CLIDir)
+	if cli == nil {
+		return nil
+	}
+	job, job0 := leaf(cgroup.JobDir)
+	over := func(peak, base uint64) uint64 { return max(peak, base) - base }
+	return &peakMeter{
+		grew: func() uint64 {
+			g := over(peakOf(cli), cli0)
+			if job != nil {
+				return g + over(peakOf(job), job0)
+			}
+			// job/ was made for this run: its peak is all the run's.
+			return g + cgroup.ReadBytes(filepath.Join(dir, cgroup.JobDir, "memory.peak"))
+		},
+		close: func() {
+			cli.Close()
+			if job != nil {
+				job.Close()
+			}
+		},
 	}
 }
 
@@ -48,22 +93,44 @@ func closeOwn(l []jobCall) {
 }
 
 // MeterTree is a Jobs.Meter that reads the threads' cgroups in t.
-func MeterTree(t *cgroup.Tree) func(string, bool) (cgroup.Reading, *os.File, bool) {
+func MeterTree(t *cgroup.Tree) func(string, bool) (cgroup.Reading, *peakMeter, bool) {
 	if t == nil {
 		return nil
 	}
-	return func(thread string, peak bool) (cgroup.Reading, *os.File, bool) {
+	return func(thread string, peak bool) (cgroup.Reading, *peakMeter, bool) {
 		dir := t.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(thread, "_"))
 		r := cgroup.ReadCgroup(dir)
 		if !r.HasCPU {
 			return r, nil, false
 		}
-		var f *os.File
 		if peak {
-			f = cgroup.OpenPeak(dir)
+			return r, leafPeak(dir), true
 		}
-		return r, f, true
+		return r, nil, true
 	}
+}
+
+// carryLocked takes out of h, whose hold ended, the calls that go on, for the
+// thread's next hold (V0.own-run-peak): those that still wait at the gate, and
+// with replaced (a grow's grant made a new hold) the measured one that runs.
+// They were lost with the hold, so a queued command was never measured. Call
+// it with j.mu held.
+func (j *Jobs) carryLocked(owner string, h *hold, replaced bool) {
+	var keep []jobCall
+	for _, c := range h.calls {
+		h.waited = h.waited || c.waits
+		runs := replaced && !c.bg && c.own != nil
+		if !c.end.IsZero() || (!c.waits && !runs) {
+			keep = append(keep, c)
+			continue
+		}
+		h.carried = h.carried || runs
+		if j.pending == nil {
+			j.pending = map[string][]jobCall{}
+		}
+		j.pending[owner] = j.keepLast(append(j.pending[owner], c))
+	}
+	h.calls = keep
 }
 
 // callLocked is thread's call toolUse that has not ended, nil without one.
@@ -92,11 +159,13 @@ func (j *Jobs) CallStarted(thread, toolUse string) {
 		return
 	}
 	j.mu.Lock()
-	known := j.callLocked(thread, toolUse) != nil
-	j.mu.Unlock()
-	if !known { // not a heavy command
+	c := j.callLocked(thread, toolUse)
+	if c == nil { // not a heavy command
+		j.mu.Unlock()
 		return
 	}
+	c.waits = false
+	j.mu.Unlock()
 	r, f, ok := j.Meter(thread, true)
 	if !ok {
 		return
@@ -104,7 +173,7 @@ func (j *Jobs) CallStarted(thread, toolUse string) {
 	o := &ownRun{at: j.now(), r: r, peak: f}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	c := j.callLocked(thread, toolUse)
+	c = j.callLocked(thread, toolUse)
 	if c == nil || c.own != nil {
 		o.close()
 		return
@@ -143,16 +212,17 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 	}
 	o, class := c.own, c.class
 	o.done = true // this call ends it; a hold that ends meanwhile teaches nothing
-	peakFd := o.peak
+	peak := o.peak
 	o.peak = nil
-	shared, maxMem, kind := o.shared, uint64(0), resource.Test
+	shared, kind := o.shared, resource.Test
 	if h := j.holds[thread]; h != nil {
 		kind = h.kind
 	}
 	j.mu.Unlock()
-	if peakFd != nil {
-		defer peakFd.Close()
-		maxMem = peakOf(peakFd)
+	grew := uint64(0)
+	if peak != nil {
+		grew = peak.grew()
+		peak.close()
 	}
 	r, _, ok := j.Meter(thread, false)
 	now := j.now()
@@ -167,16 +237,16 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 		stalled := float64(r.Stall-o.r.Stall) / 1e6 / wall.Seconds()
 		demand = cores / max(1-clamp01(stalled), 1/demandMax)
 	}
-	m := measured{own: !shared, shared: shared, JobRecord: JobRecord{
+	// Without a peak the memory at the end is a floor, which no class may take
+	// as its own: the run then teaches as a hold does.
+	m := measured{own: !shared && peak != nil, shared: shared, JobRecord: JobRecord{
 		Class: class, Thread: thread, Kind: kind, Start: o.at.UTC(), End: now.UTC(),
 		Wall: round2(wall.Seconds()), CoreSeconds: round2(cs), Cores: round2(cores), Demand: round2(demand),
 	}}
 	if m.Wall == 0 {
 		m.Wall = 0.01
 	}
-	if maxMem = max(maxMem, r.Mem); maxMem > o.r.Mem {
-		m.Peak = maxMem - o.r.Mem
-	}
+	m.Peak = max(grew, max(r.Mem, o.r.Mem)-o.r.Mem)
 	if j.Project != nil {
 		if p := j.Project(thread); p != "" {
 			m.Project, m.Class = p, p+": "+class

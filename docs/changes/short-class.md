@@ -1,6 +1,6 @@
 # V0.short-class: a command that takes seconds does not wait for a share of the host, and a command teaches its class from its own start to its own end
 
-→ decision 0029 (S2, S3), V0.148, V0.sim-fixes (2), V0.admission-blips (5), V0.job-class-own-calls. SPEC 8.2. *Amends which jobs ignore the budgets and the backfill cap, and what a finished command teaches.*
+→ decision 0029 (S2, S3), V0.148, V0.sim-fixes (2), V0.admission-blips (5), V0.job-class-own-calls. SPEC 8.2. *Amended by V0.own-run-peak: the peak is read from the thread's leaves, and a command that waited is measured by itself.* *Amends which jobs ignore the budgets and the backfill cap, and what a finished command teaches.*
 
 (1) **Why.** A job was cheap only when both its shares were at most an eighth of the host. A check of 10 s at 1.3 of 8 cores is over that, so it waited like a build of 10 min at 1.3 cores: for the CPU budget, for the slowdown rule, and behind a head it could pass only when it ended before every holder's expected end. On one host such checks waited minutes to do seconds of work. Nearly all of that waiting was in the pool's queue, not at the memory gate, and a memory budget that had shrunk held jobs about as often as the CPU budget, with a third or more of the memory free. Classes that are plainly light were also learned as heavy: the measures were the thread's hold, which starts and ends at a tick and covers every command in it.
 

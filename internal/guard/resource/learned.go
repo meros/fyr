@@ -19,11 +19,12 @@ type Learned struct {
 	// first OwnRuns of them are kept in OwnDemand, OwnPeak and OwnWalls, and
 	// then replace Demand, Peak and Walls: what a class learned from its
 	// thread's hold (another job's wall and memory) goes without the owner's
-	// reset.
-	Own       int       `json:"own,omitempty"`
-	OwnDemand float64   `json:"ownDemand,omitempty"`
-	OwnPeak   uint64    `json:"ownPeak,omitempty"`
-	OwnWalls  []float64 `json:"ownWalls,omitempty"`
+	// reset. V0.own-run-peak: stored as clean*, so the runs counted while their
+	// peak was read wrong (own*) are counted anew.
+	Own       int       `json:"clean,omitempty"`
+	OwnDemand float64   `json:"cleanDemand,omitempty"`
+	OwnPeak   uint64    `json:"cleanPeak,omitempty"`
+	OwnWalls  []float64 `json:"cleanWalls,omitempty"`
 }
 
 // OwnRuns is how many own runs a class needs before they replace what its
