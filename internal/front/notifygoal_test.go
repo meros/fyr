@@ -39,8 +39,8 @@ func TestHeldGoalPushesOnlyWhenItStandsStill(t *testing.T) {
 		setThread(f, id, "asking", time.Time{})
 	}
 	holdGoal(f, "", true)
-	f.send("a", "", f.testThread("t1"))
-	f.send("a", "", f.testThread("t3"))
+	f.notes.send("a", "", f.testThread("t1"))
+	f.notes.send("a", "", f.testThread("t3"))
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t3" {
 		t.Fatalf("held: %+v", got)
 	}
@@ -58,7 +58,7 @@ func TestHeldGoalPushesOnlyWhenItStandsStill(t *testing.T) {
 	}
 	// Off: threads push as always.
 	holdGoal(f, "", false)
-	f.send("a", "", f.testThread("t1"))
+	f.notes.send("a", "", f.testThread("t1"))
 	if got := p.take(); len(got) != 1 {
 		t.Fatalf("off: %+v", got)
 	}
@@ -110,14 +110,14 @@ func TestHeldGoalPushesAFailedProductionDeploy(t *testing.T) {
 	end := time.Now().Add(time.Hour)
 	quiet := two("fail", "ok")
 	quiet["quietUntil"] = end.UTC().Format(time.RFC3339Nano)
-	f.sendDeploy("a", "", quiet)
+	f.notes.sendDeploy("a", "", quiet)
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("pushed in quiet hours: %+v", got)
 	}
 	f.mu.Lock()
 	_, f.all()[0].raw["t1"] = threadDocOf(two("fail", "ok"))
 	f.mu.Unlock()
-	f.flushHeld(end)
+	f.notes.flushHeld(end)
 	if got := p.take(); len(got) != 1 || got[0].Body != "The production deploy failed" {
 		t.Fatalf("after quiet hours: %+v", got)
 	}
@@ -135,14 +135,14 @@ func TestHeldGoalAfterQuietHours(t *testing.T) {
 		setThread(f, "t2", "asking", end)
 		came := time.Now()
 		at := came.Add(time.Nanosecond)
-		f.sendSince("a", "", f.testThread("t2"), came) // came up before the rule, held after it
+		f.notes.sendSince("a", "", f.testThread("t2"), came) // came up before the rule, held after it
 		f.mu.Lock()
 		l := f.all()[0]
 		l.goals = []core.GoalView{{Goal: core.Goal{ID: "goal_1", Title: "Fast start", Threads: []string{"t1", "t2"}, Rules: core.GoalRules{Hold: &at}}, Still: "t1"}}
 		f.mu.Unlock()
-		f.send("a", "", f.testThread("t1"))
-		f.sendGoal("a", "", "goal_1", f.testThread("t2")) // it stood still on t2 first
-		f.sendGoal("a", "", "goal_1", f.testThread("t1"))
+		f.notes.send("a", "", f.testThread("t1"))
+		f.notes.sendGoal("a", "", "goal_1", f.testThread("t2")) // it stood still on t2 first
+		f.notes.sendGoal("a", "", "goal_1", f.testThread("t1"))
 		if got := p.take(); len(got) != 0 {
 			t.Fatalf("pushed in quiet hours: %+v", got)
 		}
@@ -151,7 +151,7 @@ func TestHeldGoalAfterQuietHours(t *testing.T) {
 		f.mu.Unlock()
 		setThread(f, "t1", "asking", time.Time{})
 		setThread(f, "t2", "asking", time.Time{})
-		f.flushHeld(end)
+		f.notes.flushHeld(end)
 		var titles []string
 		for _, pl := range p.take() {
 			titles = append(titles, pl.Title)

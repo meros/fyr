@@ -53,7 +53,7 @@ func TestQuietHoursEndWithOneSummary(t *testing.T) {
 	end := now.Add(time.Hour)
 	for id, st := range map[string]string{"t1": "done", "t2": "done", "t3": "asking", "t4": "done"} {
 		setThread(f, id, st, end)
-		f.send("a", "", f.all()[0].raw[id].m())
+		f.notes.send("a", "", f.all()[0].raw[id].m())
 	}
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("pushed during quiet hours: %+v", got)
@@ -63,19 +63,19 @@ func TestQuietHoursEndWithOneSummary(t *testing.T) {
 	for id, st := range map[string]string{"t1": "done", "t2": "done", "t3": "asking", "t4": "seen"} {
 		setThread(f, id, st, end)
 	}
-	f.flushHeld(end.Add(-time.Second))
+	f.notes.flushHeld(end.Add(-time.Second))
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("summary before the end: %+v", got)
 	}
 	for id, st := range map[string]string{"t1": "done", "t2": "done", "t3": "asking", "t4": "seen"} {
 		setThread(f, id, st, time.Time{}) // the host's tick: the window ended
 	}
-	f.flushHeld(end)
+	f.notes.flushHeld(end)
 	got := p.take()
 	if len(got) != 1 || got[0].Title != "Acme" || got[0].Body != "1 asking, 2 finished" || got[0].ThreadID != "" || got[0].State != "summary" {
 		t.Fatalf("summary: %+v", got)
 	}
-	f.flushHeld(end.Add(time.Minute))
+	f.notes.flushHeld(end.Add(time.Minute))
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("summary sent twice: %+v", got)
 	}
@@ -90,19 +90,19 @@ func TestQuietHoursEndQuietWhenAllSeen(t *testing.T) {
 	end := time.Now().Add(time.Hour)
 	for _, id := range []string{"t1", "t2"} {
 		setThread(f, id, "done", end)
-		f.send("a", "", f.all()[0].raw[id].m())
+		f.notes.send("a", "", f.all()[0].raw[id].m())
 	}
 	setThread(f, "t1", "seen", time.Time{})
 	setThread(f, "t2", "settled", time.Time{})
-	f.flushHeld(end)
+	f.notes.flushHeld(end)
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("summary of what was seen: %+v", got)
 	}
 
 	setThread(f, "t3", "asking", end)
-	f.send("a", "", f.all()[0].raw["t3"].m())
+	f.notes.send("a", "", f.all()[0].raw["t3"].m())
 	setThread(f, "t3", "asking", time.Time{})
-	f.flushHeld(end)
+	f.notes.flushHeld(end)
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t3" || got[0].State != "asking" {
 		t.Fatalf("one thread: %+v", got)
 	}
@@ -116,34 +116,34 @@ func TestAwayBatch(t *testing.T) {
 	p := &fakePush{}
 	f := heldFront(t, heldKV{}, p)
 	now := time.Now()
-	f.presence = &notify.Presence{}
-	f.presence.Seen(now.Add(-notify.AwayAfter))
+	f.notes.presence = &notify.Presence{}
+	f.notes.presence.Seen(now.Add(-notify.AwayAfter))
 	for id, st := range map[string]string{"t1": "done", "t2": "done", "t3": "blocked", "t4": "asking"} {
 		setThread(f, id, st, time.Time{})
-		f.send("a", "", f.all()[0].raw[id].m())
+		f.notes.send("a", "", f.all()[0].raw[id].m())
 	}
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t4" {
 		t.Fatalf("asking while away is not at once: %+v", got)
 	}
-	f.flushHeld(now.Add(notify.BatchEvery - time.Second))
+	f.notes.flushHeld(now.Add(notify.BatchEvery - time.Second))
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("batch early: %+v", got)
 	}
-	f.flushHeld(now.Add(notify.BatchEvery + time.Second))
+	f.notes.flushHeld(now.Add(notify.BatchEvery + time.Second))
 	if got := p.take(); len(got) != 1 || got[0].Title != "Fyr" || got[0].Body != "1 blocked, 2 finished" || got[0].ThreadID != "" || got[0].State != "summary" {
 		t.Fatalf("batch: %+v", got)
 	}
 
-	f.send("a", "", f.all()[0].raw["t1"].m())
-	f.presence.Beat("phone", "", time.Now()) // the owner is back
-	f.flushHeld(time.Now().Add(notify.BatchEvery + time.Second))
+	f.notes.send("a", "", f.all()[0].raw["t1"].m())
+	f.notes.presence.Beat("phone", "", time.Now()) // the owner is back
+	f.notes.flushHeld(time.Now().Add(notify.BatchEvery + time.Second))
 	if got := p.take(); len(got) != 0 {
 		t.Fatalf("a batch after the owner came back: %+v", got)
 	}
-	if !f.presence.Away(time.Now().Add(notify.AwayAfter)) {
+	if !f.notes.presence.Away(time.Now().Add(notify.AwayAfter)) {
 		t.Fatal("not away AwayAfter after the beat")
 	}
-	f.send("a", "", f.all()[0].raw["t2"].m())
+	f.notes.send("a", "", f.all()[0].raw["t2"].m())
 	if got := p.take(); len(got) != 1 || got[0].ThreadID != "t2" {
 		t.Fatalf("done while present is not at once: %+v", got)
 	}

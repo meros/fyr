@@ -5,6 +5,14 @@
 // command to the host that owns the record, and keeps the last state of a
 // host that went offline, marked read-only. It never touches an engine or a
 // store, also when its host runs in the same process.
+//
+// Locks. Front.mu guards the caches of every link and the front's own
+// records. Two locks may be taken while it is held, and nothing is taken
+// while either is held: Front.runMu (Run's context) and notifier.mu (the
+// delayed pushes, notify.go). So the order is Front.mu, then runMu or
+// notifier.mu; the notifier never calls back into Front with its lock held.
+// notifier.subMu (the push subscriptions' record) is never held together
+// with any of them.
 package front
 
 import (
@@ -128,7 +136,6 @@ type Front struct {
 	rootView    rootHelperView // V0.root-key: what this machine's fyr-root said
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
 	authTicks atomic.Int64
-	subMu     sync.Mutex
 	// links: the hosts followed, copy on write (a found host joins while the
 	// front runs, V0.123); read with all().
 	links atomic.Pointer[[]*link]
@@ -154,16 +161,10 @@ type Front struct {
 	// deploy swaps it (V0.81).
 	client atomic.Pointer[clientBuild]
 
-	mu       sync.Mutex // guards the caches of every link
-	presence *notify.Presence
-	// held: the pushes held for quiet hours and the away batch
-	// (V0.push-summary-batch).
-	held *notify.Queue
-	// pending: delayed done/blocked and quota-reset pushes waiting for their
-	// NotifyDelay deadline, keyed by pendingPush.key(); persisted under
-	// front.pendingPushes (V0.persist-delayed-pushes, V0.persist-runtime-state).
-	pending map[string]*pendingEntry
-	stopped bool
+	// notes sends the pushes (notify.go); its lock is below mu.
+	notes *notifier
+
+	mu sync.Mutex // guards the caches of every link
 	// order is the owner's project order (V0.121); receipts the replies of
 	// the front's own commands by commandId (bounded FIFO ring), and inflight
 	// deduplicates concurrent retries of slow front commands.
@@ -247,11 +248,8 @@ func New(opt Options, hosts []HostConfig) *Front {
 	if opt.NotifyDelay <= 0 {
 		opt.NotifyDelay = notify.Delay
 	}
-	f := &Front{opt: opt, hub: stream.NewHub(), presence: &notify.Presence{}, held: &notify.Queue{KV: opt.Store}}
-	f.presence.Seen(time.Now()) // a restart is not an owner long gone
-	if err := f.held.Load(time.Now()); err != nil {
-		opt.Logf("front: push: %v", err)
-	}
+	f := &Front{opt: opt, hub: stream.NewHub()}
+	f.notes = newNotifier(opt, notifyView{f})
 	c := &clientBuild{build: opt.BuildID, web: opt.Web, h: http.NotFoundHandler()}
 	if opt.Web != nil {
 		c.h = webClient(opt.Web)
@@ -263,7 +261,6 @@ func New(opt Options, hosts []HostConfig) *Front {
 	f.loadHostOrder()
 	f.loadHostMarks()     // V0.171
 	f.loadProjectGroups() // decision 0047
-	f.loadPending(time.Now())
 	for _, h := range hosts {
 		if l := f.newLink(h); l != nil {
 			f.append(l)
@@ -448,7 +445,7 @@ func (f *Front) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case now := <-t.C:
-				f.flushHeld(now) // V0.push-summary-batch
+				f.notes.flushHeld(now) // V0.push-summary-batch
 			}
 		}
 	}()
@@ -469,7 +466,7 @@ func (f *Front) Run(ctx context.Context) {
 		}()
 	}
 	<-ctx.Done()
-	f.stopPendingTimers()
+	f.notes.stopPendingTimers()
 	f.runMu.Lock()
 	f.runCtx = nil // a host found now is not followed
 	f.runEnded = true
@@ -546,7 +543,7 @@ func (f *Front) mux() *routeMux {
 	if f.opt.Push != nil {
 		pushRoutes(mux, f.opt.Push, func(r *http.Request, endpoint string) {
 			if p, ok := signedIn(r); ok { // a revoke drops what this device's session subscribed
-				f.noteSub(p.ID, endpoint)
+				f.notes.noteSub(p.ID, endpoint)
 			}
 		})
 	}

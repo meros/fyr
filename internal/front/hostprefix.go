@@ -431,7 +431,7 @@ func (f *Front) presenceRoute2(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	prev := f.presence.Beat(b.Device, b.ThreadID, time.Now())
+	prev := f.notes.presence.Beat(b.Device, b.ThreadID, time.Now())
 	f.mu.Lock()
 	prevHost := f.shown[b.Device]
 	if f.shown == nil {

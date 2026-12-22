@@ -365,11 +365,11 @@ func (f *Front) watchAuth(ctx context.Context) {
 	st.OnRevoke(func(g session.Gone) {
 		for _, c := range g.Clients {
 			f.streams.close(c.ID)
-			f.dropSubs(c.ID)
+			f.notes.dropSubs(c.ID)
 		}
 		for _, id := range g.Sessions { // what it opened or subscribed before it was known as its node's client
 			f.streams.close(id)
-			f.dropSubs(id)
+			f.notes.dropSubs(id)
 		}
 		if len(g.RootKeys) > 0 { // V0.root-run: out of every root helper this front reaches (0051 3)
 			go f.forgetRootKeysEverywhere(g.RootKeys)
