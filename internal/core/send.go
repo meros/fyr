@@ -84,16 +84,22 @@ func sendCommand(name, label string) *OwnerCommand {
 // local sender as the last asker, and the issues the owner's message names.
 func noteAsker(t *Thread, a Args, now time.Time) {
 	t.LastAsker = ""
-	by, actor := a.Str(ArgSentBy), a.Str(ArgActor)
-	// Fyr's own messages go in as the owner's too, without a person's actor.
-	if by == ByOwner && (strings.HasPrefix(actor, "device:") || strings.HasPrefix(actor, "local:")) {
-		t.LastAsker = actor
+	t.AskedByAgent = a.Str(ArgSentBy) == ByAgent
+	if personSent(a) {
+		t.LastAsker = a.Str(ArgActor)
 	}
-	if by == ByOwner { // V0.thread-issues: an issue the owner's message gives
+	if a.Str(ArgSentBy) == ByOwner { // V0.thread-issues: an issue the owner's message gives
 		for _, u := range IssueURLsIn(a.Str("text")) {
 			LinkIssue(t, Issue{URL: u, Via: IssueViaOwner}, now)
 		}
 	}
+}
+
+// personSent reports a send by the owner's own hand. Fyr's own messages go in
+// as the owner's too, without a person's actor.
+func personSent(a Args) bool {
+	actor := a.Str(ArgActor)
+	return a.Str(ArgSentBy) == ByOwner && (strings.HasPrefix(actor, "device:") || strings.HasPrefix(actor, "local:"))
 }
 
 // sendApply is thread.send's and thread.create's Apply before noteAsker.
@@ -143,7 +149,10 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 		}
 		settled := t.Settle.At != nil
 		if a.Str("from") == "" {
-			dropNotYet(t)       // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
+			dropNotYet(t)      // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
+			if personSent(a) { // V0.hold-and-stopped: the owner's word is the go-ahead
+				t.Hold, t.StopAsked = nil, false
+			}
 			dropSettleOnLand(t) // V0.merge-settle (4), V0.merge-settle-send: only the owner's message drops settle: true; another thread's does not
 			// V0.quota-account-out: the owner's message to a thread whose
 			// account is out is kept for the reset, not sent to a run the

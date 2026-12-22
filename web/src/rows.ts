@@ -6,6 +6,7 @@ import { describeApproval } from "./approvals.ts";
 import { currentDecision } from "./decode.ts";
 import { clip, firstLine } from "./format.ts";
 import { describeEffect } from "./effects.ts";
+import { onHold } from "./hold.ts";
 import { headerPrs, prForEffect, threadPrs } from "./offers.ts";
 import type { AttentionState, Thread } from "./types/thread.ts";
 import type { Project } from "./types/project.ts";
@@ -100,6 +101,9 @@ export function rowState(t: Thread): string {
   return blockedReason(t)?.word ?? (t.attention.reason || stateLabel(st));
 }
 
+/** V0.hold-and-stopped: what Stopped means, where a chip has room to say it. */
+const STOPPED_WHY = "The agent stopped and did not say what it delivered or what it waits for";
+
 /** V0.thread-claims: the state in the few words of a chip, and the why behind it. One function for the header chip of
  *  both fronts, so the chip says what the row says: "Merge", "1 question", "Failed", "Waiting", "Finished". An inbox row
  *  has room for the reason itself and keeps `rowState`; a chip does not, so a wait is "Waiting" with its reason as `why`. */
@@ -118,10 +122,10 @@ export function stateChip(t: Thread): { word: string; why: string } {
     case "working":
       return { word: a.reason || "Working", why: t.activity ?? "" };
     case "waiting":
-      return { word: "Waiting", why: a.reason ?? "" };
+      return { word: onHold(t) ? "On hold" : "Waiting", why: a.reason ?? "" };
     case "done":
     case "seen":
-      return { word: "Finished", why: "" };
+      return a.group === "stopped" ? { word: "Stopped", why: STOPPED_WHY } : { word: "Finished", why: "" };
     default:
       return { word: stateLabel(a.state), why: "" };
   }
@@ -132,8 +136,8 @@ export function stateChip(t: Thread): { word: string; why: string } {
 export function stateLine(t: Thread): string {
   const st = t.attention.state;
   // The sections' words, not a second pair for the same two states.
-  if (st === "done") return "Finished, unread";
-  if (st === "seen") return "Finished, seen";
+  if (st === "done") return t.attention.group === "stopped" ? "Stopped, unread" : "Finished, unread";
+  if (st === "seen") return t.attention.group === "stopped" ? "Stopped, seen" : "Finished, seen";
   const c = stateChip(t);
   if (st === "snoozed") return [c.word, t.attention.reason].filter(Boolean).join(" · ");
   if (st === "waiting") return c.why || c.word;

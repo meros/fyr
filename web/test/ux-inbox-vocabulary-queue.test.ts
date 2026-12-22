@@ -1,5 +1,5 @@
 // Decision 0049 Wave B, Pillar 3 (V0.ux-inbox-vocabulary-queue):
-// 1. Five linear inbox sections (g1–g5), Finished merges unread + seen with Settle all sweep safety, no 10 s auto-hide, unified ThreadRow.
+// 1. Linear inbox sections (g1–g6, V0.hold-and-stopped), Finished merges unread + seen with Settle all sweep safety, no 10 s auto-hide, unified ThreadRow.
 // 2. Single "Your move" vocabulary across Inbox, Home/Status, Changes board, Catch-up, JumpBar, Invariants, and chips.
 // 3. Unified heavy-job queue model normalized at decode (host-load.ts), interactive Rail AnchoredOverlay host popover shared with Phone BottomSheet, subtle state dots replacing RailUndeclared/RailLeftovers.
 // 4. Desktop HomeScreen de-duplication when listOn === true (kept when list hidden and on Phone Status).
@@ -39,22 +39,22 @@ const fakeApi = (hosts: HostLoad[] = []) => ({ load: () => Promise.resolve(hosts
 /** Lets the fake Api's answers land (every pending promise settles before a timer runs) and renders what they changed. */
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
-test("Pillar 3.1: five linear sections match g1–g5 and no section closes by itself on a timer", () => {
+test("Pillar 3.1: the linear sections match g1–g6 and no section closes by itself on a timer", () => {
   assert.deepEqual(
     SECTIONS.map((s) => [s.g, s.key, s.label]),
     [
       [1, "needs", "Your move"],
-      [2, "seen", "Finished"],
-      [3, "working", "Moving without you"],
-      [4, "snoozed", "Snoozed"],
-      [5, "settled", "Settled"],
+      [2, "stopped", "Stopped"],
+      [3, "seen", "Finished"],
+      [4, "working", "Moving without you"],
+      [5, "snoozed", "Snoozed"],
+      [6, "settled", "Settled"],
     ],
   );
   for (const gone of ["AUTO_HIDE_MS", "AUTO_HIDE_SECTIONS", "hideStep", "hideClocks"]) assert.deepEqual(used(gone), [], `${gone}: Snoozed and Settled no longer close after 10 s`);
   assert.deepEqual(decodeSectionOpen({ snoozed: true, settled: true, seen: false }), { snoozed: true, settled: true, seen: false });
   const hints = keyHints({ dialog: null, zone: "list", hasSelection: false, picked: 0, view: null, card: null, cardMulti: false, running: false, failed: false, undo: false, inText: false });
-  assert.ok(hints.some(([k]) => k === "g1–5"));
-  assert.ok(!hints.some(([k]) => k === "g1–6"));
+  assert.ok(hints.some(([k]) => k === "g1–6"));
 });
 
 test("Pillar 3.1: Finished sorts unread first by arrival then seen by seenAt, and Settle all excludes unread rows on sweep", () => {
@@ -81,7 +81,7 @@ test("Pillar 3.1: Finished sorts unread first by arrival then seen by seenAt, an
     fin.ids.map((id) => ({ s1, s2, u2, u1, p }[id]!)),
     true,
   );
-  assert.deepEqual(swept, { ids: ["s2", "s1"], kept: 1, unread: 2, running: 0 });
+  assert.deepEqual(swept, { ids: ["s2", "s1"], kept: 1, unread: 2, running: 0, held: 0, stopped: 0 });
 });
 
 test("Pillar 3.1: ThreadRow unifies NeedsRowBody and OneRowBody with uniform Pinned density", () => {

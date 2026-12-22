@@ -49,7 +49,7 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     const first = sec[k][0];
     document.getElementById(`sec-${k}`)?.scrollIntoView({ block: "start" });
     if (first) {
-      // V0.109: the row g1–g5 marks is the open thread.
+      // V0.109: the row g1–g6 marks is the open thread.
       if (route.kind === "thread" || route.kind === "goal") openThread(first.id);
       else setLastOpen(first.id);
       setZone("list");

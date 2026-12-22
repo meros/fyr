@@ -1,5 +1,7 @@
 # V0.settle-subgroup: explicit settle offers get their own Settle sub-group and Settle all button; Seen drops Settle merged
 
+*Amended by V0.hold-and-stopped: no bulk settle takes a thread on hold, and Finished's Settle all reaches delivered threads only.*
+
 → V0.settle-offer-your-move, V0.your-move, V0.row-group-code, V0.162, V0.web-review-fixes (10). *Amends V0.settle-offer-your-move (2), V0.your-move (2), V0.row-group-code (2) and V0.162 (1, 4).*
 
 *Cause:* a merged PR does not mean a thread's work is over—threads often continue with post-merge verification, release steps, or follow-up changes—so offering a bulk "Settle merged" sweep on the Seen header risked settling unfinished work. Meanwhile, explicit agent `settle_request` offers sat mixed into `Your move → Approve` beside tool approvals, merge asks and run requests, and could only be settled one by one.

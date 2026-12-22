@@ -36,7 +36,7 @@ type coldRow struct {
 // rowActions are the actions a cold row answers for (the inbox row's
 // swipes, the bulk bar, the board); the opened thread reads the full DTO.
 var rowActions = []string{"thread.settle", "thread.unsettle", "thread.snooze", "thread.snoozeWhenDone", "thread.unsnooze",
-	"thread.archive", "thread.unarchive", "thread.pin", "thread.unpin", "thread.markSeen", "thread.markUnseen"}
+	"thread.archive", "thread.unarchive", "thread.pin", "thread.unpin", "thread.markSeen", "thread.markUnseen", core.KindHold, core.KindResume}
 
 // coldWindow is how long a thread that just came back or changed stays
 // whole, and how often the pass runs: an hour, or ColdAfter when shorter.

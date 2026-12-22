@@ -528,6 +528,34 @@ func TestNoticeRules(t *testing.T) {
 			t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 		}
 	}
+	// V0.hold-and-stopped: another thread's hold tells a working agent at its
+	// next tool call and never wakes an idle one; the end wakes it.
+	rows["hold"] = func(t *testing.T) {
+		from := func(kind string, th *Thread) (*Thread, Result) {
+			return fstep(t, th, Input{Source: FromAgent, From: "t_lead", Kind: kind, Args: Args{"why": "the host is busy", "fromTitle": "Lead"}}, ct0)
+		}
+		th, res := from(KindHold, feedThread())
+		if n := queued(t, th, "hold"); n.Urgency != Next || wakes(res) || !strings.Contains(n.What, "On hold by Lead: the host is busy") {
+			t.Fatalf("held: %+v wakes=%v", n, wakes(res))
+		}
+		th, res = from(KindResume, th)
+		if n := queued(t, th, "hold"); n.Urgency != Wake || !wakes(res) || !strings.Contains(n.What, "is over") || len(th.Feed.Queue) != 1 {
+			t.Fatalf("resumed: %+v wakes=%v", th.Feed.Queue, wakes(res))
+		}
+		busy := feedThread()
+		busy.Tasks = []Task{{ID: "b1", Status: TaskRunning}}
+		if _, res = from(KindHold, busy); !wakes(res) {
+			t.Fatal("an idle agent with a build running was not told to stop it")
+		}
+	}
+	rows["stop.ask"] = func(t *testing.T) {
+		th := feedThread()
+		th.Running, th.AskedByAgent = true, true
+		th, res := fstep(t, th, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Args: RunEndedArgs{}}, ct0)
+		if n := queued(t, th, "stop.ask"); !wakes(res) || !strings.Contains(n.What, "settle_request") || len(n.What) > 200 {
+			t.Fatalf("notice %+v (%d) wakes=%v", n, len(n.What), wakes(res))
+		}
+	}
 	for _, r := range NoticeRules {
 		f := rows[r.Name]
 		if f == nil {

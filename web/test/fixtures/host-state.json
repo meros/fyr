@@ -75,6 +75,11 @@
       "name": "thread.handover"
     },
     {
+      "bulk": true,
+      "label": "Put on hold",
+      "name": "thread.hold"
+    },
+    {
       "key": "Escape",
       "label": "Stop run",
       "name": "thread.interrupt"
@@ -105,6 +110,11 @@
     {
       "label": "Restart agent",
       "name": "thread.restart"
+    },
+    {
+      "bulk": true,
+      "label": "Resume",
+      "name": "thread.resume"
     },
     {
       "key": "r",
@@ -301,6 +311,7 @@
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
+        "thread.resume": "Not on hold",
         "thread.retry": "The last run did not fail",
         "thread.settleWhenMerged": "No open PR",
         "thread.snoozeUntilWait": "Nothing is waited for",
@@ -321,6 +332,7 @@
     {
       "activityAt": "2026-01-01T00:00:00Z",
       "attention": {
+        "group": "stopped",
         "section": "seen",
         "state": "seen"
       },
@@ -355,6 +367,7 @@
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
+        "thread.resume": "Not on hold",
         "thread.retry": "The last run did not fail",
         "thread.settleWhenDone": "Nothing to wait for",
         "thread.settleWhenMerged": "No open PR",
@@ -376,6 +389,7 @@
     {
       "activityAt": "2026-01-01T00:00:00Z",
       "attention": {
+        "group": "stopped",
         "section": "seen",
         "state": "seen"
       },
@@ -427,6 +441,7 @@
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
+        "thread.resume": "Not on hold",
         "thread.retry": "The last run did not fail",
         "thread.settleWhenDone": "Nothing to wait for",
         "thread.settleWhenMerged": "No open PR",
@@ -448,6 +463,7 @@
     {
       "activityAt": "2026-01-01T00:00:00Z",
       "attention": {
+        "group": "stopped",
         "section": "seen",
         "state": "seen"
       },
@@ -484,6 +500,7 @@
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
+        "thread.resume": "Not on hold",
         "thread.retry": "The last run did not fail",
         "thread.settleWhenDone": "Nothing to wait for",
         "thread.settleWhenMerged": "No open PR",
@@ -505,6 +522,7 @@
     {
       "activityAt": "2026-01-01T00:00:00Z",
       "attention": {
+        "group": "stopped",
         "section": "seen",
         "state": "seen"
       },
@@ -537,6 +555,7 @@
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
+        "thread.resume": "Not on hold",
         "thread.retry": "The last run did not fail",
         "thread.settleWhenDone": "Nothing to wait for",
         "thread.settleWhenMerged": "No open PR",
@@ -558,6 +577,7 @@
     {
       "activityAt": "2026-01-01T00:00:00Z",
       "attention": {
+        "group": "stopped",
         "section": "seen",
         "state": "seen"
       },
@@ -594,6 +614,7 @@
         "thread.dismissPR": "No PR",
         "thread.interrupt": "No run is going",
         "thread.restart": "The agent is responding",
+        "thread.resume": "Not on hold",
         "thread.retry": "The last run did not fail",
         "thread.settleWhenDone": "Nothing to wait for",
         "thread.settleWhenMerged": "No open PR",

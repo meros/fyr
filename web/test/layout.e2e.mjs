@@ -5353,7 +5353,7 @@ section('V0.185', async (h) => {
   }
 });
 
-// V0.189, V0.ux-inbox-vocabulary-queue: five linear sections (g1–g5) where Finished merges unread + seen (unread
+// V0.189, V0.ux-inbox-vocabulary-queue: linear sections (g1–g6) where Finished merges unread + seen (unread
 // sorted first with bold title + unread dot), Mark seen / Mark unseen toggle unread state, and Finished Settle all / ⇧E
 // sweeps seen threads while keeping unread rows untouched.
 section('V0.189', async (h) => {
@@ -5368,13 +5368,13 @@ section('V0.189', async (h) => {
     await tapCenter("[data-e2e-row]", until, { long: true });
   };
   const order = (front) => `[...document.querySelectorAll('[id^=${front}sec-]')].map(e => e.id.replace('${front}sec-', '')).filter(k => k !== 'pinned' && k !== 'slots')`;
-  const WANT = '["needs","seen","working","snoozed","settled"]';
+  const WANT = '["needs","stopped","seen","working","snoozed","settled"]';
   try {
     await navigate(`${origin}/?mock=rail`, isUnreadRow("", "t_triage"));
     const d = await evaluate(`({ order: ${order("")}, inNeeds: ${inSec("", "needs", "t_triage")}, firstFinished: document.querySelector('#sec-seen [data-id]')?.dataset.id, keys: [...document.querySelectorAll('.rail .ri[data-sec]')].map(b => [b.dataset.sec, b.querySelector('.k')?.textContent]), noG6: !document.querySelector('.rail [data-sec=unread]') })`);
     check(JSON.stringify(d.order) === WANT, `V0.189 desktop: the 5-section order (${JSON.stringify(d.order)})`);
     check(d.firstFinished === "t_triage" && !d.inNeeds && d.noG6, `V0.189 desktop: unread row sits first in Finished (${JSON.stringify(d)})`);
-    check(JSON.stringify(d.keys) === JSON.stringify([["needs", "g1"], ["seen", "g2"], ["working", "g3"], ["snoozed", "g4"], ["settled", "g5"]]), `V0.189 desktop: rail g1–g5 keys (${JSON.stringify(d.keys)})`);
+    check(JSON.stringify(d.keys) === JSON.stringify([["needs", "g1"], ["stopped", "g2"], ["seen", "g3"], ["working", "g4"], ["snoozed", "g5"], ["settled", "g6"]]), `V0.189 desktop: rail g1–g6 keys (${JSON.stringify(d.keys)})`);
     // The chip of an open change on a stopped thread says so, not "working".
     await navigate(`${origin}/?mock=1`, inSec("", "seen", "t_ended"));
     await evaluate(`document.querySelector('#sec-seen').scrollIntoView({ block: 'start' })`);
@@ -6737,7 +6737,7 @@ try {
     row: Math.round(document.querySelector('.m-lens').getBoundingClientRect().height),
     moving: ${moving("#m-sec-working")},
     wide: document.documentElement.scrollWidth > innerWidth }))()`);
-  check(p.row <= 48 && p.lens.length === 5 && !p.lens.includes("Waiting to run") && ["t_search", "t_pw", "t_nix"].every((x) => p.moving.includes(x)) && !p.wide, `V0.queue-in-moving phone: the strip and the rows (${JSON.stringify(p)})`);
+  check(p.row <= 48 && p.lens.length === 6 && !p.lens.includes("Waiting to run") && ["t_search", "t_pw", "t_nix"].every((x) => p.moving.includes(x)) && !p.wide, `V0.queue-in-moving phone: the strip and the rows (${JSON.stringify(p)})`);
   await evaluate(`document.getElementById('m-sec-working').scrollIntoView()`);
   await tapCenter("#m-sec-working [data-mk=reorder-queue]", "!!document.querySelector('#m-sec-working .sqmv .mv')");
   const r = await evaluate(`({ rows: ${rows("#m-sec-working")}, mv: [...document.querySelectorAll('#m-sec-working .sqmv .mv .xb')].map(b => Math.round(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))), wide: [...document.querySelectorAll('#m-sec-working .sqmv, #m-sec-working .sqmv .xb, #m-sec-working .m-sec, #m-sec-working .m-sbtn')].some(e => e.getBoundingClientRect().right > innerWidth + 0.5) })`);
@@ -9562,6 +9562,56 @@ section('V0.phone-ergonomics', async (h) => {
     check(focused, "V0.phone-ergonomics desktop: outside click on ProjectFilter stole focus back from search input");
   } catch (e) {
     failures.push(`V0.phone-ergonomics: ${e.message}`);
+  }
+});
+
+// V0.hold-and-stopped: Moving ends with one group per holder and its Resume all; Stopped is a section of its own that
+// Settle all and ⇧E leave alone. The same on the desktop and on the phone (a 44 px button).
+section("V0.hold-and-stopped", async ({ send, evaluate, waitFor, settle, navigate, key, tapCenter, openScreen }) => {
+  const read = (m, row) => evaluate(`(() => {
+    const ids = (k) => [...document.querySelectorAll('#${m}sec-' + k + ' ${row}')].map((e) => e.dataset.id);
+    const heads = [...document.querySelectorAll('#${m}sec-working .ngh')].map((h) => { const b = h.querySelector('button'), s = h.querySelector('span'), r = b?.getBoundingClientRect(); return { text: s?.textContent ?? h.textContent, btn: b?.textContent.trim() ?? '', h: r ? Math.round(r.height) : 0, fits: !b || r.right <= innerWidth && s.getBoundingClientRect().right <= r.left }; });
+    const held = [...document.querySelectorAll('#${m}sec-working [data-glyph=hold]')].length;
+    return { stopped: ids('stopped'), seen: ids('seen'), heads, held, stoppedSettle: !!document.querySelector('#${m}sec-stopped [data-action=settle-all]'), seenSettle: !!document.querySelector('#${m}sec-seen [data-action=settle-all]') };
+  })()`);
+  const verify = (front, r, min) => {
+    check(JSON.stringify(r.heads.map((h) => h.text)) === JSON.stringify(["On hold · 1 thread", "On hold by Release 4 lead · 3 threads"]) && r.held === 4, `V0.hold-and-stopped ${front}: the hold groups are wrong (${JSON.stringify(r)})`);
+    check(r.heads.every((h) => h.btn === "Resume all" && h.h >= min && h.fits), `V0.hold-and-stopped ${front}: Resume all is missing, small or covered (${JSON.stringify(r.heads)})`);
+    check(!r.stoppedSettle && r.seenSettle, `V0.hold-and-stopped ${front}: Settle all is on Stopped, or not on Finished (${JSON.stringify(r)})`);
+  };
+  const sent = (action) => `(window.__fyrCommands ?? []).filter((c) => c.action === '${action}').map((c) => c.threadId)`;
+  const lead = (m) => `[...document.querySelectorAll('#${m}sec-working .ngh')].find((h) => /Release 4 lead/.test(h.textContent))?.querySelector('button')`;
+  try {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&hold=1&open=t_stop2`, "!!document.querySelector('#sec-stopped [data-id=t_stop2]')");
+    await settle();
+    const d = await read("", "[data-id]");
+    verify("desktop", d, 20);
+    check(JSON.stringify(d.stopped) === JSON.stringify(["t_stop1", "t_stop2"]) && !d.seen.includes("t_stop1"), `V0.hold-and-stopped desktop: Stopped's rows are wrong (${JSON.stringify(d)})`);
+    // ⇧E on a row of Stopped keeps the section.
+    await evaluate(`document.querySelector('#sec-stopped [data-id=t_stop2]').click()`);
+    await evaluate(`document.activeElement?.blur()`);
+    await key("E", "KeyE", 8);
+    await waitFor(`/2 stopped threads kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { what: "⇧E on Stopped to keep its threads and say so" });
+    // Settle all on Finished sends nothing for what is stopped or on hold.
+    await evaluate(`document.querySelector('#sec-seen [data-action=settle-all]').click()`);
+    await waitFor(`${sent("thread.settle")}.length > 0`, { what: "Settle all on Finished" });
+    const swept = await evaluate(sent("thread.settle"));
+    check(!swept.some((id) => /^t_(held|stop)/.test(id)), `V0.hold-and-stopped desktop: Settle all took a held or stopped thread (${JSON.stringify(swept)})`);
+    await evaluate(`${lead("")}.click()`);
+    await waitFor(`${sent("thread.resume")}.length === 3 && document.querySelectorAll('#sec-working .ngh').length === 1`, { what: "Resume all to resume the lead's three threads" });
+
+    await openScreen({ url: "?mock=rail&hold=1", ready: "!!document.querySelector('#m-sec-working .ngh')" }, 390, 844);
+    await settle();
+    verify("phone", await read("m-", ".m-swp"), 44);
+    await evaluate(`(() => { const b = ${lead("m-")}; b.id = 'lead-resume'; b.scrollIntoView({ block: 'center' }); })()`);
+    await settle();
+    await tapCenter("#lead-resume", `${sent("thread.resume")}.length === 3`);
+    const res = await evaluate(sent("thread.resume"));
+    check(JSON.stringify([...res].sort()) === JSON.stringify(["t_held1", "t_held2", "t_held3"]), `V0.hold-and-stopped phone: Resume all took the wrong threads (${JSON.stringify(res)})`);
+  } catch (e) {
+    failures.push(`V0.hold-and-stopped: ${e.message}`);
   }
 });
 

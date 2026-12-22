@@ -73,6 +73,8 @@ var NoticeRules = []NoticeRule{
 	{Name: "overload.retry", Urgency: Wake, OnReduce: overloadRetryNotices},                                                  // V0.overload-retry
 	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices},                                                  // V0.quota-auto-continue
 	{Name: "goal.restart", Urgency: Wake, OnReduce: goalRestartNotices},                                                      // V0.goal-rules
+	{Name: "hold", Urgency: Wake, OnReduce: holdNotices},                                                                     // V0.hold-and-stopped
+	{Name: "stop.ask", Urgency: Wake, Budget: true, OnReduce: stopAskNotices},                                                // V0.hold-and-stopped
 	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                                                                   // V0.prompt-fits-setup
 	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},                                                         // V0.no-progress
 	{Name: "goal", Urgency: Next, OnReduce: goalNotices},                                                                     // V0.goals-record
@@ -254,7 +256,9 @@ func project(r Reduced) ([]Effect, []Event) {
 			if n.Urgency == Silent {
 				continue
 			}
-			n.Self = n.Self || r.In.Source == FromAgent // the loop guard
+			// The loop guard: the agent's own Input. Another thread's agent (a
+			// resume, V0.hold-and-stopped) is not this one.
+			n.Self = n.Self || r.In.Source == FromAgent && (r.In.From == "" || r.In.From == t.ID)
 			n.Budget = rule.Budget && budget
 			n.At = now
 			if t.Feed.said(n, now) {

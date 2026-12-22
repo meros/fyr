@@ -116,9 +116,11 @@ func TestThreadSend(t *testing.T) {
 	if _, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": b, "text": "please rebase"}); isErr {
 		t.Fatal("send failed")
 	}
-	th := h.wait(b, "second turn", func(t core.Thread, _ core.Attention) bool { return strings.Contains(t.Summary, "please rebase") })
-	if !strings.Contains(th.Summary, "From thread") {
-		t.Fatalf("the receiving agent cannot tell who sent it: %q", th.Summary)
+	// The run, then Fyr's one question what the thread waits for
+	// (V0.hold-and-stopped), so the words are read in the log.
+	h.wait(b, "second turn", func(t core.Thread, _ core.Attention) bool { return t.RunEnds >= 3 })
+	if !hasEvent(h.events(b), "msg", "From thread") || !hasEvent(h.events(b), "msg", "please rebase") {
+		t.Fatalf("the receiving agent cannot tell who sent it: %+v", h.events(b))
 	}
 	if !hasEvent(h.events(b), "user", `"from":"`+a+`"`) {
 		t.Fatal("the user event does not record the sender")
@@ -266,7 +268,7 @@ func TestAgentThreadToolsAreAgentInputs(t *testing.T) {
 	if _, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": b, "text": "please rebase"}); isErr {
 		t.Fatal("send failed")
 	}
-	h.wait(b, "second turn", func(t core.Thread, _ core.Attention) bool { return strings.Contains(t.Summary, "please rebase") })
+	h.wait(b, "second turn", func(t core.Thread, _ core.Attention) bool { return t.RunEnds >= 2 })
 	if got := seenOf(b); !got.Equal(seen) {
 		t.Fatalf("the agent's message marked the owner's view seen: %v → %v", seen, got)
 	}

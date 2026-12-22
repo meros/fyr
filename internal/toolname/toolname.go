@@ -25,6 +25,7 @@ const (
 	RunRequest    = "run_request"
 	SettleRequest = "settle_request"
 	Show          = "show"
+	ThreadHold    = "thread_hold"
 	ThreadNew     = "thread_new"
 	ThreadRead    = "thread_read"
 	ThreadRename  = "thread_rename"
@@ -37,4 +38,4 @@ const (
 )
 
 // All is every tool name, as the server lists them (sorted).
-var All = []string{Ask, ChangeList, ChangeOpen, ChangeRequest, ChangeUpdate, FyrState, Goal, HostSetup, IssueLink, KeepProcess, OfferAction, PRCreate, ProjectLearn, ProjectSetup, RunRequest, SettleRequest, Show, ThreadNew, ThreadRead, ThreadRename, ThreadSend, Threads, ViewPublish, ViewState, ViewUnchanged, Watch}
+var All = []string{Ask, ChangeList, ChangeOpen, ChangeRequest, ChangeUpdate, FyrState, Goal, HostSetup, IssueLink, KeepProcess, OfferAction, PRCreate, ProjectLearn, ProjectSetup, RunRequest, SettleRequest, Show, ThreadHold, ThreadNew, ThreadRead, ThreadRename, ThreadSend, Threads, ViewPublish, ViewState, ViewUnchanged, Watch}

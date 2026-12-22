@@ -63,6 +63,7 @@ func init() {
 			t.MachineWait = nil
 			t.PinnedAt = nil // V0.104
 			t.SettleAsk = nil
+			t.Hold = nil
 			DropSettleRules(t)
 			Unsnooze(v)
 			return Result{Effects: []Effect{{Kind: EffectStop}}}, nil

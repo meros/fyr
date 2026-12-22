@@ -23,6 +23,8 @@ const MOCK_SINCE = mockParam("since") === "1";
 const MOCK_ROOTPROMPT = mockParam("rootprompt") === "no";
 // V0.settle-subgroup: ?settle=1 adds an Approve run request and two Settle offers (?settle=pin adds a pinned Settle offer too).
 const MOCK_SETTLE = mockParam("settle");
+/** V0.hold-and-stopped: ?hold=1: threads a lead put on hold, one the owner did, and two that stopped. */
+const MOCK_HOLD = mockParam("hold") === "1";
 
 // V0.35: a table that squeezed on the phone (a commit column, long change text).
 const TRIAGE_TABLE =
@@ -151,6 +153,24 @@ export function railFixture(now: number): Fixture {
         }),
       );
     }
+  }
+  if (MOCK_HOLD) {
+    const held = (id: string, title: string, m: number, hold: NonNullable<ThreadDTO["hold"]>) =>
+      base(id, title, now, m, {
+        project: "acme/web",
+        hold,
+        attention: { state: "waiting", section: "working", group: "hold", kind: "hold", reason: `On hold${hold.fromTitle ? ` by ${hold.fromTitle}` : ""}${hold.why ? `: ${hold.why}` : ""}` },
+        unavailable: { ...quiet, "thread.hold": "Already on hold" },
+      });
+    const lead = { at: min(40), by: "agent", from: "t_lead", fromTitle: "Release 4 lead", why: "the host is short on memory, one at a time" };
+    threads.push(
+      held("t_held1", "Move the billing page to the new grid", 42, lead),
+      held("t_held2", "Translate the checkout", 44, lead),
+      held("t_held3", "Drop the old search index", 47, lead),
+      held("t_held4", "Clean up feature flags", 90, { at: min(90), by: "owner" }),
+      base("t_stop1", "Upgrade the image service", now, 18, { project: "acme/api", attention: { state: "done", section: "seen", reason: "", group: "stopped" }, summary: "The upgrade is on the branch.", unavailable: quiet }),
+      base("t_stop2", "Look into slow map tiles", now, 95, { project: "acme/web", attention: { state: "seen", section: "seen", reason: "", group: "stopped" }, summary: "Read the traces.", unavailable: quiet }),
+    );
   }
   // V0.header-one-block: a thread with a long title (the header test opens it).
   if (MOCK_LONGTITLE)

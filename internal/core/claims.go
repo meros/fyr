@@ -42,6 +42,7 @@ const (
 	ClaimRunRequest   = "run-request"
 	ClaimCommand      = "command"
 	ClaimMerging      = "merging"
+	ClaimHold         = "hold"
 	ClaimSettleOffer  = "settle-offer"
 	ClaimCI           = "ci"
 	ClaimWatch        = "watch"
@@ -54,7 +55,7 @@ const (
 var ClaimOrder = []string{
 	ClaimAsk, ClaimHandover, ClaimQuota, ClaimFailure, ClaimUnresponsive, ClaimNoProgress,
 	ClaimRun, ClaimStarting, ClaimMachine, ClaimDelivering, ClaimGate, ClaimFrozen, ClaimTasks, ClaimReport, ClaimSlot,
-	ClaimNeed, ClaimRunRequest, ClaimCommand, ClaimMerging, ClaimSettleOffer,
+	ClaimNeed, ClaimRunRequest, ClaimCommand, ClaimMerging, ClaimHold, ClaimSettleOffer,
 	ClaimCI, ClaimWatch, ClaimWaking, ClaimRule,
 }
 
@@ -171,6 +172,11 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 	if t.SlotQueued {
 		// V0.slot-queued-waits: the host holds a heavy job until it has room.
 		moving(ClaimSlot, Waiting, QueuedText)
+	}
+	if t.Hold != nil {
+		// V0.hold-and-stopped: above the settle offer and the watches, which
+		// do not move a thread that was told to wait.
+		out = append(out, Claim{Kind: ClaimHold, Side: SideMoving, State: Waiting, Group: GroupHold, Reason: HoldText(t.Hold, t.ID)})
 	}
 	if t.SettleAsk != nil && !t.SettleAsk.Auto {
 		// V0.delivered: an auto delivery settles by itself and asks nothing.

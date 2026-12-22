@@ -1,5 +1,7 @@
 # V0.row-group-code: the host sends the group of a Your move row as a code, and the two parts of a reason a row splits, so no front reads the reason's words
 
+*Amended by V0.hold-and-stopped: the codes `hold` (working) and `stopped` (seen) join the four of Your move.*
+
 → V0.your-move, V0.row-calm, V0.149 (5), V0.settle-offer-your-move; #454.
 
 (1) **The cause.** The fronts put a Your move row in its group (Answer, Approve, Unblock) and split its reason into the short word and the line under it by reading the host's English: the prefixes `Run: ` and `Settle: `, and a match of the text before `: ` against the thread's change titles. A reworded reason on the host would quietly move rows to another group, and the rule of what is the owner's move lived twice, once in the words and once in the front.

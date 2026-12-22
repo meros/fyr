@@ -168,6 +168,7 @@ function App() {
     openSettings,
     settle,
     settleGroup,
+    resumeAll,
     settleAll,
     archive,
     openSnooze,
@@ -674,6 +675,7 @@ function App() {
                 onQuery={setQuery}
                 onToggle={toggleSection}
                 onSettleAll={settleAll}
+                onResumeAll={resumeAll}
                 onRound={openRound}
                 onClick={(id) => (route.kind === "thread" && id === route.id ? openThread(id) : paneTransition(() => openThread(id)))}
                 onBackground={closeThread}

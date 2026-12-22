@@ -2,6 +2,7 @@
 
 import type { TaskDTO, Thread } from "./types/thread.ts";
 import { clockTime, relTime, span } from "./format.ts";
+import { holdWhy, onHold } from "./hold.ts";
 
 function ts(s: string | null | undefined): number {
   const n = s ? Date.parse(s) : NaN;
@@ -123,6 +124,7 @@ export function agentsSummary(tasks: TaskDTO[] | null | undefined): string {
 /** The second part of a Working-section row: waiting reads the reason and the newest activity; working adds "· N agents". */
 export function workingLine(t: Thread, now?: number): string {
   const running = groupTasks(t.tasks).running;
+  if (onHold(t)) return holdWhy(t); // V0.hold-and-stopped: the line above the group says who holds it
   if (t.attention.state === "waiting") {
     const stall = stallLine(running, now);
     if (stall) return stall;

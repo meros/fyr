@@ -41,6 +41,7 @@ func CloneThread(t *Thread) *Thread {
 	if c.SettleAsk != nil {
 		c.SettleAsk.Delivery = clonePtr(t.SettleAsk.Delivery)
 	}
+	c.Hold = clonePtr(t.Hold)
 	c.PinnedAt = cloneTimePtr(t.PinnedAt)
 	c.Rules = cloneRules(t.Rules)
 	c.Feed = cloneFeed(t.Feed)

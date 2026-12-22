@@ -82,6 +82,8 @@ var afterSteps = []afterStep{
 		func(p *afterPass) { p.events(reportLostAfter(p.t, p.now)...) }},
 	{"split", "before notices: a thread that grows past one topic is told once (V0.thread-focus)",
 		func(p *afterPass) { p.events(splitAfter(p.before, p.t)...) }},
+	{"stop.ask", "before notices, after everything that arms a wait: an agent that stopped and named none is asked once (V0.hold-and-stopped)",
+		func(p *afterPass) { p.events(stopAskAfter(p.before, p.t, p.in, p.now)...) }},
 	{"notices", "after every event above: the notice rules project this reduce into the agent feed (#47)",
 		func(p *afterPass) {
 			fx, evs := project(Reduced{Before: p.before, After: p.t, In: p.in, Events: p.res.Events, Now: p.now})

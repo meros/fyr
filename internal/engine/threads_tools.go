@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/engine/tools"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -250,4 +252,45 @@ func (e *Engine) StartThread(self string, args core.Args, joinGoal bool, point s
 		return "", errors.New(r.Error)
 	}
 	return r.ThreadID, nil
+}
+
+// HoldThreads is thread_hold (V0.hold-and-stopped). A thread the agent may
+// not hold, or that is so already, is left alone and says why.
+func (e *Engine) HoldThreads(self string, ids []string, goal bool, why string, resume bool) ([]tools.HoldOutcome, error) {
+	me, ok := e.Thread(self)
+	if !ok {
+		return nil, fmt.Errorf("no thread %q", self)
+	}
+	g := e.goalOf(self)
+	if goal {
+		if g == nil {
+			return nil, errors.New("this thread is in no goal; name the threads")
+		}
+		for _, id := range g.Threads {
+			// A settled thread has no work to pause; hold it by id to bring
+			// it back.
+			if t, ok := e.Thread(id); ok && id != self && !t.Asleep() && (t.Hold != nil) == resume {
+				ids = append(ids, id)
+			}
+		}
+	}
+	kind, args := core.KindHold, core.Args{"why": why, "fromTitle": me.Title}
+	if resume {
+		kind, args = core.KindResume, core.Args{}
+	}
+	out := make([]tools.HoldOutcome, 0, len(ids))
+	for _, id := range ids {
+		t, ok := e.Thread(id)
+		if !ok {
+			return out, fmt.Errorf("no thread %q", id)
+		}
+		o := tools.HoldOutcome{ID: id, Title: t.Title}
+		if o.Err = core.HoldReach(&t, g, self); o.Err == "" {
+			if r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: kind, Thread: id, Args: maps.Clone(args), CmdID: NewID("agent_")}); !r.OK {
+				o.Err = r.Error
+			}
+		}
+		out = append(out, o)
+	}
+	return out, nil
 }
