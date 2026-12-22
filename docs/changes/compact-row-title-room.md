@@ -1,5 +1,7 @@
 # V0.compact-row-title-room: compact inbox rows give the thread title the full first line
 
+*Amended by V0.ui-marks: row 2's chips start under the title when no words come before them.*
+
 → SPEC 13.1 U16; V0.rows-quiet, V0.chip-in-moving, V0.thread-load-chip, V0.settle-keeps-wake. *Amends V0.rows-quiet (3) (compact rows with metadata put their metadata line under the title instead of sharing the title's line).* On both fronts, in `web/src/row-ui.tsx`, `web/src/rail-inbox.css`, and `web/src/layout.css`.
 
 **Why.** After `V0.chip-in-moving` added PR/change pills (`change open`, `#N running`) and `V0.thread-load-chip` added CPU/memory readings (`0.0c 829M`) to compact rows, putting `↳`, load, the change/PR chip, and the age on the same 32 px line as the title left ~115–125 px (~14 characters) for thread titles at default desktop (372 px) and phone (390 px) widths. In addition, `.one .hd { max-width: 60cqi }` truncated titles even next to empty space, and `.one .age { min-width: 40px }` reserved 50 px of blank space when a row had no age text.

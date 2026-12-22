@@ -22,6 +22,7 @@ import { type Run, type Data, type AllSettings } from "./settings-load.ts";
 import { KeyRow, LoginGroup } from "./settings-provider-login.tsx";
 import { ModelsGroup } from "./settings-provider-models.tsx";
 import { McpGroup } from "./settings-provider-mcp.tsx";
+import { Chevron } from "../ui/Glyphs.tsx";
 
 // ---- Providers ----
 
@@ -132,7 +133,7 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
                 end={
                   <>
                     <ProviderBadge p={x} host={d.host.name} online={d.host.online} />
-                    <span class="chev">›</span>
+                    <span class="chev"><Chevron /></span>
                   </>
                 }
               />
@@ -442,7 +443,7 @@ function ProjectsSummaryGroup({
           onClick={() => go({ page: "projects", sub: `group/${g.id}` })}
           title={g.name}
           desc={[g.count ? groupMembersWord(g.count) : "Group", limitGroups.includes(g.id) ? "provider limit" : "in group policy"].join(" · ")}
-          end={<span class="chev">›</span>}
+          end={<span class="chev"><Chevron /></span>}
         />
       ))}
       {linkedProjects.map((x) => (
@@ -451,14 +452,14 @@ function ProjectsSummaryGroup({
           onClick={() => go({ page: "projects", sub: x.id, focus: "agents" })}
           title={x.name}
           desc={limitProjects.includes(x.id) ? "Project · provider limit" : "Project · in provider policy"}
-          end={<span class="chev">›</span>}
+          end={<span class="chev"><Chevron /></span>}
         />
       ))}
       <Row
         onClick={() => go({ page: "projects" })}
         title="Manage provider policies in Projects"
         desc="Edit primary, fallback, and strict provider rules on each project's Agents & Policy tab or on a group."
-        end={<span class="chev">›</span>}
+        end={<span class="chev"><Chevron /></span>}
       />
     </Group>
   );

@@ -19,6 +19,7 @@ import { SensitiveCallout } from "./merge-ui.tsx";
 import { ThreadTitlesContext } from "./thread-context.ts";
 import { ThreadLink, ThreadText } from "./thread-links-ui.tsx";
 import { humanizeThreads } from "./threadlinks.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 
 interface CardProps {
@@ -371,7 +372,7 @@ function AskCard(p: CardProps & { card: CardState }) {
           <span class="askp">{progressText(st)}</span>
           {card.index > 0 && (
             <Button variant="ghost" size="sm" class="askb" disabled={busy} title="Previous question (⇧Tab or ←)" onClick={() => p.onCard((cs) => back(cs, d))}>
-              ‹ Back
+              <Chevron back /> Back
             </Button>
           )}
           <Button variant="ghost" size="sm" pressed={passed} class={cx("askb", passed && "on")} disabled={busy} title={passed ? "Take the skip back (⇧S)" : "Leave this question without an answer (⇧S)"} onClick={() => p.onCard((cs) => skip(cs, d))}>

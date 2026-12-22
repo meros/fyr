@@ -15,6 +15,7 @@ import { Button, CodeWell, Disclosure } from "./ui/index.ts";
 import { HostContext, useDirectory } from "./thread-context.ts";
 import { HumanizedThreads, openThreadLink, ThreadLink, ThreadText, useThreadLinks } from "./thread-links-ui.tsx";
 import { splitThreadRefs, threadRef } from "./threadlinks.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 export { HostContext };
 
@@ -182,7 +183,7 @@ function FoldGroup({ calls }: { calls: ToolCall[] }) {
               {st.failed > 0 && <b class="tlerr"> · {st.failed} failed</b>}
             </span>
             <span class="d">
-              {st.durationMs !== null ? duration(st.durationMs) : ""} {isOpen ? "▾" : "▸"}
+              {st.durationMs !== null ? duration(st.durationMs) : ""} <Chevron open={isOpen} />
             </span>
           </>
         }
@@ -352,7 +353,7 @@ function AgentsRow({ calls }: { calls: ToolCall[] }) {
             <StateIcon state={failed ? "failed" : done ? "settled" : "working"} size={14} />
             <span class="nm ell">{calls[0].name}</span>
             <span class="s ell">
-              {n} {n === 1 ? "subagent" : "subagents"} · {desc} {open ? "▾" : "▸"}
+              {n} {n === 1 ? "subagent" : "subagents"} · {desc} <Chevron open={open} />
             </span>
             <span class="d">{ms !== null ? duration(ms) : ""}</span>
           </>

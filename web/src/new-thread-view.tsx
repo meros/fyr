@@ -29,6 +29,7 @@ import { AnchoredOverlay, Button, SegmentedControl } from "./ui/index.ts";
 import { MHeader } from "./phone-header.tsx";
 import { I } from "./phone-icons.tsx";
 import { useFront } from "./front.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 export interface NewThreadFormViewProps {
   onAddProject?: NewThreadFormOptions["onAddProject"];
@@ -432,7 +433,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           <b>{f.goal ? "New goal" : "New thread"}</b>
           {kindField}
           <button type="button" class="x" data-close onClick={() => void close()} aria-label="Close" title="Close (Esc)">
-            ×
+            <CloseIcon />
           </button>
         </div>
         <div class="db nt" ref={bodyRef} data-fyr-busy="">

@@ -16,6 +16,7 @@ import { HostParts } from "./settings-providers.tsx";
 import { AutoMergeGroup } from "./settings-automerge.tsx";
 import { Button, cx } from "../ui/index.ts";
 import { useFront } from "../front.ts";
+import { Chevron } from "../ui/Glyphs.tsx";
 
 // ---- Projects ----
 
@@ -127,9 +128,7 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
                   end={
                     <>
                       <span class="pgcnt">{groupMembersWord(count)}</span>
-                      <span class="chev" aria-hidden="true">
-                        ›
-                      </span>
+                      <span class="chev" aria-hidden="true"><Chevron /></span>
                     </>
                   }
                 />

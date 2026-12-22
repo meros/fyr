@@ -9,6 +9,7 @@ import { useRef } from "preact/hooks";
 import { cssFor, cssRules, declaration, selectorParts, sourceFiles, type CssRule } from "./source.ts";
 import { withMount } from "./dom.ts";
 import { MenuDrop } from "../src/menu-ui.tsx";
+import { Disclosure } from "../src/ui/Disclosure.tsx";
 import { Tabs } from "../src/ui/Navigation.tsx";
 import {
   DEFAULT_SKIN,
@@ -338,6 +339,8 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
         ["ink-faint/raised", p["ink-faint"], p.raised],
         ["beam-icon/surface", p["beam-icon"], p.surface],
         ["beam-icon/raised", p["beam-icon"], p.raised],
+        // V0.ui-marks: the "?" and "!" cut out of a state icon on a beam wash
+        ["beam-icon/ui-beam-knock", p["beam-icon"], p["ui-beam-knock"]],
       ] as [string, string, string][]) {
         const cf = resolveColor(fg, p);
         const cb = resolveColor(bg, p);
@@ -414,6 +417,26 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
     }
   }
   assert.deepEqual(failures, []);
+});
+
+test("a cut-out on a beam wash is opaque in every skin: a translucent one shows the icon's own fill (V0.ui-marks)", () => {
+  for (const sel of [":root", ...SKIN_IDS.map((id) => `[data-skin="${id}"]`), ...SKIN_IDS.map((id) => `[data-skin="${id}"][data-theme="dark"]`)]) {
+    const p = cssBlock(sel);
+    for (const token of ["ui-beam", "ui-raised"]) {
+      const v = p[token];
+      if (v) assert.doesNotMatch(v, /^rgba|transparent/, `${sel} --${token}, which --ui-beam-knock mixes, is opaque`);
+    }
+  }
+});
+
+test("Disclosure draws its chevron and turns it when it opens (V0.ui-marks)", () => {
+  withMount(h(Disclosure, { summary: "Details", children: "body" }), (m) => {
+    assert.equal(m.all("svg.ui-chev").length, 1);
+    assert.equal(m.all("svg.ui-chev.open").length, 0);
+    m.fire("button", "click");
+    assert.equal(m.all("svg.ui-chev.open").length, 1);
+    assert.doesNotMatch(m.text(), /[▸▾›]/, "no typed mark");
+  });
 });
 
 test("primary buttons converge on .ui-btn with no :not(.ui-*) patch layers and intact .danger/.commit overrides", () => {

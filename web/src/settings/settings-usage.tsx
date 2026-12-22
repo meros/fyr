@@ -230,7 +230,7 @@ function QuotasGroup({
               </div>
               <span class="ug-qam">
                 {a.balance && (
-                  <span class="mono ug-qbal">
+                  <span class="ug-qbal">
                     {a.balance.amount !== undefined ? `${money(a.balance.amount, a.balance.currency)} left` : a.balance.spent !== undefined ? `${money(a.balance.spent, a.balance.currency)} spent` : ""}
                   </span>
                 )}
@@ -250,7 +250,7 @@ function QuotasGroup({
                   return (
                     <div key={w.name} class="ug-qw" title={windowMethodTitle(w)}>
                       <div class="ug-qwh">
-                        <span class="ug-qwn mono">{w.name}</span>
+                        <span class="ug-qwn">{w.name}</span>
                         <span class="ug-qwr">
                           {reset && <span>resets {reset}</span>}
                           <span class={pace.hot ? "ug-pace hot" : "ug-pace"}>
@@ -264,7 +264,7 @@ function QuotasGroup({
                         <i class={hot ? "hot" : undefined} style={{ width: `${pct > 0 ? Math.max(1.5, pct) : 0}%` }} />
                         {hasTick && <b class="ug-qtick" style={{ left: `${w.elapsedPct}%` }} />}
                       </div>
-                      <div class="ug-qwc mono">
+                      <div class="ug-qwc">
                         {items.map((it, idx) => (
                           <span key={idx} class="ug-qci">
                             {it.label && it.value && it.label === "est." ? (
@@ -340,7 +340,7 @@ function TokenMix({
           <span key={p.id} class="ug-mixi">
             <i class={`k-${p.id}`} aria-hidden="true" />
             <span>{p.label}</span>
-            <b class="mono">{mode === "quota" ? pct(p.v) : tokens(p.raw)}</b>
+            <b class="tnum">{mode === "quota" ? pct(p.v) : tokens(p.raw)}</b>
           </span>
         ))}
       </div>
@@ -404,7 +404,7 @@ function UsageItem({
         <span class="ug-rt">
           <span class="ell">{r.label}</span>
           {r.sub && <span class="bdhost">{r.sub}</span>}
-          {share > 0 && <span class="ug-sh mono">{share < 1 ? "<1%" : `${Math.round(share)}%`}</span>}
+          {share > 0 && <span class="ug-sh">{share < 1 ? "<1%" : `${Math.round(share)}%`}</span>}
         </span>
       }
       onClick={onPick}
@@ -418,7 +418,7 @@ function UsageItem({
         </>
       }
       end={
-        <span class="ug-end mono" title={endTip}>
+        <span class="ug-end" title={endTip}>
           <b class="ug-n">{primaryText}</b>
           <span class="ug-sub">{secondaryText}</span>
         </span>
@@ -656,7 +656,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
         <div class="ug-kpis">
           <div class="ug-kpi">
             <span class="ug-kl">Total tokens</span>
-            <b class="ug-kv mono">{tokens(total.total)}</b>
+            <b class="ug-kv">{tokens(total.total)}</b>
             <span class="ug-ks">
               {total.reports.toLocaleString()} {total.reports === 1 ? "turn" : "turns"}
               {range !== "today" && total.total > 0 ? ` · ${tokens(total.total / daysCount)}/d` : ""}
@@ -665,7 +665,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
           {qPrimary && (
             <div class="ug-kpi" title={quotaTooltip(totalQuota)}>
               <span class="ug-kl">Est. quota</span>
-              <b class="ug-kv mono">{formatQuotaTag(qPrimary)}</b>
+              <b class="ug-kv">{formatQuotaTag(qPrimary)}</b>
               <span class="ug-ks">
                 {qSecondary ? formatQuotaTag(qSecondary) : "weighted est."}
                 {qPrimary.pooled ? " · pooled" : ""}
@@ -674,7 +674,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
           )}
           <div class="ug-kpi">
             <span class="ug-kl">Output</span>
-            <b class="ug-kv mono">{tokens(total.output)}</b>
+            <b class="ug-kv">{tokens(total.output)}</b>
             <span class="ug-ks">
               in {tokens(total.input)}
               {total.thinking > 0 ? ` · think ${tokens(total.thinking)}` : ""}
@@ -682,7 +682,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
           </div>
           <div class="ug-kpi">
             <span class="ug-kl">Cache hit</span>
-            <b class="ug-kv mono">{hitRate !== null ? `${Math.round(hitRate * 10) / 10}%` : "—"}</b>
+            <b class="ug-kv">{hitRate !== null ? `${Math.round(hitRate * 10) / 10}%` : "—"}</b>
             <span class="ug-ks">
               read {tokens(total.cacheRead)} · write {tokens(total.cacheWrite5m + total.cacheWrite1h)}
             </span>
@@ -696,7 +696,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
             <div class="ug-acth">
               <span class="ug-actl">{inspected ? (range === "today" ? `Hour ${inspected.at}` : inspected.at) : range === "today" ? "Today by hour" : "Daily activity"}</span>
               {shownBucket && (
-                <span class="ug-actv mono">
+                <span class="ug-actv">
                   {!inspected && <span class="ug-actp">peak {shownBucket.tick} · </span>}
                   {tokens(shownBucket.total)}
                   {shownBucketEst ? ` (${formatQuotaTag(shownBucketEst)})` : ""}
@@ -823,7 +823,7 @@ function OverheadGroup({
             title={l.label}
             desc={`${l.desc}. ${overheadKinds(l)}`}
             end={
-              <span class="ug-end mono" title={`${l.total.toLocaleString()} tokens (${pct(l.total, total)} of tokens, est. ${pct(lw, totalWeighted)} of quota weight)`}>
+              <span class="ug-end" title={`${l.total.toLocaleString()} tokens (${pct(l.total, total)} of tokens, est. ${pct(lw, totalWeighted)} of quota weight)`}>
                 <b class="ug-n">{tokens(l.total)}</b>
                 <span class="ug-sub">{sub}</span>
               </span>

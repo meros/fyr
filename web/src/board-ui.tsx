@@ -23,6 +23,7 @@ import { clickHost, type FilterView } from "./filters.ts";
 import { ScopeFilterBar } from "./scope-filter-ui.tsx";
 import { Button } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 interface BoardProps {
   threads: Record<string, Thread>;
@@ -246,7 +247,7 @@ function From({ i, p }: { i: BoardItem; p: BoardProps }) {
       {i.project && <ProjectIcon project={i.project} name={i.project.name} size={14} />}
       <span class="ell">{i.thread.title || "Untitled thread"}</span>
       <BoardHost i={i} />
-      <span aria-hidden="true">›</span>
+      <span aria-hidden="true"><Chevron /></span>
     </button>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useState } from "preact/hooks";
 import { storedGet, storedSet } from "../prefs.ts";
 import { cx, type Tone } from "./cx.ts";
 import { useFront } from "../front.ts";
+import { CloseIcon } from "./Glyphs.tsx";
 
 /** Shared persistent dismissal state backed by localStorage (storedGet/storedSet). */
 export function useDismissedKey(storageKey: string): {
@@ -174,7 +175,7 @@ export function NoticeBar({
           title={dismissLabel}
           onClick={handleDismiss}
         >
-          ×
+          <CloseIcon />
         </button>
       )}
       {isOpen && expandableBody && (bodyClass ? <div class={bodyClass}>{expandableBody}</div> : expandableBody)}

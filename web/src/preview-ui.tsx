@@ -15,6 +15,7 @@ import { doubleTap, type Point, type Tap } from "./zoom.ts";
 import { StlView } from "./stl-view.tsx";
 import { ViewerBar, useFrameZoom, usePanZoom, useZoomKeys } from "./viewer-ui.tsx";
 import { useFront } from "./front.ts";
+import { Chevron, CloseIcon } from "./ui/Glyphs.tsx";
 
 /** An image the viewer shows: a preview card's, or an attachment the owner sent (V0.165). */
 export interface ViewerImage {
@@ -393,12 +394,12 @@ export function PreviewViewer() {
         )}
         {open.at > 0 && (
           <button class="pv-nav l" aria-label="Previous preview" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(-1)}>
-            ‹
+            <Chevron back size={20} />
           </button>
         )}
         {open.at < open.items.length - 1 && (
           <button class="pv-nav r" aria-label="Next preview" onPointerDown={(e) => e.stopPropagation()} onClick={() => go(1)}>
-            ›
+            <Chevron size={20} />
           </button>
         )}
       </div>
@@ -427,10 +428,10 @@ export function Filmstrip({ cards, threadRef }: { cards: PreviewCard[]; threadRe
       <div class="fs-line">
         <button class="fs-sum" onClick={() => setFilmstripOpen(threadRef, !open)} aria-expanded={open}>
           <span class="ell">{previewsLabel(list.length)}</span>
-          <span class={`chev${open ? " open" : ""}`} aria-hidden="true">▸</span>
+          <span class={`chev${open ? " open" : ""}`} aria-hidden="true"><Chevron /></span>
         </button>
         <button class="fs-x" aria-label="Hide previews" title="Hide previews in this thread (the previews chip in the header brings them back)" onClick={() => setFilmstripHidden(threadRef, true)}>
-          ×
+          <CloseIcon />
         </button>
       </div>
       {open && (

@@ -77,7 +77,7 @@ button.ptag{padding:0}
 .pln{font:var(--t-subheading);font-weight:500;color:var(--pc,var(--ink))}
 .pln.big{font:var(--t-title)}
 .pls2{font:var(--t-mono);color:var(--ink-muted)}
-.plc{font:var(--t-mono);color:var(--ink-muted)}
+.plc{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted)}
 .plempty{padding:12px;font:var(--t-copy);color:var(--ink-muted)}
 /* V0.74: hold 30 s to show quiet projects in New thread. No scroll, selection or callout start on it. */
 .qhold{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-top:1px solid var(--line);background:var(--sunken);overflow:hidden;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -174,8 +174,8 @@ button.ptag{padding:0}
 .set.phone .ppol-addbar{padding:10px 14px}
 .set.phone .ppol-addbar .lnk{min-height:44px;display:inline-flex;align-items:center}
 /* Decision 0047, V0.project-groups-ui: Groups card, Group page, and compact ProjectEditor inheritance rows */
-.pgcnt{font:var(--t-mono);color:var(--ink-muted);white-space:nowrap}
-.pgrp-cnt{font:var(--t-mono);color:var(--ink-muted)}
+.pgcnt{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted);white-space:nowrap}
+.pgrp-cnt{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted)}
 .pgrp-edit,.pgrp-rst{font:inherit}
 .pgrp-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pgrp-htabs{padding:10px 14px 4px;border-bottom:1px solid var(--line)}
@@ -197,7 +197,7 @@ button.ptag{padding:0}
 .pview select{height:32px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);padding:0 8px;font:var(--t-copy);min-width:0;max-width:100%}
 .pbh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 12px 4px;font:var(--t-label);color:var(--ink)}
 .pbh+.pli{border-top:none}
-.pbh-n{font:var(--t-mono);color:var(--ink-muted)}
+.pbh-n{font:var(--t-meta);font-variant-numeric:tabular-nums;color:var(--ink-muted)}
 /* the phone has no pointer precision: its text links in these rows are touch targets */
 .set.phone .pgrp-rst,.set.phone .pgrp-edit,.set.phone .pgrp-rstall,.set.phone .pgrp-mrst{min-height:44px;display:inline-flex;align-items:center}
 .set.phone .pview select{height:44px;font-size:var(--fs-16);flex:1} /* touch size; 16 px keeps iOS from zooming */

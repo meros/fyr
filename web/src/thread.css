@@ -316,7 +316,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 
 /* decision card */
 .ask{flex:0 1 auto;margin:0 24px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);max-height:min(58%,calc(100% - 260px));display:flex;flex-direction:column;min-height:0;overflow:hidden;--knock:var(--raised)}
-.ah{display:flex;gap:8px;align-items:center;padding:8px 14px;background:var(--beam-wash);font:var(--t-meta);color:var(--ink-muted);flex:none;min-width:0;--knock:var(--beam-wash)}
+.ah{display:flex;gap:8px;align-items:center;padding:8px 14px;background:var(--beam-wash);font:var(--t-meta);color:var(--ink-muted);flex:none;min-width:0;--knock:var(--ui-beam-knock)}
 .ah b{color:var(--beam-ink);flex:none}
 .ah .qn{color:var(--beam-ink);font-weight:600;flex:none}
 .ah .ml{margin-left:auto;flex:none}
@@ -402,7 +402,7 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .dcm-sh{font-weight:600}
 .dcm-sc{min-width:0}
 .dcm-q>summary{display:flex;align-items:center;gap:4px;min-width:0;cursor:pointer;font:var(--t-mono);font-weight:500;color:var(--ink-muted)}
-.dcm-q>summary::before{content:"▸";flex:none}.dcm-q[open]>summary::before{content:"▾"}
+.dcm-q>summary::before{content:"";flex:none;width:12px;height:12px;background:var(--ink-muted);-webkit-mask:var(--chev) center/12px no-repeat;mask:var(--chev) center/12px no-repeat;transition:rotate .16s cubic-bezier(.22,1,.36,1)}.dcm-q[open]>summary::before{rotate:90deg}
 .dcm-q>summary::-webkit-details-marker{display:none}
 .dcm-q>pre{margin:4px 0 0;padding:6px 8px;overflow-x:auto;border-radius:var(--ui-radius-xs);background:var(--sunken);font:var(--t-mono)}
 /* V0.thread-load-header: CPU and memory beside the title, one button that lists the processes; the same component on

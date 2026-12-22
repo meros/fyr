@@ -38,6 +38,7 @@ import type { Project } from "./types/project.ts";
 import type { Thread } from "./types/thread.ts";
 import { ActionCard, ActionRow, Button, Callout, Disclosure, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { Chevron, CloseIcon } from "./ui/Glyphs.tsx";
 
 interface BodyProps {
   v: RoundView;
@@ -209,7 +210,7 @@ function MergeItem({ m, v, busy }: { m: RoundMerge; v: RoundView; busy: boolean 
         )}
         <button type="button" class="rd-open" title="Its changes, in its thread; back returns here" onClick={() => v.openMerge(m)}>
           <span class="ell">{[num ? `#${num}` : "", m.thread.title || "Untitled"].filter(Boolean).join(" ")}</span>
-          <span aria-hidden="true">›</span>
+          <span aria-hidden="true"><Chevron /></span>
         </button>
       </div>
     </li>
@@ -390,7 +391,7 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now }: RoundProps) 
             {v.kind !== "merges" && (
               <button type="button" class="rd-open" title={t.goal ? "Open the goal" : "Open the thread; back returns here"} onClick={() => v.open()}>
                 <span class="ell">{t.title || "Untitled"}</span>
-                <span aria-hidden="true">›</span>
+                <span aria-hidden="true"><Chevron /></span>
                 {!phone && <Kbd>t</Kbd>}
               </button>
             )}
@@ -446,7 +447,7 @@ export function RoundPane(p: Omit<RoundProps, "phone">) {
         <h1>Your round</h1>
         <RoundTools v={p.v} />
         <IconButton variant="ghost" size="sm" label="Close the round" title="Close the round (Esc)" onClick={p.v.close}>
-          ×
+          <CloseIcon />
         </IconButton>
       </header>
       <RoundScreen {...p} />

@@ -9,6 +9,7 @@ import type { Result } from "./api/contract.ts";
 import { breadcrumbs, complete, completions, filterSections, folderNameError, isPathQuery, joinPath, splitPath, visibleDirs, type PickerSection } from "./folders.ts";
 import { tildePath } from "./paths.ts";
 import { Button } from "./ui/index.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 /** The host calls the picker needs (api.ts implements them; none rejects). */
 export interface FsApi {
@@ -241,7 +242,7 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
           <div class="fcrumbs" aria-label="Where you are">
             {crumbs.map((c, i) => (
               <>
-                {i > 0 && <span class="fsep">›</span>}
+                {i > 0 && <span class="fsep"><Chevron /></span>}
                 {i === crumbs.length - 1 ? (
                   <b class="ell">{c.label}</b>
                 ) : (
@@ -258,9 +259,7 @@ export function FolderPicker({ fs, first, onPick, autoFocus = true }: { fs: FsAp
               <span class="plt">
                 <span class="ell pln">{d.name}</span>
               </span>
-              <span class="fgo" aria-hidden="true">
-                ›
-              </span>
+              <span class="fgo" aria-hidden="true"><Chevron /></span>
             </button>
           ))}
           {listing && !browseRows.length && <div class="plempty">{q.trim() && !pathMode ? `Nothing here matches “${q.trim()}”.` : typed?.prefix ? `No folder starts with “${typed.prefix}”.` : "No folders inside."}</div>}

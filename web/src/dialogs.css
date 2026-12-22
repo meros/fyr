@@ -27,7 +27,7 @@
 .ntf-chip .ntf-tag{flex:none;font:var(--t-tiny);color:var(--ink-muted)}
 .ntf-chip .ntf-host{flex:none;font:var(--t-mono-s);color:var(--ink-muted);padding:0 4px;border-radius:var(--ui-radius-xs);background:var(--sunken)}
 /* Phone: single-row horizontal scroll with 44 px touch targets so favorites never push the prompt off a 390 px screen. */
-.m-new .ntf-list.m-ntf{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0}
+.m-new .ntf-list.m-ntf{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-inline:-16px;padding:2px 16px;scroll-padding-inline:16px} /* it runs to the screen's edges, so a cut chip reads as "more this way" */
 .m-new .ntf-list.m-ntf::-webkit-scrollbar{display:none}
 .m-new .ntf-chip{flex:none;min-height:44px;padding:8px 12px;border-radius:var(--ui-radius-m);font:var(--tm-meta-strong);max-width:260px}
 .m-new .ntf-chip .ntf-p{max-width:120px}
@@ -48,8 +48,8 @@
 .ntmore{min-width:0}
 .ntmore>summary{display:flex;align-items:center;gap:6px;width:fit-content;min-height:24px;cursor:pointer;list-style:none;font:var(--t-meta-strong);color:var(--ink-muted);border-radius:var(--ui-radius-xs)}
 .ntmore>summary::-webkit-details-marker{display:none}
-.ntmore>summary::before{content:"▸"}
-.ntmore[open]>summary::before{content:"▾"}
+.ntmore>summary::before{content:"";flex:none;width:12px;height:12px;background:var(--ink-muted);-webkit-mask:var(--chev) center/12px no-repeat;mask:var(--chev) center/12px no-repeat;transition:rotate .16s cubic-bezier(.22,1,.36,1)}
+.ntmore[open]>summary::before{rotate:90deg}
 .ntmore[open]>summary{margin-bottom:8px}
 .ntmore>.fld{margin-bottom:10px}
 .ntmore .lvc{margin-left:0;height:auto;align-items:flex-start;white-space:normal}

@@ -7,6 +7,7 @@ import { useApi } from "./api-context.ts";
 import { isStl } from "./stl.ts";
 import { DownloadLink, openImages, type ViewerImage } from "./preview-ui.tsx";
 import { IconButton } from "./ui/index.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 let keySeq = 0;
 
@@ -137,7 +138,7 @@ export function ChipStrip({ chips, onRemove }: { chips: Chip[]; onRemove(key: st
           </span>
           {c.status === "uploading" && <i class="att-bar" style={{ width: `${Math.round(c.progress * 100)}%` }} />}
           <button class="att-x" aria-label={`Remove ${c.name}`} onClick={() => onRemove(c.key)}>
-            ×
+            <CloseIcon />
           </button>
         </span>
       ))}

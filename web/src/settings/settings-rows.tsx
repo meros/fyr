@@ -12,6 +12,7 @@ import { savedClock } from "../saved.ts";
 import { pushedValue } from "../no-interrupt.ts";
 import { Button, cx } from "../ui/index.ts";
 import { useFront } from "../front.ts";
+import { Chevron } from "../ui/Glyphs.tsx";
 
 /** What every control on a page reads: the page is read-only (no connection), and how to show Saved. The front comes
  *  from useFront(). */
@@ -87,7 +88,7 @@ export function Group(p: { title?: ComponentChildren; end?: ComponentChildren; f
         <div class="sg-h">
           {gf ? (
             <button type="button" class={`sg-fb${gf.row ? " sg-row" : ""}`} aria-expanded={open} onClick={toggle}>
-              <span class="sg-chev" aria-hidden="true">{open ? "▾" : "▸"}</span>
+              <span class="sg-chev" aria-hidden="true"><Chevron open={open} /></span>
               {p.title && <span class="sg-t">{p.title}</span>}
               {!open && gf.row && (
                 <span class="sg-rv">
@@ -160,7 +161,7 @@ export function Section(p: { title: string; fold?: Fold; id?: string; children: 
       <div class="ssec-h">
         {p.fold ? (
           <button type="button" class="sg-fb" aria-expanded={open} onClick={toggle}>
-            <span class="sg-chev" aria-hidden="true">{open ? "▾" : "▸"}</span>
+            <span class="sg-chev" aria-hidden="true"><Chevron open={open} /></span>
             <h3 class="ssec-t">{p.title}</h3>
             {!open && p.fold.summary && <span class={`sg-sum${p.fold.bad ? " bad" : ""}`}>{p.fold.summary}</span>}
           </button>

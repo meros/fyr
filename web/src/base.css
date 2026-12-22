@@ -36,6 +36,8 @@
   --harbour-tint:color-mix(in srgb,var(--harbour) 18%,transparent);--calm-tint:color-mix(in srgb,var(--calm) 18%,transparent);
   --beam-border:color-mix(in srgb,var(--beam) 35%,var(--line));--signal-border:color-mix(in srgb,var(--signal-ink) 40%,var(--line));
   --harbour-border:color-mix(in srgb,var(--harbour) 40%,var(--line));--calm-border:color-mix(in srgb,var(--calm) 40%,var(--line));
+  /* V0.ui-marks: the chevron of ui/Glyphs.tsx, for the summary of a <details> */
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5'/%3E%3C/svg%3E");
   --r-s:8px;--r-m:12px;--r-l:16px;
   /* Formal z-index scale: strictly ordered across sticky elements, bars, toasts, sheets, dialogs, confirmations, fullscreen viewers, popovers/menus and tooltips. */
   --z-sticky:10;--z-bar:20;--z-toast:30;--z-sheet:40;--z-dialog:50;--z-confirm:60;--z-fullscreen:70;--z-popover:80;--z-tooltip:90;

@@ -2,6 +2,7 @@
 // (phone-new.tsx) share as they are: the line about a draft above the prompt, and what stands beside Start.
 
 import type { useNewThreadForm } from "./new-thread-form.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 type Form = ReturnType<typeof useNewThreadForm>;
 
@@ -21,7 +22,7 @@ export function DraftLine({ n }: { n: Pick<Form, "draftLine" | "undoDiscard" | "
         </button>
       )}
       <button class="ntdx" aria-label="Hide this line" title="Hide this line" onClick={n.hideLine}>
-        ×
+        <CloseIcon />
       </button>
     </div>
   );

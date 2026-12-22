@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SKINS, type ColorMode, type SkinId } from "./theme.ts";
 import { cx } from "./cx.ts";
+import { CheckIcon } from "./Glyphs.tsx";
 
 export interface ThemePickerProps {
   value: SkinId;
@@ -11,6 +12,9 @@ export interface ThemePickerProps {
   label?: string;
   class?: string;
 }
+
+/** The preview's marks on a rail: Velvet Meadow's is dark in the light theme too. */
+const railInk = (hex: string) => (parseInt(hex.slice(3, 5), 16) < 128 ? "#ffffff" : "#1a1a1a");
 
 function systemPrefersDark(): boolean {
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
@@ -67,16 +71,27 @@ export function ThemePicker({ value, onChange, mode = "system", label = "Style",
             class="ui-tcard"
             onClick={() => onChange(skin.id)}
           >
-            <span class="ui-tswatch" aria-hidden="true">
-              <span style={{ background: sw.rail }} />
-              <span class="ui-tswatch-body" style={{ background: sw.surface }}>
-                <span class="ui-tswatch-dot" style={{ background: sw.beam }} />
-                <span class="ui-tswatch-dot" style={{ background: sw.accent }} />
+            <span class="ui-tswatch" aria-hidden="true" style={{ background: sw.surface, color: dark ? "#ffffff" : "#1a1a1a" }}>
+              <span class="ui-tswatch-rail" style={{ background: sw.rail, color: railInk(sw.rail) }}>
+                <i style={{ background: sw.beam }} />
+                <i />
+                <i />
+              </span>
+              <span class="ui-tswatch-list">
+                <i style={{ background: sw.beam, opacity: 1 }} />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span class="ui-tswatch-page">
+                <i style={{ background: sw.accent }} />
+                <i />
+                <i style={{ background: sw.accent }} />
               </span>
             </span>
             <span class="ui-tcard-head">
               <span class="ui-tcard-name">{skin.name}</span>
-              {on && <span class="ui-tcard-check" aria-hidden="true">✓</span>}
+              {on && <span class="ui-tcard-check" aria-hidden="true"><CheckIcon size={10} /></span>}
             </span>
             <span class="ui-tcard-tag">{skin.tagline}</span>
           </button>

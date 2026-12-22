@@ -27,6 +27,7 @@ import type { NormalizedPolicy } from "./provider-policy.ts";
 import { Grip, MoveControls, ReorderButton, useReorder, type Reorder } from "./reorder-ui.tsx";
 import { Button } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 export interface ProjectProvidersEditorProps {
   project: Project;
@@ -473,7 +474,7 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
                     {tier === "primary" ? `↓ ${moveLabel}` : `↑ ${moveLabel}`}
                   </Button>
                   <button type="button" class="xb" aria-label={`Remove ${label}`} title="Remove" disabled={env.readOnly} onClick={() => onRemove(origIdx)}>
-                    ×
+                    <CloseIcon />
                   </button>
                 </span>
               </div>

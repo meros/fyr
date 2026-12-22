@@ -35,6 +35,7 @@ import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, QuietLine, C
 import { Button, CopyButton, cx, Disclosure } from "./ui/index.ts";
 import { TASK_ICON } from "./activity-bar-ui.tsx";
 import { SentComments } from "./diff-comments-ui.tsx";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 
 /** SPEC 0.5 V0.33: what a message's Cancel and Send again do. */
@@ -656,7 +657,7 @@ function Fold({ en, previews }: { en: Extract<Entry, { kind: "fold" }>; previews
             <span class="fst">
               {en.steps} steps{time ? " · " : ""}
             </span>
-            {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true">▸</span>
+            {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true"><Chevron /></span>
           </span>
         </>
       }

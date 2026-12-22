@@ -38,6 +38,7 @@ import { SlideMark } from "./motion-ui.tsx";
 import { formatComments, lineKey, location, newCommentId, pickRange, pickable, type DiffComment, type PickLine } from "./diff-comments.ts";
 import { CommentBar, CommentBox, PendingComment, PickBar, useDiffComments } from "./diff-comments-ui.tsx";
 import { useFront } from "./front.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 
 type PatchState = { kind: "loading" } | { kind: "error"; error: string } | { kind: "ok"; p: FilePatchDTO };
@@ -376,7 +377,7 @@ function FileRow({ f, open, viewed, state, onToggle, onViewed, cmt }: { f: Chang
           </span>
           <CiCount path={f.path} />
           <span class="chg-chev" aria-hidden="true">
-            {open ? "▾" : "▸"}
+            <Chevron open={open} />
           </span>
         </button>
         <label class="chg-vw" title="Viewed">

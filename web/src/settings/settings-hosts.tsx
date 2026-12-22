@@ -24,6 +24,7 @@ import { useLoadRead } from "../load-ui.tsx";
 import { SetupPage } from "../setup-ui.tsx";
 import { Button, CopyButton, Tabs } from "../ui/index.ts";
 import { useFront } from "../front.ts";
+import { Chevron } from "../ui/Glyphs.tsx";
 
 // ---- Hosts (V0.125, decision 0026 slice 1, Decision 0049 Pillar 5.1) ----
 
@@ -75,7 +76,7 @@ function HostRow({
       end={
         <>
           {word && <span class={counted ? "pst needs-login" : "pst"}>{word}</span>}
-          <span class="chev">›</span>
+          <span class="chev"><Chevron /></span>
         </>
       }
     />
@@ -444,13 +445,13 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
               onClick={() => go({ page: "providers", ...toHost })}
               title="Providers"
               desc={sh.noId ? "Cannot be read until it updates" : d ? providersSummary(d.providers, blocked, !!d.provErr) || "Reading…" : "Not read yet"}
-              end={<span class="chev">›</span>}
+              end={<span class="chev"><Chevron /></span>}
             />
             <Row
               onClick={() => go({ page: "devices" })}
               title="Sign-in & paired devices"
               desc="Manage signed-in devices, pending approvals, and pairing QR links."
-              end={<span class="chev">›</span>}
+              end={<span class="chev"><Chevron /></span>}
             />
           </Group>
           {api.setup && (
@@ -490,7 +491,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
               onClick={() => go({ page: "projects" })}
               title="Auto-merge, Agent says done, Tool approvals"
               desc="Repo-level Auto-merge rules and per-project Without asking settings live in Projects."
-              end={<span class="chev">›</span>}
+              end={<span class="chev"><Chevron /></span>}
             />
           </Group>
         </div>

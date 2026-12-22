@@ -1,5 +1,7 @@
 # V0.polish-visual-skins: 6-skin AA contrast, cascade fixes, still Warm Paper hover, and typography craft
 
+*Amended by V0.ui-marks: a cut-out on a beam wash is opaque in the glass skins, and the skin picker shows a small mock of the app.*
+
 → amends `V0.warm-polish`, `V0.depth-polish`, `V0.one-decision`, `V0.type-scale`.
 
 A visual audit of the web client across all six skins (light and dark) found primary-button cascade regressions, WCAG AA contrast failures on dark state fills and non-warm skins, unbridged elevation and translucent dark-glass cards, a `.chev` class collision that shrank Settings chevrons, and inconsistent focus rings, keycaps, markdown, diff, and scrollbar styling. Fixed without altering any feature surface.

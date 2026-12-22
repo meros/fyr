@@ -2,9 +2,9 @@
    never scrolls; each column scrolls on its own. In the rail only the middle (the load rings and slot pips per host,
    the quota lines) gives way: it is its own scroll area, so the sections, List, the bell, Changes, Settings and the
    host line keep their size and stay in view. The rings and the quota lines sit two to a row where they fit. A
-   short rail (under 1010 px, V0.189 for the Unread item; 940 px in V0.167, 860 px before) is compact: the key hints (g1…g6, \) go, as the tooltips name them, and a section's icon and
-   count share one row (V0.137's Slots can make seven sections), so two hosts and four
-   providers fit at 700 px. If even the fixed items do not fit, the rail itself scrolls. */
+   short rail (under 1010 px, V0.189 for the Unread item; 940 px in V0.167, 860 px before) is compact: the key hints
+   (g1…g6, \) go, as the tooltips name them (V0.137's Slots can make seven sections), so two hosts and four providers
+   fit at 700 px. If even the fixed items do not fit, the rail itself scrolls. */
 .shell{overflow:hidden}
 .app{grid-template-rows:minmax(0,1fr);overflow:hidden}
 .rail{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;container:rail/size}
@@ -19,12 +19,13 @@
 /* V0.152 (amends V0.99, V0.140, V0.141, V0.146 (5)): one card per host, centred: the ring (the load as a share of the
    cores), the host's short name, the slot meter (bar or pips) and a word under it only when it matters. Cards sit two
    to a row. (V0.quota-in-thread: the quota grid is gone from the rail.) */
+/* V0.ui-marks: the icon and its count share a row at every height: one shape of the control, whatever the window */
+.rail .ri[data-sec]{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:4px;row-gap:1px}
+.rail .ri[data-sec] :is(.l,.k){flex-basis:100%}
 @container rail (max-height: 1010px){
   .rail .ri .k{display:none}
   .rail .ri{padding:4px 0 4px}
   .rail .brand{margin-bottom:4px}
-  .rail .ri[data-sec]{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:4px;row-gap:1px}
-  .rail .ri[data-sec] .l{flex-basis:100%}
 }
 @media (max-height: 620px){
   .rail{padding:6px 6px;gap:2px}
@@ -201,7 +202,8 @@
    The full prose lives in the rail's HoverCard and the Status footer; the rail marks a busy host with a compact
    ink pill instead (phone already hides .hmw with multiple hosts in phone.css). */
 .rail .hm .hmw{display:none}
-.rail .hm.busy{--lv:var(--ink);width:68px;padding:2px;border-radius:var(--ui-radius-xs);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.rail .hm.busy{--lv:var(--ink);width:68px;gap:4px;padding:4px 6px 4px 4px;border-radius:var(--ui-radius-s);background:var(--raised);box-shadow:var(--lift-1)}
+.rail .hm.busy .hmr{grid-template-columns:14px minmax(8px,1fr) auto;column-gap:4px}
 .rail .hm.busy .hmv{color:var(--ink);font-weight:500}
 .hmr .hmk{color:var(--ink-muted);font-weight:400}
 
@@ -248,7 +250,7 @@ img{-webkit-user-drag:none}
 .slide{position:absolute;left:0;top:0;display:block;pointer-events:none;z-index:0}
 .slide.ready{transition:translate var(--spring-ms) var(--spring),width var(--spring-ms) var(--spring),height .2s ease-out,opacity .15s}
 .slide.under{background:var(--ink);border-radius:2px 2px 0 0}
-.seg>.slide{background:var(--night)}
+.seg>.slide{background:var(--ui-btn-bg);border-radius:calc(var(--ui-radius-s) - 2px);box-shadow:var(--ui-shadow-control)}
 .chg-seg>.slide{background:var(--select)}
 .prv-sw{position:relative}
 .prv-sw>.slide{background:var(--select);border-radius:var(--ui-radius-pill)}
@@ -639,6 +641,7 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-prog{font:var(--t-strong);color:var(--ink-muted)}
 .setup-step{border:1px solid transparent;border-radius:var(--r-m);padding:12px 14px;background:var(--raised);box-shadow:var(--lift-1);display:flex;flex-direction:column;gap:6px}
 .setup-step-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:var(--t-subheading)}
+.setup-acts:empty{display:none} /* a ready step has nothing to press: no gap for it */
 .setup-step-h strong{flex:1;min-width:0;overflow-wrap:anywhere}
 .setup-pill{flex:none;font:var(--t-badge);padding:2px 8px;border-radius:var(--ui-radius-pill);background:var(--sunken);color:var(--ink-muted)}
 .setup-pill.ok{color:var(--calm)}
@@ -692,8 +695,8 @@ a.dec-gh,a.ghm{text-decoration:none;display:inline-flex;align-items:center}
 .runc-fold[open]>summary{margin-bottom:6px}
 .runc-fold>summary{list-style:none}
 .runc-fold>summary::-webkit-details-marker{display:none}
-.runc-fold>summary::before{content:"▸";color:var(--ink-muted)}
-.runc-fold[open]>summary::before{content:"▾"}
+.runc-fold>summary::before{content:"";flex:none;width:12px;height:12px;background:var(--ink-muted);-webkit-mask:var(--chev) center/12px no-repeat;mask:var(--chev) center/12px no-repeat;transition:rotate .16s cubic-bezier(.22,1,.36,1)}
+.runc-fold[open]>summary::before{rotate:90deg}
 .ask .payload+.dec{margin-top:0}
 .dockrun .dock-full{flex:none;min-height:0}
 .dockrun .dock-full .runc-cmd{max-height:40dvh;overflow-y:auto} /* the whole command, after a press on its first line */

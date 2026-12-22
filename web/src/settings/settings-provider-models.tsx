@@ -7,6 +7,7 @@ import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx
 import { checkLine, MODELS_HOW, modelsFoot, modelParts, modelsAfter, needsCheck, offLimit, type ModelRow, type ModelsOp, type ProviderDTO } from "../providers.ts";
 import { type Run } from "./settings-load.ts";
 import { useFront } from "../front.ts";
+import { CloseIcon } from "../ui/Glyphs.tsx";
 
 /** V0.120 (amends V0.44, V0.50): the model chooser. What the provider reports, in two parts: On (what every model
  *  picker offers, in this order; a grip, ★ for the default, a switch) and Off (by name, a switch). Search from nine
@@ -155,7 +156,7 @@ export function ModelsGroup({ p, run, refresh, now, clockKnown }: { p: ProviderD
               <>
                 {m.manual && (
                   <button type="button" class="xb" aria-label={`Remove ${m.id}`} title="Remove" disabled={env.readOnly} onClick={() => void apply(m.id, { forget: m.id })}>
-                    ×
+                    <CloseIcon />
                   </button>
                 )}
                 <Switch on={false} label={`Offer ${m.id}`} onChange={() => void apply(m.id, { on: m.id })} />

@@ -44,6 +44,7 @@ import { UsagePage } from "./settings-usage.tsx";
 import { ThemePicker } from "../ui/ThemePicker.tsx";
 import { Button, cx } from "../ui/index.ts";
 import { useFront } from "../front.ts";
+import { Chevron } from "../ui/Glyphs.tsx";
 
 
 const OFFLINE = () => `No connection to Fyr. Settings show what was last read and cannot be changed until it is back.`;
@@ -245,7 +246,7 @@ export function Settings(p: SettingsProps) {
             {v.parent && (
               <>
                 <button type="button" class="crumb" onClick={() => p.go({ page: at.page })}>
-                  ‹ {v.parent}
+                  <Chevron back /> {v.parent}
                 </button>
                 <span class="sep">/</span>
               </>
@@ -306,7 +307,7 @@ function SettingsNav({ active, summaries, badges, onPick }: { active: PageId | n
               <span class="stn-s" title={phone ? undefined : summaries[x.id] /* the desktop cuts a long line with an ellipsis */}>{summaries[x.id]}</span>
               <span class="stn-a">
                 {(badges[x.id] ?? 0) > 0 && <span class="pst stn-n">{badges[x.id]}</span>}
-                {phone && <span class="chev">›</span>}
+                {phone && <span class="chev"><Chevron /></span>}
               </span>
             </button>
           ))}

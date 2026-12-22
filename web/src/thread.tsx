@@ -46,6 +46,7 @@ import { recordOf } from "./projects.ts";
 import { useGoals } from "./app-goals.tsx";
 import { Conversation } from "./conversation-ui.tsx";
 import { Button, cx } from "./ui/index.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 
 interface ThreadPaneProps {
@@ -145,7 +146,7 @@ export function ThreadPane(p: ThreadPaneProps) {
         <div class="tr">
           {p.onBack && (
             <Button class="btn back" onClick={p.onBack} aria-label="Back to the inbox">
-              ‹
+              <Chevron back />
             </Button>
           )}
           <div class="tt" title={t.title}>

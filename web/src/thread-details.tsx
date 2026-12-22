@@ -38,6 +38,7 @@ import { unavailableReason } from "./store.ts";
 import { usageLabel, usageTitle } from "./usage.ts";
 import { AnchoredOverlay, Button, CopyButton } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 export interface ThreadDetailsProps {
   t: Thread;
@@ -253,9 +254,7 @@ export function DetailsLine({ line }: { line: { text: string; hot: string } }) {
     <>
       <span class="tdtxt">{line.text}</span>
       {line.hot && <span class="tdhot">{line.hot}</span>}
-      <span class="tdchev" aria-hidden="true">
-        ›
-      </span>
+      <span class="tdchev" aria-hidden="true"><Chevron /></span>
     </>
   );
   return phone ? <span class="m-chip tdc">{body}</span> : body;

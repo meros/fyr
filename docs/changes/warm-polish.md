@@ -1,5 +1,7 @@
 # V0.warm-polish: a warm, calm finish on both fronts, the agent's replies in bubbles, and no coloured side stripes
 
+*Amended by V0.ui-marks: the segmented control's chosen part is a raised pill in a well, not an ink fill.*
+
 → base.css tokens, V0.section-bands, V0.empty-section-bands, V0.row-calm (5), V0.149 (the Run card). *Amends V0.section-bands (1) and V0.empty-section-bands (1): a section header has no band. Amends V0.row-calm (5): the age and the CPU reading are tabular figures in the UI face, not monospace.*
 
 Why: the client was usable but read as cool and busy: slate neutrals, monospace on every time and count, hard 1 px frames on every card, five kinds of filled chips in a thread's header, coloured left stripes to mark a card's state, and the agent's words loose on the page while the owner's sat in bubbles. Three rounds of design and an adversarial visual review on the mock screens (both fronts, light and dark) led to this finish.
