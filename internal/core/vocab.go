@@ -162,42 +162,6 @@ const (
 	DecisionEffect   DecisionKind = "effect"   // an effect Fyr runs once approved (SPEC 5.10)
 )
 
-// EffectKind is what an Effect does.
-type EffectKind string
-
-const (
-	EffectSend          EffectKind = "send"
-	EffectAnswer        EffectKind = "answer"
-	EffectInterrupt     EffectKind = "interrupt"
-	EffectStop          EffectKind = "stop"
-	EffectSetModel      EffectKind = "setModel"
-	EffectRefresh       EffectKind = "refresh"
-	EffectCancelMessage EffectKind = "cancelMessage"
-	EffectHandover      EffectKind = "handover"
-	// EffectRestart ends an unresponsive agent process and resumes its
-	// session in a new one (V0.143).
-	EffectRestart EffectKind = "restart"
-	// EffectCancel withdraws an open question; the agent package sends it
-	// to itself when the CLI cancels a request.
-	EffectCancel EffectKind = "cancel"
-	// EffectRun runs an approved EffectReq (SPEC 5.10): one of FyrEffects.
-	EffectRun EffectKind = "effect"
-	// EffectScript runs a script action's argv (V0.60).
-	EffectScript EffectKind = "script.run"
-	// EffectFeed asks the agent manager to deliver the thread's notices
-	// (the agent feed, #47): a message that starts a turn when the agent is
-	// idle; a running agent takes them at its next tool call.
-	EffectFeed EffectKind = "agent.feed"
-	// EffectThread starts a new thread with a first message (an agent
-	// action pressed with in: "new").
-	EffectThread EffectKind = "thread.create"
-	// EffectGit reads git after a run (#35): the thread's folder facts it
-	// carries, each workspace of its changes, and whether the branches of
-	// the records it references merged or went. Each read lands as an
-	// Input of a host change record.
-	EffectGit EffectKind = "git.observe"
-)
-
 // RunKind is how an action runs (SPEC 0.5 V0.60 (2)).
 type RunKind string
 

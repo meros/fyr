@@ -127,3 +127,53 @@ func findChange(t *Thread, ref string) (*Change, error) {
 	}
 	return nil, NoChange(ref)
 }
+
+const (
+	KindChangeOpen   = "change.open"
+	KindChangeUpdate = "change.update" // V0.101: status, revision and proof in one
+	KindPRObserved   = "pr.observed"
+)
+
+type (
+	// ChangeOpenArgs is change_open; PR is its canonical PR URL or "".
+	ChangeOpenArgs struct {
+		Open ChangeOpen
+		PR   string
+	}
+	// ChangeReply is what a change kind returns: a copy of the change, and
+	// whether the change or the revision is new.
+	ChangeReply struct {
+		Change Change
+		New    bool
+		// Notes are for the agent: the value Fyr reads of an observed field
+		// it sent, or that a PR it abandoned is still open (V0.101).
+		Notes []string
+	}
+	// ChangeUpdateArgs is change_update (V0.101): the report, a new
+	// revision and proof, each optional.
+	ChangeUpdateArgs struct {
+		Change   string
+		Update   ChangeUpdate
+		Revision *Revision
+		Evidence []Evidence
+	}
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindChangeOpen, From: agentOnly, Reduce: changeKind("open", func(t *Thread, in Input, now time.Time) (*Change, bool, error) {
+		a, err := argsOf[ChangeOpenArgs](in)
+		if err != nil {
+			return nil, false, err
+		}
+		if err := codeOnly(&a); err != nil {
+			return nil, false, err
+		}
+		c, made, err := OpenChange(t, a.Open, ByAgent, now)
+		if err != nil {
+			return nil, false, err
+		}
+		return forgeChangeOpen(t, c, a, now), made, nil
+	})})
+	RegisterKind(&InputKind{Name: KindChangeUpdate, From: agentOnly, Reduce: changeKindNotes("update", reportChange)})
+	RegisterKind(&InputKind{Name: KindPRObserved, From: observed, Reduce: reducePRObserved})
+}

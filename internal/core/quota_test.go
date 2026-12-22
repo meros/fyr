@@ -150,7 +150,7 @@ func TestOwnerMovesEndAQuotaWait(t *testing.T) {
 	th2 := &Thread{ID: "t_2", ActivityAt: at, Conversation: Conversation{
 		Failure: &Failure{Class: ClassQuota, Message: "Individual quota reached.", At: at},
 	}}
-	if why := Registry["thread.retry"].Available(th2, &View{}, at); why != "" {
+	if why := OwnerCommands["thread.retry"].Available(th2, &View{}, at); why != "" {
 		t.Fatalf("retry off: %s", why)
 	}
 }
@@ -220,7 +220,7 @@ func TestQuotaWaitSnoozeAndSettleWhenDone(t *testing.T) {
 	// settling once the resumed run finishes cleanly.
 	thSettle := CloneThread(th)
 	vSettle := &View{SeenAt: stoppedAt}
-	if why := Registry["thread.settleWhenDone"].Available(thSettle, vSettle, stoppedAt.Add(10*time.Minute)); why != "" {
+	if why := OwnerCommands["thread.settleWhenDone"].Available(thSettle, vSettle, stoppedAt.Add(10*time.Minute)); why != "" {
 		t.Fatalf("settleWhenDone disabled during quota wait: %q", why)
 	}
 	step(t, thSettle, vSettle, Input{Source: FromOwner, Kind: "thread.settleWhenDone"}, stoppedAt.Add(10*time.Minute))
@@ -334,7 +334,7 @@ func TestQuotaAutoContinueLoopProtection(t *testing.T) {
 	if strings.Contains(a.Reason, "Resets in") {
 		t.Fatalf("stale relative countdown leaked into Failed reason: %q", a.Reason)
 	}
-	if why := Registry["thread.settleWhenDone"].Available(th, v, now); why != "The last run failed" {
+	if why := OwnerCommands["thread.settleWhenDone"].Available(th, v, now); why != "The last run failed" {
 		t.Fatalf("settleWhenDone after loop stop: %q", why)
 	}
 	// Owner Retry resets the counter so future quota stops auto-continue again.

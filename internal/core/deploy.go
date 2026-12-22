@@ -235,3 +235,42 @@ func ChangesSelfDeployed(t *Thread, a SelfDeployedArgs, now time.Time) {
 		c.UpdatedAt = now
 	}
 }
+
+const (
+	KindDeployObserved = "deploy.observed"
+	KindSelfDeployed   = "deploy.self" // V0.82
+)
+
+type (
+	DeployObservedArgs struct {
+		Change string
+		Obs    DeployObs
+		// Probes: the thread's project has stage probes Fyr runs
+		// (V0.project-playbook), so a repo without any GitHub deployment
+		// keeps its watch.
+		Probes bool
+	}
+	// SelfDeployedArgs are the changes of a thread whose merge commit is in
+	// the build a self-deploy made live (V0.82).
+	SelfDeployedArgs struct {
+		Build   string
+		Changes []string
+	}
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindDeployObserved, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[DeployObservedArgs](in)
+		if err == nil {
+			ChangeDeployObserved(r.T, a.Change, a.Obs, a.Probes, now)
+		}
+		return Result{}, err
+	}})
+	RegisterKind(&InputKind{Name: KindSelfDeployed, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		a, err := argsOf[SelfDeployedArgs](in)
+		if err == nil {
+			ChangesSelfDeployed(r.T, a, now)
+		}
+		return Result{}, err
+	}})
+}

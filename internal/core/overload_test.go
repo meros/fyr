@@ -63,7 +63,7 @@ func TestOverloadStopWaitsAndRetries(t *testing.T) {
 	if NeedsOwnerNowAt(th, now) || !WorkGoingAt(th, now) {
 		t.Fatalf("needsOwner=%v workGoing=%v, want a wait that goes on", NeedsOwnerNowAt(th, now), WorkGoingAt(th, now))
 	}
-	if why := Registry["thread.settleWhenDone"].Available(th, v, now); why != "" {
+	if why := OwnerCommands["thread.settleWhenDone"].Available(th, v, now); why != "" {
 		t.Fatalf("settleWhenDone during the wait: %q", why)
 	}
 	if vs := CheckThread(th, v, now.Add(10*time.Second), nil); len(vs) != 0 {
@@ -149,7 +149,7 @@ func TestOverloadRetrySchedule(t *testing.T) {
 	if !logged {
 		t.Fatalf("run.ended does not carry the plain failure: %+v", last.Events)
 	}
-	if why := Registry["thread.settleWhenDone"].Available(th, v, now); why != "The last run failed" {
+	if why := OwnerCommands["thread.settleWhenDone"].Available(th, v, now); why != "The last run failed" {
 		t.Fatalf("settleWhenDone after the schedule: %q", why)
 	}
 	// The owner's Retry starts the schedule over.

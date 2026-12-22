@@ -507,3 +507,211 @@ func replaceAsks(t *Thread, ids []string, by string) []Event {
 	t.HeldAsks = drop(t.HeldAsks)
 	return evs
 }
+
+func init() {
+	register(&OwnerCommand{Name: "thread.answer", Label: "Answer",
+		Available: func(t *Thread, _ *View, _ time.Time) string {
+			if len(t.Decisions) == 0 {
+				return "Nothing to answer"
+			}
+			return ""
+		},
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+			id := a.Str("decisionId")
+			idx := -1
+			for i, d := range t.Decisions {
+				if d.ID == id {
+					idx = i
+				}
+			}
+			if idx < 0 {
+				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
+			}
+			d := t.Decisions[idx]
+			e := Effect{Kind: EffectAnswer, DecisionID: id}
+			if d.Kind == DecisionAsk {
+				raw, _ := a["answers"].(map[string]any)
+				// V0.ask-cancel: a question may be sent unanswered, named in skipped.
+				skip := map[string]bool{}
+				for _, s := range stringsOf(a["skipped"]) {
+					skip[s] = true
+				}
+				e.Answers = map[string]string{}
+				for _, q := range d.Questions {
+					s, _ := raw[q.Question].(string)
+					if skip[q.Question] {
+						if strings.TrimSpace(s) != "" {
+							return Result{}, fmt.Errorf("%w: question %q is answered and skipped", ErrBadArgs, q.Question)
+						}
+						e.Skipped = append(e.Skipped, q.Question)
+						continue
+					}
+					if strings.TrimSpace(s) == "" {
+						return Result{}, fmt.Errorf("%w: question %q has no answer", ErrBadArgs, q.Question)
+					}
+					e.Answers[q.Question] = s
+				}
+				for s := range skip {
+					if !slices.Contains(e.Skipped, s) {
+						return Result{}, fmt.Errorf("%w: %q is not a question of this card", ErrBadArgs, s)
+					}
+				}
+				if len(e.Answers) == 0 {
+					return Result{}, fmt.Errorf("%w: a card needs an answer to at least one question; cancel it to close it without one", ErrBadArgs)
+				}
+				e.Allow = true
+			} else {
+				e.Allow, _ = a["allow"].(bool)
+			}
+			var decline Decline
+			if d.Kind == DecisionEffect && !e.Allow {
+				var err error
+				if decline, err = declineOf(a); err != nil {
+					return Result{}, err
+				}
+			}
+			if d.Kind == DecisionEffect {
+				// V0.112: a yes whose effect must wait (a merge on pending
+				// checks) is refused, and the ask stays open.
+				if fx := FyrEffects[d.Effect.Action]; e.Allow && fx != nil && fx.Gate != nil {
+					if why := fx.Gate(t, d.Effect.Args); why != "" {
+						return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
+					}
+				}
+			}
+			t.Decisions = append(t.Decisions[:idx:idx], t.Decisions[idx+1:]...)
+			if len(t.Decisions) == 0 {
+				t.Decisions = nil
+			}
+			v.SeenAt = now
+			var res Result
+			switch {
+			case d.Kind == DecisionEffect:
+				// SPEC 5.10: the agent is not waiting; the owner's answer
+				// settles here, or becomes the Fyr effect it approved.
+				req := *d.Effect
+				req.Ask = d.ID // V0.merge-pending-held
+				answerEffect(t, &res, req, e.Allow, decline, now)
+			case d.Kind == DecisionAsk && d.Async:
+				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
+				answered(&res, d, e.Answers, e.Skipped)
+				stageAnswered(t, d, e.Answers) // V0.playbook-moments
+			default:
+				res.Effects = []Effect{e}
+			}
+			return res, nil
+		}})
+
+	// V0.ask-cancel: the owner closes a question card without answering it.
+	// The agent hears it, so it is not left waiting; a run that waits in the
+	// tool call hears a deny.
+	register(&OwnerCommand{Name: "thread.cancelAsk", Label: "Cancel question",
+		Available: func(t *Thread, _ *View, _ time.Time) string {
+			for _, d := range t.Decisions {
+				if d.Kind == DecisionAsk {
+					return ""
+				}
+			}
+			return "No question to cancel"
+		},
+		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
+			id := a.Str("decisionId")
+			idx := -1
+			for i, d := range t.Decisions {
+				if d.ID == id {
+					idx = i
+				}
+			}
+			if idx < 0 {
+				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
+			}
+			d := t.Decisions[idx]
+			if d.Kind != DecisionAsk {
+				return Result{}, fmt.Errorf("%w: %q is not a question; answer it instead", ErrBadArgs, id)
+			}
+			t.Decisions = append(t.Decisions[:idx:idx], t.Decisions[idx+1:]...)
+			if len(t.Decisions) == 0 {
+				t.Decisions = nil
+			}
+			v.SeenAt = now
+			var res Result
+			cancelled(&res, d)
+			if !d.Async { // a run waits in its tool call: withdraw it there
+				res.Effects = []Effect{{Kind: EffectCancel, DecisionID: id}}
+			}
+			return res, nil
+		}})
+}
+
+const (
+	KindChangeRequest  = "change.request"
+	KindDecisionOpened = "decision.opened"
+	KindDecisionGone   = "decision.withdrawn"
+)
+
+type (
+	// ChangeRequest is the agent's change_request: a Decision for the
+	// owner. FyrRepo: the thread works on Fyr's own repo (the engine reads
+	// it), the only place a fyr.deploy may be asked (V0.one-tool-vocabulary).
+	ChangeRequest struct {
+		ID, Change, Reason string
+		Ask                ChangeAsk
+		Args               map[string]any
+		FyrRepo            bool
+		// Settle: the agent says nothing is left once the merge lands
+		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
+		// read by the engine at the ask, as settle_request's auto.
+		Settle, SettleAuto bool
+		// Then: the agent waits for this playbook stage after the merge
+		// lands (V0.merge-then-stage), resolved by the engine.
+		Then *ThenOnLand
+		// After: the agent's short description of what it will do right
+		// after the merge lands (V0.merge-post-intent).
+		After string
+		// Elsewhere are the open and held merge asks of the host's other
+		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
+		Elsewhere []OtherAsk
+		// Brief is the agent's account of a merge ask and Facts what Fyr
+		// read of the PR at the ask (V0.merge-brief); both may be nil.
+		Brief *MergeBrief
+		Facts *MergeFacts
+	}
+	// OtherAsk is another thread's merge ask: its thread, its id, its
+	// canonical PR URL and the head it asks about.
+	OtherAsk struct {
+		Thread, ID, PR, Head string
+	}
+	// ChangeRequestReply is what change_request returns: the change it asks
+	// about (nil for a deploy that names none), the ask's id, and Again when
+	// an identical ask was still open, so a retry adds nothing
+	// (V0.one-tool-vocabulary).
+	ChangeRequestReply struct {
+		Change *Change
+		ID     string
+		Again  bool
+		// Elsewhere is the other thread's ask on the same PR and head that
+		// stands for this one: no second card (V0.merge-ask-one-per-pr).
+		Elsewhere *OtherAsk
+		// Rebriefed: Again, and the open ask took the newer brief
+		// (V0.merge-brief).
+		Rebriefed bool
+	}
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindChangeRequest, From: agentOnly, Reduce: reduceChangeRequest})
+	RegisterKind(&InputKind{Name: KindDecisionOpened, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+		d, err := argsOf[Decision](in)
+		if err != nil {
+			return Result{}, err
+		}
+		d.CreatedAt = now
+		DecisionOpened(r.T, d)
+		return Result{Events: []Event{{"decision.opened", map[string]any{"decision": d}}}}, nil
+	}})
+	RegisterKind(&InputKind{Name: KindDecisionGone, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+		id, _ := in.Args.(string)
+		DecisionClosed(r.T, id)
+		return Result{Events: []Event{{"decision.closed", map[string]any{"id": id, "answer": "withdrawn"}}}}, nil
+	}})
+}

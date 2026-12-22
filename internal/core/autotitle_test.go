@@ -32,7 +32,7 @@ func openChange(t *testing.T, th *Thread, v *View) Result {
 func TestAutoTitleAtFirstRunEndAndGoal(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
-	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": "Stämmer det?", "cwd": "/repo"}, ct0); err != nil {
+	if _, err := OwnerCommands["thread.create"].Apply(th, v, Args{"text": "Stämmer det?", "cwd": "/repo"}, ct0); err != nil {
 		t.Fatal(err)
 	}
 	if th.Title != "Stämmer det?" || th.TitleAuto != TitleAutoFirst {
@@ -76,7 +76,7 @@ func TestAutoTitleOnSettleAndGoalFirst(t *testing.T) {
 func TestNoAutoTitleForAGivenName(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
-	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": "go", "cwd": "/repo", "title": "Fix the flaky test"}, ct0); err != nil {
+	if _, err := OwnerCommands["thread.create"].Apply(th, v, Args{"text": "go", "cwd": "/repo", "title": "Fix the flaky test"}, ct0); err != nil {
 		t.Fatal(err)
 	}
 	if th.TitleAuto != "" {
@@ -160,7 +160,7 @@ func TestPressThreadPlaceholderIsTheLabel(t *testing.T) {
 		t.Fatal("another notice read as a press")
 	}
 	th, v := &Thread{ID: "t_1"}, &View{}
-	if _, err := Registry["thread.create"].Apply(th, v, Args{"text": text, "cwd": "/repo"}, ct0); err != nil {
+	if _, err := OwnerCommands["thread.create"].Apply(th, v, Args{"text": text, "cwd": "/repo"}, ct0); err != nil {
 		t.Fatal(err)
 	}
 	if th.Title != "Start #12 also" || th.TitleAuto != TitleAutoFirst {

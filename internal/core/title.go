@@ -105,7 +105,7 @@ type TitleMade struct {
 }
 
 func init() {
-	register(&Action{Name: "thread.regenerateTitle", Label: "Regenerate title",
+	register(&OwnerCommand{Name: "thread.regenerateTitle", Label: "Regenerate title",
 		Apply: func(_ *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
 			return Result{Effects: []Effect{{Kind: EffectTitle, ByOwner: true}}}, nil
 		}})
@@ -228,4 +228,79 @@ func CleanTitle(s string) string {
 		return string([]rune(line)[:MaxTitle-1]) + "…"
 	}
 	return line
+}
+
+// placeholderChars is the longest first title before the made one
+// (V0.auto-title (6)).
+const placeholderChars = 60
+
+// TitleFrom makes a first title from the first line of a prompt: the line,
+// or its first sentence when the line is long, else the line cut at a word
+// to placeholderChars. It stands until the start title (V0.auto-title).
+func TitleFrom(text string) string {
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(text), "\n", 2)[0])
+	if line == "" {
+		return "Image"
+	}
+	if utf8.RuneCountInString(line) <= placeholderChars {
+		return line
+	}
+	if i := strings.IndexAny(line, ".?!"); i > 0 && i+1 < len(line) && line[i+1] == ' ' {
+		if s := line[:i+1]; utf8.RuneCountInString(s) <= placeholderChars && len(strings.Fields(s)) >= 3 {
+			return strings.TrimSuffix(s, ".")
+		}
+	}
+	r := []rune(line)[:placeholderChars]
+	cut := string(r)
+	if i := strings.LastIndexByte(cut, ' '); i >= placeholderChars/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;:-") + "…"
+}
+
+func init() {
+	register(&OwnerCommand{Name: "thread.rename", Label: "Rename",
+		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
+			s := strings.TrimSpace(a.Str("title"))
+			if s == "" {
+				return Result{}, fmt.Errorf("%w: empty title", ErrBadArgs)
+			}
+			t.Title, t.TitleBy = s, ByOwner
+			return Result{}, nil
+		}})
+}
+
+// MaxTitle is the longest thread title in characters (V0.69).
+const MaxTitle = 80
+
+// reduceRetitle is the agent's thread_rename (V0.69): one trimmed line of at
+// most MaxTitle characters; a name the owner gave is kept.
+func reduceRetitle(r Rec, in Input, _ time.Time) (Result, error) {
+	a, _ := in.Args.(map[string]any)
+	title, _ := a["title"].(string)
+	title = strings.Join(strings.Fields(title), " ")
+	if title == "" {
+		return Result{}, &Rejection{Code: RejectBadArgs, Reason: "the title is empty"}
+	}
+	if utf8.RuneCountInString(title) > MaxTitle {
+		return Result{}, &Rejection{Code: RejectBadArgs, Reason: fmt.Sprintf("a title has at most %d characters", MaxTitle)}
+	}
+	if err := CanWrite(FieldThreadTitle, ByAgent, r.T.TitleBy, "this thread"); err != nil {
+		return Result{}, err
+	}
+	if r.T.Title == title && r.T.TitleBy == ByAgent {
+		return Result{}, nil
+	}
+	// V0.auto-title (1): the agent's rename to the title Fyr made still
+	// makes it the agent's, so Fyr's goal title keeps it.
+	r.T.Title, r.T.TitleBy = title, ByAgent
+	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByAgent}}}}, nil
+}
+
+const (
+	KindThreadRetitle = "thread.retitle"
+)
+
+func init() {
+	RegisterKind(&InputKind{Name: KindThreadRetitle, From: agentOnly, Reduce: reduceRetitle})
 }

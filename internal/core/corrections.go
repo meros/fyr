@@ -34,7 +34,7 @@ func changeRefresh(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 }
 
 func init() {
-	register(&Action{Name: KindChangeRefresh, Label: "Refresh now",
+	register(&OwnerCommand{Name: KindChangeRefresh, Label: "Refresh now",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			if len(t.Changes) == 0 && len(t.Refs) == 0 {
 				return "No change to read"

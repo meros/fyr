@@ -85,21 +85,6 @@ var NoticeRules = []NoticeRule{
 // thread's (V0.86).
 const EventSlot = "slot"
 
-// SlotMemoryArgs is slot.memory's (decision 0029 S2): why memory is short
-// and how many bytes the thread's job grew since its grant.
-type SlotMemoryArgs struct {
-	Why  string `json:"why"`
-	Grew uint64 `json:"grew"`
-}
-
-// SlotOverArgs is slot.over's (decision 0029 S3; V0.163: in % of the host): the job's class, its cost
-// measured now and the cost Fyr predicted.
-type SlotOverArgs struct {
-	Class     string  `json:"class"`
-	Live      float64 `json:"live"`
-	Predicted float64 `json:"predicted"`
-}
-
 // frozenFor names how long the work was frozen (V0.guard-wake, decision 0036
 // E6), so the agent can tell a timeout the freeze caused from a real failure.
 func frozenFor(d map[string]any) string {
@@ -431,30 +416,12 @@ func resultNotices(r Reduced) []Notice {
 	return out
 }
 
-func str(v any) string { s, _ := v.(string); return s }
-
 func aboutOn(on any) string {
 	s := str(on)
 	if s == OnThread || s == OnView || s == "" {
 		return cmpOr(s, "thread")
 	}
 	return "change:" + s
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
-
-// detail is the first line of an output, short, after a colon.
-func detail(out string) string {
-	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
-	if line == "" {
-		return ""
-	}
-	return ": " + strings.TrimSuffix(TruncHead(line, 160), ".")
 }
 
 // ranText is the sentence for something the owner ran.

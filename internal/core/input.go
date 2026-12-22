@@ -180,7 +180,7 @@ type InputKind struct {
 	Await bool
 }
 
-// Kinds are every Input kind by name: the owner's commands (Registry), the
+// Kinds are every Input kind by name: the owner's commands (OwnerCommands), the
 // agent's tools, the observers' facts and the effects' results.
 var Kinds = map[string]*InputKind{}
 

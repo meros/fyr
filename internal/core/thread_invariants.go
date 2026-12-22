@@ -920,7 +920,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 func checkAvailabilityMismatch(t *Thread, v *View, now time.Time) string {
 	var probs []string
 	avail := func(name string) bool {
-		a := Registry[name]
+		a := OwnerCommands[name]
 		return a != nil && a.Available(t, v, now) == ""
 	}
 	wantAvail := func(name string, want bool, ctx string) {

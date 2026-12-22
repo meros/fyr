@@ -94,7 +94,7 @@ func unparkChange(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 }
 
 func init() {
-	register(&Action{Name: KindChangePark, Label: "Not now",
+	register(&OwnerCommand{Name: KindChangePark, Label: "Not now",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			for i := range t.Changes {
 				if parkable(t, &t.Changes[i]) && !t.Changes[i].ParkHolds() {
@@ -104,7 +104,7 @@ func init() {
 			return "No change needs you"
 		},
 		Apply: parkChange})
-	register(&Action{Name: KindChangeUnpark, Label: "Undo Not now",
+	register(&OwnerCommand{Name: KindChangeUnpark, Label: "Undo Not now",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
 			for i := range t.Changes {
 				if t.Changes[i].Parked != nil {
@@ -115,3 +115,8 @@ func init() {
 		},
 		Apply: unparkChange})
 }
+
+const (
+	KindChangePark   = "change.park"   // the owner's Not now (V0.84)
+	KindChangeUnpark = "change.unpark" // its Undo (V0.84)
+)

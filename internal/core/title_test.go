@@ -11,7 +11,7 @@ import (
 func TestRegenerateTitleIsTheOwners(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Fix the login", TitleBy: ByOwner, ActivityAt: ct0}, &View{SeenAt: ct0}
-	a := Registry["thread.regenerateTitle"]
+	a := OwnerCommands["thread.regenerateTitle"]
 	if a == nil || a.Label != "Regenerate title" {
 		t.Fatalf("action %+v", a)
 	}

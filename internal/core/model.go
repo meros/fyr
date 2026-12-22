@@ -421,23 +421,6 @@ type Decision struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-// EffectReq is an effect the agent asked Fyr to run (SPEC 5.10, V0.12).
-type EffectReq struct {
-	// ID is the effect that runs it, set by the runner; a result reported
-	// later (a deploy) names it.
-	ID     string         `json:"id,omitempty"`
-	Action string         `json:"action"`
-	Args   map[string]any `json:"args"`
-	Reason string         `json:"reason,omitempty"`
-	// Ask is the decision whose yes runs this effect (V0.merge-pending-held):
-	// a merge the runner refuses only for pending CI puts that ask back.
-	Ask string `json:"ask,omitempty"`
-	// V0.merge-brief: on a merge ask, what the agent says of it and what
-	// Fyr read of the PR when it was asked.
-	Brief *MergeBrief `json:"brief,omitempty"`
-	Facts *MergeFacts `json:"facts,omitempty"`
-}
-
 type Question struct {
 	Question    string   `json:"question"`
 	Header      string   `json:"header,omitempty"`

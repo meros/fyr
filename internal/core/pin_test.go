@@ -10,14 +10,14 @@ import (
 func TestPinIsTheOwners(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{SeenAt: ct0}
-	if r := Registry["thread.unpin"].Available(th, v, ct0); r != "Not pinned" {
+	if r := OwnerCommands["thread.unpin"].Available(th, v, ct0); r != "Not pinned" {
 		t.Fatalf("unpin of an unpinned thread: %q", r)
 	}
 	step(t, th, v, Input{Source: FromOwner, Kind: "thread.pin"}, ct0)
 	if th.PinnedAt == nil || !th.PinnedAt.Equal(ct0) {
 		t.Fatalf("pinnedAt %v", th.PinnedAt)
 	}
-	if r := Registry["thread.pin"].Available(th, v, ct0); r != "Already pinned" {
+	if r := OwnerCommands["thread.pin"].Available(th, v, ct0); r != "Already pinned" {
 		t.Fatalf("pin of a pinned thread: %q", r)
 	}
 	step(t, th, v, Input{Source: FromOwner, Kind: "thread.unpin"}, ct0.Add(time.Minute))
@@ -94,7 +94,7 @@ func TestPinnedNeverAutoSettles(t *testing.T) {
 	if !SettlesWhenDone(th) || FindRule(th, "w_idle") == nil {
 		t.Fatalf("the agent's settle rules are not kept while pinned: %+v", th.Rules)
 	}
-	if r := Registry["thread.settle"].Available(th, v, ct0.Add(time.Hour)); r != "" {
+	if r := OwnerCommands["thread.settle"].Available(th, v, ct0.Add(time.Hour)); r != "" {
 		t.Fatalf("the owner cannot settle a pinned thread with the agent's rule armed: %q", r)
 	}
 

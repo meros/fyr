@@ -1,6 +1,9 @@
 package core
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // ellipsis marks where TruncHead and TruncTail cut.
 const ellipsis = "…"
@@ -74,4 +77,32 @@ func keepLast[T any](s []T, n int) []T {
 		return s[len(s)-n:]
 	}
 	return s
+}
+
+// str is v when it is a string, else "".
+func str(v any) string { s, _ := v.(string); return s }
+
+// cmpOr is a, or b when a is empty.
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// detail is the first line of an output, short, after a colon.
+func detail(out string) string {
+	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
+	if line == "" {
+		return ""
+	}
+	return ": " + strings.TrimSuffix(TruncHead(line, 160), ".")
+}
+
+// article is "a test", "an e2e".
+func article(kind string) string {
+	if kind != "" && strings.ContainsAny(kind[:1], "aeiou") {
+		return "an " + kind
+	}
+	return "a " + kind
 }

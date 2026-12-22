@@ -13,7 +13,7 @@ func TestAgentRename(t *testing.T) {
 	now := time.Date(2026, 11, 15, 13, 0, 0, 0, time.UTC)
 	th := &Thread{ID: "t1", Title: "Find the acme token"}
 	in := func(title string) Input {
-		return Input{Source: FromAgent, Kind: KindThreadRename, Thread: "t1", Args: map[string]any{"title": title}}
+		return Input{Source: FromAgent, Kind: KindThreadRetitle, Thread: "t1", Args: map[string]any{"title": title}}
 	}
 	th, _, _, err := Reduce(th, &View{}, in("  Acme token\n for Fyr  "), now)
 	if err != nil {
