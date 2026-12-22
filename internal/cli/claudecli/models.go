@@ -72,10 +72,7 @@ func (a Adapter) ask(ctx context.Context, l cli.Launch, wait time.Duration) ([]c
 	if err != nil {
 		return nil, false, err
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "claude"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	ctx, cancel := context.WithCancel(ctx)
 	ok := false
 	defer func() {

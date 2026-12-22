@@ -15,6 +15,7 @@ import (
 )
 
 type blockingInitAdapter struct {
+	cli.Unimplemented
 	started chan struct{}
 	gate    chan struct{}
 	sends   atomic.Int32

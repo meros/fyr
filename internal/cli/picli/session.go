@@ -723,15 +723,12 @@ func (c *session) answer(id string, req map[string]any) cli.Msg {
 		args, _ := req["input"].(map[string]any)
 		tool, input := ToolCall(raw, args)
 		callID := str(req, "id")
-		note := ""
-		if c.h.BeforeTool != nil && contains(cp.BeforeTool, tool) {
-			v := c.h.BeforeTool(cli.ToolCheck{Tool: tool, Input: input, ToolUseID: callID})
-			if v.Deny != "" {
-				return cli.Msg{"allow": false, "reason": v.Deny}
-			}
-			note = v.Note
+		gate := clikit.ToolGate{Check: cp.BeforeTool, Allowed: c.spec.AllowedTools, Mode: c.spec.PermissionMode}
+		d, reason, note := gate.Decide(c.h, cli.ToolCheck{Tool: tool, Input: input, ToolUseID: callID})
+		if d == clikit.GateDeny {
+			return cli.Msg{"allow": false, "reason": reason}
 		}
-		if c.asks(tool) && c.h.Permission != nil {
+		if d == clikit.GateAsk {
 			c.mu.Lock()
 			if c.exited || clikit.IsClosed(c.readDone) {
 				c.mu.Unlock()
@@ -779,14 +776,11 @@ func (c *session) answer(id string, req map[string]any) cli.Msg {
 	return cli.Msg{"allow": true}
 }
 
-// asks says whether a tool call waits for the owner's approval. Pi has no
-// permission modes of its own; Fyr's read as with claude: auto (the default)
-// and the bypass modes ask nothing, acceptEdits asks before a command or an
-// MCP tool, default and plan before anything that changes something. Fyr's
-// own tools never ask (AllowedTools); its gates run before, in every mode.
-func (c *session) asks(tool string) bool {
-	return clikit.NeedsPermission(c.spec.PermissionMode, tool, c.spec.AllowedTools)
-}
+// Pi has no permission modes of its own, so its gate reads Fyr's as with
+// claude (clikit.ToolGate): auto (the default) and the
+// bypass modes ask nothing, acceptEdits asks before a command or an MCP
+// tool, default and plan before anything that changes something. Fyr's own
+// tools never ask (AllowedTools); its gates run before, in every mode.
 
 // ToolCall is a pi tool call as Fyr names it, so its gates, approvals and
 // activity read it as they read claude's: bash is Bash with its command,
@@ -866,15 +860,6 @@ func prompt(content []cli.Msg) cli.Msg {
 }
 
 func str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
-
-func contains(xs []string, x string) bool {
-	for _, v := range xs {
-		if v == x {
-			return true
-		}
-	}
-	return false
-}
 
 func remove(xs []string, x string) []string {
 	out := xs[:0:0]

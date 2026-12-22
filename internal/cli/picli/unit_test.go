@@ -43,28 +43,6 @@ func TestToolCallNames(t *testing.T) {
 	}
 }
 
-func TestAsks(t *testing.T) {
-	t.Parallel()
-	for mode, want := range map[string][]string{
-		"":                  nil,
-		"auto":              nil,
-		"bypassPermissions": nil,
-		"acceptEdits":       {"Bash", "mcp__x__y"},
-		"default":           {"Bash", "Edit", "Write", "mcp__x__y"},
-	} {
-		c := &session{spec: spec{PermissionMode: mode, AllowedTools: []string{"mcp__fyr__*"}}}
-		var got []string
-		for _, tool := range []string{"Bash", "Read", "Edit", "Write", "Grep", "mcp__fyr__ask", "mcp__x__y"} {
-			if c.asks(tool) {
-				got = append(got, tool)
-			}
-		}
-		if !slices.Equal(got, want) {
-			t.Errorf("mode %q asks for %v, want %v", mode, got, want)
-		}
-	}
-}
-
 func TestEnvAndArgs(t *testing.T) {
 	t.Parallel()
 	l := cli.Launch{Auth: cli.Auth{Kind: cli.APIKey}, Key: "k", Model: "openrouter/acme/m",

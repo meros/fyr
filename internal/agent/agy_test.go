@@ -176,7 +176,7 @@ type reattachStubAdapter struct {
 
 func (a *reattachStubAdapter) ID() string { return "reattach-stub" }
 
-func (a *reattachStubAdapter) ReattachSession(p runner.Pipe, state cli.ReattachState, _ io.Writer, _ cli.Handlers) (cli.Session, error) {
+func (a *reattachStubAdapter) Reattach(p runner.Pipe, state cli.ReattachState, _ io.Writer, _ cli.Handlers) (cli.Session, error) {
 	a.mu.Lock()
 	a.got = state
 	a.queue = append([]cli.QueuedMessage(nil), state.Queued...)
@@ -213,9 +213,9 @@ func (s *reattachStubSession) CancelMessage(_ context.Context, uuid string) (boo
 }
 
 // V0.agy-reattach-queue: Adopt passes the thread's running flag and queued
-// outbox messages into SessionReattacher, so a restored queued message can be
+// outbox messages into Adapter.Reattach, so a restored queued message can be
 // cancelled after a fyrd restart.
-func TestAttachPassesQueuedOutboxToSessionReattacher(t *testing.T) {
+func TestAttachPassesQueuedOutboxToReattach(t *testing.T) {
 	t.Parallel()
 	sock := runner.SocketPath(t.TempDir())
 	srv := &runner.Server{Logf: t.Logf}
@@ -310,7 +310,7 @@ func TestAttachPassesQueuedOutboxToSessionReattacher(t *testing.T) {
 // ran with Fyr's MCP server is adopted with the same allowlist, its server
 // name, and its timer policy; one that ran without it is not given Fyr's
 // tools it never had.
-func TestAttachPassesTheMCPAllowlistToSessionReattacher(t *testing.T) {
+func TestAttachPassesTheMCPAllowlistToReattach(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
@@ -420,9 +420,9 @@ func TestUnknownCLIAdapter(t *testing.T) {
 }
 
 // V0.agy-subagents: Adopt forwards the profile's ConfigDir and the thread's
-// running tasks into SessionReattacher so agy can resume subagent transcript
+// running tasks into Adapter.Reattach so agy can resume subagent transcript
 // tailing after a fyrd restart.
-func TestAttachPassesConfigDirAndRunningTasksToSessionReattacher(t *testing.T) {
+func TestAttachPassesConfigDirAndRunningTasksToReattach(t *testing.T) {
 	t.Parallel()
 	sock := runner.SocketPath(t.TempDir())
 	srv := &runner.Server{Logf: t.Logf}

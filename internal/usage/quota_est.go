@@ -2,9 +2,7 @@ package usage
 
 import (
 	"math"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -48,60 +46,6 @@ func Weighted(c tokens.Count) float64 {
 // WeightedModel applies both kind weights and model tier weights.
 func WeightedModel(model string, c tokens.Count) float64 {
 	return Weighted(c) * ModelWeight(model)
-}
-
-var winSpanRE = regexp.MustCompile(`(?i)^(\d+(?:\.\d+)?)\s*(h|d|w|mo)(?:\s+(.+))?$`)
-
-// ParseWindow parses a canonical quota window name ("5 h", "7 d", "7 d Opus",
-// "5 h Gemini", "7 d Claude & GPT") into its span in hours and optional model
-// scope.
-func ParseWindow(name string) (spanHours float64, scope string) {
-	m := winSpanRE.FindStringSubmatch(strings.TrimSpace(name))
-	if m == nil {
-		return 0, ""
-	}
-	k, err := strconv.ParseFloat(m[1], 64)
-	if err != nil || k <= 0 {
-		return 0, ""
-	}
-	switch strings.ToLower(m[2]) {
-	case "h":
-		spanHours = k
-	case "d":
-		spanHours = k * 24
-	case "w":
-		spanHours = k * 24 * 7
-	case "mo":
-		spanHours = k * 24 * 30
-	}
-	return spanHours, strings.TrimSpace(m[3])
-}
-
-// ModelMatchesScope reports whether a ledger model id counts toward a scoped
-// quota window ("", "Opus", "Sonnet", "Haiku", "Gemini", "Claude & GPT").
-func ModelMatchesScope(model, scope string) bool {
-	sc := strings.ToLower(strings.TrimSpace(scope))
-	if sc == "" {
-		return true
-	}
-	low := strings.ToLower(model)
-	switch sc {
-	case "opus":
-		return strings.Contains(low, "opus")
-	case "sonnet":
-		return strings.Contains(low, "sonnet")
-	case "haiku":
-		return strings.Contains(low, "haiku")
-	case "gemini":
-		return strings.Contains(low, "gemini")
-	case "claude & gpt", "claude and gpt":
-		return strings.Contains(low, "claude") || strings.Contains(low, "opus") ||
-			strings.Contains(low, "sonnet") || strings.Contains(low, "haiku") ||
-			strings.Contains(low, "gpt") || strings.Contains(low, "o1") ||
-			strings.Contains(low, "o3") || strings.Contains(low, "o4")
-	default:
-		return strings.Contains(low, sc)
-	}
 }
 
 // QuotaWindowEst is one quota window's live state, pacing and calibrated
@@ -258,7 +202,7 @@ func (m *Meter) QuotaEstimate(now time.Time, statuses []quota.Status, l Lookup) 
 			}
 			since := now
 			for _, w := range e.st.Windows {
-				spanH, _ := ParseWindow(w.Name)
+				spanH, _ := quota.ParseWindow(w.Name)
 				if spanH > 0 {
 					start := windowStart(now, w.ResetsAt, spanH)
 					if start.Before(since) {
@@ -270,7 +214,7 @@ func (m *Meter) QuotaEstimate(now time.Time, statuses []quota.Status, l Lookup) 
 				if s.At.Before(since) {
 					since = s.At
 				}
-				if spanH, _ := ParseWindow(s.Window); spanH > 0 && !s.ResetsAt.IsZero() {
+				if spanH, _ := quota.ParseWindow(s.Window); spanH > 0 && !s.ResetsAt.IsZero() {
 					cs := s.ResetsAt.Add(-time.Duration(spanH * float64(time.Hour)))
 					if cs.Before(since) {
 						since = cs
@@ -322,7 +266,7 @@ func sumRows(rows []store.UsageAccountRow, from, to time.Time, scope string, inc
 		if r.At.After(to) {
 			continue
 		}
-		if !ModelMatchesScope(r.Model, scope) {
+		if !quota.ModelInScope(r.Model, scope) {
 			continue
 		}
 		raw += Total(r.Count)
@@ -347,7 +291,7 @@ func sameCycle(a, b time.Time) bool {
 }
 
 func estimateWindow(now time.Time, w quota.Window, rows []store.UsageAccountRow, samples []store.QuotaSample) QuotaWindowEst {
-	spanH, scope := ParseWindow(w.Name)
+	spanH, scope := quota.ParseWindow(w.Name)
 	est := QuotaWindowEst{
 		Name:      w.Name,
 		SpanHours: spanH,

@@ -56,10 +56,7 @@ func (m *Manager) adapterFor(id string) (cli.Adapter, error) {
 	if a, ok := m.cfg.Adapters[id]; ok {
 		return a, nil
 	}
-	if a, ok := adapters.Lookup(id); ok {
-		return a, nil
-	}
-	return nil, fmt.Errorf("no CLI adapter %q", id)
+	return adapters.Get(id)
 }
 
 // observe reports what the manager saw of a thread's process as an Input

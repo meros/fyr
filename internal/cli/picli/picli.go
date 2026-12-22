@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/launchenv"
@@ -292,10 +293,7 @@ func (a Adapter) start(l cli.Launch, h cli.Handlers, print ...string) (cli.Sessi
 			args = append(args, "--system-prompt", print[0])
 		}
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "pi"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	drop := slices.Concat(CredentialVars, l.Unset)
 	full := launchenv.AgentEnv(drop, env...) // #167, V0.review-hangs (1), V0.agent-folder-env
 	p, err := runner.Start(l.Runner, runner.Spawn{ID: l.ProcID, Key: l.RunnerKey, Binary: bin, Args: args, Dir: l.Dir,
@@ -397,13 +395,9 @@ func fnv32(b []byte) uint32 {
 	return h
 }
 
-// Reattach speaks RPC over a runner pipe kept across a restart of fyrd (V0.90).
-func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
-	return open(p, spec{Log: log}, h, true), nil
-}
-
-// ReattachSession is Reattach with the thread's known state (V0.90).
-func (Adapter) ReattachSession(p runner.Pipe, st cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
+// Reattach speaks RPC over a runner pipe kept across a restart of fyrd, with
+// the thread's known state (V0.90).
+func (Adapter) Reattach(p runner.Pipe, st cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return open(p, spec{Log: log, Session: st.SessionID, Model: st.Model, Running: st.Running,
 		Queued: st.Queued, AllowedTools: st.AllowedTools}, h, true), nil
 }
@@ -418,48 +412,9 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	if l.Dir == "" {
 		l.Dir = os.TempDir()
 	}
-	deny := cli.Handlers{Permission: func(cli.PermissionRequest) cli.PermissionReply {
-		return cli.Deny("Tools are disabled for this call.")
-	}}
-	sess, err := a.start(l, deny, system)
+	sess, err := a.start(l, clikit.DenyTools, system)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		sess.Kill()
-		<-sess.Done()
-	}()
-	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
-		if ctx.Err() != nil {
-			return "", fmt.Errorf("no answer in time")
-		}
-		return "", fmt.Errorf("pi: %v", err)
-	}
-	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": prompt}}, "print"); err != nil {
-		return "", fmt.Errorf("pi: %v", err)
-	}
-	for {
-		select {
-		case b, ok := <-sess.Events():
-			if !ok {
-				if serr := sess.Err(); serr != nil {
-					return "", fmt.Errorf("pi: %s", cli.ErrText(serr.Error(), "unknown error"))
-				}
-				return "", fmt.Errorf("pi: ended without a response")
-			}
-			for _, ev := range b.Events {
-				if e, ok := ev.(cli.TurnEnded); ok {
-					if onResult != nil {
-						onResult(e) // V0.usage-jobs
-					}
-					if e.IsError {
-						return "", fmt.Errorf("pi: %s", cli.ErrText(e.Text, "unknown error"))
-					}
-					return strings.TrimSpace(e.Text), nil
-				}
-			}
-		case <-ctx.Done():
-			return "", fmt.Errorf("no answer in time")
-		}
-	}
+	return clikit.PrintVia(ctx, sess, prompt, clikit.PrintOpts{Name: "pi", OnResult: onResult})
 }

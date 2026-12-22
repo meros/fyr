@@ -184,9 +184,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	}
 	id := cliID(meta.CLI)
 	ad, err := m.adapterFor(id)
-	sre, _ := ad.(cli.SessionReattacher)
-	re, _ := ad.(cli.Reattacher)
-	if err != nil || (sre == nil && re == nil) {
+	if err != nil {
 		return drop("no adapter can reattach " + id)
 	}
 	bgIDs := runningTaskIDs(t.Tasks)
@@ -255,50 +253,46 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	}
 	handlers := m.handlers(s)
 	var c cli.Session
-	if sre != nil {
-		// V0.agy-reattach-allowlist: an adapter that answers for Fyr's own
-		// tools does so from its own state, not the ACP handshake, so the
-		// state the process started with has to come back with it. Without
-		// this, every mcp__fyr__* call of an adopted agy process opened an
-		// approval card the owner had never seen before the restart.
-		state := cli.ReattachState{
-			SessionID:   t.SessionID,
-			Model:       t.Model,
-			Running:     t.Running,
-			Unsolicited: t.Running && t.RunUnsolicited,
-			Queued:      queued,
-			Reads:       cli.Reads(t.Conduct.Reads),
-		}
-		if m.cfg.Profile != nil {
-			state.ConfigDir = m.cfg.Profile(prof).Auth.ConfigDir
-		}
-		for _, k := range t.Tasks {
-			if k.Status == core.TaskRunning {
-				state.Tasks = append(state.Tasks, cli.Task{
-					ID:          k.ID,
-					ToolUseID:   k.ToolUseID,
-					Type:        k.Type,
-					Description: k.Description,
-					Background:  k.Background,
-					ToolUses:    k.ToolUses,
-					Tokens:      k.Tokens,
-				})
-			}
-		}
-		if meta.MCP {
-			state.AllowedTools = []string{fyrMCPTools}
-			// V0.agy-reattach-allowlist: the MCP server's name is part of
-			// Fyr's MCP config, not the handshake, so the eager tool names
-			// stay translatable across the restart too.
-			state.MCPServers = []cli.Msg{{"name": fyrMCPName}}
-			if !s.timers {
-				state.DisallowedTools = TimerTools
-			}
-		}
-		c, err = sre.ReattachSession(conn, state, w, handlers)
-	} else {
-		c, err = re.Reattach(conn, w, handlers)
+	// V0.agy-reattach-allowlist: an adapter that answers for Fyr's own
+	// tools does so from its own state, not the ACP handshake, so the
+	// state the process started with has to come back with it. Without
+	// this, every mcp__fyr__* call of an adopted agy process opened an
+	// approval card the owner had never seen before the restart.
+	state := cli.ReattachState{
+		SessionID:   t.SessionID,
+		Model:       t.Model,
+		Running:     t.Running,
+		Unsolicited: t.Running && t.RunUnsolicited,
+		Queued:      queued,
+		Reads:       cli.Reads(t.Conduct.Reads),
 	}
+	if m.cfg.Profile != nil {
+		state.ConfigDir = m.cfg.Profile(prof).Auth.ConfigDir
+	}
+	for _, k := range t.Tasks {
+		if k.Status == core.TaskRunning {
+			state.Tasks = append(state.Tasks, cli.Task{
+				ID:          k.ID,
+				ToolUseID:   k.ToolUseID,
+				Type:        k.Type,
+				Description: k.Description,
+				Background:  k.Background,
+				ToolUses:    k.ToolUses,
+				Tokens:      k.Tokens,
+			})
+		}
+	}
+	if meta.MCP {
+		state.AllowedTools = []string{fyrMCPTools}
+		// V0.agy-reattach-allowlist: the MCP server's name is part of
+		// Fyr's MCP config, not the handshake, so the eager tool names
+		// stay translatable across the restart too.
+		state.MCPServers = []cli.Msg{{"name": fyrMCPName}}
+		if !s.timers {
+			state.DisallowedTools = TimerTools
+		}
+	}
+	c, err = ad.Reattach(conn, state, w, handlers)
 	if err != nil {
 		m.unhold(s)
 		return drop(err.Error())

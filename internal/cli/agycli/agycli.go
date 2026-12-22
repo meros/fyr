@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/quota"
@@ -160,32 +161,20 @@ func Args(l cli.Launch, geminiDir string) []string {
 			args = append(args, "--add-dir", d)
 		}
 	}
-	if isBypassMode(l.PermissionMode) {
-		args = append(args, "--dangerously-skip-permissions")
-	}
 	return args
 }
 
-func isBypassMode(mode string) bool {
-	return mode == "bypassPermissions" || mode == "dontAsk"
-}
-
-// mapPermissionMode maps Fyr's permission mode words to ACP mode ids.
+// mapPermissionMode is agy's ACP mode for Fyr's permission mode
+// (V0.cli-adapter-contract): plan is agy's plan, every other mode is agy's
+// default, in which agy asks before a command or an edit. Fyr answers those
+// requests by its own mode (clikit.ToolGate), so its Bash gate runs on every
+// command, in every mode, as on claude and pi; auto and the bypass modes are
+// Fyr's to allow, not agy's.
 func mapPermissionMode(mode string) string {
-	switch strings.TrimSpace(mode) {
-	case "", "auto":
-		return "auto"
-	case "acceptEdits", "accept-edits":
-		return "accept-edits"
-	case "plan":
+	if strings.TrimSpace(mode) == "plan" {
 		return "plan"
-	case "default":
-		return "default"
-	case "bypassPermissions", "dontAsk":
-		return "" // handled via --dangerously-skip-permissions
-	default:
-		return mode
 	}
+	return "default"
 }
 
 // prepareGeminiDir sets up `--gemini-dir` when needed. For API-key providers
@@ -255,10 +244,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 		cleanup()
 		return nil, err
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "agy"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	s, err := startACP(acpSpec{
 		Binary:          bin,
 		Args:            Args(l, geminiDir),
@@ -292,14 +278,9 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	return s, nil
 }
 
-// Reattach speaks ACP over a runner pipe kept across a restart of fyrd (V0.90).
-func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
-	return openACP(p, acpSpec{Log: log}, h, true), nil
-}
-
-// ReattachSession speaks ACP over a runner pipe with the thread's known
-// session state restored across a restart of fyrd (V0.90, V0.agy-reattach-queue).
-func (Adapter) ReattachSession(p runner.Pipe, state cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
+// Reattach speaks ACP over a runner pipe kept across a restart of fyrd, with
+// the thread's known session state restored (V0.90, V0.agy-reattach-queue).
+func (Adapter) Reattach(p runner.Pipe, state cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return openACP(p, acpSpec{
 		Log:                 log,
 		SessionID:           state.SessionID,
@@ -333,67 +314,11 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	if l.Dir == "" {
 		l.Dir = os.TempDir()
 	}
-	denyAll := cli.Handlers{
-		Permission: func(cli.PermissionRequest) cli.PermissionReply {
-			return cli.Deny("Tools are disabled for this call.")
-		},
-	}
-	sess, err := a.Start(l, denyAll)
+	sess, err := a.Start(l, clikit.DenyTools)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		sess.Kill()
-		<-sess.Done()
-	}()
-	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
-		if ctx.Err() != nil {
-			return "", fmt.Errorf("no answer in time")
-		}
-		return "", fmt.Errorf("agy: %v", err)
-	}
-	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": prompt}}, "print"); err != nil {
-		return "", fmt.Errorf("agy: %v", err)
-	}
-	var lastText string
-	for {
-		select {
-		case b, ok := <-sess.Events():
-			if !ok {
-				if ctx.Err() != nil {
-					return "", fmt.Errorf("no answer in time")
-				}
-				if lastText != "" {
-					return strings.TrimSpace(lastText), nil
-				}
-				if serr := sess.Err(); serr != nil {
-					return "", fmt.Errorf("agy: %s", cli.ErrText(serr.Error(), "unknown error"))
-				}
-				return "", fmt.Errorf("agy: ended without a response")
-			}
-			for _, ev := range b.Events {
-				switch e := ev.(type) {
-				case cli.Message:
-					if e.Role == cli.Assistant {
-						lastText += e.PlainText()
-					}
-				case cli.TurnEnded:
-					if onResult != nil {
-						onResult(e) // V0.usage-jobs
-					}
-					if e.IsError {
-						return "", fmt.Errorf("agy: %s", cli.ErrText(e.Text, "unknown error"))
-					}
-					if e.Text != "" {
-						return strings.TrimSpace(e.Text), nil
-					}
-					return strings.TrimSpace(lastText), nil
-				}
-			}
-		case <-ctx.Done():
-			return "", fmt.Errorf("no answer in time")
-		}
-	}
+	return clikit.PrintVia(ctx, sess, prompt, clikit.PrintOpts{Name: "agy", OnResult: onResult, AssistantText: true})
 }
 
 func (Adapter) SessionsDir(a cli.Auth) string { return SessionsDir(a) }

@@ -5,6 +5,8 @@
 package adapters
 
 import (
+	"fmt"
+
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/agycli"
 	"github.com/meros/fyr/internal/cli/claudecli"
@@ -39,8 +41,29 @@ func Lookup(id string) (cli.Adapter, bool) {
 	return a, ok
 }
 
+// Get is Lookup with an error that names the id, for a caller that cannot go
+// on without the adapter.
+func Get(id string) (cli.Adapter, error) {
+	if a, ok := Lookup(id); ok {
+		return a, nil
+	}
+	return nil, fmt.Errorf("no CLI adapter %q", ID(id))
+}
+
 // All are the built-in adapters, Default first.
 func All() []cli.Adapter { return append([]cli.Adapter{}, order...) }
+
+// QuotaReaders are the built-in adapters that read their own login's quota,
+// by quota kind (Caps.LoginQuota).
+func QuotaReaders() map[string]cli.QuotaReader {
+	out := map[string]cli.QuotaReader{}
+	for _, a := range order {
+		if r, ok := a.(cli.QuotaReader); ok && a.Caps().LoginQuota != "" {
+			out[a.Caps().LoginQuota] = r
+		}
+	}
+	return out
+}
 
 // ByLoginKind is the adapter whose cli-login the UI calls kind.
 func ByLoginKind(kind string) (cli.Adapter, bool) {

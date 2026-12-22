@@ -419,7 +419,7 @@ func TestEnvAndArgs(t *testing.T) {
 		AddDirs:        []string{"/extra"},
 		PermissionMode: "bypassPermissions",
 	}, ""), " ")
-	if gotArgs != "acp --stdio --gemini-dir /cfg/.gemini --add-dir /extra --dangerously-skip-permissions" {
+	if gotArgs != "acp --stdio --gemini-dir /cfg/.gemini --add-dir /extra" {
 		t.Fatalf("args: %q", gotArgs)
 	}
 	if got := a.FastModel([]cli.Model{{ID: "gemini-4-neon"}, {ID: "gemini-3.8-flash"}, {ID: "gemini-4-hydrogen"}}, nil, false); got != "gemini-4-hydrogen" {
@@ -511,6 +511,7 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 	t.Parallel()
 	l := fakeLaunch(t)
 	l.AllowedTools = []string{"mcp__fyr__*"}
+	l.PermissionMode = "default" // Fyr's mode asks the owner before a command (V0.cli-adapter-contract)
 	var asked []string
 	var gated []string
 	sess, err := Adapter{}.Start(l, cli.Handlers{
@@ -913,7 +914,7 @@ func TestACPReattachFinishesMidTurn(t *testing.T) {
 			{12, []byte(`{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}`)},
 		},
 	}
-	sess, err := Adapter{}.ReattachSession(p, cli.ReattachState{
+	sess, err := Adapter{}.Reattach(p, cli.ReattachState{
 		SessionID: "s1",
 		Model:     "gemini-4-neon",
 		Running:   true,
@@ -1082,7 +1083,7 @@ func (p *chanPipe) Pid() int          { return 42 }
 func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 	t.Parallel()
 	p := newChanPipe()
-	sess, err := Adapter{}.ReattachSession(p, cli.ReattachState{
+	sess, err := Adapter{}.Reattach(p, cli.ReattachState{
 		SessionID: "s1",
 		Model:     "gemini-4-neon",
 		Running:   true,
@@ -1709,7 +1710,7 @@ func TestACPReactiveWakeupInterruptAndFallbackSettle(t *testing.T) {
 func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
 	t.Parallel()
 	p := newChanPipe()
-	sess, err := Adapter{}.ReattachSession(p, cli.ReattachState{
+	sess, err := Adapter{}.Reattach(p, cli.ReattachState{
 		SessionID: "s1",
 		Model:     "gemini-4-neon",
 		Queued: []cli.QueuedMessage{
@@ -1998,7 +1999,7 @@ func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-settle: ReattachSession restores pre-restart promoted
+// V0.agy-reattach-settle: Reattach restores pre-restart promoted
 // background commands so their completion emits task_notification + updated
 // background_tasks_changed without duplicating tool_use.
 func TestACPReattachRestoresBackgroundToolTask(t *testing.T) {

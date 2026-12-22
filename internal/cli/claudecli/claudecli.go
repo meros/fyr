@@ -190,10 +190,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "claude"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	c, err := streamjson.Start(streamjson.Spec{Binary: bin, Args: Args(l), Dir: l.Dir, Env: env, Unset: l.Unset, Log: l.Log, Cgroup: l.Cgroup, Wrap: l.Wrap,
 		Runner: l.Runner, ID: l.ProcID, Key: l.RunnerKey, Meta: l.Meta})
 	if err != nil {
@@ -228,10 +225,7 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	if err != nil {
 		return "", err
 	}
-	bin := l.Binary
-	if bin == "" {
-		bin = "claude"
-	}
+	bin := cli.BinaryOf(l.Binary, a)
 	cmd := proc.Command(ctx, bin, printArgs(l.Model, l.Effort, system)...)
 	cmd.Dir = l.Dir
 	cmd.Env = streamjson.Env(env...) // #167, V0.agent-env
@@ -275,8 +269,9 @@ func printResult(b []byte) (cli.Msg, bool) {
 	return m, true
 }
 
-// Reattach speaks to a process the runner kept across a restart (V0.90).
-func (Adapter) Reattach(p runner.Pipe, log io.Writer, h cli.Handlers) (cli.Session, error) {
+// Reattach speaks to a process the runner kept across a restart (V0.90);
+// stream-json carries the session's state itself, so state is not needed.
+func (Adapter) Reattach(p runner.Pipe, _ cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	c := streamjson.Open(p, log, func(c *streamjson.Client) { wire(c, h) })
 	return newSession(c), nil
 }

@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/fsutil"
@@ -225,9 +226,11 @@ type Service struct {
 	// anthropic-oauth read (fyrd wires claudecli.Credentials, which also
 	// reads macOS's Keychain); nil reads the folder's .credentials.json.
 	Credentials func(configDir string) ([]byte, error)
-	// ReadAgyUsage reads an Antigravity account's quota JSON via `agy`
-	// (fyrd wires agycli.ReadUsage); nil reads none.
-	ReadAgyUsage func(ctx context.Context, binary, configDir string) ([]byte, error)
+	// Readers read the quota kinds a CLI reads itself, by kind (an adapter's
+	// Caps.LoginQuota; fyrd wires every built-in adapter that is a
+	// cli.QuotaReader). A kind with no reader here and no reader of its own
+	// in this package reads nothing.
+	Readers map[string]cli.QuotaReader
 	// Place decides where a CLI quota read runs (V0.agy-quota-background):
 	// fyrd gives a context whose proc.Commands start in a scope of their own
 	// under the agents' slice at background weight, not in fyrd's cgroup.
@@ -329,12 +332,13 @@ func (s *Service) Get(ctx context.Context) []Status {
 		go func(t target) {
 			defer wg.Done()
 			lim := fetchLimit
-			if t.spec.Kind == KindAgy {
+			byCLI := s.Readers[t.spec.Kind] != nil
+			if byCLI {
 				lim = cliFetchLimit
 			}
 			fctx, cancel := context.WithTimeout(context.Background(), lim)
 			defer cancel()
-			if t.spec.Kind == KindAgy && s.Place != nil {
+			if byCLI && s.Place != nil {
 				fctx = s.Place(fctx)
 			}
 			r := s.fetch(fctx, t)
@@ -491,8 +495,9 @@ func (s *Service) Observe(profile string, r cli.RateLimit) {
 }
 
 // NormalizeWindow maps common window spellings ("5h", "five_hour", "7d",
-// "seven_day", "seven_day_opus", "gemini-5h", "weekly gemini") to Fyr's
-// canonical names ("5 h", "7 d", "7 d Opus", "5 h Gemini", "7 d Gemini").
+// "seven_day", "seven_day_opus", "weekly gemini models") to Fyr's canonical
+// names ("5 h", "7 d", "7 d Opus", "7 d gemini"). A CLI's own window ids
+// ("gemini-5h") are its QuotaReader's (Service.normalizeWindow).
 func NormalizeWindow(name string) string {
 	s := strings.TrimSpace(name)
 	switch strings.ToLower(strings.ReplaceAll(s, " ", "")) {
@@ -504,10 +509,84 @@ func NormalizeWindow(name string) string {
 	if n := windowName(strings.ToLower(s)); n != "" {
 		return n
 	}
-	if n := normalizeAgyWindow(s); n != "" {
+	if n := spanScope(s); n != "" {
 		return n
 	}
 	return s
+}
+
+// spanScope reads "<span> <scope>" spellings ("5h gemini", "weekly gemini
+// models", "7 d claude and gpt") as "<span> <scope>" in Fyr's words.
+func spanScope(s string) string {
+	fields := strings.Fields(s)
+	span := func(tok string) string {
+		if n := SpanName(tok); n != "" {
+			return n
+		}
+		if windowHours(tok) < math.MaxFloat64 {
+			return strings.TrimSpace(tok)
+		}
+		return ""
+	}
+	for n := 1; n <= 2 && n < len(fields); n++ {
+		if sp := span(strings.Join(fields[:n], " ")); sp != "" {
+			if scope := ScopeName(strings.Join(fields[n:], " ")); scope != "" {
+				return sp + " " + scope
+			}
+		}
+	}
+	return ""
+}
+
+var (
+	spanRE    = regexp.MustCompile(`^(\d+)\s*(h|hr|hours?|d|days?|w|wk|weeks?|mo|months?)$`)
+	modelsSuf = regexp.MustCompile(`(?i)\s+models?$`)
+	andWord   = regexp.MustCompile(`(?i)\s+and\s+`)
+)
+
+// SpanName is Fyr's span for a window spelling ("5h", "five_hour", "weekly",
+// "7 days" are "5 h", "5 h", "7 d", "7 d"), or "" when it is not one.
+func SpanName(window string) string {
+	w := strings.ToLower(strings.TrimSpace(window))
+	switch strings.ReplaceAll(w, " ", "") {
+	case "5h", "five_hour", "5_hour", "5hours", "5hour":
+		return "5 h"
+	case "weekly", "week", "1w", "7d", "seven_day", "7_day", "7days", "7day":
+		return "7 d"
+	case "daily", "day", "1d", "one_day":
+		return "1 d"
+	case "hourly", "hour", "1h", "one_hour":
+		return "1 h"
+	case "monthly", "month", "1mo", "one_month":
+		return "1 mo"
+	}
+	if m := spanRE.FindStringSubmatch(w); m != nil {
+		u := m[2]
+		switch {
+		case strings.HasPrefix(u, "mo"):
+			u = "mo"
+		case strings.HasPrefix(u, "h"):
+			u = "h"
+		case strings.HasPrefix(u, "d"):
+			u = "d"
+		case strings.HasPrefix(u, "w"):
+			u = "w"
+		}
+		return m[1] + " " + u
+	}
+	return ""
+}
+
+// ScopeName is a window scope in Fyr's words: "Claude and GPT models" is
+// "Claude & GPT".
+func ScopeName(group string) string {
+	s := strings.TrimSpace(group)
+	if s == "" {
+		return ""
+	}
+	s = modelsSuf.ReplaceAllString(s, "")
+	s = andWord.ReplaceAllString(s, " & ")
+	return strings.TrimSpace(s)
 }
 
 // windowKey is a provider's window key: a span ("five_hour", "seven_day")
@@ -537,22 +616,11 @@ func windowName(key string) string {
 	return n + " " + sc
 }
 
-// windowHours is how long a window name's span is, for its order.
+// windowHours is how long a window name's span is, for its order; a name
+// that is not a window comes last.
 func windowHours(name string) float64 {
-	var k float64
-	var u string
-	if _, err := fmt.Sscanf(name, "%g %s", &k, &u); err != nil {
-		return math.MaxFloat64
-	}
-	switch u {
-	case "h":
-		return k
-	case "d":
-		return k * 24
-	case "w":
-		return k * 24 * 7
-	case "mo":
-		return k * 24 * 30
+	if h, _ := ParseWindow(name); h > 0 {
+		return h
 	}
 	return math.MaxFloat64
 }
@@ -582,7 +650,7 @@ func (s *Service) ResetOf(ctx context.Context, profile, window string) (string, 
 	if st == nil {
 		return "", time.Time{}, fmt.Errorf("provider %q has no quota tracking", profile)
 	}
-	if st.Balance != nil || (st.Kind != KindAnthropic && st.Kind != KindAgy && len(st.Windows) == 0) {
+	if st.Balance != nil || (st.Kind != KindAnthropic && s.Readers[st.Kind] == nil && len(st.Windows) == 0) {
 		return "", time.Time{}, fmt.Errorf("provider %q uses a balance, not reset windows", profile)
 	}
 	if st.Stale {
@@ -602,7 +670,7 @@ func (s *Service) ResetOf(ctx context.Context, profile, window string) (string, 
 	}
 	now := s.now()
 	var picked *Window
-	if want := NormalizeWindow(window); want != "" {
+	if want := s.normalizeWindow(window); want != "" {
 		for i := range st.Windows {
 			if strings.EqualFold(st.Windows[i].Name, want) {
 				picked = &st.Windows[i]
@@ -670,16 +738,19 @@ func (s *Service) ResetOf(ctx context.Context, profile, window string) (string, 
 // sortWindows orders windows by span (5 h before 7 d), the whole-account
 // window before its scoped ones ("7 d" before "7 d Opus"), then by name.
 func sortWindows(ws []Window) {
-	sort.SliceStable(ws, func(i, j int) bool {
-		a, b := ws[i].Name, ws[j].Name
-		if ha, hb := windowHours(a), windowHours(b); ha != hb {
-			return ha < hb
-		}
-		if len(a) != len(b) && (strings.HasPrefix(b, a) || strings.HasPrefix(a, b)) {
-			return len(a) < len(b)
-		}
-		return a < b
-	})
+	sort.SliceStable(ws, func(i, j int) bool { return LessWindow(ws[i].Name, ws[j].Name) })
+}
+
+// LessWindow orders window names: shorter spans first, then a name before
+// the ones it starts ("7 d" before "7 d Opus"), then by name.
+func LessWindow(a, b string) bool {
+	if ha, hb := windowHours(a), windowHours(b); ha != hb {
+		return ha < hb
+	}
+	if len(a) != len(b) && (strings.HasPrefix(b, a) || strings.HasPrefix(a, b)) {
+		return len(a) < len(b)
+	}
+	return a < b
 }
 
 // streamWindows reads a session's rate-limit report: Used is a fraction
@@ -708,14 +779,44 @@ func (s *Service) fetch(ctx context.Context, t target) result {
 	switch t.spec.Kind {
 	case KindAnthropic:
 		return s.fetchAnthropic(ctx, t)
-	case KindAgy:
-		return s.fetchAgy(ctx, t)
 	case KindDeepSeek:
 		return s.fetchDeepSeek(ctx, t)
 	case KindOpenRouter:
 		return s.fetchOpenRouter(ctx, t)
 	}
+	if r := s.Readers[t.spec.Kind]; r != nil {
+		return s.fetchCLI(ctx, t, r)
+	}
 	return result{err: &fail{class: errOther, msg: "Unknown quota kind"}}
+}
+
+// fetchCLI reads a login's windows through its CLI (cli.QuotaReader).
+func (s *Service) fetchCLI(ctx context.Context, t target, r cli.QuotaReader) result {
+	cws, err := r.ReadQuota(ctx, cli.QuotaRead{Binary: t.binary, ConfigDir: t.spec.ConfigDir, Home: s.home})
+	if err != nil {
+		var qe *cli.QuotaError
+		if !errors.As(err, &qe) {
+			qe = &cli.QuotaError{Msg: "Could not read the quota", Detail: secretLike.ReplaceAllString(err.Error(), "[token]")}
+		}
+		return result{err: &fail{class: quotaClass[qe.Class], msg: qe.Msg, detail: qe.Detail}}
+	}
+	ws := make([]Window, 0, len(cws))
+	for _, w := range cws {
+		ws = append(ws, Window{Name: w.Name, UsedPct: w.UsedPct, ResetsAt: w.ResetsAt})
+	}
+	return result{windows: ws}
+}
+
+var quotaClass = map[cli.QuotaClass]errClass{cli.QuotaOther: errOther, cli.QuotaTransient: errTransient, cli.QuotaLimited: errLimited, cli.QuotaSlow: errSlow}
+
+// normalizeWindow is NormalizeWindow after the CLIs' own window ids.
+func (s *Service) normalizeWindow(name string) string {
+	for _, r := range s.Readers {
+		if n := r.QuotaWindowName(name); n != "" {
+			return n
+		}
+	}
+	return NormalizeWindow(name)
 }
 
 func (s *Service) client() *http.Client {
@@ -775,7 +876,7 @@ func (s *Service) get(ctx context.Context, url, token string, hdr map[string]str
 }
 
 const (
-	loginExpired = "Login expired; run this provider once"
+	LoginExpired = "Login expired; run this provider once"
 	noToken      = "No token yet; paste it in Settings → Providers"
 )
 
@@ -836,7 +937,7 @@ func (s *Service) fetchAnthropic(ctx context.Context, t target) result {
 		}
 	}
 	if ms := cred.OAuth.ExpiresAt; ms > 0 && s.now().After(time.UnixMilli(int64(ms))) {
-		return result{err: &fail{class: errOther, msg: loginExpired}}
+		return result{err: &fail{class: errOther, msg: LoginExpired}}
 	}
 	// The reply holds more than the windows (flags, numbers, other objects):
 	// read it loosely (found live: a strict decode failed and the 5 h window
@@ -844,7 +945,7 @@ func (s *Service) fetchAnthropic(ctx context.Context, t target) result {
 	// window (seven_day_opus, seven_day_sonnet) or a new one is never left out.
 	var u map[string]json.RawMessage
 	if f := s.get(ctx, t.spec.BaseURL+"/api/oauth/usage", cred.OAuth.AccessToken,
-		map[string]string{"anthropic-beta": "oauth-2025-04-20"}, &u, loginExpired); f != nil {
+		map[string]string{"anthropic-beta": "oauth-2025-04-20"}, &u, LoginExpired); f != nil {
 		return result{err: f}
 	}
 	var ws []Window

@@ -3,7 +3,6 @@ package engine
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -60,11 +59,6 @@ type PickResult struct {
 	Reason        string
 }
 
-var (
-	pickWindowRE = regexp.MustCompile(`(?i)^\d+\s*(?:h|d|w|mo)(?:\s+(.+))?$`)
-	pickOpenAIRE = regexp.MustCompile(`(?:^|[-/])o[134](?:$|-)`)
-)
-
 func defaultPickClock(at, now time.Time) string {
 	loc := now.Location()
 	if loc == nil {
@@ -77,76 +71,11 @@ func defaultPickClock(at, now time.Time) string {
 	return a.Format("2 Jan 15:04")
 }
 
-func hasWord(s, word string) bool {
-	for _, f := range strings.FieldsFunc(s, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9')
-	}) {
-		if f == word {
-			return true
-		}
-	}
-	return false
-}
-
-// modelScopeKind classifies a quota window name's model scope, or returns ""
-// for unscoped span windows ("5 h", "7 d", "1 d", "1 mo") and non-model scopes.
-func modelScopeKind(windowName string) string {
-	m := pickWindowRE.FindStringSubmatch(strings.TrimSpace(windowName))
-	if m == nil || strings.TrimSpace(m[1]) == "" {
-		return ""
-	}
-	sc := strings.ToLower(strings.TrimSpace(m[1]))
-	switch {
-	case strings.Contains(sc, "gemini"):
-		return "gemini"
-	case strings.Contains(sc, "claude") || strings.Contains(sc, "gpt") || sc == "3p":
-		return "claude-gpt"
-	case sc == "opus" || hasWord(sc, "opus"):
-		return "opus"
-	case sc == "sonnet" || hasWord(sc, "sonnet"):
-		return "sonnet"
-	case sc == "haiku" || hasWord(sc, "haiku"):
-		return "haiku"
-	default:
-		return ""
-	}
-}
-
+// windowMatchesModel says whether a quota window binds a model
+// (quota.ModelInScope).
 func windowMatchesModel(windowName, resolvedModel string) bool {
-	kind := modelScopeKind(windowName)
-	if kind == "" {
-		return true
-	}
-	m := strings.ToLower(strings.TrimSpace(resolvedModel))
-	if m == "" {
-		return true
-	}
-	switch kind {
-	case "gemini", "claude-gpt":
-		switch {
-		case strings.Contains(m, "gemini"):
-			return kind == "gemini"
-		case strings.Contains(m, "claude") || strings.Contains(m, "opus") || strings.Contains(m, "sonnet") ||
-			strings.Contains(m, "haiku") || strings.Contains(m, "gpt") || strings.Contains(m, "openai") ||
-			pickOpenAIRE.MatchString(m):
-			return kind == "claude-gpt"
-		default:
-			return true // unclassifiable model keeps scoped windows conservatively
-		}
-	case "opus", "sonnet", "haiku":
-		switch {
-		case strings.Contains(m, "opus"):
-			return kind == "opus"
-		case strings.Contains(m, "sonnet"):
-			return kind == "sonnet"
-		case strings.Contains(m, "haiku"):
-			return kind == "haiku"
-		default:
-			return true
-		}
-	default:
-		return true
-	}
+	_, scope := quota.ParseWindow(windowName)
+	return quota.ModelInScope(resolvedModel, scope)
 }
 
 func nonExpiredWindows(q *quota.Status, now time.Time) []quota.Window {
@@ -331,7 +260,7 @@ func PickProvider(in PickInput) PickResult {
 			for _, w := range nonExp {
 				if windowMatchesModel(w.Name, ev.resolvedModel) {
 					applicable = append(applicable, w)
-				} else if modelScopeKind(w.Name) != "" {
+				} else if quota.ScopedToModel(w.Name) {
 					otherScoped = append(otherScoped, w)
 				}
 			}

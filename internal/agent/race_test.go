@@ -20,6 +20,7 @@ import (
 
 // stubAdapter is a CLI adapter whose sessions are scripted in Go.
 type stubAdapter struct {
+	cli.Unimplemented
 	starts atomic.Int32
 	// gate, when set, holds every Initialize until it is closed.
 	gate chan struct{}

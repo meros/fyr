@@ -165,7 +165,7 @@ func TestAnthropicExpiredAndMissingLogin(t *testing.T) {
 		Profile{ID: "rejected", Spec: &Spec{Kind: KindAnthropic, ConfigDir: live, BaseURL: srv.URL}},
 		Profile{ID: "none", Spec: &Spec{Kind: KindAnthropic, ConfigDir: none, BaseURL: srv.URL}})
 	sts := s.Get(context.Background())
-	if sts[0].Error != loginExpired || sts[1].Error != loginExpired || !strings.Contains(sts[2].Error, "No Claude login") {
+	if sts[0].Error != LoginExpired || sts[1].Error != LoginExpired || !strings.Contains(sts[2].Error, "No Claude login") {
 		t.Fatalf("got %+v", sts)
 	}
 	if hits.Load() != 1 {
