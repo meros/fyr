@@ -14,6 +14,7 @@ import (
 // check replaced, and a red local/test after the runner's test passed, do
 // not count; a red runner check always does.
 func TestFetchSupersededAndFallbackChecks(t *testing.T) {
+	gc := testClient()
 	run := func(wf, name, concl, started string) string {
 		return `{"__typename":"CheckRun","workflowName":"` + wf + `","name":"` + name + `","status":"COMPLETED","conclusion":"` + concl + `","startedAt":"` + started + `"}`
 	}
@@ -87,7 +88,7 @@ func TestFetchSupersededAndFallbackChecks(t *testing.T) {
 	}
 	for _, c := range cases {
 		view := `{"state":"OPEN","statusCheckRollup":[` + strings.Join(c.rollup, ",") + `]}`
-		p, err := Fetch(context.Background(), fakeGh(view), "https://github.com/a/b/pull/1")
+		p, err := gc.fetchPR(context.Background(), fakeGh(view), "https://github.com/a/b/pull/1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,6 +101,7 @@ func TestFetchSupersededAndFallbackChecks(t *testing.T) {
 // V0.ci-superseded-checks: the batched read carries a run's workflow and
 // start, so the poll reads the superseded run as gh pr view does.
 func TestBatchViewKeepsWorkflowOfARun(t *testing.T) {
+	gc := testClient()
 	const pr = `{"state":"OPEN","headRefOid":"h1","commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[
 	  {"__typename":"CheckRun","name":"move","status":"COMPLETED","conclusion":"CANCELLED","startedAt":"2026-11-25T15:42:12Z","checkSuite":{"workflowRun":{"workflow":{"name":"PR → In Progress"}}}},
 	  {"__typename":"CheckRun","name":"move","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-11-25T15:42:35Z","checkSuite":{"workflowRun":{"workflow":{"name":"PR → In Progress"}}}},
@@ -113,7 +115,7 @@ func TestBatchViewKeepsWorkflowOfARun(t *testing.T) {
 	if !strings.Contains(string(out), `"workflowName":"PR → In Progress"`) || strings.Contains(string(out), "checkSuite") {
 		t.Fatalf("view %s", out)
 	}
-	p, _, err := fromView(context.Background(), fakeGh(""), "https://github.com/a/b/pull/1", "a/b", 1, out, time.Now())
+	p, _, err := gc.fromView(context.Background(), fakeGh(""), "https://github.com/a/b/pull/1", "a/b", 1, out, time.Now())
 	if err != nil || p.Checks != core.ChecksPass || p.ChecksTotal != 3 {
 		t.Fatalf("%+v %v", p, err)
 	}

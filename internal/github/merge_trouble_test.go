@@ -61,9 +61,10 @@ const troubleURL = "https://github.com/acme/app/pull/88"
 // SPEC V0.merge-github-trouble (1): a merge GitHub answers with a 5xx but
 // made anyway is a success, found by reading the PR again; it is not merged twice.
 func TestMergeGitHubTroubleMergedAnywayIsSuccess(t *testing.T) {
+	gc := testClient()
 	noTroubleWaits(t)
 	g := &troubled{err: http502, failMerges: 1, landsAnyway: true}
-	out, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA)
+	out, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA)
 	if err != nil || !strings.Contains(out, "merged") || g.merges != 1 {
 		t.Fatalf("merged anyway: %q %v after %d merges", out, err, g.merges)
 	}
@@ -72,15 +73,16 @@ func TestMergeGitHubTroubleMergedAnywayIsSuccess(t *testing.T) {
 // SPEC V0.merge-github-trouble (2): a merge GitHub's trouble stopped, with the
 // PR still open, is tried again after a wait and merges.
 func TestMergeGitHubTroubleRetriesAndMerges(t *testing.T) {
+	gc := testClient()
 	noTroubleWaits(t)
 	g := &troubled{err: gql500, failMerges: 2}
-	out, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA)
+	out, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA)
 	if err != nil || out != "merged" || g.merges != 3 {
 		t.Fatalf("recovers: %q %v after %d merges", out, err, g.merges)
 	}
 	// A read GitHub fails is read again too.
 	g = &troubled{err: "HTTP 503: Service Unavailable", failReads: 2}
-	if out, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err != nil || out != "merged" || g.merges != 1 {
+	if out, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err != nil || out != "merged" || g.merges != 1 {
 		t.Fatalf("read recovers: %q %v after %d merges", out, err, g.merges)
 	}
 }
@@ -89,9 +91,10 @@ func TestMergeGitHubTroubleRetriesAndMerges(t *testing.T) {
 // after a bounded number of tries, saying GitHub failed, and the agent's next
 // step is to wait and ask again, not to fix the PR.
 func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
+	gc := testClient()
 	noTroubleWaits(t)
 	g := &troubled{err: gql500, failMerges: 99}
-	_, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA)
+	_, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA)
 	if err == nil || !strings.Contains(err.Error(), core.GitHubFailed) || g.merges != len(troubleBackoff)+1 {
 		t.Fatalf("gives up: %v after %d merges", err, g.merges)
 	}
@@ -99,7 +102,7 @@ func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
 		t.Fatalf("GitHub's words are lost: %v", err)
 	}
 	g = &troubled{err: "Post \"https://api.github.com/graphql\": dial tcp: i/o timeout", failReads: 99}
-	if _, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || !strings.Contains(err.Error(), core.GitHubFailed) || g.merges != 0 || g.reads != len(troubleBackoff)+1 {
+	if _, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || !strings.Contains(err.Error(), core.GitHubFailed) || g.merges != 0 || g.reads != len(troubleBackoff)+1 {
 		t.Fatalf("reads give up: %v after %d reads, %d merges", err, g.reads, g.merges)
 	}
 	// A cancelled context stops the waits.
@@ -109,7 +112,7 @@ func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	g = &troubled{err: http502, failMerges: 99}
-	if _, err := MergeChecked(ctx, g.run, troubleURL, "squash", headA); err == nil || g.merges != 1 {
+	if _, err := gc.mergeChecked(ctx, g.run, troubleURL, "squash", headA); err == nil || g.merges != 1 {
 		t.Fatalf("cancelled: %v after %d merges", err, g.merges)
 	}
 }
@@ -118,6 +121,7 @@ func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
 // not tried again, and a PR merged by someone else before any trouble is still
 // "already merged".
 func TestMergeGitHubTroubleOnlyForTrouble(t *testing.T) {
+	gc := testClient()
 	noTroubleWaits(t)
 	for _, refusal := range []string{
 		"gh pr merge: exit status 1: Pull Request has merge conflicts",
@@ -130,7 +134,7 @@ func TestMergeGitHubTroubleOnlyForTrouble(t *testing.T) {
 			t.Errorf("%q is read as GitHub's trouble", refusal)
 		}
 		g := &troubled{err: refusal, failMerges: 99}
-		if _, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || g.merges != 1 || strings.Contains(err.Error(), core.GitHubFailed) {
+		if _, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || g.merges != 1 || strings.Contains(err.Error(), core.GitHubFailed) {
 			t.Errorf("%q: %v after %d merges", refusal, err, g.merges)
 		}
 	}
@@ -140,7 +144,7 @@ func TestMergeGitHubTroubleOnlyForTrouble(t *testing.T) {
 		}
 	}
 	g := &troubled{merged: true}
-	if _, err := MergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || !strings.Contains(err.Error(), "already merged") {
+	if _, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || !strings.Contains(err.Error(), "already merged") {
 		t.Fatalf("merged before: %v", err)
 	}
 }

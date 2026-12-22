@@ -1,13 +1,11 @@
 package github
 
-// V0.persist-runtime-state: durable backing for GitHub caches and rate-limit
-// state that outlive a fyrd restart, each with an explicit expiry.
+// V0.persist-runtime-state: the client's facts of repos and deployments
+// outlive a fyrd restart in its KV, each with an explicit expiry.
 
 import (
 	"encoding/json"
-	"github.com/meros/fyr/internal/kvstore"
 	"sort"
-	"sync"
 	"time"
 )
 
@@ -36,59 +34,17 @@ const (
 	notesKey           = "github.notes"
 )
 
-var (
-	cacheMu  sync.Mutex
-	cacheKV  kvstore.Table
-	cacheNow = time.Now
-)
-
-func nowCache() time.Time {
-	cacheMu.Lock()
-	fn := cacheNow
-	cacheMu.Unlock()
-	if fn != nil {
-		return fn()
-	}
-	return time.Now()
-}
-
-// setCacheNow replaces the package cache clock (tests). Passing nil restores
-// time.Now.
-func setCacheNow(fn func() time.Time) {
-	cacheMu.Lock()
-	if fn == nil {
-		cacheNow = time.Now
-	} else {
-		cacheNow = fn
-	}
-	cacheMu.Unlock()
-}
-
-// UseCache backs the package-level GitHub caches with kv and loads their
-// non-expired entries, replacing any in-memory entries (called at fyrd start
-// and in restart tests). Passing nil clears the caches and disables backing.
-func UseCache(kv kvstore.Table) {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	cacheKV = kv
-	ciRepos.Clear()
-	baseRules.Clear()
-	defaultBranches.Clear()
-	repoDeploys.Clear()
-	finalStatus.Clear()
-	contains.Clear()
-	if kv == nil {
+// load fills the facts from KV, the ones that have not expired.
+func (c *Client) load() {
+	if c.kv == nil {
 		return
 	}
-	now := time.Now()
-	if cacheNow != nil {
-		now = cacheNow()
-	}
-	loadCIReposLocked(kv, now)
-	loadBaseRulesLocked(kv, now)
-	loadDefaultBranchesLocked(kv, now)
-	loadRepoDeploysLocked(kv, now)
-	loadFinalStatusLocked(kv, now)
+	now := c.now()
+	c.loadCIRepos(now)
+	c.loadBaseRules(now)
+	c.loadDefaultBranches(now)
+	c.loadRepoDeploys(now)
+	c.loadFinalStatus(now)
 }
 
 type savedCIFact struct {
@@ -103,8 +59,8 @@ func (f ciFact) valid(now time.Time) bool {
 	return !f.at.IsZero() && now.Sub(f.at) < CIRecheck
 }
 
-func loadCIReposLocked(kv kvstore.Table, now time.Time) {
-	raw, _ := kv.GetKV(ciReposKey)
+func (c *Client) loadCIRepos(now time.Time) {
+	raw, _ := c.kv.GetKV(ciReposKey)
 	if raw == "" {
 		return
 	}
@@ -115,37 +71,34 @@ func loadCIReposLocked(kv kvstore.Table, now time.Time) {
 	for k, v := range m {
 		f := ciFact{has: v.Has, at: v.At}
 		if f.valid(now) {
-			ciRepos.Store(k, f)
+			c.ciRepos.Store(k, f)
 		}
 	}
 }
 
-func saveCIRepos() {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	if cacheKV == nil {
+func (c *Client) saveCIRepos() {
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	if c.kv == nil {
 		return
 	}
-	now := time.Now()
-	if cacheNow != nil {
-		now = cacheNow()
-	}
+	now := c.now()
 	m := map[string]savedCIFact{}
-	ciRepos.Range(func(k, v any) bool {
+	c.ciRepos.Range(func(k, v any) bool {
 		f := v.(ciFact)
 		if f.valid(now) {
 			m[k.(string)] = savedCIFact{Has: f.has, At: f.at}
 		} else {
-			ciRepos.Delete(k)
+			c.ciRepos.Delete(k)
 		}
 		return true
 	})
 	if len(m) == 0 {
-		cacheKV.SetKV(ciReposKey, "")
+		c.kv.SetKV(ciReposKey, "")
 		return
 	}
 	if b, err := json.Marshal(m); err == nil {
-		cacheKV.SetKV(ciReposKey, string(b))
+		c.kv.SetKV(ciReposKey, string(b))
 	}
 }
 
@@ -158,8 +111,8 @@ type savedRuleSet struct {
 	At        time.Time `json:"at"`
 }
 
-func loadBaseRulesLocked(kv kvstore.Table, now time.Time) {
-	raw, _ := kv.GetKV(baseRulesKey)
+func (c *Client) loadBaseRules(now time.Time) {
+	raw, _ := c.kv.GetKV(baseRulesKey)
 	if raw == "" {
 		return
 	}
@@ -169,7 +122,7 @@ func loadBaseRulesLocked(kv kvstore.Table, now time.Time) {
 	}
 	for k, v := range m {
 		if !v.At.IsZero() && now.Sub(v.At) < RulesRecheck {
-			baseRules.Store(k, ruleSet{
+			c.baseRules.Store(k, ruleSet{
 				types: v.Types, required: v.Required, protected: v.Protected,
 				approvals: v.Approvals, threads: v.Threads, at: v.At,
 			})
@@ -177,18 +130,15 @@ func loadBaseRulesLocked(kv kvstore.Table, now time.Time) {
 	}
 }
 
-func saveBaseRules() {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	if cacheKV == nil {
+func (c *Client) saveBaseRules() {
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	if c.kv == nil {
 		return
 	}
-	now := time.Now()
-	if cacheNow != nil {
-		now = cacheNow()
-	}
+	now := c.now()
 	m := map[string]savedRuleSet{}
-	baseRules.Range(func(k, v any) bool {
+	c.baseRules.Range(func(k, v any) bool {
 		rs := v.(ruleSet)
 		if !rs.at.IsZero() && now.Sub(rs.at) < RulesRecheck {
 			m[k.(string)] = savedRuleSet{
@@ -196,16 +146,16 @@ func saveBaseRules() {
 				Approvals: rs.approvals, Threads: rs.threads, At: rs.at,
 			}
 		} else {
-			baseRules.Delete(k)
+			c.baseRules.Delete(k)
 		}
 		return true
 	})
 	if len(m) == 0 {
-		cacheKV.SetKV(baseRulesKey, "")
+		c.kv.SetKV(baseRulesKey, "")
 		return
 	}
 	if b, err := json.Marshal(m); err == nil {
-		cacheKV.SetKV(baseRulesKey, string(b))
+		c.kv.SetKV(baseRulesKey, string(b))
 	}
 }
 
@@ -223,8 +173,8 @@ type savedDefaultBranch struct {
 	At     time.Time `json:"at"`
 }
 
-func loadDefaultBranchesLocked(kv kvstore.Table, now time.Time) {
-	raw, _ := kv.GetKV(defaultBranchesKey)
+func (c *Client) loadDefaultBranches(now time.Time) {
+	raw, _ := c.kv.GetKV(defaultBranchesKey)
 	if raw == "" {
 		return
 	}
@@ -235,37 +185,34 @@ func loadDefaultBranchesLocked(kv kvstore.Table, now time.Time) {
 	for k, v := range m {
 		f := defaultBranchFact{branch: v.Branch, at: v.At}
 		if f.valid(now) {
-			defaultBranches.Store(k, f)
+			c.defaultBranches.Store(k, f)
 		}
 	}
 }
 
-func saveDefaultBranches() {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	if cacheKV == nil {
+func (c *Client) saveDefaultBranches() {
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	if c.kv == nil {
 		return
 	}
-	now := time.Now()
-	if cacheNow != nil {
-		now = cacheNow()
-	}
+	now := c.now()
 	m := map[string]savedDefaultBranch{}
-	defaultBranches.Range(func(k, v any) bool {
+	c.defaultBranches.Range(func(k, v any) bool {
 		f := v.(defaultBranchFact)
 		if f.valid(now) {
 			m[k.(string)] = savedDefaultBranch{Branch: f.branch, At: f.at}
 		} else {
-			defaultBranches.Delete(k)
+			c.defaultBranches.Delete(k)
 		}
 		return true
 	})
 	if len(m) == 0 {
-		cacheKV.SetKV(defaultBranchesKey, "")
+		c.kv.SetKV(defaultBranchesKey, "")
 		return
 	}
 	if b, err := json.Marshal(m); err == nil {
-		cacheKV.SetKV(defaultBranchesKey, string(b))
+		c.kv.SetKV(defaultBranchesKey, string(b))
 	}
 }
 
@@ -281,8 +228,8 @@ func (f deploysFact) valid(now time.Time) bool {
 	return !f.at.IsZero() && now.Sub(f.at) < RepoDeploysRecheck
 }
 
-func loadRepoDeploysLocked(kv kvstore.Table, now time.Time) {
-	raw, _ := kv.GetKV(repoDeploysKey)
+func (c *Client) loadRepoDeploys(now time.Time) {
+	raw, _ := c.kv.GetKV(repoDeploysKey)
 	if raw == "" {
 		return
 	}
@@ -293,37 +240,34 @@ func loadRepoDeploysLocked(kv kvstore.Table, now time.Time) {
 	for k, v := range m {
 		f := deploysFact{has: v.Has, at: v.At}
 		if f.valid(now) {
-			repoDeploys.Store(k, f)
+			c.repoDeploys.Store(k, f)
 		}
 	}
 }
 
-func saveRepoDeploys() {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	if cacheKV == nil {
+func (c *Client) saveRepoDeploys() {
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	if c.kv == nil {
 		return
 	}
-	now := time.Now()
-	if cacheNow != nil {
-		now = cacheNow()
-	}
+	now := c.now()
 	m := map[string]savedDeploysFact{}
-	repoDeploys.Range(func(k, v any) bool {
+	c.repoDeploys.Range(func(k, v any) bool {
 		f := v.(deploysFact)
 		if f.valid(now) {
 			m[k.(string)] = savedDeploysFact{Has: f.has, At: f.at}
 		} else {
-			repoDeploys.Delete(k)
+			c.repoDeploys.Delete(k)
 		}
 		return true
 	})
 	if len(m) == 0 {
-		cacheKV.SetKV(repoDeploysKey, "")
+		c.kv.SetKV(repoDeploysKey, "")
 		return
 	}
 	if b, err := json.Marshal(m); err == nil {
-		cacheKV.SetKV(repoDeploysKey, string(b))
+		c.kv.SetKV(repoDeploysKey, string(b))
 	}
 }
 
@@ -340,8 +284,8 @@ func (s statusRead) valid(now time.Time) bool {
 	return s.State != "" && (s.at.IsZero() || now.Sub(s.at) < FinalStatusKeep)
 }
 
-func loadFinalStatusLocked(kv kvstore.Table, now time.Time) {
-	raw, _ := kv.GetKV(finalStatusKey)
+func (c *Client) loadFinalStatus(now time.Time) {
+	raw, _ := c.kv.GetKV(finalStatusKey)
 	if raw == "" {
 		return
 	}
@@ -352,44 +296,41 @@ func loadFinalStatusLocked(kv kvstore.Table, now time.Time) {
 	for k, v := range m {
 		s := statusRead{State: v.State, EnvURL: v.EnvURL, LogURL: v.LogURL, Checked: v.Checked, at: v.At}
 		if s.valid(now) {
-			finalStatus.Store(k, s)
+			c.finalStatus.Store(k, s)
 		}
 	}
 }
 
-func saveFinalStatus() {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	if cacheKV == nil {
+func (c *Client) saveFinalStatus() {
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	if c.kv == nil {
 		return
 	}
-	now := time.Now()
-	if cacheNow != nil {
-		now = cacheNow()
-	}
+	now := c.now()
 	type item struct {
 		k string
 		v savedStatusRead
 	}
 	var items []item
-	finalStatus.Range(func(k, v any) bool {
+	c.finalStatus.Range(func(k, v any) bool {
 		s := v.(statusRead)
 		if s.valid(now) {
 			items = append(items, item{k: k.(string), v: savedStatusRead{State: s.State, EnvURL: s.EnvURL, LogURL: s.LogURL, Checked: s.Checked, At: s.at}})
 		} else {
-			finalStatus.Delete(k)
+			c.finalStatus.Delete(k)
 		}
 		return true
 	})
 	if len(items) > finalStatusMax {
 		sort.Slice(items, func(i, j int) bool { return items[i].v.At.After(items[j].v.At) })
 		for _, drop := range items[finalStatusMax:] {
-			finalStatus.Delete(drop.k)
+			c.finalStatus.Delete(drop.k)
 		}
 		items = items[:finalStatusMax]
 	}
 	if len(items) == 0 {
-		cacheKV.SetKV(finalStatusKey, "")
+		c.kv.SetKV(finalStatusKey, "")
 		return
 	}
 	m := make(map[string]savedStatusRead, len(items))
@@ -397,6 +338,6 @@ func saveFinalStatus() {
 		m[it.k] = it.v
 	}
 	if b, err := json.Marshal(m); err == nil {
-		cacheKV.SetKV(finalStatusKey, string(b))
+		c.kv.SetKV(finalStatusKey, string(b))
 	}
 }

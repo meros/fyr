@@ -30,10 +30,10 @@ func TestFetchMarksWorkflowPRWithoutTheScope(t *testing.T) {
 		{"fine-grained or app token: no header", "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{}", ".github/workflows/pr.yml\n", "", false},
 	}
 	for _, c := range cases {
-		resetScopes()
+		gc := testClient()
 		s := &scripted{out: map[string]string{"pr view": view, "api -i user": c.user, files: c.files}}
 		for range 2 {
-			p, err := Fetch(context.Background(), s.run, url)
+			p, err := gc.fetchPR(context.Background(), s.run, url)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,14 +52,12 @@ func TestFetchMarksWorkflowPRWithoutTheScope(t *testing.T) {
 			t.Errorf("%s: the files were read %d times, want %d", c.name, n, want)
 		}
 	}
-	resetScopes()
 }
 
 // A token with no scopes to read: GitHub's refusal teaches Fyr, and the
 // next merge of a workflow PR is refused before gh runs the merge.
 func TestMergeLearnsTheScopeFromGitHubsRefusal(t *testing.T) {
-	defer resetScopes()
-	resetScopes()
+	gc := testClient()
 	const url = "https://github.com/acme/app/pull/88"
 	refusal := errors.New("GraphQL: refusing to allow an OAuth App to create or update workflow `.github/workflows/pr.yml` without `workflow` scope (mergePullRequest)")
 	s := &scripted{out: map[string]string{
@@ -67,15 +65,15 @@ func TestMergeLearnsTheScopeFromGitHubsRefusal(t *testing.T) {
 		"api -i user": "HTTP/2.0 200 OK\r\n\r\n{}",
 		"api --paginate repos/acme/app/pulls/88/files": ".github/workflows/pr.yml\n"},
 		err: map[string]error{"pr merge": refusal}}
-	if _, err := MergeChecked(context.Background(), s.run, url, "squash", headA); err == nil || !ScopeRefusal(err.Error()) {
+	if _, err := gc.mergeChecked(context.Background(), s.run, url, "squash", headA); err == nil || !ScopeRefusal(err.Error()) {
 		t.Fatalf("first merge: %v", err)
 	}
-	_, err := MergeChecked(context.Background(), s.run, url, "squash", headA)
+	_, err := gc.mergeChecked(context.Background(), s.run, url, "squash", headA)
 	if err == nil || !strings.Contains(err.Error(), "lacks the workflow scope") || s.count("pr merge") != 1 {
 		t.Fatalf("second merge: %v, gh ran the merge %d times", err, s.count("pr merge"))
 	}
 	// the poller marks the PR from now on
-	if p, _ := Fetch(context.Background(), s.run, url); p.MissingScope != "workflow" {
+	if p, _ := gc.fetchPR(context.Background(), s.run, url); p.MissingScope != "workflow" {
 		t.Fatalf("poller: %q", p.MissingScope)
 	}
 }

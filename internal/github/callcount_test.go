@@ -69,12 +69,7 @@ func TestPollCallCount(t *testing.T) {
 // newCountPoller is a poller with fresh caches on gh at clock now.
 func newCountPoller(t *testing.T, gh ghclient.Runner, src Source, now func() time.Time) *Poller {
 	t.Helper()
-	setCacheNow(now)
-	UseCache(nil)
-	resetScopes()
-	ghclient.ResetETags()
-	t.Cleanup(func() { setCacheNow(nil); UseCache(nil); resetScopes(); ghclient.ResetETags() })
-	return &Poller{Gh: gh, Src: src, Now: now}
+	return &Poller{C: clientOn(gh, now), Src: src}
 }
 
 // callSrc is the fixture's threads: four PRs of acme/app, one of acme/lib,

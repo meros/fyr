@@ -7,35 +7,35 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 )
 
 // Outside runs the Fyr effects that reach past the host (SPEC 5.10): a PR
-// merge or a re-run of failed checks through GitHub, and a deploy. fyrd sets
-// it as the engine's EffectRunner.
+// merge or a re-run of failed checks through the forge, and a deploy. fyrd
+// sets it as the engine's EffectRunner.
 type Outside struct {
-	Gh ghclient.Runner
-	// PR is the PR tab's cache (V0.43); a merge or a re-run forgets the PR.
-	PR *github.Details
+	// Forge merges and re-runs; it forgets the PR tab's detail of the PR
+	// (V0.43).
+	Forge Forge
 	// Deploy runs fyr.deploy in dir (V0.13).
 	Deploy func(ctx context.Context, threadID string, req core.EffectReq, dir string) (string, error)
 }
 
 func (x Outside) Run(ctx context.Context, threadID string, req core.EffectReq) (string, error) {
 	switch req.Action {
-	case core.FyrMerge:
+	case core.FyrMerge, core.FyrRerun:
+		if x.Forge == nil {
+			return "", fmt.Errorf("this host has no forge to run %s", req.Action)
+		}
 		url, _ := req.Args["pr"].(string)
+		if req.Action == core.FyrRerun {
+			return x.Forge.RerunFailed(ctx, url)
+		}
 		method, _ := req.Args["method"].(string)
 		head, _ := req.Args["head"].(string)
-		defer x.forget(url)
 		// V0.43: read the PR again and refuse what GitHub would refuse;
 		// V0.97: merge only the head the owner saw.
-		return github.MergeChecked(ctx, x.Gh, url, method, head)
-	case core.FyrRerun:
-		url, _ := req.Args["pr"].(string)
-		defer x.forget(url)
-		return github.RerunFailed(ctx, x.Gh, url)
+		return x.Forge.MergeChecked(ctx, url, method, head)
 	case core.FyrDeploy:
 		if x.Deploy == nil {
 			return "", fmt.Errorf("this host does not deploy")
@@ -44,12 +44,6 @@ func (x Outside) Run(ctx context.Context, threadID string, req core.EffectReq) (
 		return x.Deploy(ctx, threadID, req, dir)
 	}
 	return "", fmt.Errorf("unknown effect %q", req.Action)
-}
-
-func (x Outside) forget(url string) {
-	if x.PR != nil {
-		x.PR.Forget(url)
-	}
 }
 
 // PRWatch is what the GitHub poller reads and reports (V0.43, V0.66): the
@@ -194,9 +188,6 @@ func (e *Engine) openPRWithHead(repo, branch, skip string) int {
 
 // PRCreate is what pr_create asks GitHub for.
 type PRCreate = github.CreatePRReq
-
-// GhRunner runs gh (the merge train reads statuses and cancels jobs with it).
-type GhRunner = ghclient.Runner
 
 // forgeDeployEvery is how often a deploy or a stage is read for a merge of
 // that age.

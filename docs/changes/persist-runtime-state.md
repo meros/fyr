@@ -28,3 +28,5 @@ The budget writes a rate-limit wait or a pause at once; a changed remaining coun
 (3) **The deploy report.** After a switch the new daemon reports success only when the launcher writes `probation-ok` for its build (#148). The 65 s fallback that counted a deploy good for a launcher from before #148 is gone. A daemon that stops before `probation-ok` leaves `pending_deploy` in the store, and the next start reports it.
 
 Tests: `internal/github/persist_test.go`, `internal/deploy/persist_test.go`, `internal/engine/persist_test.go`, `internal/cgroup/persist_test.go`, `internal/push/persist_test.go`.
+
+*Amended by V0.github-client: the GitHub facts load when fyrd makes its `github.Client`, not through `UseCache`.*

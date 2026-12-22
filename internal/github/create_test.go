@@ -15,7 +15,7 @@ func TestCreatePR(t *testing.T) {
 		got = slices.Clone(args)
 		return []byte("Creating pull request for feat/x into main in acme/app\n\nhttps://github.com/acme/app/pull/42\n"), nil
 	}
-	url, err := CreatePR(context.Background(), r, CreatePRReq{
+	url, err := createPR(context.Background(), r, CreatePRReq{
 		Dir:       "/repo",
 		Title:     "Add feature X",
 		Body:      "In short, adds X.",
@@ -64,7 +64,7 @@ func TestCreatePRValidation(t *testing.T) {
 		{"dash reviewer", CreatePRReq{Dir: "/repo", Title: "T", Reviewers: []string{"-u"}}},
 	}
 	for _, tc := range cases {
-		if _, err := CreatePR(context.Background(), never, tc.req); err == nil {
+		if _, err := createPR(context.Background(), never, tc.req); err == nil {
 			t.Errorf("%s: expected error", tc.name)
 		}
 	}
@@ -72,7 +72,7 @@ func TestCreatePRValidation(t *testing.T) {
 	noURL := func(_ context.Context, _ ...string) ([]byte, error) {
 		return []byte("something unexpected"), nil
 	}
-	if _, err := CreatePR(context.Background(), noURL, CreatePRReq{Dir: "/repo", Title: "T"}); err == nil || !strings.Contains(err.Error(), "no pull request URL") {
+	if _, err := createPR(context.Background(), noURL, CreatePRReq{Dir: "/repo", Title: "T"}); err == nil || !strings.Contains(err.Error(), "no pull request URL") {
 		t.Fatalf("expected missing URL error, got %v", err)
 	}
 }

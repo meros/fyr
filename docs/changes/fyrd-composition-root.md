@@ -13,3 +13,5 @@ The problem: `host.serve` ran its wire steps on one shared `wiring` struct of ab
 (4) **Order.** Start and shutdown do the same things in the same order. Three assignments moved earlier, before any listener they affect serves: the peer side is opened before the pipe in role both, and the server's owner login and the setup checker's peer environment are set before the front starts instead of after.
 
 Tests: the existing tests of `cmd/fyrd` and `internal/peerwire`; the start log of role both, host and front compared line by line between this build and the one before.
+
+*Amended by V0.github-client: `wireDeploy` returns one `*github.Client` in place of `githubParts`.*

@@ -64,8 +64,9 @@ const viewJSON = `{
 
 // SPEC 0.5 V0.43: the PR detail maps gh pr view, CheckRuns and commit statuses alike.
 func TestFetchDetailMapsView(t *testing.T) {
+	gc := testClient()
 	s := &scripted{out: map[string]string{"pr view": viewJSON}}
-	d, err := FetchDetail(context.Background(), s.run, "https://github.com/acme/app/pull/88")
+	d, err := gc.fetchDetail(context.Background(), s.run, "https://github.com/acme/app/pull/88")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ const threadsJSON = `{"data":{"repository":{"pullRequest":{"reviewThreads":{"nod
 // SPEC 0.5 V0.43: only unresolved review threads; an outdated thread keeps its original line.
 func TestFetchThreadsUnresolved(t *testing.T) {
 	s := &scripted{out: map[string]string{"api graphql": threadsJSON}}
-	ts, err := FetchThreads(context.Background(), s.run, "acme/app", 88)
+	ts, err := fetchThreads(context.Background(), s.run, "acme/app", 88)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestFetchThreadsUnresolved(t *testing.T) {
 func TestDetailsCache(t *testing.T) {
 	s := &scripted{out: map[string]string{"pr view": viewJSON}, err: map[string]error{"api graphql": errors.New("HTTP 502")}}
 	now := time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
-	c := &Details{Gh: s.run, Now: func() time.Time { return now }}
+	c := clientOn(s.run, func() time.Time { return now }).PRDetails()
 	url := "https://github.com/acme/app/pull/88"
 	d, err := c.Get(context.Background(), url, false)
 	if err != nil || d.ThreadsError == "" || len(d.Checks) != 6 || !d.FetchedAt.Equal(now) {
@@ -158,7 +159,7 @@ func TestDetailsCache(t *testing.T) {
 	if s.count("pr view") != 4 {
 		t.Fatal("Forget did not drop the cache")
 	}
-	bad := &Details{Gh: (&scripted{err: map[string]error{"pr view": errors.New("gh pr: exit status 4: To get started with GitHub CLI, please run:  gh auth login")}}).run}
+	bad := clientOn((&scripted{err: map[string]error{"pr view": errors.New("gh pr: exit status 4: To get started with GitHub CLI, please run:  gh auth login")}}).run, nil).PRDetails()
 	if _, err := bad.Get(context.Background(), url, false); err == nil || !strings.Contains(err.Error(), "not signed in") {
 		t.Fatalf("auth error %v", err)
 	}
@@ -207,19 +208,20 @@ func TestMergeBlock(t *testing.T) {
 
 // SPEC 0.5 V0.43: the owner's merge reads the PR first and never runs gh pr merge when it is blocked.
 func TestMergeCheckedRefuses(t *testing.T) {
+	gc := testClient()
 	s := &scripted{out: map[string]string{"pr view": viewJSON}}
-	if _, err := MergeChecked(context.Background(), s.run, "https://github.com/acme/app/pull/88", "squash", "abc1234def"); err == nil || !strings.Contains(err.Error(), "failing check") {
+	if _, err := gc.mergeChecked(context.Background(), s.run, "https://github.com/acme/app/pull/88", "squash", "abc1234def"); err == nil || !strings.Contains(err.Error(), "failing check") {
 		t.Fatalf("blocked merge: %v", err)
 	}
 	if s.count("pr merge") != 0 {
 		t.Fatal("gh pr merge ran on a blocked PR")
 	}
 	ok := &scripted{out: map[string]string{"pr view": `{"state":"OPEN","mergeStateStatus":"CLEAN","mergeable":"MERGEABLE","headRefOid":"abc1234def",` + greenRollup + `}`, "pr merge": "✓ Squashed and merged"}}
-	out, err := MergeChecked(context.Background(), ok.run, "https://github.com/acme/app/pull/88", "rebase", "abc1234def")
+	out, err := gc.mergeChecked(context.Background(), ok.run, "https://github.com/acme/app/pull/88", "rebase", "abc1234def")
 	if err != nil || !strings.Contains(out, "merged") || ok.count("pr merge --rebase --match-head-commit abc1234def -- https://github.com/acme/app/pull/88") != 1 {
 		t.Fatalf("clean merge %q %v %v", out, err, ok.calls)
 	}
-	if _, err := MergeChecked(context.Background(), ok.run, "https://github.com/acme/app/pull/88", "--admin", "abc1234def"); err == nil {
+	if _, err := gc.mergeChecked(context.Background(), ok.run, "https://github.com/acme/app/pull/88", "--admin", "abc1234def"); err == nil {
 		t.Fatal("an unknown method was accepted")
 	}
 }
@@ -230,6 +232,7 @@ const greenRollup = `"statusCheckRollup":[{"__typename":"CheckRun","name":"test"
 // pull_request run was queued. On a repo with CI an empty list waits; the
 // merge never reaches gh. Only a repo where no PR ever had a check merges.
 func TestMergeCheckedWaitsForCI(t *testing.T) {
+	gc := testClient()
 	const view = `{"state":"OPEN","mergeStateStatus":"CLEAN","mergeable":"MERGEABLE","headRefOid":"029f9c7640b795c9e9edcd8e875f6490e753b593","statusCheckRollup":[]}`
 	url := "https://github.com/meros/fyr/pull/126"
 	for _, c := range []struct {
@@ -239,12 +242,12 @@ func TestMergeCheckedWaitsForCI(t *testing.T) {
 		{"checks seen on the repo's PRs", "3", nil},
 		{"the CI read fails", "", errors.New("HTTP 502")},
 	} {
-		ciRepos.Clear()
+		gc = testClient()
 		s := &scripted{out: map[string]string{"pr view": view, "api graphql": c.ci, "pr merge": "merged"}}
 		if c.err != nil {
 			s.err = map[string]error{"api graphql": c.err}
 		}
-		_, err := MergeChecked(context.Background(), s.run, url, "squash", "029f9c7")
+		_, err := gc.mergeChecked(context.Background(), s.run, url, "squash", "029f9c7")
 		if err == nil || !strings.Contains(err.Error(), "No check has reported on 029f9c7 yet") {
 			t.Errorf("%s: %v", c.name, err)
 		}
@@ -254,7 +257,7 @@ func TestMergeCheckedWaitsForCI(t *testing.T) {
 	}
 	running := &scripted{out: map[string]string{"pr view": strings.Replace(view, `"statusCheckRollup":[]`,
 		`"statusCheckRollup":[{"__typename":"CheckRun","name":"test","status":"QUEUED","conclusion":""}]`, 1), "pr merge": "merged"}}
-	if _, err := MergeChecked(context.Background(), running.run, url, "squash", "029f9c7"); err == nil || running.count("pr merge") != 0 {
+	if _, err := gc.mergeChecked(context.Background(), running.run, url, "squash", "029f9c7"); err == nil || running.count("pr merge") != 0 {
 		t.Errorf("a queued check merged: %v", err)
 	}
 
@@ -262,22 +265,21 @@ func TestMergeCheckedWaitsForCI(t *testing.T) {
 	for _, adv := range []string{`"status":"QUEUED","conclusion":""`, `"status":"COMPLETED","conclusion":"FAILURE"`} {
 		withAdv := &scripted{out: map[string]string{"pr view": strings.Replace(view, `"statusCheckRollup":[]`,
 			`"statusCheckRollup":[{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","name":"swift build (advisory)",`+adv+`}]`, 1), "pr merge": "merged"}}
-		if _, err := MergeChecked(context.Background(), withAdv.run, url, "squash", "029f9c7"); err != nil || withAdv.count("pr merge") != 1 {
+		if _, err := gc.mergeChecked(context.Background(), withAdv.run, url, "squash", "029f9c7"); err != nil || withAdv.count("pr merge") != 1 {
 			t.Errorf("an advisory check (%s) held the merge: %v", adv, err)
 		}
 	}
 
-	ciRepos.Clear()
+	gc = testClient()
 	noCI := &scripted{out: map[string]string{"pr view": view, "api graphql": "0", "pr merge": "merged"}}
-	if _, err := MergeChecked(context.Background(), noCI.run, url, "squash", "029f9c7"); err != nil || noCI.count("pr merge") != 1 {
+	if _, err := gc.mergeChecked(context.Background(), noCI.run, url, "squash", "029f9c7"); err != nil || noCI.count("pr merge") != 1 {
 		t.Fatalf("a repo with no CI: %v %v", err, noCI.calls)
 	}
 	// the fact is kept: a second merge reads the repo no more
-	MergeChecked(context.Background(), noCI.run, url, "squash", "029f9c7")
+	gc.mergeChecked(context.Background(), noCI.run, url, "squash", "029f9c7")
 	if noCI.count("api graphql") != 1 {
-		t.Errorf("RepoHasCI read the repo %d times", noCI.count("api graphql"))
+		t.Errorf("repoHasCI read the repo %d times", noCI.count("api graphql"))
 	}
-	ciRepos.Clear()
 }
 
 // SPEC 0.5 V0.43: re-run selects only failed runs of the head commit.
@@ -307,7 +309,7 @@ func TestRerunFailedRunsGh(t *testing.T) {
 		"pr view":  `{"headRefOid":"abc"}`,
 		"run list": `[{"databaseId":1,"name":"CI","status":"completed","conclusion":"failure","headSha":"abc"},{"databaseId":3,"name":"lint","status":"completed","conclusion":"success","headSha":"abc"}]`,
 	}}
-	out, err := RerunFailed(context.Background(), s.run, "https://github.com/acme/app/pull/88")
+	out, err := rerunFailed(context.Background(), s.run, "https://github.com/acme/app/pull/88")
 	if err != nil || !strings.Contains(out, "CI") {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -318,7 +320,7 @@ func TestRerunFailedRunsGh(t *testing.T) {
 		t.Fatalf("run list not scoped to the head commit: %v", s.calls)
 	}
 	none := &scripted{out: map[string]string{"pr view": `{"headRefOid":"abc"}`, "run list": `[]`}}
-	if _, err := RerunFailed(context.Background(), none.run, "https://github.com/acme/app/pull/88"); err == nil {
+	if _, err := rerunFailed(context.Background(), none.run, "https://github.com/acme/app/pull/88"); err == nil {
 		t.Fatal("no failed runs must be an error")
 	}
 }

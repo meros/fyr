@@ -48,10 +48,10 @@ func (f *fakeAPI) run(_ context.Context, args ...string) ([]byte, error) {
 // V0.173: a 304 costs nothing: the second read of an unchanged path sends
 // the ETag and gets the stored body back.
 func TestETagSecondReadIsFree(t *testing.T) {
-	ResetETags()
+	var etags ETags
 	f := &fakeAPI{body: map[string]string{"repos/o/r/x": `[1]`}}
 	for i := 0; i < 3; i++ {
-		out, err := RestGet(context.Background(), f.run, "repos/o/r/x")
+		out, err := etags.Get(context.Background(), f.run, "repos/o/r/x")
 		if err != nil || string(out) != `[1]` {
 			t.Fatalf("read %d: %q %v", i, out, err)
 		}
@@ -60,19 +60,19 @@ func TestETagSecondReadIsFree(t *testing.T) {
 		t.Fatalf("cost %d calls %v", f.cost, f.calls)
 	}
 	f.body["repos/o/r/x"] = `[2]`
-	if out, _ := RestGet(context.Background(), f.run, "repos/o/r/x"); string(out) != `[2]` || f.cost != 2 {
+	if out, _ := etags.Get(context.Background(), f.run, "repos/o/r/x"); string(out) != `[2]` || f.cost != 2 {
 		t.Fatalf("changed: %q cost %d", out, f.cost)
 	}
 }
 
 // V0.173: the meter counts a 304 as free.
 func TestMeterCounts304AsFree(t *testing.T) {
-	ResetETags()
+	var etags ETags
 	f := &fakeAPI{body: map[string]string{"repos/o/r/deployments?sha=m&per_page=30": `[]`}}
 	m := &Meter{}
 	gh := m.Wrap(f.run)
-	RestGet(context.Background(), gh, "repos/o/r/deployments?sha=m&per_page=30")
-	RestGet(context.Background(), gh, "repos/o/r/deployments?sha=m&per_page=30")
+	etags.Get(context.Background(), gh, "repos/o/r/deployments?sha=m&per_page=30")
+	etags.Get(context.Background(), gh, "repos/o/r/deployments?sha=m&per_page=30")
 	v := m.View()
 	if len(v.Uses) != 1 || v.Uses[0] != (Use{Kind: "rest deployments", Repo: "o/r", Calls: 2, Free: 1}) || v.Calls != 1 {
 		t.Fatalf("%+v", v)

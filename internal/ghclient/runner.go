@@ -1,7 +1,8 @@
 // Package ghclient is how fyrd calls GitHub (V0.github-split): the gh CLI
 // runner, the meter that counts every call (V0.173), the budget that holds
 // polls back while the account is low (V0.178) and the conditional REST
-// reads by ETag. What fyrd reads and does with a PR is internal/github.
+// reads by ETag. What fyrd reads and does with a PR is internal/github,
+// whose Client owns one of each.
 package ghclient
 
 import (

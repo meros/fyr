@@ -27,10 +27,10 @@ const prFields = `state mergeable reviewDecision title headRefName headRefOid ba
 // mainFields read the default branch's tip once per query (V0.fresh-ci).
 const mainFields = `main: defaultBranchRef { name target { oid ... on Commit { committedDate } } }`
 
-// FetchViews reads the PRs (URLs of one repo) in one query and returns, by
+// fetchViews reads the PRs (URLs of one repo) in one query and returns, by
 // URL, each one's JSON in gh pr view's shape. A PR GitHub did not return
 // is absent, and so is one whose head has more checks than one page holds.
-func FetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string][]byte, error) {
+func fetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string][]byte, error) {
 	owner, name, ok := strings.Cut(core.RepoKey(repo), "/")
 	if !ok {
 		return nil, fmt.Errorf("not a repo: %s", repo)

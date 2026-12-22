@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func TestPollerBatchesAReposPRs(t *testing.T) {
 		return nil, errors.New("unexpected " + j)
 	}}
 	src := &prSrc{ts: []PRThread{{ID: "t1", URL: "https://github.com/o/r/pull/1"}, {ID: "t2", URL: "https://github.com/o/r/pull/2"}, {ID: "t3", URL: "https://github.com/o/r/pull/3"}}}
-	p := &Poller{Gh: c.run, Src: src}
+	p := &Poller{C: clientOn(c.run, nil), Src: src}
 	p.pollAll(context.Background())
 	gql, views := 0, 0
 	for _, x := range c.calls {
@@ -93,8 +94,6 @@ func (s *prSrc) Observe(id string, pr core.PR) {
 // shape of #1008 on 20 Nov: 0 approvals, threads must be resolved, one
 // bot thread open. No call is added: one GraphQL read and one rules read.
 func TestPollerReadsReviewThreadsAndRuleParameters(t *testing.T) {
-	baseRules.Clear()
-	defer baseRules.Clear()
 	batch := `{"data":{"repository":{
 	  "p0":{"state":"OPEN","mergeable":"MERGEABLE","reviewDecision":null,"title":"one","headRefName":"a","headRefOid":"h1","baseRefName":"main","isDraft":false,"mergeStateStatus":"BLOCKED","mergedAt":null,"mergeCommit":null,"autoMergeRequest":null,
 	    "reviewThreads":{"totalCount":3,"nodes":[{"isResolved":true},{"isResolved":false},{"isResolved":true}]},
@@ -112,7 +111,9 @@ func TestPollerReadsReviewThreadsAndRuleParameters(t *testing.T) {
 		return nil, errors.New("unexpected " + j)
 	}}
 	src := &prSrc{ts: []PRThread{{ID: "t1", URL: "https://github.com/o/r/pull/1008"}}}
-	(&Poller{Gh: c.run, Src: src}).pollAll(context.Background())
+	(&Poller{C: clientOn(c.run, nil), Src: src}).pollAll(context.Background())
+	// the login's scopes are read once an hour whatever the PRs (scopes.go)
+	c.calls = slices.DeleteFunc(c.calls, func(x string) bool { return x == "api -i user" })
 	if len(c.calls) != 2 {
 		t.Fatalf("calls: %v", c.calls)
 	}
@@ -143,7 +144,7 @@ func TestPollerReadsAPRWithMoreChecksAlone(t *testing.T) {
 		return []byte("[]"), nil
 	}}
 	src := &prSrc{ts: []PRThread{{ID: "t1", URL: "https://github.com/o/r/pull/1"}, {ID: "t2", URL: "https://github.com/o/r/pull/2"}}}
-	p := &Poller{Gh: c.run, Src: src}
+	p := &Poller{C: clientOn(c.run, nil), Src: src}
 	p.pollAll(context.Background())
 	if got := src.got["t1"]; got.Checks != core.ChecksPending {
 		t.Fatalf("a check past the first page was not read: %+v (calls %v)", got, c.calls)

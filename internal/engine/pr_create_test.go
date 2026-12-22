@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/github"
 )
 
 // V0.pr-create-tool, V0.182: pr_create opens a PR without holding e.mu,
@@ -42,12 +41,12 @@ func TestPRCreateTool(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gotReq github.CreatePRReq
+	var gotReq PRCreate
 	var kicked string
-	h.e.CreatePR = func(_ context.Context, req github.CreatePRReq) (string, error) {
+	h.e.Forge = &fakeForge{e: h.e, t: t, createPR: func(_ context.Context, req PRCreate) (string, error) {
 		gotReq = req
 		return "https://github.com/acme/app/pull/77", nil
-	}
+	}}
 	h.e.OnPR = func(threadID string) { kicked = threadID }
 	guardDeps(t, h.e)
 
@@ -88,10 +87,10 @@ func TestPRCreateTool(t *testing.T) {
 	}
 
 	// Calling without change defaults to thread.Cwd and creates/links a PR change.
-	h.e.CreatePR = func(_ context.Context, req github.CreatePRReq) (string, error) {
+	h.e.Forge = &fakeForge{e: h.e, t: t, createPR: func(_ context.Context, req PRCreate) (string, error) {
 		gotReq = req
 		return "https://github.com/acme/app/pull/78", nil
-	}
+	}}
 	guardDeps(t, h.e)
 	out, isErr = callAs(t, h.e, id, "pr_create", map[string]any{
 		"title": "Second PR",
@@ -108,7 +107,7 @@ func TestPRCreateTool(t *testing.T) {
 	}
 
 	// Nil CreatePR returns a clear error.
-	h.e.CreatePR = nil
+	h.e.Forge = nil
 	if out, isErr := callAs(t, h.e, id, "pr_create", map[string]any{
 		"title": "No hook",
 		"body":  "body",

@@ -1,7 +1,8 @@
 // Package github watches the PRs of threads with the gh CLI and runs the
 // pr.merge effect (SPEC 0.5 V0.8, 12.5, 5.10). How it calls GitHub (the gh
 // runner, the meter, the budget, conditional reads) is internal/ghclient
-// (V0.github-split). Here: reading a PR and its repo's facts (this file),
+// (V0.github-split). Here: the Client that owns one of each and every fact
+// Fyr keeps of GitHub (client.go), reading a PR and its repo's facts (this file),
 // the batched read (batch.go), the detail (detail.go), which checks gate a
 // merge (checks.go), the merge (merge.go), re-runs (rerun.go), the poller
 // (poller.go), issues, deploy watches, and the facts kept across a restart
@@ -16,7 +17,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
@@ -24,7 +24,7 @@ import (
 )
 
 // fetch also returns the number of failed checks.
-func fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, int, error) {
+func (c *Client) fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, int, error) {
 	repo, n, ok := core.ParsePR(url)
 	canon, _ := core.CanonicalPR(url)
 	if !ok {
@@ -35,12 +35,12 @@ func fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, int, e
 	if err != nil {
 		return core.PR{}, 0, err
 	}
-	p, failed, err := fromView(ctx, gh, url, repo, n, out, asked)
+	p, failed, err := c.fromView(ctx, gh, url, repo, n, out, asked)
 	if p.Open() && p.Main == "" {
 		// V0.fresh-ci: gh pr view cannot read main; on a PR that lands on
 		// it (or one whose base Fyr cannot tell), its green is not judged
 		// fresh until the batched read sees main.
-		def := cachedDefault(p.Repo)
+		def := c.cachedDefault(p.Repo)
 		p.MainUnread = def == "" || def == p.Base
 	}
 	return p, failed, err
@@ -50,7 +50,7 @@ func fetch(ctx context.Context, gh ghclient.Runner, url string) (core.PR, int, e
 // read (V0.178), which has the same shape. asked is when GitHub was asked:
 // the PR's CheckedAt, so a read that began before a watch was armed does
 // not count as a read after it (V0.checks-follow-head).
-func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, out []byte, asked time.Time) (core.PR, int, error) {
+func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, out []byte, asked time.Time) (core.PR, int, error) {
 	var v struct {
 		State          string `json:"state"`
 		Mergeable      string `json:"mergeable"`
@@ -130,7 +130,7 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 	}
 	checks, failed := core.ChecksNone, 0
 	if v.State == string(core.PROpen) || len(states) > 0 {
-		checks, failed = Summarize(ctx, gh, repo, states)
+		checks, failed = c.summarize(ctx, gh, repo, states)
 	}
 	p := core.PR{URL: url, Repo: repo, Number: n, Title: v.Title, State: core.PRState(v.State), Checks: checks,
 		Review: v.ReviewDecision, Conflict: v.Mergeable == "CONFLICTING",
@@ -166,7 +166,7 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 	p.UnresolvedThreads = v.UnresolvedThreads
 	if p.Open() && p.MergeState == "BLOCKED" && (checks == core.ChecksPass || checks == core.ChecksNone) {
 		// V0.136: name what blocks it, once per repo and base (cached).
-		rs := readRules(ctx, gh, repo, p.Base)
+		rs := c.readRules(ctx, gh, repo, p.Base)
 		p.Rules, p.Protected = rs.types, rs.protected
 		p.Approvals, p.ThreadResolution = rs.approvals, rs.threads
 		for _, ctxName := range rs.required {
@@ -177,28 +177,28 @@ func fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, 
 	}
 	if p.Open() {
 		// V0.workflow-scope: a PR Fyr's login cannot merge (cached reads).
-		p.MissingScope = missingScope(ctx, gh, url, p.Head)
+		p.MissingScope = c.missingScope(ctx, gh, url, p.Head)
 	}
 	if p.Merged() && p.Base != "" {
-		readStacked(ctx, gh, &p)
+		c.readStacked(ctx, gh, &p)
 	}
 	return p, failed, nil
 }
 
-// Summarize is the one place a PR's check list becomes its checks
+// summarize is the one place a PR's check list becomes its checks
 // (V0.112): fail when a check failed, pending while one runs, pass when at
 // least one check reported and none failed or runs. An empty list is
 // pending on a repo with CI, because a run can be queued before GitHub
-// lists it; it is none only on a repo with no CI (RepoHasCI). It also
+// lists it; it is none only on a repo with no CI (repoHasCI). It also
 // returns the number of failed checks.
-func Summarize(ctx context.Context, gh ghclient.Runner, repo string, states []string) (core.Checks, int) {
+func (c *Client) summarize(ctx context.Context, gh ghclient.Runner, repo string, states []string) (core.Checks, int) {
 	if len(states) == 0 {
-		if RepoHasCI(ctx, gh, repo) {
+		if c.repoHasCI(ctx, gh, repo) {
 			return core.ChecksPending, 0
 		}
 		return core.ChecksNone, 0
 	}
-	markCI(repo)
+	c.markCI(repo)
 	checks, failed := core.ChecksPass, 0
 	for _, s := range states {
 		switch s {
@@ -215,27 +215,24 @@ func Summarize(ctx context.Context, gh ghclient.Runner, repo string, states []st
 }
 
 // CIRecheck is how long Fyr trusts that a repo has no CI before it reads
-// the repo again (V0.112). That a repo has CI is kept for the process.
+// the repo again (V0.112). That a repo has CI is kept CIKeep.
 const CIRecheck = 10 * time.Minute
-
-// ciRepos is what Fyr knows of each repo's CI, by RepoKey.
-var ciRepos sync.Map
 
 type ciFact struct {
 	has bool
 	at  time.Time
 }
 
-func markCI(repo string) {
+func (c *Client) markCI(repo string) {
 	if k := core.RepoKey(repo); k != "" {
-		now := nowCache()
-		if v, ok := ciRepos.Load(k); ok {
+		now := c.now()
+		if v, ok := c.ciRepos.Load(k); ok {
 			if f := v.(ciFact); f.has && !f.at.IsZero() && now.Sub(f.at) < time.Hour {
 				return
 			}
 		}
-		ciRepos.Store(k, ciFact{has: true, at: now})
-		saveCIRepos()
+		c.ciRepos.Store(k, ciFact{has: true, at: now})
+		c.saveCIRepos()
 	}
 }
 
@@ -247,17 +244,17 @@ const ciQuery = `query($owner: String!, $name: String!) {
   }
 }`
 
-// RepoHasCI reports whether the repo has CI (V0.112): a check reported on
+// repoHasCI reports whether the repo has CI (V0.112): a check reported on
 // the head of any of its 20 newest PRs, or on any PR Fyr read since it
 // started. A read that fails counts as CI, so a merge waits rather than
 // runs on a guess.
-func RepoHasCI(ctx context.Context, gh ghclient.Runner, repo string) bool {
+func (c *Client) repoHasCI(ctx context.Context, gh ghclient.Runner, repo string) bool {
 	k := core.RepoKey(repo)
 	if k == "" {
 		return true
 	}
-	now := nowCache()
-	if v, ok := ciRepos.Load(k); ok {
+	now := c.now()
+	if v, ok := c.ciRepos.Load(k); ok {
 		if f := v.(ciFact); f.valid(now) {
 			return f.has
 		}
@@ -272,17 +269,14 @@ func RepoHasCI(ctx context.Context, gh ghclient.Runner, repo string) bool {
 	if err != nil {
 		return true
 	}
-	ciRepos.Store(k, ciFact{has: n > 0, at: nowCache()})
-	saveCIRepos()
+	c.ciRepos.Store(k, ciFact{has: n > 0, at: c.now()})
+	c.saveCIRepos()
 	return n > 0
 }
 
 // RulesRecheck is how long Fyr keeps what it read of a base branch's rules
 // (V0.136).
 const RulesRecheck = 30 * time.Minute
-
-// baseRules caches the rules of a repo's base branch, by "repo@base".
-var baseRules sync.Map
 
 type ruleSet struct {
 	types     []string // the rule types active on the branch (rulesets)
@@ -300,14 +294,14 @@ type ruleSet struct {
 // The poller asks only for a PR GitHub reads as BLOCKED with green checks,
 // and keeps the answer RulesRecheck per repo and base. A failed read is an
 // empty set, not cached: the words fall back to "the branch rules".
-func readRules(ctx context.Context, gh ghclient.Runner, repo, base string) ruleSet {
+func (c *Client) readRules(ctx context.Context, gh ghclient.Runner, repo, base string) ruleSet {
 	k := core.RepoKey(repo)
 	if k == "" || base == "" || strings.HasPrefix(base, "-") || strings.ContainsAny(base, " \n") {
 		return ruleSet{}
 	}
 	key := k + "@" + base
-	now := nowCache()
-	if v, ok := baseRules.Load(key); ok && now.Sub(v.(ruleSet).at) < RulesRecheck {
+	now := c.now()
+	if v, ok := c.baseRules.Load(key); ok && now.Sub(v.(ruleSet).at) < RulesRecheck {
 		return v.(ruleSet)
 	}
 	out, err := gh(ctx, "api", "repos/"+k+"/rules/branches/"+url.PathEscape(base))
@@ -327,7 +321,7 @@ func readRules(ctx context.Context, gh ghclient.Runner, repo, base string) ruleS
 	if json.Unmarshal(out, &rules) != nil {
 		return ruleSet{}
 	}
-	rs := ruleSet{at: nowCache()}
+	rs := ruleSet{at: c.now()}
 	for _, r := range rules {
 		if !slices.Contains(rs.types, r.Type) {
 			rs.types = append(rs.types, r.Type)
@@ -355,18 +349,15 @@ func readRules(ctx context.Context, gh ghclient.Runner, repo, base string) ruleS
 			}
 		}
 	}
-	baseRules.Store(key, rs)
-	saveBaseRules()
+	c.baseRules.Store(key, rs)
+	c.saveBaseRules()
 	return rs
 }
 
-// defaultBranches caches each repo's default branch (V0.98 (1)).
-var defaultBranches sync.Map
-
 // cachedDefault is the repo's default branch while the cache knows it, or "".
-func cachedDefault(repo string) string {
-	if v, ok := defaultBranches.Load(repo); ok {
-		if f := v.(defaultBranchFact); f.valid(nowCache()) {
+func (c *Client) cachedDefault(repo string) string {
+	if v, ok := c.defaultBranches.Load(repo); ok {
+		if f := v.(defaultBranchFact); f.valid(c.now()) {
 			return f.branch
 		}
 	}
@@ -377,10 +368,10 @@ func cachedDefault(repo string) string {
 // (stacked), and whether its merge commit is in the default branch yet
 // (V0.98 (1)): GitHub's compare of the default branch with the merge
 // commit is "behind" or "identical". A read that fails leaves it unknown.
-func readStacked(ctx context.Context, gh ghclient.Runner, p *core.PR) {
-	now := nowCache()
+func (c *Client) readStacked(ctx context.Context, gh ghclient.Runner, p *core.PR) {
+	now := c.now()
 	var def string
-	if v, ok := defaultBranches.Load(p.Repo); ok {
+	if v, ok := c.defaultBranches.Load(p.Repo); ok {
 		if f := v.(defaultBranchFact); f.valid(now) {
 			def = f.branch
 		}
@@ -391,8 +382,8 @@ func readStacked(ctx context.Context, gh ghclient.Runner, p *core.PR) {
 		if err != nil || name == "" || strings.ContainsAny(name, " {\n") {
 			return
 		}
-		defaultBranches.Store(p.Repo, defaultBranchFact{branch: name, at: nowCache()})
-		saveDefaultBranches()
+		c.defaultBranches.Store(p.Repo, defaultBranchFact{branch: name, at: c.now()})
+		c.saveDefaultBranches()
 		def = name
 	}
 	if def == p.Base {

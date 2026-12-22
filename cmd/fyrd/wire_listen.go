@@ -34,8 +34,7 @@ type hostAPI struct {
 	accountOf accountFunc
 	sampler   *cgroup.Sampler
 	dep       *deploy.Deployer
-	gh        githubParts
-	prDetails *github.Details
+	gh        *github.Client
 	setup     *setup.Checker
 }
 
@@ -45,7 +44,7 @@ type hostAPI struct {
 func hostServer(b hostBase, id string, a hostAPI) *server.Server {
 	meter, accountOf, quotas, dep := a.meter, a.accountOf, a.quotas, a.dep
 	providers := providerNames(b.h)
-	return &server.Server{ID: id, Engine: b.eng, MCP: a.mcpSrv, BuildID: BuildID(), ProfileList: b.h.profiles, Providers: b.reg, HandoverPlan: a.mgr.HandoverPlan, HandoverExport: a.mgr.HandoverExport, OwnerLogin: b.cfg.OwnerLogin, Attach: b.att, FS: b.h.folders, PR: a.prDetails,
+	return &server.Server{ID: id, Engine: b.eng, MCP: a.mcpSrv, BuildID: BuildID(), ProfileList: b.h.profiles, Providers: b.reg, HandoverPlan: a.mgr.HandoverPlan, HandoverExport: a.mgr.HandoverExport, OwnerLogin: b.cfg.OwnerLogin, Attach: b.att, FS: b.h.folders, PR: a.gh.PRDetails(),
 		Quota:         quotas.Get,
 		Load:          a.sampler,
 		UsageOverhead: meter.Overhead, // V0.usage-overhead
@@ -62,7 +61,7 @@ func hostServer(b hostBase, id string, a hostAPI) *server.Server {
 		// V0.126 (#151): the update record, the pause and the bad release.
 		Updates: func() server.UpdatesView {
 			bad, why := dep.Bad()
-			return server.UpdatesView{Updates: dep.Updates(), Paused: dep.PausedBy(), Bad: server.BadRelease{Commit: bad, Why: why}, Live: BuildID(), GitHub: a.gh.view(), Repo: dep.Releases.Name(), Key: releaseKey(dep.Releases), Version: version, Channel: dep.Releases.ChannelName()}
+			return server.UpdatesView{Updates: dep.Updates(), Paused: dep.PausedBy(), Bad: server.BadRelease{Commit: bad, Why: why}, Live: BuildID(), GitHub: a.gh.View(), Repo: dep.Releases.Name(), Key: releaseKey(dep.Releases), Version: version, Channel: dep.Releases.ChannelName()}
 		},
 		UpdateLog:   dep.UpdateLog,
 		UpdateState: dep.Summary,   // V0.host-updates

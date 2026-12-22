@@ -48,9 +48,9 @@ func (b batchIssue) issue(at time.Time) (core.Issue, bool) {
 	return core.Issue{URL: u, Repo: repo, Number: n, Title: b.Title, State: b.State, CheckedAt: &at}, true
 }
 
-// FetchIssues reads issues (URLs of one repo) in one query and returns
+// fetchIssues reads issues (URLs of one repo) in one query and returns
 // each one GitHub answered, by URL.
-func FetchIssues(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string]core.Issue, error) {
+func fetchIssues(ctx context.Context, gh ghclient.Runner, repo string, urls []string) (map[string]core.Issue, error) {
 	owner, name, ok := strings.Cut(core.RepoKey(repo), "/")
 	if !ok {
 		return nil, fmt.Errorf("not a repo: %s", repo)
@@ -147,7 +147,7 @@ func (p *Poller) readIssues(ctx context.Context, src IssueSource, repo string, t
 			urls = append(urls, t.URL)
 		}
 	}
-	got, err := FetchIssues(c, p.Gh, repo, urls)
+	got, err := fetchIssues(c, p.C.poll, repo, urls)
 	if err != nil {
 		if !errors.Is(err, ghclient.ErrBudget) {
 			log.Printf("issues %s: %v", repo, err) // transient: read again at the next poll

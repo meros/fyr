@@ -19,17 +19,19 @@ type etagEntry struct {
 	body []byte
 }
 
-var (
-	etagMu sync.Mutex
-	etags  = map[string]etagEntry{}
-)
+// ETags keeps the last answer of each REST path read with Get, by path.
+// The zero value works.
+type ETags struct {
+	mu sync.Mutex
+	m  map[string]etagEntry
+}
 
-// RestGet reads a REST path with gh api, sending the ETag of the last
-// answer for that path; on 304 it returns that answer's body.
-func RestGet(ctx context.Context, gh Runner, path string) ([]byte, error) {
-	etagMu.Lock()
-	e, ok := etags[path]
-	etagMu.Unlock()
+// Get reads a REST path with gh api, sending the ETag of the last answer for
+// that path; on 304 it returns that answer's body.
+func (c *ETags) Get(ctx context.Context, gh Runner, path string) ([]byte, error) {
+	c.mu.Lock()
+	e, ok := c.m[path]
+	c.mu.Unlock()
 	args := []string{"api", "-i", path}
 	if ok {
 		args = []string{"api", "-i", "-H", "If-None-Match: " + e.tag, path}
@@ -46,12 +48,12 @@ func RestGet(ctx context.Context, gh Runner, path string) ([]byte, error) {
 		return out, nil
 	}
 	if tag := header(head, "etag"); tag != "" && status == 200 {
-		etagMu.Lock()
-		if len(etags) >= etagMax {
-			etags = map[string]etagEntry{}
+		c.mu.Lock()
+		if c.m == nil || len(c.m) >= etagMax {
+			c.m = map[string]etagEntry{}
 		}
-		etags[path] = etagEntry{tag: tag, body: body}
-		etagMu.Unlock()
+		c.m[path] = etagEntry{tag: tag, body: body}
+		c.mu.Unlock()
 	}
 	return body, nil
 }
@@ -116,11 +118,4 @@ func HTTPHeader(out []byte, name string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// ResetETags empties the cache, for tests here and in internal/github.
-func ResetETags() {
-	etagMu.Lock()
-	etags = map[string]etagEntry{}
-	etagMu.Unlock()
 }

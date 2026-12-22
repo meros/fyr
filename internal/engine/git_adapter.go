@@ -1,15 +1,52 @@
 package engine
 
 // The git adapter's engine side (decision 0053): reading checkouts, making
-// a change's worktree, preparing one for a handover and naming a remote.
-// Only this file and deps.go import gitwt (TestAdaptersStayBehindTheirSeams).
+// a change's worktree, preparing one for a handover, naming a remote and
+// reading a file of origin/main (the merge train's gate). Only this file and
+// deps.go import gitwt (TestAdaptersStayBehindTheirSeams).
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 
 	"github.com/meros/fyr/internal/core"
+	gitcmd "github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/gitwt"
 )
+
+// originRepo is the host/owner/name of the origin of the clone at folder
+// when its origin/main holds path, else "".
+func originRepo(ctx context.Context, folder, path string) string {
+	if _, err := gitcmd.Run(ctx, folder, gitcmd.Opts{}, "cat-file", "-e", "origin/main:"+path); err != nil {
+		return ""
+	}
+	out, err := gitcmd.Run(ctx, folder, gitcmd.Opts{}, "remote", "get-url", "origin")
+	if err != nil {
+		return ""
+	}
+	return normalizeRemote(out)
+}
+
+// fetchOriginMain fetches origin's main into the clone at dir.
+func fetchOriginMain(ctx context.Context, dir string) error {
+	if out, err := gitcmd.Cmd(ctx, dir, gitcmd.Opts{}, "fetch", "-q", "origin", "main").CombinedOutput(); err != nil {
+		return fmt.Errorf("%v: %s", err, bytes.TrimSpace(out))
+	}
+	return nil
+}
+
+// originMainFile is path as it is on the clone's origin/main.
+func originMainFile(ctx context.Context, dir, path string) ([]byte, error) {
+	cmd := gitcmd.Cmd(ctx, dir, gitcmd.Opts{}, "show", "origin/main:"+path)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	body, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("%v: %s", err, bytes.TrimSpace(stderr.Bytes()))
+	}
+	return body, nil
+}
 
 // defaultGitReader reads checkouts with git.
 func defaultGitReader() GitReader { return gitwt.Git{} }

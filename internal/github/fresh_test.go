@@ -11,6 +11,7 @@ import (
 // it, when the green pull_request run was created, the main a merge
 // train's local/test names, and a merged PR's merge-commit parent.
 func TestBatchReadsMainAndTheGreensBase(t *testing.T) {
+	gc := testClient()
 	batch := `{"data":{"repository":{
 	  "main":{"name":"main","target":{"oid":"c0ffee0000000000000000000000000000000001","committedDate":"2026-12-01T10:00:00Z"}},
 	  "p0":{"state":"OPEN","headRefOid":"h1","baseRefName":"main","mergeCommit":null,
@@ -20,11 +21,11 @@ func TestBatchReadsMainAndTheGreensBase(t *testing.T) {
 	      {"__typename":"StatusContext","context":"local/test","state":"SUCCESS","description":"passed in merge train 0123456789ab on main c0ffee000000 (600s): #1 #2"}]}}}}]}},
 	  "p1":{"state":"MERGED","headRefOid":"h2","baseRefName":"feature","mergeCommit":{"oid":"m2","parents":{"nodes":[{"oid":"m1"}]}},"commits":{"nodes":[]}}}}}`
 	gh := func(context.Context, ...string) ([]byte, error) { return []byte(batch), nil }
-	views, err := FetchViews(context.Background(), gh, "o/r", []string{"https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"})
+	views, err := fetchViews(context.Background(), gh, "o/r", []string{"https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _, err := fromView(context.Background(), gh, "https://github.com/o/r/pull/1", "o/r", 1, views["https://github.com/o/r/pull/1"], time.Now())
+	p, _, err := gc.fromView(context.Background(), gh, "https://github.com/o/r/pull/1", "o/r", 1, views["https://github.com/o/r/pull/1"], time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestBatchReadsMainAndTheGreensBase(t *testing.T) {
 	if _, ok := v2["main"]; ok {
 		t.Fatalf("a PR on another base got main: %v", v2)
 	}
-	q, _, _ := fromView(context.Background(), gh, "https://github.com/o/r/pull/2", "o/r", 2, views["https://github.com/o/r/pull/2"], time.Now())
+	q, _, _ := gc.fromView(context.Background(), gh, "https://github.com/o/r/pull/2", "o/r", 2, views["https://github.com/o/r/pull/2"], time.Now())
 	if q.MergeSHA != "m2" || q.MergeParent != "m1" {
 		t.Fatalf("merge %q parent %q", q.MergeSHA, q.MergeParent)
 	}

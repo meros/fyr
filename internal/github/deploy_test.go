@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/ghclient"
 )
 
 // byArgs answers gh calls by a substring of the joined arguments and records them.
@@ -44,8 +43,9 @@ func (b *byArgs) count(sub string) int {
 
 // SPEC 0.5 V0.66 (1): the poller's PR view reads the head and merge commits.
 func TestFetchReadsCommits(t *testing.T) {
+	gc := testClient()
 	g := fakeGh(`{"state":"MERGED","headRefOid":"h1","mergeCommit":{"oid":"m1"},"mergedAt":"2026-11-15T09:00:00Z","statusCheckRollup":[]}`)
-	p, err := Fetch(context.Background(), g, "https://github.com/a/b/pull/1")
+	p, err := gc.fetchPR(context.Background(), g, "https://github.com/a/b/pull/1")
 	if err != nil || p.Head != "h1" || p.MergeSHA != "m1" || p.MergedAt == nil || !p.MergedAt.Equal(time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)) {
 		t.Fatalf("%+v %v", p, err)
 	}
@@ -53,9 +53,9 @@ func TestFetchReadsCommits(t *testing.T) {
 
 // SPEC 0.5 V0.66 (2): a repo without deployments costs one call.
 func TestDeploymentsNoneOneCall(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{"repos/o/r/deployments?per_page=30": `[]`}}
-	d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", true)
+	d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", true)
 	if err != nil || !d.None || len(b.calls) != 1 {
 		t.Fatalf("%+v %v %v", d, err, b.calls)
 	}
@@ -64,7 +64,7 @@ func TestDeploymentsNoneOneCall(t *testing.T) {
 // SPEC 0.5 V0.66 (2): the newest deployment per environment and its newest
 // status; production by the flag or the name.
 func TestDeploymentsPerEnvironment(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?sha=m1": `[
 			{"id": 3, "sha": "m1", "environment": "production", "production_environment": false},
@@ -75,7 +75,7 @@ func TestDeploymentsPerEnvironment(t *testing.T) {
 		"deployments/2/statuses": `[{"state": "failure", "log_url": "https://log/2"}]`,
 		"deployments/4/statuses": `[]`,
 	}}
-	d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
+	d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", false)
 	if err != nil || d.None {
 		t.Fatal(d, err)
 	}
@@ -100,12 +100,12 @@ func TestDeploymentsPerEnvironment(t *testing.T) {
 // SPEC 0.5 V0.66 (2): the first call reads the repo's newest deployments and
 // keeps this commit's.
 func TestDeploymentsFirstFiltersBySHA(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?per_page=30": `[{"id": 9, "sha": "other", "environment": "production"}, {"id": 8, "sha": "m1", "environment": "production"}]`,
 		"deployments/8/statuses":            `[{"state": "queued"}]`,
 	}}
-	d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", true)
+	d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", true)
 	if err != nil || d.None || len(d.Deployments) != 1 || d.Deployments[0].State != "queued" || b.count("deployments/9/") != 0 {
 		t.Fatalf("%+v %v %v", d, err, b.calls)
 	}
@@ -113,6 +113,7 @@ func TestDeploymentsFirstFiltersBySHA(t *testing.T) {
 
 // SPEC 0.5 V0.66 (7): the annotations of the failed check runs, capped.
 func TestFetchAnnotations(t *testing.T) {
+	gc := testClient()
 	var many []string
 	for i := 0; i < 60; i++ {
 		many = append(many, fmt.Sprintf(`{"path": "b.go", "start_line": %d, "end_line": %d, "annotation_level": "warning", "message": "w%d"}`, i+1, i+1, i))
@@ -126,7 +127,7 @@ func TestFetchAnnotations(t *testing.T) {
 		"check-runs/11/annotations": `[{"path": "a.go", "start_line": 3, "end_line": 4, "annotation_level": "failure", "title": "unused", "message": "x is unused"}]`,
 		"check-runs/13/annotations": "[" + strings.Join(many, ",") + "]",
 	}}
-	got, err := FetchAnnotations(context.Background(), b.run, "o/r", "h1")
+	got, err := gc.fetchAnnotations(context.Background(), b.run, "o/r", "h1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +167,7 @@ func TestPollerAnnotatesFailingPR(t *testing.T) {
 		"check-runs/11/annotations": `[{"path": "a.go", "start_line": 3, "end_line": 3, "annotation_level": "failure", "message": "boom"}]`,
 	}}
 	src := &fakeSrc{prs: []PRThread{{ID: "t1", URL: "https://github.com/o/r/pull/7"}}}
-	p := &Poller{Gh: b.run, Src: src}
+	p := &Poller{C: clientOn(b.run, nil), Src: src}
 	p.pollAll(context.Background())
 	p.pollAll(context.Background())
 	if len(src.observed) != 2 || len(src.observed[1].Annotations) != 1 || src.observed[1].Annotations[0].Message != "boom" {
@@ -180,12 +181,11 @@ func TestPollerAnnotatesFailingPR(t *testing.T) {
 // SPEC 0.5 V0.66 (2): the poller reads deployments of watched merges and
 // passes them on.
 func TestPollerReadsDeployments(t *testing.T) {
-	resetDeployCaches()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?per_page=30": `[]`,
 	}}
 	src := &fakeSrc{deploys: []DeployThread{{ID: "t1", Change: "c1", Repo: "o/r", SHA: "m1", First: true}}}
-	p := &Poller{Gh: b.run, Src: src}
+	p := &Poller{C: clientOn(b.run, nil), Src: src}
 	p.pollAll(context.Background())
 	if len(src.deployed) != 1 || !src.deployed[0].None || len(b.calls) != 1 {
 		t.Fatalf("deployed: %+v calls %v", src.deployed, b.calls)
@@ -207,10 +207,10 @@ func (s *deploySrc) ObserveDeploy(_, _ string, o core.DeployObs) { s.obs = appen
 // publishes releases) costs one read per day for the repo, not one per
 // merge.
 func TestNoDeploysRepoReadOncePerRepo(t *testing.T) {
-	repoDeploys.Delete("o/none")
+	gc := testClient()
 	b := &byArgs{out: map[string]string{"repos/o/none/deployments?per_page=30": `[]`}}
 	for _, sha := range []string{"m1", "m2", "m3"} {
-		d, err := FetchDeployments(context.Background(), b.run, "o/none", sha, true)
+		d, err := gc.fetchDeployments(context.Background(), b.run, "o/none", sha, true)
 		if err != nil || !d.None {
 			t.Fatal(d, err)
 		}
@@ -222,10 +222,10 @@ func TestNoDeploysRepoReadOncePerRepo(t *testing.T) {
 
 // V0.173: a repo known to deploy skips the repo-wide read.
 func TestDeploysRepoKnownReadsTheCommit(t *testing.T) {
-	repoDeploys.Delete("o/dep")
-	markDeploys("o/dep", true)
+	gc := testClient()
+	gc.markDeploys("o/dep", true)
 	b := &byArgs{out: map[string]string{"repos/o/dep/deployments?sha=m1": `[]`}}
-	d, err := FetchDeployments(context.Background(), b.run, "o/dep", "m1", true)
+	d, err := gc.fetchDeployments(context.Background(), b.run, "o/dep", "m1", true)
 	if err != nil || d.None || len(b.calls) != 1 {
 		t.Fatalf("%+v %v %v", d, err, b.calls)
 	}
@@ -234,14 +234,14 @@ func TestDeploysRepoKnownReadsTheCommit(t *testing.T) {
 // V0.173: a deployment whose status is final is not read again; a pending
 // one is.
 func TestFinalStatusNotReadAgain(t *testing.T) {
-	ghclient.ResetETags()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/fin/deployments?sha=m1": `[{"id": 71, "sha": "m1", "environment": "production"}, {"id": 72, "sha": "m1", "environment": "staging"}]`,
 		"deployments/71/statuses":        `[{"state": "success", "environment_url": "https://app"}]`,
 		"deployments/72/statuses":        `[{"state": "in_progress"}]`,
 	}}
 	for i := 0; i < 3; i++ {
-		d, err := FetchDeployments(context.Background(), b.run, "o/fin", "m1", false)
+		d, err := gc.fetchDeployments(context.Background(), b.run, "o/fin", "m1", false)
 		if err != nil || len(d.Deployments) != 2 || d.Deployments[0].State != "success" || d.Deployments[0].URL != "https://app" {
 			t.Fatalf("%+v %v", d, err)
 		}
@@ -254,13 +254,13 @@ func TestFinalStatusNotReadAgain(t *testing.T) {
 // V0.173: a watch is read at each poll in its first hour, then every 10
 // minutes, and every 30 after a day.
 func TestDeployWatchBacksOff(t *testing.T) {
-	repoDeploys.Delete("o/bk")
-	markDeploys("o/bk", true)
+	gc := testClient()
+	gc.markDeploys("o/bk", true)
 	merged := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
 	now := merged
 	b := &byArgs{out: map[string]string{"repos/o/bk/deployments?sha=m1": `[]`}}
 	src := &deploySrc{d: []DeployThread{{ID: "t", Change: "c", Repo: "o/bk", SHA: "m1", Since: merged}}}
-	p := &Poller{Gh: b.run, Src: src, Now: func() time.Time { return now }}
+	p := &Poller{C: clientOn(b.run, func() time.Time { return now }), Src: src}
 	reads := func(span time.Duration) int {
 		n0 := len(b.calls)
 		for end := now.Add(span); now.Before(end); now = now.Add(2 * time.Minute) {
@@ -278,12 +278,4 @@ func TestDeployWatchBacksOff(t *testing.T) {
 	if n := reads(time.Hour); n != 2 {
 		t.Fatalf("second day: %d reads", n)
 	}
-}
-
-// resetDeployCaches forgets what earlier tests read of repos and statuses.
-func resetDeployCaches() {
-	repoDeploys.Range(func(k, _ any) bool { repoDeploys.Delete(k); return true })
-	finalStatus.Range(func(k, _ any) bool { finalStatus.Delete(k); return true })
-	contains.Clear()
-	ghclient.ResetETags()
 }
