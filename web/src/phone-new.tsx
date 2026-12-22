@@ -6,7 +6,6 @@ import { NewThreadFormView } from "./new-thread-view.tsx";
 export function MNew(p: PhoneProps) {
   return (
     <NewThreadFormView
-      phone
       onAddProject={p.projectActions.add}
       projects={p.store.projects}
       projectGroups={p.store.projectGroups}

@@ -26,6 +26,7 @@ import { Row, Seg, Switch, useSet } from "./settings/settings-rows.tsx";
 import type { NormalizedPolicy } from "./provider-policy.ts";
 import { Grip, MoveControls, ReorderButton, useReorder, type Reorder } from "./reorder-ui.tsx";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 export interface ProjectProvidersEditorProps {
   project: Project;
@@ -357,8 +358,9 @@ interface TierSectionProps {
 
 function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setReoMode, adding, setAdding, onStartAdd, onCommitAdd, onEdit, onMove, onRemove }: TierSectionProps) {
   const env = useSet();
+  const { phone } = useFront();
   const canReorder = entries.length > 1 && !env.readOnly;
-  const reo = env.phone && reoMode && canReorder;
+  const reo = phone && reoMode && canReorder;
   const sorted = ro.sort(entries, entryKey);
   const moveLabel = tier === "primary" ? "Fallback" : "Primary";
   const moveTarget = tier === "primary" ? "fallback" : "primary";
@@ -372,7 +374,7 @@ function TierSection({ tier, title, entries, profiles, policy, ro, reoMode, setR
     <>
       <div class="sg-sub ppol-sub">
         <span>{title}</span>
-        {env.phone && canReorder && <ReorderButton on={reoMode} set={setReoMode} />}
+        {phone && canReorder && <ReorderButton on={reoMode} set={setReoMode} />}
       </div>
       {sorted.map((entry) => {
         const key = entryKey(entry);

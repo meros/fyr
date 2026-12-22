@@ -132,7 +132,6 @@ export function MAsk({
       <ActionCard
         kind="question"
         docked
-        phone
         more={more}
         collapsed={collapsed}
         onCollapse={onCollapse}
@@ -346,7 +345,6 @@ export function MAllow({
     <ActionCard
       kind={kind}
       docked
-      phone
       more={more}
       collapsed={collapsed}
       onCollapse={onCollapse}
@@ -361,7 +359,6 @@ export function MAllow({
     >
       {a ? <ApprovalBody a={a} host={host || v.host} hostId={t.hostId} who={d.agent ? `asked by subagent “${d.agent}”` : "asked by this thread"} cls="m-appr" /> : x && <EffectBody d={d} x={x} cls="m-eff" hostId={t.hostId} pr={pr} />}
       <DecisionActions
-        phone
         choices={choices}
         github={v.github}
         open={change ? "change" : null}

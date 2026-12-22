@@ -2,8 +2,9 @@
 // hooks (act from preact/test-utils flushes them) and let a test read what it rendered with a CSS-like selector.
 // It has no layout: sizes are 0 and getBoundingClientRect is an empty box. A test that needs layout belongs in
 // test/layout.e2e.mjs, which runs a real browser.
-import { render, type ComponentChild } from "preact";
+import { h, render, type ComponentChild } from "preact";
 import { act } from "preact/test-utils";
+import { DESKTOP, FrontContext, PHONE } from "../src/front.ts";
 
 type Listener = (e: FakeEvent) => void;
 
@@ -550,7 +551,15 @@ class NoopObserver {
   }
 }
 
-export type DomOptions = { width?: number; height?: number; touch?: boolean; hover?: boolean };
+export type DomOptions = {
+  width?: number;
+  height?: number;
+  touch?: boolean;
+  hover?: boolean;
+  /** the front the tree is drawn on: mount wraps it in FrontContext's provider (PHONE or DESKTOP); none leaves the
+   *  context's default, the desktop */
+  front?: "phone" | "desktop";
+};
 
 /** Puts a fresh document, window and the browser globals components touch on globalThis, and returns a function that
  *  puts back what was there. `touch` and `hover` answer the media queries `(pointer: coarse)` and `(hover: hover)`. */
@@ -653,12 +662,13 @@ export type Mounted = {
 };
 
 /** Renders a tree into a fresh fake document with every effect run, for a test to read. Call unmount() (or use
- *  withMount) to put the globals back. */
+ *  withMount) to put the globals back. `front` draws the tree (and every rerender) under that front's provider. */
 export function mount(v: ComponentChild, o: DomOptions = {}): Mounted {
   const { document: doc, restore } = installDom(o);
   const root = doc.createElement("div");
   doc.body.appendChild(root);
-  const draw = (x: ComponentChild) => act(() => render(x, root as unknown as Element));
+  const front = o.front === "phone" ? PHONE : o.front === "desktop" ? DESKTOP : null;
+  const draw = (x: ComponentChild) => act(() => render(front ? h(FrontContext.Provider, { value: front }, x) : x, root as unknown as Element));
   draw(v);
   const scope = () => doc.body;
   const m: Mounted = {

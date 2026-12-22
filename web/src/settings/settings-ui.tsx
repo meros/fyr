@@ -43,6 +43,7 @@ import { EMPTY_FORM } from "../providers.ts";
 import { UsagePage } from "./settings-usage.tsx";
 import { ThemePicker } from "../ui/ThemePicker.tsx";
 import { Button, cx } from "../ui/index.ts";
+import { useFront } from "../front.ts";
 
 
 const OFFLINE = () => `No connection to Fyr. Settings show what was last read and cannot be changed until it is back.`;
@@ -53,6 +54,7 @@ export const SettingsDraftsContext = createContext<Drafts | null>(null);
 // ---- the shell ----
 
 export function Settings(p: SettingsProps) {
+  const { phone } = useFront();
   const sv = useSaved();
   const data = useSettingsData(p, sv.mark);
   const peers = usePeerState(p.api, p.at?.page === "hosts"); // V0.159: the installs panel of Hosts
@@ -92,11 +94,11 @@ export function Settings(p: SettingsProps) {
     const closed = settingsOpened(p.api);
     return () => {
       closed();
-      if (!p.phone || atNow.current === null) for (const k of Object.keys(draftsStore) as (keyof Drafts)[]) delete draftsStore[k];
+      if (!phone || atNow.current === null) for (const k of Object.keys(draftsStore) as (keyof Drafts)[]) delete draftsStore[k];
     };
   }, [p.api, draftsStore]);
   /* eslint-enable react-hooks/exhaustive-deps */
-  const env = useMemo(() => ({ readOnly: !!p.offline, phone: !!p.phone, saved: sv.mark }), [p.offline, p.phone, sv.mark]);
+  const env = useMemo(() => ({ readOnly: !!p.offline, saved: sv.mark }), [p.offline, sv.mark]);
   // V0.127: the nav's lines count every host; an offline host Fyr has never read is left out.
   // A host with no install id (older than V0.124) cannot be addressed (decision 0031): nothing is read from it.
   const read = data.all.filter((d) => (d.host.online || d.providers !== null) && !d.host.noId);
@@ -170,7 +172,7 @@ export function Settings(p: SettingsProps) {
   // the title).
   /* eslint-disable react-hooks/exhaustive-deps -- once, when Settings opens; the front does not change while it is open */
   useLayoutEffect(() => {
-    if (!p.phone) pane.current?.querySelector<HTMLElement>(".stp-h h2")?.focus({ preventScroll: true });
+    if (!phone) pane.current?.querySelector<HTMLElement>(".stp-h h2")?.focus({ preventScroll: true });
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
   // V0.settings-focus-sync: focus moves on commit, never from a deferred rAF that can fire after a later ↓/↑ in the nav
@@ -190,13 +192,12 @@ export function Settings(p: SettingsProps) {
       const row = el.querySelector<HTMLElement>(`[data-sub="${CSS.escape(subKey(was))}"]`);
       if (row) return row.focus();
     }
-    if (!p.phone) el.querySelector<HTMLElement>(".stp-h h2")?.focus();
+    if (!phone) el.querySelector<HTMLElement>(".stp-h h2")?.focus();
   }, [p.at?.page, p.at?.sub, p.at?.host]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   const nav = (
     <SettingsNav
-      phone={!!p.phone}
       active={p.at?.page ?? null}
       summaries={summaries}
       badges={badges}
@@ -207,7 +208,7 @@ export function Settings(p: SettingsProps) {
     />
   );
 
-  if (p.phone) {
+  if (phone) {
     // Phone: the nav is the Settings screen and a page is the next screen (no room for two columns). The header
     // carries the title and Back, so the Saved mark sits at its right.
     return (
@@ -274,7 +275,8 @@ const pageKey = (r: PageRef) => (r.sub ? `${r.page}/${subKey(r)}` : r.page);
  *  count on a page that holds something that waits for the owner (settingsCounts). Desktop: the dialog's left column;
  *  ↑ and ↓ move between pages and the page follows the focus. Phone: the Settings screen; the chevron shows there
  *  only, because there the row leaves the screen. */
-function SettingsNav({ phone, active, summaries, badges, onPick }: { phone: boolean; active: PageId | null; summaries: Record<PageId, string>; badges: Partial<Record<PageId, number>>; onPick(id: PageId, keys?: boolean): void }) {
+function SettingsNav({ active, summaries, badges, onPick }: { active: PageId | null; summaries: Record<PageId, string>; badges: Partial<Record<PageId, number>>; onPick(id: PageId, keys?: boolean): void }) {
+  const { phone } = useFront();
   const ref = useRef<HTMLElement>(null);
   const onKey = (e: KeyboardEvent) => {
     if (phone || (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End")) return;

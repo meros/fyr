@@ -8,6 +8,7 @@ import { BottomSheet } from "./motion-ui.tsx";
 import { mod } from "./modkey.ts";
 import { Button } from "./ui/index.ts";
 import { ThreadText } from "./thread-links-ui.tsx";
+import { useFront } from "./front.ts";
 
 /** The pending comments of one thread, kept in the drafts store; every view of the thread sees the same list. */
 export function useDiffComments(threadId: string): [DiffComment[], (list: DiffComment[]) => void] {
@@ -34,7 +35,8 @@ function Where({ where }: { where: string }) {
 /** Ctrl+Enter (⌘⏎) sends everything; Enter alone writes a new line. */
 const sendKey = (e: KeyboardEvent) => e.key === "Enter" && (e.ctrlKey || e.metaKey);
 
-export function CommentBox({ where, phone, initial, onSave, onCancel, onSaveAndSend }: { where: string; phone?: boolean; initial?: string; onSave(text: string): void; onCancel(): void; onSaveAndSend(text: string): void }) {
+export function CommentBox({ where, initial, onSave, onCancel, onSaveAndSend }: { where: string; initial?: string; onSave(text: string): void; onCancel(): void; onSaveAndSend(text: string): void }) {
+  const { phone } = useFront();
   const [text, setText] = useState(initial ?? "");
   const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {

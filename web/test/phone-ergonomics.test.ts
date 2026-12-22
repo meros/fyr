@@ -279,7 +279,7 @@ test("the phone's section lens opens its menu as a bottom sheet that is a Back l
 test("the merge dialog on the phone is a bottom sheet that is a Back layer", async () => {
   await withSheet(h("div", { class: "m-app" }), (m) => {
     assert.equal(
-      layersOpened(() => m.rerender(h("div", { class: "m-app" }, h(MergeDialog, { a: { number: 7, title: "Fix", repo: "acme/x", run: async () => null }, phone: true, onDone: () => undefined })))),
+      layersOpened(() => m.rerender(h("div", { class: "m-app" }, h(MergeDialog, { a: { number: 7, title: "Fix", repo: "acme/x", run: async () => null }, onDone: () => undefined })))),
       1,
     );
     assert.ok(m.one(".m-sheet").classList.contains("m-merge"));
@@ -303,7 +303,7 @@ test("a change's ⋯ menu on the phone opens as a bottom sheet that is a Back la
 test("AnchoredOverlay on the phone is a bottom sheet with a Back layer unless the caller says layer false", async () => {
   for (const layer of [undefined, false]) {
     await withSheet(h("div", { class: "m-app" }), (m) => {
-      const props = { open: true, phone: true, label: "Pick", onClose: () => undefined, children: h("p", null, "body"), ...(layer === undefined ? {} : { layer }) };
+      const props = { open: true, label: "Pick", onClose: () => undefined, children: h("p", null, "body"), ...(layer === undefined ? {} : { layer }) };
       const opened = layersOpened(() => m.rerender(h("div", { class: "m-app" }, h(AnchoredOverlay, props))));
       assert.equal(opened, layer === false ? 0 : 1);
       assert.ok(m.find(".m-sheet"));

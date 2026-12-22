@@ -7,6 +7,7 @@ import { DialogScrim } from "./motion-ui.tsx";
 import { isTextTarget } from "./app-util.tsx";
 import { NewThreadFormView, type NewThreadFormViewProps } from "./new-thread-view.tsx";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { title: string; onClose(): void; children: any; wide?: boolean; /** V0.119: "settings" keeps one size on every page */ cls?: string; /** the panel's own keys, before the app's */ onKeyDown?: (e: KeyboardEvent) => void }) {
   return (
@@ -25,7 +26,7 @@ export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { titl
 
 /** Decision 0049 (Pillar 5.2): Desktop New thread dialog backed by the shared flat NewThreadFormView. */
 export function NewThreadDialog(p: Omit<NewThreadFormViewProps, "phone">) {
-  return <NewThreadFormView {...p} phone={false} />;
+  return <NewThreadFormView {...p} />;
 }
 
 /** V0.dialogs-review (15): a date and time of the owner's own, the last choice of the snooze list on both fronts.
@@ -33,7 +34,8 @@ export function NewThreadDialog(p: Omit<NewThreadFormViewProps, "phone">) {
  *  (desktop) and Back (phone) fold the field back to its row before they close the dialog (`onFold`). The phone
  *  differs in the classes (a 52 px field and button for a finger), and its field is not focused on open: that would
  *  raise the system's picker at once. */
-export function SnoozeCustom({ phone, onPick, onFold }: { phone?: boolean; onPick(c: Pick<SnoozeChoice, "until">): void; onFold(): void }) {
+export function SnoozeCustom({ onPick, onFold }: { onPick(c: Pick<SnoozeChoice, "until">): void; onFold(): void }) {
+  const { phone } = useFront();
   const [val, setVal] = useState(() => fieldTime(customStart(new Date())));
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {

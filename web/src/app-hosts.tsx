@@ -70,7 +70,6 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
       front={store.front.name}
       hosts={fullStore.hostList}
       user={store.user}
-      phone={!!phoneHeader}
       at={at}
       go={go}
       replace={replace}

@@ -1,5 +1,5 @@
 // V0.status-home: the status screen. One component for both fronts (CLAUDE.md): the desktop draws it in the thread
-// pane while no thread is open, the phone as its own Status screen. The phone passes `phone` for its 44 px targets and
+// pane while no thread is open, the phone as its own Status screen. On the phone (useFront) it has 44 px targets and
 // one-column tiles (touch, a 360 px screen); the desktop adds its key hints (it has a keyboard).
 // V0.home-next-decision: it leads with one of three states: the next decision (a card), all clear (a harbour at rest)
 // or host unreachable, which must never pass for all clear. The day's numbers fold into Today below.
@@ -22,6 +22,7 @@ import type { Project } from "./types/project.ts";
 import type { Thread } from "./types/thread.ts";
 import { Button } from "./ui/index.ts";
 import type { ComponentChildren } from "preact";
+import { useFront } from "./front.ts";
 
 interface HomeProps {
   /** what the inbox shows (its filters and quiet hours hold here too) */
@@ -37,7 +38,6 @@ interface HomeProps {
   loaded: boolean;
   /** the browser's link to Fyr: offline turns the screen to Host unreachable */
   conn: Conn;
-  phone?: boolean;
   /** Decision 0049 (Pillar 3.2): on Desktop while the inbox list is open (`listOn === true`), drop the redundant
    *  NextDecision top-3 list and SystemStrip HostMeters/Quotas (already visible in the adjacent Inbox and Rail). */
   listOn?: boolean;
@@ -51,6 +51,7 @@ interface HomeProps {
 }
 
 export function HomeScreen(p: HomeProps) {
+  const { phone } = useFront();
   const listed = useMemo(() => [...p.sec.pinned, ...SECTIONS.flatMap((s) => p.sec[s.key])], [p.sec]);
   const byId = useMemo(() => Object.fromEntries(listed.map((t) => [t.id, t])), [listed]);
   const needs = p.needs;
@@ -64,7 +65,7 @@ export function HomeScreen(p: HomeProps) {
 
   if (!p.loaded) {
     return (
-      <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status" aria-busy="true">
+      <div class={`home${phone ? " phone" : ""}`} aria-label="Status" aria-busy="true">
         <div class="st-body">
           <header class="st-head">
             <p class="st-day">
@@ -81,9 +82,9 @@ export function HomeScreen(p: HomeProps) {
   }
   const mode = homeMode({ conn: p.conn, hosts: p.hosts, needs: needs.length });
   const down = mode === "off" ? [] : partlyDown(p.hosts);
-  const dedup = !p.phone && !!p.listOn;
+  const dedup = !phone && !!p.listOn;
   return (
-    <div class={`home${p.phone ? " phone" : ""}`} aria-label="Status" data-mode={mode}>
+    <div class={`home${phone ? " phone" : ""}`} aria-label="Status" data-mode={mode}>
       <div class="st-body">
         <header class="st-head">
           <p class="st-day">
@@ -91,7 +92,7 @@ export function HomeScreen(p: HomeProps) {
           </p>
         </header>
         {mode === "off" && <Unreachable text={offLine({ conn: p.conn, hosts: p.hosts })} />}
-        {mode === "next" && !dedup && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} phone={p.phone} onOpen={p.onOpen} onAll={p.onAllNeeds} onRound={p.onRound} />}
+        {mode === "next" && !dedup && <NextDecision moves={homeMoves(needs.slice(0, 3))} total={needs.length} onOpen={p.onOpen} onAll={p.onAllNeeds} onRound={p.onRound} />}
         {(mode === "clear" || (mode === "next" && dedup)) && (
           <AllClear
             heading={needs.length ? `${needs.length} in Your move` : "Nothing needs you"}
@@ -99,7 +100,7 @@ export function HomeScreen(p: HomeProps) {
             moving={running}
             onOpen={p.onOpen}
           >
-            {needs.length > 0 && <RoundButton phone={p.phone} onRound={p.onRound} />}
+            {needs.length > 0 && <RoundButton onRound={p.onRound} />}
           </AllClear>
         )}
         {down.length > 0 && (
@@ -110,7 +111,7 @@ export function HomeScreen(p: HomeProps) {
         )}
         <details class="st-fold" open={todayOpen} onToggle={(e) => setTodayOpen((e.currentTarget as HTMLDetailsElement).open)}>
           <summary class="st-fh">Today</summary>
-          {todayOpen && <TodayBlocks byId={byId} projects={p.projects} now={p.now} phone={p.phone} onOpen={p.onOpen} />}
+          {todayOpen && <TodayBlocks byId={byId} projects={p.projects} now={p.now} onOpen={p.onOpen} />}
         </details>
       </div>
       <SystemStrip hosts={p.hosts} profiles={p.profiles} keys={p.keys} hideMeters={dedup} />
@@ -119,13 +120,13 @@ export function HomeScreen(p: HomeProps) {
 }
 
 /** Today's two blocks, built only while Today is open. */
-function TodayBlocks(p: { byId: Record<string, Thread>; projects: Project[]; now: number; phone?: boolean; onOpen(id: string): void }) {
+function TodayBlocks(p: { byId: Record<string, Thread>; projects: Project[]; now: number; onOpen(id: string): void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
   const today = useMemo(() => homeDay(p.byId, p.projects, p.now), [p.byId, p.projects, minuteOf(p.now)]);
   return (
     <div class="st-fb">
-      <Today day={today} phone={p.phone} onOpen={p.onOpen} />
-      <TodayTokens now={p.now} phone={p.phone} />
+      <Today day={today} onOpen={p.onOpen} />
+      <TodayTokens now={p.now} />
     </div>
   );
 }
@@ -133,7 +134,8 @@ function TodayBlocks(p: { byId: Record<string, Thread>; projects: Project[]; now
 /** V0.home-next-decision: the first thread of Your move as a card (its state, its title, its reason and the one thing
  *  to do, which Enter does too on the desktop), the next two as lines, and the rest as a count that opens the list. The
  *  card is a button's target only: nothing here takes the focus by itself (U26). */
-function NextDecision({ moves, total, phone, onOpen, onAll, onRound }: { moves: HomeMove[]; total: number; phone?: boolean; onOpen(id: string): void; onAll(): void; onRound(): void }) {
+function NextDecision({ moves, total, onOpen, onAll, onRound }: { moves: HomeMove[]; total: number; onOpen(id: string): void; onAll(): void; onRound(): void }) {
+  const { keys } = useFront();
   const [first, ...rest] = moves;
   const t = first.thread;
   return (
@@ -151,10 +153,10 @@ function NextDecision({ moves, total, phone, onOpen, onAll, onRound }: { moves: 
         <h2 class="st-ct">{t.title}</h2>
         {first.meta && <p class="st-cr">{first.meta}</p>}
         <div class="st-ca">
-          <Button variant="primary" class="btn p st-go" kbd={!phone ? "Enter" : undefined} onClick={() => onOpen(t.id)}>
+          <Button variant="primary" class="btn p st-go" kbd={keys ? "Enter" : undefined} onClick={() => onOpen(t.id)}>
             {first.verb}
           </Button>
-          <RoundButton phone={phone} onRound={onRound} />
+          <RoundButton onRound={onRound} />
         </div>
       </article>
       {rest.map((m) => (
@@ -175,9 +177,10 @@ function NextDecision({ moves, total, phone, onOpen, onAll, onRound }: { moves: 
 }
 
 /** V0.round: answer Your move one card at a time. */
-function RoundButton({ phone, onRound }: { phone?: boolean; onRound(): void }) {
+function RoundButton({ onRound }: { onRound(): void }) {
+  const { keys } = useFront();
   return (
-    <Button class="btn st-go st-round" kbd={!phone ? "a" : undefined} onClick={onRound}>
+    <Button class="btn st-go st-round" kbd={keys ? "a" : undefined} onClick={onRound}>
       Start round
     </Button>
   );
@@ -237,7 +240,8 @@ const hhmm = (at: number) => clockTime(new Date(at).toISOString());
  *  lighter: it is still filling), read again each minute. One series, one hue, no legend; a bar names its hour and
  *  count on hover, and Settings → Usage has the table. The same block on both fronts; none on a front that cannot read
  *  usage, or before a host counted anything today. */
-function TodayTokens({ now, phone }: { now: number; phone?: boolean }) {
+function TodayTokens({ now }: { now: number }) {
+  const { phone } = useFront();
   const api = useApi();
   const apiRef = useRef(api);
   apiRef.current = api;
@@ -296,7 +300,8 @@ function TodayTokens({ now, phone }: { now: number; phone?: boolean }) {
  *  on the axis for each merge. Hover (or a touch) shows the time and the open count; a dot near the pointer names the
  *  merge, and a click on it opens its thread. The phone's chart is shorter and its numbers sit two by two (a 360 px
  *  screen). */
-function Today({ day, phone, onOpen }: { day: HomeDay; phone?: boolean; onOpen(id: string): void }) {
+function Today({ day, onOpen }: { day: HomeDay; onOpen(id: string): void }) {
+  const { phone } = useFront();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   const [hx, setHx] = useState<number | null>(null);

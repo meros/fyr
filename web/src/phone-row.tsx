@@ -10,7 +10,7 @@ import type { Thread } from "./types/thread.ts";
 import { StateIcon } from "./icons.tsx";
 import { stateLine } from "./rows.ts";
 import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart, type Swipe, type SwipeAvail } from "./gesture.ts";
-import { PHONE_LOOK, ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
+import { ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
 import type { Api } from "./api/contract.ts";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { type PhoneProps } from "./phone-header.tsx";
@@ -240,7 +240,7 @@ export const MRow = memo(
   const side = under ? (under.dir > 0 ? avail.right : avail.left) : null;
   const lead = selecting && !t.goal ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
   const pre = t.hostOffline ? <MHost t={t} /> : undefined;
-  const body = <ThreadRow t={t} now={now} look={PHONE_LOOK} density={density} lead={lead} pre={pre} guest={guest} />;
+  const body = <ThreadRow t={t} now={now} density={density} lead={lead} pre={pre} guest={guest} />;
   return (
     <div ref={boxRef} class={`m-swp${picked ? " picked" : ""}${moving ? " moving" : ""}`} data-mk={`row:${t.id}`} data-sec={t.attention.section}>
       {under && side && (

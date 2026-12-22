@@ -10,6 +10,7 @@ import { doneLine, sensitiveLine } from "./sensitive.ts";
 import { browserStorage } from "./prefs.ts";
 import { MergeBrief } from "./merge-brief-ui.tsx";
 import { AnchoredOverlay, Button, Callout, cx } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** Decision 0049 Pillar 4: one sensitive-PR warning Callout shared across ActionCard, ChangeCard, PrView, and MergeDialog. */
 export function SensitiveCallout({ sensitive, done, class: cls }: { sensitive?: string; done?: string; class?: string }) {
@@ -51,7 +52,8 @@ export const useMerge = () => useContext(MergeContext);
  *  and stays open with the host's error, on a line of its own, when the merge does not start. A sensitive merge is
  *  red and starts with the focus on Cancel, so an Enter on its way elsewhere does not merge; a held Enter that repeats
  *  into the dialog is no answer at all. The foot names the keys like the confirmation; not on the phone, which has no keyboard. */
-export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; phone: boolean; isTop?: boolean; onDone(ok: boolean): void }) {
+export function MergeDialog({ a, isTop = true, onDone }: { a: MergeAsk; isTop?: boolean; onDone(ok: boolean): void }) {
+  const { phone } = useFront();
   const [method, setMethod] = useState<MergeMethod>(() => rememberedMergeMethod(browserStorage(), a.repo ?? ""));
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -104,7 +106,6 @@ export function MergeDialog({ a, phone, isTop = true, onDone }: { a: MergeAsk; p
   return (
     <AnchoredOverlay
       open
-      phone={phone}
       title={title}
       label={title}
       sheetClass="m-merge"

@@ -7,9 +7,11 @@ import { useApi } from "./api-context.ts";
 import { refreshLoad, useLoad } from "./load-ui.tsx";
 import { cardHead, cardWhen, fixState, invariantCards, linesLabel, type HostCard } from "./invariants.ts";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** The open cards of every host, drawn under the Needs you header; nothing when none is open. */
-export function InvariantCards({ phone, now, onOpen }: { phone: boolean; now: number; /** opens the fix thread */ onOpen?: (id: string) => void }) {
+export function InvariantCards({ now, onOpen }: { now: number; /** opens the fix thread */ onOpen?: (id: string) => void }) {
+  const { phone } = useFront();
   const load = useLoad();
   const cards = invariantCards(load);
   if (!cards.length) return null;

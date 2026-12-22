@@ -23,6 +23,7 @@ import { removeHostAsk } from "./settings-asks.ts";
 import { useLoadRead } from "../load-ui.tsx";
 import { SetupPage } from "../setup-ui.tsx";
 import { Button, CopyButton, Tabs } from "../ui/index.ts";
+import { useFront } from "../front.ts";
 
 // ---- Hosts (V0.125, decision 0026 slice 1, Decision 0049 Pillar 5.1) ----
 
@@ -100,6 +101,7 @@ export function HostsPage({
   setupNeedsOf?(h: HostInfo): number;
 }) {
   const env = useSet();
+  const { phone } = useFront();
   const ro = useReorder(
     rows.map((h) => h.name),
     async (next) => {
@@ -110,7 +112,7 @@ export function HostsPage({
   );
   const shown = ro.sort(rows, (h) => h.name);
   const can = rows.length > 1 && !env.readOnly;
-  const mode = env.phone && ui.reordering && can;
+  const mode = phone && ui.reordering && can;
   return (
     <Group
       label="Hosts"
@@ -132,7 +134,7 @@ export function HostsPage({
               <MoveControls ro={ro} i={i} name={h.name} />
             </div>
           );
-        if (!can || env.phone) return <HostRow key={h.name} h={h} now={now} go={go} view={viewOf(h)} setupNeeds={sn} />;
+        if (!can || phone) return <HostRow key={h.name} h={h} now={now} go={go} view={viewOf(h)} setupNeeds={sn} />;
         return (
           <div key={h.name} class={`hreo g ${r.class}`} ref={r.ref}>
             <Grip {...ro.grip(i, h.name)} />
@@ -147,7 +149,8 @@ export function HostsPage({
 /** The phone's Reorder and Done for the Hosts page. */
 export function HostsReorderButton({ ui, n }: { ui: PageUi; n: number }) {
   const env = useSet();
-  if (!env.phone || n < 2 || env.readOnly) return null;
+  const { phone } = useFront();
+  if (!phone || n < 2 || env.readOnly) return null;
   return <ReorderButton on={ui.reordering} set={ui.setReordering} />;
 }
 
