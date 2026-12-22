@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { QUIET_HOLD_MS, QUIET_PRESETS, cleanWindow, createProjects, dayText, hasWindow, hideQuiet, isAllDay, isQuiet, nextQuietEnd, quietLine, quietList, quietNote, setAllDay, toggleDay, windowWords } from "../src/quiet.ts";
 import { mockQuietUntil } from "../src/mock/mock-projects.ts";
-import { sections } from "../src/store.ts";
+import { sections } from "../src/inbox-order.ts";
 import type { Project } from "../src/types.ts";
 import { thread } from "./helpers.ts";
 

@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applySnapshot, flatOrder, initialStore, sections, unavailableReason, upsertProject, upsertThread } from "../src/store.ts";
+import { applySnapshot, initialStore, unavailableReason, upsertProject, upsertThread } from "../src/store.ts";
+import { flatOrder, sections } from "../src/inbox-order.ts";
 import { colorName, matchProjects, newProjectDraft, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/projects.ts";
 import { relTime, whenLabel } from "../src/format.ts";
 import { decodeProject, decodeThread } from "../src/decode.ts";

@@ -1,34 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  applySnapshot,
-  applyThreadPatch,
-  flatOrder,
-  initialStore,
-  lastSeq,
-  resumed,
-  resumeSeq,
-  setConn,
-  setHosts,
-  liveEvent,
-  matchesQuery,
-  mergeEvents,
-  newer,
-  recordUndo,
-  sections,
-  unpinned,
-  bulkSettle,
-  bulkSettleText,
-  presetForKey,
-  snoozePresets,
-  stateForCache,
-  undoCommands,
-  undoKindOf,
-  undoVerb,
-  upsertThread,
-  UNDO_MS,
-  bannerDeploy,
-} from "../src/store.ts";
+import { applySnapshot, applyThreadPatch, initialStore, lastSeq, resumed, resumeSeq, setConn, setHosts, liveEvent, mergeEvents, newer, stateForCache, upsertThread, bannerDeploy } from "../src/store.ts";
+import { flatOrder, matchesQuery, sections, unpinned, bulkSettle, bulkSettleText } from "../src/inbox-order.ts";
+import { recordUndo, undoCommands, undoKindOf, undoVerb, UNDO_MS } from "../src/undo.ts";
+import { presetForKey, snoozePresets } from "../src/snooze.ts";
 import { needsThread, snapshot, thread, view, TH } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 14, 9, m)).toISOString();
@@ -349,7 +324,7 @@ test("a bulk settle leaves pinned threads out and counts them", () => {
 
 
 test("V0.settle-subgroup: settleGroupToSettle selects only the Settle sub-group and mergedToSettle is gone", async () => {
-  const store = (await import("../src/store.ts")) as Record<string, unknown>;
+  const store = (await import("../src/inbox-order.ts")) as Record<string, unknown>;
   assert.equal("mergedToSettle" in store, false, "mergedToSettle must be removed");
   const settleGroupToSettle = store.settleGroupToSettle as (needs: readonly import("../src/types.ts").Thread[]) => { ids: string[]; any: boolean };
   const { needsThread, thread } = await import("./helpers.ts");

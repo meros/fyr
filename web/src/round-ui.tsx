@@ -32,7 +32,8 @@ import { roundBatch, roundLeft, type Round, type RoundKind } from "./round.ts";
 import { failedWhy, rowDetail, rowState } from "./rows.ts";
 import { DockRun } from "./runcard-ui.tsx";
 import { dockRun, settleChip, waitingRuns } from "./runcard.ts";
-import { SECTIONS, isAvailable, type Conn, type Sections } from "./store.ts";
+import { SECTIONS, type Sections } from "./inbox-order.ts";
+import { isAvailable, type Conn } from "./store.ts";
 import type { Project, Thread } from "./types.ts";
 import { ActionCard, ActionRow, Button, Callout, Disclosure, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
 

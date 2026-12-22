@@ -1,7 +1,7 @@
 // SPEC V0.your-move: the inbox says whose move it is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SECTIONS, sections } from "../src/store.ts";
+import { SECTIONS, sections } from "../src/inbox-order.ts";
 import { needsGroup, needsHeads } from "../src/rows.ts";
 import type { Change, Decision, NeedsCode, Thread } from "../src/types.ts";
 import { thread } from "./helpers.ts";

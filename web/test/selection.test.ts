@@ -1,7 +1,7 @@
 // V0.109: the marked row in the thread list is the open thread, whatever path opened it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flatOrder, sections, type SectionKey } from "../src/store.ts";
+import { flatOrder, sections, type SectionKey } from "../src/inbox-order.ts";
 import { afterSettle, cutSection, drawnRows, foldedRow, guestOf, hiddenWhy, decodeSectionOpen, rowAfter, markedRow, stepRow } from "../src/selection.ts";
 import { parseJson } from "../src/decode.ts";
 import { thread } from "./helpers.ts";

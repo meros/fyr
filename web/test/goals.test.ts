@@ -8,7 +8,8 @@ import { threadActions } from "../src/actions.ts";
 import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/round.ts";
 import { pickThreadNotice } from "../src/thread-notice.ts";
 import { stampGoals } from "../src/hostfeed.ts";
-import { applySnapshot, finishedToSettle, initialStore, moveHostInStore, sections, selectAllIds, setGoals, settleGroupToSettle, viewOf } from "../src/store.ts";
+import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/store.ts";
+import { finishedToSettle, sections, selectAllIds, settleGroupToSettle } from "../src/inbox-order.ts";
 import type { Thread } from "../src/types.ts";
 import { hid, needsThread, snapshot, TH, thread } from "./helpers.ts";
 
