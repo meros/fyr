@@ -60,14 +60,15 @@ type Auth interface {
 
 // Config is the peer side's part of fyrd's config.
 type Config struct {
-	PeerListen  string        // the peer port's address; "": no peer port
-	LANBusFile  string        // tests: the LAN is this file, not mDNS
-	MDNS        bool          // announce and browse on the LAN (with a peer port)
-	LinkBackoff time.Duration // the mesh's first redial wait
-	LinkDial    time.Duration // the mesh's dial timeout
-	Every       time.Duration // the sync round
-	OwnerLogin  string        // the configured owner login
-	TSSocket    string        // tailscaled's socket
+	PeerListen     string        // the peer port's address; "": no peer port
+	LANBusFile     string        // tests: the LAN is this file, not mDNS
+	MDNS           bool          // announce and browse on the LAN (with a peer port)
+	LinkBackoff    time.Duration // the mesh's first redial wait
+	LinkDial       time.Duration // the mesh's dial timeout
+	LinkMaxBackoff time.Duration // the mesh's longest redial wait; 0 is five minutes
+	Every          time.Duration // the sync round
+	OwnerLogin     string        // the configured owner login
+	TSSocket       string        // tailscaled's socket
 }
 
 // Deps are what Start runs on. Front, Host and Auth are nil when the install
@@ -138,7 +139,7 @@ func Start(ctx context.Context, d Deps) {
 		return peerlink.Peer{ID: m.ID, Key: m.Key, Name: m.Name, Host: m.Host, Port: m.Port}
 	}
 	mesh := peerlink.New(peerlink.Config{Key: key, Dialer: dial, Handler: handler, Logf: log.Printf,
-		MinBackoff: cfg.LinkBackoff, DialTimeout: cfg.LinkDial,
+		MinBackoff: cfg.LinkBackoff, MaxBackoff: cfg.LinkMaxBackoff, DialTimeout: cfg.LinkDial,
 		Members: func() []peerlink.Peer {
 			var out []peerlink.Peer
 			for _, m := range ros.Members() {

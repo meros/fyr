@@ -201,7 +201,11 @@ func Start(o Options) (*Fyrd, error) {
 		_ = rm // Stop removes the folder
 	}
 	root := filepath.Dir(f.Data)
-	cfg := map[string]any{"listen": "127.0.0.1:0", "role": orDefault(o.Role, "both"), "stepUpMinutes": 0, "discovery": map[string]any{"mdns": false}} // a test names the step-up it wants
+	cfg := map[string]any{"listen": "127.0.0.1:0", "role": orDefault(o.Role, "both"), "stepUpMinutes": 0, "discovery": map[string]any{"mdns": false},
+		// no forward ports unless a test asks: the default 7450 to 7453 are fixed
+		// ports, which parallel scratch installs (and a Fyr running on the machine)
+		// would all bind (V0.authtest-link-backoff)
+		"forwardPorts": []int{}} // a test names the step-up it wants
 	if o.Name != "" {
 		cfg["name"] = o.Name
 	}
