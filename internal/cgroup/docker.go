@@ -182,7 +182,7 @@ func (d *Docker) Memory(project string) (uint64, int) {
 			filepath.Join(fs, "docker", id),
 		} {
 			if _, err := os.Stat(p); err == nil {
-				sum += readBytes(filepath.Join(p, "memory.current"))
+				sum += ReadBytes(filepath.Join(p, "memory.current"))
 				foundCgroup = true
 				break
 			}

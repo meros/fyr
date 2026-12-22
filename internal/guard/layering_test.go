@@ -15,6 +15,7 @@ func TestLayering(t *testing.T) {
 		forbid []string
 	}{
 		{"../cgroup", []string{"slots", "heavy", "engine", "guard"}},
+		{"../hostload", []string{"slots", "heavy", "engine", "guard"}},
 		// V0.cgroup-learn: what is learned reads no mechanism.
 		{"../learn", []string{"cgroup", "slots", "heavy", "engine", "guard"}},
 		{"resource", []string{"slots", "heavy", "engine", "cgroup", "guard"}},

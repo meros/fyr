@@ -18,7 +18,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// Host is the host's measures: *cgroup.Sampler.
+// Host is the host's measures: *hostload.Sampler.
 type Host interface {
 	Signals() resource.Signals
 	// Undeclared lists the threads that run heavy work Fyr did not admit

@@ -77,9 +77,9 @@ func scopeUnit(name string, gen int) string {
 	return scopePrefix + name + "." + strconv.Itoa(gen) + scopeSuffix
 }
 
-// scopeThread is the thread (cgroup name) and generation of a child of the
+// ScopeThread is the thread (cgroup name) and generation of a child of the
 // agents' slice; a deploy's scope is DeployDir.
-func scopeThread(base string) (string, int, bool) {
+func ScopeThread(base string) (string, int, bool) {
 	if !strings.HasSuffix(base, scopeSuffix) {
 		return "", 0, false
 	}
@@ -194,10 +194,10 @@ func (t *Tree) agentsDir() string {
 
 func pathExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-// threadDir is the cgroup of thread name (sanitized): in the scope layout the
+// ThreadDir is the cgroup of thread name (sanitized): in the scope layout the
 // scope of its newest process, else the legacy agents/<name> of a process
 // from before the switch, else where its next scope will be.
-func (t *Tree) threadDir(name string) string {
+func (t *Tree) ThreadDir(name string) string {
 	if t.layout != LayoutScope {
 		return filepath.Join(t.agentsDir(), name)
 	}
@@ -210,7 +210,7 @@ func (t *Tree) threadDir(name string) string {
 	best, bestGen := "", -1
 	es, _ := os.ReadDir(t.agentsDir())
 	for _, e := range es {
-		if n, g, ok := scopeThread(e.Name()); ok && e.IsDir() && n == name && g > bestGen {
+		if n, g, ok := ScopeThread(e.Name()); ok && e.IsDir() && n == name && g > bestGen {
 			best, bestGen = filepath.Join(t.agentsDir(), e.Name()), g
 		}
 	}
@@ -228,10 +228,10 @@ func (t *Tree) threadDir(name string) string {
 // threadCg is one cgroup of a thread (or of the deploy, DeployDir).
 type threadCg struct{ Name, Dir string }
 
-// threadCgroups are the cgroups of every thread and the deploy, in name
+// ThreadCgroups are the cgroups of every thread and the deploy, in name
 // order; in the scope layout also the legacy ones that still hold work from
 // before the switch. A thread may have two (a handover's overlap).
-func (t *Tree) threadCgroups() []threadCg {
+func (t *Tree) ThreadCgroups() []threadCg {
 	var out []threadCg
 	plain := func(dir string) {
 		es, _ := os.ReadDir(dir)
@@ -247,7 +247,7 @@ func (t *Tree) threadCgroups() []threadCg {
 	}
 	es, _ := os.ReadDir(t.agentsDir())
 	for _, e := range es {
-		if n, _, ok := scopeThread(e.Name()); ok && e.IsDir() {
+		if n, _, ok := ScopeThread(e.Name()); ok && e.IsDir() {
 			out = append(out, threadCg{n, filepath.Join(t.agentsDir(), e.Name())})
 		}
 	}
@@ -314,7 +314,7 @@ func (t *Tree) BackgroundWrap(name string) func() []string {
 	if t == nil || t.layout != LayoutScope {
 		return nil
 	}
-	name = unsafe.ReplaceAllString(name, "_")
+	name = UnsafeChars.ReplaceAllString(name, "_")
 	return func() []string {
 		unit := fmt.Sprintf("%s%s%s-%d-%d%s", scopePrefix, probePrefix, name, os.Getpid(), t.probeSeq.Add(1), scopeSuffix)
 		return t.sc.prefix(unit, backgroundWeight)
@@ -344,7 +344,7 @@ func setupScopes(o Options, legacy *Tree, self string) (*Tree, error) {
 	if !o.Enable {
 		return nil, errors.New("not configured")
 	}
-	sc := &scopes{run: o.SystemdRun, ctl: o.Systemctl, slice: o.AgentsSlice, partOf: unitOf(self), userBus: o.userBus, exec: o.scopeExec}
+	sc := &scopes{run: o.SystemdRun, ctl: o.Systemctl, slice: o.AgentsSlice, partOf: unitOf(self), userBus: o.userBus, exec: o.ScopeExec}
 	if sc.run == "" {
 		p, err := exec.LookPath("systemd-run")
 		if err != nil {
@@ -358,7 +358,7 @@ func setupScopes(o Options, legacy *Tree, self string) (*Tree, error) {
 	if u, err := user.Current(); err == nil {
 		sc.user = u.Username
 	}
-	if b, err := os.ReadFile(o.oomAdj); err == nil {
+	if b, err := os.ReadFile(o.OomAdj); err == nil {
 		if n, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && n < 0 {
 			sc.resetOOM = true
 		}
@@ -383,21 +383,4 @@ func setupScopes(o Options, legacy *Tree, self string) (*Tree, error) {
 	}
 	t.layout, t.agents, t.sc = LayoutScope, slice, sc
 	return t, nil
-}
-
-// addThreadLoad is two cgroups of one thread as one reading.
-func addThreadLoad(a, b ThreadLoad) ThreadLoad {
-	a.Memory += b.Memory
-	a.Working += b.Working
-	a.Peak = max(a.Peak, b.Peak)
-	if a.CPU == nil {
-		a.CPU = b.CPU
-	} else if b.CPU != nil {
-		c := *a.CPU + *b.CPU
-		a.CPU = &c
-	}
-	if a.CPUPressure == nil || (b.CPUPressure != nil && *b.CPUPressure > *a.CPUPressure) {
-		a.CPUPressure = b.CPUPressure
-	}
-	return a
 }

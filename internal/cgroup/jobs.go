@@ -166,7 +166,7 @@ type Jobs struct {
 	// one), for a command's own start and end (V0.short-class); nil, or false,
 	// where a thread cannot be read at any moment: then the hold's measures
 	// teach the class. It is called without j.mu.
-	Meter func(thread string, peak bool) (reading, *os.File, bool)
+	Meter func(thread string, peak bool) (Reading, *os.File, bool)
 	// OnLearn hears the unqualified class names whose learned costs just
 	// updated, outside j.mu (V0.instant-gate-hold). Optional.
 	OnLearn func(classes []string)
@@ -194,7 +194,7 @@ type Jobs struct {
 
 // mark is a thread's reading at its grant, and its memory.peak fd reset then.
 type mark struct {
-	r    reading
+	r    Reading
 	peak *os.File
 	at   time.Time
 }
@@ -208,7 +208,7 @@ const markFor = 30 * time.Second
 // the hold was made at the first tick after the grant, up to 5 s late, so a
 // job's first seconds went into its baseline and a job of a few seconds
 // learned about 0 cores.
-func (j *Jobs) Mark(thread string, r reading, peak *os.File, at time.Time) {
+func (j *Jobs) Mark(thread string, r Reading, peak *os.File, at time.Time) {
 	if j == nil {
 		if peak != nil {
 			peak.Close()
@@ -252,7 +252,7 @@ func (j *Jobs) load() {
 		} else {
 			now := j.now()
 			for th, s := range m {
-				if s.Class != "" && now.Sub(s.At) < seenFor {
+				if s.Class != "" && now.Sub(s.At) < SeenFor {
 					j.seen[th], j.seenAt[th] = s.Class, s.At
 				}
 			}
@@ -267,7 +267,7 @@ func (j *Jobs) marshalSeenLocked(now time.Time) string {
 			continue
 		}
 		at := j.seenAt[th]
-		if j.holds[th] == nil && now.Sub(at) >= seenFor {
+		if j.holds[th] == nil && now.Sub(at) >= SeenFor {
 			continue
 		}
 		m[th] = savedSeen{Class: c, At: at.UTC()}
@@ -486,27 +486,27 @@ func classes(recs []JobRecord) []JobClass {
 	return out
 }
 
-// reading is one cgroup's measures, read without j.mu (V0.147).
-type reading struct {
-	cpu, stall       uint64
-	mem              uint64
-	hasCPU, hasStall bool
+// Reading is one cgroup's measures, read without j.mu (V0.147).
+type Reading struct {
+	CPU, stall       uint64
+	Mem              uint64
+	HasCPU, hasStall bool
 }
 
-func readCgroup(dir string) reading {
-	var r reading
-	r.cpu, r.hasCPU = readKey(filepath.Join(dir, "cpu.stat"), "usage_usec")
-	if p, ok := readPSI(filepath.Join(dir, "cpu.pressure")); ok {
+func ReadCgroup(dir string) Reading {
+	var r Reading
+	r.CPU, r.HasCPU = ReadKey(filepath.Join(dir, "cpu.stat"), "usage_usec")
+	if p, ok := ReadPSI(filepath.Join(dir, "cpu.pressure")); ok {
 		r.stall, r.hasStall = p.someTotal, true
 	}
-	r.mem = readBytes(filepath.Join(dir, "memory.current"))
+	r.Mem = ReadBytes(filepath.Join(dir, "memory.current"))
 	return r
 }
 
-// openPeak opens dir's memory.peak and resets it for this fd (kernel
+// OpenPeak opens dir's memory.peak and resets it for this fd (kernel
 // 6.12+): the fd then reads the job's own peak; nil without it, and the
 // sampled maximum counts.
-func openPeak(dir string) *os.File {
+func OpenPeak(dir string) *os.File {
 	f, err := os.OpenFile(filepath.Join(dir, "memory.peak"), os.O_RDWR, 0)
 	if err != nil {
 		return nil
@@ -524,20 +524,20 @@ type ended struct {
 	h     *hold
 }
 
-// tick follows the pool: a new holder gets its baseline, a holder still
+// Tick follows the pool: a new holder gets its baseline, a holder still
 // there its newest reading, a holder gone its record. rates are the
 // threads' cores over the last read (the baseline); s is the host's
 // slowdown now. V0.147: the cgroup files are read, the project asked and
 // the records stored without j.mu, so j.mu is never held across I/O or a
-// call out of the tracker (the engine's tick asks Active under e.mu). Without
+// call out of the tracker (the engine's Tick asks Active under e.mu). Without
 // a tree, trees are the threads' readings from their process trees (V0.process-tree-hosts).
-func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, rates map[string]*float64, s *float64, now time.Time) {
+func (j *Jobs) Tick(t *Tree, trees map[string]Reading, snap resource.Snapshot, rates map[string]*float64, s *float64, now time.Time) {
 	now = now.UTC()
 	dirOf := func(owner string) string {
 		if t == nil {
 			return ""
 		}
-		return t.threadDir(unsafe.ReplaceAllString(owner, "_"))
+		return t.ThreadDir(UnsafeChars.ReplaceAllString(owner, "_"))
 	}
 	// 1. Which holds are new (under j.mu, no I/O).
 	j.mu.Lock()
@@ -550,7 +550,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 	}
 	j.mu.Unlock()
 	// 2. The readings and the new holds' peak fds (no lock).
-	reads := map[string]reading{}
+	reads := map[string]Reading{}
 	peaks := map[string]*os.File{}
 	for _, sh := range snap.Held {
 		dir := dirOf(sh.Owner)
@@ -560,9 +560,9 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 			}
 			continue
 		}
-		reads[sh.Owner] = readCgroup(dir)
+		reads[sh.Owner] = ReadCgroup(dir)
 		if fresh[sh.Owner] {
-			peaks[sh.Owner] = openPeak(dir)
+			peaks[sh.Owner] = OpenPeak(dir)
 		}
 	}
 	// 3. Apply (under j.mu, no I/O).
@@ -581,14 +581,14 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 		r, hasDir := reads[sh.Owner]
 		if h == nil {
 			cls := ""
-			if s, ok := j.seen[sh.Owner]; ok && now.Sub(j.seenAt[sh.Owner]) < seenFor {
+			if s, ok := j.seen[sh.Owner]; ok && now.Sub(j.seenAt[sh.Owner]) < SeenFor {
 				cls = s
 			}
 			h = &hold{kind: sh.Kind, since: sh.Since, last: now, active: now, class: cls}
 			// V0.job-class-own-calls: the commands run since the grant (or
 			// still running) are the hold's.
 			for _, c := range j.pending[sh.Owner] {
-				if (c.live() || !c.end.Before(sh.Since)) && now.Sub(c.at) < seenFor {
+				if (c.live() || !c.end.Before(sh.Since)) && now.Sub(c.at) < SeenFor {
 					h.calls = append(h.calls, c)
 				} else {
 					closeOwn([]jobCall{c})
@@ -625,8 +625,8 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 		if hasDir && !h.read { // the CLI had no reading at the grant
 			h.baseline(r)
 		} else if hasDir {
-			if r.hasCPU && r.cpu >= prevCPU {
-				u := r.cpu
+			if r.HasCPU && r.CPU >= prevCPU {
+				u := r.CPU
 				h.cpu = u
 				if dt := now.Sub(prevAt).Seconds(); dt > 0 {
 					h.rate, h.rateAt = float64(u-prevCPU)/1e6/dt, now
@@ -638,7 +638,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 			if r.hasStall {
 				h.stall = r.stall
 			}
-			h.mem = r.mem
+			h.mem = r.Mem
 			h.maxMem = max(h.maxMem, h.mem)
 		}
 		if s != nil {
@@ -655,13 +655,13 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 	}
 	seenDirty := false
 	for owner, h := range j.holds {
-		if h.class != "" && (j.seen[owner] != h.class || now.Sub(j.seenAt[owner]) >= seenFor/2) {
+		if h.class != "" && (j.seen[owner] != h.class || now.Sub(j.seenAt[owner]) >= SeenFor/2) {
 			j.seen[owner], j.seenAt[owner] = h.class, now
 			seenDirty = true
 		}
 	}
 	for th, at := range j.seenAt {
-		if !live[th] && now.Sub(at) >= seenFor {
+		if !live[th] && now.Sub(at) >= SeenFor {
 			delete(j.seen, th)
 			delete(j.seenAt, th)
 			delete(j.projects, th)
@@ -703,13 +703,13 @@ func (j *Jobs) markedLocked(sh resource.Holder) bool {
 }
 
 // baseline takes r as what the thread used before its job.
-func (h *hold) baseline(r reading) {
+func (h *hold) baseline(r Reading) {
 	h.read = true
-	h.cpu0, h.cpu = r.cpu, r.cpu
+	h.cpu0, h.cpu = r.CPU, r.CPU
 	if r.hasStall {
 		h.stall0, h.stall, h.hasStall = r.stall, r.stall, true
 	}
-	h.mem0, h.maxMem, h.mem = r.mem, r.mem, r.mem
+	h.mem0, h.maxMem, h.mem = r.Mem, r.Mem, r.Mem
 }
 
 // finish makes the ended holds' records: the peak and the project are read
@@ -842,6 +842,14 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 		r.Slowdown = round2(h.sSum / float64(h.sN))
 	}
 	return r, true
+}
+
+// HoldLock takes the tracker's lock and gives back its release. A test of a
+// reader (GET /api/load) holds it to show the reader never waits on the
+// tracker.
+func (j *Jobs) HoldLock() (release func()) {
+	j.mu.Lock()
+	return j.mu.Unlock
 }
 
 // JobsView is what GET /api/load shows of the tracker, published after

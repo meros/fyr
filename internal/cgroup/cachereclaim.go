@@ -52,8 +52,8 @@ func (t *Tree) ReclaimCache(now time.Time) {
 		return
 	}
 	agents := t.agentsDir()
-	high := readBytes(filepath.Join(agents, "memory.high"))
-	cur := readBytes(filepath.Join(agents, "memory.current"))
+	high := ReadBytes(filepath.Join(agents, "memory.high"))
+	cur := ReadBytes(filepath.Join(agents, "memory.current"))
 	if high == 0 || cur <= uint64(float64(high)*CacheReclaimAt) {
 		return
 	}
@@ -67,7 +67,7 @@ func (t *Tree) ReclaimCache(now time.Time) {
 	want := cur - uint64(float64(high)*CacheReclaimTo)
 	go func() {
 		freed, err := reclaimCache(agents, want)
-		after := readBytes(filepath.Join(agents, "memory.current"))
+		after := ReadBytes(filepath.Join(agents, "memory.current"))
 		t.cacheMu.Lock()
 		defer t.cacheMu.Unlock()
 		t.cache.running = false
@@ -94,9 +94,9 @@ func (t *Tree) ReclaimCache(now time.Time) {
 // the slice is systemd's and each thread's scope is fyrd's). It returns what
 // memory.current fell by; EINVAL when the kernel takes no swappiness=.
 func reclaimCache(agents string, want uint64) (uint64, error) {
-	before := readBytes(filepath.Join(agents, "memory.current"))
+	before := ReadBytes(filepath.Join(agents, "memory.current"))
 	fell := func() uint64 {
-		if after := readBytes(filepath.Join(agents, "memory.current")); after < before {
+		if after := ReadBytes(filepath.Join(agents, "memory.current")); after < before {
 			return before - after
 		}
 		return 0
@@ -125,7 +125,7 @@ func reclaimCache(agents string, want uint64) (uint64, error) {
 		if !pathExists(filepath.Join(d, "memory.reclaim")) {
 			continue
 		}
-		n, ok := readKey(filepath.Join(d, "memory.stat"), "inactive_file")
+		n, ok := ReadKey(filepath.Join(d, "memory.stat"), "inactive_file")
 		if !ok || n == 0 {
 			continue
 		}

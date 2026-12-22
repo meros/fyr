@@ -6,7 +6,6 @@ package cgroup
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,15 +30,15 @@ func scopeFS(t *testing.T, delegated bool) (Options, *logs, *[]string) {
 	write(t, filepath.Join(o.FS, slice, "memory.current"), "1000")
 	o.AgentsSlice = "fyr-agents.slice"
 	o.SystemdRun = "/run/sw/bin/systemd-run"
-	o.oomAdj = filepath.Join(t.TempDir(), "oom_score_adj")
-	write(t, o.oomAdj, "-500")
+	o.OomAdj = filepath.Join(t.TempDir(), "oom_score_adj")
+	write(t, o.OomAdj, "-500")
 	o.ScopeProbe = func(prefix []string) (string, string, error) {
 		unit := strings.TrimPrefix(prefix[slices.IndexFunc(prefix, func(a string) bool { return strings.HasPrefix(a, "--unit=") })], "--unit=")
 		return "/" + slice + "/" + unit, "0", nil
 	}
 	var mu sync.Mutex
 	calls := &[]string{}
-	o.scopeExec = func(name string, args ...string) error {
+	o.ScopeExec = func(name string, args ...string) error {
 		mu.Lock()
 		defer mu.Unlock()
 		*calls = append(*calls, name+" "+strings.Join(args, " "))
@@ -136,7 +135,7 @@ func TestAgentsUnitScopeNames(t *testing.T) {
 		"fyr-agent-t_a.service":   "",
 		"fyr-agent-probe-1.scope": "", // V0.probe-scope: the probe is no thread
 	} {
-		n, g, ok := scopeThread(base)
+		n, g, ok := ScopeThread(base)
 		got := ""
 		if ok {
 			got = n + " " + strconv.Itoa(g)
@@ -177,18 +176,18 @@ func TestAgentsUnitSecondProcessGetsTheNextScope(t *testing.T) {
 	second := filepath.Join(o.FS, slice, "fyr-agent-t_a.1.scope")
 	write(t, filepath.Join(first, "cgroup.procs"), "10\n")
 	write(t, filepath.Join(second, "cgroup.procs"), "20\n")
-	if d := tr.threadDir("t_a"); d != second {
+	if d := tr.ThreadDir("t_a"); d != second {
 		t.Fatalf("thread dir %s", d)
 	}
 	tr.Release("t_a")
 	tr.Release("t_a")
 	// After a restart (no memory of the newest): the highest generation.
 	tr2 := Setup(o)
-	if d := tr2.threadDir("t_a"); d != second {
+	if d := tr2.ThreadDir("t_a"); d != second {
 		t.Fatalf("thread dir after restart %s", d)
 	}
 	g := &JobGroups{Tree: tr2}
-	if g.threadDir("t_a") != second || g.dir("t_a") != filepath.Join(second, jobDir) {
+	if g.threadDir("t_a") != second || g.dir("t_a") != filepath.Join(second, JobDir) {
 		t.Fatalf("job groups %s", g.dir("t_a"))
 	}
 }
@@ -212,11 +211,11 @@ func TestAgentsUnitSwitchKeepsRunningThreads(t *testing.T) {
 		t.Fatalf("tree %+v: %v", tr, l.lines)
 	}
 	tr.Hold("t_old") // the runner's process from before
-	if d := tr.threadDir("t_old"); d != legacyDir {
+	if d := tr.ThreadDir("t_old"); d != legacyDir {
 		t.Fatalf("old thread at %s, want %s", d, legacyDir)
 	}
 	g := &JobGroups{Tree: tr}
-	if g.dir("t_old") != filepath.Join(legacyDir, jobDir) {
+	if g.dir("t_old") != filepath.Join(legacyDir, JobDir) {
 		t.Fatal(g.dir("t_old"))
 	}
 	if _, w := tr.Launch("t_new"); w == nil {
@@ -224,7 +223,7 @@ func TestAgentsUnitSwitchKeepsRunningThreads(t *testing.T) {
 	}
 	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_new.scope", "cgroup.procs"), "200\n")
 	var names []string
-	for _, c := range tr.threadCgroups() {
+	for _, c := range tr.ThreadCgroups() {
 		names = append(names, c.Name+"@"+filepath.Base(filepath.Dir(c.Dir)))
 	}
 	if got := strings.Join(names, ","); got != "t_new@fyr-agents.slice,t_old@agents" {
@@ -259,36 +258,10 @@ func TestAgentsUnitScopeWeightsGoThroughSystemctl(t *testing.T) {
 		t.Fatalf("call %q", got)
 	}
 	// job/ inside the scope is fyrd's own: written directly.
-	job := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope", jobDir)
+	job := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope", JobDir)
 	os.MkdirAll(job, 0o755)
 	n := len(*calls)
 	if err := tr.setAttr(job, "memory.high", "1000"); err != nil || len(*calls) != n || read(t, filepath.Join(job, "memory.high")) != "1000" {
 		t.Fatalf("job write: %v %d", err, len(*calls))
-	}
-}
-
-func TestAgentsUnitLoadShowsTheLayoutAndReadsTheSlice(t *testing.T) {
-	t.Parallel()
-	o, _, _ := scopeFS(t, false)
-	tr := Setup(o)
-	tr.Launch("t_a")
-	sd := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope")
-	write(t, filepath.Join(sd, "memory.current"), "300")
-	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_a.1.scope", "memory.current"), "200")
-	write(t, filepath.Join(o.FS, slice, "fyr-deploy-1-1.scope", "memory.current"), "50")
-	write(t, filepath.Join(o.FS, slice, "memory.max"), "14G")
-	proc := t.TempDir()
-	write(t, filepath.Join(proc, "loadavg"), "0.1 0.2 0.3 1/2 3\n")
-	write(t, filepath.Join(proc, "stat"), "cpu  1 2 3 4\n")
-	l := (&Sampler{Tree: tr, Proc: proc, Cores: 4}).get()
-	if l.CgroupLayout != LayoutScope || l.Agents == nil || l.Agents.Memory != 1000 || l.Agents.MemoryMax != 14<<30 {
-		t.Fatalf("load %+v agents %+v", l, l.Agents)
-	}
-	got := map[string]uint64{}
-	for _, th := range l.Threads {
-		got[th.ID] = th.Memory
-	}
-	if fmt.Sprint(got) != fmt.Sprint(map[string]uint64{"t_a": 500, DeployDir: 50}) {
-		t.Fatalf("threads %v", got)
 	}
 }

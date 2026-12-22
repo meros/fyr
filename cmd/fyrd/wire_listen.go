@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/agent"
-	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/github"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/mcp"
@@ -32,7 +32,7 @@ type hostAPI struct {
 	quotas    *quota.Service
 	meter     *usage.Meter
 	accountOf accountFunc
-	sampler   *cgroup.Sampler
+	sampler   *hostload.Sampler
 	dep       *deploy.Deployer
 	gh        *github.Client
 	setup     *setup.Checker

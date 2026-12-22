@@ -40,10 +40,10 @@ func TestJobsSawCachesProjectAndOnLearnFires(t *testing.T) {
 	p := slots.New(1)
 	p.Acquire("t_a", resource.Test)
 	t0 := time.Now()
-	j.tick(nil, nil, p.Snapshot(), nil, nil, t0)
-	j.tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(2*time.Second))
+	j.Tick(nil, nil, p.Snapshot(), nil, nil, t0)
+	j.Tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(2*time.Second))
 	p.Release("t_a")
-	j.tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(3*time.Second))
+	j.Tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(3*time.Second))
 
 	if !slices.Equal(learned, []string{"local-mark review"}) {
 		t.Fatalf("OnLearn classes = %v, want [local-mark review]", learned)

@@ -108,8 +108,8 @@ func newStallGate(file, trigger string) *stallGate {
 	if _, err := fmt.Sscanf(trigger, "%s %d %d", &kind, &g.need, &win); err != nil || kind != "full" {
 		return g
 	}
-	if p, ok := readPSI(file); ok && p.hasFull {
-		g.last, g.ok = p.fullTotal, true
+	if p, ok := ReadPSI(file); ok && p.HasFull {
+		g.last, g.ok = p.FullTotal, true
 	}
 	return g
 }
@@ -120,11 +120,11 @@ func (g *stallGate) real() (bool, uint64) {
 	if !g.ok {
 		return true, 0
 	}
-	p, ok := readPSI(g.file)
-	if !ok || !p.hasFull || p.fullTotal < g.last {
+	p, ok := ReadPSI(g.file)
+	if !ok || !p.HasFull || p.FullTotal < g.last {
 		return true, 0
 	}
-	grew := p.fullTotal - g.last
-	g.last = p.fullTotal
+	grew := p.FullTotal - g.last
+	g.last = p.FullTotal
 	return grew >= g.need, grew
 }

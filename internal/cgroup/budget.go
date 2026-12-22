@@ -71,7 +71,7 @@ func budgetLine(agents, proc string) string {
 		if raw == "max" || raw == "" {
 			return file + " none"
 		}
-		n := readBytes(filepath.Join(agents, file))
+		n := ReadBytes(filepath.Join(agents, file))
 		if n == 0 || total == 0 {
 			return file + " " + raw
 		}
@@ -90,7 +90,7 @@ func budgetLine(agents, proc string) string {
 	// V0.no-budget-bounds: with no memory limit on the agents (a slice whose
 	// limits were lifted at runtime), the bounds fyrd sets are sized from a
 	// share of the RAM; say so, so the missing limit is seen.
-	if readBytes(filepath.Join(agents, "memory.high")) == 0 && readBytes(filepath.Join(agents, "memory.max")) == 0 && mem > 0 {
+	if ReadBytes(filepath.Join(agents, "memory.high")) == 0 && ReadBytes(filepath.Join(agents, "memory.max")) == 0 && mem > 0 {
 		line += fmt.Sprintf("; no memory limit on the agents: fyrd sizes their bounds from %.0f%% of the RAM (%s)", 100*MemoryShare, gib(uint64(float64(mem)*MemoryShare)))
 	}
 	return line

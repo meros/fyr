@@ -13,16 +13,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/meros/fyr/internal/learn"
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/learn"
 )
 
 // ProbeEvery is how often the probe runs, and the sampler with it: the
@@ -239,24 +239,6 @@ func ProbeCommand(t *Tree, bin string) func(context.Context) (*exec.Cmd, func(),
 		dieWithParent(cmd)
 		return cmd, func() { f.Close() }, nil
 	}
-}
-
-// CPUPressureNow is CPU pressure some avg10 now: agents/cpu.pressure with a
-// tree, else /proc/pressure/cpu; nil without PSI.
-func (s *Sampler) CPUPressureNow() *float64 {
-	proc := s.Proc
-	if proc == "" {
-		proc = "/proc"
-	}
-	path := filepath.Join(proc, "pressure", "cpu")
-	if s.Tree != nil {
-		path = filepath.Join(s.Tree.agentsDir(), "cpu.pressure")
-	}
-	if p, ok := readPSI(path); ok {
-		v := p.some
-		return &v
-	}
-	return nil
 }
 
 // LoadProbe is `fyrd loadprobe`: a burst every ProbeEvery, its value on a

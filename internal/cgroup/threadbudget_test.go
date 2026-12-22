@@ -36,7 +36,7 @@ func useMem(t *testing.T, d string, n uint64) {
 }
 
 // fileOf reads a control file, "max" when it is missing.
-func fileOf(d, f string) string { return readValue(filepath.Join(d, f)) }
+func fileOf(d, f string) string { return ReadValue(filepath.Join(d, f)) }
 
 func budgetOptions(t *testing.T) (Options, *logs) {
 	t.Helper()
@@ -171,8 +171,8 @@ func TestThreadShareASlotAddsItsJobsLimit(t *testing.T) {
 	for _, d := range ds {
 		useMem(t, d, 100)
 	}
-	write(t, filepath.Join(ds[0], jobDir, "memory.high"), mib(200))
-	write(t, filepath.Join(ds[1], jobDir, "memory.high"), "max")
+	write(t, filepath.Join(ds[0], JobDir, "memory.high"), mib(200))
+	write(t, filepath.Join(ds[1], JobDir, "memory.high"), "max")
 	tr.ApplyThreadBudget(map[string]bool{"t_a": true, "t_b": true, "t_c": true})
 	quarter := testBudget / 4
 	if got := fileOf(ds[0], "memory.high"); got != pages(quarter+200<<20) {

@@ -18,13 +18,13 @@ func TestThawAtStartThawsWhatTheLastFyrdLeftFrozen(t *testing.T) {
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
 	write(t, filepath.Join(td, CLIDir, "cgroup.procs"), "10\n")
-	frozen := []string{jobDir, undeclaredDir, filepath.Join(undeclaredDir, "u123")}
+	frozen := []string{JobDir, undeclaredDir, filepath.Join(undeclaredDir, "u123")}
 	for _, d := range frozen {
 		write(t, filepath.Join(td, d, "cgroup.procs"), "20\n")
 		write(t, filepath.Join(td, d, "cgroup.freeze"), "1\n")
 	}
 	ob := threadOf(tr, "t_b") // a thread whose job runs: nothing to thaw, nothing logged
-	write(t, filepath.Join(ob, jobDir, "cgroup.freeze"), "0\n")
+	write(t, filepath.Join(ob, JobDir, "cgroup.freeze"), "0\n")
 
 	g := &JobGroups{Tree: tr}
 	g.ThawLeftFrozen()
@@ -64,10 +64,10 @@ func TestThawAtStartScopeAndLegacy(t *testing.T) {
 	}
 	scope := filepath.Join(o.FS, slice, "fyr-agent-t_new.scope")
 	write(t, filepath.Join(scope, CLIDir, "cgroup.procs"), "200\n")
-	write(t, filepath.Join(scope, jobDir, "cgroup.freeze"), "1\n")
+	write(t, filepath.Join(scope, JobDir, "cgroup.freeze"), "1\n")
 
 	(&JobGroups{Tree: tr}).ThawLeftFrozen()
-	for _, f := range []string{filepath.Join(legacyDir, undeclaredDir, "cgroup.freeze"), filepath.Join(scope, jobDir, "cgroup.freeze")} {
+	for _, f := range []string{filepath.Join(legacyDir, undeclaredDir, "cgroup.freeze"), filepath.Join(scope, JobDir, "cgroup.freeze")} {
 		if got := read(t, f); got != "0" {
 			t.Errorf("%s: %q", f, got)
 		}
@@ -94,13 +94,13 @@ func TestThawAtShutdownThawsGuardFreezesAndPreservesFreezeAll(t *testing.T) {
 	tr := Setup(o)
 	td := threadOf(tr, "t_a")
 	write(t, filepath.Join(td, CLIDir, "cgroup.procs"), "10\n")
-	write(t, filepath.Join(td, jobDir, "cgroup.freeze"), "1\n")
+	write(t, filepath.Join(td, JobDir, "cgroup.freeze"), "1\n")
 	write(t, filepath.Join(td, undeclaredDir, "cgroup.freeze"), "1\n")
 
 	g := &JobGroups{Tree: tr}
 	// When owner FreezeAll is NOT active, clean shutdown thaws guard-frozen leaves.
 	g.ThawAtShutdown()
-	for _, d := range []string{jobDir, undeclaredDir} {
+	for _, d := range []string{JobDir, undeclaredDir} {
 		if got := read(t, filepath.Join(td, d, "cgroup.freeze")); got != "0" {
 			t.Errorf("shutdown without FreezeAll: %s still frozen (%q)", d, got)
 		}
@@ -115,7 +115,7 @@ func TestThawAtShutdownThawsGuardFreezesAndPreservesFreezeAll(t *testing.T) {
 		t.Fatal("expected AllFrozen to be true")
 	}
 	g.ThawAtShutdown()
-	for _, d := range []string{CLIDir, jobDir, undeclaredDir} {
+	for _, d := range []string{CLIDir, JobDir, undeclaredDir} {
 		if got := read(t, filepath.Join(td, d, "cgroup.freeze")); got != "1" {
 			t.Errorf("shutdown with FreezeAll: %s thawed (%q), want 1", d, got)
 		}

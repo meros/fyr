@@ -16,7 +16,7 @@ func TestAdmissionMemorySizeOfSaysTheRuns(t *testing.T) {
 	// guard.SizeFor sizes a class under three runs with the prior
 	// (guard/joblimit_test.go); the job tracker says the runs.
 	j := &Jobs{}
-	j.costTable().Put("fyr: make test-go", resource.Learned{Demand: 0.5, Peak: gb, Runs: 1})
+	j.CostTable().Put("fyr: make test-go", resource.Learned{Demand: 0.5, Peak: gb, Runs: 1})
 	j.mu.Lock()
 	j.projects = map[string]string{"t_a": "fyr"}
 	j.mu.Unlock()
@@ -30,11 +30,11 @@ func TestAdmissionMemoryAFirstRunsOverrunIsKept(t *testing.T) {
 	t.Parallel()
 	j := &Jobs{}
 	j.RaiseOverrun("fyr: make test") // its first run hit its memory.high
-	j.costTable().Learn(learn.Run{Class: "fyr: make test", Demand: 1, Peak: 1000})
+	j.CostTable().Learn(learn.Run{Class: "fyr: make test", Demand: 1, Peak: 1000})
 	if l, _ := j.Learned("fyr: make test"); l.Peak != 1200 {
 		t.Fatalf("the first run's overrun was lost: peak %d", l.Peak)
 	}
-	j.costTable().Learn(learn.Run{Class: "fyr: make test", Demand: 1, Peak: 1000})
+	j.CostTable().Learn(learn.Run{Class: "fyr: make test", Demand: 1, Peak: 1000})
 	if l, _ := j.Learned("fyr: make test"); l.Peak != 1080 {
 		t.Fatalf("the raise applied twice: peak %d", l.Peak)
 	}

@@ -28,7 +28,7 @@ func (g *JobGroups) FreezeAll() int {
 	}
 	g.mu.Unlock()
 	n := 0
-	for _, c := range g.Tree.threadCgroups() {
+	for _, c := range g.Tree.ThreadCgroups() {
 		if c.Name == DeployDir || c.Name == "probe" {
 			continue
 		}

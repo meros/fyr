@@ -23,8 +23,8 @@ func TestJobsHelperInsideBackgroundHoldNotBlamed(t *testing.T) {
 	j.Now = func() time.Time { return now }
 
 	j.SawCall("t_a", "tu_bg", "make test", true)
-	mem := func(m uint64) map[string]reading { return map[string]reading{"t_a": {mem: m}} }
-	j.tick(nil, mem(100<<20), p.Snapshot(), nil, nil, now)
+	mem := func(m uint64) map[string]Reading { return map[string]Reading{"t_a": {Mem: m}} }
+	j.Tick(nil, mem(100<<20), p.Snapshot(), nil, nil, now)
 	for s := 5; s <= 380; s += 5 {
 		now = t0.Add(time.Duration(s) * time.Second)
 		if s == 200 {
@@ -32,10 +32,10 @@ func TestJobsHelperInsideBackgroundHoldNotBlamed(t *testing.T) {
 			now = now.Add(time.Second)
 			j.CallDone("t_a", "tu_helper")
 		}
-		j.tick(nil, mem(100<<20+uint64(s)*(4<<30)/380), p.Snapshot(), nil, nil, now)
+		j.Tick(nil, mem(100<<20+uint64(s)*(4<<30)/380), p.Snapshot(), nil, nil, now)
 	}
 	p.Release("t_a")
-	j.tick(nil, nil, p.Snapshot(), nil, nil, now.Add(5*time.Second))
+	j.Tick(nil, nil, p.Snapshot(), nil, nil, now.Add(5*time.Second))
 
 	if l, ok := j.Learned("local-mark review"); ok {
 		t.Fatalf("helper learned the background job's run: %+v", l)
@@ -57,7 +57,7 @@ func TestLearnedTinyStreakRecoversMislearnedHelper(t *testing.T) {
 	t.Parallel()
 	sig := resource.Signals{CPU: 8, Memory: 32 << 30}
 	j := &Jobs{}
-	j.costTable().Put("local-mark review", resource.Learned{Demand: 1.2, Peak: 4300 << 20, Walls: []float64{380, 360, 1, 400}, Runs: 19})
+	j.CostTable().Put("local-mark review", resource.Learned{Demand: 1.2, Peak: 4300 << 20, Walls: []float64{380, 360, 1, 400}, Runs: 19})
 	if j.TinyMemory("local-mark review", sig) {
 		t.Fatal("precondition: the mis-learned helper is not tiny")
 	}
@@ -68,12 +68,12 @@ func TestLearnedTinyStreakRecoversMislearnedHelper(t *testing.T) {
 		now := t0
 		j.Now = func() time.Time { return now }
 		j.SawCall("t_a", "tu_"+class, class, false)
-		j.tick(nil, map[string]reading{"t_a": {mem: 100 << 20}}, p.Snapshot(), nil, nil, now)
+		j.Tick(nil, map[string]Reading{"t_a": {Mem: 100 << 20}}, p.Snapshot(), nil, nil, now)
 		now = t0.Add(wall)
 		j.CallDone("t_a", "tu_"+class)
-		j.tick(nil, map[string]reading{"t_a": {mem: 100<<20 + peak}}, p.Snapshot(), nil, nil, now)
+		j.Tick(nil, map[string]Reading{"t_a": {Mem: 100<<20 + peak}}, p.Snapshot(), nil, nil, now)
 		p.Release("t_a")
-		j.tick(nil, nil, p.Snapshot(), nil, nil, now.Add(time.Second))
+		j.Tick(nil, nil, p.Snapshot(), nil, nil, now.Add(time.Second))
 	}
 	for i := range 3 {
 		if j.TinyMemory("local-mark review", sig) {
@@ -87,7 +87,7 @@ func TestLearnedTinyStreakRecoversMislearnedHelper(t *testing.T) {
 	}
 
 	// A real heavy job: one quick cached run does not make it tiny.
-	j.costTable().Put("go build", resource.Learned{Demand: 4, Peak: 6 << 30, Walls: []float64{90, 120}, Runs: 5})
+	j.CostTable().Put("go build", resource.Learned{Demand: 4, Peak: 6 << 30, Walls: []float64{90, 120}, Runs: 5})
 	ownRun("go build", 2*time.Second, 20<<20)
 	if j.TinyMemory("go build", sig) {
 		t.Fatal("one quick run made a 6 GB class tiny")

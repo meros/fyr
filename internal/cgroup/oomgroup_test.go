@@ -45,7 +45,7 @@ func oomTree(t *testing.T) (Options, *Tree, string) {
 	write(t, filepath.Join(sd, "cgroup.subtree_control"), "cpu memory")
 	write(t, filepath.Join(sd, CLIDir, "cgroup.procs"), "1001\n")
 	write(t, filepath.Join(sd, CLIDir, oomGroupFile), "0")
-	for _, d := range []string{jobDir, undeclaredDir} {
+	for _, d := range []string{JobDir, undeclaredDir} {
 		write(t, filepath.Join(sd, d, oomGroupFile), "0") // the kernel makes the file; fyrd sets it
 	}
 	write(t, filepath.Join(sd, undeclaredDir, "u1", "cgroup.procs"), "1004\n")
@@ -73,13 +73,13 @@ func TestOOMGroupIsOnTheJobNotTheScope(t *testing.T) {
 	write(t, filepath.Join(sd, CLIDir, "cgroup.procs"), "1001\n1002\n1003\n")
 	g := &JobGroups{Tree: tr, Proc: proc}
 	g.Sync("t_a", "make lint")
-	if !strings.Contains(read(t, filepath.Join(sd, jobDir, "cgroup.procs")), "1003") {
-		t.Fatalf("the job was not moved: %q", read(t, filepath.Join(sd, jobDir, "cgroup.procs")))
+	if !strings.Contains(read(t, filepath.Join(sd, JobDir, "cgroup.procs")), "1003") {
+		t.Fatalf("the job was not moved: %q", read(t, filepath.Join(sd, JobDir, "cgroup.procs")))
 	}
 	fakeProc(t, proc, 1004, 1001, "/bin/zsh", "-c", "npm test")
 	write(t, filepath.Join(sd, CLIDir, "cgroup.procs"), "1001\n1004\n")
 	g.FreezeUndeclared("t_a", []Root{{PID: 1004}})
-	for _, c := range []struct{ dir, want string }{{sd, "0"}, {filepath.Join(sd, CLIDir), "0"}, {filepath.Join(sd, jobDir), "1"}, {filepath.Join(sd, undeclaredDir), "1"}} {
+	for _, c := range []struct{ dir, want string }{{sd, "0"}, {filepath.Join(sd, CLIDir), "0"}, {filepath.Join(sd, JobDir), "1"}, {filepath.Join(sd, undeclaredDir), "1"}} {
 		if got := read(t, filepath.Join(c.dir, oomGroupFile)); got != c.want {
 			t.Errorf("%s: memory.oom.group=%s, want %s", strings.TrimPrefix(c.dir, o.FS), got, c.want)
 		}
@@ -91,12 +91,12 @@ func TestOOMGroupIsOnTheJobNotTheScope(t *testing.T) {
 func TestOOMGroupKernelKillsOnlyTheJob(t *testing.T) {
 	t.Parallel()
 	o, _, sd := oomTree(t)
-	write(t, filepath.Join(sd, jobDir, oomGroupFile), "1")
+	write(t, filepath.Join(sd, JobDir, oomGroupFile), "1")
 	write(t, filepath.Join(sd, undeclaredDir, oomGroupFile), "1")
 	root := o.FS
 	for _, c := range []struct{ victim, domain, want string }{
-		{filepath.Join(sd, jobDir), root, filepath.Join(sd, jobDir)},                     // global OOM
-		{filepath.Join(sd, jobDir), sd, filepath.Join(sd, jobDir)},                       // the scope's memory.max
+		{filepath.Join(sd, JobDir), root, filepath.Join(sd, JobDir)},                     // global OOM
+		{filepath.Join(sd, JobDir), sd, filepath.Join(sd, JobDir)},                       // the scope's memory.max
 		{filepath.Join(sd, undeclaredDir, "u1"), root, filepath.Join(sd, undeclaredDir)}, // all of its units
 		{filepath.Join(sd, CLIDir), root, ""},                                            // one process: the largest, the heavy one
 	} {
@@ -106,7 +106,7 @@ func TestOOMGroupKernelKillsOnlyTheJob(t *testing.T) {
 	}
 	// The old layout for contrast: the group on the scope takes the agent too.
 	write(t, filepath.Join(sd, oomGroupFile), "1")
-	if got := kernelOOMGroup(filepath.Join(sd, jobDir), root); got != sd {
+	if got := kernelOOMGroup(filepath.Join(sd, JobDir), root); got != sd {
 		t.Fatalf("with the group on the scope the kernel ends %s", got)
 	}
 }
@@ -117,7 +117,7 @@ func TestOOMGroupKernelKillsOnlyTheJob(t *testing.T) {
 func TestOOMGroupOomdCandidates(t *testing.T) {
 	t.Parallel()
 	o, _, sd := oomTree(t)
-	write(t, filepath.Join(sd, jobDir, oomGroupFile), "1")
+	write(t, filepath.Join(sd, JobDir, oomGroupFile), "1")
 	write(t, filepath.Join(sd, undeclaredDir, oomGroupFile), "1")
 	var names []string
 	for _, c := range oomdCandidates(t, filepath.Join(o.FS, slice)) {
@@ -159,8 +159,8 @@ func TestOOMGroupKillOfTheJobIsReportedOnce(t *testing.T) {
 	if got := h.all(); len(got) != 0 {
 		t.Fatalf("an old count was told: %+v", got)
 	}
-	write(t, filepath.Join(sd, jobDir, "memory.events"), "oom 1\noom_kill 1\noom_group_kill 1\n")
-	write(t, filepath.Join(sd, jobDir, "memory.peak"), "2684354560\n")
+	write(t, filepath.Join(sd, JobDir, "memory.events"), "oom 1\noom_kill 1\noom_group_kill 1\n")
+	write(t, filepath.Join(sd, JobDir, "memory.peak"), "2684354560\n")
 	g.Tick(nil)
 	g.Tick(nil)
 	got := h.all()
@@ -184,10 +184,10 @@ func TestOOMGroupKillOfANewJobIsTold(t *testing.T) {
 	h := &oomHeard{}
 	g := &JobGroups{Tree: tr, OOMKilled: h.add}
 	g.Tick(nil)
-	os.RemoveAll(filepath.Join(sd, jobDir))
-	write(t, filepath.Join(sd, jobDir, oomGroupFile), "0")
-	g.made(filepath.Join(sd, jobDir))
-	write(t, filepath.Join(sd, jobDir, "memory.events"), "oom_group_kill 1\n")
+	os.RemoveAll(filepath.Join(sd, JobDir))
+	write(t, filepath.Join(sd, JobDir, oomGroupFile), "0")
+	g.made(filepath.Join(sd, JobDir))
+	write(t, filepath.Join(sd, JobDir, "memory.events"), "oom_group_kill 1\n")
 	g.Tick(nil)
 	if got := h.all(); len(got) != 1 || got[0].Group != "job" {
 		t.Fatalf("reports %+v", got)
@@ -200,9 +200,9 @@ func TestOOMGroupKillOfANewJobIsTold(t *testing.T) {
 func TestOOMGroupOomdKillOfTheAgentEndsItsWork(t *testing.T) {
 	t.Parallel()
 	o, tr, sd := oomTree(t)
-	write(t, filepath.Join(sd, jobDir, "cgroup.procs"), "1002\n1003\n")
+	write(t, filepath.Join(sd, JobDir, "cgroup.procs"), "1002\n1003\n")
 	bd := filepath.Join(o.FS, slice, "fyr-agent-t_b.scope")
-	write(t, filepath.Join(bd, jobDir, "cgroup.procs"), "2002\n")
+	write(t, filepath.Join(bd, JobDir, "cgroup.procs"), "2002\n")
 	var mu sync.Mutex
 	ooms := map[string]uint64{}
 	h := &oomHeard{}
@@ -213,12 +213,12 @@ func TestOOMGroupOomdKillOfTheAgentEndsItsWork(t *testing.T) {
 	mu.Unlock()
 	write(t, filepath.Join(sd, CLIDir, "cgroup.procs"), "")
 	g.Tick(nil)
-	for _, d := range []string{jobDir, undeclaredDir} {
+	for _, d := range []string{JobDir, undeclaredDir} {
 		if read(t, filepath.Join(sd, d, "cgroup.kill")) != "1" {
 			t.Errorf("%s/ of the thread oomd ended still runs", d)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(bd, jobDir, "cgroup.kill")); err == nil {
+	if _, err := os.Stat(filepath.Join(bd, JobDir, "cgroup.kill")); err == nil {
 		t.Error("another thread's job was ended")
 	}
 	got := h.all()
@@ -227,7 +227,7 @@ func TestOOMGroupOomdKillOfTheAgentEndsItsWork(t *testing.T) {
 	}
 	// oomd ends t_b's job alone: its agent is told, nothing else is ended.
 	mu.Lock()
-	ooms[filepath.Join(bd, jobDir)] = 1
+	ooms[filepath.Join(bd, JobDir)] = 1
 	mu.Unlock()
 	g.Tick(nil)
 	got = h.all()

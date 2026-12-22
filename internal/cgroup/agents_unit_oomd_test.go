@@ -55,7 +55,7 @@ func killed(c string) []int {
 	var out []int
 	filepath.WalkDir(c, func(p string, d os.DirEntry, err error) error {
 		if err == nil && d.Name() == "cgroup.procs" {
-			out = append(out, pids(p)...)
+			out = append(out, Pids(p)...)
 		}
 		return nil
 	})
@@ -76,8 +76,8 @@ func TestAgentsUnitOomdKillOfTheSliceNeverTakesFyrd(t *testing.T) {
 	sd := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope")
 	write(t, filepath.Join(sd, "memory.oom.group"), "0")
 	write(t, filepath.Join(sd, CLIDir, "cgroup.procs"), "1001\n")
-	write(t, filepath.Join(sd, jobDir, "cgroup.procs"), "1002\n1003\n")
-	write(t, filepath.Join(sd, jobDir, "memory.oom.group"), "1")
+	write(t, filepath.Join(sd, JobDir, "cgroup.procs"), "1002\n1003\n")
+	write(t, filepath.Join(sd, JobDir, "memory.oom.group"), "1")
 	write(t, filepath.Join(sd, undeclaredDir, "memory.oom.group"), "1")
 	write(t, filepath.Join(sd, undeclaredDir, "u1", "cgroup.procs"), "1004\n")
 	write(t, filepath.Join(o.FS, slice, "fyr-agent-t_b.scope", CLIDir, "cgroup.procs"), "2001\n")

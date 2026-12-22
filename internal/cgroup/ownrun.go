@@ -27,7 +27,7 @@ const idleHold = 2 * time.Minute
 // ownRun is a running command's reading at its start.
 type ownRun struct {
 	at     time.Time
-	r      reading
+	r      Reading
 	peak   *os.File // memory.peak reset at the start; nil without it
 	shared bool     // another heavy command of the thread ran beside it
 	done   bool     // it ended and taught its class
@@ -47,19 +47,19 @@ func closeOwn(l []jobCall) {
 }
 
 // MeterTree is a Jobs.Meter that reads the threads' cgroups in t.
-func MeterTree(t *Tree) func(string, bool) (reading, *os.File, bool) {
+func MeterTree(t *Tree) func(string, bool) (Reading, *os.File, bool) {
 	if t == nil {
 		return nil
 	}
-	return func(thread string, peak bool) (reading, *os.File, bool) {
-		dir := t.threadDir(unsafe.ReplaceAllString(thread, "_"))
-		r := readCgroup(dir)
-		if !r.hasCPU {
+	return func(thread string, peak bool) (Reading, *os.File, bool) {
+		dir := t.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
+		r := ReadCgroup(dir)
+		if !r.HasCPU {
 			return r, nil, false
 		}
 		var f *os.File
 		if peak {
-			f = openPeak(dir)
+			f = OpenPeak(dir)
 		}
 		return r, f, true
 	}
@@ -156,10 +156,10 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 	r, _, ok := j.Meter(thread, false)
 	now := j.now()
 	wall := now.Sub(o.at)
-	if !ok || wall <= 0 || r.cpu < o.r.cpu {
+	if !ok || wall <= 0 || r.CPU < o.r.CPU {
 		return nil
 	}
-	cs := float64(r.cpu-o.r.cpu) / 1e6
+	cs := float64(r.CPU-o.r.CPU) / 1e6
 	cores := cs / max(wall, ownSpan).Seconds()
 	demand := cores
 	if o.r.hasStall && r.hasStall && r.stall >= o.r.stall {
@@ -173,8 +173,8 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 	if m.Wall == 0 {
 		m.Wall = 0.01
 	}
-	if maxMem = max(maxMem, r.mem); maxMem > o.r.mem {
-		m.Peak = maxMem - o.r.mem
+	if maxMem = max(maxMem, r.Mem); maxMem > o.r.Mem {
+		m.Peak = maxMem - o.r.Mem
 	}
 	if j.Project != nil {
 		if p := j.Project(thread); p != "" {

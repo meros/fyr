@@ -48,10 +48,10 @@ func TestRealAgentsUnit(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the scope %s holds %v", sd, in)
 		}
-		in = pids(filepath.Join(sd, "cgroup.procs"))
+		in = Pids(filepath.Join(sd, "cgroup.procs"))
 	}
-	if tr.threadDir("t_real") != sd {
-		t.Fatalf("thread dir %s", tr.threadDir("t_real"))
+	if tr.ThreadDir("t_real") != sd {
+		t.Fatalf("thread dir %s", tr.ThreadDir("t_real"))
 	}
 	b, _ := os.ReadFile(filepath.Join("/proc", strconv.Itoa(cmd.Process.Pid), "cgroup"))
 	if !strings.Contains(string(b), "/fyr-agents-realtest.slice/fyr-agent-t_real.scope") {
@@ -62,7 +62,7 @@ func TestRealAgentsUnit(t *testing.T) {
 	}
 	// fyrd's cli/ and job/ inside the scope: the delegation works.
 	tr.splitDir("t_real", sd)
-	job := filepath.Join(sd, jobDir)
+	job := filepath.Join(sd, JobDir)
 	if err := os.Mkdir(job, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestRealAgentsUnit(t *testing.T) {
 	put(job, "memory.max", "64M")
 	put(job, "memory.swap.max", "0")
 	hog := 0
-	for _, p := range pids(filepath.Join(sd, CLIDir, "cgroup.procs")) {
+	for _, p := range Pids(filepath.Join(sd, CLIDir, "cgroup.procs")) {
 		if b, _ := os.ReadFile(filepath.Join("/proc", strconv.Itoa(p), "cmdline")); strings.Contains(string(b), "while") {
 			hog = p
 		}
@@ -91,14 +91,14 @@ func TestRealAgentsUnit(t *testing.T) {
 	os.WriteFile(gofile, nil, 0o644)
 	// The kernel's OOM in job/ ends the job; the CLI and its sleep live on.
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		if n, _ := readKey(filepath.Join(job, "memory.events"), "oom_group_kill"); n > 0 {
+		if n, _ := ReadKey(filepath.Join(job, "memory.events"), "oom_group_kill"); n > 0 {
 			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("no group kill in job/: %s", read(t, filepath.Join(job, "memory.events")))
 		}
 	}
-	if left := pids(filepath.Join(sd, CLIDir, "cgroup.procs")); len(left) != 2 {
+	if left := Pids(filepath.Join(sd, CLIDir, "cgroup.procs")); len(left) != 2 {
 		t.Fatalf("cli/ after the job's OOM holds %v", left)
 	}
 	select {

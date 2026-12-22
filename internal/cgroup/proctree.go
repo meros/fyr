@@ -61,13 +61,13 @@ func under(kids map[int][]int, root int) []int {
 	return out
 }
 
-// rootsWith are the job roots under cli for work that began at cut or later:
+// RootsWith are the job roots under cli for work that began at cut or later:
 // the processes started since whose parent is older (ReadRootsWith without a
 // cgroup), and a Bash shell of the CLI started before that holds at least
 // minOld bytes (V0.freeze-old-work; 0 takes none). It skips roots whose
 // subtree holds a service (V0.services-not-jobs). A detached job left the
 // tree under the CLI and is not seen here.
-func (t procTable) rootsWith(cli int, cut time.Time, minOld uint64, service func(string) bool) []Root {
+func (t procTable) RootsWith(cli int, cut time.Time, minOld uint64, service func(string) bool) []Root {
 	if _, ok := t[cli]; !ok {
 		return nil
 	}
@@ -202,8 +202,8 @@ func (r *TreeReader) Table(now time.Time) (procTable, bool) {
 		if !ok || st.Zombie() {
 			return
 		}
-		t[pid] = procRow{pid: pid, ppid: st.PPID, rss: readRSS(proc, pid), cpu: float64(st.Ticks) / clkTck,
-			at: boot.Add(time.Duration(st.Start) * time.Second / clkTck), args: procfs.Cmdline(proc, pid)}
+		t[pid] = procRow{pid: pid, ppid: st.PPID, rss: ReadRSS(proc, pid), cpu: float64(st.Ticks) / ClkTck,
+			at: boot.Add(time.Duration(st.Start) * time.Second / ClkTck), args: procfs.Cmdline(proc, pid)}
 	}); err != nil {
 		return nil, false
 	}

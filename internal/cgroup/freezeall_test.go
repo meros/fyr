@@ -18,8 +18,8 @@ func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
 	tr := Setup(o)
 	a := threadOf(tr, "t_a")
 	write(t, filepath.Join(a, CLIDir, "cgroup.procs"), "10\n")
-	write(t, filepath.Join(a, jobDir, "cgroup.procs"), "20\n")
-	write(t, filepath.Join(a, jobDir, "cgroup.freeze"), "0\n")
+	write(t, filepath.Join(a, JobDir, "cgroup.procs"), "20\n")
+	write(t, filepath.Join(a, JobDir, "cgroup.freeze"), "0\n")
 	b := threadOf(tr, "t_b")
 	write(t, filepath.Join(b, CLIDir, "cgroup.procs"), "30\n")
 	write(t, filepath.Join(b, undeclaredDir, "cgroup.procs"), "40\n")
@@ -29,7 +29,7 @@ func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
 	if n := g.FreezeAll(); n != 4 || !g.AllFrozen() {
 		t.Fatalf("froze %d, all %t", n, g.AllFrozen())
 	}
-	for _, d := range []string{filepath.Join(a, CLIDir), filepath.Join(a, jobDir), filepath.Join(b, CLIDir), filepath.Join(b, undeclaredDir)} {
+	for _, d := range []string{filepath.Join(a, CLIDir), filepath.Join(a, JobDir), filepath.Join(b, CLIDir), filepath.Join(b, undeclaredDir)} {
 		if got := read(t, filepath.Join(d, "cgroup.freeze")); got != "1" {
 			t.Fatalf("%s not frozen: %q", d, got)
 		}
@@ -39,7 +39,7 @@ func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
 	}
 	// The guard thaws t_a's job meanwhile: it stays frozen.
 	g.Thaw("t_a")
-	if got := read(t, filepath.Join(a, jobDir, "cgroup.freeze")); got != "1" {
+	if got := read(t, filepath.Join(a, JobDir, "cgroup.freeze")); got != "1" {
 		t.Fatalf("a guard thaw let the owner's frozen job run: %q", got)
 	}
 	// The guard freezes t_a's job again, then thaws t_b's undeclared work.
@@ -54,7 +54,7 @@ func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
 	}
 	want := map[string]string{
 		filepath.Join(a, CLIDir):        "0",
-		filepath.Join(a, jobDir):        "1", // the guard froze it last
+		filepath.Join(a, JobDir):        "1", // the guard froze it last
 		filepath.Join(b, CLIDir):        "0",
 		filepath.Join(b, undeclaredDir): "0", // the guard thawed it meanwhile
 	}
@@ -65,7 +65,7 @@ func TestFreezeAllFreezesEveryLeafAndKeepsTheGuardsFreezes(t *testing.T) {
 	}
 	// After the thaw the guard writes as before.
 	g.Thaw("t_a")
-	if got := read(t, filepath.Join(a, jobDir, "cgroup.freeze")); got != "0" {
+	if got := read(t, filepath.Join(a, JobDir, "cgroup.freeze")); got != "0" {
 		t.Fatalf("the guard's thaw after the owner's: %q", got)
 	}
 }

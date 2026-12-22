@@ -19,6 +19,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 
 	"github.com/meros/fyr/internal/cgroup"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/lockwatch"
 	"github.com/meros/fyr/internal/slots"
 )
@@ -50,7 +51,7 @@ func TestV147LoadSlotsAndTicksDoNotDeadlock(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(proc, "loadavg"), []byte("1.00 1.00 1.00 1/1 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sampler := &cgroup.Sampler{Proc: proc, Cores: 4, Slots: pool, Jobs: jobs}
+	sampler := &hostload.Sampler{Proc: proc, Cores: 4, Slots: pool, Jobs: jobs}
 	pool.Cost = func(h resource.Holder) resource.Need {
 		if _, ok := jobs.Active(h.Owner); ok {
 			return resource.Need{CPU: 1}

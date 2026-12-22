@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -24,7 +24,7 @@ func TestV080LoadEndpoint(t *testing.T) {
 	defer st.Close()
 	proc := t.TempDir()
 	os.WriteFile(filepath.Join(proc, "loadavg"), []byte("3.50 2.00 1.00 1/10 1\n"), 0o644)
-	s := &Server{Engine: engine.New(st), Host: "laptop", Load: &cgroup.Sampler{Proc: proc, Cores: 8}}
+	s := &Server{Engine: engine.New(st), Host: "laptop", Load: &hostload.Sampler{Proc: proc, Cores: 8}}
 	hs := httptest.NewServer(s.Handler())
 	defer hs.Close()
 	var got []map[string]any
@@ -61,7 +61,7 @@ func TestHeavyQueueInTheLoad(t *testing.T) {
 		}
 	}
 	eng := engine.New(st)
-	s := &Server{Engine: eng, Host: "laptop", Load: &cgroup.Sampler{Proc: proc, Cores: 8, Queue: queue}}
+	s := &Server{Engine: eng, Host: "laptop", Load: &hostload.Sampler{Proc: proc, Cores: 8, Queue: queue}}
 	hs := httptest.NewServer(s.Handler())
 	defer hs.Close()
 	var got []struct {
