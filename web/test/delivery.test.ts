@@ -90,19 +90,6 @@ test("a message not in the outbox is not waiting, even without its read event", 
   assert.equal((still.find((i) => i.kind === "user" && i.id === "m1") as Extract<Item, { kind: "user" }>).pending, true, "in the outbox: still waiting");
 });
 
-// SPEC V0.128 (supersedes V0.49, V0.57): a message typed on the View tab is an ordinary message. One stored with
-// the old mark (`from: "view-typed"`) renders as the owner's own message: no View tag, and it can be the last read.
-test("V0.128 an old View-tab message is an ordinary message", () => {
-  const items = buildConversation([
-    ev("user", { id: "a", text: "first, in conversation" }), state("a", "read"), say("ok"),
-    ev("user", { id: "b", text: "Can you also check iPad?", from: "view-typed" }), state("b", "read"), say("Yes."),
-  ], { outbox: [] });
-  const b = users(items).find((u) => u.id === "b")!;
-  assert.equal(b.from, undefined, "no surface mark");
-  assert.equal(b.lastRead, true, "the last read message of the owner");
-  assert.equal(deliveryLabel(b), "Read");
-});
-
 // SPEC 0.5 V0.33 (found live twice): a message whose read event never reached this device is read
 // (the host's outbox no longer holds it) and stands where it was sent, not at the end of the log.
 test("V0.33 a read message without its read event keeps its place", () => {

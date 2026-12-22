@@ -52,7 +52,6 @@ test("the filter note and the project screen line", () => {
   assert.equal(quietNote(p, new Date(2026, 10, 12, 20, 0).getTime()), "Quiet until Sat 06:00", "more than a day ahead names the day");
   assert.equal(quietNote(p, new Date(2026, 10, 14, 6, 0).getTime()), null);
   assert.equal(quietNote(undefined, now), null);
-  assert.equal(quietLine({ from: "17:00", to: "06:00" }), "Threads hide and send no notifications from 17:00 to 06:00.", "the old single object");
   assert.equal(quietLine([{ from: "17:00", to: "06:00" }]), "Threads hide and send no notifications from 17:00 to 06:00.");
   assert.equal(quietLine([{ from: "17:00", to: "06:00", days: ["mon", "tue", "wed", "thu", "fri"] }]), "Threads hide and send no notifications weeknights 17:00–06:00.");
   assert.equal(quietLine([{ from: "09:00", to: "12:00", days: ["sat", "sun"] }]), "Threads hide and send no notifications weekends 09:00–12:00.");
@@ -109,8 +108,8 @@ test("all day is from equal to to; turned off it is the default evening", () => 
   assert.deepEqual(setAllDay({ from: "00:00", to: "00:00" }, false), { from: "17:00", to: "06:00" });
 });
 
-test("the old single object and the list both read as a list", () => {
-  assert.deepEqual(quietList({ from: "17:00", to: "06:00" }), [{ from: "17:00", to: "06:00" }]);
+test("quiet hours read as a list of well-formed windows", () => {
+  assert.deepEqual(quietList({ from: "17:00", to: "06:00" }), [], "one window not in a list is no list");
   assert.deepEqual(quietList([{ from: "17:00", to: "06:00" }, { nope: 1 }]), [{ from: "17:00", to: "06:00" }]);
   assert.deepEqual(quietList(undefined), []);
   assert.deepEqual(quietList(null), []);

@@ -288,14 +288,13 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
             break;
           }
           const id = str(e.data?.id);
-          // V0.128: a message stored with the old View-tab mark ("view-typed", V0.49) is the owner's ordinary message.
           const from = str(e.data?.from);
           const it: Extract<Item, { kind: "user" }> = {
             kind: "user",
             key,
             text: str(e.data?.text),
             images: Number(e.data?.images) || 0,
-            from: from && from !== "view-typed" ? from : undefined,
+            from: from || undefined,
             attachments: attachmentsOf(e.data?.attachments),
             id: id || undefined,
             // V0.quota-account-out: kept for the account's reset; the send at the reset writes it again, as sent

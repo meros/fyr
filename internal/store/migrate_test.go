@@ -210,3 +210,57 @@ func TestMigrateProjectProvidersOneForm(t *testing.T) {
 		t.Fatalf("projects %v %d", err, len(ps))
 	}
 }
+
+// V0.read-shims-migrated: schema 7 writes quiet hours stored as one window as
+// a list, drops the View tab's mark from messages and the old decline text
+// from results, and leaves everything else as it was.
+func TestMigrateReadShims(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fyr.db")
+	writeRaw(t, path, map[string][][2]string{
+		"projects": {
+			{"p_one", `{"id":"p_one","name":"a","quiet":{"from":"17:00","to":"06:00","days":["mon"]},"color":"teal"}`},
+			{"p_list", `{"id":"p_list","name":"b","quiet":[{"from":"19:00","to":"08:00"}]}`},
+		},
+		"project_groups": {{"g_one", `{"id":"g_one","name":"g","quiet":{"from":"00:00","to":"00:00"}}`}},
+	}, map[string]string{SchemaKey: "6"})
+	db, err := sql.Open("sqlite", dsn(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range [][2]string{
+		{"user", `{"text":"typed on the view","from":"view-typed"}`},
+		{"user", `{"text":"from a thread","from":"t_1"}`},
+		{"effect.result", `{"action":"fyr.merge","ok":false,"text":"The user declined it.","declined":true}`},
+		{"effect.result", `{"action":"fyr.merge","ok":false,"text":"Not yet.","declined":true}`},
+	} {
+		if _, err := db.Exec(`INSERT INTO events(at,subject,type,data) VALUES('2026-11-20T00:00:00Z','t_1',?,?)`, ev[0], ev[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, c := range [][3]string{
+		{`SELECT data FROM projects WHERE id='p_one'`, "", `{"id":"p_one","name":"a","quiet":[{"from":"17:00","to":"06:00","days":["mon"]}],"color":"teal"}`},
+		{`SELECT data FROM projects WHERE id='p_list'`, "", `{"id":"p_list","name":"b","quiet":[{"from":"19:00","to":"08:00"}]}`},
+		{`SELECT data FROM project_groups WHERE id='g_one'`, "", `{"id":"g_one","name":"g","quiet":[{"from":"00:00","to":"00:00"}]}`},
+		{`SELECT data FROM events WHERE seq=1`, "", `{"text":"typed on the view"}`},
+		{`SELECT data FROM events WHERE seq=2`, "", `{"text":"from a thread","from":"t_1"}`},
+		{`SELECT data FROM events WHERE seq=3`, "", `{"action":"fyr.merge","ok":false,"declined":true}`},
+		{`SELECT data FROM events WHERE seq=4`, "", `{"action":"fyr.merge","ok":false,"text":"Not yet.","declined":true}`},
+	} {
+		var got string
+		if err := s.db.QueryRow(c[0]).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != c[2] {
+			t.Errorf("%s:\n got %s\nwant %s", c[0], got, c[2])
+		}
+	}
+	if ps, err := s.Projects(); err != nil || len(ps) != 2 || len(ps[0].Quiet) != 1 || len(ps[1].Quiet) != 1 {
+		t.Fatalf("projects %v %+v", err, ps)
+	}
+}

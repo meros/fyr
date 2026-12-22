@@ -22,7 +22,7 @@ func TestQuietLift(t *testing.T) {
 
 	at := func(hh, mm int) time.Time { return time.Date(2026, 11, 13, hh, mm, 0, 0, time.Local) }
 	h.e.SetNow(func() time.Time { return at(18, 0) })
-	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": map[string]any{"from": "17:00", "to": "06:00"}}); !r.OK {
+	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": []any{map[string]any{"from": "17:00", "to": "06:00"}}}); !r.OK {
 		t.Fatalf("%+v", r)
 	}
 	if d := dtoOf(h.e, id); d.QuietUntil == nil {
