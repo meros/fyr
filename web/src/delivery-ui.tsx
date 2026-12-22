@@ -4,7 +4,7 @@
 // V0.forwarded-ports).
 
 import { useContext, useRef } from "preact/hooks";
-import type { Delivery, Thread } from "./types.ts";
+import type { Delivery, Thread } from "./types/thread.ts";
 import { useApi } from "./api-context.ts";
 import { ThreadTitlesContext } from "./thread-context.ts";
 import { ThreadLink } from "./thread-links-ui.tsx";

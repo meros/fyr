@@ -21,7 +21,7 @@ import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 import { type ProjectPatch } from "./project-editor.tsx";
-import type { Project } from "./types.ts";
+import type { Project } from "./types/project.ts";
 
 export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "route" | "modalStack" | "phoneRef" | "cmds" | "now" | "filterId" | "filterOn"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "openSettings"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
   const { api, setStore, fullStore, hostOfId, store, threadsRef, route, modalStack, phoneRef, cmds, now, filterId, filterOn, openThread, openSettings, navGo, navRef, navReplace } = c;

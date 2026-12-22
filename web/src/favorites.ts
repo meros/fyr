@@ -17,7 +17,8 @@ import {
 } from "./new-thread.ts";
 import { memberOn, projectOf, recordOf } from "./projects.ts";
 import { effortsFor, startEffort } from "./providers.ts";
-import type { Profile, Project, Thread } from "./types.ts";
+import type { Profile, Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { rowHost } from "./usual.ts";
 
 /** Default maximum number of favorite chips shown in New thread. */

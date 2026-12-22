@@ -8,7 +8,8 @@ import { relTime } from "./format.ts";
 import { StateIcon } from "./icons.tsx";
 import { endedLabel, groupTasks, taskLine, taskStats } from "./tasks.ts";
 import { SubTimeline } from "./tool-calls-ui.tsx";
-import type { FyrEvent, PlanStepDTO, TaskDTO } from "./types.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { PlanStepDTO, TaskDTO } from "./types/thread.ts";
 import { Disclosure } from "./ui/index.ts";
 
 export const TASK_ICON: Record<string, "working" | "settled" | "failed" | "seen"> = {

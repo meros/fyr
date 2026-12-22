@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardLines } from "../src/card.ts";
 import { folderCard, folderChipText, folderLabel, threadFolder } from "../src/folder.ts";
-import type { Change } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
 
 const at = "2026-11-20T10:00:00Z";
 const change = (extra: Partial<Change>): Change => ({ id: "c1", key: "k", kind: "code", title: "Fix the lasso", phase: "working", phaseBy: "agent", createdAt: at, updatedAt: at, ...extra });

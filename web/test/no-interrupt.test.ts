@@ -8,7 +8,7 @@ import { ARRIVAL_GRACE_MS, TYPING_QUIET_MS, cardTakesKeys, framePage, moveOnAfte
 import { cardHasProgress, chooseOther, initCard, openOther, pickStay, setOther, skip } from "../src/question.ts";
 import { DecisionCard } from "../src/decision-card.tsx";
 import { MAsk } from "../src/phone-cards.tsx";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 import { defaultTab } from "../src/view.ts";
 import { withMount } from "./dom.ts";
 import { declaration, sourceFiles } from "./source.ts";

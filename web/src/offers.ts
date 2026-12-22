@@ -3,7 +3,8 @@
 import { declineArgs as declineAnswer } from "./decline.ts";
 import { dayMonth, clockTime, ago, clip } from "./format.ts";
 
-import type { Change, ChangeNeed, ChangePhase, Offer, OfferRun, PullRequest, Thread } from "./types.ts";
+import type { Change, ChangeNeed, ChangePhase, Offer, OfferRun } from "./types/change.ts";
+import type { PullRequest, Thread } from "./types/thread.ts";
 import { shortHead, type RowPr } from "./pr.ts";
 import { deliveryWait } from "./delivery.ts";
 import type { Ask } from "./confirm.ts";

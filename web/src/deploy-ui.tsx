@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { deployLine, deployOnTop, deployShown, OK_SHOW_MS, type DeployLine, type DeployProgress } from "./deploy.ts";
 import { AnchoredOverlay, useDismissedKey } from "./ui/index.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 export const DEPLOY_DISMISSED_KEY = "fyr.deploy.dismissed";
 

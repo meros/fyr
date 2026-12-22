@@ -3,7 +3,8 @@
 // a new PR) and offers the jump to where they left off. A suspended task is found again through a cue (Altmann and
 // Trafton 2002); this is that cue. Pure: conversation-ui.tsx draws it, the same on the desktop and the phone.
 
-import type { Attention, Change } from "./types.ts";
+import type { Attention } from "./types/thread.ts";
+import type { Change } from "./types/change.ts";
 import type { Item } from "./conversation.ts";
 import { counts } from "./jumps.ts";
 import { ago, clip, dayTime, oneLine } from "./format.ts";

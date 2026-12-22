@@ -1,7 +1,7 @@
 // The snooze list of both fronts (SPEC 0.5 V0.67, V0.185): the timed presets, then "until work is done". The row's and
 // the section's words are here too, so desktop and phone say the same.
 import { untilLabel } from "./format.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 // ---- the timed presets (local time) ----
 

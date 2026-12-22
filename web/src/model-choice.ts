@@ -1,7 +1,7 @@
 // V0.model-choice (#18, #23): a provider and its model as one readable choice ("Claude · Opus 5.5"), effort only for
 // a model that takes it, and the nearest model and effort on another provider (Hand over). Pure; the New thread
 // form (desktop and phone) and Hand over (one form on both fronts) read it.
-import type { Profile } from "./types.ts";
+import type { Profile } from "./types/project.ts";
 import { shortModel } from "./format.ts";
 import { effortsFor } from "./providers.ts";
 

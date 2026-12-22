@@ -17,7 +17,7 @@ import { DecisionCard } from "../src/decision-card.tsx";
 import { DecisionPendingContext } from "../src/decision-ui.tsx";
 import { MAllow, MAsk } from "../src/phone-cards.tsx";
 import { initCard, type CardState } from "../src/question.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 import { recordUndo, undoCommands, undoLive, UNDO_MS } from "../src/undo.ts";
 import { sections } from "../src/inbox-order.ts";
 import { PHONE_UNDO_MS } from "../src/mobile.ts";

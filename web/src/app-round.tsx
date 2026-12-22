@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { parseJson } from "./decode.ts";
 import { sessionStore } from "./prefs.ts";
-import type { Decision, Thread } from "./types.ts";
+import type { Decision, Thread } from "./types/thread.ts";
 import { settleRun } from "./actions.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";
 import { currentDecision } from "./decode.ts";

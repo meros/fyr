@@ -3,7 +3,7 @@
 // The desktop keys and buttons and the phone's swipes and sheets all go through it.
 
 import type { HostId } from "./hostid.ts";
-import type { CommandReply } from "./types.ts";
+import type { CommandReply } from "./types/state.ts";
 import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";

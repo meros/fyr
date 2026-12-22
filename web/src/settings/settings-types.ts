@@ -12,7 +12,7 @@ import type { ViewKey } from "../project-groups.ts";
 import type { ProviderForm } from "../providers.ts";
 import type { PushPrefs, PushStatus } from "../push.ts";
 import type { SetupReport } from "../setup.ts";
-import type { Project, ProjectGroup, ProviderPolicy } from "../types.ts";
+import type { Project, ProjectGroup, ProviderPolicy } from "../types/project.ts";
 import type { SkinId } from "../ui/theme.ts";
 import type { PageRef, SettingsCounts } from "./settings-nav.ts";
 

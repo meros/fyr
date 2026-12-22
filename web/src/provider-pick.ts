@@ -2,7 +2,7 @@
 // pre-selection. Mirrors internal/engine/provider_pick.go (pinned by parity fixture).
 import { untilLabel } from "./format.ts";
 import type { Quota } from "./quota.ts";
-import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types.ts";
+import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types/project.ts";
 
 const SESSION_STALE_MS = 6 * 60 * 60 * 1000;
 const RECENT_END_MS = 10 * 60 * 1000;

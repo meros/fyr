@@ -7,7 +7,7 @@ import { activeTabId, orderedMembers, quotasForHost, stepTabIndex } from "../src
 import { pageUrl, parsePage } from "../src/settings/settings-nav.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import type { Quota } from "../src/quota.ts";
-import type { Project } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
 import { hid } from "./helpers.ts";
 
 test("activeTabId keeps the picked host while present and falls back to the first in order", () => {

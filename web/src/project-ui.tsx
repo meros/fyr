@@ -3,7 +3,8 @@
 
 import { type ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { LINE_ICONS } from "./lucide.ts";
 import { projectIconUrl, enterAction, exactProject, colorVar, matchProjects, newRowLabel, projectName, projectOf, projectSubtitle, resolveIcon } from "./projects.ts";
 import { rowProjectName } from "./rows.ts";

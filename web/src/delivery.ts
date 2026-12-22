@@ -1,7 +1,7 @@
 // V0.delivery-row: what a thread delivered and where (V0.delivered), in a few words for its row and its details. Pure:
 // the row and the details render the parts; a thread, a file or a page in `link` becomes a link by the usual rules.
 
-import type { Delivery, Thread } from "./types.ts";
+import type { Delivery, Thread } from "./types/thread.ts";
 
 /** The part of the line that links, when there is one. */
 export type DeliveryLink = { kind: "thread"; id: string } | { kind: "file"; path: string; name: string } | { kind: "url"; href: string; name: string };

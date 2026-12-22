@@ -5,7 +5,7 @@ import { I } from "./phone-icons.tsx";
 import { reducedMotion } from "./motion-ui.tsx";
 import { haptic } from "./native.ts";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Decision, Thread } from "./types.ts";
+import type { Decision, Thread } from "./types/thread.ts";
 import type { HostId } from "./hostid.ts";
 import { StateIcon } from "./icons.tsx";
 import { approvalView } from "./approval-view.ts";

@@ -2,7 +2,7 @@
 // they go in a file's diff.
 
 import type { DiffLine } from "./changes.ts";
-import type { Change, CiAnnotation } from "./types.ts";
+import type { Change, CiAnnotation } from "./types/change.ts";
 
 const RANK: Record<string, number> = { failure: 0, warning: 1, notice: 2 };
 const MARK: Record<string, string> = { failure: "✖", warning: "▲", notice: "ℹ" };

@@ -4,7 +4,8 @@
 
 import { useHosts } from "./host-pick-ui.tsx";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { boardFilterView, boardItems, columns, finishedSince, greenMerges, mergeAllGreen, untouchedItems, type BoardItem, cardHost } from "./board.ts";
 import { useApi } from "./api-context.ts";
 import { useAsk } from "./confirm-ui.tsx";

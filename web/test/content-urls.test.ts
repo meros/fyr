@@ -6,7 +6,7 @@ import type { ContentUrls } from "../src/attach.ts";
 import { buildConversation, previewsOf } from "../src/conversation.ts";
 import { renderMarkdown, setMarkdownOrigin } from "../src/markdown.ts";
 import { hostUrls, previewCard } from "../src/previews.ts";
-import type { FyrEvent } from "../src/types.ts";
+import type { FyrEvent } from "../src/types/events.ts";
 import { hid } from "./helpers.ts";
 
 const fake: ContentUrls = {

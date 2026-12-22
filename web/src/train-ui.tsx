@@ -3,7 +3,7 @@
 // member that breaks the train is its thread's work), so it waits in the board, and the rail's Changes button (the
 // phone's Changes item, the phone has no rail) carries a mark while one runs. Desktop and phone share this component
 // (CLAUDE.md); the phone's rows are 44 px (touch).
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { boardTrains, memberState, trainState, type TrainInfo } from "./train.ts";
 
 /** The title of the change whose PR is url, from its thread. */

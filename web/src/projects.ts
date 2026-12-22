@@ -3,7 +3,8 @@
 import { hostUrl } from "./urls.ts";
 import { tildePath } from "./paths.ts";
 import { bare } from "./hostid.ts";
-import type { NewProjectDraft, Profile, Project, ProjectGroup, ProjectIconSpec, ProjectOverrides, ProviderEntry, ProviderPolicy, QuietHours, SetupField, Thread } from "./types.ts";
+import type { NewProjectDraft, Profile, Project, ProjectGroup, ProjectIconSpec, ProjectOverrides, ProviderEntry, ProviderPolicy, QuietHours, SetupField } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { effortsFor } from "./providers.ts";
 import { cleanWindow } from "./quiet.ts";
 import { LINE_ICONS } from "./lucide.ts";

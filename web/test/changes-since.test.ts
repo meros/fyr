@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeNotes, defaultMode, isViewed, lookOf, rangeDiffRows, sinceLabel, sinceLine, viewedLine, type ChangedFile, type ChangesDTO } from "../src/changes.ts";
-import type { Change } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
 
 const A = "1".repeat(40);
 const B = "2".repeat(40);

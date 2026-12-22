@@ -4,7 +4,7 @@ import { relTime, whenLabel } from "./format.ts";
 import { wakeChip } from "./offers.ts";
 import { snoozeLine } from "./snooze.ts";
 import { groupTasks, workingLine } from "./tasks.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** True when a 15 s clock tick produces the exact same rendered time strings for this row, so memoized inbox rows skip
  *  re-rendering across ticks unless their visible age, snooze, wake, working duration, or active load timer changed. */

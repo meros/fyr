@@ -18,7 +18,8 @@ import { SECTIONS, type Sections } from "./inbox-order.ts";
 import { type Conn } from "./store.ts";
 import { clockTime, longWeekday, minuteOf } from "./format.ts";
 import { hostVersions } from "./updates.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { Button } from "./ui/index.ts";
 import type { ComponentChildren } from "preact";
 

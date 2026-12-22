@@ -4,7 +4,8 @@
 import { declinesWithReason, NOT_YET_DESC } from "./decline.ts";
 import { describeApproval, type ApprovalText } from "./approvals.ts";
 import { decisionCIStale, describeEffect, type EffectText } from "./effects.ts";
-import type { Change, Decision, PullRequest } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { Decision, PullRequest } from "./types/thread.ts";
 import { decisionGitHubMerge, type GitHubMerge } from "./workflow-scope.ts";
 
 export interface ApprovalView {

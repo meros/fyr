@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "../src/issues.ts";
-import type { Issue, PullRequest } from "../src/types.ts";
+import type { Issue, PullRequest } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const is = (n: number, p: Partial<Issue> = {}): Issue => ({

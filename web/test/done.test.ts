@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { boardItems, columns, finishedSince, untouchedItems, UNTOUCHED_MS } from "../src/board.ts";
 import { doneText, headerPrs, isDone, openAndDone } from "../src/offers.ts";
-import type { Change, Project, Thread } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (h: number) => new Date(Date.UTC(2026, 10, 16, 8 + h, 42)).toISOString();

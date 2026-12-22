@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { choiceLabel, handoverPick, mappingLine, modelChoices, modelName, nearestEffort, nearestModel, parseChoice } from "../src/model-choice.ts";
 import { chooseProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
 import { projectDefaults } from "../src/projects.ts";
-import type { Profile, Project } from "../src/types.ts";
+import type { Profile, Project } from "../src/types/project.ts";
 import { TH } from "./helpers.ts";
 
 const E = ["low", "medium", "high", "xhigh", "max"];

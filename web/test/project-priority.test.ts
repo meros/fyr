@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { linkProjects, patchFor, priorityLine, priorityOf, splitSharedPatch } from "../src/projects.ts";
 import type { HostInfo } from "../src/hosts.ts";
-import type { Project } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
 import { hid } from "./helpers.ts";
 
 test("V0.project-priority: the page shows normal for none, and saves normal as null", () => {

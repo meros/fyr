@@ -2,7 +2,7 @@
 // for 1.5 s and the user has scrolled to the end. After "mark unseen" the client stops marking
 // that thread seen until the user leaves the view and opens it again.
 
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 export const SEEN_DELAY_MS = 1500;
 

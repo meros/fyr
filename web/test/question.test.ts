@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allowArgs, answerArgs, answerThenNext, back, cardKey, goTo, initCard, pick, setOther, settledOf, skip, submitOf, submitState, updateCard, type CardState } from "../src/question.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 import { declaration, filesMatching } from "./source.ts";
 
 const d: Decision = {
