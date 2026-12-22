@@ -290,7 +290,6 @@ export function PhoneComposer({
   return (
     <div class="m-cmpw" onDrop={c.att.onDrop} onDragOver={c.att.onDragOver}>
       <ComposerStatusBar
-        phone
         t={t}
         now={now}
         onRestart={onRestart}
@@ -303,7 +302,7 @@ export function PhoneComposer({
         onCancelSettle={onCancelSettle}
       />
       <ChipStrip chips={c.att.chips} onRemove={c.att.remove} />
-      <SlashList s={c.slash} phone />
+      <SlashList s={c.slash} />
       <div class={`m-cmp${c.disabled ? " off" : ""}`}>
         <PhonePickers onFiles={c.att.add} disabled={!!c.sendReason} />
         <SkillsButton s={c.slash} compact />

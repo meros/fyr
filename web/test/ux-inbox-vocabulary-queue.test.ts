@@ -98,14 +98,18 @@ test("Pillar 3.1: ThreadRow unifies NeedsRowBody and OneRowBody with uniform Pin
       drawn.push([t.id, ctx.density]);
       return h("div", { "data-id": t.id }, t.id);
     };
-    const props = { phone, sec, yours: 0, rows: sec, guest: null, now: Date.now(), open: { working: true }, expanded: {}, onToggle() {}, onExpand() {}, onOpenThread() {}, renderRow };
-    withMount(h(ApiContext.Provider, { value: fakeApi() }, h(InboxSections, props)), () => {
-      assert.deepEqual(
-        drawn.filter(([id]) => id === "p").map(([, d]) => d),
-        ["compact"],
-        `${phone ? "phone" : "desktop"}: a pinned row is drawn compact`,
-      );
-    });
+    const props = { sec, yours: 0, rows: sec, guest: null, now: Date.now(), open: { working: true }, expanded: {}, onToggle() {}, onExpand() {}, onOpenThread() {}, renderRow };
+    withMount(
+      h(ApiContext.Provider, { value: fakeApi() }, h(InboxSections, props)),
+      () => {
+        assert.deepEqual(
+          drawn.filter(([id]) => id === "p").map(([, d]) => d),
+          ["compact"],
+          `${phone ? "phone" : "desktop"}: a pinned row is drawn compact`,
+        );
+      },
+      { front: phone ? "phone" : "desktop" },
+    );
   }
   assert.ok(
     cssFor(".one.dn .t").some((r) => /font-weight:\s*600/.test(r.body)),
@@ -279,10 +283,10 @@ test("Pillar 3.3: the Rail's host card opens on a click as a popover, without Ra
 test("Pillar 3.4: the desktop Status drops the next-decision list and the meters while the inbox list is open; the phone keeps them", async () => {
   const t1 = thread("t1", "asking", "needs", { attention: { state: "asking", section: "needs", reason: "", group: "answer" } });
   const sec = sections({ t1 });
-  const home = (o: { phone?: boolean; listOn?: boolean }) =>
+  const home = (o: { listOn?: boolean }) =>
     h(ApiContext.Provider, { value: fakeApi() }, h(HomeScreen, { sec, needs: [t1], projects: [], profiles: {}, hosts: [{ name: "h1", online: true, id: TH }], now: Date.now(), loaded: true, conn: "live", onOpen() {}, onAllNeeds() {}, onRound() {}, keys: [["n", "New"]] as [string, string][], ...o }));
   const look = async (o: { phone?: boolean; listOn?: boolean }) => {
-    const m = mount(home(o));
+    const m = mount(home({ listOn: o.listOn }), { front: o.phone ? "phone" : "desktop" });
     try {
       await settle();
       return { next: !!m.find(".st-next"), meters: m.find("footer.st-sys")?.getAttribute("aria-label") ?? null, text: m.text() };

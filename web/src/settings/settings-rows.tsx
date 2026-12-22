@@ -11,15 +11,16 @@ import { foldNow, storedFold, writeFold } from "./settings-fold.ts";
 import { savedClock } from "../saved.ts";
 import { pushedValue } from "../no-interrupt.ts";
 import { Button, cx } from "../ui/index.ts";
+import { useFront } from "../front.ts";
 
-/** What every control on a page reads: the page is read-only (no connection), it is the phone, and how to show Saved. */
+/** What every control on a page reads: the page is read-only (no connection), and how to show Saved. The front comes
+ *  from useFront(). */
 interface SetEnv {
   readOnly: boolean;
-  phone: boolean;
   /** a command answered ok: show "Saved" for 2 s */
   saved(): void;
 }
-export const SetContext = createContext<SetEnv>({ readOnly: false, phone: false, saved: () => {} });
+export const SetContext = createContext<SetEnv>({ readOnly: false, saved: () => {} });
 export const useSet = () => useContext(SetContext);
 
 /** "✓ Saved" for 2 s after a command answered ok; once per page. The clock is saved.ts's. */
@@ -363,6 +364,7 @@ interface SaveFieldProps {
 /** A text field that saves on Enter. Save shows beside it only while the text differs; Esc puts the text back. */
 export function SaveField(p: SaveFieldProps) {
   const env = useSet();
+  const { phone } = useFront();
   const [text, setText] = useState(p.value);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
@@ -375,7 +377,7 @@ export function SaveField(p: SaveFieldProps) {
   }, [p.value]);
   /* eslint-disable react-hooks/exhaustive-deps -- focus on mount only, and not on a phone */
   useEffect(() => {
-    if (p.autoFocus && !env.phone) ref.current?.focus();
+    if (p.autoFocus && !phone) ref.current?.focus();
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
   const differs = text !== p.value && !(p.clears && !text.trim());

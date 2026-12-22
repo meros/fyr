@@ -9,6 +9,7 @@ import type { Thread } from "./types/thread.ts";
 import { effortsFor, offLabel, startEffort } from "./providers.ts";
 import { modelName } from "./model-choice.ts";
 import { EffortSelect, ModelSelect } from "./model-choice-ui.tsx";
+import { useFront } from "./front.ts";
 
 interface AgentOption {
   value: string;
@@ -69,9 +70,10 @@ function Seg({ s }: { s: AgentSeg }) {
 
 /** The pill. size "chip" sits in a header's chip row (24 px desktop, 28 px phone); "field" is a form's full-width
  *  control (32 px desktop, 48 px phone: a finger's size, the phone's stated difference). */
-export function AgentPill(p: { segs: (AgentSeg | null)[]; size: "chip" | "field"; phone?: boolean }) {
+export function AgentPill(p: { segs: (AgentSeg | null)[]; size: "chip" | "field" }) {
+  const { phone } = useFront();
   return (
-    <span class={`agp ${p.size}${p.phone ? " ph" : ""}`} role="group" aria-label="Agent">
+    <span class={`agp ${p.size}${phone ? " ph" : ""}`} role="group" aria-label="Agent">
       {p.segs.map((s) => s && <Seg s={s} />)}
     </span>
   );

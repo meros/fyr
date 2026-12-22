@@ -23,7 +23,6 @@ export function DecisionActions({
   choices,
   github,
   open,
-  phone,
   busy: busyProp,
   ruleOffer,
   changeLine,
@@ -33,7 +32,6 @@ export function DecisionActions({
   choices: readonly DecisionChoice[];
   github?: GitHubMerge | null;
   open?: ChoiceId | null;
-  phone?: boolean;
   busy?: boolean | ChoiceId | null;
   ruleOffer?: ActionRuleOffer | null;
   changeLine?: ActionChangeLine | null;
@@ -75,7 +73,6 @@ export function DecisionActions({
       ruleOffer={ruleOffer}
       changeLine={changeLine}
       busy={busy}
-      phone={phone}
       class="dec"
       rowClass="runc-b dec-b"
     />

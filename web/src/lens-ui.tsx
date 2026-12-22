@@ -15,6 +15,7 @@ import { StateIcon } from "./icons.tsx";
 import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
 import { filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "./filters.ts";
 import { cx } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 export { filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD };
 
@@ -43,9 +44,9 @@ function MenuButton(p: {
   empty?: ComponentChildren;
   onOpenChange?(open: boolean): void;
   onPick(it: MenuItem): void;
-  phone?: boolean;
   children: ComponentChildren;
 }) {
+  const { phone } = useFront();
   const btn = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   // A press on the button while its menu is open closes it (the menu's mousedown outside) and must not open it again.
@@ -64,7 +65,7 @@ function MenuButton(p: {
     if (!at) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (p.phone) {
+      if (phone) {
         if (e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
@@ -78,8 +79,8 @@ function MenuButton(p: {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [at, p.phone]);
-  const portalHost = p.phone ? (btn.current?.closest(".m-app") ?? document.body) : null;
+  }, [at, phone]);
+  const portalHost = phone ? (btn.current?.closest(".m-app") ?? document.body) : null;
   const list = at ? p.items() : [];
   const hdr = at && p.header ? p.header(close) : undefined;
   return (
@@ -90,7 +91,7 @@ function MenuButton(p: {
         class={p.class}
         title={p.title}
         aria-label={p.label}
-        aria-haspopup={p.phone ? "dialog" : "menu"}
+        aria-haspopup={phone ? "dialog" : "menu"}
         aria-expanded={!!at}
         onClick={() => {
           if (at || Date.now() - closedAt.current < 300) return;
@@ -102,7 +103,7 @@ function MenuButton(p: {
         {p.children}
       </button>
       {at &&
-        (p.phone && portalHost ? (
+        (phone && portalHost ? (
           createPortal(
             <BottomSheet onClose={() => close(false)} label={p.menu} cls="lensm phone" layer>
               <div class="m-shh">{p.menu}</div>
@@ -120,7 +121,7 @@ function MenuButton(p: {
             items={list}
             anchor={btn.current}
             label={p.menu}
-            cls={cx("lensm", p.phone && "phone")}
+            cls={cx("lensm", phone && "phone")}
             header={hdr}
             empty={p.empty}
             onPick={(it) => (close(true), p.onPick(it))}
@@ -135,7 +136,8 @@ const ALL = "__all";
 
 /** The project filter, one control on both fronts (U19, U24, Decision 0049 Pillar 2.3): a funnel while no project is
  *  picked, the project's icon and name while one is. Shows inline search when 9 or more projects are offered. */
-export function ProjectFilter({ f, now, phone, unit = "thread" }: { f: FilterView; now: number; phone?: boolean; unit?: "thread" | "change" }) {
+export function ProjectFilter({ f, now, unit = "thread" }: { f: FilterView; now: number; unit?: "thread" | "change" }) {
+  const { phone } = useFront();
   const [pq, setPq] = useState("");
   if (!f.projects.length) return null;
   const searchable = f.projects.length >= PROJECT_FILTER_SEARCH_THRESHOLD;
@@ -206,7 +208,6 @@ export function ProjectFilter({ f, now, phone, unit = "thread" }: { f: FilterVie
       title={name ? `Showing ${name}: ${n(picked!.n)}. Click to choose another project.` : "Filter by project"}
       label={name ? `Project filter: ${name}` : "Filter by project"}
       menu="Projects"
-      phone={phone}
       items={items}
       header={header}
       empty={<div class="lens-empty">No project matches.</div>}
@@ -259,7 +260,7 @@ export function SectionLens({ sec, yours, active, fmt, onJump }: { sec: Sections
       };
     });
   return (
-    <MenuButton class="m-lensb" title={`${at.label}. Tap to go to another section.`} label={`Section: ${at.label}${yours ? `. Your move: ${yours}` : ""}`} menu="Sections" phone items={items} onPick={(it) => onJump(it.id as SectionKey)}>
+    <MenuButton class="m-lensb" title={`${at.label}. Tap to go to another section.`} label={`Section: ${at.label}${yours ? `. Your move: ${yours}` : ""}`} menu="Sections" items={items} onPick={(it) => onJump(it.id as SectionKey)}>
       <StateIcon state={at.state} size={16} />
       <span class="ell">{at.label}</span>
       {at.key !== "needs" && yours > 0 && <span class="lc att">{fmt(yours)}</span>}
