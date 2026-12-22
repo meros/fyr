@@ -266,6 +266,8 @@ func TestRemovalClosesTheLinkAndItsStreams(t *testing.T) {
 			s := a.mesh.Status(b.key.ID())
 			return s.State == "down" && s.Err != nil && s.Err.Kind == ErrRemoved
 		})
+		// b drops the closed link a moment after a does; until then its Up is the old link's
+		waitFor(t, "b to see the link closed", func() bool { return !b.mesh.Up(a.key.ID()) })
 		a.setMembers(a.peerOf(b, true)) // back for the other direction
 		waitFor(t, "up again", func() bool { return a.mesh.Up(b.key.ID()) && b.mesh.Up(a.key.ID()) })
 	}
