@@ -12,7 +12,7 @@ import { ProjectIcon } from "./project-ui.tsx";
 import { colorVar, enterAction } from "./projects.ts";
 import { quietNote } from "./quiet.ts";
 import { StateIcon } from "./icons.tsx";
-import { SECTIONS, type SectionKey, type Sections } from "./store.ts";
+import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
 import { filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "./filters.ts";
 import { cx } from "./ui/index.ts";
 

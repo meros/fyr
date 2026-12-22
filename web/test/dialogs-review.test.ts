@@ -33,7 +33,7 @@ import {
 } from "../src/new-thread.ts";
 import { enterAction, matchProjects, matchRank } from "../src/projects.ts";
 import { customProblem, customStart, customUntil, fieldTime } from "../src/snooze.ts";
-import { snoozePresets } from "../src/store.ts";
+import { snoozePresets } from "../src/snooze.ts";
 import { firstFocus, isTopTrap, pushTrap, dropTrap } from "../src/focus-trap.ts";
 import { MERGE_METHOD_KEY, mergeConfirm, mergeMethod, mergeMethodLine, mergeTitle, notMerged, rememberedMergeMethod, rememberMergeMethod } from "../src/pr.ts";
 import { confirmFocus } from "../src/confirm.ts";

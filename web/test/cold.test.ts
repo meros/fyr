@@ -11,7 +11,7 @@ import { decodeThread } from "../src/decode.ts";
 import { homeLog } from "../src/home.ts";
 import type { FrontState } from "../src/hostfeed.ts";
 import type { HostId } from "../src/hostid.ts";
-import { matchesQuery, sections } from "../src/store.ts";
+import { matchesQuery, sections } from "../src/inbox-order.ts";
 import { syncHosts, type SyncReads, type SyncStore } from "../src/sync.ts";
 import type { Change, StateDTO, Thread, ThreadDTO } from "../src/types.ts";
 import { thread, TH } from "./helpers.ts";

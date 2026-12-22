@@ -1,7 +1,7 @@
 // V0.207, V0.open-row-glides: the list keeps its place. A stable order (`trackArrivals` and the order in store.ts) keeps
 // a row from moving under the owner; a row that changes state moves at once, the open one too, and glides there; j/k
 // walks from where the open row was (`stillRows`). One implementation for both fronts.
-import { SECTIONS, isPinned, isUnread, naturalAt, sectionOf, type Arrival, type SectionKey, type Sections } from "./store.ts";
+import { SECTIONS, isPinned, isUnread, naturalAt, sectionOf, type Arrival, type SectionKey, type Sections } from "./inbox-order.ts";
 import { needsGroupRank } from "./rows.ts";
 import type { Thread } from "./types.ts";
 

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { threadJob, threadSlot, type HostLoad } from "../src/host-load.ts";
 import { slotQueue, withQueue } from "../src/slot-queue.ts";
-import { sections } from "../src/store.ts";
+import { sections } from "../src/inbox-order.ts";
 import { thread } from "./helpers.ts";
 
 const host: HostLoad = {
