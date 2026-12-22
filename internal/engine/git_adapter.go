@@ -23,6 +23,10 @@ func makeWorktree(ctx context.Context, dir, branch, from string) (core.Workspace
 	return gitwt.MakeWorktree(ctx, gitwt.WorktreeReq{Dir: dir, Branch: branch, From: from})
 }
 
+// hookRunning says the repo's post-checkout hook still runs in the worktree
+// at path (V0.worktree-slow-hook).
+func hookRunning(path string) bool { return gitwt.HookRunning(path) }
+
 // prepareTargetWorktree prepares the folder a handed-over thread works in.
 func prepareTargetWorktree(ctx context.Context, dir string, g *core.HandoverGit) (string, string) {
 	return gitwt.PrepareTargetWorktree(ctx, dir, g)
