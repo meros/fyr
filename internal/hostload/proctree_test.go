@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
@@ -18,7 +20,7 @@ func TestV207AHeldJobIsMeasuredFromTheProcessTree(t *testing.T) {
 	now := time.Now() // the pool stamps a grant with the clock
 	out := psRow(10, 1, 100000, 600, 1, "claude")
 	p := slots.New(2)
-	j := &cgroup.Jobs{}
+	j := &jobs.Jobs{}
 	s := &Sampler{Proc: t.TempDir(), Cores: 8, Slots: p, Jobs: j, Trees: &cgroup.TreeReader{PS: fixedPS(&out)},
 		CLIs: func() map[string]int { return map[string]int{"t_a": 10} }, Now: func() time.Time { return now }}
 	s.Tick()

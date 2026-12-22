@@ -3,7 +3,6 @@
 package cgroup
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -28,14 +27,4 @@ func TestOomdLimitParsesSystemctl(t *testing.T) {
 			t.Errorf("parseOomdLimit(%q) = %v, want %v", in, got, want)
 		}
 	}
-}
-
-func countNear(lines []string) int {
-	n := 0
-	for _, s := range lines {
-		if strings.Contains(s, "near oomd's limit") {
-			n++
-		}
-	}
-	return n
 }

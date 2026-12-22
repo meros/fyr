@@ -1,4 +1,4 @@
-package cgroup
+package services
 
 // V0.services-not-jobs (decision 0036 (D)): services are not jobs. A process
 // whose command matches a service pattern (a dev stack, a dev server, `docker
@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/kvstore"
 	"github.com/meros/fyr/internal/learn"
@@ -68,7 +69,7 @@ type Services struct {
 	Alive  func(thread string) bool
 	Now    func() time.Time
 	Proc   string
-	Trees  *TreeReader
+	Trees  *cgroup.TreeReader
 	CLIs   func() map[string]int
 
 	mu      sync.Mutex
@@ -101,7 +102,7 @@ func (s *Services) IsService(cmdline string) bool {
 	if s == nil || s.Match == nil {
 		return false
 	}
-	return !agentShell(cmdline) && s.Match(cmdline)
+	return !cgroup.AgentShell(cmdline) && s.Match(cmdline)
 }
 
 // Bash hears a thread's Bash command: a compose project it starts (`up`,
@@ -316,7 +317,7 @@ type procEntry struct {
 // HoldChecker returns a predicate reporting whether ctl holds any of a
 // thread's running services (decision 0036 (D)): the guard passes over such a
 // thread instead of freezing its service.
-func (s *Services) HoldChecker(ctl Control) func(thread string) bool {
+func (s *Services) HoldChecker(ctl cgroup.Control) func(thread string) bool {
 	return func(thread string) bool {
 		if s == nil || ctl == nil {
 			return false
@@ -333,7 +334,7 @@ func (s *Services) HoldChecker(ctl Control) func(thread string) bool {
 // Tick reads each thread's services: from its cgroup with a tree, from its
 // process tree without one (macOS), and the compose projects it started.
 // The sampler's Tick calls it, outside every lock.
-func (s *Services) Tick(tr *Tree, threads []string) {
+func (s *Services) Tick(tr *cgroup.Tree, threads []string) {
 	if s == nil {
 		return
 	}
@@ -341,7 +342,7 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 	found := map[string][]Service{}
 	if tr != nil && s.Match != nil {
 		for _, th := range threads {
-			if th == "probe" || th == DeployDir {
+			if th == "probe" || th == cgroup.DeployDir {
 				continue
 			}
 			found[th] = s.read(tr, th)
@@ -349,9 +350,9 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 	} else if tr == nil && s.Match != nil && s.Trees != nil && s.CLIs != nil {
 		if clis := s.CLIs(); len(clis) > 0 {
 			if tab, ok := s.Trees.Table(now); ok {
-				kids := tab.kids()
+				kids := tab.Kids()
 				for _, th := range threads {
-					if th == "probe" || th == DeployDir {
+					if th == "probe" || th == cgroup.DeployDir {
 						continue
 					}
 					if cli := clis[th]; cli > 0 {
@@ -463,16 +464,16 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 }
 
 // read finds thread's service processes from its cgroup.
-func (s *Services) read(tr *Tree, thread string) []Service {
-	td := tr.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_")) // its scope, or agents/<thread> (V0.agents-unit)
+func (s *Services) read(tr *cgroup.Tree, thread string) []Service {
+	td := tr.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(thread, "_")) // its scope, or agents/<thread> (V0.agents-unit)
 	proc := s.proc()
 	table := map[int]procEntry{}
-	for _, p := range undeclaredPids(td) {
+	for _, p := range cgroup.UndeclaredPids(td) {
 		st, ok := procfs.ReadStat(proc, p)
 		if !ok {
 			continue
 		}
-		table[p] = procEntry{ppid: st.PPID, cmd: procfs.Cmdline(proc, p), rss: ReadRSS(proc, p)}
+		table[p] = procEntry{ppid: st.PPID, cmd: procfs.Cmdline(proc, p), rss: cgroup.ReadRSS(proc, p)}
 	}
 	return s.findServices(thread, table, func(p int) string {
 		cwd, _ := os.Readlink(filepath.Join(proc, strconv.Itoa(p), "cwd"))
@@ -482,17 +483,17 @@ func (s *Services) read(tr *Tree, thread string) []Service {
 
 // readTree finds thread's service processes from the process tree under cli
 // (hosts without cgroups, such as macOS).
-func (s *Services) readTree(tab procTable, kids map[int][]int, thread string, cli int) []Service {
+func (s *Services) readTree(tab cgroup.ProcTable, kids map[int][]int, thread string, cli int) []Service {
 	if _, ok := tab[cli]; !ok {
 		return nil
 	}
 	table := map[int]procEntry{}
-	for _, p := range under(kids, cli) {
+	for _, p := range cgroup.Under(kids, cli) {
 		if p == cli {
 			continue
 		}
 		r := tab[p]
-		table[p] = procEntry{ppid: r.ppid, cmd: r.args, rss: r.rss}
+		table[p] = procEntry{ppid: r.PPID, cmd: r.Args, rss: r.RSS}
 	}
 	threadCwd := ""
 	if s.Cwd != nil {

@@ -2,12 +2,13 @@
 // times the run's mean slowdown (decision 0029 section 0 (d)); the job's
 // baseline is taken at the gate's grant, not at the next tick; the headroom
 // subtracts only the page cache that is not being read back.
-package cgroup
+package jobs
 
 import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
 )
@@ -43,9 +44,9 @@ func TestAdmissionTidyTheBaselineIsTakenAtTheGrant(t *testing.T) {
 	p.Now = func() time.Time { return now }
 	j := &Jobs{Now: func() time.Time { return now }}
 	p.Acquire("t_a", resource.Test)
-	j.Mark("t_a", Reading{CPU: 0, HasCPU: true, Mem: 1 << 30}, nil, t0)
-	read := func(cpu uint64, mem uint64) map[string]Reading {
-		return map[string]Reading{"t_a": {CPU: cpu, HasCPU: true, Mem: mem}}
+	j.Mark("t_a", cgroup.Reading{CPU: 0, HasCPU: true, Mem: 1 << 30}, nil, t0)
+	read := func(cpu uint64, mem uint64) map[string]cgroup.Reading {
+		return map[string]cgroup.Reading{"t_a": {CPU: cpu, HasCPU: true, Mem: mem}}
 	}
 	now = t0.Add(4 * time.Second) // 2 cores since the grant, 2 GB more
 	j.Tick(nil, read(8_000_000, 3<<30), p.Snapshot(), nil, nil, now)
@@ -59,7 +60,7 @@ func TestAdmissionTidyTheBaselineIsTakenAtTheGrant(t *testing.T) {
 		t.Fatalf("%+v", rs)
 	}
 	// A mark from an earlier grant is not this hold's baseline.
-	j.Mark("t_a", Reading{CPU: 0, HasCPU: true}, nil, t0)
+	j.Mark("t_a", cgroup.Reading{CPU: 0, HasCPU: true}, nil, t0)
 	now = t0.Add(10 * time.Minute)
 	p.Acquire("t_a", resource.Test)
 	j.Tick(nil, read(30_000_000, 1<<30), p.Snapshot(), nil, nil, now)

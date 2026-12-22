@@ -49,7 +49,7 @@ func (g *JobGroups) FreezeAll() int {
 			}
 			held := readFreeze(d)
 			if err := put(d, "cgroup.freeze", "1"); err != nil {
-				g.Tree.logf("freeze-all: %s/ thread=%s failed: %v", e.Name(), c.Name, err)
+				g.Tree.Logf("freeze-all: %s/ thread=%s failed: %v", e.Name(), c.Name, err)
 				continue
 			}
 			g.mu.Lock()
@@ -62,7 +62,7 @@ func (g *JobGroups) FreezeAll() int {
 		}
 	}
 	if n > 0 {
-		g.Tree.logf("freeze-all: froze %d cgroups", n)
+		g.Tree.Logf("freeze-all: froze %d cgroups", n)
 	}
 	return n
 }
@@ -85,11 +85,11 @@ func (g *JobGroups) ThawAll() int {
 		if err := put(d, "cgroup.freeze", "0"); err == nil {
 			n++
 		} else if !os.IsNotExist(err) {
-			g.Tree.logf("freeze-all: thaw %s failed: %v", d, err)
+			g.Tree.Logf("freeze-all: thaw %s failed: %v", d, err)
 		}
 	}
 	if len(dirs) > 0 {
-		g.Tree.logf("freeze-all: thawed %d cgroups", n)
+		g.Tree.Logf("freeze-all: thawed %d cgroups", n)
 	}
 	return n
 }
@@ -152,8 +152,8 @@ func (p *ProcStops) FreezeAll() int {
 	p.mu.Unlock()
 	n := 0
 	for thread := range p.CLIs() {
-		if p.stopUnder(stopAll+thread, thread, true, func(t procTable, kids map[int][]int, cli int) []int {
-			return under(kids, cli)
+		if p.stopUnder(stopAll+thread, thread, true, func(t ProcTable, kids map[int][]int, cli int) []int {
+			return Under(kids, cli)
 		}) {
 			n++
 		}

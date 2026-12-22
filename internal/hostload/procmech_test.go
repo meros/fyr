@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/services"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
@@ -220,7 +222,7 @@ func TestProcServicesAreProtectedWithoutCgroups(t *testing.T) {
 	var sent []sentSignal
 	stops := stopGroups(&out, &memKV{}, &sent)
 	svcBook := &heavy.Services{}
-	services := &cgroup.Services{Match: svcBook.Match, Trees: stops.Trees, CLIs: stops.CLIs, Now: func() time.Time { return now }}
+	services := &services.Services{Match: svcBook.Match, Trees: stops.Trees, CLIs: stops.CLIs, Now: func() time.Time { return now }}
 	s := &Sampler{Proc: proc, Cores: 8, Groups: &cgroup.JobGroups{}, Control: stops, Detect: &learn.Detector{},
 		Services: services, Trees: stops.Trees, CLIs: stops.CLIs, Now: func() time.Time { return now }}
 	for i := 0; i < 4; i++ {

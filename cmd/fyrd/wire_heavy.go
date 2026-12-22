@@ -5,6 +5,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
+	"github.com/meros/fyr/internal/services"
+
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
@@ -23,14 +27,14 @@ type heavyParts struct {
 	n         int // the slots (cfg.Slots, else slots.Default)
 	pool      *slots.Pool
 	heavyCmds *heavy.Matcher
-	jobs      *cgroup.Jobs
+	jobs      *jobs.Jobs
 	groups    *cgroup.JobGroups
 	stops     *cgroup.ProcStops // V0.guard-finish: nil with the cgroup tree
 	book      *heavy.Book
 	usettings *learn.UndeclaredSettings
 	detector  *learn.Detector
 	svcBook   *heavy.Services
-	services  *cgroup.Services
+	services  *services.Services
 	rerun     *learn.RerunClasses
 	sampler   *hostload.Sampler
 }
@@ -61,7 +65,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	if err != nil {
 		log.Fatal(err)
 	}
-	jobs := &cgroup.Jobs{KV: b.h.st, Project: b.eng.ThreadProject, Meter: cgroup.MeterTree(b.tree)}
+	jobs := &jobs.Jobs{KV: b.h.st, Project: b.eng.ThreadProject, Meter: jobs.MeterTree(b.tree)}
 	if !pool.Off() {
 		snap := pool.Snapshot()
 		owners := make([]string, 0, len(snap.Held)+len(snap.Waiting))
@@ -102,7 +106,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	// V0.services-not-jobs: the service patterns, and the threads' running services.
 	svcBook := &heavy.Services{KV: b.h.st, Base: b.cfg.ServicePatterns}
 	svcBook.Load()
-	services := &cgroup.Services{Match: svcBook.Match, Docker: &cgroup.Docker{}, KV: b.h.st,
+	services := &services.Services{Match: svcBook.Match, Docker: &services.Docker{}, KV: b.h.st,
 		Cwd:   func(th string) string { t, _ := b.eng.Thread(th); return t.Cwd },
 		Alive: func(th string) bool { t, ok := b.eng.Thread(th); return ok && !t.Asleep() }}
 	// V0.rerun-classes: the classes the owner marked rerunnable on this host.

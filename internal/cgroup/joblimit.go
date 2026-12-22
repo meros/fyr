@@ -103,7 +103,7 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 		if n, err := strconv.ParseUint(v, 10, 64); err == nil && f == "memory.high" && ReadBytes(filepath.Join(dir, "memory.current")) > n {
 			go func(d, f, v string) {
 				if err := put(d, f, v); err != nil {
-					g.Tree.logf("guard: job limit could not set %s/%s: %v", d, f, err)
+					g.Tree.Logf("guard: job limit could not set %s/%s: %v", d, f, err)
 				}
 			}(dir, f, v)
 			continue
@@ -131,10 +131,10 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 		kind = undeclaredDir
 	}
 	if len(bad) > 0 {
-		g.Tree.logf("guard: job limit could not set thread=%s cgroup=%s class=%q: %s", thread, kind, s.class, strings.Join(bad, "; "))
+		g.Tree.Logf("guard: job limit could not set thread=%s cgroup=%s class=%q: %s", thread, kind, s.class, strings.Join(bad, "; "))
 		return
 	}
-	g.Tree.logf("guard: job limit thread=%s cgroup=%s class=%q high=%s cpu=%s why=%s learned_peak=%s learned_demand=%.2f agents_mem=%s/%s was=%s",
+	g.Tree.Logf("guard: job limit thread=%s cgroup=%s class=%q high=%s cpu=%s why=%s learned_peak=%s learned_demand=%.2f agents_mem=%s/%s was=%s",
 		thread, kind, s.class, mbOr(high), cpuOr(cpu), why, inMB(s.size.Peak), s.size.Demand, inMB(used), inMB(budget), was)
 	if g.Limited != nil { // V0.load-invariants
 		g.Limited(thread, s.class, why, high, budget, s.size.Runs)
@@ -209,7 +209,7 @@ func (g *JobGroups) resize() {
 			g.sized[d] = cur
 		}
 		g.mu.Unlock()
-		g.Tree.logf("guard: job limit hit thread=%s class=%q high=%s mem=%s high_events=+%d learned_peak=%s",
+		g.Tree.Logf("guard: job limit hit thread=%s class=%q high=%s mem=%s high_events=+%d learned_peak=%s",
 			s.thread, s.class, mbOr(s.high), inMB(use), ev-s.events, inMB(s.size.Peak))
 		if first && g.Raise != nil && s.class != "" {
 			g.Raise(s.class)

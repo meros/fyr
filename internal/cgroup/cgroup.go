@@ -111,7 +111,7 @@ type Tree struct {
 	pending   map[string]time.Time // under mu: scope names handed out
 	deploySeq atomic.Int64
 	probeSeq  atomic.Int64 // V0.probe-scope: the slowdown probe's scopes
-	logf      func(string, ...any)
+	Logf      func(string, ...any)
 	// cacheMu guards cache: the agents' page-cache reclaim (V0.cache-reclaim).
 	cacheMu sync.Mutex
 	cache   cacheReclaim
@@ -233,7 +233,7 @@ func selfPath(o Options) (string, error) {
 }
 
 func newTree(root string, o Options) *Tree {
-	return &Tree{root: root, layout: LayoutUnit, agents: filepath.Join(root, "agents"), logf: o.Logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{},
+	return &Tree{root: root, layout: LayoutUnit, agents: filepath.Join(root, "agents"), Logf: o.Logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{},
 		cur: map[string]string{}, pending: map[string]time.Time{}, proc: o.Proc}
 }
 
@@ -409,7 +409,7 @@ func (t *Tree) Launch(id string) (dir string, wrap []string) {
 	}
 	d, err := t.make(name)
 	if err != nil {
-		t.logf("cgroups: thread %s: %v", id, err)
+		t.Logf("cgroups: thread %s: %v", id, err)
 		return "", nil
 	}
 	cli, ok := t.split(name, d)
@@ -432,7 +432,7 @@ func (t *Tree) Hold(id string) {
 	defer t.mu.Unlock()
 	if t.layout != LayoutScope {
 		if d, err := t.make(name); err != nil {
-			t.logf("cgroups: thread %s: %v", id, err)
+			t.Logf("cgroups: thread %s: %v", id, err)
 		} else {
 			t.split(name, d)
 		}
@@ -451,7 +451,7 @@ func (t *Tree) Hold(id string) {
 func (t *Tree) split(name, d string) (string, bool) {
 	cli := filepath.Join(d, CLIDir)
 	if err := os.Mkdir(cli, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
-		t.logf("cgroups: thread %s: %v", name, err)
+		t.Logf("cgroups: thread %s: %v", name, err)
 		return "", false
 	}
 	if b, _ := os.ReadFile(filepath.Join(d, "cgroup.subtree_control")); strings.Contains(string(b), "memory") {
@@ -466,7 +466,7 @@ func (t *Tree) split(name, d string) (string, bool) {
 		}
 		if !t.splitFailed[d] {
 			t.splitFailed[d] = true
-			t.logf("guard: job limit off thread=%s: controllers for its children: %v", name, err)
+			t.Logf("guard: job limit off thread=%s: controllers for its children: %v", name, err)
 		}
 	} else {
 		delete(t.splitFailed, d)
@@ -577,7 +577,7 @@ func (t *Tree) Deploy() string {
 	defer t.mu.Unlock()
 	d, err := t.make(DeployDir)
 	if err != nil {
-		t.logf("cgroups: deploy: %v", err)
+		t.Logf("cgroups: deploy: %v", err)
 		return ""
 	}
 	return d
@@ -701,7 +701,7 @@ func (t *Tree) reweight(now time.Time) {
 			continue
 		}
 		if err := put(d, "cpu.weight", w); err != nil {
-			t.logf("cgroups: weight of %s: %v", name, err)
+			t.Logf("cgroups: weight of %s: %v", name, err)
 			continue
 		}
 		t.weights[name] = w
@@ -711,7 +711,7 @@ func (t *Tree) reweight(now time.Time) {
 		go func() {
 			for _, x := range later {
 				if err := t.setAttr(x[0], "cpu.weight", x[1]); err != nil {
-					t.logf("cgroups: weight of %s: %v", filepath.Base(x[0]), err)
+					t.Logf("cgroups: weight of %s: %v", filepath.Base(x[0]), err)
 				}
 			}
 		}()

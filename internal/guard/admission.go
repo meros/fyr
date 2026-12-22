@@ -26,7 +26,7 @@ type Host interface {
 	Undeclared() []resource.Undeclared
 }
 
-// Jobs is the job tracker: *cgroup.Jobs.
+// Jobs is the job tracker: *jobs.Jobs.
 type Jobs interface {
 	Learned(class string) (resource.Learned, bool)
 	ClassOf(thread, kind string) string

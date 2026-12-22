@@ -197,10 +197,10 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 				want, verb = strconv.FormatUint(capTo, 10), "capped"
 			}
 			if err := t.setAttr(r.dir, "memory.max", want); err != nil {
-				t.logf("guard: budget could not cap thread=%s: %v", r.name, err)
+				t.Logf("guard: budget could not cap thread=%s: %v", r.name, err)
 				capTo = s.capped
 			} else {
-				t.logf("guard: budget %s thread=%s max=%s working=%s mem=%s agents_swap=%s/%s", verb, r.name, want, inMB(r.working), inMB(r.current), inMB(swapUsed), inMB(swapLimit))
+				t.Logf("guard: budget %s thread=%s max=%s working=%s mem=%s agents_swap=%s/%s", verb, r.name, want, inMB(r.working), inMB(r.current), inMB(swapUsed), inMB(swapLimit))
 			}
 		}
 		// The cap is in place before memory.high lifts, and only if it took.
@@ -209,13 +209,13 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		}
 		if high != s.high {
 			if err := t.setAttr(r.dir, "memory.high", high); err != nil {
-				t.logf("guard: budget could not limit thread=%s: %v", r.name, err)
+				t.Logf("guard: budget could not limit thread=%s: %v", r.name, err)
 			} else {
 				was := s.high
 				if was == "" {
 					was = "none"
 				}
-				t.logf("guard: budget limit thread=%s high=%s was=%s why=%s share=%s active=%d working=%s", r.name, highMB(high), highMB(was), why, inMB(share), active, inMB(r.working))
+				t.Logf("guard: budget limit thread=%s high=%s was=%s why=%s share=%s active=%d working=%s", r.name, highMB(high), highMB(was), why, inMB(share), active, inMB(r.working))
 				s.high = high
 			}
 		}
@@ -241,7 +241,7 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 	}
 	t.mu.Unlock()
 	if summary {
-		t.logf("guard: budget summary share=%s budget=%s threads=%d active=%d limited=%d over=%d capped=%d agents_mem=%s agents_swap=%s/%s",
+		t.Logf("guard: budget summary share=%s budget=%s threads=%d active=%d limited=%d over=%d capped=%d agents_mem=%s agents_swap=%s/%s",
 			inMB(share), inMB(budget), len(rs), active, limited, over, capped, inMB(ReadBytes(filepath.Join(agents, "memory.current"))), inMB(swapUsed), inMB(swapLimit))
 	}
 }
@@ -303,7 +303,7 @@ func (t *Tree) observeThread(now time.Time, r threadReading, ref uint64, why str
 			rate = uint64(float64(faults-prev.faults) * float64(os.Getpagesize()) / secs)
 		}
 		p, _ := ReadPSI(filepath.Join(d, "memory.pressure"))
-		t.logf("guard: budget over thread=%s why=%s working=%s mem=%s limit=%s swap=%s read_back=%s/s high_events=+%d psi_some=%.0f psi_full=%.0f",
+		t.Logf("guard: budget over thread=%s why=%s working=%s mem=%s limit=%s swap=%s read_back=%s/s high_events=+%d psi_some=%.0f psi_full=%.0f",
 			r.name, why, inMB(r.working), inMB(r.current), inMB(ref), inMB(ReadBytes(filepath.Join(d, "memory.swap.current"))), inMB(rate), events-min(events, prev.events), p.Some, p.Full)
 	}
 	return isOver

@@ -4,7 +4,7 @@ package learn
 // keeps raw measures (cores, bytes, seconds), so a changed capacity or
 // another host does not invalidate them; the cost is computed at admission
 // (resource.NeedOf, V0.163: CPU and memory apart). internal/cgroup measures
-// each job (cgroup.Jobs) and hands its record here when it ends.
+// each job (jobs.Jobs) and hands its record here when it ends.
 
 import (
 	"encoding/json"

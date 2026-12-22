@@ -623,7 +623,7 @@ func (h *simHost) step() {
 	h.detect()
 }
 
-// learn is the job tracker's class table after a run (cgroup.Jobs.learn).
+// learn is the job tracker's class table after a run (jobs.Jobs.learn).
 func (h *simHost) learn(u *simUnit) {
 	if u.Kind != kAdmitted || u.Class == "" {
 		return

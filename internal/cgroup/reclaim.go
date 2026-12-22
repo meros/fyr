@@ -112,8 +112,8 @@ func (g *JobGroups) ReclaimFrozen(thread string) {
 	g.mu.Unlock()
 	go func() {
 		moved := g.reclaimFrozen(thread)
-		if moved > 0 && g.Tree.logf != nil {
-			g.Tree.logf("cgroups: moved %s of %s's frozen work to swap", gib(moved), thread)
+		if moved > 0 && g.Tree.Logf != nil {
+			g.Tree.Logf("cgroups: moved %s of %s's frozen work to swap", gib(moved), thread)
 		}
 		g.mu.Lock()
 		g.reclaimed[thread] = time.Now()
@@ -201,7 +201,7 @@ func (g *JobGroups) anonRSS(ps []int) uint64 {
 		res, _ := strconv.ParseUint(f[1], 10, 64)
 		shared, _ := strconv.ParseUint(f[2], 10, 64)
 		if res > shared {
-			sum += (res - shared) * uint64(pageSize())
+			sum += (res - shared) * uint64(PageSize())
 		}
 	}
 	return sum
@@ -229,8 +229,8 @@ func (g *JobGroups) nearOomd(thread string) bool {
 		g.reclaimSkipped = now
 	}
 	g.mu.Unlock()
-	if !quiet && g.Tree.logf != nil {
-		g.Tree.logf("guard: no reclaim of %s's frozen work near oomd's limit: unit_full=%.0f%% limit=%.0f%%; a reclaim would make it oomd's first pick", thread, stall, limit)
+	if !quiet && g.Tree.Logf != nil {
+		g.Tree.Logf("guard: no reclaim of %s's frozen work near oomd's limit: unit_full=%.0f%% limit=%.0f%%; a reclaim would make it oomd's first pick", thread, stall, limit)
 	}
 	return true
 }

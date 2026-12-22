@@ -230,7 +230,7 @@ func (p *ProcStops) Holds(thread string, pid int) bool {
 	if !ok {
 		return false
 	}
-	return slices.Contains(jobPids(t, t.kids(), cli, needle), pid)
+	return slices.Contains(jobPids(t, t.Kids(), cli, needle), pid)
 }
 
 // Units are the parts of thread's undeclared work under roots, in pid order
@@ -247,16 +247,16 @@ func (p *ProcStops) Units(thread string, roots []Root) []Unit {
 	if !ok {
 		return nil
 	}
-	kids := t.kids()
+	kids := t.Kids()
 	f := &family{children: map[int][]int{}, here: map[int]bool{}, rss: map[int]uint64{}, memo: map[int]uint64{}}
-	for _, pid := range under(kids, cli) {
+	for _, pid := range Under(kids, cli) {
 		if pid == cli {
 			continue
 		}
 		row := t[pid]
 		f.here[pid] = true
-		f.rss[pid] = row.rss
-		f.children[row.ppid] = append(f.children[row.ppid], pid)
+		f.rss[pid] = row.RSS
+		f.children[row.PPID] = append(f.children[row.PPID], pid)
 	}
 	for _, c := range f.children {
 		sort.Ints(c)
@@ -274,7 +274,7 @@ func (p *ProcStops) Units(thread string, roots []Root) []Unit {
 			continue
 		}
 		for _, pid := range f.split(r.PID, pinned) {
-			out = append(out, Unit{PID: pid, Cmdline: t[pid].args, RSS: f.subtree(pid)})
+			out = append(out, Unit{PID: pid, Cmdline: t[pid].Args, RSS: f.subtree(pid)})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].PID < out[j].PID })
@@ -305,9 +305,9 @@ func (p *ProcStops) RotateUndeclared(thread string, units []Unit, active int) bo
 	if !ok {
 		return false
 	}
-	kids := t.kids()
+	kids := t.Kids()
 	mine := map[int]bool{}
-	for _, pid := range under(kids, cli) {
+	for _, pid := range Under(kids, cli) {
 		if pid != cli && pid > 1 && pid != os.Getpid() {
 			mine[pid] = true
 		}
@@ -318,7 +318,7 @@ func (p *ProcStops) RotateUndeclared(thread string, units []Unit, active int) bo
 		if u.PID == active || !mine[u.PID] {
 			continue
 		}
-		for _, pid := range under(kids, u.PID) {
+		for _, pid := range Under(kids, u.PID) {
 			if mine[pid] && !wantStop[pid] {
 				wantStop[pid] = true
 				ordered = append(ordered, pid)
@@ -437,9 +437,9 @@ func (p *ProcStops) KillJob(thread string, undeclared bool) int {
 	if len(unitPIDs) > 0 {
 		if cli := p.CLIs()[thread]; cli > 0 {
 			if t, ok := p.Trees.Table(time.Now()); ok {
-				kids := t.kids()
+				kids := t.Kids()
 				mine := map[int]bool{}
-				for _, pid := range under(kids, cli) {
+				for _, pid := range Under(kids, cli) {
 					if pid != cli && pid > 1 && pid != os.Getpid() {
 						mine[pid] = true
 					}
@@ -452,7 +452,7 @@ func (p *ProcStops) KillJob(thread string, undeclared bool) int {
 					if !mine[up] {
 						continue
 					}
-					for _, pid := range under(kids, up) {
+					for _, pid := range Under(kids, up) {
 						if mine[pid] && !seen[pid] {
 							seen[pid] = true
 							ps = append(ps, pid)
@@ -505,12 +505,12 @@ func (p *ProcStops) saveStopped() error {
 // stop sends SIGSTOP to what pick chooses under thread's CLI, never the CLI
 // itself; it looks again for what they forked meanwhile. False when nothing
 // was stopped.
-func (p *ProcStops) stop(key, thread string, pick func(t procTable, kids map[int][]int, cli int) []int) bool {
+func (p *ProcStops) stop(key, thread string, pick func(t ProcTable, kids map[int][]int, cli int) []int) bool {
 	return p.stopUnder(key, thread, false, pick)
 }
 
 // stopUnder is stop; withCLI stops the CLI too (V0.freeze-all).
-func (p *ProcStops) stopUnder(key, thread string, withCLI bool, pick func(t procTable, kids map[int][]int, cli int) []int) bool {
+func (p *ProcStops) stopUnder(key, thread string, withCLI bool, pick func(t ProcTable, kids map[int][]int, cli int) []int) bool {
 	cli := p.CLIs()[thread]
 	if cli <= 0 {
 		return false
@@ -528,9 +528,9 @@ func (p *ProcStops) stopUnder(key, thread string, withCLI bool, pick func(t proc
 		if !ok {
 			break
 		}
-		kids := t.kids()
+		kids := t.Kids()
 		mine := map[int]bool{}
-		for _, pid := range under(kids, cli) {
+		for _, pid := range Under(kids, cli) {
 			mine[pid] = true
 		}
 		var fresh []int
@@ -635,11 +635,11 @@ func (p *ProcStops) stopGone(key string) bool {
 
 // jobPids are the processes under cli whose command line holds needle (already
 // normalized with bareCommand), and their descendants.
-func jobPids(t procTable, kids map[int][]int, cli int, needle string) []int {
+func jobPids(t ProcTable, kids map[int][]int, cli int, needle string) []int {
 	var out []int
-	for _, pid := range under(kids, cli) {
-		if pid != cli && strings.Contains(bareCommand(t[pid].args), needle) {
-			out = append(out, under(kids, pid)...)
+	for _, pid := range Under(kids, cli) {
+		if pid != cli && strings.Contains(bareCommand(t[pid].Args), needle) {
+			out = append(out, Under(kids, pid)...)
 		}
 	}
 	return out
@@ -654,18 +654,18 @@ func (p *ProcStops) stopJobOf(thread string) bool {
 	if needle == "" {
 		return false
 	}
-	return p.stop(stopJob+thread, thread, func(t procTable, kids map[int][]int, cli int) []int {
+	return p.stop(stopJob+thread, thread, func(t ProcTable, kids map[int][]int, cli int) []int {
 		return jobPids(t, kids, cli, needle)
 	})
 }
 
 // stopRoots stops roots and their descendants.
 func (p *ProcStops) stopRoots(thread string, roots []Root) bool {
-	return p.stop(stopUndeclared+thread, thread, func(t procTable, kids map[int][]int, _ int) []int {
+	return p.stop(stopUndeclared+thread, thread, func(t ProcTable, kids map[int][]int, _ int) []int {
 		var out []int
 		for _, r := range roots {
 			if _, ok := t[r.PID]; ok {
-				out = append(out, under(kids, r.PID)...)
+				out = append(out, Under(kids, r.PID)...)
 			}
 		}
 		return out

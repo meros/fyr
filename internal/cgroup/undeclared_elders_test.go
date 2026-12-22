@@ -33,7 +33,7 @@ func TestElderTheDetachedBuildIsTheRootNotTheWaitersSleep(t *testing.T) {
 	if r := ReadRoots(tr, proc, "t_a", over); len(r) != 1 || r[0].PID != 21 {
 		t.Fatalf("without elders %+v", r)
 	}
-	mem := uint64(500000) * uint64(pageSize())
+	mem := uint64(500000) * uint64(PageSize())
 	roots := ReadRootsWith(tr, proc, "t_a", over, Elders{CLI: 10, Min: mem / 4})
 	h, ok := Heaviest(roots)
 	if !ok || h.PID != 30 {
@@ -99,6 +99,6 @@ func TestElderProcessTree(t *testing.T) {
 }
 
 // roots is rootsWith with no service check.
-func (t procTable) roots(cli int, cut time.Time, minOld uint64) []Root {
+func (t ProcTable) roots(cli int, cut time.Time, minOld uint64) []Root {
 	return t.RootsWith(cli, cut, minOld, nil)
 }

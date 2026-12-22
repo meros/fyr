@@ -1,4 +1,4 @@
-package cgroup
+package services
 
 // V0.services-not-jobs: the memory of a compose project's containers. They
 // live in docker's own cgroups, outside agents/, so the thread that started
@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/cgroup"
 )
 
 // dockerEvery is how often the container list is asked at most.
@@ -182,7 +184,7 @@ func (d *Docker) Memory(project string) (uint64, int) {
 			filepath.Join(fs, "docker", id),
 		} {
 			if _, err := os.Stat(p); err == nil {
-				sum += ReadBytes(filepath.Join(p, "memory.current"))
+				sum += cgroup.ReadBytes(filepath.Join(p, "memory.current"))
 				foundCgroup = true
 				break
 			}
