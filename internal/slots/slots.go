@@ -69,6 +69,10 @@ type Pool struct {
 	// BackfillFor) and does not count as a pass. Optional; under the pool's
 	// lock, like Admit.
 	Instant func(c resource.Holder) bool
+	// Short says c's class ends within seconds (V0.short-class): it too
+	// backfills past the cap and is no pass, but a low one never passes a high
+	// head. Optional; under the pool's lock, like Admit.
+	Short func(c resource.Holder, held []resource.Holder) bool
 	// Rank is an owner's project priority (V0.project-priority): 1 high, 0
 	// normal, -1 low; nil ranks all alike. It places a new waiter, under the
 	// pool's lock, so it must read a published value and not call the pool.
@@ -145,6 +149,11 @@ func (p *Pool) Install(a Admitter) {
 	p.Backfill = a.Backfill
 	if i, ok := a.(interface{ Instant(resource.Holder) bool }); ok {
 		p.Instant = i.Instant
+	}
+	if s, ok := a.(interface {
+		Short(resource.Holder, []resource.Holder) bool
+	}); ok {
+		p.Short = s.Short
 	}
 }
 
@@ -548,16 +557,18 @@ func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 	}
 	for i := 1; i < len(p.wait); {
 		c := p.wait[i].Holder
+		others := p.othersLocked(c.Owner)
 		instant := p.Instant != nil && p.Instant(c)
-		capped := p.passes >= BackfillPasses || p.now().Sub(head.Since) >= BackfillFor
+		short := p.Short != nil && p.Short(c, others)
+		capped := !short && (p.passes >= BackfillPasses || p.now().Sub(head.Since) >= BackfillFor)
 		// V0.guard-priority: a low job never passes a high head: its
 		// estimate can be wrong, and the high one's wait is what counts.
 		if p.Rank != nil && before(p.Rank(head.Owner), p.Rank(c.Owner)) {
 			capped = true
 		}
-		if (!capped || instant) && p.Backfill(head, c, p.othersLocked(c.Owner)) {
+		if (!capped || instant) && p.Backfill(head, c, others) {
 			grant(i)
-			if !instant {
+			if !instant && !short {
 				p.passes++
 			}
 			continue

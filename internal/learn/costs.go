@@ -42,6 +42,11 @@ type Run struct {
 	Demand, Cores float64
 	Peak          uint64
 	Wall          float64
+	// Own: measured from the command's own start to its own end, with no
+	// other heavy command of its thread beside it. Shared: its wall is its own
+	// but another heavy command ran beside it, so Demand and Peak are only an
+	// upper bound (V0.short-class).
+	Own, Shared bool
 }
 
 // Costs is the learned cost table, per class. The zero value works; KV, set
@@ -126,6 +131,11 @@ func (c *Costs) Learn(runs ...Run) {
 // not Instant any more.
 func (c *Costs) learnLocked(r Run) {
 	l := c.table[r.Class]
+	if r.Shared && l.Own >= resource.OwnRuns {
+		// V0.short-class: a bound may lower what the class's own runs taught,
+		// never raise it.
+		r.Demand, r.Peak = min(r.Demand, l.Demand), min(r.Peak, l.Peak)
+	}
 	if r.Demand == 0 && r.Peak == 0 {
 		switch {
 		case r.Wall > 0 && r.Wall <= resource.InstantWall:
@@ -169,7 +179,25 @@ func (c *Costs) learnLocked(r Run) {
 		l.Walls = l.Walls[len(l.Walls)-keepWalls:]
 	}
 	l.Runs++
+	if r.Own {
+		ownRun(&l, r)
+	}
 	c.table[r.Class] = l
+}
+
+// ownRun counts r among l's own runs (V0.short-class); the OwnRuns-th replaces
+// what l learned before by the highest of them.
+func ownRun(l *resource.Learned, r Run) {
+	l.Own++
+	if l.Own > resource.OwnRuns {
+		return
+	}
+	l.OwnDemand, l.OwnPeak = max(l.OwnDemand, r.Demand), max(l.OwnPeak, r.Peak)
+	l.OwnWalls = append(l.OwnWalls, r.Wall)
+	if l.Own == resource.OwnRuns {
+		l.Demand, l.Peak, l.Walls = l.OwnDemand, l.OwnPeak, l.OwnWalls
+		l.OwnDemand, l.OwnPeak, l.OwnWalls = 0, 0, nil
+	}
 }
 
 // rawLocked is the table to store; nil without a KV.

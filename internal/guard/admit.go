@@ -17,6 +17,14 @@ import (
 // slowdown and may always backfill (decision 0029's 0.25 of 2 slots).
 const CheapShare = 0.125
 
+// ShortLane is the share of the host's CPU the running short jobs may ask for
+// together beside the budget (V0.short-class).
+const ShortLane = 0.5
+
+// ShortYield is how long the queue's head waits before the short jobs' CPU no
+// longer counts against it (V0.short-class).
+const ShortYield = 10 * time.Minute
+
 // IdleShare is the CPU an idle hold counts (no heavy command and no busy
 // reading for IdleAfter); its memory is what it holds now.
 const IdleShare = 0.05
