@@ -86,7 +86,12 @@ func TestAPasskeyUnlocksAReadOnlyPhoneOnEveryHost(t *testing.T) {
 	// V0.readonly-default: a new phone starts read-only, and the approval that
 	// let it in opened its window to set up the unlock.
 	if code, body := phone("GET", "/api/front/state", ""); !strings.Contains(body, `"readOnly":true`) || !strings.Contains(body, `"setupUntil"`) {
-		t.Fatalf("a new phone is not read-only with its setup window open: %d %.300s", code, body)
+		var st struct {
+			ReadOnly bool            `json:"readOnly"`
+			Lock     json.RawMessage `json:"lock"`
+		}
+		json.Unmarshal([]byte(body), &st)
+		t.Fatalf("a new phone is not read-only with its setup window open: %d readOnly=%v lock=%s", code, st.ReadOnly, st.Lock)
 	}
 	locked("a send before the unlock", bKey.ID())
 

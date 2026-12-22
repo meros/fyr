@@ -1,6 +1,7 @@
 package session
 
 import (
+	"sync"
 	"testing"
 	"time"
 )
@@ -99,5 +100,76 @@ func TestTheMachinesOwnSessionsStayFull(t *testing.T) {
 	}
 	if _, d, res := s.EnrolTailnet("nOLD", "old.ts.net", "Firefox on Android"); res != EnrolSession || s.ReadOnly(d.Client()) {
 		t.Fatalf("a phone in use before the default started read-only: %v", res)
+	}
+}
+
+// V0.readonly-from-the-start: the step that lets a new phone in makes it
+// read-only, so whoever sees it signed in sees it read-only.
+func TestANewPhoneIsNeverSeenFull(t *testing.T) {
+	s, _, c := newTest(t)
+	_, owner := s.Mint(HowLocal, "laptop")
+	c.t = c.t.Add(time.Minute)
+	full := make(chan string, 8)
+	seen := make(chan bool, 8)
+	s.OnClients(func() {
+		for _, d := range s.Signed() {
+			if d.Phone && !s.ReadOnly(d.Client()) {
+				full <- d.Name
+			}
+		}
+		seen <- true
+	})
+	look := func(how string) {
+		t.Helper()
+		<-seen
+		select {
+		case n := <-full:
+			t.Errorf("%s: %s was signed in and full", how, n)
+		default:
+		}
+	}
+	_, l, err := s.Redeem(s.OnceFor(HowLink, "phone", owner.ID, 600e9), "", "Safari on iPhone")
+	if err != nil || !s.ReadOnly(l.Client()) {
+		t.Fatalf("a phone from a link: %v", err)
+	}
+	look("a link")
+	// The approval tells OnClients on its own goroutine; what it saves is what a
+	// request finds, so look at the record as it is when the lock is let go.
+	_, p, _ := s.Pending(HowCode, "Chrome on Android", "")
+	n := s.newPhone()
+	d, err := s.approveCode(p.Code, owner.ID, n)
+	if err != nil || !s.ReadOnly(d.Client()) || s.EnrolUntil(d.Client()).IsZero() {
+		t.Fatalf("the approval let the phone in before it was read-only: %v", err)
+	}
+	look("a code")
+}
+
+// V0.readonly-from-the-start: what the roster said before a switch made here
+// never undoes it. The switch is pressed after the roster was read and before
+// its answer is applied; it waits, and counts last.
+func TestAnOlderRosterNeverUndoesASwitch(t *testing.T) {
+	s, _, _ := newTest(t)
+	_, d := s.Mint(HowLink, "phone")
+	var mu sync.Mutex
+	var told []bool
+	s.OnReadOnly(func(_ ClientRef, on bool) { mu.Lock(); told = append(told, on); mu.Unlock() })
+	done := make(chan error, 1)
+	s.SyncReadOnly(func() []Switch {
+		go func() { _, err := s.SetReadOnly(d.Client(), true, "owner.sock"); done <- err }()
+		select {
+		case <-done:
+			t.Error("a switch was made between the roster's answer and its use")
+			done <- nil
+		case <-time.After(50 * time.Millisecond):
+		}
+		return []Switch{{ID: d.Client(), Name: "phone"}}
+	})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !s.ReadOnly(d.Client()) || len(told) != 1 || !told[0] {
+		t.Fatalf("read-only %v, told %v (want true, [true])", s.ReadOnly(d.Client()), told)
 	}
 }

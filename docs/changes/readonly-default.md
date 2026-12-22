@@ -14,3 +14,5 @@
 Nothing changes for clients that exist, and nothing appears by itself while the owner types: the phone learns it is read-only from its state, as with a switch the owner made.
 
 *Tests:* `internal/session` `TestANewPhoneStartsReadOnly`, `TestTheFirstDeviceStaysFull`, `TestAPhoneKnownElsewhereIsNotNew`, `TestTheMachinesOwnSessionsStayFull`; `internal/testkit/authtest` `TestAPasskeyUnlocksAReadOnlyPhoneOnEveryHost` (a new phone is read-only with its window open, on every host).
+
+*Amended by V0.readonly-from-the-start: the switch is made in the step that lets the phone in, and a roster change at that moment no longer undoes it.*
