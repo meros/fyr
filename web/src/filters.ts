@@ -11,8 +11,9 @@ import { shortID, type HostInfo } from "./hosts.ts";
 import { shortHostNames } from "./host-load.ts";
 import { findProject, matchProjects, projectOf } from "./projects.ts";
 import { isQuiet } from "./quiet.ts";
-import { isOpen, sectionOf, type SectionKey } from "./store.ts";
-import type { Project, Thread } from "./types.ts";
+import { isOpen, sectionOf, type SectionKey } from "./inbox-order.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** V0.169: the hosts turned off, remembered per device. V0.client-refs: a JSON list of install ids (a name only for a
  *  host that reports no id). */

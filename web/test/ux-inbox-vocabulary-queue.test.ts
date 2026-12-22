@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "preact";
 import { act } from "preact/test-utils";
-import { SECTIONS, bulkSettle, finishedToSettle, isUnread, sectionOf, sections } from "../src/store.ts";
+import { SECTIONS, bulkSettle, finishedToSettle, isUnread, sectionOf, sections } from "../src/inbox-order.ts";
 import { normalizeLoad, syncQueueFromSlots, type HostLoad } from "../src/host-load.ts";
 import { entryText, hostQueue, threadEntry } from "../src/heavy-queue.ts";
 import { slotQueue } from "../src/slot-queue.ts";
@@ -28,7 +28,7 @@ import { InboxSections } from "../src/inbox-sections.tsx";
 import { CatchUpBlock, JumpBar } from "../src/conversation-ui.tsx";
 import { HomeScreen } from "../src/home-ui.tsx";
 import { LoadRail, LoadSheetBody } from "../src/load-ui.tsx";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 
 /** The source files that declare a function, class or const named `name`, as a component is (none for one that is gone). */
 const declared = (name: string) => sourceFiles(/\.tsx?$/).filter((f) => new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(f.code)).map((f) => f.path);

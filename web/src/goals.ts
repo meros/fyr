@@ -4,7 +4,7 @@
 
 import { arr, obj, str, strings } from "./decode.ts";
 import type { HostId } from "./hostid.ts";
-import type { Attention, NeedsCode, Thread } from "./types.ts";
+import type { Attention, NeedsCode, Thread } from "./types/thread.ts";
 
 export type PointState = "open" | "moving" | "yours" | "done";
 

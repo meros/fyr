@@ -5,8 +5,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { admitThread, createProjects, hideQuiet, isQuiet, reachable } from "../src/quiet.ts";
-import { flatOrder, sections } from "../src/store.ts";
-import type { Project, Thread } from "../src/types.ts";
+import { flatOrder, sections } from "../src/inbox-order.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { filterByProject, thread } from "./helpers.ts";
 
 const now = Date.parse("2026-11-16T20:00:00Z");

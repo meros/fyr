@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { HOME_LOOK_DEFAULT_MS, HOME_LOOK_MAX_MS, clearLine, homeLog, homeMode, homeMoves, homeNeeds, homeRunning, lookWindow, nextWake, offLine, partlyDown, runningLine } from "../src/home.ts";
 import { homeUrl } from "../src/desk-history.ts";
 import { parseUrl, urlFor } from "../src/nav.ts";
-import type { Change, Offer } from "../src/types.ts";
+import type { Change, Offer } from "../src/types/change.ts";
 import { needsThread, thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 19, 9, m)).toISOString();

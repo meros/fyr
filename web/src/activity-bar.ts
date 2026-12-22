@@ -1,7 +1,7 @@
 // Pure summary & icon helpers for the merged ActivityBar (Plan + Subagents, Decision 0049 Pillar 1.2).
 import { planLine, planShows, planView } from "./plan.ts";
 import { agentsIcon, agentsSummary } from "./tasks.ts";
-import type { PlanStepDTO, TaskDTO } from "./types.ts";
+import type { PlanStepDTO, TaskDTO } from "./types/thread.ts";
 
 export interface ActivityBarModel {
   hasPlan: boolean;

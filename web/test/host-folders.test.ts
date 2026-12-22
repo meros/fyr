@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { changeOptions, chooseHost, chooseProject, createArgs, formHost, formProfiles, initialForm, makingProject, settleForm, type FormCtx } from "../src/new-thread.ts";
 import { hostChoices, hostOfflineNote } from "../src/hosts.ts";
 import { dayTime } from "../src/format.ts";
-import type { Profile, Project } from "../src/types.ts";
+import type { Profile, Project } from "../src/types/project.ts";
 import { hid } from "./helpers.ts";
 
 const now = Date.parse("2026-11-17T09:00:00Z");

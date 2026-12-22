@@ -8,8 +8,10 @@ import type { Api } from "../src/api/contract.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import type { Nav } from "../src/nav.ts";
 import { PhoneApp, type PhoneProps } from "../src/phone.tsx";
-import { applySnapshot, initialStore, sections, viewOf } from "../src/store.ts";
-import type { AttentionState, Project, Section, ThreadDTO } from "../src/types.ts";
+import { applySnapshot, initialStore, viewOf } from "../src/store.ts";
+import { sections } from "../src/inbox-order.ts";
+import type { AttentionState, Section, ThreadDTO } from "../src/types/thread.ts";
+import type { Project } from "../src/types/project.ts";
 import { snapshot } from "./helpers.ts";
 
 /** Every call a stub took, by its path ("actions.archive", "nav.go"). */

@@ -4,8 +4,8 @@
 
 import { useRef } from "preact/hooks";
 import { useLive } from "./latest.ts";
-import type { Thread } from "./types.ts";
-import { bulkSettle, bulkSettleText, sectionOf } from "./store.ts";
+import type { Thread } from "./types/thread.ts";
+import { bulkSettle, bulkSettleText, sectionOf } from "./inbox-order.ts";
 import { afterSettle } from "./selection.ts";
 import { leaveAfterHost } from "./leave.ts";
 import { closeView, markedUnseen, openView } from "./seen.ts";

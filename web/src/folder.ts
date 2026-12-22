@@ -5,7 +5,8 @@ import type { Card, CardRow } from "./card.ts";
 import { middleTruncate } from "./format.ts";
 import { ended, isDone } from "./offers.ts";
 import { baseName } from "./paths.ts";
-import type { Change, Thread } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { Thread } from "./types/thread.ts";
 
 export interface FolderView {
   /** the chip's first part: the folder's last path part, or the repo's name for a worktree Fyr made */

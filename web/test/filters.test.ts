@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { activeFilters, applyFilters, clickHost, filterEmpty, inView, threadHost, toggleHost, type FilterSel } from "../src/filters.ts";
 import { parseJson, strings } from "../src/decode.ts";
 import type { HostInfo } from "../src/hosts.ts";
-import type { Project, Thread } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { thread, hid } from "./helpers.ts";
 
 const P = (id: string, name: string, extra: Partial<Project> = {}): Project => ({ id, name, threads: 1, lastUsed: "", ...extra }) as Project;

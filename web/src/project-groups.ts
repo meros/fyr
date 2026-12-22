@@ -5,7 +5,7 @@ import { effectiveProviders, priorityOf, agentSettleOf, toolApprovalOf } from ".
 import { playbookSummary } from "./playbook.ts";
 import type { NormalizedPolicy } from "./provider-policy.ts";
 import { quietList, windowWords } from "./quiet.ts";
-import type { Profile, Project, ProjectGroup, ProviderPolicy, QuietHours } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy, QuietHours } from "./types/project.ts";
 
 /** Decode replicated ProjectGroups, dropping tombstones and sorting by name (then id). */
 export function decodeProjectGroups(raw: unknown): ProjectGroup[] {

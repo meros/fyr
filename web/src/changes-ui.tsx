@@ -33,7 +33,7 @@ import {
 } from "./changes.ts";
 import { shortenPath } from "./paths.ts";
 import { relTime } from "./format.ts";
-import type { Change } from "./types.ts";
+import type { Change } from "./types/change.ts";
 import { SlideMark } from "./motion-ui.tsx";
 import { formatComments, lineKey, location, newCommentId, pickRange, pickable, type DiffComment, type PickLine } from "./diff-comments.ts";
 import { CommentBar, CommentBox, PendingComment, PickBar, useDiffComments } from "./diff-comments-ui.tsx";

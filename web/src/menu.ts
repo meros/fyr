@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.31: what Fyr's right-click menu holds. Pure: the target in, the
 // entries out. The menu component and the app wire the ids to actions.
 import { actionGroups, actionsFor, menuKey, type ThreadAction } from "./actions.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import type { Goal } from "./goals.ts";
 import type { ComponentChildren } from "preact";
 

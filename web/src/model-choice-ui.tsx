@@ -1,7 +1,7 @@
 // V0.model-choice: one select for provider and model ("Claude · Opus 5.5"), grouped by provider with its quota, and
 // the effort select that shows only for a model that takes effort. New thread (desktop) and Hand over (desktop modal
 // and phone sheet) use them; the phone's New thread has the same choices behind its chip.
-import type { Profile } from "./types.ts";
+import type { Profile } from "./types/project.ts";
 import { quotaSuffix, useQuotas } from "./quota-ui.tsx";
 import { choiceValue, modelChoices, parseChoice } from "./model-choice.ts";
 

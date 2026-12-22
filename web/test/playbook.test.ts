@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { MAX_LESSONS, addableSlots, broken, entryKey, entryTitle, learnArgs, lessonNameError, pendingLesson, newestPlaybook, playbookEntries, playbookSummary, playbookWaiting, probeLine, removeEntryAsk, stageHealth, stageNameError, stageText, stageTrail, stagesOf, suggestionLines } from "../src/playbook.ts";
 import { linkProjects } from "../src/projects.ts";
 import type { HostInfo } from "../src/hosts.ts";
-import type { Change, PlaybookEntry, Project } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { PlaybookEntry, Project } from "../src/types/project.ts";
 import { hid } from "./helpers.ts";
 
 const prod: PlaybookEntry = { slot: "stage", name: "prod", how: "a release tag", by: "owner" };

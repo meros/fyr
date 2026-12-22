@@ -1,6 +1,7 @@
 // Quiet hours per project (SPEC 0.5 V0.46, decision 0014). The host decides when a project is quiet and sends
 // quietUntil on the project and on each of its threads; the client only hides and re-renders on time.
-import type { Project, QuietHours, Thread } from "./types.ts";
+import type { Project, QuietHours } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 export const WEEK: { key: string; label: string }[] = [
   { key: "mon", label: "Mon" },

@@ -2,7 +2,8 @@
 // buttons and the run's state), what Copy takes, and the commands an agent message asks the owner to run in prose.
 // runcard-ui.tsx draws it, the same component on the desktop and the phone.
 
-import type { Offer, OfferRun, Thread } from "./types.ts";
+import type { Offer, OfferRun } from "./types/change.ts";
+import type { Thread } from "./types/thread.ts";
 import { lastRun, pressArgs, quote } from "./offers.ts";
 import type { Ask } from "./confirm.ts";
 import { shortFolder } from "./paths.ts";

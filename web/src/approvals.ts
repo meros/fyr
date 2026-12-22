@@ -6,7 +6,7 @@ import { formatApproval } from "./approval.ts";
 import { friendlyName, relPath } from "./conversation.ts";
 import { firstLine, middleTruncate, oneLine } from "./format.ts";
 import { tildePath } from "./paths.ts";
-import type { Decision } from "./types.ts";
+import type { Decision } from "./types/thread.ts";
 
 export interface ApprovalField {
   label: string;

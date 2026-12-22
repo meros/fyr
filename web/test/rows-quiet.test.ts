@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { rowProvider } from "../src/hosts.ts";
 import { hid } from "./helpers.ts";
 import { rowHost, usualProvider, usualProviders } from "../src/usual.ts";
-import type { Project } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
 
 const prof = (id: string, name: string) => ({ id, name, models: [] });
 const A = hid("HA");

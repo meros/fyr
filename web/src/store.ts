@@ -1,8 +1,6 @@
 // Pure state store: reducer functions over the API DTOs. No I/O, no clock reads (time is passed in).
 import type { LockState } from "./unlock.ts";
-import { needsGroup, needsGroupRank } from "./rows.ts";
 import { linkProjects, orderProjects } from "./projects.ts";
-import type { QueueEntry } from "./slot-queue.ts";
 import type { HostInfo } from "./hosts.ts";
 import type { OwnerMarks } from "./host-mark.ts";
 import type { DeployProgress } from "./deploy.ts";
@@ -13,21 +11,12 @@ import { decodeProject, decodeState, decodeThread } from "./decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "./hostfeed.ts";
 
-import type { ActionInfo, AttentionState, FyrEvent, Profile, Project, ProjectGroup, ProviderPolicy, StateDTO, Thread, ThreadDTO } from "./types.ts";
+import type { ActionInfo, StateDTO } from "./types/state.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
+import type { Thread, ThreadDTO } from "./types/thread.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 
-export type SectionKey = "needs" | "seen" | "working" | "snoozed" | "settled";
-
-/** V0.your-move, V0.ux-inbox-vocabulary-queue: five linear sections whose visual order matches g1–g5.
- *  Finished merges unread and seen (unread sorted first with bold title + unread dot, then seen); Moving without you
- *  holds running, waiting and queued threads (V0.queue-in-moving). */
-export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState; g?: number }[] = [
-  { key: "needs", label: "Your move", short: "Yours", state: "asking", g: 1 },
-  { key: "seen", label: "Finished", short: "Finished", state: "seen", g: 2 },
-  { key: "working", label: "Moving without you", short: "Moving", state: "working", g: 3 },
-  { key: "snoozed", label: "Snoozed", short: "Snoozed", state: "snoozed", g: 4 },
-  { key: "settled", label: "Settled", short: "Settled", state: "settled", g: 5 },
-];
 
 export type Conn = "connecting" | "live" | "offline";
 
@@ -254,10 +243,10 @@ export function hostOfThread(s: Pick<Store, "hosts">, id: string): HostId | unde
   return undefined;
 }
 
-/** V0.idle-cpu: the sorts compare by these times, so each update parsed the same few thousand ISO strings tens of
+/** V0.idle-cpu: the store and the inbox sorts (inbox-order.ts) compare by these times, so each update parsed the same few thousand ISO strings tens of
  *  thousands of times. They are kept parsed; the map starts over when it grows past what the threads hold. */
 const parsed = new Map<string, number>();
-function ts(s: string | null | undefined): number {
+export function ts(s: string | null | undefined): number {
   if (!s) return 0;
   let n = parsed.get(s);
   if (n === undefined) {
@@ -503,197 +492,6 @@ export function lastSeq(s: Store, threadId: string): number {
   return l && l.length ? l[l.length - 1].seq : 0;
 }
 
-// ---- sections and order ----
-
-function activity(t: Thread): number {
-  return ts(t.activityAt) || ts(t.updatedAt);
-}
-
-/** When the thread's work started: the run, else (waiting) the earliest running agent; 0 when unknown. */
-function workStartedAt(t: Thread): number {
-  const run = ts(t.runStartedAt);
-  if (run) return run;
-  const starts = t.tasks.filter((x) => x.status === "running").map((x) => ts(x.startedAt)).filter((n) => n > 0);
-  return starts.length ? Math.min(...starts) : 0;
-}
-
-/** V0.stable-groups: where a thread stands in its group's order (still-list.ts `trackArrivals`). `key` is the group
- *  (Your move's group, Working or Unread); `at` is when the thread came there. */
-export interface Arrival {
-  key: string;
-  at: number;
-}
-
-/** The thread's own time in its group: the run's start in Working, else the last activity. Used on a first sight (a
- *  reload) and where no arrival is kept (search). */
-export function naturalAt(t: Thread): number {
-  return (sectionOf(t) === "working" && workStartedAt(t)) || activity(t);
-}
-
-function compareId(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** V0.stable-groups: oldest arrival first, so a new row goes to the bottom and nothing a thread does moves it within its
- *  group. Your move keeps its groups (V0.your-move) and orders by arrival inside each. Amends V0.26 (Working newest
- *  started first), V0.207 (Unread newest first) and the state order inside a Your move group. */
-function compareArrival(arrivals: Readonly<Record<string, Arrival>>): (a: Thread, b: Thread) => number {
-  const at = (t: Thread) => arrivals[t.id]?.at ?? naturalAt(t);
-  return (a, b) => at(a) - at(b) || compareId(a.id, b.id);
-}
-
-function compareNeeds(arrivals: Readonly<Record<string, Arrival>> = {}): (a: Thread, b: Thread) => number {
-  const byArrival = compareArrival(arrivals);
-  return (a, b) => needsGroupRank(a) - needsGroupRank(b) || byArrival(a, b);
-}
-
-function compareActivityDesc(a: Thread, b: Thread): number {
-  return activity(b) - activity(a) || compareId(a.id, b.id);
-}
-
-/** V0.snoozed-wake-order: Snoozed, the thread that wakes first on top. A snooze until work is done has no wake time
- *  of its own (its snoozeUntil is only the cap), so it goes after the timed ones, as the section's "next:" hint leaves it
- *  out; ties by newest activity. */
-function compareWake(a: Thread, b: Thread): number {
-  const wake = (t: Thread) => (t.view?.snoozeWhenDone ? Infinity : ts(t.view?.snoozeUntil) || Infinity);
-  const wa = wake(a);
-  const wb = wake(b);
-  return (wa === wb ? 0 : wa < wb ? -1 : 1) || compareActivityDesc(a, b);
-}
-
-/** V0.207: Seen, the thread read last first. Reading is the owner's act, so nothing else moves a row here. */
-function compareSeen(a: Thread, b: Thread): number {
-  return (ts(b.view?.seenAt) || activity(b)) - (ts(a.view?.seenAt) || activity(a)) || compareId(a.id, b.id);
-}
-
-/** Each section's threads, pinned ones included (counts and badges follow attention), and `pinned`: the pinned threads
- * in the normal order (section order, then the section's own order), which the lists draw above every section (V0.104). */
-export type Sections = Record<SectionKey, Thread[]> & { pinned: Thread[] };
-
-/** Sections that show only their header line until opened (the design draws Snoozed and Settled this way). */
-export const COLLAPSED_BY_DEFAULT: SectionKey[] = ["snoozed", "settled"];
-
-/** Whether a section is unfolded: the owner's choice, else open unless collapsed by default. */
-export function isOpen(k: SectionKey, open: Partial<Record<SectionKey, boolean>>): boolean {
-  return open[k] ?? !COLLAPSED_BY_DEFAULT.includes(k);
-}
-
-export function isPinned(t: Thread): boolean {
-  return !!t.pinnedAt;
-}
-
-/** V0.189, V0.ux-inbox-vocabulary-queue: a finished thread the owner has not looked at (state "done" in section "seen"). */
-export function isUnread(t: Thread): boolean {
-  return t.attention?.section === "seen" && t.attention?.state === "done";
-}
-
-/** V0.settle-subgroup, V0.162: the Your move -> Settle threads that can settle (a pinned one is listed so the bulk
- *  settle counts it, and left out of the settle). `any` says whether the "Settle all" button shows on the Settle
- *  sub-group header. One rule for both fronts. */
-export function settleGroupToSettle(needs: readonly Thread[]): { ids: string[]; any: boolean } {
-  const group = needs.filter(
-    (t) =>
-      t.attention.section === "needs" &&
-      needsGroup(t) === "settle" &&
-      (isPinned(t) || (!t.running && isAvailable(t, "thread.settle"))),
-  );
-  return { ids: group.map((t) => t.id), any: group.some((t) => !isPinned(t)) };
-}
-
-/** V0.ux-inbox-vocabulary-queue, V0.189: Finished's "Settle all" sweeps seen threads while excluding unread and pinned
- *  threads (passing `sweep: true` to bulkSettle so kept unread/pinned counts show in the toast). One rule for both fronts. */
-export function finishedToSettle(seen: readonly Thread[]): { ids: string[]; any: boolean } {
-  const group = seen.filter((t) => !t.goal && (isPinned(t) || isUnread(t) || (!t.running && isAvailable(t, "thread.settle"))));
-  return { ids: group.map((t) => t.id), any: seen.some((t) => !isPinned(t) && !isUnread(t) && !t.running && isAvailable(t, "thread.settle")) };
-}
-
-/** A section's rows under the pinned block: the section without its pinned threads. */
-export function unpinned(list: Thread[]): Thread[] {
-  return list.filter((t) => !isPinned(t));
-}
-
-/** V0.ux-inbox-vocabulary-queue: the five linear sections match the host's section keys directly; Finished ("seen") holds
- *  both unread (`state: "done"`) and seen (`state: "seen"`) threads, with unread sorted first. */
-export function sectionOf(t: Thread): SectionKey | null {
-  switch (t.attention?.section) {
-    case "needs":
-    case "seen":
-    case "working":
-    case "snoozed":
-    case "settled":
-      return t.attention.section;
-    default:
-      return null; // archived or unknown: hidden
-  }
-}
-
-/** The threads the hosts' heavy-job queues hold (waiting for room or to grow their slot), by id. */
-export function queuedIds(queue: readonly QueueEntry[]): Set<string> {
-  return new Set(queue.filter((e) => !e.priority).map((e) => e.owner));
-}
-
-/** V0.queue-in-moving (replaces V0.137's own section): a thread the queue holds moves without the owner, so it is in
- *  Moving without you, wherever its attention would put it (a turn that ended on the wait is not finished:
- *  V0.grow-waits-moving), except in Your move, where the owner acts on it first. It keeps its place there by arrival like
- *  any other row; its place in the queue is on its line, and the owner reorders the queue from the section's header.
- *  V0.stable-groups: `arrivals` (still-list.ts) is when each thread came into its group: Your move (inside each group),
- *  Moving and unread rows in Finished are oldest first by that time, so a new row goes last and later activity does not
- *  move a row. V0.ux-inbox-vocabulary-queue: Finished sorts unread rows first (by arrival), followed by seen rows (by seenAt). */
-export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}): Sections {
-  const out: Sections = { needs: [], seen: [], working: [], snoozed: [], settled: [], pinned: [] };
-  const queued = queue.length ? queuedIds(queue) : null;
-  for (const id in threads) {
-    const t = threads[id];
-    const k = sectionOf(t);
-    if (k && k !== "needs" && queued?.has(t.id)) out.working.push(t);
-    else if (k) out[k].push(t);
-  }
-  const byArrival = compareArrival(arrivals);
-  if (out.needs.length > 1) out.needs.sort(compareNeeds(arrivals));
-  if (out.seen.length > 1)
-    out.seen.sort((a, b) => {
-      const ua = isUnread(a);
-      const ub = isUnread(b);
-      if (ua !== ub) return ua ? -1 : 1;
-      return ua ? byArrival(a, b) : compareSeen(a, b);
-    });
-  if (out.working.length > 1) out.working.sort(byArrival);
-  if (out.snoozed.length > 1) out.snoozed.sort(compareWake);
-  if (out.settled.length > 1) out.settled.sort(compareActivityDesc);
-  for (let i = 0; i < SECTIONS.length; i++) {
-    const list = out[SECTIONS[i].key];
-    for (let j = 0; j < list.length; j++) if (isPinned(list[j])) out.pinned.push(list[j]);
-  }
-  return out;
-}
-
-/** Flat order used by j/k: the pinned threads, then the fixed section order. A limit counts a section's unpinned rows. */
-export function flatOrder(sec: Sections, limits?: Partial<Record<SectionKey, number>>): string[] {
-  const ids: string[] = [];
-  for (let i = 0; i < sec.pinned.length; i++) ids.push(sec.pinned[i].id);
-  for (let i = 0; i < SECTIONS.length; i++) {
-    const key = SECTIONS[i].key;
-    const list = sec[key];
-    const lim = limits?.[key] ?? Infinity;
-    if (lim <= 0) continue;
-    let added = 0;
-    for (let j = 0; j < list.length && added < lim; j++) {
-      const t = list[j];
-      if (!isPinned(t)) {
-        ids.push(t.id);
-        added++;
-      }
-    }
-  }
-  return ids;
-}
-
-/** Search: every word of the query (any case, any order; V0.ai-search) in the title, the project or `#<PR number>`. */
-export function matchesQuery(t: Thread, q: string): boolean {
-  const text = `${t.title} ${t.project} ${t.pr ? "#" + t.pr.number : ""}`.toLowerCase();
-  return q.toLowerCase().split(/\s+/).every((w) => text.includes(w));
-}
-
 export function isAvailable(t: Thread | undefined, action: string): boolean {
   return !!t && !(action in t.unavailable);
 }
@@ -701,146 +499,6 @@ export function isAvailable(t: Thread | undefined, action: string): boolean {
 export function unavailableReason(t: Thread | undefined, action: string): string | undefined {
   if (!t) return "No thread";
   return t.unavailable[action];
-}
-
-// ---- undo of deferred actions (settle, archive, snooze) ----
-
-/** The desktop's Undo toast. Longer than the phone's PHONE_UNDO_MS (mobile.ts): a pointer has farther to travel. */
-export const UNDO_MS = 6000;
-
-type UndoKind = "settle" | "archive" | "snooze";
-
-export interface UndoEntry {
-  kind: UndoKind;
-  threadIds: string[];
-  at: number;
-  label: string;
-  /** V0.project-archive: an undo that is not a thread command (a project's Unarchive); the error, or null */
-  run?: () => Promise<string | null>;
-}
-
-const INVERSE: Record<UndoKind, string> = {
-  settle: "thread.unsettle",
-  archive: "thread.unarchive",
-  snooze: "thread.unsnooze",
-};
-
-export function undoKindOf(action: string): UndoKind | null {
-  if (action === "thread.settle" || action === "thread.settleWhenDone") return "settle";
-  if (action === "thread.archive") return "archive";
-  if (action === "thread.snooze" || action === "thread.snoozeWhenDone" || action === "thread.snoozeUntilWait") return "snooze";
-  return null;
-}
-
-/** The toast's verb for an undoable action. */
-export function undoVerb(kind: UndoKind): string {
-  return kind === "settle" ? "Settled" : kind === "archive" ? "Archived" : "Snoozed";
-}
-
-export function recordUndo(kind: UndoKind, threadIds: string[], now: number, label?: string): UndoEntry {
-  const n = threadIds.length;
-  const verb = undoVerb(kind);
-  return { kind, threadIds, at: now, label: label ?? (n === 1 ? verb : `${verb} ${n} threads`) };
-}
-
-/** V0.162, V0.settle-subgroup: a bulk settle (⇧E, Settle all, the phone's Settle N) takes the threads that can settle
- *  and leaves the pinned ones out: no settle, no unpin. `kept` counts the pinned threads it left. V0.189: a `sweep` (⇧E
- *  on a section) also leaves Unread out, what the owner has not read is not swept away (`unread` counts them); threads
- *  the owner picked one by one are their explicit choice and settle even when unread. */
-export function bulkSettle(threads: Thread[], sweep = false): { ids: string[]; kept: number; unread: number; running: number } {
-  const ids: string[] = [];
-  let kept = 0;
-  let unread = 0;
-  let running = 0; // V0.203: only a thread's own Settle stops its run
-  for (const t of threads) {
-    if (isPinned(t)) kept++;
-    else if (t.running) running++;
-    else if (sweep && isUnread(t)) unread++;
-    else if (isAvailable(t, "thread.settle")) ids.push(t.id);
-  }
-  return { ids, kept, unread, running };
-}
-
-/** V0.189: the phone's Select all is a sweep: it picks every row but the unread ones (a pinned one stays picked, the
- *  settle counts it as pinned), so "Settle N" counts what it will settle and a row tapped afterwards is the owner's pick.
- *  V0.203: a running row is left out too, a bulk settle does not take it. */
-export function selectAllIds(threads: Thread[]): string[] {
-  return threads.filter((t) => !t.goal && (isPinned(t) || (!t.running && !isUnread(t)))).map((t) => t.id);
-}
-
-/** V0.189: the unread threads a Select all left out and the owner has not picked since, for the toast. */
-export function sweptUnread(threads: Thread[], picked: ReadonlySet<string>): number {
-  return threads.filter((t) => !t.goal && !isPinned(t) && isUnread(t) && !picked.has(t.id)).length;
-}
-
-/** The toast after a bulk settle: "Settled 7 threads; 1 pinned thread kept". */
-export function bulkSettleText(settled: number, kept: number, unread = 0, running = 0): string {
-  const head = settled === 0 ? "Nothing settled" : settled === 1 ? "Settled" : `Settled ${settled} threads`;
-  const left = [kept && `${kept} pinned`, unread && `${unread} unread`].filter(Boolean).join(" and ");
-  const parts = [head, left && `${left} ${kept + unread === 1 ? "thread" : "threads"} kept`, running && `${running} still running`];
-  return parts.filter(Boolean).join("; ");
-}
-
-export function undoLive(u: UndoEntry | null, now: number, windowMs = UNDO_MS): boolean {
-  return !!u && now - u.at < windowMs;
-}
-
-interface PlannedCommand {
-  action: string;
-  threadId?: string;
-  args?: Record<string, unknown>;
-}
-
-/** The commands that undo the entry, or null when there is nothing to undo or the window has passed. */
-export function undoCommands(u: UndoEntry | null, now: number, windowMs = UNDO_MS): PlannedCommand[] | null {
-  if (!u || !undoLive(u, now, windowMs)) return null;
-  return u.threadIds.map((id) => ({ action: INVERSE[u.kind], threadId: id }));
-}
-
-// ---- snooze presets (local time), one list for desktop and phone (SPEC 0.5 V0.67) ----
-
-export interface SnoozePreset {
-  label: string;
-  until: Date;
-  /** "15:41", "today 18:00", "Sun 06:00" */
-  when: string;
-}
-
-function hm(d: Date): string {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** The hour "morning" means in the snooze list: the presets' and the date and time field's start (snooze.ts). */
-export const SNOOZE_MORNING_H = 6;
-
-/** In 1 hour, in 3 hours, this evening (only before 17:00), tomorrow morning, Monday morning (a week ahead on a Monday). */
-export function snoozePresets(now: Date): SnoozePreset[] {
-  const out: SnoozePreset[] = [];
-  const in1 = new Date(now.getTime() + 3600_000);
-  const in3 = new Date(now.getTime() + 3 * 3600_000);
-  out.push({ label: "In 1 hour", until: in1, when: hm(in1) });
-  out.push({ label: "In 3 hours", until: in3, when: hm(in3) });
-  if (now.getHours() < 17) {
-    const ev = new Date(now);
-    ev.setHours(18, 0, 0, 0);
-    out.push({ label: "This evening", until: ev, when: "today 18:00" });
-  }
-  const tm = new Date(now);
-  tm.setDate(now.getDate() + 1);
-  tm.setHours(SNOOZE_MORNING_H, 0, 0, 0);
-  out.push({ label: "Tomorrow morning", until: tm, when: `${DAYS[tm.getDay()]} 06:00` });
-  const mon = new Date(now);
-  mon.setDate(now.getDate() + (((8 - now.getDay()) % 7) || 7));
-  mon.setHours(SNOOZE_MORNING_H, 0, 0, 0);
-  out.push({ label: "Monday morning", until: mon, when: `${DAYS[mon.getDay()]} 06:00` });
-  return out;
-}
-
-/** The desktop keys 1–5: the preset at that place in the list shown, or null. */
-export function presetForKey<T extends SnoozePreset>(presets: T[], key: string): T | null {
-  return /^[1-9]$/.test(key) ? (presets[Number(key) - 1] ?? null) : null;
 }
 
 /** A project from the stream (`event: project`, V0.23), into its host's records: replace by id unless older (#42), or

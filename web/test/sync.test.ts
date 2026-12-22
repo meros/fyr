@@ -7,7 +7,7 @@ import { declaration, sourceFiles } from "./source.ts";
 import { syncHosts, type SyncReads, type SyncStore } from "../src/sync.ts";
 import type { FrontState } from "../src/hostfeed.ts";
 import type { HostId } from "../src/hostid.ts";
-import type { StateDTO } from "../src/types.ts";
+import type { StateDTO } from "../src/types/state.ts";
 import { thread } from "./helpers.ts";
 
 const H = "AAAA-1" as HostId;

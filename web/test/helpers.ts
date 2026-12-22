@@ -4,7 +4,9 @@ import type { Snapshot } from "../src/hostfeed.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import { findProject, projectOf } from "../src/projects.ts";
 import { viewOf, type Store, type View } from "../src/store.ts";
-import type { AttentionState, NeedsCode, Profile, Project, Section, StateDTO, Thread, ThreadDTO } from "../src/types.ts";
+import type { AttentionState, NeedsCode, Section, Thread, ThreadDTO } from "../src/types/thread.ts";
+import type { Profile, Project } from "../src/types/project.ts";
+import type { StateDTO } from "../src/types/state.ts";
 
 /** A test's install id: a string is not a HostId (src/hostid.ts), so a test names its hosts through this. */
 export const hid = (s: string) => s as HostId;

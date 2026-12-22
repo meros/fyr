@@ -2,9 +2,12 @@
 
 import type { ComponentChildren } from "preact";
 import { I } from "./phone-icons.tsx";
-import type { Decision, FyrEvent, Project, Thread } from "./types.ts";
+import type { Decision, Thread } from "./types/thread.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { Project } from "./types/project.ts";
 import type { HostId } from "./hostid.ts";
-import type { SectionKey, Sections, View } from "./store.ts";
+import type { SectionKey, Sections } from "./inbox-order.ts";
+import type { View } from "./store.ts";
 import type { ThreadCommands } from "./commands.ts";
 import type { SnoozeCmd } from "./snooze.ts";
 import type { NewThreadArgs } from "./new-thread.ts";

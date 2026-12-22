@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pickProvider, type PickThread } from "../src/provider-pick.ts";
 import { chooseProject, initialForm, pickProfile, settleForm, type FormCtx } from "../src/new-thread.ts";
-import type { Profile, Project, ProviderEntry, ProviderPolicy } from "../src/types.ts";
+import type { Profile, Project, ProviderEntry, ProviderPolicy } from "../src/types/project.ts";
 import type { Quota } from "../src/quota.ts";
 import { TH, thread } from "./helpers.ts";
 

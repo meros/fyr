@@ -3,11 +3,11 @@
 
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { QueueOrder, queuedRows, useSlotQueue, type SlotRowArgs } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
 import { NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, sectionHead, type RowDensity } from "./row-ui.tsx";
-import { SECTIONS, type SectionKey, type Sections } from "./store.ts";
+import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
 import { StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
 import { stripCount } from "./mobile.ts";

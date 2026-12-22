@@ -8,7 +8,7 @@ import { homeNeeds } from "./home.ts";
 import { rowNeed } from "./offers.ts";
 import { dockRun } from "./runcard.ts";
 import { decisionSensitive } from "./sensitive.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { decisionGitHubMerge } from "./workflow-scope.ts";
 
 /** What a card asks for. A new kind is one reader here and one body in round-ui.tsx. "merges" has no reader: it is

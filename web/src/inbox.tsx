@@ -4,7 +4,7 @@ import type { HostProfiles } from "./hosts.ts";
 import { type ComponentChildren, type Ref } from "preact";
 import { memo } from "preact/compat";
 import { useLatest } from "./latest.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import type { FilterView } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
@@ -16,7 +16,8 @@ import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { InboxViewSwitch } from "./goal-bar-ui.tsx";
 import { type Guest, type GuestWhy } from "./selection.ts";
-import { SECTIONS, connLabel, connWords, type Conn, type SectionKey, type Sections } from "./store.ts";
+import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
+import { connLabel, connWords, type Conn } from "./store.ts";
 import { BrandMark, StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
 import { QuietGate } from "./quiet-ui.tsx";
@@ -135,7 +136,7 @@ export const Rail = memo(function Rail(p: RailProps) {
 });
 
 export { SECTION_LIMIT } from "./inbox-sections.ts";
-export { COLLAPSED_BY_DEFAULT, isOpen } from "./store.ts";
+export { COLLAPSED_BY_DEFAULT, isOpen } from "./inbox-order.ts";
 
 interface RowProps {
   t: Thread;

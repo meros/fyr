@@ -4,8 +4,8 @@ import { snoozedHint } from "./snooze.ts";
 import { drawnRows, type Guest } from "./selection.ts";
 import { needsHeads } from "./rows.ts";
 import { canReorder, queuedRows, type QueueEntry } from "./slot-queue.ts";
-import { finishedToSettle, isOpen, settleGroupToSettle, unpinned, type SectionKey, type Sections } from "./store.ts";
-import type { Thread } from "./types.ts";
+import { finishedToSettle, isOpen, settleGroupToSettle, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
+import type { Thread } from "./types/thread.ts";
 
 export const SECTION_LIMIT: Record<SectionKey, number> = { needs: 500, seen: 400, working: 500, snoozed: 200, settled: 60 };
 

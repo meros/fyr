@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HostLoad } from "../src/host-load.ts";
-import { flatOrder, sections, SECTIONS, type Arrival } from "../src/store.ts";
+import { flatOrder, sections, SECTIONS, type Arrival } from "../src/inbox-order.ts";
 import { trackArrivals } from "../src/still-list.ts";
 import { canReorder, queuedRows, queueParts, reorderOwners, slotQueue, withQueue } from "../src/slot-queue.ts";
 import { thread } from "./helpers.ts";

@@ -4,7 +4,7 @@
 // other PR, the issues, the settle line and the wake-up are in the thread's Details (thread-details.tsx). Each front
 // passes its look; every difference between them is a field of ChipsLook, with its reason.
 
-import type { PullRequest, Thread } from "./types.ts";
+import type { PullRequest, Thread } from "./types/thread.ts";
 import { headerAttention } from "./header-attention.ts";
 
 /** What differs between the fronts, each for a reason. */

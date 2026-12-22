@@ -9,7 +9,8 @@ import { allThreads, initialStore, upsertThread, upsertThreads } from "../src/st
 import { hideQuiet } from "../src/quiet.ts";
 import { inboxThreads } from "../src/archived.ts";
 import { asHostId } from "../src/hostid.ts";
-import type { Project, Thread } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { cssRules, declaration, filesMatching } from "./source.ts";
 
 function mkThread(overrides: Partial<Thread> = {}): Thread {

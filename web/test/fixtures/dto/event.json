@@ -1,0 +1,20 @@
+{
+  "full": {
+    "seq": 1,
+    "at": "2026-01-01T00:00:00Z",
+    "subject": "x",
+    "type": "x",
+    "data": {}
+  },
+  "nullable": [
+    ".data"
+  ],
+  "optional": [],
+  "zero": {
+    "seq": 0,
+    "at": "0001-01-01T00:00:00Z",
+    "subject": "",
+    "type": "",
+    "data": null
+  }
+}

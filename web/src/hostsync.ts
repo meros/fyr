@@ -2,7 +2,7 @@
 // attention state); the device compares that with what it holds. The stored threads are the progress: each carries its
 // own rev, so a sync that is cut off is simply resumed by the next diff, and no clock, "since" or cursor can drift.
 
-import type { StateDTO } from "./types.ts";
+import type { StateDTO } from "./types/state.ts";
 
 export interface IndexEntry {
   id: string;

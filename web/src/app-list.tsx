@@ -3,11 +3,7 @@
 // objects.
 
 import { useEffect, useState } from "preact/hooks";
-import {
-  sectionOf,
-  isPinned,
-  type SectionKey,
-} from "./store.ts";
+import { sectionOf, isPinned, type SectionKey } from "./inbox-order.ts";
 import { placeOf } from "./still-list.ts";
 import { markListFilter } from "./still-list-ui.ts";
 import { cutSection } from "./selection.ts";

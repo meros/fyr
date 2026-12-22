@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AI_SEARCH_THREADS, askPerHost, mergeHits } from "../src/ai-search.ts";
-import { matchesQuery } from "../src/store.ts";
+import { matchesQuery } from "../src/inbox-order.ts";
 import { thread, hid } from "./helpers.ts";
 
 const T = (id: string, hostId: string, extra = {}) => thread(`${hostId}/${id}`, "seen", "seen", { hostId: hid(hostId), rid: id, ...extra });

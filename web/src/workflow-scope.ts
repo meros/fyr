@@ -5,7 +5,8 @@
 // (focus / visibilitychange), and Check now fires change.refresh immediately without declining or marking merged on
 // trust. Desktop and phone read it here and show the same words.
 
-import type { Change, Decision, PullRequest, Thread } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { Decision, PullRequest, Thread } from "./types/thread.ts";
 
 export interface GitHubMerge {
   /** the PR on GitHub */

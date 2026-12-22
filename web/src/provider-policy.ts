@@ -2,7 +2,7 @@
 // editing (Primary/Fallback tiers, deduplication, reordering, fail-closed messaging).
 import { move } from "./reorder.ts";
 import { effectiveProviders } from "./projects.ts";
-import type { Profile, Project, ProjectGroup, ProviderEntry, ProviderPolicy } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderEntry, ProviderPolicy } from "./types/project.ts";
 
 export type ProviderTier = "primary" | "fallback";
 

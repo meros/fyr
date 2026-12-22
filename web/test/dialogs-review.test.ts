@@ -33,7 +33,7 @@ import {
 } from "../src/new-thread.ts";
 import { enterAction, matchProjects, matchRank } from "../src/projects.ts";
 import { customProblem, customStart, customUntil, fieldTime } from "../src/snooze.ts";
-import { snoozePresets } from "../src/store.ts";
+import { snoozePresets } from "../src/snooze.ts";
 import { firstFocus, isTopTrap, pushTrap, dropTrap } from "../src/focus-trap.ts";
 import { MERGE_METHOD_KEY, mergeConfirm, mergeMethod, mergeMethodLine, mergeTitle, notMerged, rememberedMergeMethod, rememberMergeMethod } from "../src/pr.ts";
 import { confirmFocus } from "../src/confirm.ts";
@@ -41,7 +41,8 @@ import { barOffers, stripMerge } from "../src/offers.ts";
 import { arrowRow } from "../src/snooze.ts";
 import { mappingLine } from "../src/model-choice.ts";
 import { keyHints } from "../src/keys.ts";
-import type { ChangeNeed, Offer, Profile, Project } from "../src/types.ts";
+import type { ChangeNeed, Offer } from "../src/types/change.ts";
+import type { Profile, Project } from "../src/types/project.ts";
 import { hid } from "./helpers.ts";
 
 function memory(init: Record<string, string> = {}) {

@@ -6,7 +6,7 @@ import { reducedMotion } from "./motion-ui.tsx";
 import { previewsOf } from "./conversation.ts";
 import { bringBackFilmstrip, filmstripView, previewsLabel, setFilmstripHidden, setFilmstripOpen, showsPreviewsChip, takeReveal, useFilmstrip } from "./filmstrip.ts";
 import type { HostId } from "./hostid.ts";
-import type { FyrEvent } from "./types.ts";
+import type { FyrEvent } from "./types/events.ts";
 import { downloadUrl } from "./attach.ts";
 import { FRAME_ALLOW, filmstrip, frameHeight, type PreviewCard } from "./previews.ts";
 import { bridgeMessage } from "./view.ts";

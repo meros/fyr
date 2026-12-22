@@ -25,8 +25,8 @@ import { ApiContext } from "../src/api-context.ts";
 import { ThemePicker } from "../src/ui/ThemePicker.tsx";
 import { SKINS } from "../src/ui/theme.ts";
 import { Tabs } from "../src/ui/Navigation.tsx";
-import { sections } from "../src/store.ts";
-import type { Decision } from "../src/types.ts";
+import { sections } from "../src/inbox-order.ts";
+import type { Decision } from "../src/types/thread.ts";
 import { needsThread, thread } from "./helpers.ts";
 
 const ask = (n = 1, id = "d1"): Decision => ({

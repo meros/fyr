@@ -6,24 +6,12 @@ import { strings } from "./decode.ts";
 import { type Zone, readTheme, usePhone, useViewportVars, useStaticPage } from "./app-util.tsx";
 import { readSkin, type SkinId } from "./ui/theme.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { useApi } from "./api-context.ts";
 import { useThreadCommands } from "./commands.ts";
-import {
-  SECTIONS,
-  flatOrder,
-  initialStore,
-  matchesQuery,
-  sections,
-  queuedIds,
-  UNDO_MS,
-  type Arrival,
-  type SectionKey,
-  type Store,
-  viewOf,
-  profilesByHost,
-  hostOfThread,
-} from "./store.ts";
+import { SECTIONS, flatOrder, matchesQuery, sections, queuedIds, type Arrival, type SectionKey } from "./inbox-order.ts";
+import { initialStore, type Store, viewOf, profilesByHost, hostOfThread } from "./store.ts";
+import { UNDO_MS } from "./undo.ts";
 import { placeOf, steadyThreads, stillRows, trackArrivals, type FinishHold, type RowPlace } from "./still-list.ts";
 import { markListFilter, useListAnchor } from "./still-list-ui.ts";
 import { SECTION_OPEN_KEY, guestOf, hiddenWhy, markedRow, decodeSectionOpen } from "./selection.ts";

@@ -4,7 +4,8 @@
 
 import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
-import type { Offer, Thread } from "./types.ts";
+import type { Offer } from "./types/change.ts";
+import type { Thread } from "./types/thread.ts";
 import { cardDomId, cardLook, cardShows, chips, settleChip, copyText, dismissArgs, dockRun, firstCommandLine, foldOutput, pressRunCard, requests, shortStore, stopArgs, waitingRequests } from "./runcard.ts";
 import { sameAsRunCard } from "./decision.ts";
 import { RoundPlaceContext } from "./decision-ui.tsx";
