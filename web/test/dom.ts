@@ -298,6 +298,10 @@ export class FakeElement extends FakeNode {
   }
   scrollIntoView() {}
   scrollTo() {}
+  scrollBy() {}
+  getAnimations() {
+    return [];
+  }
   getBoundingClientRect() {
     return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) };
   }
@@ -402,9 +406,9 @@ function serialize(n: FakeNode): string {
 }
 
 // ---- selectors: a compound of tag, #id, .class and [attr], [attr=v], [attr~=v], [attr^=v], [attr*=v], [attr$=v],
-// :not(compound), joined by a descendant space or a child >. A list with commas matches any of its parts.
+// :not(compound), :hover (never matches), joined by a descendant space or a child >. A list with commas matches any of its parts.
 
-type Compound = { tag?: string; id?: string; classes: string[]; attrs: { name: string; op?: string; value?: string }[]; not: Compound[] };
+type Compound = { tag?: string; id?: string; classes: string[]; attrs: { name: string; op?: string; value?: string }[]; not: Compound[]; scope?: boolean; never?: boolean };
 
 function parseCompound(s: string): Compound {
   const c: Compound = { classes: [], attrs: [], not: [] };
@@ -432,6 +436,14 @@ function parseCompound(s: string): Compound {
       const m = /^([\w-]+)\s*(?:([~^$*|]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]]*)))?$/.exec(body.trim());
       if (!m) throw new Error(`dom.ts: cannot read attribute selector [${body}]`);
       c.attrs.push({ name: m[1], op: m[2], value: m[3] ?? m[4] ?? m[5] });
+    } else if (s.startsWith(":scope", i)) {
+      // :scope is the element querySelector was called on (only as the first step, as in `:scope > .on`)
+      c.scope = true;
+      i += 6;
+    } else if (s.startsWith(":hover", i)) {
+      // a fake document has no pointer: nothing is hovered
+      c.never = true;
+      i += 6;
     } else if (s.startsWith(":not(", i)) {
       let depth = 0;
       let j = i + 4;
@@ -447,6 +459,7 @@ function parseCompound(s: string): Compound {
 }
 
 function compoundMatches(el: FakeElement, c: Compound): boolean {
+  if (c.never) return false;
   if (c.tag && el.localName !== c.tag) return false;
   if (c.id && el.getAttribute("id") !== c.id) return false;
   if (c.classes.length) {
@@ -500,9 +513,10 @@ function selectorMatches(el: FakeElement, sel: string, scope?: FakeElement): boo
       }
     }
     const at = (n: FakeElement | null, k: number): boolean => {
+      if (steps[k].c.scope) return !!n && n === scope;
       if (!n || !compoundMatches(n, steps[k].c)) return false;
       if (k === 0) return !scope || (scope !== n && scope.contains(n));
-      const up = (x: FakeElement | null) => (x && x !== scope && x instanceof FakeElement ? x : null);
+      const up = (x: FakeElement | null) => (x && (x !== scope || steps[k - 1].c.scope) && x instanceof FakeElement ? x : null);
       if (steps[k].child) return at(up(n.parentNode), k - 1);
       for (let p = up(n.parentNode); p; p = up(p.parentNode)) if (at(p, k - 1)) return true;
       return false;
@@ -565,7 +579,7 @@ export function installDom(o: DomOptions = {}): { document: FakeDocument; restor
     devicePixelRatio: 1,
     visualViewport: undefined,
     location: { href: "http://127.0.0.1/", origin: "http://127.0.0.1", pathname: "/", search: "", hash: "", host: "127.0.0.1", hostname: "127.0.0.1", protocol: "http:" },
-    history: { state: null, pushState() {}, replaceState() {}, back() {} },
+    history: { state: null, pushState() {}, replaceState() {}, back() {}, forward() {}, go() {} },
     matchMedia: media,
     addEventListener: winTarget.addEventListener.bind(winTarget),
     removeEventListener: winTarget.removeEventListener.bind(winTarget),
@@ -582,6 +596,9 @@ export function installDom(o: DomOptions = {}): { document: FakeDocument; restor
     self: win,
     location: win.location,
     history: win.history,
+    addEventListener: win.addEventListener,
+    removeEventListener: win.removeEventListener,
+    dispatchEvent: win.dispatchEvent,
     matchMedia: media,
     getComputedStyle: win.getComputedStyle,
     requestAnimationFrame: win.requestAnimationFrame,

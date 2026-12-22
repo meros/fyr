@@ -1,55 +1,60 @@
 // Decision 0031 2.6, V0.forget-front: the client does not know which front it is connected through, except in the
-// places that need it: Settings → This device (settings-ui.tsx, which app.tsx hands the name), the update banner
-// (deploy-ui.tsx, with hostfeed.ts, which picks the deploy of the front's own host) and the build check (buildid.ts).
-// The modules that read and keep the front's state (api.ts, hostfeed.ts, store.ts, decode.ts, cache) carry it. A guard
-// over the sources, so a new label or fallback that asks "which front?" fails here first.
+// places that need it: the shell hands the front's name to Settings → This device (useHostActions), and the front's
+// feed (hostfeed.ts, decodeFront) and the store's update banner (bannerDeploy) read the front's own state. A guard over
+// every source file but the mock (it plays a host), so a new label or fallback that asks "which front?" fails here
+// first; the modules allowed are found by the functions they declare (test/source.ts), and the type rules are checked
+// by the compiler (npm run typecheck).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import type { Api } from "../src/api/contract.ts";
+import type { Store } from "../src/store.ts";
+import type { hostPath } from "../src/urls.ts";
+import { declaration, sourceFiles } from "./source.ts";
 
-const SRC = join(import.meta.dirname, "..", "src");
-// The top level, api/, conversation/ and Settings (src/settings/, V0.settings-dir); the mock (src/mock/) plays a host and is left out.
-const files = [
-  ...readdirSync(SRC),
-  ...readdirSync(join(SRC, "api")).map((f) => `api/${f}`),
-  ...readdirSync(join(SRC, "conversation")).map((f) => `conversation/${f}`),
-  ...readdirSync(join(SRC, "settings")).map((f) => `settings/${f}`),
-].filter((f) => /\.tsx?$/.test(f));
-const read = (f: string) => readFileSync(join(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+const files = sourceFiles(/\.tsx?$/).filter((f) => !f.path.startsWith("mock/"));
+const matching = (re: RegExp) => files.filter((f) => re.test(f.code)).map((f) => f.path);
 
 test("only the modules of 2.6 read the front's identity", () => {
-  const ALLOWED = new Set(["app-hosts.tsx", "settings/settings-ui.tsx", "deploy-ui.tsx", "buildid.ts", "hostfeed.ts", "store.ts", "api.ts", "api/stream.ts", "api/http.ts", "api/contract.ts", "decode.ts"]);
+  assert.ok(files.length > 50, "the scan finds the client's files");
+  const allowed = new Set([declaration("useHostActions").path, declaration("decodeFront").path, declaration("bannerDeploy").path]);
   const pat = /\b(?:store|fullStore|rawStore|p\.store)\.(?:host|hostId|machine|front)\b|\bfront\.front\b/;
-  const bad = files.filter((f) => !ALLOWED.has(f) && pat.test(read(f)));
-  assert.deepEqual(bad, []);
-  // app-hosts.tsx (the settings props) reads it once: to hand the name to Settings → This device. The banner reads it through store.ts
-  // (bannerDeploy). Slice 2b: the store has no host, hostId or machine of the front's at all.
-  assert.deepEqual(read("app-hosts.tsx").match(/\b(?:store|fullStore|rawStore)\.(?:host|hostId|machine|front)\b/g) ?? [], ["store.front"]);
-  assert.deepEqual(read("app.tsx").match(/\b(?:store|fullStore|rawStore)\.(?:host|hostId|machine|front)\b/g) ?? [], []);
-  assert.ok(!/^\s*(?:host|hostId|machine):/m.test(read("store.ts").split("export interface Store {")[1].split("\n}")[0]), "the Store keeps no host of the front's");
+  assert.deepEqual(matching(pat).filter((f) => !allowed.has(f)), []);
+  // The shell's host actions read it once: to hand the name to Settings → This device. The banner reads it through
+  // the store (bannerDeploy).
+  const shell = files.find((f) => f.path === declaration("useHostActions").path)!;
+  assert.deepEqual(shell.code.match(/\b(?:store|fullStore|rawStore)\.(?:host|hostId|machine|front)\b/g) ?? [], ["store.front"]);
 });
 
-// Decision 0031 slice 2b (#453): no call can leave its host out or default to one. The type does most of it (hostid.ts:
-// a string is not a HostId); this guard holds the rest: the patterns that made a call go to "" or to the first host.
+// Slice 2b: the Store has no host, hostId or machine of the front's at all.
+type FrontHostKeys = Extract<keyof Store, "host" | "hostId" | "machine">;
+const storeKeepsNoFrontHost: [FrontHostKeys] extends [never] ? true : false = true;
+
+// Every Api method that reaches a host takes a HostId, never a string: the only methods whose first argument is a
+// string are the front's own (its commands and the push subscription, keyed by endpoint).
+type FirstArg<F> = F extends (...a: infer P) => unknown ? (P extends [] ? never : P[0]) : never;
+type StringFirst = { [K in keyof Api]-?: string extends FirstArg<NonNullable<Api[K]>> ? K : never }[keyof Api];
+type FrontMethods = "frontCommand" | "pushUnsubscribe" | "pushHidden" | "pushPrefs" | "pushTest" | "pushStatus";
+const apiHostsAreIds: [StringFirst] extends [FrontMethods] ? ([FrontMethods] extends [StringFirst] ? true : false) : false = true;
+// The URL function takes its host as a HostId, not a string.
+const urlHostIsId: string extends Parameters<typeof hostPath>[0] ? false : true = true;
+
+// Decision 0031 slice 2b (#453): no call can leave its host out or default to one. The types above do most of it
+// (hostid.ts: a string is not a HostId); this guard holds the rest: the patterns that made a call go to "" or to the
+// first host.
 test("slice 2b: no empty host id, no host by name, no first-host fallback", () => {
-  for (const f of files) {
-    const s = read(f);
-    assert.ok(!/\bhostId\s*\?\?\s*""/.test(s), `${f} sends a host id that may be "" (\`hostId ?? ""\`)`);
-    assert.ok(!/\bhostIdByName\b|\bhostForProject\b|\bprofilesOfHost\b|\bhostOf\(/.test(s), `${f} keeps a host-by-name or first-host helper`);
-    assert.ok(!/hosts?\??\.?\[0\]\??\.(?:id|name)\b/.test(s) || f === "host-settings.ts", `${f} takes the first host's id or name`);
-  }
-  // Every Api method that reaches a host takes a HostId, never a string.
-  const api = read("api/contract.ts").split("export interface Api {")[1].split("\n}")[0];
-  assert.ok(!/\(host\??: string/.test(api), "an Api method takes its host as a string");
-  assert.ok(!/\(host\??: string/.test(read("urls.ts")), "the URL function takes its host as a string");
+  assert.ok(storeKeepsNoFrontHost && apiHostsAreIds && urlHostIsId, "checked by the compiler");
+  assert.deepEqual(matching(/\bhostId\s*\?\?\s*""/), [], 'a host id that may be "" (`hostId ?? ""`)');
+  assert.deepEqual(matching(/\bhostIdByName\b|\bhostForProject\b|\bprofilesOfHost\b|\bhostOf\(/), [], "a host-by-name or first-host helper");
+  assert.deepEqual(matching(/hosts?\??\.?\[0\]\??\.(?:id|name)\b/), [], "the first host's id or name");
 });
 
 test("no label says which host is this install, and the self fallbacks are gone", () => {
-  for (const f of files) {
-    const s = read(f);
-    assert.ok(!/\(this install\)/i.test(s), `${f} labels a host "(this install)"`);
-    assert.ok(!/\bhostLabel\b|\bhostRows\b/.test(s), `${f} keeps a self fallback`);
+  assert.deepEqual(matching(/\(this install\)/i), [], 'a host labelled "(this install)"');
+  assert.deepEqual(matching(/\bhostLabel\b|\bhostRows\b/), [], "a self fallback");
+  // The modules that list, filter, mark and pick hosts take no "self" host of the front's.
+  for (const name of ["settingsHosts", "hostChoices", "activeFilters", "hostMarkOf", "HostField"]) {
+    const path = declaration(name).path;
+    const code = files.find((f) => f.path === path)!.code;
+    assert.ok(!/\bself\b/.test(code), `${path} (${name}) still takes the front's own host`);
   }
-  for (const f of ["host-settings.ts", "hosts.ts", "filters.ts", "host-mark.ts", "host-pick-ui.tsx"]) assert.ok(!/\bself\b/.test(read(f)), `${f} still takes the front's own host`);
 });

@@ -3,11 +3,12 @@
 // 2. Single "Your move" vocabulary across Inbox, Home/Status, Changes board, Catch-up, JumpBar, Invariants, and chips.
 // 3. Unified heavy-job queue model normalized at decode (host-load.ts), interactive Rail AnchoredOverlay host popover shared with Phone BottomSheet, subtle state dots replacing RailUndeclared/RailLeftovers.
 // 4. Desktop HomeScreen de-duplication when listOn === true (kept when list hidden and on Phone Status).
+// The components are rendered (test/dom.ts); what a render cannot show is found by symbol or selector (test/source.ts).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { h } from "preact";
+import { act } from "preact/test-utils";
 import { SECTIONS, bulkSettle, finishedToSettle, isUnread, sectionOf, sections } from "../src/store.ts";
 import { normalizeLoad, syncQueueFromSlots, type HostLoad } from "../src/host-load.ts";
 import { entryText, hostQueue, threadEntry } from "../src/heavy-queue.ts";
@@ -18,12 +19,27 @@ import { invariantRows } from "../src/invariants.ts";
 import { changeChip } from "../src/offers.ts";
 import { decodeSectionOpen } from "../src/selection.ts";
 import { keyHints } from "../src/keys.ts";
-import { thread } from "./helpers.ts";
+import { thread, TH } from "./helpers.ts";
+import { cssFor, declaration, sourceFiles } from "./source.ts";
+import { mount, withMount } from "./dom.ts";
+import { ApiContext } from "../src/api-context.ts";
+import type { Api } from "../src/api/contract.ts";
+import { InboxSections } from "../src/inbox-sections.tsx";
+import { CatchUpBlock, JumpBar } from "../src/conversation-ui.tsx";
+import { HomeScreen } from "../src/home-ui.tsx";
+import { LoadRail, LoadSheetBody } from "../src/load-ui.tsx";
+import type { Thread } from "../src/types.ts";
 
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
+/** The source files that declare a function, class or const named `name`, as a component is (none for one that is gone). */
+const declared = (name: string) => sourceFiles(/\.tsx?$/).filter((f) => new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(f.code)).map((f) => f.path);
+/** The source files that use the identifier `name` at all. */
+const used = (name: string) => sourceFiles(/\.tsx?$/).filter((f) => new RegExp(`\\b${name}\\b`).test(f.code)).map((f) => f.path);
+/** A fake Api with only what the rendered parts read: the load (`hosts`) and the quotas. */
+const fakeApi = (hosts: HostLoad[] = []) => ({ load: () => Promise.resolve(hosts), quota: () => Promise.resolve([]) }) as unknown as Api;
+/** Lets the fake Api's answers land (every pending promise settles before a timer runs) and renders what they changed. */
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 
-test("Pillar 3.1: five linear sections match g1–g5 and auto-hide module is removed", () => {
+test("Pillar 3.1: five linear sections match g1–g5 and no section closes by itself on a timer", () => {
   assert.deepEqual(
     SECTIONS.map((s) => [s.g, s.key, s.label]),
     [
@@ -34,7 +50,7 @@ test("Pillar 3.1: five linear sections match g1–g5 and auto-hide module is rem
       [5, "settled", "Settled"],
     ],
   );
-  assert.equal(existsSync(join(srcDir, "inbox-autohide.ts")), false, "inbox-autohide.ts is deleted");
+  for (const gone of ["AUTO_HIDE_MS", "AUTO_HIDE_SECTIONS", "hideStep", "hideClocks"]) assert.deepEqual(used(gone), [], `${gone}: Snoozed and Settled no longer close after 10 s`);
   assert.deepEqual(decodeSectionOpen({ snoozed: true, settled: true, seen: false }), { snoozed: true, settled: true, seen: false });
   const hints = keyHints({ dialog: null, zone: "list", hasSelection: false, picked: 0, view: null, card: null, cardMulti: false, running: false, failed: false, undo: false, inText: false });
   assert.ok(hints.some(([k]) => k === "g1–5"));
@@ -69,12 +85,32 @@ test("Pillar 3.1: Finished sorts unread first by arrival then seen by seenAt, an
 });
 
 test("Pillar 3.1: ThreadRow unifies NeedsRowBody and OneRowBody with uniform Pinned density", () => {
-  const rowUi = read("row-ui.tsx");
-  assert.match(rowUi, /export function ThreadRow\b/);
-  assert.doesNotMatch(rowUi, /export function NeedsRowBody\b/);
-  assert.doesNotMatch(rowUi, /export function OneRowBody\b/);
-  assert.match(read("inbox-sections.tsx"), /p\.rows\.pinned\.map\(\(t\) => p\.renderRow\(t, \{ density: "compact" \}\)\)/);
-  assert.match(read("rail-inbox.css"), /\.one\.dn \.t\{font-weight:600\}/);
+  assert.equal(declaration("ThreadRow").path.endsWith(".tsx"), true, "one ThreadRow draws every row");
+  assert.deepEqual(declared("NeedsRowBody"), []);
+  assert.deepEqual(declared("OneRowBody"), []);
+  const p = thread("p", "seen", "seen", { pinnedAt: "2026-12-17T07:00:00Z" });
+  const w = thread("w", "working", "working");
+  const sec = sections({ p, w });
+  assert.deepEqual(sec.pinned.map((t) => t.id), ["p"]);
+  for (const phone of [false, true]) {
+    const drawn: [string, string][] = [];
+    const renderRow = (t: Thread, ctx: { density: string }) => {
+      drawn.push([t.id, ctx.density]);
+      return h("div", { "data-id": t.id }, t.id);
+    };
+    const props = { phone, sec, yours: 0, rows: sec, guest: null, now: Date.now(), open: { working: true }, expanded: {}, onToggle() {}, onExpand() {}, onOpenThread() {}, renderRow };
+    withMount(h(ApiContext.Provider, { value: fakeApi() }, h(InboxSections, props)), () => {
+      assert.deepEqual(
+        drawn.filter(([id]) => id === "p").map(([, d]) => d),
+        ["compact"],
+        `${phone ? "phone" : "desktop"}: a pinned row is drawn compact`,
+      );
+    });
+  }
+  assert.ok(
+    cssFor(".one.dn .t").some((r) => /font-weight:\s*600/.test(r.body)),
+    "a compact row's title keeps the weight of the others",
+  );
 });
 
 test("Pillar 3.2: single Your move vocabulary across Board, Catch-up, JumpBar, Invariants, and chips", () => {
@@ -92,10 +128,14 @@ test("Pillar 3.2: single Your move vocabulary across Board, Catch-up, JumpBar, I
   });
   assert.equal(cu?.asks, "Your move");
 
-  const convUi = read("conversation-ui.tsx");
-  assert.match(convUi, /Your move\{can\.needs > 1/);
-  assert.match(convUi, /<span class="cu-k">Your move<\/span>/);
-  assert.doesNotMatch(convUi, />Needs you/);
+  withMount(h(JumpBar, { can: { prev: false, next: false, own: false, needs: 2 }, fresh: 0, onJump() {}, onEnd() {} }), (m) => {
+    assert.equal(m.one(".cv-jn").text, "Your move · 2", "the jump bar's next card");
+    assert.doesNotMatch(m.text(), /Needs you/);
+  });
+  withMount(h(CatchUpBlock, { cu: cu!, since: 100, now: 200, onFrom() {}, onCard() {}, onClose() {} }), (m) => {
+    assert.equal(m.one(".cu-ask .cu-k").text, "Your move", "the catch-up's ask");
+    assert.doesNotMatch(m.text(), /Needs you/);
+  });
 
   const invHost: HostLoad = {
     host: "host-a",
@@ -194,22 +234,70 @@ test("Pillar 3.3: normalizeLoad synthesizes unified h.queue from legacy h.slots 
   assert.deepEqual(slotQueue([modernOnly]), [{ host: "host-b", owner: "t_q1", kind: "make test", pos: 1, priority: false }]);
 
   // Row status renderer has no legacy ThreadJob / ThreadSlotText fallback chain.
-  const rowUi = read("row-ui.tsx");
-  assert.match(rowUi, /function RowHeavyStatus\b/);
-  assert.doesNotMatch(rowUi, /ThreadJob|ThreadSlotText/);
+  assert.ok(declaration("RowHeavyStatus"), "a row's heavy-job status has one renderer");
+  for (const gone of ["ThreadJob", "ThreadSlotText"]) assert.deepEqual(used(gone), [], gone);
 });
 
-test("Pillar 3.3 & 3.4: Rail uses AnchoredOverlay popover without RailUndeclared/RailLeftovers, and Desktop HomeScreen de-duplicates when listOn", () => {
-  const loadUi = read("load-ui.tsx");
-  assert.match(loadUi, /<AnchoredOverlay\b/);
-  assert.doesNotMatch(loadUi, /function RailUndeclared\b|function RailLeftovers\b|HoverCard/);
-  assert.match(loadUi, /function HostLoadBody\b/);
-  assert.match(loadUi, /function HostLeftoversSection\b/);
-  assert.match(loadUi, /function HostUndeclaredSection\b/);
+test("Pillar 3.3: the Rail's host card opens on a click as a popover, without RailUndeclared/RailLeftovers, and holds the phone sheet's body", async () => {
+  for (const gone of ["RailUndeclared", "RailLeftovers"]) assert.deepEqual(declared(gone), [], `${gone} as a component`);
+  const now = Date.now();
+  const host: HostLoad = {
+    host: "host-a",
+    hostId: TH,
+    cores: 8,
+    load: [1, 1, 1],
+    cgroups: true,
+    threads: [],
+    slots: { n: 2, held: [], waiting: [], why: "", undeclared: [{ thread: "t_map", cpu: 2, mem: 2e9, cpuPct: 50, memPct: 20, since: new Date(now - 180_000).toISOString(), command: "node e2e.mjs", paused: false, queued: false, overCpu: true, overMem: false }] },
+    leftovers: [{ id: "11@1", thread: "t_map", pid: 11, name: "chromium", command: "chromium --headless", procs: 1, rss: 1e9, started: new Date(now - 600_000).toISOString(), seen: new Date(now - 60_000).toISOString() }],
+  };
+  const sectionsOf = (root: { all(sel: string): { getAttribute(k: string): string | null }[] }) => root.all("section.hpsec").map((s) => s.getAttribute("aria-label"));
+  const m = mount(h(ApiContext.Provider, { value: fakeApi([host]) }, h(LoadRail, null)));
+  try {
+    await settle();
+    const meter = m.one(".rldr");
+    // the fake document has no layout: the meter gets the box it has on a real rail, so the popover has an anchor
+    meter.getBoundingClientRect = () => ({ x: 8, y: 300, left: 8, top: 300, right: 64, bottom: 340, width: 56, height: 40, toJSON: () => ({}) });
+    assert.equal(meter.getAttribute("aria-haspopup"), "dialog");
+    m.fire(meter, "mouseenter");
+    assert.equal(m.find(".hpop"), null, "hovering the meter opens nothing");
+    m.fire(meter, "click");
+    assert.equal(m.one(".rldr").getAttribute("aria-expanded"), "true");
+    const pop = m.one(".hpop");
+    assert.ok(pop.querySelector('.mls[data-host="host-a"]'), "the popover shows the host's body");
+    const inPop = sectionsOf({ all: (sel) => pop.querySelectorAll(sel) });
+    assert.deepEqual(inPop, ["Undeclared heavy work", "Leftover processes"], "undeclared work and leftovers are in the popover");
+  } finally {
+    m.unmount();
+  }
+  withMount(h(ApiContext.Provider, { value: fakeApi() }, h(LoadSheetBody, { hosts: [{ name: "host-a", load: host }] })), (s) => {
+    assert.ok(s.find('.mls[data-host="host-a"]'), "the phone's sheet shows the same body");
+    assert.deepEqual(sectionsOf(s), ["Undeclared heavy work", "Leftover processes"]);
+  });
+});
 
-  const homeUi = read("home-ui.tsx");
-  assert.match(homeUi, /const dedup = !p\.phone && !!p\.listOn;/);
-  assert.match(homeUi, /mode === "next" && !dedup && <NextDecision/);
-  assert.match(homeUi, /hideMeters=\{dedup\}/);
-  assert.match(read("app.tsx"), /<HomeScreen\b[^>]*listOn=\{listOn\}/);
+test("Pillar 3.4: the desktop Status drops the next-decision list and the meters while the inbox list is open; the phone keeps them", async () => {
+  const t1 = thread("t1", "asking", "needs", { attention: { state: "asking", section: "needs", reason: "", group: "answer" } });
+  const sec = sections({ t1 });
+  const home = (o: { phone?: boolean; listOn?: boolean }) =>
+    h(ApiContext.Provider, { value: fakeApi() }, h(HomeScreen, { sec, needs: [t1], projects: [], profiles: {}, hosts: [{ name: "h1", online: true, id: TH }], now: Date.now(), loaded: true, conn: "live", onOpen() {}, onAllNeeds() {}, onRound() {}, keys: [["n", "New"]] as [string, string][], ...o }));
+  const look = async (o: { phone?: boolean; listOn?: boolean }) => {
+    const m = mount(home(o));
+    try {
+      await settle();
+      return { next: !!m.find(".st-next"), meters: m.find("footer.st-sys")?.getAttribute("aria-label") ?? null, text: m.text() };
+    } finally {
+      m.unmount();
+    }
+  };
+  const open = await look({ listOn: true });
+  assert.equal(open.next, false, "desktop with the list open: no next-decision list");
+  assert.match(open.text, /1 in Your move/);
+  assert.equal(open.meters, "Host info and keys", "desktop with the list open: no meters or quotas");
+  const hidden = await look({ listOn: false });
+  assert.equal(hidden.next, true, "desktop with the list hidden: the next decision");
+  assert.notEqual(hidden.meters, "Host info and keys");
+  const phone = await look({ phone: true, listOn: true });
+  assert.equal(phone.next, true, "the phone's Status keeps the next decision");
+  assert.match(declaration("App").code, /<HomeScreen\b[^>]*listOn=\{listOn\}/, "the desktop shell tells Status whether the list is open");
 });

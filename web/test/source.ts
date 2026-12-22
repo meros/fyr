@@ -89,7 +89,8 @@ export function cssRules(): CssRule[] {
       while (i < s.length) {
         const open = s.indexOf("{", i);
         if (open < 0) break;
-        const head = s.slice(i, open).trim();
+        // a statement before the rule (@import, @charset, a @layer list) ends at its `;` and is not part of the head
+        const head = s.slice(i, open).replace(/^[\s\S]*;/, "").trim();
         let depth = 1;
         let j = open + 1;
         for (; j < s.length && depth; j++) {

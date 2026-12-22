@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { PALETTE, moveToast, PALETTE_NAMES, colorName, lineName, matchProjects, monogram, orderProjects, projectDefaults, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/projects.ts";
 import type { Project } from "../src/types.ts";
 import { filterByProject, thread, TH, snapshot, view } from "./helpers.ts";
 import { applySnapshot, initialStore, upsertProject } from "../src/store.ts";
+import { cssFor } from "./source.ts";
 
 test("a thread without a project shows No project (a thread in the home folder, V0.23)", () => {
   assert.equal(projectName({ project: "", projectId: undefined }, []), "No project");
@@ -36,11 +36,20 @@ test("ten hues, light and dark, never amber", () => {
   }
 });
 
-test("the palette tokens in base.css match the palette", () => {
-  const css = readFileSync(new URL("../src/base.css", import.meta.url), "utf8");
+test("the palette tokens in the stylesheets match the palette, light and dark", () => {
+  /** The custom properties the rules for exactly `sel` set (inside `media` when given, else outside any @media). */
+  const tokens = (sel: string, media?: RegExp) => {
+    const out: Record<string, string> = {};
+    for (const r of cssFor(sel)) if (media ? media.test(r.media ?? "") : !r.media) for (const m of r.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);?/g)) out[m[1]] = m[2].trim();
+    return out;
+  };
+  const light = tokens(":root");
+  const dark = tokens(':root[data-theme="dark"]');
+  const systemDark = tokens(':root:not([data-theme="light"])', /prefers-color-scheme:\s*dark/);
   for (const [n, c] of Object.entries(PALETTE)) {
-    assert.ok(css.includes(`--p-${n}:${c.light};`), `light --p-${n}`);
-    assert.ok(css.includes(`--p-${n}:${c.dark};`), `dark --p-${n}`);
+    assert.equal(light[`--p-${n}`], c.light, `light --p-${n}`);
+    assert.equal(dark[`--p-${n}`], c.dark, `dark --p-${n}`);
+    assert.equal(systemDark[`--p-${n}`], c.dark, `system dark --p-${n}`);
   }
 });
 
