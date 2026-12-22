@@ -154,16 +154,10 @@ type Front struct {
 	// deploy swaps it (V0.81).
 	client atomic.Pointer[clientBuild]
 
-	mu       sync.Mutex // guards the caches of every link
-	presence *notify.Presence
-	// held: the pushes held for quiet hours and the away batch
-	// (V0.push-summary-batch).
-	held *notify.Queue
-	// pending: delayed done/blocked and quota-reset pushes waiting for their
-	// NotifyDelay deadline, keyed by pendingPush.key(); persisted under
-	// front.pendingPushes (V0.persist-delayed-pushes, V0.persist-runtime-state).
-	pending map[string]*pendingEntry
-	stopped bool
+	// notes sends the pushes (notify.go); its lock is below mu.
+	notes *notifier
+
+	mu sync.Mutex // guards the caches of every link
 	// order is the owner's project order (V0.121); receipts the replies of
 	// the front's own commands by commandId (bounded FIFO ring), and inflight
 	// deduplicates concurrent retries of slow front commands.
@@ -247,11 +241,8 @@ func New(opt Options, hosts []HostConfig) *Front {
 	if opt.NotifyDelay <= 0 {
 		opt.NotifyDelay = notify.Delay
 	}
-	f := &Front{opt: opt, hub: stream.NewHub(), presence: &notify.Presence{}, held: &notify.Queue{KV: opt.Store}}
-	f.presence.Seen(time.Now()) // a restart is not an owner long gone
-	if err := f.held.Load(time.Now()); err != nil {
-		opt.Logf("front: push: %v", err)
-	}
+	f := &Front{opt: opt, hub: stream.NewHub()}
+	f.notes = newNotifier(opt, notifyView{f})
 	c := &clientBuild{build: opt.BuildID, web: opt.Web, h: http.NotFoundHandler()}
 	if opt.Web != nil {
 		c.h = webClient(opt.Web)
@@ -263,7 +254,6 @@ func New(opt Options, hosts []HostConfig) *Front {
 	f.loadHostOrder()
 	f.loadHostMarks()     // V0.171
 	f.loadProjectGroups() // decision 0047
-	f.loadPending(time.Now())
 	for _, h := range hosts {
 		if l := f.newLink(h); l != nil {
 			f.append(l)
@@ -448,7 +438,7 @@ func (f *Front) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case now := <-t.C:
-				f.flushHeld(now) // V0.push-summary-batch
+				f.notes.flushHeld(now) // V0.push-summary-batch
 			}
 		}
 	}()
@@ -469,7 +459,7 @@ func (f *Front) Run(ctx context.Context) {
 		}()
 	}
 	<-ctx.Done()
-	f.stopPendingTimers()
+	f.notes.stopPendingTimers()
 	f.runMu.Lock()
 	f.runCtx = nil // a host found now is not followed
 	f.runEnded = true

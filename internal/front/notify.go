@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/kvstore"
 	"github.com/meros/fyr/internal/notify"
 	"github.com/meros/fyr/internal/push"
 )
@@ -21,6 +23,67 @@ import (
 // of this front is watching. A push in its project's quiet hours (V0.46) is
 // held for one summary when they end, and done and blocked while the owner
 // is away are batched (V0.push-summary-batch). Hosts send no push.
+//
+// The notifier does this work. It reads the hosts only through notifyHosts,
+// which Front implements (notifyhosts.go), and its own lock guards only the
+// delayed pushes: see the package doc for the lock order.
+
+// notifier sends this front's pushes and keeps what they wait on: the
+// devices' presence, the pushes held for quiet hours and the away batch, and
+// the delayed pushes.
+type notifier struct {
+	push  Pusher // nil: the front sends no push, and the notifier does nothing
+	store kvstore.Table
+	logf  func(format string, args ...any)
+	delay time.Duration // Options.NotifyDelay
+	hosts notifyHosts
+
+	presence *notify.Presence
+	// held: the pushes held for quiet hours and the away batch
+	// (V0.push-summary-batch).
+	held *notify.Queue
+
+	// mu guards pending and stopped. It is a leaf: nothing is locked while it
+	// is held, and notifyHosts is never called with it held.
+	mu sync.Mutex
+	// pending: delayed done/blocked and quota-reset pushes waiting for their
+	// NotifyDelay deadline, keyed by pendingPush.key(); persisted under
+	// front.pendingPushes (V0.persist-delayed-pushes, V0.persist-runtime-state).
+	pending map[string]*pendingEntry
+	stopped bool
+}
+
+// notifyHosts is what the notifier reads of the hosts the front follows. Each
+// method takes Front.mu itself.
+type notifyHosts interface {
+	// hostCount is how many hosts the front follows.
+	hostCount() int
+	// threadNamed is a host's install id and its thread's DTO; ok false when
+	// the front follows no host of that name, m nil when the host has no
+	// such thread.
+	threadNamed(host, id string) (hostID string, m map[string]any, ok bool)
+	// holding tells whether a goal's rule on host holds a push about thread
+	// that came up at at (V0.goal-rules).
+	holding(host, thread string, at time.Time) bool
+	// stillGoal is a goal on host while its rule holds and it stands still:
+	// its title, the time its rule was turned on and the DTO of the thread it
+	// waits on; ok false when it does not.
+	stillGoal(host, goal string) (title string, hold time.Time, waits map[string]any, ok bool)
+	// pendingNow is the thread a pending push is about as it is now, and its
+	// host's install id; cur nil when it is gone.
+	pendingNow(p pendingPush) (cur map[string]any, hostID string)
+}
+
+func newNotifier(opt Options, hosts notifyHosts) *notifier {
+	n := &notifier{push: opt.Push, store: opt.Store, logf: opt.Logf, delay: opt.NotifyDelay, hosts: hosts,
+		presence: &notify.Presence{}, held: &notify.Queue{KV: opt.Store}}
+	n.presence.Seen(time.Now()) // a restart is not an owner long gone
+	if err := n.held.Load(time.Now()); err != nil {
+		opt.Logf("front: push: %v", err)
+	}
+	n.loadPending(time.Now())
+	return n
+}
 
 // attentionOf is a thread DTO's attention state, "" when it has none.
 func attentionOf(m map[string]any) string {
@@ -95,26 +158,26 @@ func pendingStillApplies(p pendingPush, cur map[string]any) bool {
 }
 
 // loadPending reads delayed pushes left pending across a restart, dropping any
-// past pendingPushKeep. Timers are not armed here: rearmPendingLocked arms or
+// past pendingPushKeep. Timers are not armed here: rearm arms or
 // dispatches each host's entries once that host's fresh state is loaded, so a
 // restart never pushes against a stale disk cache.
-func (f *Front) loadPending(now time.Time) {
-	if f.opt.Store == nil || f.opt.Push == nil {
+func (n *notifier) loadPending(now time.Time) {
+	if n.store == nil || n.push == nil {
 		return
 	}
-	raw, err := f.opt.Store.GetKV(pendingPushesKey)
+	raw, err := n.store.GetKV(pendingPushesKey)
 	if err != nil || raw == "" {
 		return
 	}
 	var ps []pendingPush
 	if err := json.Unmarshal([]byte(raw), &ps); err != nil {
-		f.opt.Logf("front: push: pending: %v", err)
+		n.logf("front: push: pending: %v", err)
 		return
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.pending == nil {
-		f.pending = map[string]*pendingEntry{}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.pending == nil {
+		n.pending = map[string]*pendingEntry{}
 	}
 	dropped := false
 	for _, p := range ps {
@@ -130,31 +193,32 @@ func (f *Front) loadPending(now time.Time) {
 			dropped = true
 			continue
 		}
-		f.pending[p.key()] = &pendingEntry{push: p}
+		n.pending[p.key()] = &pendingEntry{push: p}
 	}
 	if dropped {
-		f.savePendingLocked(now)
+		n.savePendingLocked(now)
 	}
 }
 
-func (f *Front) savePendingLocked(now time.Time) {
-	if f.opt.Store == nil {
+// savePendingLocked writes the pending pushes to KV. Called with n.mu held.
+func (n *notifier) savePendingLocked(now time.Time) {
+	if n.store == nil {
 		return
 	}
-	ps := make([]pendingPush, 0, len(f.pending))
-	for k, e := range f.pending {
+	ps := make([]pendingPush, 0, len(n.pending))
+	for k, e := range n.pending {
 		if now.Sub(e.push.Due) > pendingPushKeep {
 			if e.timer != nil {
 				e.timer.Stop()
 			}
-			delete(f.pending, k)
+			delete(n.pending, k)
 			continue
 		}
 		ps = append(ps, e.push)
 	}
 	if len(ps) == 0 {
-		if err := f.opt.Store.SetKV(pendingPushesKey, ""); err != nil {
-			f.opt.Logf("front: push: pending: %v", err)
+		if err := n.store.SetKV(pendingPushesKey, ""); err != nil {
+			n.logf("front: push: pending: %v", err)
 		}
 		return
 	}
@@ -166,69 +230,69 @@ func (f *Front) savePendingLocked(now time.Time) {
 	})
 	b, err := json.Marshal(ps)
 	if err != nil {
-		f.opt.Logf("front: push: pending: %v", err)
+		n.logf("front: push: pending: %v", err)
 		return
 	}
-	if err := f.opt.Store.SetKV(pendingPushesKey, string(b)); err != nil {
-		f.opt.Logf("front: push: pending: %v", err)
+	if err := n.store.SetKV(pendingPushesKey, string(b)); err != nil {
+		n.logf("front: push: pending: %v", err)
 	}
 }
 
-func (f *Front) schedulePendingLocked(p pendingPush, now time.Time) {
-	if f.pending == nil {
-		f.pending = map[string]*pendingEntry{}
+func (n *notifier) schedulePendingLocked(p pendingPush, now time.Time) {
+	if n.pending == nil {
+		n.pending = map[string]*pendingEntry{}
 	}
 	k := p.key()
-	if old := f.pending[k]; old != nil && old.timer != nil {
+	if old := n.pending[k]; old != nil && old.timer != nil {
 		old.timer.Stop()
 	}
 	e := &pendingEntry{push: p}
-	f.pending[k] = e
-	f.savePendingLocked(now)
-	if !f.stopped {
+	n.pending[k] = e
+	n.savePendingLocked(now)
+	if !n.stopped {
 		delay := p.Due.Sub(now)
 		if delay < 0 {
 			delay = 0
 		}
-		e.timer = time.AfterFunc(delay, func() { f.firePending(k, e) })
+		e.timer = time.AfterFunc(delay, func() { n.firePending(k, e) })
 	}
 }
 
-func (f *Front) cancelPendingLocked(k string, now time.Time) {
-	old := f.pending[k]
+func (n *notifier) cancelPendingLocked(k string, now time.Time) {
+	old := n.pending[k]
 	if old == nil {
 		return
 	}
 	if old.timer != nil {
 		old.timer.Stop()
 	}
-	delete(f.pending, k)
-	f.savePendingLocked(now)
+	delete(n.pending, k)
+	n.savePendingLocked(now)
 }
 
-func (f *Front) cancelPendingQuotaLocked(host, thread string, now time.Time) {
+func (n *notifier) cancelPendingQuotaLocked(host, thread string, now time.Time) {
 	changed := false
-	for k, e := range f.pending {
+	for k, e := range n.pending {
 		if e.push.Kind == pendingQuota && e.push.Host == host && e.push.Thread == thread {
 			if e.timer != nil {
 				e.timer.Stop()
 			}
-			delete(f.pending, k)
+			delete(n.pending, k)
 			changed = true
 		}
 	}
 	if changed {
-		f.savePendingLocked(now)
+		n.savePendingLocked(now)
 	}
 }
 
 // stopPendingTimers stops in-memory delayed push timers when Run ends without
 // clearing their persisted entries, so the next start still delivers them.
-func (f *Front) stopPendingTimers() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.stopped = true
-	for _, e := range f.pending {
+func (n *notifier) stopPendingTimers() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.stopped = true
+	for _, e := range n.pending {
 		if e.timer != nil {
 			e.timer.Stop()
 			e.timer = nil
@@ -236,61 +300,60 @@ func (f *Front) stopPendingTimers() {
 	}
 }
 
-// rearmPendingLocked arms or dispatches pending pushes loaded from KV once host
-// l has delivered its fresh state. Called with f.mu held.
-func (f *Front) rearmPendingLocked(l *link, now time.Time) {
-	if f.opt.Push == nil || f.stopped || len(f.pending) == 0 {
+// rearm arms or dispatches pending pushes loaded from KV once host has
+// delivered its fresh state; cur reads a pending push's thread on that host
+// as it is now. The caller holds Front.mu, which cur relies on.
+func (n *notifier) rearm(host, hostID string, now time.Time, cur func(pendingPush) map[string]any) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.push == nil || n.stopped || len(n.pending) == 0 {
 		return
 	}
-	host := l.name()
-	hostID := f.idOfLocked(l)
 	changed := false
-	for k, e := range f.pending {
+	for k, e := range n.pending {
 		if e.push.Host != host || e.timer != nil {
 			continue
 		}
 		if now.Sub(e.push.Due) > pendingPushKeep {
-			delete(f.pending, k)
+			delete(n.pending, k)
 			changed = true
 			continue
 		}
-		cur := l.pendingThread(e.push)
-		if !pendingStillApplies(e.push, cur) {
-			delete(f.pending, k)
+		m := cur(e.push)
+		if !pendingStillApplies(e.push, m) {
+			delete(n.pending, k)
 			changed = true
 			continue
 		}
 		delay := e.push.Due.Sub(now)
 		if delay <= 0 {
-			delete(f.pending, k)
+			delete(n.pending, k)
 			changed = true
-			f.dispatchPending(e.push, hostID, cur)
+			n.dispatchPending(e.push, hostID, m)
 			continue
 		}
-		if !f.stopped {
-			key, entry := k, e
-			e.timer = time.AfterFunc(delay, func() { f.firePending(key, entry) })
-		}
+		key, entry := k, e
+		e.timer = time.AfterFunc(delay, func() { n.firePending(key, entry) })
 	}
 	if changed {
-		f.savePendingLocked(now)
+		n.savePendingLocked(now)
 	}
 }
 
-func (f *Front) dispatchPending(p pendingPush, hostID string, cur map[string]any) {
+func (n *notifier) dispatchPending(p pendingPush, hostID string, cur map[string]any) {
 	if p.Kind == pendingQuota {
-		go f.sendQuotaReset(p.Host, hostID, cur, p.Window, p.Due.Add(-f.opt.NotifyDelay))
+		go n.sendQuotaReset(p.Host, hostID, cur, p.Window, p.Due.Add(-n.delay))
 		return
 	}
 	if p.Kind == pendingGoal {
-		go f.sendGoal(p.Host, hostID, p.Thread, cur)
+		go n.sendGoal(p.Host, hostID, p.Thread, cur)
 		return
 	}
-	go f.sendSince(p.Host, hostID, cur, p.Due.Add(-f.opt.NotifyDelay))
+	go n.sendSince(p.Host, hostID, cur, p.Due.Add(-n.delay))
 }
 
 // pendingThread is the thread a pending push is about as it is now, nil when
-// it is gone or its goal moves again. Called with f.mu held.
+// it is gone or its goal moves again. Called with Front.mu held.
 func (l *link) pendingThread(p pendingPush) map[string]any {
 	if p.Kind != pendingGoal {
 		return l.raw[p.Thread].m()
@@ -301,51 +364,43 @@ func (l *link) pendingThread(p pendingPush) map[string]any {
 	return nil
 }
 
-func (f *Front) firePending(k string, entry *pendingEntry) {
+func (n *notifier) firePending(k string, entry *pendingEntry) {
 	now := time.Now()
-	f.mu.Lock()
-	if f.stopped || f.pending[k] != entry {
-		f.mu.Unlock()
+	n.mu.Lock()
+	if n.stopped || n.pending[k] != entry {
+		n.mu.Unlock()
 		return
 	}
-	delete(f.pending, k)
-	f.savePendingLocked(now)
-	var cur map[string]any
-	var hostID string
-	for _, l := range f.all() {
-		if l.name() == entry.push.Host {
-			cur = l.pendingThread(entry.push)
-			hostID = f.idOfLocked(l)
-			break
-		}
-	}
-	f.mu.Unlock()
+	delete(n.pending, k)
+	n.savePendingLocked(now)
+	n.mu.Unlock()
+	cur, hostID := n.hosts.pendingNow(entry.push)
 	if !pendingStillApplies(entry.push, cur) {
 		return
 	}
 	if entry.push.Kind == pendingQuota {
-		f.sendQuotaReset(entry.push.Host, hostID, cur, entry.push.Window, entry.push.Due.Add(-f.opt.NotifyDelay))
+		n.sendQuotaReset(entry.push.Host, hostID, cur, entry.push.Window, entry.push.Due.Add(-n.delay))
 		return
 	}
 	if entry.push.Kind == pendingGoal {
-		f.sendGoal(entry.push.Host, hostID, entry.push.Thread, cur)
+		n.sendGoal(entry.push.Host, hostID, entry.push.Thread, cur)
 		return
 	}
-	f.sendSince(entry.push.Host, hostID, cur, entry.push.Due.Add(-f.opt.NotifyDelay))
+	n.sendSince(entry.push.Host, hostID, cur, entry.push.Due.Add(-n.delay))
 }
 
-// noticeLocked plans a push for a change of one thread's attention from prev
-// to next (both DTOs as the host sent them). prev nil is a thread the front
-// has not seen before: no push for old states, as on a host (V0.20).
-// Called with f.mu held; the send runs outside it.
+// notice plans a push for a change of one thread's attention from prev to
+// next (both DTOs as the host sent them) on host, whose install id is hostID.
+// prev nil is a thread the front has not seen before: no push for old
+// states, as on a host (V0.20). The send runs on its own goroutine.
 //
 // V0.notification-polish: every change of state cancels any waiting attention
 // push for the thread (and moving to working/settled/archived cancels any
 // waiting quota-reset push too). So done, working, done inside the wait is one
 // push, not two. V0.persist-delayed-pushes: pending waits are kept in KV so a
 // front restart within NotifyDelay does not lose them.
-func (f *Front) noticeLocked(l *link, prev, next map[string]any) {
-	if f.opt.Push == nil || prev == nil {
+func (n *notifier) notice(host, hostID string, prev, next map[string]any) {
+	if n.push == nil || prev == nil {
 		return
 	}
 	from, to := attentionOf(prev), attentionOf(next)
@@ -356,27 +411,47 @@ func (f *Front) noticeLocked(l *link, prev, next map[string]any) {
 	if id == "" {
 		return
 	}
-	host := l.name()
-	hostID := f.idOfLocked(l)
 	now := time.Now()
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	if quotaCancelledState(to) {
-		f.cancelPendingQuotaLocked(host, id, now)
+		n.cancelPendingQuotaLocked(host, id, now)
 	}
 	switch notify.PlanFor(from, to) {
 	case notify.Now:
-		f.cancelPendingLocked(pendingAttentionKey(host, id), now)
-		go f.send(host, hostID, next)
+		n.cancelPendingLocked(pendingAttentionKey(host, id), now)
+		go n.send(host, hostID, next)
 	case notify.Later:
-		f.schedulePendingLocked(pendingPush{
+		n.schedulePendingLocked(pendingPush{
 			Kind:   pendingAttention,
 			Host:   host,
 			Thread: id,
 			State:  to,
-			Due:    now.Add(f.opt.NotifyDelay),
+			Due:    now.Add(n.delay),
 		}, now)
 	default:
-		f.cancelPendingLocked(pendingAttentionKey(host, id), now)
+		n.cancelPendingLocked(pendingAttentionKey(host, id), now)
 	}
+}
+
+// schedule waits out p's due time, then sends it if it still applies; a
+// push already waiting under its key waits no more.
+func (n *notifier) schedule(p pendingPush) {
+	if n.push == nil {
+		return
+	}
+	now := time.Now()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.schedulePendingLocked(p, now)
+}
+
+// cancel drops the push waiting under key k, if any.
+func (n *notifier) cancel(k string) {
+	now := time.Now()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.cancelPendingLocked(k, now)
 }
 
 // send pushes one thread's state to this front's devices. host is the
@@ -385,47 +460,47 @@ func (f *Front) noticeLocked(l *link, prev, next map[string]any) {
 // its project's quiet hours is held for the summary when they end, and done
 // and blocked while the owner is away go into the batch
 // (V0.push-summary-batch, notify.RouteFor).
-func (f *Front) send(host, hostID string, m map[string]any) {
-	f.sendSince(host, hostID, m, time.Now())
+func (n *notifier) send(host, hostID string, m map[string]any) {
+	n.sendSince(host, hostID, m, time.Now())
 }
 
 // sendSince is send for a push that came up at at and waited since.
-func (f *Front) sendSince(host, hostID string, m map[string]any, at time.Time) {
+func (n *notifier) sendSince(host, hostID string, m map[string]any, at time.Time) {
 	d, err := dtoOf(m)
 	if err != nil {
-		f.opt.Logf("front: push: %v", err)
+		n.logf("front: push: %v", err)
 		return
 	}
 	if d.PushQuiet { // V0.200: an auto-merge at work is not news
 		return
 	}
 	now := time.Now()
-	if f.holding(host, d.ID, at) { // V0.goal-rules
+	if n.hosts.holding(host, d.ID, at) { // V0.goal-rules
 		return
 	}
 	state := string(d.Attention.State)
 	h := notify.Held{Host: host, Thread: d.ID, Project: d.ProjectID, State: state, At: at}
-	switch notify.RouteFor(state, f.presence.Watched(d.ID, now), d.QuietUntil, f.presence.Away(now), now) {
+	switch notify.RouteFor(state, n.presence.Watched(d.ID, now), d.QuietUntil, n.presence.Away(now), now) {
 	case notify.Drop:
 		return
 	case notify.Hold:
 		h.Until = *d.QuietUntil
-		if err := f.held.Hold(h); err != nil {
-			f.opt.Logf("front: push: hold: %v", err)
+		if err := n.held.Hold(h); err != nil {
+			n.logf("front: push: hold: %v", err)
 		}
 		return
 	case notify.Batch:
-		f.held.Batch(h)
+		n.held.Batch(h)
 		return
 	}
-	f.opt.Push.Notify(core.Owner, f.payloadOf(host, hostID, d))
+	n.push.Notify(core.Owner, n.payloadOf(host, hostID, d))
 }
 
 // payloadOf is the push of one thread's state.
-func (f *Front) payloadOf(host, hostID string, d api.Thread) push.Payload {
+func (n *notifier) payloadOf(host, hostID string, d api.Thread) push.Payload {
 	meta, detail := notify.AttentionDetail(d)
 	// V0.140: with several hosts a push says which one the thread runs on.
-	if host != "" && len(f.all()) > 1 {
+	if host != "" && n.hosts.hostCount() > 1 {
 		if meta == "" {
 			meta = host
 		} else {
@@ -440,19 +515,19 @@ func (f *Front) payloadOf(host, hostID string, d api.Thread) push.Payload {
 
 // flushHeld sends the held pushes that are due at now (V0.push-summary-batch):
 // one summary per project whose quiet hours ended, and the away batch.
-func (f *Front) flushHeld(now time.Time) {
-	if f.opt.Push == nil {
+func (n *notifier) flushHeld(now time.Time) {
+	if n.push == nil {
 		return
 	}
-	quiet, batch, err := f.held.Due(now, f.presence.LastSeen())
+	quiet, batch, err := n.held.Due(now, n.presence.LastSeen())
 	if err != nil {
-		f.opt.Logf("front: push: held: %v", err)
+		n.logf("front: push: held: %v", err)
 	}
 	for _, g := range quiet {
-		f.summarise(g, true, now)
+		n.summarise(g, true, now)
 	}
 	if len(batch) > 0 {
-		f.summarise(batch, false, now)
+		n.summarise(batch, false, now)
 	}
 }
 
@@ -469,15 +544,15 @@ type heldNow struct {
 // have been told: not a project or host it hides, not done when it turned
 // finished pushes off. One thread left is that thread's own push, which opens
 // it; more are "Acme: 1 asking, 3 finished", which opens the inbox.
-func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
+func (n *notifier) summarise(hs []notify.Held, quiet bool, now time.Time) {
 	var items []heldNow
 	for _, h := range hs {
 		if h.State == notify.HeldGoal || h.State == notify.HeldDeploy { // V0.goal-rules: a push of its own
-			f.sendAfterQuiet(h)
+			n.sendAfterQuiet(h)
 			continue
 		}
-		l, hostID, m := f.threadNamed(h.Host, h.Thread)
-		if l == nil || m == nil {
+		hostID, m, ok := n.hosts.threadNamed(h.Host, h.Thread)
+		if !ok || m == nil {
 			continue
 		}
 		d, err := dtoOf(m)
@@ -485,16 +560,16 @@ func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 			continue
 		}
 		state := string(d.Attention.State)
-		if d.PushQuiet || f.presence.Watched(d.ID, now) || !notify.Summarised(state, quiet) {
+		if d.PushQuiet || n.presence.Watched(d.ID, now) || !notify.Summarised(state, quiet) {
 			continue
 		}
-		if f.holding(h.Host, d.ID, h.At) { // V0.goal-rules
+		if n.hosts.holding(h.Host, d.ID, h.At) { // V0.goal-rules
 			continue
 		}
 		if d.QuietUntil != nil && now.Before(*d.QuietUntil) {
 			h.State, h.Project, h.Until = state, d.ProjectID, *d.QuietUntil
-			if err := f.held.Hold(h); err != nil {
-				f.opt.Logf("front: push: hold: %v", err)
+			if err := n.held.Hold(h); err != nil {
+				n.logf("front: push: hold: %v", err)
 			}
 			continue
 		}
@@ -507,8 +582,8 @@ func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 	if quiet && items[0].d.Project != "" {
 		title = items[0].d.Project // one group is one project
 	}
-	several := len(f.all()) > 1
-	f.opt.Push.Notify(core.Owner, push.Payload{For: func(s push.Subscription) (push.Payload, bool) {
+	several := n.hosts.hostCount() > 1
+	n.push.Notify(core.Owner, push.Payload{For: func(s push.Subscription) (push.Payload, bool) {
 		var mine []heldNow
 		for _, it := range items {
 			if s.Hidden.Hides(push.Origin{Host: it.host, ProjectID: it.d.ProjectID}) || (s.NoFinished && it.d.Attention.State == core.Done) {
@@ -520,7 +595,7 @@ func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 		case 0:
 			return push.Payload{}, false
 		case 1:
-			return f.payloadOf(mine[0].host, mine[0].hostID, mine[0].d), true
+			return n.payloadOf(mine[0].host, mine[0].hostID, mine[0].d), true
 		}
 		states := make([]string, len(mine))
 		for i, it := range mine {
@@ -534,60 +609,21 @@ func (f *Front) summarise(hs []notify.Held, quiet bool, now time.Time) {
 	}})
 }
 
-// threadNamed is a host's link by its name, its install id and its thread's
-// DTO; nil when the front follows no such host or the host no such thread.
-func (f *Front) threadNamed(host, id string) (*link, string, map[string]any) {
-	for _, l := range f.all() {
-		if l.name() != host {
-			continue
-		}
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		return l, f.idOfLocked(l), l.raw[id].m()
-	}
-	return nil, "", nil
-}
-
-// quotaResetLocked plans a push when a provider's quota window resets for a
-// thread (V0.quota-reset-wake): after NotifyDelay, if the thread still waits
-// (not working, settled or archived) and push is allowed, the front notifies
-// every device that asked for quota reset pushes (push.Prefs.QuotaReset).
-// V0.persist-delayed-pushes: persisted in KV so a front restart within
-// NotifyDelay does not lose the reset after the host recorded quotaResetSent.
-func (f *Front) quotaResetLocked(l *link, d map[string]any) {
-	if f.opt.Push == nil {
-		return
-	}
-	id, _ := d["threadId"].(string)
-	if id == "" {
-		return
-	}
-	window, _ := d["window"].(string)
-	now := time.Now()
-	f.schedulePendingLocked(pendingPush{
-		Kind:   pendingQuota,
-		Host:   l.name(),
-		Thread: id,
-		Window: window,
-		Due:    now.Add(f.opt.NotifyDelay),
-	}, now)
-}
-
-func (f *Front) sendQuotaReset(host, hostID string, m map[string]any, window string, at time.Time) {
+func (n *notifier) sendQuotaReset(host, hostID string, m map[string]any, window string, at time.Time) {
 	d, err := dtoOf(m)
 	if err != nil {
-		f.opt.Logf("front: push: %v", err)
+		n.logf("front: push: %v", err)
 		return
 	}
 	now := time.Now()
-	if f.holding(host, d.ID, at) { // V0.goal-rules
+	if n.hosts.holding(host, d.ID, at) { // V0.goal-rules
 		return
 	}
-	if !notify.Allowed(f.presence.Watched(d.ID, now), d.QuietUntil, now) {
+	if !notify.Allowed(n.presence.Watched(d.ID, now), d.QuietUntil, now) {
 		return
 	}
 	meta := "Quota reset"
-	if host != "" && len(f.all()) > 1 {
+	if host != "" && n.hosts.hostCount() > 1 {
 		meta = host + " · " + meta
 	}
 	detail := "Quota window reset; this thread still waits"
@@ -597,7 +633,7 @@ func (f *Front) sendQuotaReset(host, hostID string, m map[string]any, window str
 	pl := push.PayloadFor(d.ID, d.Title, "quota", meta, detail)
 	pl.Host = hostID
 	pl.Origin = &push.Origin{Host: host, ProjectID: d.ProjectID}
-	f.opt.Push.Notify(core.Owner, pl)
+	n.push.Notify(core.Owner, pl)
 }
 
 func dtoOf(m map[string]any) (api.Thread, error) {
