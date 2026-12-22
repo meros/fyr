@@ -28,9 +28,9 @@ import { DialogScrim } from "./motion-ui.tsx";
 import { AnchoredOverlay, Button, SegmentedControl } from "./ui/index.ts";
 import { MHeader } from "./phone-header.tsx";
 import { I } from "./phone-icons.tsx";
+import { useFront } from "./front.ts";
 
 export interface NewThreadFormViewProps {
-  phone?: boolean;
   onAddProject?: NewThreadFormOptions["onAddProject"];
   profiles: HostProfiles;
   hosts?: HostInfo[];
@@ -46,7 +46,7 @@ export interface NewThreadFormViewProps {
 }
 
 export function NewThreadFormView(p: NewThreadFormViewProps) {
-  const phone = !!p.phone;
+  const { phone } = useFront();
   const n = useNewThreadForm(p);
   const { form: f, cur, chip, folder, profiles, att } = n;
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -225,7 +225,6 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           if (!phone) pickRef.current?.focus();
         }
       }}
-      phone={phone}
       // On desktop, ProjectList opens as a popover anchored to the Project button; NewProjectStep opens as a modal
       // step (unanchored DialogScrim) so FolderPicker can layer cleanly above it without triggering outside-click dismiss.
       anchor={!phone && f.creating === null ? pickRef : undefined}
@@ -380,7 +379,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
             {missingButton}
           </div>
           <DraftLine n={n} />
-          <SlashList s={slash} phone />
+          <SlashList s={slash} />
           <textarea
             ref={promptRef}
             class="m-ta"
@@ -405,7 +404,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           <div class="m-defs">
             {!folderInMore && folderField}
             <div class="m-dl">Agent</div>
-            <AgentPill size="field" phone segs={newThreadAgent({ ...f, effort: n.effort, efforts: n.efforts }, profiles, n.pickModel, n.pickEffort)} />
+            <AgentPill size="field" segs={newThreadAgent({ ...f, effort: n.effort, efforts: n.efforts }, profiles, n.pickModel, n.pickEffort)} />
             {n.note && (
               <div class="m-mnote" role="status">
                 {n.note}

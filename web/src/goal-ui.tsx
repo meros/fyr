@@ -23,13 +23,13 @@ import { stateLine } from "./rows.ts";
 import type { Project } from "./types/project.ts";
 import type { Thread } from "./types/thread.ts";
 import { Button, Input, NoticeBar, cx } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 export interface GoalPageProps {
   g: Goal;
   threads: Record<string, Thread>;
   projects: Project[];
   now: number;
-  phone?: boolean;
   commands: ThreadCommands;
 }
 
@@ -64,7 +64,9 @@ function PointMark({ p }: { p: GoalPoint }) {
 
 /** A point's words in a field of their own. It keeps what the owner typed whatever the lead does to the list meanwhile;
  *  `gone`: the point left the list, so even unchanged words are saved as a new one. */
-function PointField({ first, label, action, phone, gone, onSave, onCancel }: { first: string; label: string; action: string; phone?: boolean; gone?: boolean; onSave(text: string): Promise<boolean>; onCancel?(): void }) {
+function PointField({ first, label, action, gone, onSave, onCancel }: { first: string; label: string; action: string; gone?: boolean; onSave(text: string): Promise<boolean>; onCancel?(): void }) {
+// the phone's buttons keep their touch size; the desktop's are small
+  const { phone } = useFront();
   const [text, setText] = useState(first);
   const [busy, press] = usePress();
   const field = useRef<HTMLInputElement>(null);
@@ -132,7 +134,7 @@ function pointBehind(p: GoalPoint, threads: Record<string, Thread>): string {
   return `${t.title || "Untitled"} · ${stateLine(t)}`;
 }
 
-function DoneWhen({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" | "phone">) {
+function DoneWhen({ g, threads }: Pick<GoalPageProps, "g" | "threads">) {
   const goals = useGoals();
   const [editing, setEditing] = useState<{ point: GoalPoint; at: number } | null>(null);
   const finished = !!g.finishedAt;
@@ -149,7 +151,7 @@ function DoneWhen({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" | "
           editing?.point.id === p.id ? (
             <li key={p.id} class="gp-e">
               {lost && <p key="lost" class="gs-n">The lead took this point out of the list while you wrote. Save puts your words back as a new one.</p>}
-              <PointField key="field" first={editing.point.text} gone={lost} label="Done when" action="Save" phone={phone} onCancel={() => setEditing(null)} onSave={async (text) => ((await (lost ? goals.addPoint(g, text) : goals.editPoint(g, p, { text }))) ? (setEditing(null), true) : false)} />
+              <PointField key="field" first={editing.point.text} gone={lost} label="Done when" action="Save" onCancel={() => setEditing(null)} onSave={async (text) => ((await (lost ? goals.addPoint(g, text) : goals.editPoint(g, p, { text }))) ? (setEditing(null), true) : false)} />
             </li>
           ) : (
             <li key={p.id} class={cx("gp-r", p.state)} data-point={p.id}>
@@ -186,7 +188,7 @@ function DoneWhen({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" | "
           ),
         )}
       </ul>
-      {!finished && <PointField first="" label="Add a point" action="Add" phone={phone} onSave={(text) => goals.addPoint(g, text)} />}
+      {!finished && <PointField first="" label="Add a point" action="Add" onSave={(text) => goals.addPoint(g, text)} />}
     </section>
   );
 }
@@ -261,7 +263,9 @@ function useStill(list: Thread[]): Thread[] {
   return order.current.flatMap((id) => by.get(id) ?? []);
 }
 
-function GoalThreads({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" | "phone">) {
+function GoalThreads({ g, threads }: Pick<GoalPageProps, "g" | "threads">) {
+// the phone's buttons keep their touch size; the desktop's are small
+  const { phone } = useFront();
   const goals = useGoals();
   const list = useStill(goalThreads(g, threads));
   const gone = g.threads.length - list.length;
@@ -295,10 +299,10 @@ function GoalThreads({ g, threads, phone }: Pick<GoalPageProps, "g" | "threads" 
 }
 
 /** The goal's title, and a field for it once the owner asks to rename it. */
-function GoalTitle({ g, renaming, done, phone }: { g: Goal; renaming: boolean; done(): void; phone?: boolean }) {
+function GoalTitle({ g, renaming, done }: { g: Goal; renaming: boolean; done(): void }) {
   const goals = useGoals();
   if (!renaming) return <h1 class="gh-t">{g.title || "Untitled"}</h1>;
-  return <PointField first={g.title} label="The goal's name" action="Save" phone={phone} onCancel={done} onSave={async (t) => ((await goals.rename(g, t)) ? (done(), true) : false)} />;
+  return <PointField first={g.title} label="The goal's name" action="Save" onCancel={done} onSave={async (t) => ((await goals.rename(g, t)) ? (done(), true) : false)} />;
 }
 
 /** The goal's ⋯ menu, in the header of both fronts. */
@@ -309,7 +313,9 @@ export function GoalMenu({ g, onRename }: { g: Goal; onRename(): void }) {
 
 /** The goal's page under its header: what it needs, its list, what happened, its threads, and a message to its lead. */
 export function GoalBody({ renaming, onRenamed, ...p }: GoalPageProps & { renaming: boolean; onRenamed(): void }) {
-  const { g, threads, projects, now, phone, commands } = p;
+  const { g, threads, projects, now, commands } = p;
+// the phone's buttons keep their touch size; the desktop's are small
+  const { phone } = useFront();
   const goals = useGoals();
   const [busy, press] = usePress();
   const lead = threads[g.lead];
@@ -331,7 +337,7 @@ export function GoalBody({ renaming, onRenamed, ...p }: GoalPageProps & { renami
       <div class="gl-b">
         <header class="gh">
           {project && <p class="gh-p ell">{project}</p>}
-          <GoalTitle g={g} renaming={renaming} done={onRenamed} phone={phone} />
+          <GoalTitle g={g} renaming={renaming} done={onRenamed} />
           <GoalBar g={g} />
           {/* One line of a fixed height, so what it says and offers changes in place. */}
           <div class="gh-s">
@@ -358,11 +364,11 @@ export function GoalBody({ renaming, onRenamed, ...p }: GoalPageProps & { renami
             )}
           </div>
         </header>
-        <DoneWhen g={g} threads={threads} phone={phone} />
+        <DoneWhen g={g} threads={threads} />
         <News {...p} />
-        <GoalThreads g={g} threads={threads} phone={phone} />
+        <GoalThreads g={g} threads={threads} />
         <GoalRules g={g} />
-        <GoalActs g={g} threads={threads} now={now} phone={phone} />
+        <GoalActs g={g} threads={threads} now={now} />
       </div>
       {!composer ? (
         <p class="gl-n">The lead thread is not here, so the goal cannot be written to.</p>
@@ -398,7 +404,9 @@ export function GoalPane(p: Omit<GoalPageProps, "phone"> & { onClose(): void }) 
 
 /** The sheet (phone) or dialog (desktop) that makes a goal of a thread, or puts more threads in the goal it is in.
  *  Nothing is ticked for the owner: a thread that started another does not say they belong together. */
-export function GoalPicker({ lead, threads, phone, onDone }: { lead: Thread; threads: Record<string, Thread>; phone?: boolean; /** closed; `goal` is the page to open */ onDone(goal?: string): void }) {
+export function GoalPicker({ lead, threads, onDone }: { lead: Thread; threads: Record<string, Thread>; /** closed; `goal` is the page to open */ onDone(goal?: string): void }) {
+// the phone's buttons keep their touch size; the desktop's are small
+  const { phone } = useFront();
   const goals = useGoals();
   const at = goals.of.get(lead.id);
   const into = at && !at.finishedAt ? at : undefined;
@@ -489,13 +497,14 @@ export function GoalPicker({ lead, threads, phone, onDone }: { lead: Thread; thr
 }
 
 /** The quiet offer under a thread's header, once it has started a third thread. "No" ends it for that thread. */
-export function GoalOfferBar({ t, n, phone }: { t: Thread; n: number; phone?: boolean }) {
+export function GoalOfferBar({ t, n }: { t: Thread; n: number }) {
+// the phone's buttons keep their touch size; the desktop's are small
+  const { phone } = useFront();
   const goals = useGoals();
   return (
     <NoticeBar
       tone="neutral"
       role="note"
-      phone={phone}
       class="goffer"
       summary={`This thread has started ${n} others. Follow them as one goal?`}
       actions={

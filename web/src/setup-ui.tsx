@@ -13,9 +13,11 @@ import { Empty, Group, LoadError, Skeleton } from "./settings/settings-rows.tsx"
 import { noteSetup } from "./settings/settings-count.ts";
 import { setupErrorGuidance } from "./setup-hint.ts";
 import { setupCardLabel, setupNeedsCard, stepPill, type GHAuthState, type GHRepoItem, ghAuthOf, ghReposOf, type SetupRepo, type SetupReport, type SetupStep } from "./setup.ts";
+import { useFront } from "./front.ts";
 
 /** Reads the first online addressable host's setup report (for the inbox card). Retries cleanly after a transient failure. */
-export function SetupInboxCard({ hosts, projectCount, phone, onOpen }: { hosts: HostInfo[]; projectCount: number; phone?: boolean; onOpen(): void }) {
+export function SetupInboxCard({ hosts, projectCount, onOpen }: { hosts: HostInfo[]; projectCount: number; onOpen(): void }) {
+  const { phone } = useFront();
   const api = useApi();
   const [report, setReport] = useState<SetupReport | null>(null);
   const hostId = hosts.find((h) => h.online && h.id)?.id;

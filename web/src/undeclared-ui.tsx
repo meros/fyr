@@ -33,6 +33,7 @@ export function UndeclaredStrip({ id }: { id: string }) {
   if (!s) return null;
   return (
     <NoticeBar
+      phone={false}
       tone="info"
       class="undb paused"
       textClass="undb-b"

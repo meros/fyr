@@ -8,6 +8,7 @@ import { copyToClipboard } from "./copy.ts";
 import { BottomSheet, DialogScrim } from "./motion-ui.tsx";
 import { Button } from "./ui/Button.tsx";
 import { cx } from "./ui/cx.ts";
+import { useFront } from "./front.ts";
 
 export type AskFn = (a: Ask) => Promise<boolean>;
 
@@ -17,7 +18,8 @@ export const ConfirmProvider = ConfirmContext.Provider;
 export const useAsk = () => useContext(ConfirmContext);
 
 /** Rendered by the single modal stack (dialog-state.ts) when a confirmation entry is active. */
-export function ConfirmDialog({ a, phone, isTop = true, onDone }: { a: Ask; phone: boolean; isTop?: boolean; onDone(ok: boolean): void }) {
+export function ConfirmDialog({ a, isTop = true, onDone }: { a: Ask; isTop?: boolean; onDone(ok: boolean): void }) {
+  const { phone } = useFront();
   const box = useRef<HTMLDivElement>(null);
   const ok = useRef<HTMLButtonElement>(null);
   const no = useRef<HTMLButtonElement>(null);

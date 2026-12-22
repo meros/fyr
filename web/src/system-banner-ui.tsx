@@ -21,7 +21,6 @@ export interface SystemBannerProps {
   threads: Record<string, Thread>;
   conn: string;
   now: number;
-  phone?: boolean;
   onThaw(id: HostId): Promise<string | null>;
   onRestartNow?: () => void;
   holdOk?: boolean;
@@ -34,7 +33,6 @@ export function SystemBanner({
   threads,
   conn,
   now,
-  phone,
   onThaw,
   onRestartNow,
   holdOk,
@@ -85,7 +83,6 @@ export function SystemBanner({
     return (
       <NoticeBar
         tone="err"
-        phone={phone}
         class="dbn fail frz"
         summaryClass="dbn-x"
         textClass="dbn-t"
@@ -114,7 +111,6 @@ export function SystemBanner({
     return (
       <NoticeBar
         tone="err"
-        phone={phone}
         class="dbn fail"
         summaryClass="dbn-x"
         textClass="dbn-t"
@@ -138,7 +134,6 @@ export function SystemBanner({
   return (
     <NoticeBar
       tone={tone}
-      phone={phone}
       class={`dbn ${line.tone}`}
       summaryClass="dbn-x"
       textClass="dbn-t"

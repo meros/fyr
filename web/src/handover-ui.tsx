@@ -30,6 +30,7 @@ import { strictEmptyError } from "./provider-policy.ts";
 import { tildePath } from "./paths.ts";
 import { ref } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
+import { useFront } from "./front.ts";
 
 interface HandoverProps {
   t: Thread;
@@ -56,7 +57,8 @@ async function fetchPlan(api: ReturnType<typeof useApi>, t: Thread, profile: str
   return r?.ok ? r.data : planGuess(t);
 }
 
-export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
+export function HandoverForm(p: HandoverProps) {
+  const { phone } = useFront();
   const api = useApi();
   const { hosts, now } = useHosts();
   const allProfiles = useContext(ProfilesContext);
@@ -100,7 +102,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   // on the header's ×. Not on the phone: its sheet takes the focus itself (motion-ui.tsx), with no field focused.
   /* eslint-disable react-hooks/exhaustive-deps -- the first focus, once, when the form opens */
   useEffect(() => {
-    if (!p.phone) root.current?.querySelector<HTMLElement>('select[aria-label="To"]')?.focus();
+    if (!phone) root.current?.querySelector<HTMLElement>('select[aria-label="To"]')?.focus();
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 
@@ -228,7 +230,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
   // V0.dialogs-review (16): Enter confirms, as in the confirmation and New thread, unless a control that uses Enter
   // itself has the focus. Desktop only: the phone has no keyboard, so its buttons carry no key hints either.
   const onKey = (e: KeyboardEvent) => {
-    if (p.phone || e.isComposing || e.defaultPrevented) return;
+    if (phone || e.isComposing || e.defaultPrevented) return;
     const el = e.target as HTMLElement | null;
     // A select whose list the owner opened (Space, F4, Alt+arrow, a click) uses Enter to take a choice, and some
     // browsers report that key to the page: that Enter must never hand the thread over.
@@ -246,7 +248,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
 
   return (
     <div class="ho-form" ref={root} onKeyDown={onKey} onMouseDown={(e) => (listOpen.current = (e.target as HTMLElement | null)?.tagName === "SELECT")} onChange={listShut} onFocusOut={listShut}>
-      <div class={`db ho-b${p.phone ? " ho-ph" : ""}`}>
+      <div class={`db ho-b${phone ? " ho-ph" : ""}`}>
         <div class="ho-from">
           From <b>{from}</b>
           {fromModel && <span class="ho-model"> · {fromModel}</span>}
@@ -342,7 +344,7 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
       {/* V0.dialogs-review (16): how the context goes over stands between the form and the buttons, outside the part
           that scrolls, so it is in view when the button is pressed. */}
       {!hostDown && (
-        <div class={`ho-plan${p.phone ? " ho-ph" : ""}`}>
+        <div class={`ho-plan${phone ? " ho-ph" : ""}`}>
           {/* plain text with its label: it is what will happen, not a control */}
           <div class="ho-rung" aria-live="polite">
             {shownPlan ? (
@@ -359,11 +361,11 @@ export function HandoverForm(p: HandoverProps & { phone?: boolean }) {
           </div>
         </div>
       )}
-      <div class={`df${p.phone ? " ho-ph" : ""}`}>
-        <Button class="btn" kbd={!p.phone ? "Esc" : undefined} onClick={p.onClose}>
+      <div class={`df${phone ? " ho-ph" : ""}`}>
+        <Button class="btn" kbd={!phone ? "Esc" : undefined} onClick={p.onClose}>
           Cancel
         </Button>
-        <Button variant="primary" class="btn p" kbd={!p.phone && !busy ? "⏎" : undefined} disabled={busy || !!blocked || !!hostDown || !profile} onClick={() => void confirm()}>
+        <Button variant="primary" class="btn p" kbd={!phone && !busy ? "⏎" : undefined} disabled={busy || !!blocked || !!hostDown || !profile} onClick={() => void confirm()}>
           {busy ? "Handing over…" : label}
         </Button>
       </div>
@@ -380,7 +382,8 @@ export function HandoverDialog(p: HandoverProps) {
 }
 
 /** Decision 0039, V0.trans-host-handover: quiet banner on a handed-over thread linking to its counterpart on the other host, built on ui/NoticeBar. Shared by desktop and phone. */
-export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
+export function HandoverLinkBar({ t }: { t: Thread }) {
+  const { phone } = useFront();
   const dir = useDirectory();
   const { hosts } = useHosts();
   const to = t.handedOverTo;
@@ -394,7 +397,6 @@ export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
       <NoticeBar
         tone="neutral"
         role="note"
-        phone={phone}
         class={`hobar${phone ? " m-hobar" : ""}`}
         textClass="ell"
         summary={
@@ -416,7 +418,6 @@ export function HandoverLinkBar({ t, phone }: { t: Thread; phone?: boolean }) {
     <NoticeBar
       tone="neutral"
       role="note"
-      phone={phone}
       class={`hobar from${phone ? " m-hobar" : ""}`}
       textClass="ell"
       summary={

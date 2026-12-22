@@ -30,6 +30,7 @@ import { QuietGroup } from "../quiet-ui.tsx";
 import { useAsk } from "../confirm-ui.tsx";
 import { Empty, Group, Row, SaveField, Seg, SetContext, useSet, type Fold } from "./settings-rows.tsx";
 import { isArchived } from "../archived.ts";
+import { useFront } from "../front.ts";
 
 export interface GroupActions {
   saveGroup(args: Record<string, unknown>): Promise<{ error: string | null; id?: string }>;
@@ -49,6 +50,7 @@ export function NewGroupPage({
   onCreate(name: string): Promise<string | null>;
 }) {
   const env = useSet();
+  const { phone } = useFront();
   const [name, setName] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,7 +58,7 @@ export function NewGroupPage({
 
   /* eslint-disable react-hooks/exhaustive-deps -- focus once on desktop mount only */
   useEffect(() => {
-    if (!env.phone) inputRef.current?.focus();
+    if (!phone) inputRef.current?.focus();
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 

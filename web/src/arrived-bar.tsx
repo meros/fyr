@@ -1,14 +1,15 @@
 import { type AnswerMove, arrivalText } from "./arrived.ts";
 import { NoticeBar } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** V0.arrived-from: the bar under a thread's header after an answer moved the owner here, built on ui/NoticeBar.
  *  The same on desktop and phone; the phone's buttons are 44 px for touch (the .m class). */
-export function ArrivedBar({ a, onBack, onDismiss, phone }: { a: AnswerMove; onBack(): void; onDismiss(): void; phone?: boolean }) {
+export function ArrivedBar({ a, onBack, onDismiss }: { a: AnswerMove; onBack(): void; onDismiss(): void }) {
+  const { phone } = useFront();
   const x = arrivalText(a);
   return (
     <NoticeBar
       tone="info"
-      phone={phone}
       class="arrived"
       textClass="arr-tx"
       icon={

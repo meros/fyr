@@ -6,14 +6,13 @@ import { useEffect, useRef } from "preact/hooks";
 import { HoverCard, usePopoverDismiss } from "../card-ui.tsx";
 import { BottomSheet, DialogScrim } from "../motion-ui.tsx";
 import type { Side } from "../popover.ts";
+import { useFront } from "../front.ts";
 
 export interface AnchoredOverlayProps {
   /** Whether the overlay is visible. */
   open: boolean;
   /** Called when the overlay closes (outside click, Escape, Back layer, or anchor leaving view). */
   onClose(): void;
-  /** True on phone viewports: renders a BottomSheet instead of a desktop popover/dialog. */
-  phone?: boolean;
   /** Trigger element ref. When provided on desktop, renders a positioned HoverCard; when omitted, renders a centered DialogScrim. */
   anchor?: RefObject<HTMLElement | null>;
   /** Preferred side for desktop anchored popover (default "below"). */
@@ -48,7 +47,6 @@ export interface AnchoredOverlayProps {
 export function AnchoredOverlay({
   open,
   onClose,
-  phone,
   anchor,
   place = "below",
   label,
@@ -65,6 +63,8 @@ export function AnchoredOverlay({
   onKeyDown,
   children,
 }: AnchoredOverlayProps) {
+  // On the phone: renders a BottomSheet instead of a desktop popover/dialog.
+  const { phone } = useFront();
   const innerPop = useRef<HTMLDivElement>(null);
   const popRef = panelRef ?? innerPop;
   const closeRef = useRef(onClose);

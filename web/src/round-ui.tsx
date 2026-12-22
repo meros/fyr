@@ -37,16 +37,17 @@ import { isAvailable, type Conn } from "./store.ts";
 import type { Project } from "./types/project.ts";
 import type { Thread } from "./types/thread.ts";
 import { ActionCard, ActionRow, Button, Callout, Disclosure, IconButton, Kbd, cx, type ActionItem } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 interface BodyProps {
   v: RoundView;
   t: Thread;
   projects: Project[];
-  phone?: boolean;
 }
 
 /** A question, an approval or a merge the agent asks for: the thread's Decision card. */
-function DecisionBody({ v, t, projects, phone }: BodyProps) {
+function DecisionBody({ v, t, projects }: BodyProps) {
+  const { phone } = useFront();
   const d = v.decision;
   if (!d) return null;
   const more = t.decisions.length - 1 + waitingRuns(t);
@@ -62,19 +63,19 @@ function DecisionBody({ v, t, projects, phone }: BodyProps) {
 }
 
 /** A command the agent asks the owner to run: the thread's docked Run card. Its output is in the thread. */
-function RunBody({ v, t, phone }: BodyProps) {
+function RunBody({ v, t }: BodyProps) {
   const dock = dockRun(t);
   if (!dock) return null;
-  return <DockRun phone={phone} o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={v.run} onShow={() => {}} />;
+  return <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={v.run} onShow={() => {}} />;
 }
 
 /** The shell of the cards a thread has no docked card for, the same as the Decision card's. */
-function PlainCard({ phone, header, lead, children, actions, state }: { phone?: boolean; header: string; lead?: ComponentChildren; children?: ComponentChildren; actions?: ActionItem[]; state: Thread["attention"]["state"] }) {
+function PlainCard({ header, lead, children, actions, state }: { header: string; lead?: ComponentChildren; children?: ComponentChildren; actions?: ActionItem[]; state: Thread["attention"]["state"] }) {
+  const { phone } = useFront();
   return (
     <ActionCard
       kind="approval"
       docked
-      phone={phone}
       class={phone ? "m-ask dcard" : "ask dcard"}
       headerClass={phone ? "m-ah" : "ah"}
       bodyClass={phone ? "m-abody" : "ab"}
@@ -84,7 +85,7 @@ function PlainCard({ phone, header, lead, children, actions, state }: { phone?: 
       lead={lead}
     >
       {children}
-      {actions && <ActionRow actions={actions} phone={phone} class="dec" rowClass="runc-b dec-b" />}
+      {actions && <ActionRow actions={actions} class="dec" rowClass="runc-b dec-b" />}
     </ActionCard>
   );
 }
@@ -96,29 +97,29 @@ const Lead = ({ text }: { text: string }) => (
 );
 
 /** A change ready to merge with no ask behind it: the need line's own Merge (V0.101), bound to the head it shows. */
-function MergeBody({ v, t, phone }: BodyProps) {
+function MergeBody({ v, t }: BodyProps) {
+  const { phone } = useFront();
   const n = rowNeed(t);
   if (!n) return null;
   const c = n.change;
   return (
-    <PlainCard phone={phone} state="asking" header={c.pr ? `Merge #${c.pr.number}` : "Merge"} lead={<MergeLead d={{}} title={c.pr?.title ?? c.title} hostId={t.hostId} />}>
+    <PlainCard state="asking" header={c.pr ? `Merge #${c.pr.number}` : "Merge"} lead={<MergeLead d={{}} title={c.pr?.title ?? c.title} hostId={t.hostId} />}>
       <div class={cx("eff", phone && "m-eff")}>
         <SensitiveCallout sensitive={changeSensitive(c)} />
         <MergeFactRows pr={c.pr} onChanges={() => v.open("changes")} />
       </div>
       <div class="dec">
-        <NeedLine c={c} onRun={v.run} send={v.send} thread={t} phone={phone} />
+        <NeedLine c={c} onRun={v.run} send={v.send} thread={t} />
       </div>
     </PlainCard>
   );
 }
 
-function SettleBody({ v, t, phone }: BodyProps) {
+function SettleBody({ v, t }: BodyProps) {
   const [busy, setBusy] = useState(false);
   const why = settleChip(t)?.why;
   return (
     <PlainCard
-      phone={phone}
       state={t.attention.state}
       header="Settle"
       lead={<Lead text={t.title || "Untitled"} />}
@@ -144,7 +145,7 @@ function SettleBody({ v, t, phone }: BodyProps) {
 }
 
 /** What cannot be answered here: its reason, Retry for a failed run, and the thread. */
-function OpenBody({ v, t, phone }: BodyProps) {
+function OpenBody({ v, t }: BodyProps) {
   const [busy, setBusy] = useState(false);
   const failed = t.attention.state === "failed";
   const next = failed && t.failure ? failureWords(t.failure).next : "";
@@ -166,7 +167,7 @@ function OpenBody({ v, t, phone }: BodyProps) {
     });
   actions.push({ id: "open", kind: actions.length ? "secondary" : "primary", label: "Open thread", kbd: "t", onClick: () => v.open() });
   return (
-    <PlainCard phone={phone} state={t.attention.state} header={rowState(t)} lead={<Lead text={t.title || "Untitled"} />} actions={actions}>
+    <PlainCard state={t.attention.state} header={rowState(t)} lead={<Lead text={t.title || "Untitled"} />} actions={actions}>
       {why && <p class="rd-why">{why}</p>}
     </PlainCard>
   );
@@ -217,12 +218,11 @@ function MergeItem({ m, v, busy }: { m: RoundMerge; v: RoundView; busy: boolean 
 
 /** V0.round-merges: several low-risk merges of one project, one press. Each is sent to its own thread and lands or fails
  *  by itself; what is left out or refused comes back as a card of its own. */
-function MergesBody({ v, phone }: BodyProps) {
+function MergesBody({ v }: BodyProps) {
   const busy = v.merges.some((m) => v.round?.sent.includes(m.item.key) || m.item.done);
   const n = v.merges.filter((m) => !m.item.out && !m.gone).length;
   return (
     <PlainCard
-      phone={phone}
       state="asking"
       header={`${v.merges.length} low-risk merges`}
       lead={<p class="rd-why">Low risk by their agents' own word. Each is merged by itself: one that fails, or that you leave out, comes back alone.</p>}
@@ -241,7 +241,7 @@ function MergesBody({ v, phone }: BodyProps) {
 }
 
 /** V0.goals-client: every point of a goal is done and nothing is open in its threads. */
-function FinishBody({ v, t, phone }: BodyProps) {
+function FinishBody({ v, t }: BodyProps) {
   const threads = useContext(ThreadsContext);
   const [busy, setBusy] = useState("");
   const g = t.goal;
@@ -252,7 +252,6 @@ function FinishBody({ v, t, phone }: BodyProps) {
   };
   return (
     <PlainCard
-      phone={phone}
       state="settled"
       header="Finish the goal"
       lead={<Lead text={`${g.title} is done`} />}
@@ -273,14 +272,13 @@ function FinishBody({ v, t, phone }: BodyProps) {
 }
 
 /** V0.goals-client: a point only the owner can tell, once there is something to look at. */
-function CheckBody({ v, t, phone }: BodyProps) {
+function CheckBody({ v, t }: BodyProps) {
   const [busy, setBusy] = useState(false);
   const g = t.goal;
   const point = g && goalAsk(g)?.point;
   if (!g || !point) return null;
   return (
     <PlainCard
-      phone={phone}
       state="asking"
       header="Only you can tell"
       lead={<Lead text={point.text} />}
@@ -337,14 +335,15 @@ function Progress({ r }: { r: Round }) {
 }
 
 /** "N left" and Not now, in the header of both fronts. With the card answered elsewhere it reads Next. */
-export function RoundTools({ v, phone }: { v: RoundView; phone?: boolean }) {
+export function RoundTools({ v }: { v: RoundView }) {
+  const { keys } = useFront();
   if (!v.round || !v.thread) return null;
   return (
     <span class="rd-tools">
       <span class="rd-left tnum" role="status">
         {roundLeft(v.round)} left
       </span>
-      <Button size="sm" class="rd-later" kbd={phone ? undefined : "s"} title={v.gone ? "On to the next card" : "Put it last in this round; nothing else changes"} onClick={() => !v.early() && v.later()}>
+      <Button size="sm" class="rd-later" kbd={keys ? "s" : undefined} title={v.gone ? "On to the next card" : "Put it last in this round; nothing else changes"} onClick={() => !v.early() && v.later()}>
         {v.gone ? "Next" : "Not now"}
       </Button>
     </span>
@@ -358,11 +357,11 @@ interface RoundProps {
   hosts: HostInfo[];
   conn: Conn;
   now: number;
-  phone?: boolean;
 }
 
 /** The round under its header: the progress line, then the card in view or the end. */
-export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: RoundProps) {
+export function RoundScreen({ v, sec, projects, hosts, conn, now }: RoundProps) {
+  const { phone } = useFront();
   const r = v.round;
   const t = v.thread;
   const { of: goalOf } = useGoals();
@@ -402,18 +401,19 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now, phone }: Round
             </Callout>
           )}
           <RoundPlaceContext.Provider value={{ onChanges: () => v.open("changes") }}>
-            <Body v={v} t={t} projects={projects} phone={phone} />
+            <Body v={v} t={t} projects={projects} />
           </RoundPlaceContext.Provider>
         </div>
       ) : (
-        <RoundEnd v={v} r={r} sec={sec} hosts={hosts} conn={conn} now={now} phone={phone} />
+        <RoundEnd v={v} r={r} sec={sec} hosts={hosts} conn={conn} now={now} />
       )}
     </div>
   );
 }
 
 /** The end: what still moves and the next wake-up, what was put off, or that Fyr has no answer (never all clear then). */
-function RoundEnd({ v, r, sec, hosts, conn, now, phone }: Omit<RoundProps, "projects"> & { r: Round }) {
+function RoundEnd({ v, r, sec, hosts, conn, now }: Omit<RoundProps, "projects"> & { r: Round }) {
+  const { phone } = useFront();
   const listed = useMemo(() => [...sec.pinned, ...SECTIONS.flatMap((s) => sec[s.key])], [sec]);
   const running = useMemo(() => homeRunning(listed), [listed]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now

@@ -46,6 +46,7 @@ import {
 } from "./ui/index.ts";
 import { changeGitHubMerge } from "./workflow-scope.ts";
 import { clockTime } from "./format.ts";
+import { useFront } from "./front.ts";
 
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
@@ -86,7 +87,7 @@ function offerKind(cls: string): ActionButtonKind {
 /** V0.101 (decision 0024 sections 5 and 9), Decision 0049 Pillar 4: why the change waits on the owner, inline on its card,
  *  powered by ui/ActionRow (unified primary/secondary/danger buttons, Merge on GitHub + Check now, and ChangeLine).
  *  V0.round: a change ready to merge with no ask behind it shows this line in a round too. */
-export function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: Change; onRun: Run; send: Send; mergeDecision?: Decision; thread?: Pick<Thread, "id" | "hostId">; phone?: boolean }) {
+export function NeedLine({ c, onRun, send, mergeDecision, thread }: { c: Change; onRun: Run; send: Send; mergeDecision?: Decision; thread?: Pick<Thread, "id" | "hostId"> }) {
   const n = c.need!;
   const look = needLook(n);
   const merge = stripMerge(c);
@@ -182,7 +183,6 @@ export function NeedLine({ c, onRun, send, mergeDecision, thread, phone }: { c: 
     <Callout inline tone={n.muted ? "neutral" : "beam"} role={n.muted ? "" : "status"} class={cx("chneed", n.cause, n.muted && "muted")}>
       <ActionRow
         inline
-        phone={phone}
         busy={busy !== null}
         leading={
           <>
@@ -223,7 +223,6 @@ function OfferBar({
   send,
   mergeDecision,
   thread,
-  phone,
 }: {
   on: string;
   offers?: Offer[];
@@ -234,7 +233,6 @@ function OfferBar({
   send?: Send;
   mergeDecision?: Decision;
   thread?: Pick<Thread, "id" | "hostId">;
-  phone?: boolean;
 }) {
   // V0.dialogs-review: a merge the need strip already offers has no second button here; its newest output stays one
   // press away (the ▤ reads every shown offer's runs).
@@ -286,7 +284,6 @@ function OfferBar({
       <ActionRow
         actions={actions}
         busy={starting !== null}
-        phone={phone}
         rowClass="offb"
         trailing={
           /* the newest run's output, one press away, on a control of its own: a button cannot hold a button */
@@ -352,7 +349,6 @@ export function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: 
       </Button>
       <AnchoredOverlay
         open={open}
-        phone
         anchor={btn}
         label={label}
         sheetClass="lensm phone"
@@ -371,7 +367,7 @@ export function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: 
 
 /** The Changes tab's list (V0.59 (8)): the open changes, newest first, above the branch diff; V0.98 (3): then the
  *  done ones, folded under "Done here", each with why it finished. */
-export function ChangeList({ t, onRun, phone }: { t: Thread; onRun: Run; phone?: boolean }) {
+export function ChangeList({ t, onRun }: { t: Thread; onRun: Run }) {
   const { open, done } = openAndDone(t);
   // V0.project-playbook: where a merged change is among the project's stages.
   const project = projectOf(t, useDirectory().projects);
@@ -380,7 +376,7 @@ export function ChangeList({ t, onRun, phone }: { t: Thread; onRun: Run; phone?:
   return (
     <section class="chl" aria-label="Changes">
       {open.map((c) => (
-        <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} project={project} phone={phone} />
+        <ChangeCard key={c.id} c={c} cwd={t.cwd} onRun={onRun} thread={t} stages={stages} project={project} />
       ))}
       {done.length > 0 && (
         <Disclosure
@@ -419,7 +415,6 @@ export function ChangeCard({
   thread,
   stages,
   project,
-  phone,
 }: {
   c: Change;
   cwd?: string;
@@ -431,8 +426,8 @@ export function ChangeCard({
   stages?: PlaybookEntry[];
   /** V0.board-view: the change's project, so a repo target reads as its name */
   project?: Pick<Project, "name" | "repo">;
-  phone?: boolean;
 }) {
+  const { phone } = useFront();
   const api = useApi();
   const send: Send = async (action, args) => {
     if (!thread) return (onRun(action, args), null);
@@ -525,7 +520,7 @@ export function ChangeCard({
           </Callout>
         )}
         {mergeDecision && <MergeBrief d={mergeDecision} hostId={thread?.hostId} />}
-        {c.need && <NeedLine c={c} onRun={onRun} send={send} mergeDecision={mergeDecision} thread={thread} phone={phone} />}
+        {c.need && <NeedLine c={c} onRun={onRun} send={send} mergeDecision={mergeDecision} thread={thread} />}
         {autoMergeLine(c) && <div class="chauto setd">{autoMergeLine(c)}</div>}
         {parked && (
           <div class="chparked setd" title="It comes back to Your move when something on it changes">
@@ -562,7 +557,7 @@ export function ChangeCard({
             )}
           </div>
         )}
-        <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} mergeDecision={mergeDecision} thread={thread} phone={phone} />
+        <OfferBar on={c.id} offers={c.offers} runs={c.runs} change={c} cwd={cwd} onRun={onRun} send={send} mergeDecision={mergeDecision} thread={thread} />
         {c.done && <div class="chdonel setd">{doneText(c, hhmm)}</div>}
       </CardBody>
     </Card>
