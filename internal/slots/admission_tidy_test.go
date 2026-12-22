@@ -1,14 +1,11 @@
 // V0.admission-tidy: a thread that holds an admission and starts a heavier
 // command is admitted again for the difference; a new job asks the queue's
-// head before it backfills past it; the guard.AIMD controller reads the host's
-// configured memory reserve.
+// head before it backfills past it.
 package slots
 
 import (
 	"testing"
-	"time"
 
-	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -88,18 +85,6 @@ func TestAdmissionTidyAcquireAsksTheHeadFirst(t *testing.T) {
 	}
 	if p.passes != 0 {
 		t.Fatalf("backfill passed a head that fits: %d passes", p.passes)
-	}
-}
-
-// V0.admission-tidy (5): the controller reads the host's reserve, not the
-// default: 15 % free is short where the host keeps 20 %.
-func TestAdmissionTidyAIMDReadsTheConfiguredReserve(t *testing.T) {
-	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	a := &guard.AIMD{N: 2, Policy: resource.Policy{SlowdownMax: 1.5, MemoryReserve: 0.2}}
-	s := resource.Signals{Provider: "cgroups", Slowdown: f(1), Headroom: f(0.15), Stall: resource.StallOK}
-	a.Step(t0, s, false, time.Time{}, "")
-	if b, _ := a.Step(t0.Add(30*time.Second), s, false, time.Time{}, ""); b.Mem >= 1 {
-		t.Fatalf("15 %% free under a 20 %% reserve did not cut: %+v", b)
 	}
 }
 

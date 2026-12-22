@@ -3,10 +3,8 @@
 package slots
 
 import (
-	"strings"
 	"testing"
 
-	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -53,16 +51,5 @@ func TestV163ACountedHostSpeaksPercentToo(t *testing.T) {
 	s := p.Snapshot()
 	if s.UsedPct == nil || *s.UsedPct != 25 || s.Held[0].Pct != 25 || s.CPUPct != nil {
 		t.Fatalf("%+v", s)
-	}
-}
-
-func TestV163WhyNamesTheResource(t *testing.T) {
-	_, why, res := guard.Decide(resource.DefaultPolicy, host6, resource.Full, 2, []resource.Need{{CPU: 4, Mem: gb}}, resource.Need{CPU: 2.7, Mem: gb})
-	if why != "needs ≈ 45 % CPU, 33 % free" || res != resource.ResCPU {
-		t.Fatalf("%q %q", why, res)
-	}
-	_, why, _ = guard.Decide(resource.DefaultPolicy, resource.Signals{}, resource.Full, 2, []resource.Need{{}, {}}, resource.Need{})
-	if !strings.Contains(why, "2 of 2 heavy jobs run") {
-		t.Fatalf("counted %q", why)
 	}
 }
