@@ -2,6 +2,8 @@ package hostload
 
 import (
 	"testing"
+
+	"github.com/meros/fyr/internal/cgroup"
 )
 
 // Without /proc the Mac's sampler reads sysctl: a provider, a capacity of
@@ -18,10 +20,10 @@ func TestDarwinSamplerReadsSysctl(t *testing.T) {
 	if l.Load[0] <= 0 && l.Load[1] <= 0 && l.Load[2] <= 0 {
 		t.Fatalf("load %v", l.Load)
 	}
-	if !CanBurst() {
+	if !cgroup.CanBurst() {
 		t.Fatal("no per-thread CPU clock")
 	}
-	if v, ok := Burst(); !ok || v < 1 {
+	if v, ok := cgroup.Burst(); !ok || v < 1 {
 		t.Fatalf("burst %v %v", v, ok)
 	}
 }

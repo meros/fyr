@@ -8,7 +8,7 @@ unexport FYR_LAYOUT_TIMING
 OUT ?= bin
 BUILD_ID ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null)$(shell git diff --quiet 2>/dev/null || echo -dirty-$$(date +%s))
 
-.PHONY: build web web-deps node-lts go test test-ci test-go test-race test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-auth
+.PHONY: build web web-deps node-lts go test test-ci test-go go-vet-darwin test-race test-web test-timing install run go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout web-auth
 
 build: web go
 
@@ -25,7 +25,7 @@ go:
 	go build -ldflags "-X main.buildID=$(BUILD_ID)" -o $(OUT)/ ./cmd/fyrd ./cmd/fyr
 
 # The phases run side by side (-j): the build of web/dist first, because the Go packages embed it and the layout test
-# serves it; then go vet, gofmt, go test, the typecheck, the hooks lint, the web unit tests and the layout test at once.
+# serves it; then go vet (for this host and for macOS), gofmt, go test, the typecheck, the hooks lint, the web unit tests and the layout test at once.
 # Output stays grouped per phase. `make test-go` and `make test-web` run one side, in series.
 # GNU make before 4.0 (macOS's /usr/bin/make is 3.81) has no --output-sync; its output then interleaves.
 SYNC := $(if $(filter 3.%,$(MAKE_VERSION)),,--output-sync=target)
@@ -36,7 +36,7 @@ SYNC := $(if $(filter 3.%,$(MAKE_VERSION)),,--output-sync=target)
 # every size.
 test: web-deps
 	cd web && npm run build
-	$(MAKE) -j7 $(SYNC) go-vet go-fmt go-test web-typecheck web-lint web-unit web-layout CACHED=1 LAYOUT_SIZES=390x844 LAYOUT_TABS=4
+	$(MAKE) -j8 $(SYNC) go-vet go-vet-darwin go-fmt go-test web-typecheck web-lint web-unit web-layout CACHED=1 LAYOUT_SIZES=390x844 LAYOUT_TABS=4
 	$(MAKE) web-auth CACHED=1 # alone: beside the layout test its Chrome and Go build break the long-task budget and raise the memory peak
 
 # The CI gate (pr.yml, test.yml, scripts/ci-local.sh): run all Go checks, web checks and web-auth in parallel first,
@@ -44,16 +44,22 @@ test: web-deps
 # saturates the other's cores or memory.
 test-ci: web-deps
 	cd web && npm run build
-	$(MAKE) -j7 $(SYNC) go-vet go-fmt go-test web-typecheck web-lint web-unit web-auth
+	$(MAKE) -j8 $(SYNC) go-vet go-vet-darwin go-fmt go-test web-typecheck web-lint web-unit web-auth
 	$(MAKE) web-layout FYR_LAYOUT_TIMING=1
 
-test-go: go-vet go-fmt go-test
+test-go: go-vet go-vet-darwin go-fmt go-test
 
 go-vet:
 	go vet ./...
 	@if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists gtk+-3.0 ayatana-appindicator3-0.1; then \
 		CGO_ENABLED=1 go vet ./cmd/fyr-desktop; \
 	fi
+
+# V0.darwin-gate: the Mac build, compiled on Linux, tests included: the release ships darwin, and no other step of the
+# gate reads a _darwin.go file. CGO off and -trimpath as in scripts/release.sh, so both use the same build cache.
+go-vet-darwin:
+	GOOS=darwin GOARCH=arm64 go vet -trimpath ./...
+	GOOS=darwin GOARCH=amd64 go vet -trimpath ./...
 
 # V0.lint-gates: gofmt's layout is the only one; the gate fails and names every tracked file gofmt would change.
 go-fmt:

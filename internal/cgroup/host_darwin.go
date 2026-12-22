@@ -16,14 +16,14 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// hostMemory reads the RAM, what is available and the memory stall: the
+// HostMemory reads the RAM, what is available and the memory stall: the
 // kernel's pressure level (1 normal, 2 warn, 4 critical) or the swap traffic
 // (swapStall), whichever is worse. Available is the smaller of the kernel's
 // own share (`kern.memorystatus_level`, what memory_pressure prints) and the
 // page counts (availablePages): the kernel's share stands still until memory
 // is reclaimed (85 % with 10 GB of 24 just allocated and 0.1 GB free), and is
 // right from there on.
-func hostMemory() (total, avail uint64, stall Stall, ok bool) {
+func HostMemory() (total, avail uint64, stall Stall, ok bool) {
 	total, err := unix.SysctlUint64("hw.memsize")
 	if err != nil || total == 0 {
 		return 0, 0, "", false
@@ -150,7 +150,7 @@ func (m *swapMeter) read(now time.Time) swapRates {
 // kernel drops (speculative, purgeable, file cache) and half of the programs'
 // own, which it compresses instead of leaving them out altogether; macOS keeps
 // few pages free, so without those the figure reads far too low. While the
-// kernel swaps out, the compressor has made no room and hostMemory counts none
+// kernel swaps out, the compressor has made no room and HostMemory counts none
 // of the programs' own (a job of 17 GB that does not compress, swapping: 30 %
 // free with them, 16 % without).
 func availablePages(free, speculative, purgeable, external, internal uint64) uint64 {
@@ -168,8 +168,8 @@ func pressureLevel(lvl uint32) Stall {
 	return StallOK
 }
 
-// hostLoadavg reads vm.loadavg: struct loadavg { fixpt_t ldavg[3]; long fscale; }.
-func hostLoadavg() ([3]float64, bool) {
+// HostLoadavg reads vm.loadavg: struct loadavg { fixpt_t ldavg[3]; long fscale; }.
+func HostLoadavg() ([3]float64, bool) {
 	b, err := unix.SysctlRaw("vm.loadavg")
 	if err != nil {
 		return [3]float64{}, false

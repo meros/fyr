@@ -1,6 +1,6 @@
 # V0.hostload: the load Sampler and the guard's Mechanism live in internal/hostload; internal/cgroup keeps the mechanism
 
-No rule change. A move; no behaviour change.
+No rule change. A move; no behaviour change. *Amended by V0.darwin-gate: the darwin files export the names too.*
 
 (1) **internal/hostload** holds what reads the host's load and what composes the mechanism for the guard: the `Sampler` and the `Load` that `GET /api/load` answers (`load.go`), its per-thread history (`history.go`) and processes (`procs.go`), the pressure signals it reads each tick (`signals.go`), `CPUPressureNow` (`slowdown.go`), the agents' own limits (`ownlimit.go`), the undeclared-work side (`undeclared_sampler.go`), `Mechanism` and `ProcMechanism` (`mechanism.go`) and `JobHints` (`jobhints.go`). The JSON of `GET /api/load` is the same.
 

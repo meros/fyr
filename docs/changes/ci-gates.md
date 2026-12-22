@@ -1,6 +1,6 @@
 # V0.ci-gates: a PR runs main's gate, the Linux desktop shell is built on every PR and on main, and a PR that changes macos/ compiles Fyr.app, advisory
 
-→ V0.ci-self-hosted, V0.mac-ci, decision 0038. *Amends V0.ci-self-hosted: a PR's gate is `make test-ci` and the Nix packages, not `make test`.*
+→ V0.ci-self-hosted, V0.mac-ci, decision 0038. *Amends V0.ci-self-hosted: a PR's gate is `make test-ci` and the Nix packages, not `make test`.* *Amended by V0.darwin-gate: `make test-ci` also type-checks the Go code for macOS.*
 
 Why: no gate compiled the Linux GTK shell. `cmd/fyr-desktop`'s window, tray and offline page are `linux && cgo`, and the Makefile runs Go with `CGO_ENABLED=0`, so `go vet` and `go test` saw only its stub; main built only `.#fyr` and a PR no Nix package at all. A Swift error in `macos/` showed up only in the release run on main. main's gate was `make test`'s parts written out by hand in `test.yml`, while the Makefile said CI ran `make test FYR_LAYOUT_TIMING=1`, which would have failed (make exports a command-line variable, and a Go test refuses any `FYR_` variable). `scripts/ci-local.sh` said PRs start no workflow.
 
