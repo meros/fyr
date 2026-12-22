@@ -12,6 +12,7 @@ import { Button, IconButton, type ButtonVariant } from "./Button.tsx";
 import { Card, CardFooter, CardHeader, CodeWell } from "./Card.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { cx, type SurfaceElevation, type Tone } from "./cx.ts";
+import { useFront } from "../front.ts";
 
 export type ActionCardKind = "question" | "approval" | "merge" | "command";
 
@@ -36,7 +37,8 @@ export interface ActionRuleOffer {
 
 /** Suggested approval rule box rendered inside approval ActionCards/ActionRows on desktop and phone.
  *  Never steals focus (SPEC U26); touch-sized on phone (44 px buttons). */
-export function RuleOfferBox({ offer, onRule, phone }: ActionRuleOffer & { phone?: boolean }) {
+export function RuleOfferBox({ offer, onRule }: ActionRuleOffer) {
+  const { phone } = useFront();
   const [busy, setBusy] = useState<{ key: string; accept: boolean } | null>(null);
   const pending = busy && busy.key === offer.key ? busy : null;
   const press = async (accept: boolean) => {
@@ -130,10 +132,11 @@ export interface ActionRowProps {
   ruleOffer?: ActionRuleOffer | null;
   /** Disables action buttons while a submission is in flight. */
   busy?: boolean;
-  /** Phone layout: omits desktop keyboard hints and renders secondary choice descriptions below the row. */
-  phone?: boolean;
   /** Inline mode (e.g. ChangeCard NeedLine inside Callout inline): renders controls as direct flex siblings without outer wrapper divs. */
   inline?: boolean;
+  /** The phone layout; the front's (useFront) when left out. The conversation's run cards (runcard-ui.tsx) pass false:
+   *  they draw the desktop row on both fronts. */
+  phone?: boolean;
   /** Optional elements rendered before the buttons in the row. */
   leading?: ComponentChildren;
   /** Optional elements rendered after the buttons in the row. */
@@ -164,13 +167,16 @@ export function ActionRow({
   changeLine,
   ruleOffer,
   busy = false,
-  phone = false,
   inline = false,
+  phone: phoneProp,
   leading,
   trailing,
   class: className,
   rowClass,
 }: ActionRowProps) {
+  // Phone layout: omits desktop keyboard hints and renders secondary choice descriptions below the row.
+  const front = useFront();
+  const phone = phoneProp ?? front.phone;
   const { checking, onOpenGitHub, onCheckNow } = useGitHubMergeRefresh(githubMerge, onRefresh);
   const canCheck = !!githubMerge?.change && !!onRefresh;
   const hasInlineCopy = actions.some((a) => a.kind === "copy");
@@ -295,7 +301,7 @@ export function ActionRow({
 
   return (
     <>
-      {ruleOffer && <RuleOfferBox offer={ruleOffer.offer} onRule={ruleOffer.onRule} phone={phone} />}
+      {ruleOffer && <RuleOfferBox offer={ruleOffer.offer} onRule={ruleOffer.onRule} />}
       <div class={cx("ui-ar", className)}>
         <div class={cx("ui-ar-row", rowClass)}>
           {leading}
@@ -330,8 +336,6 @@ export interface ActionCardProps {
   elevation?: SurfaceElevation;
   /** Docked above the thread composer (desktop or phone). */
   docked?: boolean;
-  /** Phone layout flag (44 px collapse toggle and touch ergonomics). */
-  phone?: boolean;
   /** Collapsible state for docked phone cards (or any collapsible ActionCard). */
   collapsed?: boolean;
   onCollapse?: () => void;
@@ -359,6 +363,9 @@ export interface ActionCardProps {
   "data-fyr-busy"?: string;
   tabIndex?: number;
   onKeyDown?: (e: KeyboardEvent) => void;
+  /** The phone layout; the front's (useFront) when left out. The conversation's run cards (runcard-ui.tsx) pass false:
+   *  they draw the desktop card on both fronts. */
+  phone?: boolean;
 }
 
 /** One composable card shell for every owner action surface across Desktop and Phone. */
@@ -369,7 +376,6 @@ export function ActionCard({
   tone = "beam",
   elevation,
   docked = false,
-  phone = false,
   collapsed = false,
   onCollapse,
   collapseLabel,
@@ -392,7 +398,11 @@ export function ActionCard({
   "data-fyr-busy": fyrBusy,
   tabIndex,
   onKeyDown,
+  phone: phoneProp,
 }: ActionCardProps) {
+  // Phone layout: a 44 px collapse toggle and touch ergonomics.
+  const front = useFront();
+  const phone = phoneProp ?? front.phone;
   const resolvedElevation: SurfaceElevation = elevation ?? (docked ? "float" : "raised");
   return (
     <Card

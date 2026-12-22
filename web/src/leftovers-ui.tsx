@@ -41,6 +41,7 @@ export function LeftoverStrip({ id, now }: { id: string; now: number }) {
   const text = stripText(f.items, now);
   return (
     <NoticeBar
+      phone={false}
       tone="neutral"
       class="lftb"
       textClass="lftb-b"

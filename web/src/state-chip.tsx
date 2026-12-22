@@ -5,8 +5,10 @@
 import { ThreadIcon, stateClass } from "./icons.tsx";
 import { stateChip } from "./rows.ts";
 import type { Thread } from "./types/thread.ts";
+import { useFront } from "./front.ts";
 
-export function StateChip({ t, phone }: { t: Thread; phone?: boolean }) {
+export function StateChip({ t }: { t: Thread }) {
+  const { phone } = useFront();
   const st = t.attention.state;
   const c = stateChip(t);
   // Phone: no title, there is no hover; the chips open Details, whose State row has the whole line.

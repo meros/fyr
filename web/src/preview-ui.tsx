@@ -14,6 +14,7 @@ import { requestFullscreen, useLayer } from "./fullscreen.ts";
 import { doubleTap, type Point, type Tap } from "./zoom.ts";
 import { StlView } from "./stl-view.tsx";
 import { ViewerBar, useFrameZoom, usePanZoom, useZoomKeys } from "./viewer-ui.tsx";
+import { useFront } from "./front.ts";
 
 /** An image the viewer shows: a preview card's, or an attachment the owner sent (V0.165). */
 export interface ViewerImage {
@@ -409,9 +410,10 @@ export function PreviewViewer() {
 /**
  * The thread's previews, newest first; a tap scrolls to the card. V0.filmstrip-fold: on both fronts one "N previews"
  * line until a press opens it, with a × that hides it for this thread on this device (the header's PreviewsChip
- * brings it back). `phone` only sizes it for a finger: the line and the × are 44 px there, 28 px on the desktop.
+ * brings it back). The phone (useFront) only sizes it for a finger: the line and the × are 44 px there, 28 px on the desktop.
  */
-export function Filmstrip({ cards, threadRef, phone }: { cards: PreviewCard[]; threadRef: string; phone?: boolean }) {
+export function Filmstrip({ cards, threadRef }: { cards: PreviewCard[]; threadRef: string }) {
+  const { phone } = useFront();
   const { hidden, open } = useFilmstrip(threadRef);
   const root = useRef<HTMLDivElement>(null);
   const view = filmstripView(cards.length, hidden, open);
@@ -463,7 +465,8 @@ export function useHiddenPreviews(threadRef: string, host: HostId | undefined, e
  * the strip shows. A press shows the strip open in the conversation (`onShow` moves there). The phone's chip sits in a
  * 44 px button, as the folder chip beside it; the desktop's is the 24 px chip.
  */
-export function PreviewsChip({ threadRef, host, events, phone, onShow }: { threadRef: string; host?: HostId; events: FyrEvent[] | undefined; phone?: boolean; onShow(): void }) {
+export function PreviewsChip({ threadRef, host, events, onShow }: { threadRef: string; host?: HostId; events: FyrEvent[] | undefined; onShow(): void }) {
+  const { phone } = useFront();
   const count = useHiddenPreviews(threadRef, host, events);
   if (!count) return null;
   const label = previewsLabel(count);

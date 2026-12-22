@@ -122,11 +122,15 @@ test("every Run card is an ActionCard of kind command with an ActionRow: inline,
   const ctx = (v: ComponentChild) => app(h(RunCards.Provider, { value: { t, onRun() {} } }, v));
   // docked (desktop and phone): the full card, not a chip
   for (const phone of [false, true]) {
-    withMount(app(h(DockRun, { o: req("a"), t, more: 1, phone, onRun() {}, onShow() {} })), (m) => {
-      assert.deepEqual(kindOf(m), ["command"]);
-      assert.ok(m.find(".ui-card.dockrun .ui-ar"));
-      assert.match(m.text(), /\+1 more/);
-    });
+    withMount(
+      app(h(DockRun, { o: req("a"), t, more: 1, onRun() {}, onShow() {} })),
+      (m) => {
+        assert.deepEqual(kindOf(m), ["command"]);
+        assert.ok(m.find(".ui-card.dockrun .ui-ar"));
+        assert.match(m.text(), /\+1 more/);
+      },
+      { front: phone ? "phone" : "desktop" },
+    );
   }
   // inline in the conversation, once the card is not the docked one
   const t2 = thread("t_r2", "waiting", "needs", { offers: [req("a"), req("b")], runs: [] } as Partial<ThreadDTO>);
@@ -203,7 +207,7 @@ test("one Merge confirmation: the dialog has the sensitive callout, the brief an
   const a: MergeAsk = { number: 42, title: "Sign-in check", repo: "acme/app", sensitive: "It changes the sign-in", decision: mergeDec, choose: true, run: async () => null };
   // The dialog's body (callout, brief, picker) is the same on both fronts; only its frame differs (a dialog on the
   // desktop, a sheet with a Back layer on the phone, which test/dom.ts has no history for).
-  withMount(app(h(MergeDialog, { a, phone: false, onDone() {} })), (m) => {
+  withMount(app(h(MergeDialog, { a, onDone() {} })), (m) => {
     const body = m.one(".prv-dlg");
     assert.ok(body.querySelector(".chsens"));
     assert.ok(body.querySelector(".mb"));
@@ -242,12 +246,12 @@ test("the phone's docked card folds to its head and keeps the conversation and t
   // A folded card shows its head only; its toggle is a 44 px button on the phone.
   let collapsed = false;
   const t = thread("t_r", "waiting", "needs", { offers: [req("a")], runs: [] } as Partial<ThreadDTO>);
-  const m = mount(app(h(DockRun, { o: req("a"), t, more: 0, phone: true, collapsed, onCollapse: () => (collapsed = !collapsed), onRun() {}, onShow() {} })), { touch: true, width: 390 });
+  const m = mount(app(h(DockRun, { o: req("a"), t, more: 0, collapsed, onCollapse: () => (collapsed = !collapsed), onRun() {}, onShow() {} })), { touch: true, width: 390, front: "phone" });
   try {
     assert.ok(m.find(".ui-ac-b"), "open: the body shows");
     m.fire(".ui-ac-h button.b44", "click");
     assert.equal(collapsed, true);
-    m.rerender(app(h(DockRun, { o: req("a"), t, more: 0, phone: true, collapsed, onCollapse() {}, onRun() {}, onShow() {} })));
+    m.rerender(app(h(DockRun, { o: req("a"), t, more: 0, collapsed, onCollapse() {}, onRun() {}, onShow() {} })));
     assert.equal(m.all(".ui-ac-b").length, 0, "folded: the head only");
   } finally {
     m.unmount();

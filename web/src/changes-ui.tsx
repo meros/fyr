@@ -37,6 +37,7 @@ import type { Change } from "./types/change.ts";
 import { SlideMark } from "./motion-ui.tsx";
 import { formatComments, lineKey, location, newCommentId, pickRange, pickable, type DiffComment, type PickLine } from "./diff-comments.ts";
 import { CommentBar, CommentBox, PendingComment, PickBar, useDiffComments } from "./diff-comments-ui.tsx";
+import { useFront } from "./front.ts";
 
 
 type PatchState = { kind: "loading" } | { kind: "error"; error: string } | { kind: "ok"; p: FilePatchDTO };
@@ -58,7 +59,6 @@ type Edit = { kind: "new" } | { kind: "edit"; id: string } | null;
 
 /** What a file's diff needs to pick lines and show their comments; absent where nothing can be sent. */
 interface Commenting {
-  phone: boolean;
   pick: Pick | null;
   edit: Edit;
   comments: DiffComment[];
@@ -68,7 +68,8 @@ interface Commenting {
   onDelete(id: string): void;
 }
 
-export function ChangesView({ host, threadId, changes, phone = false, onSend, sendOff = null }: { host: HostId; threadId: string; changes?: Change[]; phone?: boolean; onSend?: (text: string) => Promise<boolean>; sendOff?: string | null }) {
+export function ChangesView({ host, threadId, changes, onSend, sendOff = null }: { host: HostId; threadId: string; changes?: Change[]; onSend?: (text: string) => Promise<boolean>; sendOff?: string | null }) {
+  const { phone } = useFront();
   const source = useApi();
   const [data, setData] = useState<ChangesDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +170,6 @@ export function ChangesView({ host, threadId, changes, phone = false, onSend, se
     }
   };
   const commenting: Commenting | undefined = onSend && {
-    phone,
     pick,
     edit,
     comments: comments.filter((c) => c.mode === m),
@@ -312,7 +312,6 @@ export function ChangesView({ host, threadId, changes, phone = false, onSend, se
       {commenting && phone && edit && (edit.kind === "new" ? pick : editing) && (
         <CommentBox
           key={edit.kind === "edit" ? edit.id : "new"}
-          phone
           where={edit.kind === "edit" && editing ? location(editing) : pickWhere}
           initial={editing?.text}
           onSave={(t) => commenting.onSave(t)}
@@ -391,6 +390,7 @@ function FileRow({ f, open, viewed, state, onToggle, onViewed, cmt }: { f: Chang
 }
 
 function FileDiff({ f, state, cmt }: { f: ChangedFile; state: PatchState | undefined; cmt?: Commenting }) {
+  const { phone } = useFront();
   const [all, setAll] = useState(false);
   const ci = useCiNotes(f.path);
   const lines = useMemo(() => (state?.kind === "ok" ? parsePatch(state.p.patch).filter((l) => l.kind !== "meta") : []), [state]);
@@ -438,7 +438,7 @@ function FileDiff({ f, state, cmt }: { f: ChangedFile; state: PatchState | undef
   // Phone: a tap on the line picks it, a second tap on another line makes the range (no Shift on a touch screen).
   const tap = (l: PickLine) => pickAt(l, !!pick && pick.a === pick.b && pick.a !== lineKey(l), false);
   const box = (c?: DiffComment) =>
-    cmt && !cmt.phone ? (
+    cmt && !phone ? (
       <CommentBox
         key={c ? c.id : "new"}
         where={c ? location(c) : location({ path: f.path, lines: pick!.lines })}
@@ -449,7 +449,7 @@ function FileDiff({ f, state, cmt }: { f: ChangedFile; state: PatchState | undef
       />
     ) : null;
   const pending = (c: DiffComment) =>
-    cmt?.edit?.kind === "edit" && cmt.edit.id === c.id && !cmt.phone ? box(c) : <PendingComment key={c.id} c={c} onEdit={() => cmt?.onEdit({ kind: "edit", id: c.id })} onDelete={() => cmt?.onDelete(c.id)} />;
+    cmt?.edit?.kind === "edit" && cmt.edit.id === c.id && !phone ? box(c) : <PendingComment key={c.id} c={c} onEdit={() => cmt?.onEdit({ kind: "edit", id: c.id })} onDelete={() => cmt?.onDelete(c.id)} />;
   return (
     <>
       {renamed}
@@ -475,14 +475,14 @@ function FileDiff({ f, state, cmt }: { f: ChangedFile; state: PatchState | undef
             const at = under.get(k);
             return (
               <Fragment key={i}>
-                <div class={`dl ${l.kind}${picked.has(k) ? " pk" : ""}${commented.has(k) ? " cm" : ""}`} onClick={cmt?.phone ? () => tap(l) : undefined}>
+                <div class={`dl ${l.kind}${picked.has(k) ? " pk" : ""}${commented.has(k) ? " cm" : ""}`} onClick={cmt && phone ? () => tap(l) : undefined}>
                   {cmt ? (
                     <button
                       class="lnb"
                       data-keys="self"
                       aria-label={`Comment on line ${l.new ?? l.old}`}
                       title="Comment on this line (Shift for a range, c on the keyboard)"
-                      onClick={cmt.phone ? undefined : (e) => pickAt(l, e.shiftKey && !!pick, true)}
+                      onClick={phone ? undefined : (e) => pickAt(l, e.shiftKey && !!pick, true)}
                       onKeyDown={(e) => {
                         if (e.key !== "c" || e.ctrlKey || e.metaKey || e.altKey) return;
                         e.preventDefault();

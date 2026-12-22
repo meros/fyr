@@ -14,6 +14,7 @@ import { useAsk } from "./confirm-ui.tsx";
 import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosure, cx, type ActionItem } from "./ui/index.ts";
 import { reducedMotion } from "./motion-ui.tsx";
 import { ThreadText } from "./thread-links-ui.tsx";
+import { useFront } from "./front.ts";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
 
@@ -157,6 +158,7 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
 
   return (
     <ActionCard
+      phone={false}
       kind="command"
       as="article"
       id={cardDomId(o.id)}
@@ -174,7 +176,7 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: Pick<Thread, "run
           </span>
         </>
       }
-      footer={<ActionRow inline actions={actions} busy={busy !== null} />}
+      footer={<ActionRow inline phone={false} actions={actions} busy={busy !== null} />}
     >
       <Command text={o.command ?? ""} status={prog} />
       <div class="runc-dir">in {l.folder}</div>
@@ -247,7 +249,6 @@ export function DockRun({
   t,
   host,
   more,
-  phone,
   collapsed,
   onCollapse,
   onRun,
@@ -257,19 +258,18 @@ export function DockRun({
   t: Pick<Thread, "runs" | "rootPrompt" | "hostId">;
   host?: string;
   more: number;
-  phone?: boolean;
   collapsed?: boolean;
   onCollapse?: () => void;
   onRun: Run;
   onShow(id: string): void;
 }) {
+  const { phone } = useFront();
   const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
   return (
     <ActionCard
       kind="command"
       as="section"
       docked
-      phone={phone}
       collapsed={collapsed}
       onCollapse={onCollapse}
       collapseLabel={collapsed ? "Show the Run card" : "Show the conversation"}
@@ -292,7 +292,7 @@ export function DockRun({
     >
       <DockCommand text={o.command ?? ""} />
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
-      <ActionRow actions={actions} busy={busy !== null} phone={phone} rowClass="runc-b" />
+      <ActionRow actions={actions} busy={busy !== null} rowClass="runc-b" />
     </ActionCard>
   );
 }
@@ -303,6 +303,7 @@ function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Threa
   const { l, busy, actions } = useRunCardActions(o, t, host, onRun, onShow);
   return (
     <ActionCard
+      phone={false}
       kind="command"
       as="section"
       tone="beam"
@@ -325,7 +326,7 @@ function CompactRunCard({ o, t, host, onRun, onShow }: { o: Offer; t: Pick<Threa
     >
       <Command text={o.command ?? ""} />
       {l.rootLine && (t.rootPrompt ? <Callout tone="beam" class="runc-root no">{l.rootLine}</Callout> : <div class="runc-root">{l.rootLine}</div>)}
-      <ActionRow actions={actions} busy={busy !== null} rowClass="runc-b" />
+      <ActionRow phone={false} actions={actions} busy={busy !== null} rowClass="runc-b" />
     </ActionCard>
   );
 }
@@ -381,6 +382,7 @@ export function ProseCommand({ text }: { text: string }) {
   if (c && sameAsRunCard(text, waitingRequests(c.t))) return <FoldedCommand text={text} />;
   return (
     <ActionCard
+      phone={false}
       kind="command"
       as="article"
       tone="neutral"
@@ -396,7 +398,7 @@ export function ProseCommand({ text }: { text: string }) {
           <span class="runc-why">Copy only: the agent wrote it in its message instead of sending a Run card.</span>
         </>
       }
-      footer={<ActionRow inline copy={text} />}
+      footer={<ActionRow inline phone={false} copy={text} />}
     >
       <Command text={text} />
     </ActionCard>

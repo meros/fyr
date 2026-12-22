@@ -14,6 +14,7 @@ import { entryText, threadEntry } from "./heavy-queue.ts";
 import { HeavyEntryCard } from "./heavy-queue-ui.tsx";
 import { headerMeters, procRows, procsEmpty, sparkLines, threadRow, type Meter, type ThreadLoadReply, type ThreadProcs } from "./thread-load.ts";
 import { AnchoredOverlay } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 const HISTORY_MS = 15_000;
 const PROCS_MS = 5_000;
@@ -32,7 +33,8 @@ function Spark({ m, w, h }: { m: Meter; w: number; h: number }) {
 // focus comes back reads it.
 const visible = () => typeof document === "undefined" || (document.visibilityState !== "hidden" && !isAway());
 
-export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; title?: string }; phone?: boolean }) {
+export function ThreadMeters({ t }: { t: { id: string; hostId: HostId; title?: string } }) {
+  const { phone } = useFront();
   const api = useApi();
   const row = threadRow(useLoad(), t.id);
   const [hist, setHist] = useState<{ id: string; r: ThreadLoadReply } | null>(null);
@@ -125,7 +127,6 @@ export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; ti
       </button>
       <AnchoredOverlay
         open={open}
-        phone={phone}
         anchor={btnRef}
         place="below"
         label={`Processes of ${t.title || "this thread"}`}
@@ -151,7 +152,8 @@ export function ThreadMeters({ t, phone }: { t: { id: string; hostId: HostId; ti
 /** V0.heavy-queue: the thread header's chip for its heavy job, one component on both fronts: the job's line ("Queued 2nd ·
  *  make test · ~3 min"); a press opens its popover (desktop) or sheet (phone) via AnchoredOverlay with the reason and,
  *  while it waits, Run now and Cancel. Nothing opens by itself: a poll changes the chip's words in place and never moves the focus. */
-export function ThreadHeavyChip({ t, phone }: { t: { id: string; title?: string }; phone?: boolean }) {
+export function ThreadHeavyChip({ t }: { t: { id: string; title?: string } }) {
+  const { phone } = useFront();
   const api = useApi();
   const found = threadEntry(useLoad(), t.id);
   const [open, setOpen] = useState(false);
@@ -168,7 +170,6 @@ export function ThreadHeavyChip({ t, phone }: { t: { id: string; title?: string 
       </button>
       <AnchoredOverlay
         open={open}
-        phone={phone}
         anchor={btnRef}
         place="below"
         label={`Heavy job of ${t.title || "this thread"}`}
@@ -181,7 +182,7 @@ export function ThreadHeavyChip({ t, phone }: { t: { id: string; title?: string 
         layer
         onClose={() => setOpen(false)}
       >
-        <HeavyEntryCard h={host} e={e} at={at} phone={phone} refresh={() => refreshLoad(api)} />
+        <HeavyEntryCard h={host} e={e} at={at} refresh={() => refreshLoad(api)} />
       </AnchoredOverlay>
     </>
   );

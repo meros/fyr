@@ -33,28 +33,13 @@ import { DeliveryChip, hasDelivery } from "./delivery-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { goalDoneText, goalNeedsText, type Goal } from "./goals.ts";
 import { GoalBar } from "./goal-bar-ui.tsx";
-
-/** What differs between the fronts, each for a reason. */
-interface RowLook {
-  /** the phone has no keyboard, so its rows name no keys */
-  keys: boolean;
-  /** a tap on the phone opens the row, so "started by" is not a link there */
-  link: boolean;
-  /** the project icon before the title: the phone's title is 15 px, so its icon is 16 (V0.135) */
-  icon: number;
-  /** V0.thread-load-chip: the CPU bar in the use chip; the phone's row has no room for it beside the chips (360 px) */
-  bar: boolean;
-}
-
-export const DESKTOP_LOOK: RowLook = { keys: true, link: true, icon: 14, bar: true };
-export const PHONE_LOOK: RowLook = { keys: false, link: false, icon: 16, bar: false };
+import { useFront } from "./front.ts";
 
 export type RowDensity = "needs" | "compact";
 
 export interface ThreadRowProps {
   t: Thread;
   now: number;
-  look: RowLook;
   /** Visual density: "needs" (two-line with reason + inline action slot) or "compact" (one-line, default). */
   density?: RowDensity;
   /** Optional inline action slot rendered at the right of the row (defaults to NeedButton when the row has a change need). */
@@ -119,7 +104,8 @@ export function NeedsGroupHead({ label, action }: { label: string; action?: Comp
 /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: one-click "Settle all" on the Your move -> Settle sub-group and
  *  Finished section header, shared by desktop and phone. Difference: the phone uses size="sm" and m-sbtn for a 44 px
  *  touch target vs desktop's compact 24 px sbtn. */
-export function SettleAllButton({ phone, title = "Settle every thread in this Settle group", onSettle }: { phone?: boolean; title?: string; onSettle(): unknown }) {
+export function SettleAllButton({ title = "Settle every thread in this Settle group", onSettle }: { title?: string; onSettle(): unknown }) {
+  const { phone } = useFront();
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -213,7 +199,8 @@ export const PIN_ICON = (
   </svg>
 );
 
-function RowHead({ t, look }: { t: Thread; look: RowLook }) {
+function RowHead({ t }: { t: Thread }) {
+  const look = useFront();
   // V0.rows-quiet: one leading icon, the project's; the host's mark, when the row names one, sits by the age (RowHostMark).
   return (
     // The icon and the pin sit over the title's first-line indent (app.css): inside the clamped box an element would
@@ -234,7 +221,8 @@ function RowHead({ t, look }: { t: Thread; look: RowLook }) {
 
 /** The row's age, with the host's mark before it when the row names its host. Omitted when both are empty so the title
  *  uses the full row width without reserving dead space. */
-function RowAge({ host, look, when }: { host: string | undefined; look: RowLook; when: string }) {
+function RowAge({ host, when }: { host: string | undefined; when: string }) {
+  const look = useFront();
   if (!host && !when) return null;
   return (
     <span class="age">
@@ -251,7 +239,8 @@ function RowAge({ host, look, when }: { host: string | undefined; look: RowLook;
 /** V0.135: the start of a row's second line: the project's name when the icon does not say it (`name`: a row that
  *  needs you; V0.rows-quiet: a one-line row leaves it to the icon), the provider when it is not the one the project
  *  usually runs on (V0.206, V0.rows-quiet), and ↳ for a thread another thread started. */
-function RowFrom({ t, look, more, name, provider }: { t: Thread; look: RowLook; more: boolean; /** a row that needs you: the project's name, and ↳ here (a one-line row puts ↳ before its cut text) */ name: boolean; provider: ReturnType<typeof rowProvider> }) {
+function RowFrom({ t, more, name, provider }: { t: Thread; more: boolean; /** a row that needs you: the project's name, and ↳ here (a one-line row puts ↳ before its cut text) */ name: boolean; provider: ReturnType<typeof rowProvider> }) {
+  const look = useFront();
   return (
     <>
       {name && <RowProjectName t={t} sep={!!provider || !!t.parent || more} />}
@@ -285,7 +274,7 @@ export function ThreadRow(p: ThreadRowProps) {
 
 /** V0.goals-client: a goal's one row, the same shape in every section and on both fronts: its title, what it needs or
  *  what moves, "4 of 6 done", and a thin bar with a segment per point. It stands in place of its threads' rows. */
-function GoalRow({ t, g, now, look, extra = "", lead, pre, attrs, guest }: ThreadRowProps & { g: Goal }) {
+function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowProps & { g: Goal }) {
   const st = t.attention.state;
   const host = rowHost(t, useHosts().hosts);
   const needs = goalNeedsText(g);
@@ -297,8 +286,8 @@ function GoalRow({ t, g, now, look, extra = "", lead, pre, attrs, guest }: Threa
           <StateIcon state={st} />
         </span>
       )}
-      <RowHead t={t} look={look} />
-      <RowAge host={host} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
+      <RowHead t={t} />
+      <RowAge host={host} when={relTime(t.activityAt ?? t.updatedAt, now)} />
       <span class="m">
         <span class="ell">
           {guest && <GuestTag why={guest} />}
@@ -312,7 +301,8 @@ function GoalRow({ t, g, now, look, extra = "", lead, pre, attrs, guest }: Threa
   );
 }
 
-function PlainRow({ t, now, look, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
+function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
+  const look = useFront();
   const st = t.attention.state;
   const isNeeds = density === "needs";
   const need = isNeeds || t.attention.section === "needs" ? rowNeed(t) : null;
@@ -340,8 +330,8 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
             <StateIcon state={st} />
           </span>
         )}
-        <RowHead t={t} look={look} />
-        <RowAge host={host} look={look} when={relTime(t.activityAt ?? t.updatedAt, now)} />
+        <RowHead t={t} />
+        <RowAge host={host} when={relTime(t.activityAt ?? t.updatedAt, now)} />
         <span class="m ell">
           {guest && <GuestTag why={guest} />}
           {!said && (
@@ -350,7 +340,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
             </>
           )}
           {pre}
-          <RowFrom t={t} look={look} more name provider={provider} />
+          <RowFrom t={t} more name provider={provider} />
           {rowDetail(t, { keys: look.keys })}
         </span>
         {(chip || wake) && (
@@ -392,7 +382,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
   return (
     <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${alert ? " has-lead" : ""}${hasMeta ? "" : " no-meta"}${hasAge ? "" : " no-age"}${extra}`}>
       {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
-      <RowHead t={t} look={look} />
+      <RowHead t={t} />
       {hasMeta && (
         <span class="m">
           {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
@@ -405,7 +395,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
             <i class="ell">
               {guest && <GuestTag why={guest} />}
               {pre}
-              {provider && <RowFrom t={t} look={look} more={!!detail} name={false} provider={provider} />}
+              {provider && <RowFrom t={t} more={!!detail} name={false} provider={provider} />}
               {detail}
               {service && <ThreadService text={service} />}
             </i>
@@ -421,7 +411,7 @@ function PlainRow({ t, now, look, density = "compact", action, extra = "", lead,
           )}
         </span>
       )}
-      <RowAge host={host} look={look} when={when} />
+      <RowAge host={host} when={when} />
     </div>
   );
 }

@@ -15,9 +15,9 @@ import { lensCount } from "./lens-ui.tsx";
 import { Button } from "./ui/index.ts";
 import type { Guest } from "./selection.ts";
 import { inboxSectionView } from "./inbox-sections.ts";
+import { useFront } from "./front.ts";
 
 export interface InboxSectionsProps {
-  phone?: boolean;
   /** what the filters let through: the counts */
   sec: Sections;
   /** V0.one-needs-count: Your move's number: what waits, where a goal's row may hold several and a pinned one sits above */
@@ -43,7 +43,7 @@ export interface InboxSectionsProps {
 }
 
 export function InboxSections(p: InboxSectionsProps) {
-  const phone = !!p.phone;
+  const { phone } = useFront();
   const queue = useSlotQueue();
   // V0.queue-in-moving: Moving draws the queue in order while the owner reorders it (their press on "Reorder queue")
   const [ordering, setOrdering] = useState(false);
@@ -128,7 +128,6 @@ export function InboxSections(p: InboxSectionsProps) {
                 </Button>
               ) : showFinishedSettle ? (
                 <SettleAllButton
-                  phone={phone}
                   title={phone ? "Settle seen threads in Finished (keeps unread and pinned)" : "Settle seen threads in Finished (⇧E; keeps unread and pinned)"}
                   onSettle={() => p.onSettleAll?.(v.finishedSettle.ids, true)}
                 />
@@ -136,8 +135,8 @@ export function InboxSections(p: InboxSectionsProps) {
                 v.hint && <span class="h ell">{v.hint}</span>
               )}
             </div>
-            {v.ord && <QueueOrder phone={phone} queue={queue} threads={v.inQueue} row={(t, a) => p.renderRow(t, { density: "compact", queue: a })} />}
-            {s.key === "needs" && <InvariantCards phone={phone} now={p.now} onOpen={p.onOpenThread} />}
+            {v.ord && <QueueOrder queue={queue} threads={v.inQueue} row={(t, a) => p.renderRow(t, { density: "compact", queue: a })} />}
+            {s.key === "needs" && <InvariantCards now={p.now} onOpen={p.onOpenThread} />}
             {v.shown.map((t) =>
               s.key === "needs" ? (
                 <Fragment key={t.id}>
@@ -146,7 +145,7 @@ export function InboxSections(p: InboxSectionsProps) {
                       label={v.heads[t.id]}
                       action={
                         v.heads[t.id] === "Settle" && v.settleOffers.any && p.onSettleAll && !p.selecting ? (
-                          <SettleAllButton phone={phone} onSettle={() => p.onSettleAll?.(v.settleOffers.ids, false)} />
+                          <SettleAllButton onSettle={() => p.onSettleAll?.(v.settleOffers.ids, false)} />
                         ) : undefined
                       }
                     />

@@ -3,6 +3,7 @@
 import { useGoals } from "./app-goals.tsx";
 import { goalDoneText, type Goal, type InboxView } from "./goals.ts";
 import { SegmentedControl, cx } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** One segment per point, in the list's order: done, moving, the owner's, not started. The words beside it say the
  *  same, so it is decoration to a screen reader. */
@@ -20,7 +21,8 @@ const VIEWS: readonly { value: InboxView; label: string }[] = [
 ];
 
 /** Goals or All threads, over the list; nothing at all while there is no open goal. */
-export function InboxViewSwitch({ phone }: { phone?: boolean }) {
+export function InboxViewSwitch() {
+  const { phone } = useFront();
   const { view, setView } = useGoals();
   if (!view) return null;
   return (

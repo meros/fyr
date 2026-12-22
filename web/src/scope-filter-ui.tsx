@@ -26,7 +26,6 @@ export interface ScopeFilterBarProps {
   /** Shared host & project filter state (Inbox and ChangesBoard). */
   filter: FilterView;
   now: number;
-  phone?: boolean;
   /** Noun used in tooltips ("thread" in Inbox, "change" in ChangesBoard). */
   unit?: "thread" | "change";
   /** Search field config (Desktop Inbox, Desktop & Phone ChangesBoard). */
@@ -42,7 +41,7 @@ export interface ScopeFilterBarProps {
 }
 
 /** Shared search + ProjectFilter + Host toggle pills bar used by Inbox and ChangesBoard on both fronts. */
-export function ScopeFilterBar({ filter, now, phone, unit = "thread", search, leading, trailing, openProject, rowClass = "sfb-row" }: ScopeFilterBarProps) {
+export function ScopeFilterBar({ filter, now, unit = "thread", search, leading, trailing, openProject, rowClass = "sfb-row" }: ScopeFilterBarProps) {
   return (
     <>
       <div class={rowClass}>
@@ -64,7 +63,7 @@ export function ScopeFilterBar({ filter, now, phone, unit = "thread", search, le
             onKeyDown={search.onKeyDown}
           />
         )}
-        <ProjectFilter f={filter} now={now} phone={phone} unit={unit} />
+        <ProjectFilter f={filter} now={now} unit={unit} />
         {trailing}
       </div>
       <FilterRow f={filter} now={now} unit={unit} openProject={openProject} />

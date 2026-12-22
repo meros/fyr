@@ -1,9 +1,10 @@
 // A phone front to render in test/dom.ts: PhoneApp's props built from a real store (threads through the decoder, the
 // sections the store computes) with callbacks that record what they were called with. A test names only what it
 // reads; every other callback answers with a resolved promise. One place, so a change of how the fronts get their
-// props (the phone flag, a context in place of a prop) is a change here.
+// props (the front they are drawn on, FrontContext) is a change here.
 import { h, type ComponentChild } from "preact";
 import { ApiContext } from "../src/api-context.ts";
+import { FrontContext, PHONE as PHONE_FRONT } from "../src/front.ts";
 import type { Api } from "../src/api/contract.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import type { Nav } from "../src/nav.ts";
@@ -85,13 +86,13 @@ export function phoneProps(o: PhoneFixture = {}, calls: Calls = []): { p: PhoneP
   return { p, calls };
 }
 
-/** PhoneApp for `p`, under the Api the app provides at its root. */
+/** PhoneApp for `p`, under the Api and the phone front (FrontContext) the app provides at its root. */
 export function phoneApp(p: PhoneProps, api: Api): ComponentChild {
-  return h(ApiContext.Provider, { value: api }, h(PhoneApp, p));
+  return h(FrontContext.Provider, { value: PHONE_FRONT }, h(ApiContext.Provider, { value: api }, h(PhoneApp, p)));
 }
 
-/** The phone's viewport for mount(): 390 px wide, touch, no hover. */
-export const PHONE = { width: 390, height: 844, touch: true } as const;
+/** The phone for mount(): 390 px wide, touch, no hover, and the tree under the phone front. */
+export const PHONE = { width: 390, height: 844, touch: true, front: "phone" } as const;
 
 /** A thread's record as the host sends it (helpers.ts `thread` before the decoder), for `threads`. */
 export function threadDTO(id: string, state: AttentionState, section: Section, extra: Partial<ThreadDTO> = {}): ThreadDTO {
