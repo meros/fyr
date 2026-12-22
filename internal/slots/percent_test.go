@@ -5,7 +5,6 @@ package slots
 import (
 	"testing"
 
-	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
