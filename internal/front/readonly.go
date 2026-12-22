@@ -84,7 +84,7 @@ func (f *Front) lockGate(next http.Handler) http.Handler {
 		case c == access.ByKind:
 			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCommandBody))
 			if err != nil {
-				api.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "error": "the command is too large"})
+				api.Fail(w, http.StatusRequestEntityTooLarge, "the command is too large")
 				return
 			}
 			var cmd struct {
@@ -105,7 +105,7 @@ func (f *Front) lockGate(next http.Handler) http.Handler {
 				f.opt.Auth.AuditRootPress(p.ID, "a Run as root card, approved with a passkey")
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
-		case r.Method == http.MethodPost && r.URL.Path == "/api/front/auth/revoke" && f.revokesItself(w, r, p):
+		case r.Method == http.MethodPost && r.URL.Path == browserPathRevoke && f.revokesItself(w, r, p):
 		default:
 			drain(r)
 			refuse(c)
@@ -140,41 +140,6 @@ func (f *Front) revokesItself(w http.ResponseWriter, r *http.Request, p principa
 		}
 	}
 	return false
-}
-
-// readOnlyRoute is Settings → Sign-in's switch: POST
-// /api/front/auth/readonly {id, on}. A read-only client never reaches it (it
-// is a write, rule 5). Switching a client back to full widens trust: it needs
-// step-up, as approving a device does (0030 Amendment 2 (4)).
-func (f *Front) readOnlyRoute(mux muxer, need, wide func(http.ResponseWriter, *http.Request) (principal.Principal, bool)) {
-	st := f.opt.Auth
-	mux.HandleFunc("POST /api/front/auth/readonly", func(w http.ResponseWriter, r *http.Request) {
-		var b struct {
-			ID string `json:"id"`
-			On *bool  `json:"on"`
-		}
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		if b.ID == "" || b.On == nil {
-			api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "id and on are required"})
-			return
-		}
-		check := need
-		if !*b.On {
-			check = wide
-		}
-		p, ok := check(w, r)
-		if !ok {
-			return
-		}
-		c, err := st.SetReadOnly(b.ID, *b.On, "device:"+p.ID)
-		if err != nil {
-			api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, readOnlyReply(st, c, *b.On))
-	})
 }
 
 // forwardConns are the open connections of forwards, by the client whose
