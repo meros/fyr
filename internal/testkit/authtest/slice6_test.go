@@ -44,7 +44,7 @@ func (n *lanNode) port() int {
 // lanInstall starts an install with no tailscaled, a peer port and the bus as its mDNS.
 func lanInstall(t *testing.T, name, bus string, extra map[string]any) *lanNode {
 	t.Helper()
-	x := map[string]any{"peerListen": "127.0.0.1:0", "peerEveryMillis": 150, "lanBusFile": bus, "linkBackoffMillis": 50, "linkDialMillis": 400}
+	x := map[string]any{"peerListen": "127.0.0.1:0", "peerEveryMillis": 150, "lanBusFile": bus, "linkBackoffMillis": 50, "linkDialMillis": authtest.LinkDialMillis, "linkMaxBackoffMillis": authtest.LinkMaxBackoffMillis}
 	for k, v := range extra {
 		x[k] = v
 	}
