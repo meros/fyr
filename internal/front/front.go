@@ -7,10 +7,11 @@
 // store, also when its host runs in the same process.
 //
 // Locks. Front.mu guards the caches of every link and the front's own
-// records. Two locks may be taken while it is held, and nothing is taken
-// while either is held: Front.runMu (Run's context) and notifier.mu (the
-// delayed pushes, notify.go). So the order is Front.mu, then runMu or
-// notifier.mu; the notifier never calls back into Front with its lock held.
+// records. Three locks may be taken while it is held, and nothing is taken
+// while any of them is held: Front.runMu (Run's context), notifier.mu (the
+// delayed pushes, notify.go) and syncRing.mu (linked-project values already
+// sent, linksync.go). So the order is Front.mu, then one of those; the
+// notifier never calls back into Front with its lock held.
 // notifier.subMu (the push subscriptions' record) is never held together
 // with any of them.
 package front
@@ -182,14 +183,12 @@ type Front struct {
 	hosts hostOrder
 	// marks are the owner's host marks as this front last set them (V0.171).
 	marks hostMarks
-	// groups are the replicated project groups including tombstones (decision 0047).
-	groups map[string]core.ProjectGroup
-	// linkSync: shared values of linked projects already sent (decision 0034),
-	// bounded by a FIFO ring so recent entries are not wiped at once.
-	linkSync      map[string]uint64
-	linkSyncOrder []syncSlot
-	linkSyncHead  int
-	linkSyncGen   uint64
+	// groups is the front's copy of the replicated project groups
+	// (projectgroups.go, decision 0047).
+	groups groupStore
+	// synced: shared values of linked projects already sent (linksync.go);
+	// it has its own lock.
+	synced syncRing
 }
 
 // link is a front's connection to one host and its cache of that host's
@@ -260,8 +259,9 @@ func New(opt Options, hosts []HostConfig) *Front {
 	f.loadOrder()
 	f.loadPins()
 	f.loadHostOrder()
-	f.loadHostMarks()     // V0.171
-	f.loadProjectGroups() // decision 0047
+	f.loadHostMarks() // V0.171
+	f.groups = groupStore{store: opt.Store, logf: opt.Logf}
+	f.groups.load() // decision 0047
 	for _, h := range hosts {
 		if l := f.newLink(h); l != nil {
 			f.append(l)

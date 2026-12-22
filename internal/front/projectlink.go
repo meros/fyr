@@ -31,43 +31,7 @@ const (
 	KindProjectShared = "front.projectShared"
 	KindProjectAdd    = "front.projectAdd"
 	maxLinkRefs       = 16
-	maxLinkSync       = 1000
 )
-
-type syncSlot struct {
-	key string
-	gen uint64
-}
-
-// markLinkSyncLocked records key in the bounded FIFO link-sync deduplication
-// ring and returns its generation; the caller holds f.mu.
-func (f *Front) markLinkSyncLocked(key string) uint64 {
-	if f.linkSync == nil {
-		f.linkSync = map[string]uint64{}
-	}
-	f.linkSyncGen++
-	gen := f.linkSyncGen
-	if len(f.linkSyncOrder) < maxLinkSync {
-		f.linkSyncOrder = append(f.linkSyncOrder, syncSlot{key: key, gen: gen})
-	} else {
-		old := f.linkSyncOrder[f.linkSyncHead]
-		if f.linkSync[old.key] == old.gen {
-			delete(f.linkSync, old.key)
-		}
-		f.linkSyncOrder[f.linkSyncHead] = syncSlot{key: key, gen: gen}
-		f.linkSyncHead = (f.linkSyncHead + 1) % maxLinkSync
-	}
-	f.linkSync[key] = gen
-	return gen
-}
-
-func (f *Front) unmarkLinkSync(key string, gen uint64) {
-	f.mu.Lock()
-	if f.linkSync[key] == gen {
-		delete(f.linkSync, key)
-	}
-	f.mu.Unlock()
-}
 
 // linkTarget is one project record a link command writes.
 type linkTarget struct {
@@ -390,15 +354,18 @@ func (f *Front) syncLinksLocked() {
 		}
 		for _, m := range ms {
 			key := link + ":" + best.at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !best.at.After(m.at) || f.linkSync[key] != 0 {
+			if !m.l.online || !best.at.After(m.at) {
 				continue
 			}
-			gen := f.markLinkSyncLocked(key)
+			gen, ok := f.synced.claim(key)
+			if !ok {
+				continue
+			}
 			member, vals, at, lk := m, sharedOf(best.p), best.at, link
 			f.goSync(func(ctx context.Context) {
 				if err := f.writeShared(ctx, member.l, principal.Principal{}, "", member.id, lk, vals, at, "shared:"+key); err != nil {
 					f.opt.Logf("front: shared values to %s: %v", member.l.name(), err)
-					f.unmarkLinkSync(key, gen) // the next frame tries again
+					f.synced.release(key, gen) // the next frame tries again
 				}
 			})
 		}
@@ -472,7 +439,7 @@ func (f *Front) syncGroupsLocked() {
 		bestOwn := ownOf(best.p)
 		for _, m := range ms {
 			key := "group:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !at.After(groupAtOf(m.p)) || f.linkSync[key] != 0 {
+			if !m.l.online || !at.After(groupAtOf(m.p)) {
 				continue
 			}
 			// If m is still in a group that has been deleted, let catchUpGroupsLocked
@@ -483,13 +450,16 @@ func (f *Front) syncGroupsLocked() {
 					continue
 				}
 			}
-			gen := f.markLinkSyncLocked(key)
+			gen, ok := f.synced.claim(key)
+			if !ok {
+				continue
+			}
 			member, gid, own, lk, stamp := m, bestGroupID, bestOwn, link, at
 			f.goSync(func(ctx context.Context) {
 				if err := f.writeSharedGroup(ctx, member.l, principal.Principal{}, "", member.id, lk, gid, own, stamp, key); err != nil {
 					f.opt.Logf("front: project group to %s: %v", member.l.name(), err)
 					if !strings.Contains(err.Error(), "needs an update of Fyr") {
-						f.unmarkLinkSync(key, gen) // the next frame tries again
+						f.synced.release(key, gen) // the next frame tries again
 					}
 				}
 			})
@@ -517,16 +487,19 @@ func (f *Front) syncPlaybooksLocked() {
 		}
 		for _, m := range ms {
 			key := "playbook:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !at.After(playbookAtOf(m.p)) || f.linkSync[key] != 0 {
+			if !m.l.online || !at.After(playbookAtOf(m.p)) {
 				continue
 			}
-			gen := f.markLinkSyncLocked(key)
+			gen, ok := f.synced.claim(key)
+			if !ok {
+				continue
+			}
 			member, playbook, lk, stamp := m, best.p["playbook"], link, at
 			f.goSync(func(ctx context.Context) {
 				args := map[string]any{"id": member.id, "link": lk, "at": stamp.UTC().Format(time.RFC3339Nano), "playbook": playbook}
 				if _, err := f.hostCommand(ctx, member.l, principal.Principal{}, "", core.KindProjectSharedPlaybook, key, args); err != nil {
 					f.opt.Logf("front: playbook to %s: %v", member.l.name(), err)
-					f.unmarkLinkSync(key, gen) // the next frame tries again
+					f.synced.release(key, gen) // the next frame tries again
 				}
 			})
 		}
@@ -558,16 +531,19 @@ func (f *Front) syncImagesLocked() {
 		}
 		for _, m := range ms {
 			key := "image:" + link + ":" + at.UTC().Format(time.RFC3339Nano) + ":" + m.id
-			if !m.l.online || !at.After(imageAtOf(m.p)) || f.linkSync[key] != 0 || (image != "" && !best.l.online) {
+			if !m.l.online || !at.After(imageAtOf(m.p)) || (image != "" && !best.l.online) {
 				continue
 			}
-			gen := f.markLinkSyncLocked(key)
+			gen, ok := f.synced.claim(key)
+			if !ok {
+				continue
+			}
 			member, src, lk, img, imgBy, stamp := m, best, link, image, by, at
 			f.goSync(func(ctx context.Context) {
 				err := f.copyImage(ctx, src, member, lk, img, imgBy, stamp, key)
 				if err != nil {
 					f.opt.Logf("front: project image to %s: %v", member.l.name(), err)
-					f.unmarkLinkSync(key, gen) // the next frame tries again
+					f.synced.release(key, gen) // the next frame tries again
 				}
 			})
 		}
