@@ -77,24 +77,39 @@ func TestSlowStartFailsOnCalmHost(t *testing.T) {
 
 // (2): a start that fails under pressure is tried again; once the host
 // recovers the message is read.
+//
+// V0.failed-start-retry-flake: the pressure signal, not a short budget, ends
+// the first start, so the retry has the whole minute however slowly the host
+// starts a process. That a start also fails when its stretched deadline runs
+// out is TestInitializeGivesUpUnderPressure (internal/agent).
 func TestFailedStartRetriesUnderPressure(t *testing.T) {
 	t.Parallel()
-	p := &pressure{}
-	p.on.Store(true)
-	// The deadline stretches to InitTimeout + PressureMaxWait; a short
-	// PressureMaxWait makes the first start fail under pressure.
-	opt, f := slowStart(t, "5000", 200*time.Millisecond, 600*time.Millisecond, p)
+	var asked atomic.Int64
+	opt, f := slowStart(t, "60000", 200*time.Millisecond, time.Minute, &pressure{})
 	dir := t.TempDir()
-	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, opt)
+	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, opt, func(c *agent.Config) {
+		// Only the start asks while no agent runs, so the asks come in order.
+		c.Pressure = func() (bool, string) {
+			switch asked.Add(1) {
+			case 2: // a lull: the first start is past its deadline and fails
+				return false, ""
+			case 3: // that start is dead; the next one answers at once
+				os.WriteFile(f, []byte("0"), 0o600)
+			}
+			return true, "memory pressure"
+		}
+	})
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hello"})
 	id := r.ThreadID
 	h.wait(id, "waiting for the machine", func(th core.Thread, _ core.Attention) bool { return th.MachineWait != nil })
-	os.WriteFile(f, []byte("0"), 0o600) // the host recovers
 	th := h.wait(id, "answered", func(th core.Thread, _ core.Attention) bool {
 		return !th.Running && strings.HasPrefix(th.Summary, "echo:")
 	})
-	if th.Failure != nil {
-		t.Fatalf("failure %+v", th.Failure)
+	if th.Failure != nil || th.MachineWait != nil {
+		t.Fatalf("failure %+v wait %+v", th.Failure, th.MachineWait)
+	}
+	if n := asked.Load(); n < 3 {
+		t.Fatalf("the pressure was asked %d times: the first start did not fail", n)
 	}
 }
 
