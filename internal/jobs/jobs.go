@@ -1,4 +1,4 @@
-package cgroup
+package jobs
 
 // Decision 0029 section 2 (#185): a record per slot hold, measured from the
 // holder's thread cgroup: its class (project + the heavy command the gate
@@ -11,13 +11,13 @@ import (
 	"encoding/json"
 	"log"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/kvstore"
 	"github.com/meros/fyr/internal/learn"
@@ -166,7 +166,7 @@ type Jobs struct {
 	// one), for a command's own start and end (V0.short-class); nil, or false,
 	// where a thread cannot be read at any moment: then the hold's measures
 	// teach the class. It is called without j.mu.
-	Meter func(thread string, peak bool) (Reading, *os.File, bool)
+	Meter func(thread string, peak bool) (cgroup.Reading, *os.File, bool)
 	// OnLearn hears the unqualified class names whose learned costs just
 	// updated, outside j.mu (V0.instant-gate-hold). Optional.
 	OnLearn func(classes []string)
@@ -194,7 +194,7 @@ type Jobs struct {
 
 // mark is a thread's reading at its grant, and its memory.peak fd reset then.
 type mark struct {
-	r    Reading
+	r    cgroup.Reading
 	peak *os.File
 	at   time.Time
 }
@@ -208,7 +208,7 @@ const markFor = 30 * time.Second
 // the hold was made at the first tick after the grant, up to 5 s late, so a
 // job's first seconds went into its baseline and a job of a few seconds
 // learned about 0 cores.
-func (j *Jobs) Mark(thread string, r Reading, peak *os.File, at time.Time) {
+func (j *Jobs) Mark(thread string, r cgroup.Reading, peak *os.File, at time.Time) {
 	if j == nil {
 		if peak != nil {
 			peak.Close()
@@ -486,38 +486,6 @@ func classes(recs []JobRecord) []JobClass {
 	return out
 }
 
-// Reading is one cgroup's measures, read without j.mu (V0.147).
-type Reading struct {
-	CPU, stall       uint64
-	Mem              uint64
-	HasCPU, hasStall bool
-}
-
-func ReadCgroup(dir string) Reading {
-	var r Reading
-	r.CPU, r.HasCPU = ReadKey(filepath.Join(dir, "cpu.stat"), "usage_usec")
-	if p, ok := ReadPSI(filepath.Join(dir, "cpu.pressure")); ok {
-		r.stall, r.hasStall = p.someTotal, true
-	}
-	r.Mem = ReadBytes(filepath.Join(dir, "memory.current"))
-	return r
-}
-
-// OpenPeak opens dir's memory.peak and resets it for this fd (kernel
-// 6.12+): the fd then reads the job's own peak; nil without it, and the
-// sampled maximum counts.
-func OpenPeak(dir string) *os.File {
-	f, err := os.OpenFile(filepath.Join(dir, "memory.peak"), os.O_RDWR, 0)
-	if err != nil {
-		return nil
-	}
-	if _, err := f.WriteString("reset\n"); err != nil {
-		f.Close()
-		return nil
-	}
-	return f
-}
-
 // ended is a hold that ended, to be recorded without j.mu.
 type ended struct {
 	owner string
@@ -531,13 +499,13 @@ type ended struct {
 // the records stored without j.mu, so j.mu is never held across I/O or a
 // call out of the tracker (the engine's Tick asks Active under e.mu). Without
 // a tree, trees are the threads' readings from their process trees (V0.process-tree-hosts).
-func (j *Jobs) Tick(t *Tree, trees map[string]Reading, snap resource.Snapshot, rates map[string]*float64, s *float64, now time.Time) {
+func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resource.Snapshot, rates map[string]*float64, s *float64, now time.Time) {
 	now = now.UTC()
 	dirOf := func(owner string) string {
 		if t == nil {
 			return ""
 		}
-		return t.ThreadDir(UnsafeChars.ReplaceAllString(owner, "_"))
+		return t.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(owner, "_"))
 	}
 	// 1. Which holds are new (under j.mu, no I/O).
 	j.mu.Lock()
@@ -550,7 +518,7 @@ func (j *Jobs) Tick(t *Tree, trees map[string]Reading, snap resource.Snapshot, r
 	}
 	j.mu.Unlock()
 	// 2. The readings and the new holds' peak fds (no lock).
-	reads := map[string]Reading{}
+	reads := map[string]cgroup.Reading{}
 	peaks := map[string]*os.File{}
 	for _, sh := range snap.Held {
 		dir := dirOf(sh.Owner)
@@ -560,9 +528,9 @@ func (j *Jobs) Tick(t *Tree, trees map[string]Reading, snap resource.Snapshot, r
 			}
 			continue
 		}
-		reads[sh.Owner] = ReadCgroup(dir)
+		reads[sh.Owner] = cgroup.ReadCgroup(dir)
 		if fresh[sh.Owner] {
-			peaks[sh.Owner] = OpenPeak(dir)
+			peaks[sh.Owner] = cgroup.OpenPeak(dir)
 		}
 	}
 	// 3. Apply (under j.mu, no I/O).
@@ -635,8 +603,8 @@ func (j *Jobs) Tick(t *Tree, trees map[string]Reading, snap resource.Snapshot, r
 					}
 				}
 			}
-			if r.hasStall {
-				h.stall = r.stall
+			if r.HasStall {
+				h.stall = r.Stall
 			}
 			h.mem = r.Mem
 			h.maxMem = max(h.maxMem, h.mem)
@@ -703,11 +671,11 @@ func (j *Jobs) markedLocked(sh resource.Holder) bool {
 }
 
 // baseline takes r as what the thread used before its job.
-func (h *hold) baseline(r Reading) {
+func (h *hold) baseline(r cgroup.Reading) {
 	h.read = true
 	h.cpu0, h.cpu = r.CPU, r.CPU
-	if r.hasStall {
-		h.stall0, h.stall, h.hasStall = r.stall, r.stall, true
+	if r.HasStall {
+		h.stall0, h.stall, h.hasStall = r.Stall, r.Stall, true
 	}
 	h.mem0, h.maxMem, h.mem = r.Mem, r.Mem, r.Mem
 }

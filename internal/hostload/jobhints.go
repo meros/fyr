@@ -3,6 +3,8 @@ package hostload
 import (
 	"strings"
 
+	"github.com/meros/fyr/internal/services"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 )
@@ -14,7 +16,7 @@ import (
 // (heavy.WorkerHint); hostload does not import the patterns' package.
 type JobHints struct {
 	Sampler  *Sampler
-	Services *cgroup.Services
+	Services *services.Services
 	Worker   func(command string, workers int) string
 }
 

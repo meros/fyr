@@ -33,7 +33,7 @@ const (
 // and total (µs stalled).
 type psi struct {
 	Some, Full           float64
-	someTotal, FullTotal uint64
+	SomeTotal, FullTotal uint64
 	HasFull              bool
 }
 
@@ -60,7 +60,7 @@ func ReadPSI(path string) (psi, bool) {
 		}
 		switch f[0] {
 		case "some":
-			p.Some, p.someTotal, ok = avg, total, true
+			p.Some, p.SomeTotal, ok = avg, total, true
 		case "full":
 			p.Full, p.FullTotal, p.HasFull = avg, total, true
 		}

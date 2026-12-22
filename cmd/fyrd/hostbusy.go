@@ -2,14 +2,14 @@ package main
 
 import (
 	"github.com/meros/fyr/internal/agent"
-	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/front"
+	"github.com/meros/fyr/internal/jobs"
 )
 
 // hostBusy is GET /host/busy on the owner socket (V0.owner-host-busy): what
 // runs on this host now, so a local script can restart fyrd when nothing does.
-func hostBusy(mgr *agent.Manager, jobs *cgroup.Jobs, dep *deploy.Deployer) func() front.HostBusy {
+func hostBusy(mgr *agent.Manager, jobs *jobs.Jobs, dep *deploy.Deployer) func() front.HostBusy {
 	return func() front.HostBusy {
 		b := countBusy(mgr.Inspect(), jobs.LiveThreads())
 		b.Deploy = dep != nil && dep.Busy()

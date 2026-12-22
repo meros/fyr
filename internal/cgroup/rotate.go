@@ -45,9 +45,9 @@ func unitDirs(dir string) []string {
 	return out
 }
 
-// undeclaredPids are the processes of a thread's cgroup directory td: its own
+// UndeclaredPids are the processes of a thread's cgroup directory td: its own
 // and its cli/ leaf's, those of undeclared/ and those of the units under it.
-func undeclaredPids(td string) []int {
+func UndeclaredPids(td string) []int {
 	ud := filepath.Join(td, undeclaredDir)
 	in := append(threadPids(td), Pids(filepath.Join(ud, "cgroup.procs"))...)
 	for _, d := range unitDirs(ud) {
@@ -79,7 +79,7 @@ type family struct {
 
 func (g *JobGroups) family(thread string) *family {
 	f := &family{children: map[int][]int{}, here: map[int]bool{}, rss: map[int]uint64{}, memo: map[int]uint64{}}
-	for _, p := range undeclaredPids(g.threadDir(thread)) {
+	for _, p := range UndeclaredPids(g.threadDir(thread)) {
 		pp := g.ppid(p)
 		if pp == 0 || f.here[p] {
 			continue // ended meanwhile, or listed twice during a move
@@ -195,7 +195,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	ud := g.udir(thread)
 	if err := os.Mkdir(ud, 0o755); err != nil && !os.IsExist(err) {
-		g.Tree.logf("cgroups: undeclared work of %s: %v", thread, err)
+		g.Tree.Logf("cgroups: undeclared work of %s: %v", thread, err)
 		return false
 	}
 	g.made(ud)
@@ -206,7 +206,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 		d := g.unitDir(thread, u.PID)
 		err := os.Mkdir(d, 0o755)
 		if err != nil && !os.IsExist(err) {
-			g.Tree.logf("cgroups: undeclared unit of %s: %v", thread, err)
+			g.Tree.Logf("cgroups: undeclared unit of %s: %v", thread, err)
 			continue
 		}
 		if err == nil {

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
@@ -82,7 +84,7 @@ func TestS1ASlotHoldLeavesAJobRecord(t *testing.T) {
 	pool := slots.New(2)
 	pool.Now = func() time.Time { return now }
 	store := kv{}
-	j := &cgroup.Jobs{KV: store, Project: func(id string) string { return map[string]string{"t_a": "fyr"}[id] }, Now: func() time.Time { return now }}
+	j := &jobs.Jobs{KV: store, Project: func(id string) string { return map[string]string{"t_a": "fyr"}[id] }, Now: func() time.Time { return now }}
 	s := &Sampler{Tree: tr, Proc: proc, Cores: 4, Slots: pool, Jobs: j, Now: func() time.Time { return now }}
 
 	pool.Acquire("t_a", resource.Test)
@@ -118,7 +120,7 @@ func TestS1ASlotHoldLeavesAJobRecord(t *testing.T) {
 		t.Fatal("not kept in the store")
 	}
 	// A new tracker reads the kept records; the load lists the class.
-	j2 := &cgroup.Jobs{KV: store}
+	j2 := &jobs.Jobs{KV: store}
 	l := (&Sampler{Proc: proc, Cores: 4, Jobs: j2}).Get()
 	if len(l.Jobs) != 1 || l.Jobs[0].Class != "fyr: make test" || l.Jobs[0].Runs != 1 || l.Jobs[0].Demand != 4 {
 		t.Fatalf("classes %+v", l.Jobs)
@@ -136,7 +138,7 @@ func TestS1AHoldWithoutAMatchedCommandIsNamedByItsKind(t *testing.T) {
 	now := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	pool := slots.New(2)
 	pool.Now = func() time.Time { return now }
-	j := &cgroup.Jobs{KV: kv{}, Now: func() time.Time { return now }}
+	j := &jobs.Jobs{KV: kv{}, Now: func() time.Time { return now }}
 	s := &Sampler{Tree: tr, Proc: t.TempDir(), Cores: 4, Slots: pool, Jobs: j, Now: func() time.Time { return now }}
 	pool.Acquire("t_b", resource.E2E)
 	s.Tick()
@@ -165,7 +167,7 @@ func TestH174HoldActivity(t *testing.T) {
 	now := t0
 	pool := slots.New(2)
 	pool.Now = func() time.Time { return now }
-	j := &cgroup.Jobs{KV: kv{}, Now: func() time.Time { return now }}
+	j := &jobs.Jobs{KV: kv{}, Now: func() time.Time { return now }}
 	s := &Sampler{Tree: tr, Proc: t.TempDir(), Cores: 4, Slots: pool, Jobs: j, Now: func() time.Time { return now }}
 	if _, ok := j.Active("t_a"); ok {
 		t.Fatal("active without a hold")

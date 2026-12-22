@@ -2,7 +2,7 @@ package learn
 
 // V0.services-not-jobs (decision 0036 (D)): a service's memory is reserved
 // from its learned peak, a decaying max with a 48 h half-life, for as long as
-// it runs. internal/cgroup finds the services and reads what they hold; this
+// it runs. internal/services finds the services and reads what they hold; this
 // is what it learns from that.
 
 import (
@@ -23,7 +23,7 @@ type servicePeak struct {
 }
 
 // ServicePeaks is each service class's learned peak. It does not lock: its
-// owner (cgroup.Services) holds its own lock around every call.
+// owner (services.Services) holds its own lock around every call.
 type ServicePeaks struct {
 	peaks map[string]servicePeak // class → decaying max
 	dirty bool

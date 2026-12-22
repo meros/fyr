@@ -1,46 +1,20 @@
 // V0.services-not-jobs (decision 0036 (D)): a thread's services are found in its cgroup and among the compose
 // projects it started; their memory is reserved from a decaying peak, left out of the undeclared work, and never
 // a root of a freeze. The cgroupfs, /proc and docker are fakes.
-package cgroup
+package services
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/heavy"
 	"github.com/meros/fyr/internal/learn"
 )
-
-type svcKV map[string]string
-
-func (m svcKV) GetKV(k string) (string, error) { return m[k], nil }
-func (m svcKV) SetKV(k, v string) error        { m[k] = v; return nil }
-
-// The 19 Nov case: a process-compose stack and a compose client beside an e2e run in one thread.
-func svcThread(t *testing.T) (*Tree, string, string) {
-	o, _ := fakeFS(t, "0::/"+unit+"\n")
-	tr := Setup(o)
-	td := threadOf(tr, "t_a")
-	proc := t.TempDir()
-	write(t, filepath.Join(proc, "stat"), fmt.Sprintf("cpu 1 2 3\nbtime %d\n", boot.Unix()))
-	tick := func(s float64) int { return int(s * 100) }
-	snap := "/home/u/.claude/shell-snapshots/snapshot-zsh-1.sh"
-	fakeProc2(t, proc, 10, 1, tick(100), 100, "claude", "--output-format", "stream-json")
-	fakeProc2(t, proc, 20, 10, tick(1000), 10, "/bin/zsh", "-c", "source "+snap+" && eval 'process-compose --config process-compose.yaml --tui=false'")
-	fakeProc2(t, proc, 21, 20, tick(1001), 1000, "process-compose", "--config", "process-compose.yaml", "--tui=false")
-	fakeProc2(t, proc, 22, 21, tick(1002), 900000, "postgres") // about 3.4 GB
-	fakeProc2(t, proc, 30, 10, tick(1100), 10, "/bin/zsh", "-c", "source "+snap+" && eval 'docker compose -f devdocker/docker-compose.yaml --project-name acme-dev up'")
-	fakeProc2(t, proc, 31, 30, tick(1101), 5000, "docker", "compose", "-f", "devdocker/docker-compose.yaml", "--project-name", "acme-dev", "up")
-	fakeProc2(t, proc, 40, 10, tick(7200), 10, "/bin/zsh", "-c", "source "+snap+" && eval 'yarn e2e'")
-	fakeProc2(t, proc, 41, 40, tick(7201), 500000, "node", "e2e.js")
-	write(t, filepath.Join(td, "cgroup.procs"), "10\n20\n21\n22\n30\n31\n40\n41\n")
-	return tr, td, proc
-}
 
 func TestSvc1AThreadsServicesAndTheirContainers(t *testing.T) {
 	t.Parallel()
@@ -61,7 +35,7 @@ func TestSvc1AThreadsServicesAndTheirContainers(t *testing.T) {
 	if len(got) != 2 || got[0].PID != 21 || got[1].PID != 31 {
 		t.Fatalf("services %+v", got)
 	}
-	page := uint64(pageSize())
+	page := uint64(cgroup.PageSize())
 	if got[0].Memory != 901000*page || got[0].Project != "" {
 		t.Fatalf("process-compose %+v", got[0])
 	}
@@ -93,11 +67,11 @@ func TestSvc2TheGuardNeverTakesAServiceAsARootOrAnElder(t *testing.T) {
 	t.Parallel()
 	tr, _, proc := svcThread(t)
 	s := &Services{Match: (&heavy.Services{}).Match}
-	all := ReadRootsWith(tr, proc, "t_a", boot.Add(900*time.Second), Elders{CLI: 10, Min: 1})
+	all := cgroup.ReadRootsWith(tr, proc, "t_a", boot.Add(900*time.Second), cgroup.Elders{CLI: 10, Min: 1})
 	if len(all) < 3 {
 		t.Fatalf("without the rule %+v", all)
 	}
-	roots := ReadRootsWith(tr, proc, "t_a", boot.Add(900*time.Second), Elders{CLI: 10, Min: 1, Service: s.IsService})
+	roots := cgroup.ReadRootsWith(tr, proc, "t_a", boot.Add(900*time.Second), cgroup.Elders{CLI: 10, Min: 1, Service: s.IsService})
 	if len(roots) != 1 || roots[0].PID != 40 {
 		t.Fatalf("roots %+v", roots)
 	}

@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/procfs"
 )
 
-func pageSize() int { return os.Getpagesize() }
+func PageSize() int { return os.Getpagesize() }
 
 // ClkTck is the kernel's USER_HZ (100 on Linux).
 const ClkTck = 100
@@ -39,10 +39,10 @@ func ReadRSS(proc string, pid int) uint64 {
 		return 0
 	}
 	n, _ := strconv.ParseUint(f[1], 10, 64)
-	return n * uint64(pageSize())
+	return n * uint64(PageSize())
 }
 
-func bootTime(proc string) (time.Time, bool) {
+func BootTime(proc string) (time.Time, bool) {
 	b, err := os.ReadFile(filepath.Join(proc, "stat"))
 	if err != nil {
 		return time.Time{}, false
@@ -97,7 +97,7 @@ func firstFields(s string, n int) []string {
 	return out
 }
 
-func agentShell(cmdline string) bool {
+func AgentShell(cmdline string) bool {
 	if strings.Contains(cmdline, "/shell-snapshots/snapshot-") {
 		return true
 	}
@@ -124,8 +124,8 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 		proc = "/proc"
 	}
 	td := tr.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
-	in := undeclaredPids(td)
-	boot, ok := bootTime(proc)
+	in := UndeclaredPids(td)
+	boot, ok := BootTime(proc)
 	if !ok || len(in) == 0 {
 		return nil
 	}
@@ -163,7 +163,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 				continue
 			}
 			line := procfs.Cmdline(proc, p)
-			if (pp == el.CLI && agentShell(line)) || !here[pp] {
+			if (pp == el.CLI && AgentShell(line)) || !here[pp] {
 				if rss := sum(p); rss >= el.Min {
 					elder[p] = true
 					roots = append(roots, Root{PID: p, Cmdline: line, RSS: rss})
@@ -186,7 +186,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 		if start[p].Before(cut) || (el.CLI > 0 && p == el.CLI) {
 			continue
 		}
-		if pp := parent[p]; here[pp] && !start[pp].Before(cut) && (pp != el.CLI || !agentShell(procfs.Cmdline(proc, p))) {
+		if pp := parent[p]; here[pp] && !start[pp].Before(cut) && (pp != el.CLI || !AgentShell(procfs.Cmdline(proc, p))) {
 			continue
 		}
 		if inElder(p) {

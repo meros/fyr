@@ -45,7 +45,7 @@ func TestC1TheRootIsTheNewShellAndItsCommandTheOneTheGateSaw(t *testing.T) {
 	if len(roots) != 2 || roots[0].PID != 20 || roots[1].PID != 30 {
 		t.Fatalf("roots %+v", roots)
 	}
-	if roots[0].RSS != uint64(10+4000+2000)*uint64(pageSize()) {
+	if roots[0].RSS != uint64(10+4000+2000)*uint64(PageSize()) {
 		t.Fatalf("a root's memory is its subtree's: %d", roots[0].RSS)
 	}
 	// The command: the newest Bash command the gate saw that the root's command line holds.

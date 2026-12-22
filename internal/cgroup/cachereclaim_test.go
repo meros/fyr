@@ -52,7 +52,7 @@ func TestCacheReclaimAsksTheAgentsForCacheDownToEightyPercent(t *testing.T) {
 	write(t, filepath.Join(d, "memory.current"), "11976M")
 	write(t, filepath.Join(d, "memory.reclaim"), "")
 	var lines []string
-	tr := &Tree{agents: d, logf: func(f string, a ...any) { lines = append(lines, f) }}
+	tr := &Tree{agents: d, Logf: func(f string, a ...any) { lines = append(lines, f) }}
 	tr.ReclaimCache(time.Now())
 	waitCache(t, tr)
 	high, to := float64(12288<<20), CacheReclaimTo

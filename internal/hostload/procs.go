@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/meros/fyr/internal/leftovers"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/procfs"
 )
@@ -125,7 +127,7 @@ func (s *Sampler) Procs(thread string) ThreadProcs {
 		if len(argv) == 0 {
 			continue // a kernel thread or gone
 		}
-		n := cgroup.ShortName(argv)
+		n := leftovers.ShortName(argv)
 		k := key{n, leaf}
 		p := byKey[k]
 		if p == nil {

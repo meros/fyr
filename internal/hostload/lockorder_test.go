@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cgroup"
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/slots"
 )
@@ -17,7 +18,7 @@ func TestV147LoadAnswersWhileThePoolAndTheTrackerAreBusy(t *testing.T) {
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "loadavg"), "1.00 2.00 3.00 1/10 1\n")
 	p := slots.New(1)
-	j := &cgroup.Jobs{}
+	j := &jobs.Jobs{}
 	s := &Sampler{Proc: proc, Cores: 4, Slots: p, Jobs: j}
 	p.Acquire("t_a", resource.Test)
 	j.Saw("t_a", "make test")
