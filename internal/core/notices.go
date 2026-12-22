@@ -450,7 +450,7 @@ func requestText(action string, args map[string]any, ok, declined bool, text str
 	switch {
 	case ok:
 		status = "succeeded"
-	case declined && text != "" && text != declineLegacy: // V0.decline-reason: the owner's reason, whole
+	case declined && text != "": // V0.decline-reason: the owner's reason, whole
 		return text
 	case declined:
 		// V0.decline-reason: a plain decline (an older client) has no reason; asking why costs the owner a press.

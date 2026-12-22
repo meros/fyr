@@ -291,14 +291,13 @@ func TestStoreOnce(t *testing.T) {
 }
 
 // #36: thread_read and the handover conversation read the log with one
-// parser, so both know every sender: a handover included. V0.128: a message
-// stored with the old View-tab mark reads as the owner's own.
+// parser, so both know every sender: a handover included.
 func TestOneTurnParser(t *testing.T) {
 	t.Parallel()
 	e, st, _ := bare(t)
 	id := bareThread(t, e)
 	e.record(id,
-		core.Event{Type: "user", Data: map[string]any{"text": "typed on the view", "from": "view-typed"}},
+		core.Event{Type: "user", Data: map[string]any{"text": "typed on the view"}},
 		core.Event{Type: "user", Data: map[string]any{"text": "carry on", "from": core.FromHandover}},
 		core.Event{Type: "msg", Data: map[string]any{"type": "assistant", "parent_tool_use_id": nil, "message": map[string]any{"content": []any{
 			map[string]any{"type": "text", "text": "Done åäö"}, map[string]any{"type": "tool_use", "name": "Bash", "input": map[string]any{"command": "ls"}}}}}})

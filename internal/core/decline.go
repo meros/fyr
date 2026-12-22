@@ -13,10 +13,6 @@ const (
 	DeclineChange = "change"
 )
 
-// declineLegacy is what a decline said before V0.decline-reason; stored
-// results still carry it.
-const declineLegacy = "The user declined it."
-
 // Decline is the owner's reason for a no: empty Reason is a plain decline.
 type Decline struct {
 	Reason string

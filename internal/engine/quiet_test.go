@@ -41,10 +41,10 @@ func TestQuietHours(t *testing.T) {
 	h.wait(id, "done", state(core.Done))
 	h.m.StopAll()
 
-	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": map[string]any{"from": "25:00", "to": "06:00"}}); r.OK || r.Status != 400 {
+	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": []any{map[string]any{"from": "25:00", "to": "06:00"}}}); r.OK || r.Status != 400 {
 		t.Fatalf("bad time accepted: %+v", r)
 	}
-	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": map[string]any{"from": "17:00", "to": "06:00", "days": []any{"mon", "fri"}}}); !r.OK {
+	if r := h.cmd("project.update", "", core.Args{"id": pid, "quiet": []any{map[string]any{"from": "17:00", "to": "06:00", "days": []any{"mon", "fri"}}}}); !r.OK {
 		t.Fatalf("%+v", r)
 	}
 	p := projectOf(h.e, id)

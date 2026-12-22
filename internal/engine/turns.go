@@ -167,7 +167,7 @@ func readTurns(evs []store.Event) []turn {
 // ("User" for an agent reading, "Owner" in a handover).
 func speaker(person, from string) string {
 	switch from {
-	case "", core.OldViewTyped:
+	case "":
 		return person
 	case core.FromView:
 		return person + " (live view)"

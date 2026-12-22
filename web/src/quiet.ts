@@ -23,11 +23,10 @@ export const QUIET_PRESETS: { key: string; label: string; hint: string; window: 
   { key: "weekend", label: "All weekend", hint: "Sat–Sun", window: { from: "00:00", to: "00:00", days: ["sat", "sun"] } },
 ];
 
-/** A project's quiet hours as a list: the list, the single object a host from before the addendum sends, or nothing. */
+/** A project's quiet hours as a list of its well-formed windows; nothing is an empty list. */
 export function quietList(q: unknown): QuietHours[] {
   const ok = (w: unknown): w is QuietHours => !!w && typeof w === "object" && typeof (w as QuietHours).from === "string" && typeof (w as QuietHours).to === "string";
-  if (Array.isArray(q)) return q.filter(ok);
-  return ok(q) ? [q] : [];
+  return Array.isArray(q) ? q.filter(ok) : [];
 }
 
 /** A window in the shape the host stores: days left out when every day. */
@@ -155,7 +154,7 @@ export function windowWords(w: QuietHours, alone = false): string {
 }
 
 /** The project screen's one line, every window in plain words. */
-export function quietLine(q: QuietHours[] | QuietHours): string {
+export function quietLine(q: QuietHours[]): string {
   const list = quietList(q);
   if (!list.length) return "Off: threads show and notify as usual.";
   const words = list.map((w) => windowWords(w, list.length === 1));

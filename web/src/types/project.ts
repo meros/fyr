@@ -26,7 +26,7 @@ export interface ProjectGroup {
   id: string;
   name: string;
   /** standing schedule only (no quietNow/quietLift on groups) */
-  quiet?: QuietHours[] | QuietHours;
+  quiet?: QuietHours[];
   priority?: "high" | "low";
   agentSettle?: "auto";
   toolApproval?: "auto";
@@ -46,7 +46,7 @@ export interface ProjectOverrides {
 
 /** Decision 0047, V0.project-groups: resolved policy values for a grouped project. */
 export interface ResolvedProject {
-  quiet?: QuietHours[] | QuietHours;
+  quiet?: QuietHours[];
   quietNow?: string;
   quietLift?: string;
   priority?: "high" | "low";
@@ -127,9 +127,8 @@ export interface Project {
   lastUsed?: string;
   /** when the host made it; V0.121: projects the owner has not placed follow by this */
   createdAt?: string;
-  /** V0.46: quiet hours, in the host's time zone: a list of windows (decision 0014 addendum); absent is off.
-   *  A host from before the addendum sends one window as an object; quietList reads both. */
-  quiet?: QuietHours[] | QuietHours;
+  /** V0.46: quiet hours, in the host's time zone: a list of windows (decision 0014 addendum); absent is off. */
+  quiet?: QuietHours[];
   /** V0.project-priority: how much of the host its threads get (the slot queue, CPU); absent is normal */
   priority?: "high" | "low";
   /** V0.settle-request: what an agent's settle_request does; absent is ask (a Settle chip) */
