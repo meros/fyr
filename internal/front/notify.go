@@ -51,6 +51,10 @@ type notifier struct {
 	// front.pendingPushes (V0.persist-delayed-pushes, V0.persist-runtime-state).
 	pending map[string]*pendingEntry
 	stopped bool
+
+	// subMu guards the read and write of the record of which client made
+	// which push subscription (pushsubs.go).
+	subMu sync.Mutex
 }
 
 // notifyHosts is what the notifier reads of the hosts the front follows. Each

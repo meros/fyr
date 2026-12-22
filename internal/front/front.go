@@ -11,6 +11,8 @@
 // while either is held: Front.runMu (Run's context) and notifier.mu (the
 // delayed pushes, notify.go). So the order is Front.mu, then runMu or
 // notifier.mu; the notifier never calls back into Front with its lock held.
+// notifier.subMu (the push subscriptions' record) is never held together
+// with any of them.
 package front
 
 import (
@@ -134,7 +136,6 @@ type Front struct {
 	rootView    rootHelperView // V0.root-key: what this machine's fyr-root said
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
 	authTicks atomic.Int64
-	subMu     sync.Mutex
 	// links: the hosts followed, copy on write (a found host joins while the
 	// front runs, V0.123); read with all().
 	links atomic.Pointer[[]*link]
@@ -542,7 +543,7 @@ func (f *Front) mux() *routeMux {
 	if f.opt.Push != nil {
 		pushRoutes(mux, f.opt.Push, func(r *http.Request, endpoint string) {
 			if p, ok := signedIn(r); ok { // a revoke drops what this device's session subscribed
-				f.noteSub(p.ID, endpoint)
+				f.notes.noteSub(p.ID, endpoint)
 			}
 		})
 	}
