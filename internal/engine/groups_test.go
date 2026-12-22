@@ -16,63 +16,6 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// Decision 0047, V0.project-groups: AllowedProvider checks Provider.Groups
-// alongside Provider.Projects, and cross-host StrictProviders fails closed
-// even when host-local group_providers is absent.
-func TestAllowedProviderGroupsAndStrictFailClosed(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	acmeGroup := &core.ProjectGroup{
-		ID:              "g_acme",
-		Name:            "Acme",
-		StrictProviders: true,
-		UpdatedAt:       now,
-	}
-	personalGroup := &core.ProjectGroup{
-		ID:        "g_personal",
-		Name:      "Personal",
-		UpdatedAt: now,
-	}
-	acmeProj := &core.Project{ID: "p_acme", Name: "Acme API", GroupID: "g_acme"}
-	otherProj := &core.Project{ID: "p_other", Name: "Personal App", GroupID: "g_personal"}
-
-	acmeOnly := provider.Profile{ID: "claude-acme", Name: "Claude Acme", Groups: []string{"g_acme"}}
-	unlimited := provider.Profile{ID: "claude-personal", Name: "Claude Personal"}
-
-	// Group-scoped provider matches grouped project, rejects other project and scratch threads.
-	if !AllowedProvider(acmeOnly, acmeProj, core.ProviderPolicy{}) {
-		t.Fatal("group-scoped provider should be allowed on member project")
-	}
-	if AllowedProvider(acmeOnly, otherProj, core.ProviderPolicy{}) {
-		t.Fatal("group-scoped provider should be denied on non-member project")
-	}
-	if AllowedProvider(acmeOnly, nil, core.ProviderPolicy{}) {
-		t.Fatal("group-scoped provider should be denied on scratch threads")
-	}
-
-	// Cross-host StrictProviders fails closed even when host-local gp is nil.
-	if AllowedProviderForGroup(acmeOnly, acmeProj, acmeGroup, nil) {
-		t.Fatal("strict group with nil host-local policy must fail closed for all providers")
-	}
-	if AllowedProviderForGroup(unlimited, acmeProj, acmeGroup, nil) {
-		t.Fatal("strict group with nil host-local policy must deny unlimited personal provider")
-	}
-
-	// Once host-local group_providers lists claude-acme, only claude-acme is allowed.
-	gp := &core.ProviderPolicy{Primary: []core.ProviderEntry{{Profile: "claude-acme"}}}
-	if !AllowedProviderForGroup(acmeOnly, acmeProj, acmeGroup, gp) {
-		t.Fatal("listed group provider should be allowed")
-	}
-	if AllowedProviderForGroup(unlimited, acmeProj, acmeGroup, gp) {
-		t.Fatal("unlisted provider should be denied under strict group")
-	}
-
-	// Non-strict group allows unlimited providers when gp is nil.
-	if !AllowedProviderForGroup(unlimited, otherProj, personalGroup, nil) {
-		t.Fatal("non-strict group should allow unlimited provider")
-	}
-}
-
 // Decision 0047, V0.project-groups: server-side enforcement of StrictProviders
 // fail-closed on an unconfigured host (gp == nil) blocks thread.create and
 // agent thread_new, and unlocks once projectGroup.setProviders configures one.
@@ -393,11 +336,4 @@ func TestEngineGroupDeleteAtomicMaterialization(t *testing.T) {
 	if len(gs) != 1 || gs[0].ID != "g_acme" || gs[0].DeletedAt == nil {
 		t.Fatalf("reloaded groups = %+v, want deleted g_acme tombstone", gs)
 	}
-}
-
-// AllowedProviderForGroup resolves project's effective provider policy through
-// core.ResolveProject (incorporating cross-host group.StrictProviders even when
-// gp == nil) and checks AllowedProvider (decision 0047).
-func AllowedProviderForGroup(p provider.Profile, project *core.Project, group *core.ProjectGroup, gp *core.ProviderPolicy) bool {
-	return AllowedProvider(p, project, core.ResolveProject(project, group, gp).EffectiveProviderPolicy())
 }

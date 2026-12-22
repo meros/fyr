@@ -2,77 +2,15 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/providerpick"
 	"github.com/meros/fyr/internal/quota"
 )
-
-// AllowedProvider reports whether profile p may run for project under policy
-// (decision 0046, V0.provider-policy; decision 0047, V0.project-groups):
-//   - Provider-side: (len(p.Projects) == 0 && len(p.Groups) == 0), or
-//     project != nil and (p.Projects contains project.ID || (project.GroupID != ""
-//     && p.Groups contains project.GroupID)). Scratch threads (project == nil)
-//     allow only unlimited providers.
-//   - Policy-side (fail-closed): when policy.Strict is true, p.ID must appear
-//     in policy.Primary or policy.Fallback. When policy.Strict is true and both
-//     lists are empty, zero providers are allowed.
-func AllowedProvider(p provider.Profile, project *core.Project, policy core.ProviderPolicy) bool {
-	if len(p.Projects) > 0 || len(p.Groups) > 0 {
-		if project == nil {
-			return false
-		}
-		inProject := slices.Contains(p.Projects, project.ID)
-		inGroup := project.GroupID != "" && slices.Contains(p.Groups, project.GroupID)
-		if !inProject && !inGroup {
-			return false
-		}
-	}
-	if policy.Strict && !policy.ContainsProfile(p.ID) {
-		return false
-	}
-	return true
-}
-
-// providerDeniedReason returns "" if profileID (with optional resolved prof) is
-// allowed for project under policy, or a clear error message explaining why not.
-func providerDeniedReason(profileID string, prof *provider.Profile, project *core.Project, group *core.ProjectGroup, policy core.ProviderPolicy) string {
-	provName := profileID
-	if prof != nil && prof.Name != "" {
-		provName = prof.Name
-	}
-	projName := "this project"
-	if project != nil && project.Name != "" {
-		projName = project.Name
-	}
-	strictName := projName
-	if project != nil && !project.OwnProviders && group != nil && group.ID == project.GroupID && group.DeletedAt == nil && group.Name != "" {
-		strictName = group.Name
-	}
-	if policy.Strict {
-		if len(policy.Primary) == 0 && len(policy.Fallback) == 0 {
-			return fmt.Sprintf("No providers configured for %s on this host", strictName)
-		}
-		if !policy.ContainsProfile(profileID) {
-			return fmt.Sprintf("provider %s is not allowed for %s", provName, projName)
-		}
-	}
-	if prof != nil && (len(prof.Projects) > 0 || len(prof.Groups) > 0) {
-		if project == nil {
-			return fmt.Sprintf("provider %s is limited to specific projects and cannot run without a project", provName)
-		}
-		inProject := slices.Contains(prof.Projects, project.ID)
-		inGroup := project.GroupID != "" && slices.Contains(prof.Groups, project.GroupID)
-		if !inProject && !inGroup {
-			return fmt.Sprintf("provider %s is not allowed for %s", provName, projName)
-		}
-	}
-	return ""
-}
 
 // cloneProject returns a shallow copy of p with its ProviderPolicy cloned so
 // callers can inspect it after releasing e.mu.
@@ -164,7 +102,7 @@ func (e *Engine) resolveProjectPolicy(project *core.Project) (core.ProviderPolic
 	return core.ResolveProject(project, g, gp).EffectiveProviderPolicy(), g
 }
 
-// checkProviderAllowed enforces AllowedProvider for profileID on project.
+// checkProviderAllowed enforces providerpick.Allowed for profileID on project.
 // Call without e.mu.
 func (e *Engine) checkProviderAllowed(profileID string, project *core.Project) string {
 	policy, group := e.resolveProjectPolicy(project)
@@ -178,15 +116,15 @@ func (e *Engine) checkProviderAllowed(profileID string, project *core.Project) s
 			}
 		}
 	}
-	return providerDeniedReason(profileID, prof, project, group, policy)
+	return providerpick.DeniedReason(profileID, prof, project, group, policy)
 }
 
-// threadPickSnapshots copies the minimal thread state PickProvider needs for
+// threadPickSnapshots copies the minimal thread state providerpick.Pick needs for
 // loadByAccount. Call without e.mu.
-func (e *Engine) threadPickSnapshots() []PickThread {
+func (e *Engine) threadPickSnapshots() []providerpick.Thread {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := make([]PickThread, 0, len(e.threads))
+	out := make([]providerpick.Thread, 0, len(e.threads))
 	for _, th := range e.threads {
 		prof := th.Profile
 		if th.Handover != nil && th.Handover.To != "" {
@@ -194,7 +132,7 @@ func (e *Engine) threadPickSnapshots() []PickThread {
 			// account so simultaneous fallbacks spread cleanly across peers.
 			prof = th.Handover.To
 		}
-		out = append(out, PickThread{
+		out = append(out, providerpick.Thread{
 			ID:         th.ID,
 			Profile:    prof,
 			Running:    th.Running,
@@ -207,13 +145,13 @@ func (e *Engine) threadPickSnapshots() []PickThread {
 	return out
 }
 
-// pickForChild runs host PickProvider for project (decision 0046 §3, §4.3;
+// pickForChild runs host providerpick.Pick for project (decision 0046 §3, §4.3;
 // decision 0047 group policy resolution) when starting an agent child thread.
 // Call without e.mu.
 func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID, model, effort string, err error) {
 	policy, group := e.resolveProjectPolicy(project)
 	if policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 {
-		return "", "", "", errors.New(providerDeniedReason("", nil, project, group, policy))
+		return "", "", "", errors.New(providerpick.DeniedReason("", nil, project, group, policy))
 	}
 	now := e.Now()
 	ps, hasProfiles := e.lookupProfiles()
@@ -270,16 +208,8 @@ func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID
 			}
 		}
 	}
-	effPolicy := policy
-	if !policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 && len(ps) > 0 {
-		prim := make([]core.ProviderEntry, 0, len(ps))
-		for _, p := range ps {
-			prim = append(prim, core.ProviderEntry{Profile: p.ID})
-		}
-		effPolicy.Primary = prim
-	}
-	res := PickProvider(PickInput{
-		Policy:   effPolicy,
+	res := providerpick.Pick(providerpick.Input{
+		Policy:   providerpick.ChildPolicy(policy, ps),
 		Project:  project,
 		Profiles: ps,
 		Quotas:   quotas,
@@ -287,24 +217,8 @@ func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID
 		Now:      now,
 		Accounts: accounts,
 	})
-	pickModel := func(p provider.Profile, entryModel string) string {
-		if reqModel != "" && (len(p.Models) == 0 || slices.Contains(p.Models, reqModel)) {
-			return reqModel
-		}
-		return entryModel
+	if !res.Found {
+		return "", "", "", providerpick.NoneError(project, res.Reason)
 	}
-	if res.Found {
-		p := byID[res.Entry.Profile]
-		return res.Entry.Profile, pickModel(p, res.Entry.Model), res.Entry.Effort, nil
-	}
-	if project != nil && project.Name != "" {
-		if res.Reason != "" {
-			return "", "", "", fmt.Errorf("no allowed ready provider for %s on this host (%s)", project.Name, res.Reason)
-		}
-		return "", "", "", fmt.Errorf("no allowed ready provider for %s on this host", project.Name)
-	}
-	if res.Reason != "" {
-		return "", "", "", fmt.Errorf("no allowed ready provider on this host (%s)", res.Reason)
-	}
-	return "", "", "", errors.New("no allowed ready provider on this host")
+	return res.Entry.Profile, providerpick.ChildModel(byID[res.Entry.Profile], reqModel, res.Entry.Model), res.Entry.Effort, nil
 }

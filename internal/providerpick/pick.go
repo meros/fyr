@@ -1,4 +1,8 @@
-package engine
+// Package providerpick picks the provider a new or moved thread runs on
+// (decision 0046, V0.provider-pick) and says whether a provider may run for a
+// project (decision 0046, 0047). It is pure: the engine gathers the profiles,
+// quotas and threads and passes them in.
+package providerpick
 
 import (
 	"fmt"
@@ -23,9 +27,9 @@ const (
 	pickOutCoolLimit    = 95.0
 )
 
-// PickThread is the minimal thread snapshot PickProvider reads to compute
+// Thread is the minimal thread snapshot PickProvider reads to compute
 // live loadByAccount (decision 0046 §3.3).
-type PickThread struct {
+type Thread struct {
 	ID         string
 	Profile    string
 	Running    bool
@@ -35,13 +39,13 @@ type PickThread struct {
 	ArchivedAt *time.Time
 }
 
-// PickInput is everything pure PickProvider needs (decision 0046 §3).
-type PickInput struct {
+// Input is everything pure PickProvider needs (decision 0046 §3).
+type Input struct {
 	Policy   core.ProviderPolicy
 	Project  *core.Project
 	Profiles []provider.Profile
 	Quotas   []quota.Status
-	Threads  []PickThread
+	Threads  []Thread
 	Now      time.Time
 	// Accounts optionally maps profile ID -> opaque account hash when a
 	// profile has no quota.Status entry on the wire.
@@ -51,8 +55,8 @@ type PickInput struct {
 	FormatClock func(at, now time.Time) string
 }
 
-// PickResult is the outcome of PickProvider (decision 0046 §3.5).
-type PickResult struct {
+// Result is the outcome of PickProvider (decision 0046 §3.5).
+type Result struct {
 	Found         bool
 	Entry         core.ProviderEntry
 	ResolvedModel string
@@ -162,7 +166,7 @@ func ineligibleSentence(label, skipWhy string) string {
 
 // PickProvider selects the best eligible provider entry for a new thread under
 // policy (decision 0046 §3). Pure and deterministic; mirrors web/src/provider-pick.ts.
-func PickProvider(in PickInput) PickResult {
+func Pick(in Input) Result {
 	fmtClock := in.FormatClock
 	if fmtClock == nil {
 		fmtClock = defaultPickClock
@@ -248,7 +252,7 @@ func PickProvider(in PickInput) PickResult {
 				out = append(out, ev)
 				continue
 			}
-			if !AllowedProvider(prof, in.Project, in.Policy) {
+			if !Allowed(prof, in.Project, in.Policy) {
 				ev.skipWhy = "not allowed for this project"
 				out = append(out, ev)
 				continue
@@ -397,7 +401,7 @@ func PickProvider(in PickInput) PickResult {
 				}
 			}
 		}
-		return PickResult{
+		return Result{
 			Found:         true,
 			Entry:         best.entry,
 			ResolvedModel: best.resolvedModel,
@@ -421,7 +425,7 @@ func PickProvider(in PickInput) PickResult {
 			sameProf := first.entry.Profile == cand.entry.Profile && first.resolvedModel != cand.resolvedModel
 			reason = fmt.Sprintf("Skipped %s (%s)", first.label(sameProf), first.skipWhy)
 		}
-		return PickResult{
+		return Result{
 			Found:         true,
 			Entry:         cand.entry,
 			ResolvedModel: cand.resolvedModel,
@@ -435,5 +439,5 @@ func PickProvider(in PickInput) PickResult {
 	} else if len(evalFallback) > 0 {
 		reason = ineligibleSentence(evalFallback[0].label(false), evalFallback[0].skipWhy)
 	}
-	return PickResult{Found: false, Reason: reason}
+	return Result{Found: false, Reason: reason}
 }
