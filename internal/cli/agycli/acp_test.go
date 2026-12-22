@@ -511,6 +511,7 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 	t.Parallel()
 	l := fakeLaunch(t)
 	l.AllowedTools = []string{"mcp__fyr__*"}
+	l.PermissionMode = "default" // Fyr's mode asks the owner before a command (V0.cli-adapter-contract)
 	var asked []string
 	var gated []string
 	sess, err := Adapter{}.Start(l, cli.Handlers{
