@@ -121,7 +121,7 @@ func TestTriggerOfAQueuedMessage(t *testing.T) {
 func TestTriggers(t *testing.T) {
 	t.Parallel()
 	for e, want := range map[string]string{"": usage.TriggerOwner, core.FromView: usage.TriggerView, core.FromHandover: usage.TriggerHandover, "t_9": usage.TriggerThread} {
-		if got := triggerOf(core.Effect{From: e}); got != want {
+		if got := triggerOf(core.SendFx{From: e}); got != want {
 			t.Errorf("from %q: %q, want %q", e, got, want)
 		}
 	}

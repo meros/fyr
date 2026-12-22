@@ -168,7 +168,7 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 			// the thread moves from the press, not from its first turn.
 			t.Starting = &now
 		}
-		return Result{Effects: []Effect{{Kind: EffectSend, Text: text, Images: imgs, Attachments: atts, From: a.Str("from")}}}, nil
+		return Result{Effects: []Effect{{Kind: EffectSend, SendFx: &SendFx{Text: text, Images: imgs, Attachments: atts, From: a.Str("from")}}}}, nil
 	}
 }
 

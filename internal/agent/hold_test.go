@@ -61,13 +61,15 @@ func TestHeavyHoldTheHookRunsTheCommandWhenItIsAdmitted(t *testing.T) {
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
 	m.SetOnBash(b.onBash, nil)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "heavy"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "heavy"}}); err != nil {
 		t.Fatal(err)
 	}
 	b.waitHeld(t)
 	// A held hook blocks nothing else: another control request is answered.
 	done := make(chan error, 1)
-	go func() { done <- m.Do("t1", core.Effect{Kind: core.EffectSetModel, Model: "fake-model"}) }()
+	go func() {
+		done <- m.Do("t1", core.Effect{Kind: core.EffectSetModel, ModelFx: &core.ModelFx{Model: "fake-model"}})
+	}()
 	select {
 	case err := <-done:
 		if err != nil {
@@ -96,11 +98,11 @@ func TestHeavyHoldTheOwnersMessageEndsTheWait(t *testing.T) {
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
 	m.SetOnBash(b.onBash, nil)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "heavy"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "heavy"}}); err != nil {
 		t.Fatal(err)
 	}
 	b.waitHeld(t)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "how is it going?"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "how is it going?"}}); err != nil {
 		t.Fatal(err)
 	}
 	var got string
@@ -121,7 +123,7 @@ func TestHeavyHoldTheOwnersStopEndsTheWait(t *testing.T) {
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
 	m.SetOnBash(b.onBash, nil)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "heavy"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "heavy"}}); err != nil {
 		t.Fatal(err)
 	}
 	b.waitHeld(t)
@@ -145,7 +147,7 @@ func TestHeavyHoldTheProcessEndEndsTheWaitAndDropsThePlace(t *testing.T) {
 	m := fakeManager(t, h)
 	b := &heldOnBash{release: make(chan struct{})}
 	m.SetOnBash(b.onBash, nil)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "heavy"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "heavy"}}); err != nil {
 		t.Fatal(err)
 	}
 	b.waitHeld(t)

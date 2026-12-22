@@ -147,7 +147,7 @@ func TestStartTellsGHNotSignedIn(t *testing.T) {
 			MCPURL: "http://127.0.0.1:1/mcp",
 			Setup:  func(string) Setup { return c.s },
 		})
-		if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "hi"}); err != nil {
+		if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "hi"}}); err != nil {
 			t.Fatal(err)
 		}
 		if !waitFor(8*time.Second, func() bool { s, _, _ := h.state(); return s != "" }) {

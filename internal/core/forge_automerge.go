@@ -154,7 +154,7 @@ func init() {
 		if !ok {
 			return Result{}, reject(RejectBadArgs, "on must be true or false")
 		}
-		return Result{Effects: []Effect{{Kind: EffectAutoMergeSet, Request: &EffectReq{Action: KindAutoMergeSet, Args: map[string]any{"repo": repo, "on": on}}}}}, nil
+		return Result{Effects: []Effect{{Kind: EffectAutoMergeSet, RunFx: &RunFx{Request: &EffectReq{Action: KindAutoMergeSet, Args: map[string]any{"repo": repo, "on": on}}}}}}, nil
 	}})
 	RegisterKind(&InputKind{Name: KindAutoMerge, From: observed, Reduce: reduceAutoMerge})
 }
@@ -205,7 +205,7 @@ func reduceAutoMerge(r Rec, in Input, now time.Time) (Result, error) {
 		Events: []Event{{"decision.closed", map[string]any{
 			"id": d.ID, "answer": answer, "auto": true, "action": req.Action, "args": req.Args,
 		}}},
-		Effects: []Effect{{Kind: EffectRun, Allow: true, Request: &req}},
+		Effects: []Effect{{Kind: EffectRun, Allow: true, RunFx: &RunFx{Request: &req}}},
 	}, nil
 }
 

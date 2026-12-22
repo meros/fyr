@@ -45,10 +45,10 @@ func TestAutoDeployApprovesTheAskAndBindsTheCommit(t *testing.T) {
 	if len(th.Decisions) != 0 {
 		t.Fatalf("the ask is still open: %+v", th.Decisions)
 	}
-	if len(res.Effects) != 1 || res.Effects[0].Request == nil {
+	if len(res.Effects) != 1 || res.Effects[0].AsRun().Request == nil {
 		t.Fatalf("effects %+v", res.Effects)
 	}
-	req := res.Effects[0].Request
+	req := res.Effects[0].AsRun().Request
 	if req.Action != FyrDeploy || req.Args["commit"] != deployCommit || req.Args["autoDeploy"] != true || req.Args["dir"] != "/src/fyr" {
 		t.Fatalf("ran %+v", req)
 	}

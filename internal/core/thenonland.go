@@ -45,7 +45,7 @@ func durText(d time.Duration) string {
 // or already consumed by the landing before the effect's result arrived,
 // V0.merge-settle-land-race), or "".
 func thenOnLand(t *Thread, ef Effect) string {
-	req := ef.Request
+	req := ef.AsRun().Request
 	if req == nil || req.Action != FyrMerge {
 		return ""
 	}
@@ -57,8 +57,8 @@ func thenOnLand(t *Thread, ef Effect) string {
 	if c.ThenOnLand != nil {
 		return c.ThenOnLand.Stage
 	}
-	if ef.Then != "" && c.landed() && !c.Phase.Ended() {
-		return ef.Then
+	if ef.AsMerge().Then != "" && c.landed() && !c.Phase.Ended() {
+		return ef.AsMerge().Then
 	}
 	return ""
 }

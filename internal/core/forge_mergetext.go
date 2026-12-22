@@ -70,7 +70,7 @@ func mergeTextAfter(before, t *Thread, in Input) Result {
 	if a, ok := in.Args.(RunEndedArgs); !ok || a.Failure != nil {
 		return Result{}
 	}
-	return Result{Effects: []Effect{{Kind: EffectMergeText, Run: t.RunEnds}}}
+	return Result{Effects: []Effect{{Kind: EffectMergeText, MergeTextFx: &MergeTextFx{Run: t.RunEnds}}}}
 }
 
 // mergeTextNotices tells the agent to make the call; it wakes the agent, so

@@ -726,16 +726,17 @@ func newUUID() string {
 func (m *Manager) Do(threadID string, e core.Effect) error {
 	switch e.Kind {
 	case core.EffectSend:
-		if e.Resend {
-			return m.resend(threadID, e)
+		if msg := e.AsSend(); msg.Resend {
+			return m.resend(threadID, msg)
+		} else {
+			return m.send(threadID, msg, nil)
 		}
-		return m.send(threadID, e, nil)
 	case core.EffectFeed:
 		return m.feed(threadID)
 	case core.EffectAnswer:
 		return m.answer(threadID, e)
 	case core.EffectCancel: // V0.ask-cancel: the owner closed a question a run waits on
-		return m.cancelAsk(threadID, e.DecisionID)
+		return m.cancelAsk(threadID, e.AsAnswer().DecisionID)
 	case core.EffectInterrupt:
 		return m.doInterrupt(threadID)
 	case core.EffectStop:
@@ -745,9 +746,9 @@ func (m *Manager) Do(threadID string, e core.Effect) error {
 		m.refreshView(threadID)
 		return nil
 	case core.EffectCancelMessage:
-		return m.cancelMessage(threadID, e.MessageID)
+		return m.cancelMessage(threadID, e.AsSend().MessageID)
 	case core.EffectHandover:
-		m.handover(threadID, e)
+		m.handover(threadID, e.AsModel(), e.AsHandover())
 		return nil
 	case core.EffectRestart:
 		return m.restart(threadID, "the owner pressed Restart")
@@ -759,10 +760,11 @@ func (m *Manager) Do(threadID string, e core.Effect) error {
 			// V0.50: the CLI takes effort only at start; the process ends
 			// when idle (or after its run) and the next message resumes
 			// with the new effort.
-			if e.Effort != nil {
+			mc := e.AsModel()
+			if mc.Effort != nil {
 				t, _ := m.host.Thread(threadID)
 				p := m.cfg.Profile(t.Profile)
-				if cli.EffortFor(p.ModelCaps, e.Model, *e.Effort, p.DefaultEffort) != s.effort {
+				if cli.EffortFor(p.ModelCaps, mc.Model, *mc.Effort, p.DefaultEffort) != s.effort {
 					m.refreshView(threadID)
 					m.mu.Lock()
 					gone := m.sessions[threadID] != s
@@ -774,7 +776,7 @@ func (m *Manager) Do(threadID string, e core.Effect) error {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			return s.c.SetModel(ctx, e.Model)
+			return s.c.SetModel(ctx, mc.Model)
 		}
 		return nil // the next start passes --model and --effort
 	}

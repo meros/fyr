@@ -88,7 +88,7 @@ func dropSettleOnLand(t *Thread) {
 // agent's settle intent, or already landed and consumed it before the effect's
 // result arrived (V0.merge-settle-land-race).
 func settlesOnLand(t *Thread, ef Effect) bool {
-	req := ef.Request
+	req := ef.AsRun().Request
 	if req == nil || req.Action != FyrMerge {
 		return false
 	}
@@ -97,7 +97,7 @@ func settlesOnLand(t *Thread, ef Effect) bool {
 	if c == nil {
 		return false
 	}
-	return c.SettleOnLand != nil || (ef.Settle && c.landed() && !c.Phase.Ended())
+	return c.SettleOnLand != nil || (ef.AsMerge().Settle && c.landed() && !c.Phase.Ended())
 }
 
 // settleOnStart is a chip's or a Run card's settle: true: an in: "new"

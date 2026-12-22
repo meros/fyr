@@ -140,7 +140,7 @@ func TestCancelAskWithdrawsTheQuestionARunWaitsOn(t *testing.T) {
 	if len(th.Decisions) != 0 {
 		t.Fatalf("still open: %+v", th.Decisions)
 	}
-	if !slices.ContainsFunc(res.Effects, func(e Effect) bool { return e.Kind == EffectCancel && e.DecisionID == "d_cli" }) {
+	if !slices.ContainsFunc(res.Effects, func(e Effect) bool { return e.Kind == EffectCancel && e.AsAnswer().DecisionID == "d_cli" }) {
 		t.Fatalf("the process is not told: %+v", res.Effects)
 	}
 	// The process hears it; the card's close is in the log, and the agent

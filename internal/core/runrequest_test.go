@@ -102,7 +102,7 @@ func TestRunRequestPressStreamStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Effects) != 1 || res.Effects[0].Script == nil || !res.Effects[0].Script.Root {
+	if len(res.Effects) != 1 || res.Effects[0].AsScript().Script == nil || !res.Effects[0].AsScript().Script.Root {
 		t.Fatalf("the press runs as root: %+v", res.Effects)
 	}
 	if ev := res.Events[0].Data.(map[string]any); ev["command"] != "nixos-rebuild switch" || ev["root"] != true {

@@ -223,7 +223,7 @@ func TestDeliverRollbackAndSentAtCleanup(t *testing.T) {
 	})
 	t.Cleanup(m.StopAll)
 
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m-fail", Text: "hi"}); err == nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m-fail", Text: "hi"}}); err == nil {
 		t.Fatal("expected SendUser error")
 	}
 	m.mu.Lock()
@@ -329,7 +329,7 @@ func TestWatchdogTimersStoppedOnExit(t *testing.T) {
 	s.lifecycle = true
 	s.refresh = true
 	m.mu.Unlock()
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "hi"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "hi"}}); err != nil {
 		t.Fatal(err)
 	}
 	// Arm idle and background refresh timers too.

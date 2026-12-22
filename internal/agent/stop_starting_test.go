@@ -105,7 +105,7 @@ func TestStopDuringInitializeCancelsStartCleanly(t *testing.T) {
 
 	sendDone := make(chan error, 1)
 	go func() {
-		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "hello"})
+		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "hello"}})
 	}()
 
 	if !waitFor(2*time.Second, func() bool {
@@ -154,7 +154,7 @@ func TestStopDuringInitializeCancelsStartCleanly(t *testing.T) {
 	}
 
 	// A follow-up send after the interrupted start starts fresh and succeeds.
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m2", Text: "second"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m2", Text: "second"}}); err != nil {
 		t.Fatalf("follow-up send failed: %v", err)
 	}
 	if !waitFor(2*time.Second, func() bool { return sends.Load() == 1 }) {
@@ -204,7 +204,7 @@ func TestStopDuringAdapterStartAbortsCleanly(t *testing.T) {
 
 	sendDone := make(chan error, 1)
 	go func() {
-		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "hello"})
+		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "hello"}})
 	}()
 
 	select {
@@ -287,7 +287,7 @@ func TestStopDuringPressureBackoffCancelsImmediately(t *testing.T) {
 
 	sendDone := make(chan error, 1)
 	go func() {
-		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "hello"})
+		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "hello"}})
 	}()
 
 	select {
@@ -353,7 +353,7 @@ func TestStopDuringStartWakesAllWaitersAndEndsOnce(t *testing.T) {
 	done1 := make(chan error, 1)
 	done2 := make(chan error, 1)
 	go func() {
-		done1 <- m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "first"})
+		done1 <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "first"}})
 	}()
 	if !waitFor(2*time.Second, func() bool {
 		m.mu.Lock()
@@ -363,7 +363,7 @@ func TestStopDuringStartWakesAllWaitersAndEndsOnce(t *testing.T) {
 		t.Fatal("first send did not enter starting")
 	}
 	go func() {
-		done2 <- m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m2", Text: "second"})
+		done2 <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m2", Text: "second"}})
 	}()
 	// Wait until m2 has recorded its pending message and is waiting on st.done.
 	if !waitFor(2*time.Second, func() bool { return h.countKind(core.KindMessageSent) >= 2 }) {
@@ -436,7 +436,7 @@ func TestStopInDeliverHandoffBeforeWriteDoesNotRunTurn(t *testing.T) {
 
 	sendDone := make(chan error, 1)
 	go func() {
-		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "hello"})
+		sendDone <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "hello"}})
 	}()
 
 	select {
@@ -471,7 +471,7 @@ func TestStopInDeliverHandoffBeforeWriteDoesNotRunTurn(t *testing.T) {
 	}
 
 	// A follow-up message on the same idle session still runs normally.
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m2", Text: "after"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m2", Text: "after"}}); err != nil {
 		t.Fatalf("follow-up send: %v", err)
 	}
 	if !waitFor(2*time.Second, func() bool { return sends.Load() == 1 }) {

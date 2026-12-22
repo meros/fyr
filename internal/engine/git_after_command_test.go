@@ -37,7 +37,7 @@ func TestCommandEndReadsGit(t *testing.T) {
 		g.end(wt, "fix/a", false, true) // the command merged fix/a into main and pushed it
 		return "merged\n", 0, nil
 	}
-	e.do(id, core.Effect{Kind: core.EffectScript, Script: &core.Script{Argv: []string{"sh", "-c", "true"}, Dir: root}})
+	e.do(id, core.Effect{Kind: core.EffectScript, ScriptFx: &core.ScriptFx{Script: &core.Script{Argv: []string{"sh", "-c", "true"}, Dir: root}}})
 	th, _ := e.Thread(id)
 	if !core.NothingOpen(&th) {
 		t.Fatalf("the branch is still open after the command merged it: %+v", core.OpenWork(&th))

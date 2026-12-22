@@ -91,7 +91,7 @@ func TestSettleWhileRunningStopsTheRun(t *testing.T) {
 	if Compute(th, v, at(1)).State != Settled || Settling(th) {
 		t.Fatalf("settle on a running thread must settle now: %+v %+v", th.Settle, th.Rules)
 	}
-	if len(fx) != 2 || fx[0].Kind != EffectCancelMessage || fx[0].MessageID != "m1" || fx[1].Kind != EffectInterrupt {
+	if len(fx) != 2 || fx[0].Kind != EffectCancelMessage || fx[0].AsSend().MessageID != "m1" || fx[1].Kind != EffectInterrupt {
 		t.Fatalf("effects: %+v", fx)
 	}
 }
@@ -129,7 +129,7 @@ func TestAnswerRequiresEveryQuestion(t *testing.T) {
 		t.Fatal("a partial answer was accepted")
 	}
 	eff, err := apply(t, "thread.answer", th, v, Args{"decisionId": "d", "answers": map[string]any{"A?": "x", "B?": "y"}}, at(1))
-	if err != nil || len(eff) != 1 || eff[0].Answers["B?"] != "y" || len(th.Decisions) != 0 {
+	if err != nil || len(eff) != 1 || eff[0].AsAnswer().Answers["B?"] != "y" || len(th.Decisions) != 0 {
 		t.Fatalf("answer failed: %v %+v", err, eff)
 	}
 }
@@ -311,7 +311,7 @@ func TestApproveEffectDecision(t *testing.T) {
 	req := &EffectReq{Action: "pr.merge", Args: map[string]any{"pr": "u", "method": "squash"}}
 	DecisionOpened(th, Decision{ID: "e1", Kind: "effect", Effect: req, CreatedAt: at(0)})
 	eff, err := apply(t, "thread.answer", th, v, Args{"decisionId": "e1", "allow": true}, at(1))
-	if err != nil || len(eff) != 1 || eff[0].Kind != "effect" || !eff[0].Allow || eff[0].Request.Action != "pr.merge" {
+	if err != nil || len(eff) != 1 || eff[0].Kind != "effect" || !eff[0].Allow || eff[0].AsRun().Request.Action != "pr.merge" {
 		t.Fatalf("got %+v %v", eff, err)
 	}
 	if _, err := apply(t, "thread.answer", th, v, Args{"decisionId": "e1", "allow": true}, at(2)); err == nil {

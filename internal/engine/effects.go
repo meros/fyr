@@ -70,8 +70,8 @@ func (e *Engine) land(threadID string, r core.EffectResult) {
 	}
 	// V0.merge-settle-land-race: kick the PR poller only after effect.result
 	// has landed so an immediate MERGED observation cannot race ahead of it.
-	if r.Effect.Kind == core.EffectRun && r.Effect.Request != nil && e.OnPR != nil {
-		if fx := core.FyrEffects[r.Effect.Request.Action]; fx != nil && fx.OnPR {
+	if req := r.Effect.AsRun().Request; r.Effect.Kind == core.EffectRun && req != nil && e.OnPR != nil {
+		if fx := core.FyrEffects[req.Action]; fx != nil && fx.OnPR {
 			e.OnPR(threadID)
 		}
 	}
@@ -86,7 +86,7 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 	}
 	switch ef.Kind {
 	case core.EffectThread:
-		cargs, err := childArgs(e, threadID, core.Args{"cwd": ef.Cwd, "text": ef.Text, "projectId": ef.Project})
+		cargs, err := childArgs(e, threadID, core.Args{"cwd": ef.AsThread().Cwd, "text": ef.AsSend().Text, "projectId": ef.AsThread().Project})
 		if err != nil {
 			return res(false, 0, err.Error()), false
 		}
@@ -108,7 +108,7 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		}
 		return nil, false
 	case core.EffectGit:
-		e.observeGit(threadID, ef.Git)
+		e.observeGit(threadID, ef.AsGit().Git)
 		return nil, false
 	case core.EffectChangeRefresh:
 		// V0.101: Refresh now reads git and GitHub now.
@@ -118,23 +118,24 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		}
 		return nil, false
 	case core.EffectTitle:
-		if ef.TitleAuto != "" {
-			e.goBG(func() { e.autoTitle(threadID, ef.TitleAuto) }) // V0.auto-title: the effects after it do not wait
+		if auto := ef.AsTitle().TitleAuto; auto != "" {
+			e.goBG(func() { e.autoTitle(threadID, auto) }) // V0.auto-title: the effects after it do not wait
 			return nil, false
 		}
 		e.regenerateTitle(threadID) // V0.108: its result lands as a made title
 		return nil, false
 	case core.EffectMergeText:
-		e.goBG(func() { e.readMergeText(threadID, ef.Run) }) // V0.settle-merge-fixes (1): it Applies its reading
+		e.goBG(func() { e.readMergeText(threadID, ef.AsMergeText().Run) }) // V0.settle-merge-fixes (1): it Applies its reading
 		return nil, false
 	case core.EffectRun:
-		if ef.Request == nil {
+		req := ef.AsRun().Request
+		if req == nil {
 			return nil, false
 		}
-		if ef.Request.Action == core.FyrDeploy { // V0.111: one deploy at a time
-			defer e.deployStarted(*ef.Request)()
+		if req.Action == core.FyrDeploy { // V0.111: one deploy at a time
+			defer e.deployStarted(*req)()
 		}
-		ok, text, later := e.runFyr(threadID, *ef.Request, ef.ID)
+		ok, text, later := e.runFyr(threadID, *req, ef.ID)
 		return res(ok, 0, text), later
 	}
 	if e.Agents == nil {
@@ -248,7 +249,7 @@ func (e *Engine) Report(threadID string, req core.EffectReq, allowed, ok bool, t
 	if id == "" { // a deploy started before effects had ids
 		id = NewID("fx_")
 	}
-	r := core.EffectResult{Effect: core.Effect{ID: id, Kind: core.EffectRun, Allow: allowed, Request: &req}, OK: ok, Text: text}
+	r := core.EffectResult{Effect: core.Effect{ID: id, Kind: core.EffectRun, Allow: allowed, RunFx: &core.RunFx{Request: &req}}, OK: ok, Text: text}
 	e.st.MoveEffect(id, store.EffectLater, store.EffectFinished, r)
 	e.land(threadID, r)
 }

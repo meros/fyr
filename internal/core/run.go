@@ -33,7 +33,7 @@ func init() {
 			if !t.Running && t.Starting == nil {
 				t.Starting = &now
 			}
-			return Result{Effects: []Effect{{Kind: EffectSend, Text: msg}}}, nil
+			return Result{Effects: []Effect{{Kind: EffectSend, SendFx: &SendFx{Text: msg}}}}, nil
 		}})
 
 	// V0.143: the agent process does not take what Fyr writes; end it and
@@ -77,10 +77,10 @@ func init() {
 				m = t.Model
 			}
 			t.Model = m
-			e := Effect{Kind: EffectSetModel, Model: m}
+			e := Effect{Kind: EffectSetModel, ModelFx: &ModelFx{Model: m}}
 			if hasEffort {
 				eff := a.Str("effort")
-				t.Effort, e.Effort = eff, &eff
+				t.Effort, e.ModelFx.Effort = eff, &eff
 			}
 			return Result{Effects: []Effect{e}}, nil
 		}})

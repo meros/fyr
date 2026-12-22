@@ -200,7 +200,7 @@ func TestNoticeRules(t *testing.T) {
 		"result": func(t *testing.T) {
 			th := feedThread()
 			req := &EffectReq{Action: FyrMerge, Args: map[string]any{"pr": fprURL}}
-			th, res := fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, Request: req}, OK: true, Text: "Merged."}}, ct0)
+			th, res := fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, RunFx: &RunFx{Request: req}}, OK: true, Text: "Merged."}}, ct0)
 			n := queued(t, th, "result:pr.merge:PR #7")
 			if n.Urgency != Wake || n.What != "Your change_request pr.merge on PR #7 succeeded: Merged." || !wakes(res) {
 				t.Fatalf("agent's request: %+v wakes=%v", n, wakes(res))
@@ -214,7 +214,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("owner's press: %+v", n)
 			}
 			// The owner declining the agent's request is its result too.
-			th2, _ := fstep(t, feedThread(), Input{Source: FromEffect("fx_3"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_3", Kind: EffectRun, Request: req}, OK: false}}, ct0)
+			th2, _ := fstep(t, feedThread(), Input{Source: FromEffect("fx_3"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_3", Kind: EffectRun, RunFx: &RunFx{Request: req}}, OK: false}}, ct0)
 			if n := queued(t, th2, "result:pr.merge:PR #7"); !strings.Contains(n.What, "was declined by the owner") {
 				t.Fatalf("declined: %+v", n)
 			}
@@ -603,7 +603,7 @@ func TestFeedLoopGuard(t *testing.T) {
 	// The most urgent first, whatever the order they came in.
 	th, _ = observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksPass}, ct0)
 	req := &EffectReq{Action: FyrMerge, Args: map[string]any{"pr": fprURL}}
-	th, _ = fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, Request: req}, OK: true}}, ct0)
+	th, _ = fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, RunFx: &RunFx{Request: req}}, OK: true}}, ct0)
 	if _, ns := take(t, th, FeedTake{At: AtIdle}, ct0); len(ns) != 2 || ns[0].Urgency != Wake || ns[1].Urgency != Next {
 		t.Fatalf("order: %+v", ns)
 	}
@@ -660,7 +660,7 @@ func TestFeedCost(t *testing.T) {
 	th, _ = fstep(t, th, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Args: RunEndedArgs{}}, ct0)
 	deliver(AtIdle) // passed and approved: one turn
 	req := &EffectReq{Action: FyrMerge, Args: map[string]any{"pr": fprURL, "method": "squash"}}
-	th, _ = fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, ByOwner: true, Request: req}, OK: true, Text: "Merged #7."}}, ct0)
+	th, _ = fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, ByOwner: true, RunFx: &RunFx{Request: req}}, OK: true, Text: "Merged #7."}}, ct0)
 	th, _ = observePR(t, th, PR{State: "MERGED", Checks: ChecksPass, MergeSHA: "m1"}, ct0)
 	deliver(AtIdle) // the merge and its result: one turn
 	c := th.Changes[0]

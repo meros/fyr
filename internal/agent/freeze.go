@@ -20,7 +20,7 @@ import (
 const FreezeWhy = "all work is frozen on this host"
 
 type heldSend struct {
-	e      core.Effect
+	e      core.SendFx
 	result chan cli.TurnEnded
 	trig   string
 }

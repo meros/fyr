@@ -54,11 +54,11 @@ func TestAutoFallbackGuardsAndSnoozePreservation(t *testing.T) {
 		if !slices.Equal(after.FallbackVisited, []string{"acct-a"}) {
 			t.Fatalf("FallbackVisited = %v, want [acct-a]", after.FallbackVisited)
 		}
-		if len(res.Effects) != 1 || res.Effects[0].Kind != EffectHandover || !res.Effects[0].AutoFallback || !res.Effects[0].NoBrief {
+		if len(res.Effects) != 1 || res.Effects[0].Kind != EffectHandover || !res.Effects[0].AsHandover().AutoFallback || !res.Effects[0].AsHandover().NoBrief {
 			t.Fatalf("expected AutoFallback+NoBrief EffectHandover, got %+v", res.Effects)
 		}
-		if res.Effects[0].FallbackReason != "Claude A is out of quota until 12:00" {
-			t.Fatalf("FallbackReason = %q", res.Effects[0].FallbackReason)
+		if res.Effects[0].AsHandover().FallbackReason != "Claude A is out of quota until 12:00" {
+			t.Fatalf("FallbackReason = %q", res.Effects[0].AsHandover().FallbackReason)
 		}
 		if vs := CheckThread(after, afterV, now, nil); len(vs) > 0 {
 			t.Fatalf("state violations: %+v", vs)
@@ -340,10 +340,10 @@ func TestHandoverDoneAtomicOrderOutboxClearAndPreservesSnoozeSettle(t *testing.T
 		if len(res.Effects) != 2 {
 			t.Fatalf("want 2 ordered effects [FirstText, held-1], got %+v", res.Effects)
 		}
-		if res.Effects[0].Kind != EffectSend || res.Effects[0].Text != "[Fyr] Handover context" || res.Effects[0].From != FromHandover {
+		if res.Effects[0].Kind != EffectSend || res.Effects[0].AsSend().Text != "[Fyr] Handover context" || res.Effects[0].AsSend().From != FromHandover {
 			t.Fatalf("first effect = %+v", res.Effects[0])
 		}
-		if res.Effects[1].Kind != EffectSend || res.Effects[1].MessageID != "held-1" || res.Effects[1].Text != "follow up" {
+		if res.Effects[1].Kind != EffectSend || res.Effects[1].AsSend().MessageID != "held-1" || res.Effects[1].AsSend().Text != "follow up" {
 			t.Fatalf("second effect = %+v", res.Effects[1])
 		}
 		if after.Starting == nil {
@@ -401,7 +401,7 @@ func TestHandoverDoneAtomicOrderOutboxClearAndPreservesSnoozeSettle(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(res.Effects) != 1 || res.Effects[0].MessageID != "held-2" {
+		if len(res.Effects) != 1 || res.Effects[0].AsSend().MessageID != "held-2" {
 			t.Fatalf("effects = %+v", res.Effects)
 		}
 		if after.Starting == nil || after.Settle.At != nil {

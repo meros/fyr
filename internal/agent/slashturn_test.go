@@ -17,7 +17,7 @@ func TestSlashCommandTakesNoTurnNotices(t *testing.T) {
 	}{{"/fake-skill topic", false}, {"hello", true}, {"  /fake-skill", false}} {
 		h := &feedHost{cwd: t.TempDir()}
 		m := fakeManager(t, h)
-		if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: c.text}); err != nil {
+		if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: c.text}}); err != nil {
 			t.Fatal(err)
 		}
 		_, takes, _ := h.state()

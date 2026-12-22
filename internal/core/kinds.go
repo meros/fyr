@@ -159,7 +159,7 @@ func init() {
 			// V0.59 (3), #35: the git observer reads the folder and each
 			// change's workspace into host records.
 			git := a.Git
-			return Result{Events: []Event{{"run.ended", data}}, Effects: []Effect{{Kind: EffectGit, Git: &git}}}, nil
+			return Result{Events: []Event{{"run.ended", data}}, Effects: []Effect{{Kind: EffectGit, GitFx: &GitFx{Git: &git}}}}, nil
 		}},
 		{Name: KindProcessLost, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			msg, _ := in.Args.(string)
@@ -422,8 +422,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	for _, m := range t.Outbox {
 		if m.Pending {
 			pending = append(pending, m)
-			res.Effects = append(res.Effects, Effect{Kind: EffectSend, MessageID: m.ID, Text: m.Text, From: m.From,
-				Attachments: m.Attachments, Resend: true})
+			res.Effects = append(res.Effects, Effect{Kind: EffectSend, SendFx: &SendFx{MessageID: m.ID, Text: m.Text, From: m.From, Attachments: m.Attachments, Resend: true}})
 		}
 	}
 	// V0.starting-moves: the start lived in the last host. Without the

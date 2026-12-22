@@ -535,15 +535,15 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 	press := &Press{On: on, Title: title, Action: a}
 	switch a.Run {
 	case RunFyr:
-		res.Effects = []Effect{{Kind: EffectRun, Allow: true, Press: press, Request: &EffectReq{Action: a.Effect, Args: req}}}
+		res.Effects = []Effect{{Kind: EffectRun, Allow: true, Press: press, RunFx: &RunFx{Request: &EffectReq{Action: a.Effect, Args: req}}}}
 	case RunAgent:
 		msg := PressNotice(a.Label, title, a.Prompt)
 		// V0.71: every press runs until its result lands, so a second
 		// press is "It is running"; a new thread follows this one.
 		if a.In == "new" {
-			res.Effects = []Effect{{Kind: EffectThread, Press: press, Text: msg, Cwd: t.Cwd, Project: t.ProjectID}}
+			res.Effects = []Effect{{Kind: EffectThread, Press: press, SendFx: &SendFx{Text: msg}, ThreadFx: &ThreadFx{Cwd: t.Cwd, Project: t.ProjectID}}}
 		} else {
-			res.Effects = []Effect{{Kind: EffectSend, Press: press, Text: msg}}
+			res.Effects = []Effect{{Kind: EffectSend, Press: press, SendFx: &SendFx{Text: msg}}}
 			markStarting(t, now) // V0.thread-claims: the press starts a turn
 		}
 	case RunScript:
@@ -555,7 +555,7 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 		if approved {
 			sc.Approval = &approval
 		}
-		res.Effects = []Effect{{Kind: EffectScript, Press: press, Script: sc}}
+		res.Effects = []Effect{{Kind: EffectScript, Press: press, ScriptFx: &ScriptFx{Script: sc}}}
 	}
 	return res, nil
 }
