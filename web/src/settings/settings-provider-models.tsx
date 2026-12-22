@@ -6,6 +6,7 @@ import { Group, Row, SaveField, Switch, useSet } from "./settings-rows.tsx";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
 import { checkLine, MODELS_HOW, modelsFoot, modelParts, modelsAfter, needsCheck, offLimit, type ModelRow, type ModelsOp, type ProviderDTO } from "../providers.ts";
 import { type Run } from "./settings-load.ts";
+import { useFront } from "../front.ts";
 
 /** V0.120 (amends V0.44, V0.50): the model chooser. What the provider reports, in two parts: On (what every model
  *  picker offers, in this order; a grip, ★ for the default, a switch) and Off (by name, a switch). Search from nine
@@ -13,6 +14,7 @@ import { type Run } from "./settings-load.ts";
  *  old. Each change sends provider.update with the whole on-list. */
 export function ModelsGroup({ p, run, refresh, now, clockKnown }: { p: ProviderDTO; run: Run; refresh(): Promise<string | null>; now: number; clockKnown: boolean }) {
   const env = useSet();
+  const { phone } = useFront();
   const ids = p.models.map((m) => m.id);
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
@@ -49,7 +51,7 @@ export function ModelsGroup({ p, run, refresh, now, clockKnown }: { p: ProviderD
   const ro = useReorder(ids, (next, _from, to) => apply(next[to], { order: next }));
   const canReorder = !searching && ids.length > 1 && !env.readOnly; // while the search has text, reorder is off
   const [mode, setMode] = useState(false); // the phone's Reorder mode
-  const reo = env.phone && mode && canReorder;
+  const reo = phone && mode && canReorder;
   const rowErr = (row: string) => (err?.row === row ? err.text : null);
   const tags = (m: ModelRow) => (
     <>
@@ -86,7 +88,7 @@ export function ModelsGroup({ p, run, refresh, now, clockKnown }: { p: ProviderD
           )}
           {
             // The phone reorders in a mode (reorder-ui.tsx says why). The desktop drags the grip, so it has no button.
-            env.phone && canReorder && <ReorderButton on={mode} set={setMode} />
+            phone && canReorder && <ReorderButton on={mode} set={setMode} />
           }
         </>
       }

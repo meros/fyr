@@ -66,7 +66,6 @@ export interface SettingsProps {
   hosts?: HostInfo[];
   /** V0.125: the state's user, for How this device gets in */
   user?: string;
-  phone?: boolean;
   /** the page shown; null is the phone's nav screen (the desktop always shows a page) */
   at: PageRef | null;
   /** open a page (null: the phone's nav) */

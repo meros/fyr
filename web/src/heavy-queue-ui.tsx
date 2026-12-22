@@ -12,6 +12,7 @@ import type { HostLoad } from "./host-load.ts";
 import { move } from "./reorder.ts";
 import { useUnd } from "./undeclared-ctx.tsx";
 import { Button, cx } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** The row's line for a thread's heavy job (desktop and phone share the row). */
 export function ThreadHeavy({ e, at }: { e: HeavyEntry; at: number }) {
@@ -145,7 +146,8 @@ export function HeavyQueueList({
 
 /** A thread's job in full, for the thread header's card or sheet: its line, why it waits and, while it waits, Run now
  *  and Cancel. */
-export function HeavyEntryCard({ h, e, at, phone, refresh }: { h: HostLoad; e: HeavyEntry; at: number; phone?: boolean; refresh(): void }) {
+export function HeavyEntryCard({ h, e, at, refresh }: { h: HostLoad; e: HeavyEntry; at: number; refresh(): void }) {
+  const { phone } = useFront();
   return (
     <div class={`hqpop${phone ? " phone" : ""}`}>
       <p class="hq-s">{entryText(e, at)}</p>

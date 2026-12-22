@@ -13,6 +13,7 @@ import { dropIndex, edgeSpeed, move, moveLabel, shiftOf, slotOffset, stepOf } fr
 import { haptic } from "./native.ts";
 import { useSet } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** What a list does with a new order: save it. A string is why it did not save (the order goes back). */
 type OnMove = (next: string[], from: number, to: number) => Promise<string | null | void> | string | null | void;
@@ -242,7 +243,8 @@ export function useReorder(ids: string[], onMove: OnMove): Reorder {
 /** The desktop's grip. None on the phone (its Reorder mode has MoveControls) and none when nothing can change. */
 export function Grip(props: Record<string, unknown>) {
   const env = useSet();
-  if (env.phone || env.readOnly) return null;
+  const { phone } = useFront();
+  if (phone || env.readOnly) return null;
   return <span {...props}>⠿</span>;
 }
 

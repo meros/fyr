@@ -9,10 +9,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "preact/compat";
 import { AnchoredOverlay, Button } from "./ui/index.ts";
 import { answerAsk, enrol, localLock, lock, lockWords, minutesLeft, passkeysWork, setCanUnlock, subscribeLock, unlock, unlockedUntil, type LockState } from "./unlock.ts";
+import { useFront } from "./front.ts";
 
 export { LOCK_TEXT } from "./unlock.ts";
 
-export function LockMark({ on, phone, lock: front = {}, skew = 0 }: { on: boolean; phone?: boolean; lock?: LockState; skew?: number }) {
+export function LockMark({ on, lock: front = {}, skew = 0 }: { on: boolean; lock?: LockState; skew?: number }) {
+// b44: on the phone the mark is a 44 px target for a finger
+  const { phone } = useFront();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -73,7 +76,7 @@ export function LockMark({ on, phone, lock: front = {}, skew = 0 }: { on: boolea
         </svg>
         {until !== null && <span class="lockmk-m">{minutesLeft(until - now)}</span>}
       </button>
-      <AnchoredOverlay open={shown} phone={phone} anchor={btn} place="right" label={until !== null ? "Unlocked" : "Read-only"} layer portal={false} onClose={close}>
+      <AnchoredOverlay open={shown} anchor={btn} place="right" label={until !== null ? "Unlocked" : "Read-only"} layer portal={false} onClose={close}>
         <p class={phone ? "umk-t m" : "umk-t"}>{lockWords({ unlockedFor: until === null ? null : until - now, unlock: canUnlock, setup, asking: !!local.asking, works: passkeysWork() })}</p>
         {error && (
           <p class={phone ? "umk-t m err" : "umk-t err"} role="alert">

@@ -8,6 +8,7 @@ import { useApi } from "./api-context.ts";
 import type { Api, CommandSource } from "./api/contract.ts";
 import { argHint, browseCommands, matchCommands, pickInto, slashKey, slashOpen, slashQuery, type SlashCommand } from "./slash.ts";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** A list stays fresh this long; a session start can change it, so an older one is asked for again. */
 const FRESH_MS = 30_000;
@@ -144,8 +145,9 @@ export function useSlash(source: CommandSource | null, text: string, setText: (t
   };
 }
 
-/** The list above the field, or the picked command's argument hint. `phone` makes 44 px rows. */
-export function SlashList({ s, phone }: { s: Slash; phone?: boolean }) {
+/** The list above the field, or the picked command's argument hint. On the phone (useFront) its rows are 44 px. */
+export function SlashList({ s }: { s: Slash }) {
+  const { phone } = useFront();
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!s.open) return;
