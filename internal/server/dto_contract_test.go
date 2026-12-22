@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/meros/fyr/internal/agent"
+	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/git"
@@ -55,4 +56,11 @@ func TestDTOContractFixtures(t *testing.T) {
 	fixture[usage.View](t, "usage")
 	fixture[store.OverheadSum](t, "usageOverhead")
 	fixture[usage.QuotaView](t, "usageQuota")
+	// The state and the records it and the stream carry: GET /api/state, a
+	// thread and a project (also the stream's thread and project frames), and
+	// an event's envelope (its data is the event type's own JSON).
+	fixture[api.State[api.Thread, api.Project, provider.Profile]](t, "state")
+	fixture[api.Thread](t, "thread")
+	fixture[api.Project](t, "project")
+	fixture[store.Event](t, "event")
 }

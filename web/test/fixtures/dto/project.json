@@ -1,0 +1,266 @@
+{
+  "full": {
+    "id": "x",
+    "folder": "x",
+    "edited": true,
+    "name": "x",
+    "color": "x",
+    "icon": {
+      "kind": "x",
+      "value": "x"
+    },
+    "profile": "x",
+    "model": "x",
+    "effort": "x",
+    "providers": {
+      "primary": [
+        {
+          "profile": "x",
+          "model": "x",
+          "effort": "x"
+        }
+      ],
+      "fallback": [
+        {
+          "profile": "x",
+          "model": "x",
+          "effort": "x"
+        }
+      ],
+      "pickMode": "x",
+      "quotaFallback": "x",
+      "allowPaidFallback": true,
+      "strict": true
+    },
+    "quiet": [
+      {
+        "from": "x",
+        "to": "x",
+        "days": [
+          "x"
+        ]
+      }
+    ],
+    "quietNow": "2026-01-01T00:00:00Z",
+    "quietLift": "2026-01-01T00:00:00Z",
+    "priority": "x",
+    "agentSettle": "x",
+    "toolApproval": "x",
+    "approvalRules": "x",
+    "ruleTally": {
+      "key": {
+        "allows": 1,
+        "closed": "x"
+      }
+    },
+    "createdAt": "2026-01-01T00:00:00Z",
+    "image": "x",
+    "imageAt": "2026-01-01T00:00:00Z",
+    "by": {
+      "key": "x"
+    },
+    "setup": {
+      "thread": "x",
+      "at": "2026-01-01T00:00:00Z",
+      "error": "x",
+      "all": true
+    },
+    "link": "x",
+    "sharedAt": "2026-01-01T00:00:00Z",
+    "archivedAt": "2026-01-01T00:00:00Z",
+    "playbook": [
+      {
+        "slot": "x",
+        "name": "x",
+        "how": "x",
+        "url": "x",
+        "probe": "x",
+        "probeOk": true,
+        "live": true,
+        "ownerChecks": true,
+        "deployCmd": "x",
+        "missed": 1,
+        "last": {
+          "state": "x",
+          "exit": 1,
+          "note": "x",
+          "at": "2026-01-01T00:00:00Z"
+        },
+        "suggest": {
+          "how": "x",
+          "url": "x",
+          "probe": "x",
+          "deployCmd": "x",
+          "live": true,
+          "ownerChecks": true,
+          "evidence": "x",
+          "thread": "x",
+          "at": "2026-01-01T00:00:00Z"
+        },
+        "by": "x",
+        "thread": "x",
+        "evidence": "x",
+        "at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "playbookAt": "2026-01-01T00:00:00Z",
+    "groupId": "x",
+    "own": {
+      "quiet": true,
+      "priority": true,
+      "agentSettle": true,
+      "toolApproval": true
+    },
+    "groupAt": "2026-01-01T00:00:00Z",
+    "ownProviders": true,
+    "rev": 1,
+    "threads": 1,
+    "lastUsed": "2026-01-01T00:00:00Z",
+    "quietUntil": "2026-01-01T00:00:00Z",
+    "repo": "x",
+    "effective": {
+      "quiet": [
+        {
+          "from": "x",
+          "to": "x",
+          "days": [
+            "x"
+          ]
+        }
+      ],
+      "quietNow": "2026-01-01T00:00:00Z",
+      "quietLift": "2026-01-01T00:00:00Z",
+      "priority": "x",
+      "agentSettle": "x",
+      "toolApproval": "x",
+      "providers": {
+        "primary": [
+          {
+            "profile": "x",
+            "model": "x",
+            "effort": "x"
+          }
+        ],
+        "fallback": [
+          {
+            "profile": "x",
+            "model": "x",
+            "effort": "x"
+          }
+        ],
+        "pickMode": "x",
+        "quotaFallback": "x",
+        "allowPaidFallback": true,
+        "strict": true
+      },
+      "strictProviders": true
+    }
+  },
+  "nullable": [],
+  "optional": [
+    ".folder",
+    ".edited",
+    ".icon.value",
+    ".profile",
+    ".model",
+    ".effort",
+    ".providers",
+    ".providers.primary",
+    ".providers.primary[].model",
+    ".providers.primary[].effort",
+    ".providers.fallback",
+    ".providers.fallback[].model",
+    ".providers.fallback[].effort",
+    ".providers.pickMode",
+    ".providers.quotaFallback",
+    ".providers.allowPaidFallback",
+    ".providers.strict",
+    ".quiet",
+    ".quiet[].days",
+    ".quietNow",
+    ".quietLift",
+    ".priority",
+    ".agentSettle",
+    ".toolApproval",
+    ".approvalRules",
+    ".ruleTally",
+    ".ruleTally.*.closed",
+    ".image",
+    ".imageAt",
+    ".by",
+    ".setup",
+    ".setup.thread",
+    ".setup.error",
+    ".setup.all",
+    ".link",
+    ".sharedAt",
+    ".archivedAt",
+    ".playbook",
+    ".playbook[].name",
+    ".playbook[].how",
+    ".playbook[].url",
+    ".playbook[].probe",
+    ".playbook[].probeOk",
+    ".playbook[].live",
+    ".playbook[].ownerChecks",
+    ".playbook[].deployCmd",
+    ".playbook[].missed",
+    ".playbook[].last",
+    ".playbook[].last.exit",
+    ".playbook[].last.note",
+    ".playbook[].suggest",
+    ".playbook[].suggest.how",
+    ".playbook[].suggest.url",
+    ".playbook[].suggest.probe",
+    ".playbook[].suggest.deployCmd",
+    ".playbook[].suggest.live",
+    ".playbook[].suggest.ownerChecks",
+    ".playbook[].suggest.evidence",
+    ".playbook[].suggest.thread",
+    ".playbook[].thread",
+    ".playbook[].evidence",
+    ".playbookAt",
+    ".groupId",
+    ".own",
+    ".own.quiet",
+    ".own.priority",
+    ".own.agentSettle",
+    ".own.toolApproval",
+    ".groupAt",
+    ".ownProviders",
+    ".quietUntil",
+    ".repo",
+    ".effective",
+    ".effective.quiet",
+    ".effective.quiet[].days",
+    ".effective.quietNow",
+    ".effective.quietLift",
+    ".effective.priority",
+    ".effective.agentSettle",
+    ".effective.toolApproval",
+    ".effective.providers",
+    ".effective.providers.primary",
+    ".effective.providers.primary[].model",
+    ".effective.providers.primary[].effort",
+    ".effective.providers.fallback",
+    ".effective.providers.fallback[].model",
+    ".effective.providers.fallback[].effort",
+    ".effective.providers.pickMode",
+    ".effective.providers.quotaFallback",
+    ".effective.providers.allowPaidFallback",
+    ".effective.providers.strict",
+    ".effective.strictProviders"
+  ],
+  "zero": {
+    "id": "",
+    "name": "",
+    "color": "",
+    "icon": {
+      "kind": ""
+    },
+    "createdAt": "0001-01-01T00:00:00Z",
+    "rev": 0,
+    "threads": 0,
+    "lastUsed": "0001-01-01T00:00:00Z"
+  }
+}
