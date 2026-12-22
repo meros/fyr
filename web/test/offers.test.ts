@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { actionEventLine, canEnd, canPark, declineArgs, parkArgs, parkedLine,offerLook, endArgs, endChangeAsk, runState, settleLine, changeChip, changeEventLine, headerPrs, offerDetail, phaseText, pressArgs, rail, shownOffers, unavailable } from "../src/offers.ts";
-import type { Change, Offer, OfferRun } from "../src/types.ts";
+import type { Change, Offer, OfferRun } from "../src/types/change.ts";
 
 const at = "2026-11-15T09:00:00Z";
 const change = (p: Partial<Change>): Change => ({ id: "c_1", key: "k", kind: "infra", title: "api replicas", phase: "working", phaseBy: "agent", createdAt: at, updatedAt: at, ...p });

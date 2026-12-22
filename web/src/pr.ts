@@ -3,7 +3,7 @@
 
 import { duration, oneLine } from "./format.ts";
 import type { HostId } from "./hostid.ts";
-import type { Decision, PullRequest } from "./types.ts";
+import type { Decision, PullRequest } from "./types/thread.ts";
 
 export interface PrCheck {
   name: string;

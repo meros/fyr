@@ -5,7 +5,7 @@ import { approvalView } from "../src/approval-view.ts";
 import { declineArgs } from "../src/offers.ts";
 import { allowArgs } from "../src/question.ts";
 import { allowCommit } from "../src/mobile.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 
 const merge = { id: "d1", kind: "effect", effect: { action: "pr.merge", args: { pr: "https://example.com/acme/x/pull/15" }, reason: "" } } as Decision;
 const deploy = { id: "d2", kind: "effect", effect: { action: "fyr.deploy", args: {}, reason: "" } } as Decision;

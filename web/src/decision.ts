@@ -9,7 +9,7 @@
 
 import type { ApprovalView } from "./approval-view.ts";
 import { CHANGE, CHANGE_DESC } from "./decline.ts";
-import type { BriefShot, Decision, MergeBrief, MergeFacts, PullRequest, QuestionOption } from "./types.ts";
+import type { BriefShot, Decision, MergeBrief, MergeFacts, PullRequest, QuestionOption } from "./types/thread.ts";
 
 export type ChoiceId = "yes" | "no" | "change";
 

@@ -1,7 +1,7 @@
 // V0.state-glyphs: what a moving thread does, as one icon. The state icon (icons.tsx) says only Working or Waiting; the
 // glyph says thinking, a command, an edit, a timer, CI, subagents. It reads codes the host sends (Thread.activityKind,
 // Attention.kind) and never the words of a line, except to read a host from before those codes.
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** A working thread: what its run does now. */
 export type WorkGlyph = "thinking" | "command" | "edit" | "read" | "search" | "web" | "agent" | "tool" | "approval" | "starting" | "working";

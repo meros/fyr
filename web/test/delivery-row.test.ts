@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deliveryLine, deliveryWait, rowDelivery } from "../src/delivery.ts";
 import { settleLine } from "../src/offers.ts";
-import type { Delivery } from "../src/types.ts";
+import type { Delivery } from "../src/types/thread.ts";
 
 const text = (d: Delivery, runs?: Parameters<typeof deliveryLine>[1]) => {
   const l = deliveryLine(d, runs);

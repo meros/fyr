@@ -4,7 +4,7 @@
 // V0.state-glyphs: the icon says what the thread does or waits for (thinking, a command, CI, a timer).
 import { ThreadIcon, stateClass } from "./icons.tsx";
 import { stateChip } from "./rows.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 export function StateChip({ t, phone }: { t: Thread; phone?: boolean }) {
   const st = t.attention.state;

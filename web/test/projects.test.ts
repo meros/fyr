@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PALETTE, moveToast, PALETTE_NAMES, colorName, lineName, matchProjects, monogram, orderProjects, projectDefaults, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/projects.ts";
-import type { Project } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
 import { filterByProject, thread, TH, snapshot, view } from "./helpers.ts";
 import { applySnapshot, initialStore, upsertProject } from "../src/store.ts";
 import { cssFor } from "./source.ts";

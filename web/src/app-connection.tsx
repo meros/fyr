@@ -48,7 +48,7 @@ import { PHONE_QUERY } from "./motion-ui.tsx";
 import { recordRoute } from "./desk-history.ts";
 import { HOME_ROUTE } from "./route.ts";
 import { workCount } from "./markdown.ts";
-import type { ThreadDTO } from "./types.ts";
+import type { ThreadDTO } from "./types/thread.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 

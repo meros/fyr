@@ -7,7 +7,7 @@ import { layers } from "./back-layer.ts";
 import { type ComponentChildren } from "preact";
 import { useContext, useRef, useState } from "preact/hooks";
 import { BusyCommandsContext, isCommandBusy } from "./commands.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
 import { loadNews, stripHosts } from "./host-load.ts";
 import { currentDecision } from "./decode.ts";

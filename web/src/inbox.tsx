@@ -4,7 +4,7 @@ import type { HostProfiles } from "./hosts.ts";
 import { type ComponentChildren, type Ref } from "preact";
 import { memo } from "preact/compat";
 import { useLatest } from "./latest.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import type { FilterView } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";

@@ -1,5 +1,5 @@
 // V0.thread-issues: the GitHub issues a thread links, as chips in its header beside its PRs (desktop and phone).
-import type { Issue, PullRequest } from "./types.ts";
+import type { Issue, PullRequest } from "./types/thread.ts";
 import { shortRepo } from "./pr.ts";
 
 /** The linked issues as the header shows them: open (or not read yet) first, then closed, each group oldest first. */

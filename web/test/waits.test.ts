@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canSnoozeWait, snoozeLine } from "../src/snooze.ts";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 
 const now = Date.parse("2026-01-10T12:00:00Z");
 const at = "2026-01-11T08:00:00Z";

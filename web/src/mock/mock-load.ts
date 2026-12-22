@@ -1,7 +1,7 @@
 // The mock host's quota and load: the busy host, the memory guard's history, leftovers and undeclared work, and the
 // commands that act on them. Loaded with the mock Api only.
 import type { ThreadLoadReply } from "../thread-load.ts";
-import type { CommandReply } from "../types.ts";
+import type { CommandReply } from "../types/state.ts";
 import type { Quota } from "../quota.ts";
 import type { HostLoad, Slots, UndeclaredUse } from "../host-load.ts";
 import type { Guard, GuardEvent, Invariants } from "../guard.ts";

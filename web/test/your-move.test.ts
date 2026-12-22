@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SECTIONS, sections } from "../src/inbox-order.ts";
 import { needsGroup, needsHeads } from "../src/rows.ts";
-import type { Change, Decision, NeedsCode, Thread } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Decision, NeedsCode, Thread } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const ask = { id: "q", kind: "ask" } as Decision;

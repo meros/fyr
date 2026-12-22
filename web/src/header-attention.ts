@@ -4,7 +4,7 @@
 // the host). The rest (repo, branch, provider, effort, tokens, quota, issues, every other PR, the wake-up and the settle
 // line) is in the details the line opens. Pure, so the desktop, the phone and the tests read the same choice.
 
-import type { PullRequest, Thread } from "./types.ts";
+import type { PullRequest, Thread } from "./types/thread.ts";
 import { changeChip, headerPrs } from "./offers.ts";
 import { offlineLine } from "./hosts.ts";
 import { hasMultipleRepos, prUrgency, rowPrChip, shortRepo } from "./pr.ts";

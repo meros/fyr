@@ -6,7 +6,7 @@ import { activeFilters, applyFilters, liveProject } from "../src/filters.ts";
 import { chooseHost, initialForm, settleForm } from "../src/new-thread.ts";
 import { applyHidden, projectIsHidden, pushHiddenOf, setProjectShown } from "../src/hidden.ts";
 import type { HostInfo } from "../src/hosts.ts";
-import type { Project } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
 import { thread, hid, snapshot } from "./helpers.ts";
 
 const host = (id: string, name: string, online = true) => ({ id: hid(id), name, online }) as HostInfo;

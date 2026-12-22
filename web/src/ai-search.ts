@@ -3,7 +3,7 @@
 import type { HostId } from "./hostid.ts";
 import type { SearchHit } from "./api/contract.ts";
 import { bare, ref } from "./hostfeed.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** The most threads asked about on one host; the host reads no more than this either. */
 export const AI_SEARCH_THREADS = 120;

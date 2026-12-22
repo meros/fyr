@@ -4,7 +4,7 @@
 import { isTextTarget } from "./app-util.tsx";
 import { syncWindowPresence } from "./badge.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Decision, Thread } from "./types.ts";
+import type { Decision, Thread } from "./types/thread.ts";
 import { createKeyGuard } from "./send-guard.ts";
 import { currentDecision } from "./decode.ts";
 import { markSent, SEEN_DELAY_MS, setWindowFocus, shouldMarkSeen } from "./seen.ts";

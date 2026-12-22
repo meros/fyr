@@ -5,7 +5,8 @@ import { NOTHING_HIDDEN, applyHidden, hiddenCount, hostIsHidden, lastShownHost, 
 import { parseJson } from "../src/decode.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import { initialStore, type View } from "../src/store.ts";
-import type { Project, Thread } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { hid, thread } from "./helpers.ts";
 
 const H = (name: string, id?: string): HostInfo => ({ name, online: true, ...(id ? { id: hid(id) } : {}) });

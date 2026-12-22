@@ -7,7 +7,8 @@ import { currentDecision } from "./decode.ts";
 import { clip, firstLine } from "./format.ts";
 import { describeEffect } from "./effects.ts";
 import { headerPrs, prForEffect, threadPrs } from "./offers.ts";
-import type { AttentionState, Project, Thread } from "./types.ts";
+import type { AttentionState, Thread } from "./types/thread.ts";
+import type { Project } from "./types/project.ts";
 import { rowSummary } from "./view.ts";
 
 const LABEL: Record<AttentionState, string> = {

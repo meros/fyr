@@ -13,7 +13,8 @@ import { pickProvider } from "./provider-pick.ts";
 import { strictEmptyError } from "./provider-policy.ts";
 import { effortsFor } from "./providers.ts";
 import type { Quota } from "./quota.ts";
-import type { Profile, Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { sendArgs, type Chip } from "./attach.ts";
 import { baseName } from "./paths.ts";
 

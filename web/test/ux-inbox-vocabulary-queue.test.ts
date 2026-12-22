@@ -28,7 +28,7 @@ import { InboxSections } from "../src/inbox-sections.tsx";
 import { CatchUpBlock, JumpBar } from "../src/conversation-ui.tsx";
 import { HomeScreen } from "../src/home-ui.tsx";
 import { LoadRail, LoadSheetBody } from "../src/load-ui.tsx";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 
 /** The source files that declare a function, class or const named `name`, as a component is (none for one that is gone). */
 const declared = (name: string) => sourceFiles(/\.tsx?$/).filter((f) => new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(f.code)).map((f) => f.path);

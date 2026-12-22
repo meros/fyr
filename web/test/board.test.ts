@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { boardItems, boardProjects, columnOf, columns, needsCount, stackOrder } from "../src/board.ts";
-import type { Change, Project, Thread } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 import { changeList } from "../src/offers.ts";
 

@@ -1,6 +1,7 @@
 // The one project picker (V0.30) and the one-step New project (V0.30, V0.55, V0.132).
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Project, ProjectGroup, Thread } from "./types.ts";
+import type { Project, ProjectGroup } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { FOLDER_LINE, NO_FOLDER_LINE, newProjectDraft, projectOf } from "./projects.ts";
 import { tildePath } from "./paths.ts";
 import { useFolderPick } from "./folder-picker.tsx";

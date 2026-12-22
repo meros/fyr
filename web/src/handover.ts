@@ -1,7 +1,8 @@
 // SPEC 0.5 V0.45, decision 0013; V0.trans-host-handover, decision 0039: hand a thread over to another profile or host.
 // Pure: the dialog's words, the divider's words, target folder resolution, git limitations, and effective rung.
 import type { HostId } from "./hostid.ts";
-import type { Profile, Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { forProject } from "./new-thread.ts";
 
 type Rung = "resume" | "adopt" | "brief";

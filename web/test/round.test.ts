@@ -5,7 +5,8 @@ import { decodeRound, goOn, leaveBatch, leftOut, roundBatch, notNow, roundAnswer
 import { screenForRoute } from "../src/desk-history.ts";
 import { backTarget, INBOX, initialEntries, parseUrl, routeOfPhoneScreen, urlFor } from "../src/nav.ts";
 import { isAppRoute, parseRoute, routesEqual, routeUrl } from "../src/route.ts";
-import type { Change, Thread, ThreadDTO } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Thread, ThreadDTO } from "../src/types/thread.ts";
 import { needsThread, thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 19, 9, m)).toISOString();

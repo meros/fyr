@@ -6,7 +6,8 @@
 // "Archived projects", where their page has Unarchive. Pure.
 import { projectOf, projectRecords } from "./projects.ts";
 import type { View } from "./store.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** Decision 0034: a linked project is archived when every member is; Archive sends it to each member's host. */
 export function isArchived(p: Project): boolean {

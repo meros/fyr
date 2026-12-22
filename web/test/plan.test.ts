@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planLine, planShows, planView } from "../src/plan.ts";
 import { decodeThread } from "../src/decode.ts";
-import type { PlanStepDTO } from "../src/types.ts";
+import type { PlanStepDTO } from "../src/types/thread.ts";
 
 const s = (text: string, status: PlanStepDTO["status"]): PlanStepDTO => ({ text, status });
 

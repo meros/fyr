@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parsePatch } from "../src/changes.ts";
 import { ciNotes, notesFor, noteText, placeNotes } from "../src/ci-notes.ts";
-import type { Change, CiAnnotation } from "../src/types.ts";
+import type { Change, CiAnnotation } from "../src/types/change.ts";
 
 const PATCH = [
   "diff --git a/a.ts b/a.ts",

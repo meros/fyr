@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deleteProjectAsk, offerAsk, press, removeProviderAsk } from "../src/confirm.ts";
 import { shortArg, shortFolder } from "../src/paths.ts";
-import type { Offer } from "../src/types.ts";
+import type { Offer } from "../src/types/change.ts";
 
 const SCRATCH = "/home/owner/.local/share/fyr/scratch/20261115-130828-find-the-acme-claude-long-term-token";
 const offer = (p: Partial<Offer>): Offer => ({ id: "a", label: "Set the Acme token", run: "script", argv: ["bash", `${SCRATCH}/set-acme-token.sh`], by: "agent", digest: "d1", ...p });

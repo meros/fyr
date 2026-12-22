@@ -12,7 +12,7 @@ import { useGoalOffer } from "./app-goals.tsx";
 import { GoalOfferBar } from "./goal-ui.tsx";
 import { ThreadsContext } from "./thread-context.ts";
 import { pickThreadNotice } from "./thread-notice.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { findUndeclared, stripView } from "./undeclared.ts";
 import { UndeclaredStrip } from "./undeclared-ui.tsx";
 

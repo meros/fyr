@@ -2,7 +2,7 @@
 // #1234 passes everything; #1201 is merged; any other PR gets details made from the thread's snapshot.
 
 import type { PrCheck, PrDetail, PrReply } from "../pr.ts";
-import type { ThreadDTO } from "../types.ts";
+import type { ThreadDTO } from "../types/thread.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 

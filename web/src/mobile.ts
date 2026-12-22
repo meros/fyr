@@ -1,7 +1,7 @@
 // Pure helpers for the phone layout (design/mobile/README.md).
 
 import { describeEffect } from "./effects.ts";
-import type { Decision } from "./types.ts";
+import type { Decision } from "./types/thread.ts";
 import { answerOf, questionsOf, settledOf, type CardState } from "./question.ts";
 
 /** Single-select picks move on after this delay; multi-select and the last question never do. */

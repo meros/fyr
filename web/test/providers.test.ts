@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createArgs, EMPTY_FORM, effortsFor, importable, loginActive, loginButton, loginLine, parseModelIds, startEffort, whereText } from "../src/providers.ts";
 import type { LoginDTO } from "../src/providers.ts";
-import type { Profile } from "../src/types.ts";
+import type { Profile } from "../src/types/project.ts";
 
 test("model ids from a text field", () => {
   assert.deepEqual(parseModelIds(" a/b \n\n c, a/b ,d"), ["a/b", "c", "d"]);

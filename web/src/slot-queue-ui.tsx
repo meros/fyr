@@ -12,7 +12,7 @@ import { patchSlots, refreshLoad, useLoad } from "./load-ui.tsx";
 import { MoveControls, useReorder } from "./reorder-ui.tsx";
 import { priorityLabel, queueParts, reorderOwners, slotQueue, withQueue, type QueueEntry, type QueuePart } from "./slot-queue.ts";
 export { canReorder, queuedRows } from "./slot-queue.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** Every host's queue, from the one load poll (5 s; at once after a reorder). */
 export function useSlotQueue(): QueueEntry[] {

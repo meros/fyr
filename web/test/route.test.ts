@@ -7,7 +7,9 @@ import { isDeskEntry, popRouteStep, routeEntry, routeStep } from "../src/desk-hi
 import { navFromHistory, routeOfPhoneScreen, type Screen, type SheetKind } from "../src/nav.ts";
 import { boardFilterView, boardItems } from "../src/board.ts";
 import { activeFilters, filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "../src/filters.ts";
-import type { Change, Project, Thread } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Project } from "../src/types/project.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { hid, thread } from "./helpers.ts";
 import { declaration, filesMatching, sourceFiles } from "./source.ts";
 

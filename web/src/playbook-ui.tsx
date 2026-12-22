@@ -2,7 +2,7 @@
 // Projects → a project) and the phone (the project screen): what agents learned about the project, each entry to
 // correct or remove, an agent's suggestion to take or dismiss, the owner's yes for a stage's probe, and Add.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { PlaybookEntry, Project } from "./types.ts";
+import type { PlaybookEntry, Project } from "./types/project.ts";
 import { addableSlots, broken, doubted, entryKey, entryTitle, isLiveStage, learnArgs, lessonNameError, pendingLesson, playbookEntries, playbookSummary, playbookWaiting, probeLine, removeEntryAsk, slotTitle, stageHealth, stageNameError, stagesOf, suggestionLines } from "./playbook.ts";
 import { Group, Row, Switch, useSet } from "./settings/settings-rows.tsx";
 import { useApi } from "./api-context.ts";

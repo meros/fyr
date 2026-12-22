@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.27: what an effect decision says to a person. The action name and
 // its arguments stay available as details; the card leads with words.
 import { NOT_YET } from "./decline.ts";
-import type { Decision, PullRequest, Thread } from "./types.ts";
+import type { Decision, PullRequest, Thread } from "./types/thread.ts";
 import { headLabel, shortHead } from "./pr.ts";
 
 export interface EffectText {

@@ -1,7 +1,7 @@
 // The state icons from design/screens-v1.html (shape-distinct, readable in grayscale).
 // `--knock` is the surface colour used for cut-outs.
 
-import type { AttentionState, Thread } from "./types.ts";
+import type { AttentionState, Thread } from "./types/thread.ts";
 import { GLYPH_LABEL, glyphOf, type Glyph } from "./glyph.ts";
 import { stateLabel } from "./rows.ts";
 

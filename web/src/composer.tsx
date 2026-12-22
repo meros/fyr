@@ -4,7 +4,7 @@
 import { useDraft } from "./drafts.ts";
 import { ComposerStatusBar } from "./composer-status-ui.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { ChipStrip, ClipPicker, PhonePickers, useAttachments } from "./attach-ui.tsx";
 import { sendArgs } from "./attach.ts";

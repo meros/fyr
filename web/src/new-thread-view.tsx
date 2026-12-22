@@ -4,7 +4,8 @@
 // project" vs "Create project and start" buttons), and the Folder override tucks into More when a project is chosen.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
+import type { Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import type { HostInfo, HostProfiles } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
 import { colorVar } from "./projects.ts";

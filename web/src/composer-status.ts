@@ -8,7 +8,7 @@ import { settleLine } from "./offers.ts";
 import { canSnoozeWait } from "./snooze.ts";
 import { unavailableReason } from "./store.ts";
 import { liveLine, waitLine } from "./tasks.ts";
-import type { Thread, WakeUp } from "./types.ts";
+import type { Thread, WakeUp } from "./types/thread.ts";
 
 export type ScheduledRule =
   | {

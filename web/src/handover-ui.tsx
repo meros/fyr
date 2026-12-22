@@ -2,7 +2,8 @@
 // Pick host (when several exist), provider, model, effort, and (across hosts) target folder & worktree option;
 // see git limitations and which rung runs; confirm. Shared between desktop modal and phone sheet.
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Profile, Project, Thread } from "./types.ts";
+import type { Profile, Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import {
   effectivePlan,
   gitLimitationNote,

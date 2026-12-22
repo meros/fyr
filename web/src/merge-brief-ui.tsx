@@ -15,7 +15,7 @@ import { briefView, lookAtRef, prWords, riskLine, type BriefView, type ShotPair 
 import type { HostId } from "./hostid.ts";
 import { openCompare, type ComparePair } from "./compare-ui.tsx";
 import { openImages, type ViewerImage } from "./preview-ui.tsx";
-import type { BriefShot, Decision, PullRequest } from "./types.ts";
+import type { BriefShot, Decision, PullRequest } from "./types/thread.ts";
 import { Disclosure, cx } from "./ui/index.ts";
 import { ThreadText } from "./thread-links-ui.tsx";
 

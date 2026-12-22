@@ -8,7 +8,8 @@ import { allRecords, allThreads, applySnapshot, initialStore, resolveRef, upsert
 import type { HostId } from "../src/hostid.ts";
 import { orderProjects } from "../src/projects.ts";
 import type { HostInfo } from "../src/hosts.ts";
-import type { StateDTO, ThreadDTO } from "../src/types.ts";
+import type { StateDTO } from "../src/types/state.ts";
+import type { ThreadDTO } from "../src/types/thread.ts";
 import { hid } from "./helpers.ts";
 
 const A: HostInfo & { id: HostId } = { id: hid("AAAA-1"), name: "desk", online: true };

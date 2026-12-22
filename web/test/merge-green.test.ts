@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { greenMerges, mergeAllGreen, type GreenMerge } from "../src/board.ts";
 import type { BoardItem } from "../src/board.ts";
-import type { Change, Offer, Thread } from "../src/types.ts";
+import type { Change, Offer } from "../src/types/change.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 import { headLabel } from "../src/pr.ts";
 

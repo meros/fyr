@@ -10,7 +10,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createMockServer } from "../src/mock/mock.ts";
 import { createMockProviders } from "../src/mock/mock-providers.ts";
-import type { Project, ThreadDTO } from "../src/types.ts";
+import type { Project } from "../src/types/project.ts";
+import type { ThreadDTO } from "../src/types/thread.ts";
 
 type Att = { state: string; section: string; group?: string; word?: string };
 type Effect = { name: string; action: string; args?: Record<string, unknown>; thread: ThreadDTO; projects: Project[]; before: Att; after: Att; path?: Att[] };

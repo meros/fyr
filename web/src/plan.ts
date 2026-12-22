@@ -1,5 +1,5 @@
 // V0.agent-plan: the agent's own list of steps (claude's to-do list, an ACP agent's plan), as the thread carries it.
-import type { PlanStepDTO } from "./types.ts";
+import type { PlanStepDTO } from "./types/thread.ts";
 
 export interface PlanView {
   done: number;

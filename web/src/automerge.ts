@@ -1,7 +1,7 @@
 // SPEC V0.102: auto-merge per repo. The owner's setting (Settings → Auto-merge) and the line a change shows when
 // Fyr approved its merge by that setting, with no press.
 
-import type { Change } from "./types.ts";
+import type { Change } from "./types/change.ts";
 
 /** One repo as the host lists it (GET /api/autoMerge): owner/name in lower case. */
 /** V0.111: the owner's auto-deploy setting (GET /api/autoDeploy). */
