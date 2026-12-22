@@ -6,7 +6,7 @@ import { h } from "preact";
 import { cssFor, cssRules, declaration, sourceFiles } from "./source.ts";
 import { withMount } from "./dom.ts";
 import { Rail } from "../src/inbox.tsx";
-import { sections } from "../src/store.ts";
+import { sections } from "../src/inbox-order.ts";
 
 const css = sourceFiles(/\.css$/);
 const ts = sourceFiles(/\.tsx?$/)

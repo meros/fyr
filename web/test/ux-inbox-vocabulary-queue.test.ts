@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "preact";
 import { act } from "preact/test-utils";
-import { SECTIONS, bulkSettle, finishedToSettle, isUnread, sectionOf, sections } from "../src/store.ts";
+import { SECTIONS, bulkSettle, finishedToSettle, isUnread, sectionOf, sections } from "../src/inbox-order.ts";
 import { normalizeLoad, syncQueueFromSlots, type HostLoad } from "../src/host-load.ts";
 import { entryText, hostQueue, threadEntry } from "../src/heavy-queue.ts";
 import { slotQueue } from "../src/slot-queue.ts";
