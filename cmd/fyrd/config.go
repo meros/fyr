@@ -218,11 +218,15 @@ type config struct {
 	// LinkBackoffMillis and LinkDialMillis tune the mesh's connectors (the wait between
 	// dials to one install, doubling to five minutes, and the time one dial may take;
 	// 1000 and 8000 when absent): the test harness makes them short.
+	// LinkMaxBackoffMillis caps that doubling wait (five minutes when absent): the
+	// test harness caps it at a second, so a few dials that time out on a loaded
+	// machine do not leave a link down for longer than a test waits.
 	// ConfigCheckMillis is how often the config file is looked at (V0.180); absent
 	// is 30 s. The test harness makes it short.
-	ConfigCheckMillis int `json:"configCheckMillis"`
-	LinkBackoffMillis int `json:"linkBackoffMillis"`
-	LinkDialMillis    int `json:"linkDialMillis"`
+	ConfigCheckMillis    int `json:"configCheckMillis"`
+	LinkBackoffMillis    int `json:"linkBackoffMillis"`
+	LinkDialMillis       int `json:"linkDialMillis"`
+	LinkMaxBackoffMillis int `json:"linkMaxBackoffMillis"`
 	// StepUpMinutes: how long a passkey's confirmation lets a browser session
 	// change who is trusted (approve or add a device, pair an install, the
 	// read-only and unlock switches; V0.passkey-step-up); absent is 5, 0 turns the

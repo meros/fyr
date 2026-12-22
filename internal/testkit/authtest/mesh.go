@@ -157,7 +157,7 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 			return nil, err
 		}
 		extra := map[string]any{"serveSocketUsers": []int{os.Getuid()}, "peerListen": net.JoinHostPort("127.0.0.1", strconv.Itoa(caller.PeerPort)), "peerEveryMillis": 150, "resolveFile": rf, "rootCAs": caFile,
-			"linkBackoffMillis": 50, "linkDialMillis": 400}
+			"linkBackoffMillis": 50, "linkDialMillis": LinkDialMillis, "linkMaxBackoffMillis": LinkMaxBackoffMillis}
 		if !caller.Spec.NoOwnerLogin && caller.Spec.UserID != 0 && len(caller.Spec.Tags) == 0 {
 			for _, u := range users {
 				if u.ID == caller.Spec.UserID {
@@ -309,3 +309,15 @@ func (m *Mesh) AddPhone(name, ip string) (*Phone, error) {
 	}
 	return p, nil
 }
+
+// The mesh's link timing in every scratch install that has a peer port
+// (V0.authtest-link-backoff). A dial may take 2 s: a TLS handshake on a loaded
+// machine takes longer than the 400 ms this once was, and each dial that ran out
+// doubled the wait before the next. The wait is capped at 1 s, so a link that
+// failed a few dials is tried again within a second once the machine has room,
+// not after the tens of seconds the uncapped doubling reached (longer than a test
+// waits for a roster). A blocked dial (SetBlocked) still times out, in 2 s.
+const (
+	LinkDialMillis       = 2000
+	LinkMaxBackoffMillis = 1000
+)

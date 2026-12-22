@@ -15,7 +15,8 @@ func peerConfig(cfg config) peerwire.SideConfig {
 	return peerwire.SideConfig{
 		Config: peerwire.Config{PeerListen: cfg.PeerListen, LANBusFile: cfg.LANBusFile, MDNS: cfg.Discovery.MDNS == nil || *cfg.Discovery.MDNS,
 			LinkBackoff: time.Duration(cfg.LinkBackoffMillis) * time.Millisecond, LinkDial: time.Duration(cfg.LinkDialMillis) * time.Millisecond,
-			Every: every, OwnerLogin: cfg.OwnerLogin, TSSocket: cfg.tsSocket()},
+			LinkMaxBackoff: time.Duration(cfg.LinkMaxBackoffMillis) * time.Millisecond,
+			Every:          every, OwnerLogin: cfg.OwnerLogin, TSSocket: cfg.tsSocket()},
 		ResolveFile: cfg.ResolveFile, RootCAs: cfg.RootCAs, ServePort: servePort(cfg), ConfigNote: cfg.watch.Note,
 	}
 }
