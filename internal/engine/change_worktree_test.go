@@ -121,3 +121,50 @@ func TestChangeOpenMakesAGoneWorktreeAgain(t *testing.T) {
 		t.Fatalf("change: %+v", c.Workspace)
 	}
 }
+
+// V0.worktree-slow-hook: change_open answers with the worktree while the
+// repo's post-checkout hook still runs, records the change, and says so; asked
+// again after the hook, it finds the same change and says nothing of a hook.
+func TestChangeOpenDoesNotWaitForASlowHook(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	repo, gate := filepath.Join(t.TempDir(), "repo"), filepath.Join(t.TempDir(), "go")
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Skipf("git %v: %v %s", args, err, out)
+		}
+	}
+	os.MkdirAll(repo, 0o755)
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "base")
+	hooks := filepath.Join(repo, ".git", "hooks")
+	os.MkdirAll(hooks, 0o755)
+	hook := "#!/bin/sh\ni=0\nwhile [ ! -e '" + gate + "' ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\n"
+	if err := os.WriteFile(filepath.Join(hooks, "post-checkout"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.WriteFile(gate, nil, 0o644) })
+	r := h.cmd("thread.create", "", core.Args{"cwd": repo, "text": "x"})
+	id := r.ThreadID
+	h.wait(id, "done", state(core.Done))
+	open := map[string]any{"title": "A", "branch": "feat/a", "workspace": true}
+	out, isErr := callAs(t, h.e, id, "change_open", open)
+	path := filepath.Join(repo, ".claude", "worktrees", "feat-a")
+	if isErr || !strings.Contains(out, path) || !strings.Contains(out, "hook still runs") {
+		t.Fatalf("open: %s", out)
+	}
+	if c := changeOf(h, id, "feat/a"); c == nil || c.Workspace == nil || !c.Workspace.MadeByFyr {
+		t.Fatalf("change: %+v", c)
+	}
+	os.WriteFile(gate, nil, 0o644)
+	for end := time.Now().Add(20 * time.Second); hookRunning(path); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the hook did not end")
+		}
+	}
+	if out, isErr := callAs(t, h.e, id, "change_open", open); isErr || !strings.Contains(out, "Found") || !strings.Contains(out, path) || strings.Contains(out, "hook") {
+		t.Fatalf("again: %s", out)
+	}
+}
