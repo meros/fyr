@@ -54,6 +54,20 @@ type budgetSeen struct {
 	events, faults uint64
 	high           string // the memory.high last written ("" none yet)
 	capped         uint64 // the memory.max while capped, 0 for none
+	// cg is the cgroup all this is about (V0.budget-ended-scope): a thread's
+	// next scope has no limit yet, whatever its last one had.
+	cg os.FileInfo
+	// The last error of each write, "" when it took.
+	capFailed, highFailed string
+}
+
+// budgetFailed logs a write that did not take, once until one takes or the
+// error is another: the write itself is tried again at each tick.
+func (t *Tree) budgetFailed(last *string, what, thread string, err error) {
+	if msg := err.Error(); msg != *last {
+		*last = msg
+		t.Logf("guard: budget could not %s thread=%s: %v", what, thread, err)
+	}
 }
 
 func (t *Tree) budgetClock() time.Time {
@@ -70,6 +84,14 @@ type threadReading struct {
 	name, dir        string
 	current, working uint64
 	held             bool
+	cg               os.FileInfo
+}
+
+// noProcess reports a cgroup the kernel says holds no process, its children
+// included.
+func noProcess(dir string) bool {
+	n, ok := ReadKey(filepath.Join(dir, "cgroup.events"), "populated")
+	return ok && n == 0
 }
 
 // ThreadShare returns the share each thread gets of budget with active
@@ -137,8 +159,18 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		if c.Name == DeployDir || live[c.Name] || c.Dir != t.ThreadDir(c.Name) {
 			continue
 		}
+		// V0.budget-ended-scope: a scope that ended holds nothing to limit, and
+		// systemd may not know its unit any more. A slot its thread holds
+		// counts all the same: the next scope is on its way.
 		live[c.Name] = true
-		r := threadReading{name: c.Name, dir: c.Dir, held: byName[c.Name], current: ReadBytes(filepath.Join(c.Dir, "memory.current"))}
+		cg, err := os.Stat(c.Dir)
+		if err != nil || noProcess(c.Dir) {
+			if byName[c.Name] {
+				active++
+			}
+			continue
+		}
+		r := threadReading{cg: cg, name: c.Name, dir: c.Dir, held: byName[c.Name], current: ReadBytes(filepath.Join(c.Dir, "memory.current"))}
 		r.working = r.current
 		if in, ok := ReadKey(filepath.Join(c.Dir, "memory.stat"), "inactive_file"); ok && in <= r.current {
 			r.working -= in
@@ -175,7 +207,8 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		t.mu.Lock()
 		s, known := t.budgetSeen[r.name]
 		t.mu.Unlock()
-		if !known {
+		if !known || !os.SameFile(s.cg, r.cg) {
+			s = budgetSeen{cg: r.cg}
 			// What the cgroup holds now: a limit or a cap from before a
 			// restart of fyrd is taken over, not written again.
 			s.high = ReadValue(filepath.Join(r.dir, "memory.high"))
@@ -197,9 +230,10 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 				want, verb = strconv.FormatUint(capTo, 10), "capped"
 			}
 			if err := t.setAttr(r.dir, "memory.max", want); err != nil {
-				t.Logf("guard: budget could not cap thread=%s: %v", r.name, err)
+				t.budgetFailed(&s.capFailed, "cap", r.name, err)
 				capTo = s.capped
 			} else {
+				s.capFailed = ""
 				t.Logf("guard: budget %s thread=%s max=%s working=%s mem=%s agents_swap=%s/%s", verb, r.name, want, inMB(r.working), inMB(r.current), inMB(swapUsed), inMB(swapLimit))
 			}
 		}
@@ -209,8 +243,9 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		}
 		if high != s.high {
 			if err := t.setAttr(r.dir, "memory.high", high); err != nil {
-				t.Logf("guard: budget could not limit thread=%s: %v", r.name, err)
+				t.budgetFailed(&s.highFailed, "limit", r.name, err)
 			} else {
+				s.highFailed = ""
 				was := s.high
 				if was == "" {
 					was = "none"

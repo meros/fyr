@@ -17,3 +17,5 @@
 (7) **While the owner types.** Nothing here reaches the page: no card, no focus, no dialog. A capped thread that grows loses its agent to the kernel, which reads in the thread like an oomd kill.
 
 Tests: `internal/cgroup/threadbudget_test.go` (TestThreadShareFloatsWithTheActiveThreadsAndKeepsAFloor, TestThreadShareLimitsEachThreadToItsShare, TestThreadShareASlotAddsItsJobsLimit, TestThreadShareCapsAThreadOverItsShareWhileSwapIsFull, TestThreadShareTakesOverACapAfterARestart, TestThreadShareSetsAScopesLimitThroughSystemd, and the file-cache, deploy/probe and ignored-setting cases kept from V0.share-shadow).
+
+*Amended by V0.budget-ended-scope: the limit last written is remembered per cgroup, not per thread; a cgroup with no process is not limited; a failed write is logged once.*
