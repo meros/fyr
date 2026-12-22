@@ -202,12 +202,15 @@ func hostURL(t *testing.T, base, name string) string {
 	return ""
 }
 
+// eventually polls ok, at least 5 s on an idle machine. It counts looks and not
+// wall time: a test process that got no CPU for a while has not waited.
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	for range 250 {
 		if ok() {
 			return
 		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("timed out waiting for %s", what)
 }
