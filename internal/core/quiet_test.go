@@ -145,15 +145,14 @@ func TestQuietWindows(t *testing.T) {
 	}
 }
 
-// Decision 0014 addendum: the stored single object reads as a list of one;
-// the list, null and an empty list read as they are.
+// Decision 0014 addendum: the list, null and an empty list read as they
+// are; one window not in a list is refused (V0.read-shims-migrated).
 func TestQuietHoursJSON(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		in   string
 		want QuietHours
 	}{
-		{`{"from":"17:00","to":"06:00","days":["mon"]}`, QuietHours{{From: "17:00", To: "06:00", Days: []string{"mon"}}}},
 		{`[{"from":"17:00","to":"06:00"},{"from":"00:00","to":"00:00","days":["sat","sun"]}]`, QuietHours{{From: "17:00", To: "06:00"}, {From: "00:00", To: "00:00", Days: []string{"sat", "sun"}}}},
 		{`null`, nil},
 		{`[]`, QuietHours{}},
@@ -167,22 +166,10 @@ func TestQuietHoursJSON(t *testing.T) {
 			t.Errorf("%s: got %#v want %#v", c.in, got, c.want)
 		}
 	}
-	// A project stored before the addendum keeps its window and writes the list.
-	var p Project
-	if err := json.Unmarshal([]byte(`{"id":"p_1","name":"Work","quiet":{"from":"17:00","to":"06:00"}}`), &p); err != nil {
-		t.Fatal(err)
-	}
-	if len(p.Quiet) != 1 || p.Quiet[0].From != "17:00" {
-		t.Fatalf("old shape: %+v", p.Quiet)
-	}
-	b, _ := json.Marshal(p)
-	if !strings.Contains(string(b), `"quiet":[{"from":"17:00","to":"06:00"}]`) {
-		t.Fatalf("written as %s", b)
-	}
 	if b, _ := json.Marshal(Project{ID: "p_2"}); strings.Contains(string(b), "quiet") {
 		t.Fatalf("off is written as %s", b)
 	}
-	for _, bad := range []string{`"17:00"`, `[1]`, `{"from":1}`} {
+	for _, bad := range []string{`"17:00"`, `[1]`, `{"from":1}`, `{"from":"17:00","to":"06:00"}`} {
 		var q QuietHours
 		if json.Unmarshal([]byte(bad), &q) == nil {
 			t.Errorf("%s accepted", bad)

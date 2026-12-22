@@ -1,8 +1,6 @@
 package core
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"time"
 )
@@ -24,30 +22,6 @@ type QuietHours []Quiet
 
 // MaxQuietWindows bounds the list a client may set.
 const MaxQuietWindows = 14
-
-// UnmarshalJSON reads the list, and the single object stored before the
-// addendum ({from, to, days?}) as a list of one.
-func (qs *QuietHours) UnmarshalJSON(b []byte) error {
-	b = bytes.TrimSpace(b)
-	switch {
-	case bytes.Equal(b, []byte("null")):
-		*qs = nil
-		return nil
-	case len(b) > 0 && b[0] == '{':
-		var q Quiet
-		if err := json.Unmarshal(b, &q); err != nil {
-			return err
-		}
-		*qs = QuietHours{q}
-		return nil
-	}
-	var list []Quiet
-	if err := json.Unmarshal(b, &list); err != nil {
-		return err
-	}
-	*qs = list
-	return nil
-}
 
 // Validate reports a bad window, by its place in the list.
 func (qs QuietHours) Validate() error {

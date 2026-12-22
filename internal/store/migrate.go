@@ -40,6 +40,7 @@ type migration struct {
 // is never changed or removed while a store may still be below it.
 var migrations = []migration{
 	{"a project's profile, model and effort become the first entry of its providers (V0.providers-one-form)", projectProvidersOneForm},
+	{"quiet hours stored as one object become a list, and messages and declines lose the marks of V0.49 and before V0.decline-reason (V0.read-shims-migrated)", readShimsMigrated},
 }
 
 // SchemaVersion is the version Open brings a store to.
@@ -234,4 +235,26 @@ func providersOneForm(data []byte) ([]byte, bool, error) {
 	}
 	out, err := json.Marshal(m)
 	return out, true, err
+}
+
+// readShimsMigrated writes the last old shapes the readers took into the
+// shape they read now (V0.read-shims-migrated):
+//   - a project's or group's quiet hours stored as one window ({from, to,
+//     days?}) become a list of that window;
+//   - a message stored with the View tab's mark (from "view-typed", V0.49)
+//     loses it: it is the owner's ordinary message;
+//   - a declined request's result that says only "The user declined it."
+//     (before V0.decline-reason) has no text: a plain decline.
+func readShimsMigrated(tx *sql.Tx, _ time.Time) error {
+	for _, q := range []string{
+		`UPDATE projects SET data=json_set(data,'$.quiet',json_array(json(json_extract(data,'$.quiet')))) WHERE json_type(data,'$.quiet')='object'`,
+		`UPDATE project_groups SET data=json_set(data,'$.quiet',json_array(json(json_extract(data,'$.quiet')))) WHERE json_type(data,'$.quiet')='object'`,
+		`UPDATE events SET data=json_remove(data,'$.from') WHERE type='user' AND json_extract(data,'$.from')='view-typed'`,
+		`UPDATE events SET data=json_remove(data,'$.text') WHERE type='effect.result' AND json_extract(data,'$.declined')=1 AND json_extract(data,'$.text')='The user declined it.'`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return nil
 }

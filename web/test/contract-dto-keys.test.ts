@@ -20,7 +20,7 @@ import type { SlashCommand } from "../src/slash.ts";
 import type { SystemAgentsView } from "../src/system-agents.ts";
 import type { UpdatesView } from "../src/updates.ts";
 import type { FsDir, FsListing } from "../src/types/state.ts";
-import type { Profile, Project, ProjectGroup, QuietHours, ResolvedProject } from "../src/types/project.ts";
+import type { Profile, Project, ProjectGroup } from "../src/types/project.ts";
 import type { StateDTO } from "../src/types/state.ts";
 import type { ThreadDTO } from "../src/types/thread.ts";
 import type { HostInfo } from "../src/hosts.ts";
@@ -58,22 +58,17 @@ type Expect<X extends true> = X;
  *  0031). */
 type ThreadWire = Omit<ThreadDTO, "host" | "hostId" | "hostOffline" | "rid">;
 
-/** A host sends quiet hours as a list of windows; the single object is the form of a host from before the list. */
-type ListQuiet<T extends { quiet?: unknown }> = Omit<T, "quiet"> & { quiet?: QuietHours[] };
-
 /** A project as a host sends it. host, hostId, rid: the front stamps them. imageFrom, members: the client links
  *  records itself (decision 0034). deleted: only on the stream's `{id, deleted}` frame. by: a map in Go, so its keys
  *  are not fixed there. */
-type ProjectWire = Omit<ListQuiet<Project>, "host" | "hostId" | "rid" | "imageFrom" | "members" | "deleted" | "by" | "effective"> & {
-  effective?: ListQuiet<ResolvedProject>;
-};
+type ProjectWire = Omit<Project, "host" | "hostId" | "rid" | "imageFrom" | "members" | "deleted" | "by">;
 
 /** GET /api/state as a host sends it. deploy, hostMarks and a front's hosts' deploy, update, freeze and profiles are
  *  `any` in Go (each passes on what another part sent), so their keys are checked where they are made, not here. */
 type StateWire = Omit<StateDTO, "threads" | "projects" | "projectGroups" | "deploy" | "hostMarks" | "hosts"> & {
   threads: ThreadWire[];
   projects: ProjectWire[];
-  projectGroups?: ListQuiet<ProjectGroup>[];
+  projectGroups?: ProjectGroup[];
   hosts?: Omit<HostInfo, "deploy" | "update" | "freeze" | "profiles">[];
 };
 
