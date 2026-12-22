@@ -64,7 +64,7 @@ func budgetLog(t *testing.T, names ...string) (*Tree, []string, *[]string, *time
 	}
 	lines, now := &[]string{}, &time.Time{}
 	*now = time.Unix(1_800_000_000, 0)
-	tr.logf = func(f string, a ...any) { *lines = append(*lines, fmt.Sprintf(f, a...)) }
+	tr.Logf = func(f string, a ...any) { *lines = append(*lines, fmt.Sprintf(f, a...)) }
 	tr.budgetNow = func() time.Time { return *now }
 	return tr, ds, lines, now
 }

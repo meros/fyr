@@ -100,7 +100,7 @@ func TestRealFreezeChargeReclaimsCLIsCharge(t *testing.T) {
 		}
 	}
 	put(agents, "memory.swap.max", strconv.Itoa(1<<30)) // swapRoom: 900 MB
-	tr := &Tree{root: root, logf: t.Logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{}}
+	tr := &Tree{root: root, Logf: t.Logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{}}
 	cli := tr.Thread("t_real")
 	if cli == "" {
 		t.Fatal("no thread dir")

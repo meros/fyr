@@ -289,7 +289,7 @@ func (r *simRun) newEngine() {
 	}
 }
 
-// growth is what thread's hold grew since its grant (cgroup.Jobs.Growth).
+// growth is what thread's hold grew since its grant (jobs.Jobs.Growth).
 func (r *simRun) growth(th string) float64 {
 	hd := r.h.holds[th]
 	if hd == nil || !hd.unit.live() {
@@ -341,7 +341,7 @@ func (s simSampler) ServiceExtras() []resource.Extra {
 	return out
 }
 
-// simJobs is admission's Jobs (cgroup.Jobs).
+// simJobs is admission's Jobs (jobs.Jobs).
 type simJobs struct{ r *simRun }
 
 func (j simJobs) Learned(class string) (resource.Learned, bool) {

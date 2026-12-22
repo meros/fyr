@@ -147,7 +147,7 @@ func (g *JobGroups) CheckOOM() {
 // CheckOOM, so a kill before the next CheckOOM is still told.
 func (g *JobGroups) made(dir string) {
 	if err := groupOOM(dir); err != nil {
-		g.Tree.logf("cgroups: %s: %s: %v", dir, oomGroupFile, err)
+		g.Tree.Logf("cgroups: %s: %s: %v", dir, oomGroupFile, err)
 	}
 	g.mu.Lock()
 	if g.oomSeen == nil {
@@ -186,15 +186,15 @@ func (g *JobGroups) reportOOM(c threadCg, grp, d string, was, now oomCounts) {
 			release := releaseMemory(ps)
 			if err := put(wd, "cgroup.kill", "1"); err != nil {
 				release(false)
-				g.Tree.logf("cgroups: oomd ended the agent of %s; could not end its %s: %v", c.Name, w, err)
+				g.Tree.Logf("cgroups: oomd ended the agent of %s; could not end its %s: %v", c.Name, w, err)
 				continue
 			}
 			release(true)
 			k.Ended += len(ps)
 		}
-		g.Tree.logf("cgroups: oomd ended the agent of thread=%s (cli/); ended its work too: procs=%d", c.Name, k.Ended)
+		g.Tree.Logf("cgroups: oomd ended the agent of thread=%s (cli/); ended its work too: procs=%d", c.Name, k.Ended)
 	} else {
-		g.Tree.logf("cgroups: %s killed %s/ of thread=%s for memory: class=%q learned=%d reached=%d", by, grp, c.Name, k.Class, k.Peak, k.Reached)
+		g.Tree.Logf("cgroups: %s killed %s/ of thread=%s for memory: class=%q learned=%d reached=%d", by, grp, c.Name, k.Class, k.Peak, k.Reached)
 	}
 	if g.OOMKilled != nil {
 		g.OOMKilled(k)

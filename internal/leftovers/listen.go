@@ -1,4 +1,4 @@
-package cgroup
+package leftovers
 
 import (
 	"bufio"
@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/proc"
 )
 
@@ -31,7 +32,7 @@ func (l *Leftovers) ThreadPIDs(thread string) []int {
 			}
 			filepath.WalkDir(c.Dir, func(p string, d os.DirEntry, err error) error {
 				if err == nil && !d.IsDir() && d.Name() == "cgroup.procs" {
-					out = append(out, Pids(p)...)
+					out = append(out, cgroup.Pids(p)...)
 				}
 				return nil
 			})

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
@@ -37,14 +39,14 @@ func TestJobClassSurvivesRestart(t *testing.T) {
 	}
 
 	// Pre-learn "acme: make test" so SizeOf has a memory limit to return.
-	seed := &cgroup.Jobs{KV: db, Now: func() time.Time { return now }}
+	seed := &jobs.Jobs{KV: db, Now: func() time.Time { return now }}
 	seed.CostTable().Learn(learn.Run{Class: "acme: make test", Demand: 2, Cores: 2, Peak: 2 << 30, Wall: 60})
 
 	// Before restart: t_a holds a slot running "make test"; t_old saw a command
 	// without holding a slot.
 	pool1 := slots.Open(2, db)
 	pool1.Now = func() time.Time { return now }
-	j1 := &cgroup.Jobs{KV: db, Project: proj, Now: func() time.Time { return now }}
+	j1 := &jobs.Jobs{KV: db, Project: proj, Now: func() time.Time { return now }}
 	s1 := &Sampler{Tree: tr, Proc: t.TempDir(), Cores: 4, Slots: pool1, Jobs: j1, Now: func() time.Time { return now }}
 
 	pool1.Acquire("t_a", resource.Test)
@@ -54,15 +56,15 @@ func TestJobClassSurvivesRestart(t *testing.T) {
 
 	// Advance past half of seenFor while t_a still holds the slot, then restart
 	// past seenFor from the original Saw so t_old expires while live t_a stays.
-	now = now.Add(cgroup.SeenFor/2 + time.Minute)
+	now = now.Add(jobs.SeenFor/2 + time.Minute)
 	cg(20_000_000, 2<<30)
 	s1.Tick()
 
-	now = now.Add(cgroup.SeenFor/2 + time.Minute) // now > seenFor since original Saw
+	now = now.Add(jobs.SeenFor/2 + time.Minute) // now > seenFor since original Saw
 	// Simulate fyrd restart: new pool and new Jobs on the same KV store.
 	pool2 := slots.Open(2, db)
 	pool2.Now = func() time.Time { return now }
-	j2 := &cgroup.Jobs{KV: db, Project: proj, Now: func() time.Time { return now }}
+	j2 := &jobs.Jobs{KV: db, Project: proj, Now: func() time.Time { return now }}
 	j2.RefreshProjects([]string{"t_a", "t_old"})
 
 	// Before the first tick after restart: ClassOf and SizeOf must know t_a's
@@ -107,9 +109,9 @@ func TestJobClassSurvivesRestart(t *testing.T) {
 	}
 
 	// After release and seenFor, tick prunes t_a from persisted seen state too.
-	now = now.Add(cgroup.SeenFor + time.Minute)
+	now = now.Add(jobs.SeenFor + time.Minute)
 	s2.Tick()
-	j3 := &cgroup.Jobs{KV: db, Project: proj, Now: func() time.Time { return now }}
+	j3 := &jobs.Jobs{KV: db, Project: proj, Now: func() time.Time { return now }}
 	j3.RefreshProjects([]string{"t_a"})
 	if got := j3.ClassOf("t_a", resource.Test); got != "acme: test" {
 		t.Fatalf("after release and seenFor expiry, ClassOf = %q, want fallback %q", got, "acme: test")

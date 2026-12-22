@@ -11,6 +11,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/jobs"
+
+	"github.com/meros/fyr/internal/services"
+
+	"github.com/meros/fyr/internal/leftovers"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
@@ -69,7 +75,7 @@ type Load struct {
 	UnitMemoryStall *float64 `json:"unitMemoryStall,omitempty"`
 	OomdLimit       float64  `json:"oomdLimit,omitempty"`
 	// Jobs: the measured slot holds per class, the newest first.
-	Jobs []cgroup.JobClass `json:"jobs,omitempty"`
+	Jobs []jobs.JobClass `json:"jobs,omitempty"`
 	// V0.164: the suggested heavy jobs, the ones the owner added, and the
 	// thresholds of "undeclared".
 	HeavyAdded         []resource.Added      `json:"heavyAdded,omitempty"`
@@ -78,8 +84,8 @@ type Load struct {
 	Rerun *learn.RerunView `json:"rerun,omitempty"`
 	// V0.176: the leftover processes past their grace, and the temporary
 	// folders listed for the owner (settled threads' worktrees).
-	Leftovers []cgroup.Leftover `json:"leftovers,omitempty"`
-	Temps     []sweep.Temp      `json:"temps,omitempty"`
+	Leftovers []leftovers.Leftover `json:"leftovers,omitempty"`
+	Temps     []sweep.Temp         `json:"temps,omitempty"`
 	// ServicePatterns: the host's service patterns (V0.services-not-jobs).
 	ServicePatterns []resource.ServicePattern `json:"servicePatterns,omitempty"`
 	// Invariants: load and thread invariants when Slots/Guard is absent (V0.thread-invariants).
@@ -116,7 +122,7 @@ type ThreadLoad struct {
 	// Paused: the memory guard froze this thread's job (decision 0029 S5).
 	Paused bool `json:"paused,omitempty"`
 	// Services: its running services (V0.services-not-jobs).
-	Services []cgroup.Service `json:"services,omitempty"`
+	Services []services.Service `json:"services,omitempty"`
 }
 
 // Pool is the slot pool as the load reads it (V0.guard-mechanism: the
@@ -151,7 +157,7 @@ type Sampler struct {
 	Slots Pool // V0.86; optional
 	// Decision 0029 S1: the slowdown probe and the job records; optional.
 	Probe *cgroup.Slowdown
-	Jobs  *cgroup.Jobs
+	Jobs  *jobs.Jobs
 	// Groups keeps the holders' jobs in their own cgroups (S5); optional.
 	Groups *cgroup.JobGroups
 	// Control is the job control the sampler ticks and asks what is paused:
@@ -173,10 +179,10 @@ type Sampler struct {
 	CLIs         func() map[string]int
 	clis         atomic.Pointer[map[string]int]
 	// V0.176: the leftover tracker and the temp sweep; optional.
-	Leftovers *cgroup.Leftovers
+	Leftovers *leftovers.Leftovers
 	Temps     *sweep.Temps
 	// V0.services-not-jobs: the threads' services and the host's patterns; optional.
-	Services    *cgroup.Services
+	Services    *services.Services
 	ServiceBook ServiceBook
 	// V0.thread-invariants: invariant view fallback when slots are off.
 	Invariants func() *resource.Invariants

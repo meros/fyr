@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/meros/fyr/internal/leftovers"
+
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
@@ -27,12 +29,12 @@ const worktreesEvery = 10
 // V0.worktree-sweep: the sweep also removes the worktrees that may go (unless
 // worktrees is "list"), and a thread that starts in one makes it again.
 func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *hostload.Sampler, eng *engine.Engine, mgr *agent.Manager, h *host, worktrees string) {
-	lt := &cgroup.Leftovers{Tree: tree, CLIs: mgr.LeftoverCLIs, KV: h.st, Logf: log.Printf,
-		Thread: func(name string) cgroup.ThreadState {
+	lt := &leftovers.Leftovers{Tree: tree, CLIs: mgr.LeftoverCLIs, KV: h.st, Logf: log.Printf,
+		Thread: func(name string) leftovers.ThreadState {
 			k, a, r := eng.LeftoverThread(name)
-			return cgroup.ThreadState{Known: k, Asleep: a, Running: r}
+			return leftovers.ThreadState{Known: k, Asleep: a, Running: r}
 		},
-		OnEnd: func(thread string, ended []cgroup.Leftover, why string) {
+		OnEnd: func(thread string, ended []leftovers.Leftover, why string) {
 			items := make([]engine.LeftoverItem, len(ended))
 			for i, x := range ended {
 				items[i] = engine.LeftoverItem{Name: x.Name, RSS: x.RSS}
@@ -63,12 +65,12 @@ func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *hostload.Samp
 		KV: h.st, OnRemoved: eng.WorktreeRemoved}
 	mgr.SetRestoreDir(tp.Restore)
 	sampler.Leftovers, sampler.Temps = lt, tp
-	sw := &sweep.Sweeper{Start: leftoverStart, Every: cgroup.LeftoverTick, WorktreesEvery: worktreesEvery,
+	sw := &sweep.Sweeper{Start: leftoverStart, Every: leftovers.LeftoverTick, WorktreesEvery: worktreesEvery,
 		Leftovers: lt.Tick, Files: func() { tp.Sweep(false) }, Worktrees: tp.SweepWorktrees}
 	eng.LeftoverDeps = engine.LeftoverDeps{
 		LeftoverEnd: lt.End, LeftoverKeep: lt.Keep, TempRemove: tp.Remove,
 		ThreadPorts: func(thread string) []int {
-			return lt.ThreadPorts(thread, func() (string, error) { return cgroup.LsofListen(ctx) })
+			return lt.ThreadPorts(thread, func() (string, error) { return leftovers.LsofListen(ctx) })
 		},
 		LeftoverDeclare: func(thread string, pid int, match string, d time.Duration, why string) error {
 			return lt.Declare(thread, pid, match, d, why, "agent")

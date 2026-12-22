@@ -73,15 +73,15 @@ func (t *Tree) ReclaimCache(now time.Time) {
 		t.cache.running = false
 		if errors.Is(err, syscall.EINVAL) {
 			t.cache.off = true
-			if t.logf != nil {
-				t.logf("cgroups: this kernel takes no swappiness=0 on memory.reclaim: the agents' cache is left to the kernel at memory.high")
+			if t.Logf != nil {
+				t.Logf("cgroups: this kernel takes no swappiness=0 on memory.reclaim: the agents' cache is left to the kernel at memory.high")
 			}
 			return
 		}
 		t.cache.freed += freed
 		t.cache.times++
-		if t.logf != nil && now.Sub(t.cache.logged) >= cacheReclaimLog {
-			t.logf("cgroups: dropped %s of the agents' page cache ahead of memory.high (%d reclaims; now %s of %s)",
+		if t.Logf != nil && now.Sub(t.cache.logged) >= cacheReclaimLog {
+			t.Logf("cgroups: dropped %s of the agents' page cache ahead of memory.high (%d reclaims; now %s of %s)",
 				gib(t.cache.freed), t.cache.times, gib(after), gib(high))
 			t.cache.freed, t.cache.times, t.cache.logged = 0, 0, now
 		}

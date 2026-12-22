@@ -1,4 +1,4 @@
-package cgroup
+package jobs
 
 // V0.short-class: a foreground command is measured from its own start (the
 // gate let it run) to its own end (its tool call ended), not from its thread's
@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -27,7 +28,7 @@ const idleHold = 2 * time.Minute
 // ownRun is a running command's reading at its start.
 type ownRun struct {
 	at     time.Time
-	r      Reading
+	r      cgroup.Reading
 	peak   *os.File // memory.peak reset at the start; nil without it
 	shared bool     // another heavy command of the thread ran beside it
 	done   bool     // it ended and taught its class
@@ -47,19 +48,19 @@ func closeOwn(l []jobCall) {
 }
 
 // MeterTree is a Jobs.Meter that reads the threads' cgroups in t.
-func MeterTree(t *Tree) func(string, bool) (Reading, *os.File, bool) {
+func MeterTree(t *cgroup.Tree) func(string, bool) (cgroup.Reading, *os.File, bool) {
 	if t == nil {
 		return nil
 	}
-	return func(thread string, peak bool) (Reading, *os.File, bool) {
-		dir := t.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
-		r := ReadCgroup(dir)
+	return func(thread string, peak bool) (cgroup.Reading, *os.File, bool) {
+		dir := t.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(thread, "_"))
+		r := cgroup.ReadCgroup(dir)
 		if !r.HasCPU {
 			return r, nil, false
 		}
 		var f *os.File
 		if peak {
-			f = OpenPeak(dir)
+			f = cgroup.OpenPeak(dir)
 		}
 		return r, f, true
 	}
@@ -162,8 +163,8 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 	cs := float64(r.CPU-o.r.CPU) / 1e6
 	cores := cs / max(wall, ownSpan).Seconds()
 	demand := cores
-	if o.r.hasStall && r.hasStall && r.stall >= o.r.stall {
-		stalled := float64(r.stall-o.r.stall) / 1e6 / wall.Seconds()
+	if o.r.HasStall && r.HasStall && r.Stall >= o.r.Stall {
+		stalled := float64(r.Stall-o.r.Stall) / 1e6 / wall.Seconds()
 		demand = cores / max(1-clamp01(stalled), 1/demandMax)
 	}
 	m := measured{own: !shared, shared: shared, JobRecord: JobRecord{
