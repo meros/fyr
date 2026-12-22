@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.44: provider quota per profile, as words. Pure.
 import type { HostId } from "./hostid.ts";
 import type { Card, CardRow } from "./card.ts";
-import type { WakeUp } from "./types.ts";
+import type { WakeUp } from "./types/thread.ts";
 import { relTime, untilLabel } from "./format.ts";
 
 interface QuotaWindow {

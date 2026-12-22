@@ -221,7 +221,7 @@ test("thread patches apply on the matching rev only", () => {
 
 // review 2026-11-15: events that arrive between a new subscription and conn → live must not hide the gap before them.
 test("a reconnect refetches each loaded timeline from where it was when the stream dropped", () => {
-  const ev = (seq: number, subject = "a") => ({ seq, subject, type: "agent", at: at(0) }) as unknown as import("../src/types.ts").FyrEvent;
+  const ev = (seq: number, subject = "a") => ({ seq, subject, type: "agent", at: at(0) }) as unknown as import("../src/types/events.ts").FyrEvent;
   let s = applySnapshot(initialStore(), snap([thread("a", "seen", "seen"), thread("b", "seen", "seen")]), Date.parse(at(0)));
   s = setConn(s, "live");
   s = mergeEvents(s, "a", [ev(1), ev(2)], true);
@@ -246,7 +246,7 @@ test("a reconnect refetches each loaded timeline from where it was when the stre
 // The front's link to a host's stream dropped and was made again while this browser's stream stayed live: the host's
 // events in between never reached us, so its loaded timelines refetch from where they stood (a report went missing).
 test("a host the front relinked to refetches that host's loaded timelines", () => {
-  const ev = (seq: number, subject: string) => ({ seq, subject, type: "agent", at: at(0) }) as unknown as import("../src/types.ts").FyrEvent;
+  const ev = (seq: number, subject: string) => ({ seq, subject, type: "agent", at: at(0) }) as unknown as import("../src/types/events.ts").FyrEvent;
   const other = "ZZZZ-ZZZZ-ZZZZ-ZZZZ";
   const a = `${TH}/a`;
   const b = `${other}/b`;
@@ -326,7 +326,7 @@ test("a bulk settle leaves pinned threads out and counts them", () => {
 test("V0.settle-subgroup: settleGroupToSettle selects only the Settle sub-group and mergedToSettle is gone", async () => {
   const store = (await import("../src/inbox-order.ts")) as Record<string, unknown>;
   assert.equal("mergedToSettle" in store, false, "mergedToSettle must be removed");
-  const settleGroupToSettle = store.settleGroupToSettle as (needs: readonly import("../src/types.ts").Thread[]) => { ids: string[]; any: boolean };
+  const settleGroupToSettle = store.settleGroupToSettle as (needs: readonly import("../src/types/thread.ts").Thread[]) => { ids: string[]; any: boolean };
   const { needsThread, thread } = await import("./helpers.ts");
   const offer = needsThread("s1", "blocked", "settle");
   const offer2 = needsThread("s2", "blocked", "settle");

@@ -4,7 +4,8 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { HostId } from "./hostid.ts";
-import type { Project, ProjectGroup, ProviderPolicy, Thread } from "./types.ts";
+import type { Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** Threads and projects for labels deep in the tree, and a way to open a thread or a project. */
 export interface Directory {

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { addressable, decodeFront, hostOfFrame, reachabilityChanged, snapshotOf, stampThread } from "../src/hostfeed.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import type { HostId } from "../src/hostid.ts";
-import type { StateDTO, ThreadDTO } from "../src/types.ts";
+import type { StateDTO } from "../src/types/state.ts";
+import type { ThreadDTO } from "../src/types/thread.ts";
 import { hid } from "./helpers.ts";
 
 const desk: HostInfo & { id: HostId } = { id: hid("AAAA-1"), name: "desk", online: true, since: "2026-11-17T08:00:00Z", machine: "laptop" };

@@ -2,7 +2,7 @@
 // or what the owner can do. The provider's own text stays behind Details. The line is read from the failure's typed
 // class (the host's classify, internal/agent/turn.go), never from the provider's wording, except the HTTP status of a
 // passing provider failure, which names which trouble it is (as OverloadWhat on the host).
-import type { Failure, Thread } from "./types.ts";
+import type { Failure, Thread } from "./types/thread.ts";
 
 /** What happened and what is next, for a failure that is the owner's to move (the run is over). */
 const OWNERS: Record<string, [string, string]> = {

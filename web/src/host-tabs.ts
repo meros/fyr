@@ -3,7 +3,7 @@
 
 import type { HostInfo } from "./hosts.ts";
 import type { Quota } from "./quota.ts";
-import type { Project } from "./types.ts";
+import type { Project } from "./types/project.ts";
 
 export interface HostTabItem {
   /** stable key for selection (host name, host install id, or project member id) */

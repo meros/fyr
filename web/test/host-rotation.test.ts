@@ -6,7 +6,7 @@ import { moveHostKeys, moveRef, rotations, type KVList } from "../src/host-rotat
 import { draftStore } from "../src/drafts.ts";
 import { moveHostInStore, initialStore, resolveRef, emptyHost, allThreads } from "../src/store.ts";
 import { hid } from "./helpers.ts";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 
 function kv(init: Record<string, string> = {}): KVList & { m: Map<string, string> } {
   const m = new Map(Object.entries(init));

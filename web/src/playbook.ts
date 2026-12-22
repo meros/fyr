@@ -1,7 +1,8 @@
 // The project playbook (V0.project-playbook): what a project does around and after a change lands (a PR merges, a
 // branch is pushed), in a fixed set of slots. Agents learn it, the owner corrects it, and Fyr runs a stage's probe itself after a merge. Pure.
 
-import type { Change, PlaybookEntry, Project } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { PlaybookEntry, Project } from "./types/project.ts";
 
 /** The slots, in the order the page lists them; a stage has a name. */
 export const PLAYBOOK_SLOTS = ["stage", "verify", "promote", "issue", "run", "rollback", "lesson"] as const;

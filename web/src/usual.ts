@@ -5,7 +5,8 @@
 import { profilesOf, threadProvider, type HostInfo, type HostProfiles } from "./hosts.ts";
 import { projectOf, recordOf } from "./projects.ts";
 import type { HostId } from "./hostid.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 type RowThread = Pick<Thread, "projectId" | "project" | "profile"> & { hostId?: HostId };
 

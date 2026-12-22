@@ -3,7 +3,7 @@
 // front. Whether an entry can be used is the host's word: a disabled entry carries the reason the host returned in
 // `thread.unavailable` (the one action vocabulary of the Solid core). Pure: the thread in, the entries out.
 import { settleLabel } from "./gesture.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { threadPrs } from "./offers.ts";
 import type { Goal } from "./goals.ts";
 

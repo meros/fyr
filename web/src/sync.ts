@@ -9,7 +9,7 @@ import { cache, mergeStateDelta, nextHostState } from "./cache.ts";
 import { chunks, planSync, type IndexEntry } from "./hostsync.ts";
 import { addressable, ref, snapshotOf, type FrontState, type HostResult, type Snapshot } from "./hostfeed.ts";
 import type { HostId } from "./hostid.ts";
-import type { StateDTO } from "./types.ts";
+import type { StateDTO } from "./types/state.ts";
 import type { Result } from "./api/contract.ts";
 
 /** V0.state-index: threads in one batch fetch, the pause before the next one (the list stays responsive), and how many

@@ -1,7 +1,7 @@
 // Question card state and key handling (SPEC 13.2). Pure: the UI feeds keys in and sends the result.
 
 import { declineArgs } from "./decline.ts";
-import type { Decision, Question } from "./types.ts";
+import type { Decision, Question } from "./types/thread.ts";
 
 export interface CardState {
   decisionId: string;

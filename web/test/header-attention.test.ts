@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detailsSummary, headerAttention, prNeedsOwner } from "../src/header-attention.ts";
-import type { Change, PullRequest } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { PullRequest } from "../src/types/thread.ts";
 
 const at = "2026-11-15T09:00:00Z";
 const change = (p: Partial<Change>): Change => ({ id: "c_1", key: "k", kind: "infra", title: "api replicas", phase: "working", phaseBy: "agent", createdAt: at, updatedAt: at, ...p });

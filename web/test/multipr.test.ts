@@ -6,7 +6,8 @@ import { hasMultipleRepos, pickPr, prUrgency, rowPrChip, shortRepo } from "../sr
 import { rowState, stateNamesPr } from "../src/rows.ts";
 import { defaultTab, tabLabel, threadTabs } from "../src/view.ts";
 import { threadActions } from "../src/actions.ts";
-import type { Change, PullRequest } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { PullRequest } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 20, 10, m)).toISOString();

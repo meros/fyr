@@ -9,7 +9,10 @@ import { bare, ref, unrefDeep, type HostId } from "./hostid.ts";
 export { bare, ref, unrefDeep };
 import type { DeployProgress } from "./deploy.ts";
 import type { HostLoad, Slots } from "./host-load.ts";
-import type { FyrEvent, Project, ProjectGroup, StateDTO, ThreadDTO } from "./types.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { Project, ProjectGroup } from "./types/project.ts";
+import type { StateDTO } from "./types/state.ts";
+import type { ThreadDTO } from "./types/thread.ts";
 import { decodeProjectGroups } from "./project-groups.ts";
 
 /** /api/front/state: what belongs to no host. */

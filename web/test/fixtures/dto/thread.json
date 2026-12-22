@@ -1,0 +1,1455 @@
+{
+  "full": {
+    "id": "x",
+    "title": "x",
+    "titleBy": "x",
+    "titleAuto": "x",
+    "lastAsker": "x",
+    "cwd": "x",
+    "projectId": "x",
+    "projectManual": true,
+    "owner": "x",
+    "visibility": "x",
+    "profile": "x",
+    "model": "x",
+    "effort": "x",
+    "sessionId": "x",
+    "branch": "x",
+    "createdAt": "2026-01-01T00:00:00Z",
+    "updatedAt": "2026-01-01T00:00:00Z",
+    "running": true,
+    "runUnsolicited": true,
+    "starting": "2026-01-01T00:00:00Z",
+    "runStartedAt": "2026-01-01T00:00:00Z",
+    "activity": "x",
+    "activityKind": "x",
+    "subagents": 1,
+    "summary": "x",
+    "tasks": [
+      {
+        "id": "x",
+        "description": "x",
+        "type": "x",
+        "status": "x",
+        "activity": "x",
+        "summary": "x",
+        "toolUses": 1,
+        "tokens": 1,
+        "startedAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z",
+        "background": true,
+        "tool": "x",
+        "toolUseId": "x",
+        "quietSince": "2026-01-01T00:00:00Z",
+        "quietTold": true,
+        "remoteWait": true,
+        "reportDue": "2026-01-01T00:00:00Z",
+        "reportLost": true,
+        "endLogged": true
+      }
+    ],
+    "plan": [
+      {
+        "text": "x",
+        "status": "x"
+      }
+    ],
+    "failure": {
+      "class": "x",
+      "message": "x",
+      "at": "2026-01-01T00:00:00Z",
+      "hostStop": true
+    },
+    "goalRestarted": true,
+    "messageLostAt": "2026-01-01T00:00:00Z",
+    "quotaResumes": 1,
+    "quotaResumedAt": "2026-01-01T00:00:00Z",
+    "quotaOut": {
+      "account": "x",
+      "profile": "x",
+      "until": "2026-01-01T00:00:00Z",
+      "from": "x"
+    },
+    "held": [
+      {
+        "id": "x",
+        "text": "x",
+        "images": [
+          {
+            "mediaType": "x",
+            "data": "x"
+          }
+        ],
+        "attachments": [
+          "x"
+        ],
+        "at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "fallbackVisited": [
+      "x"
+    ],
+    "overloadRetries": 1,
+    "overloadRetriedAt": "2026-01-01T00:00:00Z",
+    "runEnds": 1,
+    "runEndedAt": "2026-01-01T00:00:00Z",
+    "stopped": true,
+    "outbox": [
+      {
+        "id": "x",
+        "state": "x",
+        "text": "x",
+        "attachments": [
+          "x"
+        ],
+        "pending": true,
+        "from": "x"
+      }
+    ],
+    "conduct": {
+      "reads": "x"
+    },
+    "unresponsive": {
+      "since": "2026-01-01T00:00:00Z",
+      "at": "2026-01-01T00:00:00Z",
+      "reason": "x"
+    },
+    "machineWait": {
+      "since": "2026-01-01T00:00:00Z",
+      "why": "x"
+    },
+    "gateHold": {
+      "since": "2026-01-01T00:00:00Z",
+      "why": "x"
+    },
+    "frozen": {
+      "since": "2026-01-01T00:00:00Z",
+      "why": "x",
+      "keys": [
+        "x"
+      ]
+    },
+    "handover": {
+      "to": "x",
+      "model": "x",
+      "effort": "x",
+      "at": "2026-01-01T00:00:00Z",
+      "auto": true
+    },
+    "slotQueued": true,
+    "progressAt": "2026-01-01T00:00:00Z",
+    "noProgress": {
+      "since": "2026-01-01T00:00:00Z",
+      "last": "x",
+      "at": "2026-01-01T00:00:00Z"
+    },
+    "openBash": 1,
+    "activityAt": "2026-01-01T00:00:00Z",
+    "decisions": [
+      {
+        "id": "x",
+        "kind": "x",
+        "assignee": "x",
+        "questions": [
+          {
+            "question": "x",
+            "header": "x",
+            "options": [
+              {
+                "label": "x",
+                "description": "x",
+                "recommended": true
+              }
+            ],
+            "multiSelect": true
+          }
+        ],
+        "tool": "x",
+        "input": {
+          "key": "x"
+        },
+        "agent": "x",
+        "judgeNote": "x",
+        "shape": {
+          "key": "x",
+          "rule": "x"
+        },
+        "effect": {
+          "id": "x",
+          "action": "x",
+          "args": {
+            "key": {
+              "key": "x"
+            }
+          },
+          "reason": "x",
+          "ask": "x",
+          "brief": {
+            "what": "x",
+            "risk": "x",
+            "riskWhy": "x",
+            "lookAt": [
+              {
+                "file": "x",
+                "lines": "x",
+                "why": "x",
+                "hunk": "x"
+              }
+            ],
+            "verified": [
+              "x"
+            ],
+            "evidence": [
+              {
+                "attachment": "x",
+                "url": "x",
+                "label": "x",
+                "pair": "x",
+                "title": "x",
+                "source": "x"
+              }
+            ]
+          },
+          "facts": {
+            "head": "x",
+            "files": 1,
+            "additions": 1,
+            "deletions": 1,
+            "kinds": [
+              "x"
+            ],
+            "sensitive": [
+              "x"
+            ],
+            "more": true
+          }
+        },
+        "async": true,
+        "createdAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "heldAsks": [
+      {
+        "id": "x",
+        "kind": "x",
+        "assignee": "x",
+        "questions": [
+          {
+            "question": "x",
+            "header": "x",
+            "options": [
+              {
+                "label": "x",
+                "description": "x",
+                "recommended": true
+              }
+            ],
+            "multiSelect": true
+          }
+        ],
+        "tool": "x",
+        "input": {
+          "key": "x"
+        },
+        "agent": "x",
+        "judgeNote": "x",
+        "shape": {
+          "key": "x",
+          "rule": "x"
+        },
+        "effect": {
+          "id": "x",
+          "action": "x",
+          "args": {
+            "key": {
+              "key": "x"
+            }
+          },
+          "reason": "x",
+          "ask": "x",
+          "brief": {
+            "what": "x",
+            "risk": "x",
+            "riskWhy": "x",
+            "lookAt": [
+              {
+                "file": "x",
+                "lines": "x",
+                "why": "x",
+                "hunk": "x"
+              }
+            ],
+            "verified": [
+              "x"
+            ],
+            "evidence": [
+              {
+                "attachment": "x",
+                "url": "x",
+                "label": "x",
+                "pair": "x",
+                "title": "x",
+                "source": "x"
+              }
+            ]
+          },
+          "facts": {
+            "head": "x",
+            "files": 1,
+            "additions": 1,
+            "deletions": 1,
+            "kinds": [
+              "x"
+            ],
+            "sensitive": [
+              "x"
+            ],
+            "more": true
+          }
+        },
+        "async": true,
+        "createdAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "quietMerge": "x",
+    "notYet": {
+      "key": "x"
+    },
+    "splitNudged": true,
+    "noGoalOffer": true,
+    "issues": [
+      {
+        "url": "x",
+        "repo": "x",
+        "number": 1,
+        "title": "x",
+        "state": "x",
+        "via": "x",
+        "pr": "x",
+        "at": "2026-01-01T00:00:00Z",
+        "checkedAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "refs": [
+      {
+        "id": "x",
+        "repo": "x",
+        "branch": "x",
+        "ended": true
+      }
+    ],
+    "mainChange": "x",
+    "offers": [
+      {
+        "id": "x",
+        "on": "x",
+        "label": "x",
+        "run": "x",
+        "effect": "x",
+        "argv": [
+          "x"
+        ],
+        "cwd": "x",
+        "timeoutSec": 1,
+        "prompt": "x",
+        "in": "x",
+        "settle": true,
+        "settleAuto": true,
+        "when": [
+          "x"
+        ],
+        "revision": "x",
+        "onOk": "x",
+        "primary": true,
+        "request": true,
+        "command": "x",
+        "why": "x",
+        "root": true,
+        "optional": true,
+        "by": "x",
+        "digest": "x"
+      }
+    ],
+    "runs": [
+      {
+        "on": "x",
+        "action": "x",
+        "label": "x",
+        "by": "x",
+        "at": "2026-01-01T00:00:00Z",
+        "running": true,
+        "request": true,
+        "ok": true,
+        "exit": 1,
+        "output": "x",
+        "endedAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "live": {
+      "pageId": "x",
+      "state": {
+        "key": {
+          "key": "x"
+        }
+      },
+      "updatedAt": "2026-01-01T00:00:00Z",
+      "checkedAt": "2026-01-01T00:00:00Z",
+      "headline": "x",
+      "enabled": true,
+      "offers": [
+        {
+          "id": "x",
+          "on": "x",
+          "label": "x",
+          "run": "x",
+          "effect": "x",
+          "argv": [
+            "x"
+          ],
+          "cwd": "x",
+          "timeoutSec": 1,
+          "prompt": "x",
+          "in": "x",
+          "settle": true,
+          "settleAuto": true,
+          "when": [
+            "x"
+          ],
+          "revision": "x",
+          "onOk": "x",
+          "primary": true,
+          "request": true,
+          "command": "x",
+          "why": "x",
+          "root": true,
+          "optional": true,
+          "by": "x",
+          "digest": "x"
+        }
+      ],
+      "runs": [
+        {
+          "on": "x",
+          "action": "x",
+          "label": "x",
+          "by": "x",
+          "at": "2026-01-01T00:00:00Z",
+          "running": true,
+          "request": true,
+          "ok": true,
+          "exit": 1,
+          "output": "x",
+          "endedAt": "2026-01-01T00:00:00Z"
+        }
+      ]
+    },
+    "settleAsk": {
+      "at": "2026-01-01T00:00:00Z",
+      "why": "x",
+      "goal": "x",
+      "delivery": {
+        "kind": "x",
+        "ref": "x",
+        "proof": "x"
+      },
+      "auto": true
+    },
+    "pinnedAt": "2026-01-01T00:00:00Z",
+    "rules": [
+      {
+        "id": "x",
+        "purpose": "x",
+        "about": "x",
+        "when": {
+          "kind": "x",
+          "change": "x",
+          "phase": "x",
+          "type": "x",
+          "status": "x",
+          "at": "2026-01-01T00:00:00Z",
+          "ms": 1,
+          "provider": "x",
+          "window": "x",
+          "rule": "x",
+          "any": [
+            {}
+          ],
+          "all": [
+            {}
+          ],
+          "not": {}
+        },
+        "then": {
+          "kind": "x",
+          "args": {
+            "key": {
+              "key": "x"
+            }
+          }
+        },
+        "after": "x",
+        "createdBy": "x",
+        "status": "x",
+        "suspendedBy": [
+          "x"
+        ],
+        "armed": {
+          "key": "x"
+        },
+        "armedAt": "2026-01-01T00:00:00Z",
+        "lastValue": true,
+        "firings": 1,
+        "rejections": 1,
+        "retryAt": "2026-01-01T00:00:00Z",
+        "observe": {
+          "observer": "x",
+          "repo": "x",
+          "sha": "x",
+          "since": "2026-01-01T00:00:00Z",
+          "read": true,
+          "noRemote": true
+        }
+      }
+    ],
+    "kept": [
+      {
+        "id": "x",
+        "from": "x",
+        "text": "x",
+        "at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "archivedAt": "2026-01-01T00:00:00Z",
+    "shelvedAt": "2026-01-01T00:00:00Z",
+    "parent": "x",
+    "handedOverFrom": {
+      "hostId": "x",
+      "hostName": "x",
+      "threadId": "x"
+    },
+    "handedOverTo": {
+      "hostId": "x",
+      "hostName": "x",
+      "threadId": "x"
+    },
+    "goalActs": [
+      {
+        "goal": "x",
+        "rule": "x",
+        "at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "rev": 1,
+    "attention": {
+      "state": "x",
+      "section": "x",
+      "reason": "x",
+      "group": "x",
+      "word": "x",
+      "subject": "x",
+      "kind": "x"
+    },
+    "view": {
+      "user": "x",
+      "entity": "x",
+      "seenAt": "2026-01-01T00:00:00Z",
+      "rules": [
+        {
+          "id": "x",
+          "purpose": "x",
+          "about": "x",
+          "when": {
+            "kind": "x",
+            "change": "x",
+            "phase": "x",
+            "type": "x",
+            "status": "x",
+            "at": "2026-01-01T00:00:00Z",
+            "ms": 1,
+            "provider": "x",
+            "window": "x",
+            "rule": "x",
+            "any": [
+              {}
+            ],
+            "all": [
+              {}
+            ],
+            "not": {}
+          },
+          "then": {
+            "kind": "x",
+            "args": {
+              "key": {
+                "key": "x"
+              }
+            }
+          },
+          "after": "x",
+          "createdBy": "x",
+          "status": "x",
+          "suspendedBy": [
+            "x"
+          ],
+          "armed": {
+            "key": "x"
+          },
+          "armedAt": "2026-01-01T00:00:00Z",
+          "lastValue": true,
+          "firings": 1,
+          "rejections": 1,
+          "retryAt": "2026-01-01T00:00:00Z",
+          "observe": {
+            "observer": "x",
+            "repo": "x",
+            "sha": "x",
+            "since": "2026-01-01T00:00:00Z",
+            "read": true,
+            "noRemote": true
+          }
+        }
+      ],
+      "changesLook": {
+        "head": "x",
+        "at": "2026-01-01T00:00:00Z",
+        "files": {
+          "key": "x"
+        },
+        "viewed": {
+          "key": "x"
+        }
+      },
+      "snoozeUntil": "2026-01-01T00:00:00Z",
+      "snoozedAt": "2026-01-01T00:00:00Z",
+      "snoozeWhenDone": true,
+      "snoozeWait": "x"
+    },
+    "unavailable": {
+      "key": "x"
+    },
+    "newProject": {
+      "name": "x",
+      "folder": "x"
+    },
+    "quietUntil": "2026-01-01T00:00:00Z",
+    "pushQuiet": true,
+    "pr": {
+      "url": "x",
+      "repo": "x",
+      "number": 1,
+      "title": "x",
+      "state": "x",
+      "checks": "x",
+      "review": "x",
+      "conflict": true,
+      "mergeUnknown": true,
+      "branch": "x",
+      "checkedAt": "2026-01-01T00:00:00Z",
+      "head": "x",
+      "mergeSha": "x",
+      "mergedAt": "2026-01-01T00:00:00Z",
+      "draft": true,
+      "mergeState": "x",
+      "autoMerge": true,
+      "base": "x",
+      "stacked": true,
+      "inDefault": true,
+      "baseOpen": 1,
+      "checksDone": 1,
+      "checksTotal": 1,
+      "failedChecks": [
+        "x"
+      ],
+      "rules": [
+        "x"
+      ],
+      "missingChecks": [
+        "x"
+      ],
+      "protected": true,
+      "approvals": 1,
+      "threadResolution": true,
+      "unresolvedThreads": 1,
+      "sensitive": true,
+      "missingScope": "x",
+      "main": "x",
+      "mainAt": "2026-01-01T00:00:00Z",
+      "mainUnread": true,
+      "ciBase": "x",
+      "ciAt": "2026-01-01T00:00:00Z",
+      "mergeParent": "x"
+    },
+    "project": "x",
+    "liveView": true,
+    "settledAt": "2026-01-01T00:00:00Z",
+    "settleWhenDone": true,
+    "settleWhenMerged": true,
+    "settleWhen": {
+      "change": "x",
+      "phase": "x"
+    },
+    "wakes": [
+      {
+        "rule": "x",
+        "at": "2026-01-01T00:00:00Z",
+        "note": "x",
+        "provider": "x",
+        "window": "x",
+        "by": "x"
+      }
+    ],
+    "waits": [
+      {
+        "rule": "x",
+        "text": "x",
+        "by": "x",
+        "at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "quotaAccount": "x",
+    "settle": {
+      "delivery": {
+        "kind": "x",
+        "ref": "x",
+        "proof": "x"
+      },
+      "why": "x"
+    },
+    "feed": {},
+    "changes": [
+      {
+        "id": "x",
+        "key": "x",
+        "kind": "x",
+        "title": "x",
+        "targets": [
+          "x"
+        ],
+        "branch": "x",
+        "revisions": [
+          {
+            "id": "x",
+            "summary": "x",
+            "url": "x",
+            "by": "x",
+            "at": "2026-01-01T00:00:00Z"
+          }
+        ],
+        "phase": "x",
+        "label": "x",
+        "conditions": [
+          {
+            "type": "x",
+            "status": "x",
+            "reason": "x",
+            "source": "x",
+            "at": "2026-01-01T00:00:00Z"
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "x",
+            "url": "x",
+            "attachment": "x",
+            "title": "x"
+          }
+        ],
+        "group": "x",
+        "after": [
+          "x"
+        ],
+        "ready": "x",
+        "need": {
+          "cause": "x",
+          "head": "x",
+          "text": "x",
+          "ask": "x",
+          "action": "x",
+          "muted": true
+        },
+        "sensitive": "x",
+        "trainFresh": {
+          "head": "x",
+          "main": "x"
+        },
+        "ciStale": "x",
+        "trainTold": {
+          "passed": "x",
+          "leftOut": "x"
+        },
+        "pr": {
+          "url": "x",
+          "repo": "x",
+          "number": 1,
+          "title": "x",
+          "state": "x",
+          "checks": "x",
+          "review": "x",
+          "conflict": true,
+          "mergeUnknown": true,
+          "branch": "x",
+          "checkedAt": "2026-01-01T00:00:00Z",
+          "head": "x",
+          "mergeSha": "x",
+          "mergedAt": "2026-01-01T00:00:00Z",
+          "draft": true,
+          "mergeState": "x",
+          "autoMerge": true,
+          "base": "x",
+          "stacked": true,
+          "inDefault": true,
+          "baseOpen": 1,
+          "checksDone": 1,
+          "checksTotal": 1,
+          "failedChecks": [
+            "x"
+          ],
+          "rules": [
+            "x"
+          ],
+          "missingChecks": [
+            "x"
+          ],
+          "protected": true,
+          "approvals": 1,
+          "threadResolution": true,
+          "unresolvedThreads": 1,
+          "sensitive": true,
+          "missingScope": "x",
+          "main": "x",
+          "mainAt": "2026-01-01T00:00:00Z",
+          "mainUnread": true,
+          "ciBase": "x",
+          "ciAt": "2026-01-01T00:00:00Z",
+          "mergeParent": "x"
+        },
+        "dismissed": true,
+        "offers": [
+          {
+            "id": "x",
+            "on": "x",
+            "label": "x",
+            "run": "x",
+            "effect": "x",
+            "argv": [
+              "x"
+            ],
+            "cwd": "x",
+            "timeoutSec": 1,
+            "prompt": "x",
+            "in": "x",
+            "settle": true,
+            "settleAuto": true,
+            "when": [
+              "x"
+            ],
+            "revision": "x",
+            "onOk": "x",
+            "primary": true,
+            "request": true,
+            "command": "x",
+            "why": "x",
+            "root": true,
+            "optional": true,
+            "by": "x",
+            "digest": "x"
+          }
+        ],
+        "runs": [
+          {
+            "on": "x",
+            "action": "x",
+            "label": "x",
+            "by": "x",
+            "at": "2026-01-01T00:00:00Z",
+            "running": true,
+            "request": true,
+            "ok": true,
+            "exit": 1,
+            "output": "x",
+            "endedAt": "2026-01-01T00:00:00Z"
+          }
+        ],
+        "annotations": [
+          {
+            "path": "x",
+            "line": 1,
+            "endLine": 1,
+            "level": "x",
+            "message": "x",
+            "title": "x",
+            "check": "x"
+          }
+        ],
+        "phaseBy": "x",
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z",
+        "landedAt": "2026-01-01T00:00:00Z",
+        "staged": [
+          "x"
+        ],
+        "aliases": [
+          "x"
+        ],
+        "workspace": {
+          "repo": "x",
+          "path": "x",
+          "branch": "x",
+          "base": "x",
+          "head": "x",
+          "madeByFyr": true
+        },
+        "observed": "x",
+        "threads": [
+          "x"
+        ],
+        "parked": {
+          "at": "2026-01-01T00:00:00Z",
+          "seen": "x"
+        },
+        "done": {
+          "at": "2026-01-01T00:00:00Z",
+          "by": "x",
+          "reason": "x"
+        },
+        "touchedAt": "2026-01-01T00:00:00Z",
+        "autoApproved": {
+          "repo": "x",
+          "deploy": true,
+          "head": "x",
+          "at": "2026-01-01T00:00:00Z"
+        },
+        "merging": {
+          "head": "x",
+          "at": "2026-01-01T00:00:00Z"
+        },
+        "settleOnLand": {
+          "at": "2026-01-01T00:00:00Z",
+          "why": "x",
+          "auto": true
+        },
+        "thenOnLand": {
+          "at": "2026-01-01T00:00:00Z",
+          "stage": "x",
+          "type": "x"
+        },
+        "afterOnLand": "x"
+      }
+    ],
+    "rootPrompt": "x",
+    "usage": {
+      "input": 1,
+      "output": 1,
+      "cacheRead": 1,
+      "cacheWrite5m": 1,
+      "cacheWrite1h": 1,
+      "thinking": 1,
+      "total": 1
+    },
+    "cold": true
+  },
+  "nullable": [
+    ".frozen.keys",
+    ".decisions[].questions[].options",
+    ".decisions[].effect.args",
+    ".heldAsks[].questions[].options",
+    ".heldAsks[].effect.args",
+    ".view",
+    ".unavailable"
+  ],
+  "optional": [
+    ".titleBy",
+    ".titleAuto",
+    ".lastAsker",
+    ".projectId",
+    ".projectManual",
+    ".effort",
+    ".branch",
+    ".runUnsolicited",
+    ".starting",
+    ".runStartedAt",
+    ".activity",
+    ".activityKind",
+    ".subagents",
+    ".summary",
+    ".tasks",
+    ".tasks[].description",
+    ".tasks[].type",
+    ".tasks[].status",
+    ".tasks[].activity",
+    ".tasks[].summary",
+    ".tasks[].toolUses",
+    ".tasks[].tokens",
+    ".tasks[].startedAt",
+    ".tasks[].background",
+    ".tasks[].tool",
+    ".tasks[].toolUseId",
+    ".tasks[].quietSince",
+    ".tasks[].quietTold",
+    ".tasks[].remoteWait",
+    ".tasks[].reportDue",
+    ".tasks[].reportLost",
+    ".tasks[].endLogged",
+    ".plan",
+    ".failure",
+    ".failure.hostStop",
+    ".goalRestarted",
+    ".messageLostAt",
+    ".quotaResumes",
+    ".quotaResumedAt",
+    ".quotaOut",
+    ".quotaOut.account",
+    ".quotaOut.from",
+    ".held",
+    ".held[].images",
+    ".held[].attachments",
+    ".fallbackVisited",
+    ".overloadRetries",
+    ".overloadRetriedAt",
+    ".runEnds",
+    ".runEndedAt",
+    ".stopped",
+    ".outbox",
+    ".outbox[].text",
+    ".outbox[].attachments",
+    ".outbox[].pending",
+    ".outbox[].from",
+    ".conduct",
+    ".conduct.reads",
+    ".unresponsive",
+    ".machineWait",
+    ".gateHold",
+    ".frozen",
+    ".handover",
+    ".handover.model",
+    ".handover.effort",
+    ".handover.auto",
+    ".slotQueued",
+    ".progressAt",
+    ".noProgress",
+    ".noProgress.last",
+    ".openBash",
+    ".decisions",
+    ".decisions[].questions",
+    ".decisions[].questions[].header",
+    ".decisions[].questions[].options[].description",
+    ".decisions[].questions[].options[].recommended",
+    ".decisions[].questions[].multiSelect",
+    ".decisions[].tool",
+    ".decisions[].input",
+    ".decisions[].agent",
+    ".decisions[].judgeNote",
+    ".decisions[].shape",
+    ".decisions[].effect",
+    ".decisions[].effect.id",
+    ".decisions[].effect.reason",
+    ".decisions[].effect.ask",
+    ".decisions[].effect.brief",
+    ".decisions[].effect.brief.what",
+    ".decisions[].effect.brief.risk",
+    ".decisions[].effect.brief.riskWhy",
+    ".decisions[].effect.brief.lookAt",
+    ".decisions[].effect.brief.lookAt[].lines",
+    ".decisions[].effect.brief.lookAt[].why",
+    ".decisions[].effect.brief.lookAt[].hunk",
+    ".decisions[].effect.brief.verified",
+    ".decisions[].effect.brief.evidence",
+    ".decisions[].effect.brief.evidence[].attachment",
+    ".decisions[].effect.brief.evidence[].url",
+    ".decisions[].effect.brief.evidence[].label",
+    ".decisions[].effect.brief.evidence[].pair",
+    ".decisions[].effect.brief.evidence[].title",
+    ".decisions[].effect.brief.evidence[].source",
+    ".decisions[].effect.facts",
+    ".decisions[].effect.facts.head",
+    ".decisions[].effect.facts.kinds",
+    ".decisions[].effect.facts.sensitive",
+    ".decisions[].effect.facts.more",
+    ".decisions[].async",
+    ".heldAsks",
+    ".heldAsks[].questions",
+    ".heldAsks[].questions[].header",
+    ".heldAsks[].questions[].options[].description",
+    ".heldAsks[].questions[].options[].recommended",
+    ".heldAsks[].questions[].multiSelect",
+    ".heldAsks[].tool",
+    ".heldAsks[].input",
+    ".heldAsks[].agent",
+    ".heldAsks[].judgeNote",
+    ".heldAsks[].shape",
+    ".heldAsks[].effect",
+    ".heldAsks[].effect.id",
+    ".heldAsks[].effect.reason",
+    ".heldAsks[].effect.ask",
+    ".heldAsks[].effect.brief",
+    ".heldAsks[].effect.brief.what",
+    ".heldAsks[].effect.brief.risk",
+    ".heldAsks[].effect.brief.riskWhy",
+    ".heldAsks[].effect.brief.lookAt",
+    ".heldAsks[].effect.brief.lookAt[].lines",
+    ".heldAsks[].effect.brief.lookAt[].why",
+    ".heldAsks[].effect.brief.lookAt[].hunk",
+    ".heldAsks[].effect.brief.verified",
+    ".heldAsks[].effect.brief.evidence",
+    ".heldAsks[].effect.brief.evidence[].attachment",
+    ".heldAsks[].effect.brief.evidence[].url",
+    ".heldAsks[].effect.brief.evidence[].label",
+    ".heldAsks[].effect.brief.evidence[].pair",
+    ".heldAsks[].effect.brief.evidence[].title",
+    ".heldAsks[].effect.brief.evidence[].source",
+    ".heldAsks[].effect.facts",
+    ".heldAsks[].effect.facts.head",
+    ".heldAsks[].effect.facts.kinds",
+    ".heldAsks[].effect.facts.sensitive",
+    ".heldAsks[].effect.facts.more",
+    ".heldAsks[].async",
+    ".quietMerge",
+    ".notYet",
+    ".splitNudged",
+    ".noGoalOffer",
+    ".changes",
+    ".changes[].targets",
+    ".changes[].branch",
+    ".changes[].revisions",
+    ".changes[].revisions[].summary",
+    ".changes[].revisions[].url",
+    ".changes[].label",
+    ".changes[].conditions",
+    ".changes[].conditions[].reason",
+    ".changes[].evidence",
+    ".changes[].evidence[].url",
+    ".changes[].evidence[].attachment",
+    ".changes[].evidence[].title",
+    ".changes[].group",
+    ".changes[].after",
+    ".changes[].sensitive",
+    ".changes[].trainFresh",
+    ".changes[].trainTold",
+    ".changes[].trainTold.passed",
+    ".changes[].trainTold.leftOut",
+    ".changes[].pr",
+    ".changes[].pr.title",
+    ".changes[].pr.review",
+    ".changes[].pr.conflict",
+    ".changes[].pr.mergeUnknown",
+    ".changes[].pr.branch",
+    ".changes[].pr.checkedAt",
+    ".changes[].pr.head",
+    ".changes[].pr.mergeSha",
+    ".changes[].pr.mergedAt",
+    ".changes[].pr.draft",
+    ".changes[].pr.mergeState",
+    ".changes[].pr.autoMerge",
+    ".changes[].pr.base",
+    ".changes[].pr.stacked",
+    ".changes[].pr.inDefault",
+    ".changes[].pr.baseOpen",
+    ".changes[].pr.checksDone",
+    ".changes[].pr.checksTotal",
+    ".changes[].pr.failedChecks",
+    ".changes[].pr.rules",
+    ".changes[].pr.missingChecks",
+    ".changes[].pr.protected",
+    ".changes[].pr.approvals",
+    ".changes[].pr.threadResolution",
+    ".changes[].pr.unresolvedThreads",
+    ".changes[].pr.sensitive",
+    ".changes[].pr.missingScope",
+    ".changes[].pr.main",
+    ".changes[].pr.mainAt",
+    ".changes[].pr.mainUnread",
+    ".changes[].pr.ciBase",
+    ".changes[].pr.ciAt",
+    ".changes[].pr.mergeParent",
+    ".changes[].dismissed",
+    ".changes[].offers",
+    ".changes[].offers[].on",
+    ".changes[].offers[].effect",
+    ".changes[].offers[].argv",
+    ".changes[].offers[].cwd",
+    ".changes[].offers[].timeoutSec",
+    ".changes[].offers[].prompt",
+    ".changes[].offers[].in",
+    ".changes[].offers[].settle",
+    ".changes[].offers[].settleAuto",
+    ".changes[].offers[].when",
+    ".changes[].offers[].revision",
+    ".changes[].offers[].onOk",
+    ".changes[].offers[].primary",
+    ".changes[].offers[].request",
+    ".changes[].offers[].command",
+    ".changes[].offers[].why",
+    ".changes[].offers[].root",
+    ".changes[].offers[].optional",
+    ".changes[].runs",
+    ".changes[].runs[].on",
+    ".changes[].runs[].running",
+    ".changes[].runs[].request",
+    ".changes[].runs[].exit",
+    ".changes[].runs[].output",
+    ".changes[].runs[].endedAt",
+    ".changes[].annotations",
+    ".changes[].annotations[].endLine",
+    ".changes[].annotations[].title",
+    ".changes[].landedAt",
+    ".changes[].staged",
+    ".changes[].aliases",
+    ".changes[].workspace",
+    ".changes[].workspace.repo",
+    ".changes[].workspace.path",
+    ".changes[].workspace.branch",
+    ".changes[].workspace.base",
+    ".changes[].workspace.head",
+    ".changes[].workspace.madeByFyr",
+    ".changes[].observed",
+    ".changes[].parked",
+    ".changes[].done",
+    ".changes[].touchedAt",
+    ".changes[].autoApproved",
+    ".changes[].autoApproved.repo",
+    ".changes[].autoApproved.deploy",
+    ".changes[].merging",
+    ".changes[].merging.head",
+    ".changes[].settleOnLand",
+    ".changes[].settleOnLand.why",
+    ".changes[].settleOnLand.auto",
+    ".changes[].thenOnLand",
+    ".changes[].afterOnLand",
+    ".issues",
+    ".issues[].title",
+    ".issues[].state",
+    ".issues[].pr",
+    ".issues[].checkedAt",
+    ".refs",
+    ".refs[].repo",
+    ".refs[].ended",
+    ".mainChange",
+    ".offers",
+    ".offers[].on",
+    ".offers[].effect",
+    ".offers[].argv",
+    ".offers[].cwd",
+    ".offers[].timeoutSec",
+    ".offers[].prompt",
+    ".offers[].in",
+    ".offers[].settle",
+    ".offers[].settleAuto",
+    ".offers[].when",
+    ".offers[].revision",
+    ".offers[].onOk",
+    ".offers[].primary",
+    ".offers[].request",
+    ".offers[].command",
+    ".offers[].why",
+    ".offers[].root",
+    ".offers[].optional",
+    ".runs",
+    ".runs[].on",
+    ".runs[].running",
+    ".runs[].request",
+    ".runs[].exit",
+    ".runs[].output",
+    ".runs[].endedAt",
+    ".live",
+    ".live.pageId",
+    ".live.state",
+    ".live.headline",
+    ".live.enabled",
+    ".live.offers",
+    ".live.offers[].on",
+    ".live.offers[].effect",
+    ".live.offers[].argv",
+    ".live.offers[].cwd",
+    ".live.offers[].timeoutSec",
+    ".live.offers[].prompt",
+    ".live.offers[].in",
+    ".live.offers[].settle",
+    ".live.offers[].settleAuto",
+    ".live.offers[].when",
+    ".live.offers[].revision",
+    ".live.offers[].onOk",
+    ".live.offers[].primary",
+    ".live.offers[].request",
+    ".live.offers[].command",
+    ".live.offers[].why",
+    ".live.offers[].root",
+    ".live.offers[].optional",
+    ".live.runs",
+    ".live.runs[].on",
+    ".live.runs[].running",
+    ".live.runs[].request",
+    ".live.runs[].exit",
+    ".live.runs[].output",
+    ".live.runs[].endedAt",
+    ".settle",
+    ".settle.at",
+    ".settle.delivery",
+    ".settle.delivery.ref",
+    ".settle.delivery.proof",
+    ".settle.why",
+    ".settleAsk",
+    ".settleAsk.why",
+    ".settleAsk.goal",
+    ".settleAsk.delivery",
+    ".settleAsk.delivery.ref",
+    ".settleAsk.delivery.proof",
+    ".settleAsk.auto",
+    ".pinnedAt",
+    ".rules",
+    ".rules[].about",
+    ".rules[].when.kind",
+    ".rules[].when.change",
+    ".rules[].when.phase",
+    ".rules[].when.type",
+    ".rules[].when.status",
+    ".rules[].when.at",
+    ".rules[].when.ms",
+    ".rules[].when.provider",
+    ".rules[].when.window",
+    ".rules[].when.rule",
+    ".rules[].when.any",
+    ".rules[].when.all",
+    ".rules[].when.not",
+    ".rules[].then.args",
+    ".rules[].suspendedBy",
+    ".rules[].armed",
+    ".rules[].lastValue",
+    ".rules[].firings",
+    ".rules[].rejections",
+    ".rules[].retryAt",
+    ".rules[].observe",
+    ".rules[].observe.repo",
+    ".rules[].observe.sha",
+    ".rules[].observe.read",
+    ".rules[].observe.noRemote",
+    ".feed",
+    ".feed.queue",
+    ".feed.queue[].subject",
+    ".feed.queue[].states",
+    ".feed.queue[].self",
+    ".feed.queue[].budget",
+    ".feed.queue[].ephemeral",
+    ".feed.told",
+    ".feed.said",
+    ".feed.woke",
+    ".kept",
+    ".archivedAt",
+    ".shelvedAt",
+    ".parent",
+    ".handedOverFrom",
+    ".handedOverFrom.hostName",
+    ".handedOverTo",
+    ".handedOverTo.hostName",
+    ".goalActs",
+    ".attention.reason",
+    ".attention.group",
+    ".attention.word",
+    ".attention.subject",
+    ".attention.kind",
+    ".view.rules",
+    ".view.rules[].about",
+    ".view.rules[].when.kind",
+    ".view.rules[].when.change",
+    ".view.rules[].when.phase",
+    ".view.rules[].when.type",
+    ".view.rules[].when.status",
+    ".view.rules[].when.at",
+    ".view.rules[].when.ms",
+    ".view.rules[].when.provider",
+    ".view.rules[].when.window",
+    ".view.rules[].when.rule",
+    ".view.rules[].when.any",
+    ".view.rules[].when.all",
+    ".view.rules[].when.not",
+    ".view.rules[].then.args",
+    ".view.rules[].suspendedBy",
+    ".view.rules[].armed",
+    ".view.rules[].lastValue",
+    ".view.rules[].firings",
+    ".view.rules[].rejections",
+    ".view.rules[].retryAt",
+    ".view.rules[].observe",
+    ".view.rules[].observe.repo",
+    ".view.rules[].observe.sha",
+    ".view.rules[].observe.read",
+    ".view.rules[].observe.noRemote",
+    ".view.changesLook",
+    ".view.changesLook.files",
+    ".view.changesLook.viewed",
+    ".view.snoozeUntil",
+    ".view.snoozedAt",
+    ".view.snoozeWhenDone",
+    ".view.snoozeWait",
+    ".newProject",
+    ".quietUntil",
+    ".pushQuiet",
+    ".pr",
+    ".pr.title",
+    ".pr.review",
+    ".pr.conflict",
+    ".pr.mergeUnknown",
+    ".pr.branch",
+    ".pr.checkedAt",
+    ".pr.head",
+    ".pr.mergeSha",
+    ".pr.mergedAt",
+    ".pr.draft",
+    ".pr.mergeState",
+    ".pr.autoMerge",
+    ".pr.base",
+    ".pr.stacked",
+    ".pr.inDefault",
+    ".pr.baseOpen",
+    ".pr.checksDone",
+    ".pr.checksTotal",
+    ".pr.failedChecks",
+    ".pr.rules",
+    ".pr.missingChecks",
+    ".pr.protected",
+    ".pr.approvals",
+    ".pr.threadResolution",
+    ".pr.unresolvedThreads",
+    ".pr.sensitive",
+    ".pr.missingScope",
+    ".pr.main",
+    ".pr.mainAt",
+    ".pr.mainUnread",
+    ".pr.ciBase",
+    ".pr.ciAt",
+    ".pr.mergeParent",
+    ".liveView",
+    ".settledAt",
+    ".settleWhenDone",
+    ".settleWhenMerged",
+    ".settleWhen",
+    ".wakes",
+    ".wakes[].note",
+    ".wakes[].provider",
+    ".wakes[].window",
+    ".wakes[].by",
+    ".waits",
+    ".waits[].by",
+    ".waits[].at",
+    ".quotaAccount",
+    ".settle",
+    ".settle.delivery",
+    ".settle.delivery.ref",
+    ".settle.delivery.proof",
+    ".settle.why",
+    ".feed",
+    ".changes",
+    ".rootPrompt",
+    ".usage",
+    ".cold"
+  ],
+  "zero": {
+    "rev": 0,
+    "attention": {
+      "state": "",
+      "section": ""
+    },
+    "view": null,
+    "unavailable": null,
+    "project": ""
+  }
+}

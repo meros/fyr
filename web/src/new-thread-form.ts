@@ -54,7 +54,7 @@ import { applyFavorite, learnFavorites, matchesFavorite, visibleFavorites, type 
 import { useApi } from "./api-context.ts";
 import { pollQuotasNow, useQuotas } from "./quota-ui.tsx";
 import { createProjects, isQuiet } from "./quiet.ts";
-import type { Project } from "./types.ts";
+import type { Project } from "./types/project.ts";
 
 export interface NewThreadFormOptions extends FormCtx {
   projectFilter: string | null;

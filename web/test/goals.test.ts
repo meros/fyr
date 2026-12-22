@@ -10,7 +10,7 @@ import { pickThreadNotice } from "../src/thread-notice.ts";
 import { stampGoals } from "../src/hostfeed.ts";
 import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/store.ts";
 import { finishedToSettle, sections, selectAllIds, settleGroupToSettle } from "../src/inbox-order.ts";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 import { hid, needsThread, snapshot, TH, thread } from "./helpers.ts";
 
 const wire = (o: Record<string, unknown> = {}) => ({

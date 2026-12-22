@@ -19,7 +19,7 @@ import {
   viewOf,
 } from "../src/store.ts";
 import type { HostInfo } from "../src/hosts.ts";
-import type { Profile, Project } from "../src/types.ts";
+import type { Profile, Project } from "../src/types/project.ts";
 import { hid, snapshot, thread } from "./helpers.ts";
 
 const A = hid("AAAA-1");

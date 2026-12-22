@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useGoals } from "./app-goals.tsx";
 import { whenLabel } from "./format.ts";
 import { ACT_WORDS, GOAL_RULES, actsUpTo, type Goal, type GoalRule } from "./goals.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { Button, Switch } from "./ui/index.ts";
 
 function RuleSwitch({ g, rule, label, desc }: { g: Goal; rule: GoalRule; label: string; desc: string }) {

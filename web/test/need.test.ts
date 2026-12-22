@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allowArgs, canRefresh, changeChip, checkedText, declineArgs, needLook, needsOwner, rowNeed } from "../src/offers.ts";
 import { columnOf } from "../src/board.ts";
-import type { Change } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
 import { thread } from "./helpers.ts";
 
 const at = "2026-11-16T10:00:00Z";

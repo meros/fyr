@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeApproval, humanKey } from "../src/approvals.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 
 const appr = (tool: string, input: Record<string, unknown> = {}): Pick<Decision, "tool" | "input"> => ({ tool, input });
 

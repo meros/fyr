@@ -1,7 +1,8 @@
 // SPEC 0.5 V0.68: what Fyr's own confirmation says. Pure: an action in, the sheet's words out; confirm-ui.tsx shows
 // them as a bottom sheet on the phone and a dialog on the desktop.
 
-import type { Offer, Project } from "./types.ts";
+import type { Offer } from "./types/change.ts";
+import type { Project } from "./types/project.ts";
 import { shortArg, shortFolder } from "./paths.ts";
 import { pressArgs, quote } from "./offers.ts";
 

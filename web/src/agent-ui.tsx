@@ -4,7 +4,8 @@
  *  provider and model are one part over V0.model-choice's one choice ("Claude · Opus 5.5"), and the effort is its
  *  Effort select. */
 import type { ComponentChildren } from "preact";
-import type { Profile, Thread } from "./types.ts";
+import type { Profile } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { effortsFor, offLabel, startEffort } from "./providers.ts";
 import { modelName } from "./model-choice.ts";
 import { EffortSelect, ModelSelect } from "./model-choice-ui.tsx";

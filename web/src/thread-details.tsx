@@ -11,7 +11,9 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import type { FyrEvent, Project, Thread } from "./types.ts";
+import type { FyrEvent } from "./types/events.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { AgentPill, threadAgent } from "./agent-ui.tsx";
 import { layers } from "./back-layer.ts";
 import { CardView } from "./card-ui.tsx";

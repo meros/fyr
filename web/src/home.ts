@@ -8,7 +8,8 @@ import type { HostInfo } from "./hosts.ts";
 import { wakeChip } from "./offers.ts";
 import { needsGroup, needsGroupRank, rowDetail, rowState } from "./rows.ts";
 import type { Conn } from "./store.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 /** Without a last look (a first visit, cleared storage), Since you looked covers this long. */
 export const HOME_LOOK_DEFAULT_MS = 24 * 3600_000;

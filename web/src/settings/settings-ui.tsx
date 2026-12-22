@@ -21,7 +21,7 @@ import { howIn, type HostInfo } from "../hosts.ts";
 import type { HostId } from "../hostid.ts";
 import { resolveRef } from "../store.ts";
 import { readOnlyNote } from "../host-settings.ts";
-import type { Project, ProviderPolicy } from "../types.ts";
+import type { Project, ProviderPolicy } from "../types/project.ts";
 import { findProject, projectRecords, recordOf, settingsProjects } from "../projects.ts";
 import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow } from "../push.ts";
 import { isNativePush, openNativeNotificationSettings } from "../pwa.ts";

@@ -7,7 +7,7 @@ import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { useLatest, useLive } from "./latest.ts";
 import { finishPlan, goalOffer, isGoalId, type Goal, type GoalPoint, type GoalRule, type InboxView } from "./goals.ts";
 import type { MenuEntry } from "./menu.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useNavHistory } from "./app-history.tsx";

@@ -1,7 +1,7 @@
 // Decision 0046, V0.provider-policy: progressive-disclosure ProviderPolicy editor
 // shared by desktop Settings and the phone project screen (inside New threads).
 import { useEffect, useState } from "preact/hooks";
-import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types.ts";
+import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types/project.ts";
 import type { ProjectPatch } from "./project-editor.tsx";
 import { effectiveProviders, patchFor, projectDefaults } from "./projects.ts";
 import {

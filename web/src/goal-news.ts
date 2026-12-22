@@ -1,7 +1,8 @@
 // V0.goals-client: what happened in a goal, for its page. Apart from goals.ts, which the store reads: home.ts reads the store.
 import type { Goal } from "./goals.ts";
 import { homeLog } from "./home.ts";
-import type { Project, Thread } from "./types.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 
 export interface GoalNews {
   at: string;

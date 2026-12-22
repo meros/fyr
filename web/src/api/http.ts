@@ -1,7 +1,9 @@
 // HTTP implementation of the Api contract (docs/API-v0.md).
 
 import { isTransient, sendWithRetry } from "../retry.ts";
-import type { CommandReply, FyrEvent, Profile } from "../types.ts";
+import type { CommandReply } from "../types/state.ts";
+import type { FyrEvent } from "../types/events.ts";
+import type { Profile } from "../types/project.ts";
 import { attachmentUrl, type UploadReply } from "../attach.ts";
 import { previewUrl } from "../previews.ts";
 import { forwardOpenPath, frontPath, hostPath, hostUrl } from "../urls.ts";

@@ -6,7 +6,8 @@ import { press } from "../src/confirm.ts";
 import { describeEffect } from "../src/effects.ts";
 import { decisionDone, decisionSensitive, doneLine, mergeAfterAsk, sensitiveLine } from "../src/sensitive.ts";
 import { mergeConfirm, mergeTitle, shortHead, type MergeAsk } from "../src/pr.ts";
-import type { Change, Decision, Offer } from "../src/types.ts";
+import type { Change, Offer } from "../src/types/change.ts";
+import type { Decision } from "../src/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const merge: Offer = { id: "fyr.merge", label: "Merge", run: "fyr", effect: "pr.merge", by: "observed", digest: "d1" };

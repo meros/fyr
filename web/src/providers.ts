@@ -1,5 +1,5 @@
 // SPEC 0.5 V0.50: Settings → Providers, as words and command arguments. Pure.
-import type { Profile, Project } from "./types.ts";
+import type { Profile, Project } from "./types/project.ts";
 import { move } from "./reorder.ts";
 import { ago, clockTime, dayMonth, daysBetween, shortModel } from "./format.ts";
 

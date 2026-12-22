@@ -1,7 +1,9 @@
 // The Changes board (SPEC 0.5 V0.64): every change of every thread on one screen, grouped by stage. Pure.
 
 import type { HostId } from "./hostid.ts";
-import type { Change, Project, Thread } from "./types.ts";
+import type { Change } from "./types/change.ts";
+import type { Project } from "./types/project.ts";
+import type { Thread } from "./types/thread.ts";
 import { changeList, ended, isDone, needsOwner } from "./offers.ts";
 import { findProject, projectOf } from "./projects.ts";
 import { clickHost, hostKey, type FilterView, type HostChip, type ProjectChip } from "./filters.ts";

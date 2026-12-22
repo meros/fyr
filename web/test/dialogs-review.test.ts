@@ -41,7 +41,8 @@ import { barOffers, stripMerge } from "../src/offers.ts";
 import { arrowRow } from "../src/snooze.ts";
 import { mappingLine } from "../src/model-choice.ts";
 import { keyHints } from "../src/keys.ts";
-import type { ChangeNeed, Offer, Profile, Project } from "../src/types.ts";
+import type { ChangeNeed, Offer } from "../src/types/change.ts";
+import type { Profile, Project } from "../src/types/project.ts";
 import { hid } from "./helpers.ts";
 
 function memory(init: Record<string, string> = {}) {

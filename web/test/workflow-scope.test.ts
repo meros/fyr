@@ -22,7 +22,8 @@ import {
   noteReturnLeave,
   onReturnToFyr,
 } from "../src/workflow-scope.ts";
-import type { Change, Decision } from "../src/types.ts";
+import type { Change } from "../src/types/change.ts";
+import type { Decision } from "../src/types/thread.ts";
 
 const url = "https://github.com/acme/app/pull/8";
 const merge = { id: "d1", kind: "effect", effect: { action: "pr.merge", args: { pr: url, change: "c1", head: "7333251aa" }, reason: "" } } as unknown as Decision;

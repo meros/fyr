@@ -9,7 +9,7 @@ import type { HostInfo } from "./hosts.ts";
 import type { HostId } from "./hostid.ts";
 import { stallKey, stallLine, type StallInfo } from "./stall.ts";
 import { selectSystemBanner } from "./system-banner.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { NoticeBar, useDismissedKey } from "./ui/index.ts";
 
 const STALL_DISMISSED_KEY = "fyr.stall.dismissed";

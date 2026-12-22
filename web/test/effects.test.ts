@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeEffect } from "../src/effects.ts";
-import type { Decision } from "../src/types.ts";
+import type { Decision } from "../src/types/thread.ts";
 
 const eff = (action: string, args: Record<string, unknown>, reason = ""): Decision => ({ id: "d1", kind: "effect", createdAt: "", effect: { action, args, reason } }) as Decision;
 

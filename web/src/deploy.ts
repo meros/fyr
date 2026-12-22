@@ -1,6 +1,6 @@
 // SPEC 0.5 V0.39: where an update of Fyr is, in words, for the banner.
 import { ago } from "./format.ts";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import type { Ask } from "./confirm.ts";
 
 export interface DeployProgress {

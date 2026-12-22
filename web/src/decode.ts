@@ -4,7 +4,10 @@
 import { decodeHosts } from "./hosts.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "./project-groups.ts";
 import type { HostId } from "./hostid.ts";
-import type { Attention, Change, ChangePhase, Decision, FsDir, FsListing, Issue, NewProjectDraft, Offer, OfferRun, Project, StateDTO, Thread } from "./types.ts";
+import type { Attention, Decision, Issue, Thread } from "./types/thread.ts";
+import type { Change, ChangePhase, Offer, OfferRun } from "./types/change.ts";
+import type { FsDir, FsListing, StateDTO } from "./types/state.ts";
+import type { NewProjectDraft, Project } from "./types/project.ts";
 import type { FileStat } from "./filelinks.ts";
 import type { PeerState } from "./peers.ts";
 import type { SlashCommand } from "./slash.ts";

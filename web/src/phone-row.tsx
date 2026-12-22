@@ -6,7 +6,7 @@ import { addSample, releaseVelocity, type Sample, SNAP_SPRING } from "./motion.t
 import { type VNode } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { StateIcon } from "./icons.tsx";
 import { stateLine } from "./rows.ts";
 import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart, type Swipe, type SwipeAvail } from "./gesture.ts";

@@ -19,7 +19,7 @@ import { useProjectActions } from "./app-projects.tsx";
 import { useKeyboard } from "./app-keyboard.tsx";
 import { useHostActions } from "./app-hosts.tsx";
 import { usePhoneNav } from "./app-nav.tsx";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { createApi, failed, MOCK_OK_HOLD } from "./api.ts";
 import { ApiContext } from "./api-context.ts";
 import { sectionOf, type SectionKey } from "./inbox-order.ts";

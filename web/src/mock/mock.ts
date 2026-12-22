@@ -1,7 +1,11 @@
 // A tiny in-memory fyrd over the fixtures of ?mock=1, ?mock=2 (mock-fixtures.ts) and ?mock=rail (mock-rail.ts):
 // commands change the fixtures and push thread upserts, so the UI can be clicked through without a host.
 
-import type { Change, CommandReply, FsDir, FsListing, Project, FyrEvent, StateDTO, ThreadDTO } from "../types.ts";
+import type { Change } from "../types/change.ts";
+import type { CommandReply, FsDir, FsListing, StateDTO } from "../types/state.ts";
+import type { Project } from "../types/project.ts";
+import type { FyrEvent } from "../types/events.ts";
+import type { ThreadDTO } from "../types/thread.ts";
 import type { PrReply } from "../pr.ts";
 import { mockPrDetail } from "./mock-pr.ts";
 import { mockViewed } from "./mock-changes.ts";

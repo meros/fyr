@@ -8,7 +8,7 @@ import { primaryComposerStatus, scheduledRulesOf, type ScheduledRule } from "./c
 import { StateIcon, ThreadIcon } from "./icons.tsx";
 import { isAvailable, unavailableReason } from "./store.ts";
 import { DetailsText, DetailsToggle } from "./tool-calls-ui.tsx";
-import type { Thread } from "./types.ts";
+import type { Thread } from "./types/thread.ts";
 import { Button } from "./ui/index.ts";
 
 /** V0.quota-account-out, V0.quota-handover-buttons: Hand over beside a quota wait, and Hand over all when other threads

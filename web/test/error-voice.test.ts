@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { failureDetails, failureLine, isProviderWait, liveWaitRunKey, overloadWhat } from "../src/failure-words.ts";
 import { failedWhy } from "../src/rows.ts";
-import type { Thread } from "../src/types.ts";
+import type { Thread } from "../src/types/thread.ts";
 
 test("each class reads as what happened and what is next", () => {
   const cases: [string, string, string][] = [

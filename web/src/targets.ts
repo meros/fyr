@@ -1,7 +1,7 @@
 // V0.board-view: a change's targets in the words the owner knows. An agent names a target as kind:name
 // ("repo:github.com/acme/deploy"); the card shows the project whose git origin it is, else owner/name.
 
-import type { Project } from "./types.ts";
+import type { Project } from "./types/project.ts";
 
 /** A git remote as host/owner/name, lower case: https, ssh and scp forms and a trailing .git are one repo. */
 export function repoKey(remote: string): string {

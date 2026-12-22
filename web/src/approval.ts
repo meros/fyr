@@ -1,6 +1,7 @@
 // Pure formatting for tool approval cards (desktop & phone, V0.tool-approval-judge).
 
-import type { Decision, Project } from "./types.ts";
+import type { Decision } from "./types/thread.ts";
+import type { Project } from "./types/project.ts";
 
 /** Commands longer than this many lines start clamped with a "Show full command" toggle. */
 export const MAX_CMD_LINES = 8;

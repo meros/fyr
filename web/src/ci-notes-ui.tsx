@@ -4,7 +4,7 @@
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useMemo } from "preact/hooks";
 import { ciNotes, countLabel, notesFor } from "./ci-notes.ts";
-import type { Change, CiAnnotation } from "./types.ts";
+import type { Change, CiAnnotation } from "./types/change.ts";
 
 export { placeNotes } from "./ci-notes.ts";
 
