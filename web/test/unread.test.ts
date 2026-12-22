@@ -2,7 +2,7 @@
 // sorting unread rows first (with bold title + unread dot), preserving Mark seen / Mark unseen and V0.189 sweep safety.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SECTIONS, bulkSettle, bulkSettleText, finishedToSettle, flatOrder, isOpen, isUnread, sectionOf, sections, selectAllIds, sweptUnread } from "../src/store.ts";
+import { SECTIONS, bulkSettle, bulkSettleText, finishedToSettle, flatOrder, isOpen, isUnread, sectionOf, sections, selectAllIds, sweptUnread } from "../src/inbox-order.ts";
 import { keyHints } from "../src/keys.ts";
 import { seenToggle, threadMenu } from "../src/menu.ts";
 import { changeChip } from "../src/offers.ts";

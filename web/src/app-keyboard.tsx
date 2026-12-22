@@ -4,7 +4,8 @@
 import { isTextTarget, takesActivateKey } from "./app-util.tsx";
 import { sessionStore } from "./prefs.ts";
 import { useEffect, useRef } from "preact/hooks";
-import { SECTIONS, isAvailable, resolveRef } from "./store.ts";
+import { SECTIONS } from "./inbox-order.ts";
+import { isAvailable, resolveRef } from "./store.ts";
 import { stepRow } from "./selection.ts";
 import { cardKey, goTo } from "./question.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";

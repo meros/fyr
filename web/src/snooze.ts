@@ -1,8 +1,53 @@
 // The snooze list of both fronts (SPEC 0.5 V0.67, V0.185): the timed presets, then "until work is done". The row's and
 // the section's words are here too, so desktop and phone say the same.
 import { untilLabel } from "./format.ts";
-import { presetForKey, SNOOZE_MORNING_H, snoozePresets, type SnoozePreset } from "./store.ts";
 import type { Thread } from "./types.ts";
+
+// ---- the timed presets (local time) ----
+
+export interface SnoozePreset {
+  label: string;
+  until: Date;
+  /** "15:41", "today 18:00", "Sun 06:00" */
+  when: string;
+}
+
+function hm(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The hour "morning" means in the snooze list: the presets' and the date and time field's start. */
+export const SNOOZE_MORNING_H = 6;
+
+/** In 1 hour, in 3 hours, this evening (only before 17:00), tomorrow morning, Monday morning (a week ahead on a Monday). */
+export function snoozePresets(now: Date): SnoozePreset[] {
+  const out: SnoozePreset[] = [];
+  const in1 = new Date(now.getTime() + 3600_000);
+  const in3 = new Date(now.getTime() + 3 * 3600_000);
+  out.push({ label: "In 1 hour", until: in1, when: hm(in1) });
+  out.push({ label: "In 3 hours", until: in3, when: hm(in3) });
+  if (now.getHours() < 17) {
+    const ev = new Date(now);
+    ev.setHours(18, 0, 0, 0);
+    out.push({ label: "This evening", until: ev, when: "today 18:00" });
+  }
+  const tm = new Date(now);
+  tm.setDate(now.getDate() + 1);
+  tm.setHours(SNOOZE_MORNING_H, 0, 0, 0);
+  out.push({ label: "Tomorrow morning", until: tm, when: `${DAYS[tm.getDay()]} 06:00` });
+  const mon = new Date(now);
+  mon.setDate(now.getDate() + (((8 - now.getDay()) % 7) || 7));
+  mon.setHours(SNOOZE_MORNING_H, 0, 0, 0);
+  out.push({ label: "Monday morning", until: mon, when: `${DAYS[mon.getDay()]} 06:00` });
+  return out;
+}
+
+/** The desktop keys 1–5: the preset at that place in the list shown, or null. */
+export function presetForKey<T extends SnoozePreset>(presets: T[], key: string): T | null {
+  return /^[1-9]$/.test(key) ? (presets[Number(key) - 1] ?? null) : null;
+}
 
 export const SNOOZE_DONE_ACTION = "thread.snoozeWhenDone";
 const SNOOZE_DONE_LINE = "until work is done";

@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.207: the list keeps its place.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sections, flatOrder } from "../src/store.ts";
+import { sections, flatOrder } from "../src/inbox-order.ts";
 import { anchorRow, placeOf, stillRows, trackArrivals } from "../src/still-list.ts";
 import type { Thread } from "../src/types.ts";
 import { thread } from "./helpers.ts";

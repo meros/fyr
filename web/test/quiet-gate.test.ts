@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { admitThread, createProjects, hideQuiet, isQuiet, reachable } from "../src/quiet.ts";
-import { flatOrder, sections } from "../src/store.ts";
+import { flatOrder, sections } from "../src/inbox-order.ts";
 import type { Project, Thread } from "../src/types.ts";
 import { filterByProject, thread } from "./helpers.ts";
 

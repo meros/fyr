@@ -7,7 +7,7 @@ import type { CommandReply } from "./types.ts";
 import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { useApi } from "./api-context.ts";
-import { recordUndo, undoCommands, undoKindOf, undoLive, type UndoEntry } from "./store.ts";
+import { recordUndo, undoCommands, undoKindOf, undoLive, type UndoEntry } from "./undo.ts";
 import { createSendDedupe, isCommandBusy } from "./send-guard.ts";
 export { isCommandBusy };
 import type { CrossHostHandoverArgs } from "./handover.ts";
