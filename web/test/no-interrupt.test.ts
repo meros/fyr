@@ -1,17 +1,17 @@
 // V0.no-interrupt: what the host or the clock does never takes over what the owner is doing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { h } from "preact";
 import { answerTakesComposer } from "../src/compose.ts";
 import { BUSY_SELECTOR, createActivity, type ActivityDoc } from "../src/activity.ts";
 import { ARRIVAL_GRACE_MS, TYPING_QUIET_MS, cardTakesKeys, framePage, moveOnAfterAnswer, ownerBusy, pushedValue, unpickedTab } from "../src/no-interrupt.ts";
-import { cardHasProgress, chooseOther, initCard, pickStay, setOther, skip } from "../src/question.ts";
+import { cardHasProgress, chooseOther, initCard, openOther, pickStay, setOther, skip } from "../src/question.ts";
+import { DecisionCard } from "../src/decision-card.tsx";
+import { MAsk } from "../src/phone-cards.tsx";
 import type { Decision } from "../src/types.ts";
 import { defaultTab } from "../src/view.ts";
-
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const readSrc = (f: string) => readFileSync(join(srcDir, f), "utf8");
+import { withMount } from "./dom.ts";
+import { declaration, sourceFiles } from "./source.ts";
 
 test("V0.no-interrupt-rest (1): a view that appears while the thread is open does not take the owner off Conversation", () => {
   assert.equal(unpickedTab(true, true), "view", "there when opened: opens on View (V0.37)");
@@ -210,27 +210,55 @@ test("V0.no-interrupt-hardening: cardHasProgress detects in-memory multi-step ca
   assert.equal(cardHasProgress(skip(fresh, d)), true);
 });
 
-test("V0.no-interrupt-hardening: phone screens and decision cards carry data-fyr-busy and MAsk does not auto-focus Other on mount", () => {
-  const newThreadView = readSrc("new-thread-view.tsx");
-  const phone = readSrc("phone.tsx");
-  const phoneCards = readSrc("phone-cards.tsx");
-  const decisionCard = readSrc("decision-card.tsx");
-  const appProjects = readSrc("app-projects.tsx");
-  const appCards = readSrc("app-cards.tsx");
-  const appActions = readSrc("app-actions.tsx");
+const ask2: Decision = {
+  id: "d1",
+  kind: "ask",
+  questions: [
+    { question: "Q1?", options: [{ label: "A" }, { label: "B" }] },
+    { question: "Q2?", options: [{ label: "C" }, { label: "D" }] },
+  ],
+};
+const noop = () => {};
 
-  assert.match(newThreadView, /class="m-screen m-new" data-fyr-busy=""/);
-  assert.match(phone, /class="m-screen m-settings" data-fyr-busy=""/);
-  assert.match(decisionCard, /class="ask" data-fyr-busy=""/);
-  assert.match(phoneCards, /data-fyr-busy=\{!collapsed \|\| cardHasProgress\(card\) \? "" : undefined\}/);
-  // MAsk guards Other input focus with focusOtherRef instead of unconditional card.otherOpen effect
-  assert.doesNotMatch(phoneCards, /if \(card\.otherOpen\) otherRef\.current\?\.focus\(\)/);
-  assert.match(phoneCards, /focusOtherRef\.current/);
-  // create -> tryOpen guards navigation with moveOnAfterAnswer and cleans up timers on unmount
-  assert.match(appProjects, /moveOnAfterAnswer\(\{ stillOpen, keyAfter: lastKeyAt\(\) > at \}\)/);
-  // submitAsk and leaveGone read live refs after await
-  assert.match(appCards, /secRef\.current\.needs/);
-  assert.match(appActions, /afterSettle\(orderRef\.current, selRef\.current, ids, walkRowsRef\.current\)/);
-  assert.match(appActions, /const cur = routeRef\.current/);
-  assert.match(appActions, /const z = zoneRef\.current/);
+test("V0.no-interrupt-hardening: a desktop question card holds a reload (data-fyr-busy) and takes no focus on mount, Other… open or not", () => {
+  withMount(h(DecisionCard, { d: ask2, more: 0, card: openOther(initCard(ask2)), onCard: noop, onAllow: noop }), (m) => {
+    const card = m.one(".ask");
+    assert.equal(card.getAttribute("data-fyr-busy"), "", "the card holds the update while it is shown");
+    assert.equal(m.document.activeElement, m.document.body, "the card took no focus");
+  });
+});
+
+test("V0.no-interrupt-hardening: the phone's question card holds a reload while open or begun, and does not focus Other on mount", () => {
+  const props = { d: ask2, onCard: noop, submit: noop, cancel: noop };
+  // Back to a thread whose card already had Other… open: the field is there, the keyboard stays down.
+  withMount(h(MAsk, { ...props, card: openOther(initCard(ask2)) }), (m) => {
+    assert.equal(m.document.activeElement, m.document.body, "Other is not focused on mount");
+    assert.equal(m.one(".m-ask").getAttribute("data-fyr-busy"), "", "an open card holds the update");
+  });
+  withMount(h(MAsk, { ...props, card: initCard(ask2), collapsed: true }), (m) => {
+    assert.equal(m.one(".m-ask").getAttribute("data-fyr-busy"), null, "a folded card with nothing begun does not");
+  });
+  withMount(h(MAsk, { ...props, card: pickStay(initCard(ask2), ask2, 0), collapsed: true }), (m) => {
+    assert.equal(m.one(".m-ask").getAttribute("data-fyr-busy"), "", "a folded card with an answer begun does");
+  });
+});
+
+test("V0.no-interrupt-hardening: the phone's New thread and Settings screens hold a reload (data-fyr-busy)", () => {
+  for (const screen of ["m-screen m-new", "m-screen m-settings"]) {
+    const tags = sourceFiles(/\.tsx$/).flatMap((f) => [...f.code.matchAll(new RegExp(`<div class="${screen}"[^>]*>`, "g"))].map((x) => x[0]));
+    assert.ok(tags.length > 0, `the ${screen} screen is drawn`);
+    for (const tag of tags) assert.match(tag, /data-fyr-busy=""/, screen);
+  }
+});
+
+test("V0.no-interrupt-hardening: what runs after an await reads the live state, not the render's", () => {
+  // A new thread opens only if the owner stayed and pressed nothing since (moveOnAfterAnswer, above).
+  assert.match(declaration("useProjectActions").code, /moveOnAfterAnswer\(\{ stillOpen, keyAfter: lastKeyAt\(\) > at \}\)/);
+  // submitAsk goes to the next thread that needs the owner from the list as it is when the host's yes comes.
+  assert.match(declaration("useAnswers").code, /secRef\.current\.needs/);
+  // leaveGone picks where to go from the route, rows, selection and zone as they are when the command returns.
+  const actions = declaration("useThreadActions").code;
+  assert.match(actions, /afterSettle\(orderRef\.current, selRef\.current, ids, walkRowsRef\.current\)/);
+  assert.match(actions, /const cur = routeRef\.current/);
+  assert.match(actions, /const z = zoneRef\.current/);
 });

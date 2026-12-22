@@ -2,8 +2,7 @@
 // is not what the screen reads decodes to its empty value instead of throwing, and a failed read never escapes unhandled.
 import { describe, test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { declaration, filesMatching, sourceFiles } from "./source.ts";
 import { request, replyError } from "../src/http.ts";
 import { createApi, STREAM_STALE_MS } from "../src/api.ts";
 import { hid } from "./helpers.ts";
@@ -62,10 +61,13 @@ test("every call carries a signal (a timeout) by default", async () => {
 });
 
 test("no file of the client makes a call of its own: every request goes through http.ts (the service worker has its own)", () => {
-  const dir = join(import.meta.dirname, "..", "src");
-  const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && f !== "http.ts" && f !== "sw.ts");
-  assert.ok(files.includes("api.ts"), "the walk finds the client's files");
-  for (const f of files) assert.doesNotMatch(readFileSync(join(dir, f), "utf8"), /\bfetch\(/, f);
+  assert.ok(sourceFiles(/\.tsx?$/).length > 50, "the scan finds the client's files");
+  // The two allowed: the module that declares request (http.ts) and the service worker's script (it declares cacheFirst).
+  const allowed = new Set([declaration("request").path, declaration("cacheFirst").path]);
+  assert.deepEqual(
+    filesMatching(/\bfetch\(/, /\.tsx?$/).filter((f) => !allowed.has(f)),
+    [],
+  );
 });
 
 // V0.dto-contract-fixtures: an object reply whose decoder knows its lists (system agents) gets them as empty lists.

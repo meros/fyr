@@ -510,7 +510,7 @@ function DeliveryLine({ it }: { it: Extract<Item, { kind: "user" }> }) {
 }
 
 
-function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; next: boolean; own: boolean; needs: number }; fresh: number; onJump(a: JumpAsk): void; onEnd(): void }) {
+export function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; next: boolean; own: boolean; needs: number }; fresh: number; onJump(a: JumpAsk): void; onEnd(): void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEnterExit(ref, "bar");
   return (
@@ -545,7 +545,7 @@ function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; next: bo
  * (pointing at the card, never repeating it), the agent's last step, the news, and the jump to where they left off.
  * The same block on the desktop and the phone; the phone's controls are 44 px (phone.css, touch size).
  */
-function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onCard(): void; onClose(): void }) {
+export function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onCard(): void; onClose(): void }) {
   const ref = useRef<HTMLElement>(null);
   useEnterExit(ref, "drop");
   return (

@@ -340,7 +340,7 @@ function StageTrail({ steps, inline }: { steps: PlaybookStageStep[]; inline?: bo
 const KIND: Record<string, string> = { code: "⌥", infra: "☁", host: "▣", data: "⛁", doc: "▤", design: "◇", other: "•" };
 
 /** Phone equivalent of MoreMenu on a ChangeCard: opens an AnchoredOverlay BottomSheet integrated with Back layers. */
-function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: MenuItem[]; busy?: boolean; onPick(id: string): void; label: string; title: string }) {
+export function ChangeMoreSheet({ items, busy, onPick, label, title }: { items: MenuItem[]; busy?: boolean; onPick(id: string): void; label: string; title: string }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   return (

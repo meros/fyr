@@ -1,21 +1,28 @@
 // V0.ux-primitives-and-notices: Decision 0049 Pillar 1 — shared UI primitives (AnchoredOverlay, Disclosure,
 // CopyButton, NoticeBar), 3-slot notices (SystemBanner, ThreadNoticeSlot, ActivityBar, ComposerStatusBar),
-// and targeted cleanups (LiveViewPanel, WakeChip, SkillsButton in PhoneComposer, settleWhenDone Cancel).
+// and targeted cleanups (LiveViewPanel, WakeChip, SkillsButton in PhoneComposer, settleWhenDone Cancel), the
+// components rendered in test/dom.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { h, type ComponentChild } from "preact";
 import { selectSystemBanner } from "../src/system-banner.ts";
 import { pickThreadNotice } from "../src/thread-notice.ts";
 import { activityBarModel } from "../src/activity-bar.ts";
 import { primaryComposerStatus, scheduledRulesOf } from "../src/composer-status.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import type { StallInfo } from "../src/stall.ts";
-import type { TaskDTO } from "../src/types.ts";
+import type { FyrEvent, TaskDTO, ThreadDTO } from "../src/types.ts";
+import type { Api } from "../src/api/contract.ts";
+import { ApiContext } from "../src/api-context.ts";
+import * as ui from "../src/ui/index.ts";
+import { LiveViewPanel } from "../src/view-ui.tsx";
+import { WakeChip } from "../src/wake-ui.tsx";
+import { PhoneComposer } from "../src/composer.tsx";
+import { ThreadDetails } from "../src/thread-details.tsx";
+import { Conversation } from "../src/conversation-ui.tsx";
 import { thread } from "./helpers.ts";
-
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
+import { mount, withMount } from "./dom.ts";
+import { filesMatching } from "./source.ts";
 
 test("Global System Slot queues banners by urgency: frozen > stall > deploy action", () => {
   const now = Date.parse("2026-12-17T15:00:00Z");
@@ -132,22 +139,111 @@ test("ComposerStatusBar still shows non-watch waiting reasons (e.g. quota wait) 
   assert.equal(st.line, "Quota resets at 18:00");
 });
 
-test("Pillar 1 shared primitives are exported from ui/index.ts and targeted cleanups are complete", () => {
-  const idx = read("ui/index.ts");
-  for (const name of ["AnchoredOverlay", "Disclosure", "CopyButton", "NoticeBar", "useDismissedKey"]) {
-    assert.ok(idx.includes(name), `ui/index.ts exports ${name}`);
+test("the UI kit exports the shared primitives", () => {
+  for (const name of ["AnchoredOverlay", "Disclosure", "CopyButton", "NoticeBar", "useDismissedKey"] as const) {
+    assert.equal(typeof ui[name], "function", `ui/index.ts exports ${name}`);
   }
-  const viewUi = read("view-ui.tsx");
-  assert.doesNotMatch(viewUi, /COLLAPSED_KEY|setCollapsed|viewHeight/);
-  const wakeUi = read("wake-ui.tsx");
-  assert.doesNotMatch(wakeUi, /onCancel|<button/);
-  const composer = read("composer.tsx");
-  assert.match(composer, /<SkillsButton s=\{c\.slash\} compact \/>/);
-  const details = read("thread-details.tsx");
-  assert.match(details, /Cancel settle when done/);
-  assert.match(details, /p\.run\("thread\.unsettle"\)/);
-  const tools = read("tool-calls-ui.tsx");
-  assert.doesNotMatch(tools, /function keyActivate|role="button"/);
-  const conv = read("conversation-ui.tsx");
-  assert.doesNotMatch(conv, /keyActivate|role="button"/);
+});
+
+type Ran = { action: string; args?: Record<string, unknown> };
+const fakeApi = { previewUrl: (_h: unknown, page: string) => `/preview/${page}`, fullEvent: async () => null, quota: async () => [] } as unknown as Api;
+const withApi = (v: ComponentChild) => h(ApiContext.Provider, { value: fakeApi }, v);
+
+test("the live view is always full height: no collapse control and no stored height", () => {
+  const t = thread("t_v", "seen", "seen", { liveView: true, live: { pageId: "pg_1", state: {}, updatedAt: "2026-12-17T14:00:00Z" } } as Partial<ThreadDTO>);
+  withMount(withApi(h(LiveViewPanel, { t, now: Date.parse("2026-12-17T15:00:00Z"), onPress: async () => true })), (m) => {
+    const panel = m.one('[data-testid="live-view"]');
+    assert.ok(panel.classList.contains("full"));
+    assert.equal(m.all("[aria-expanded]").length, 0, "nothing folds the view");
+    assert.equal(panel.style.getPropertyValue("height"), "");
+    assert.equal(localStorage.length, 0, "no height or collapse is kept");
+    assert.equal(m.one("iframe.lv-f").getAttribute("src"), "/preview/pg_1");
+  });
+});
+
+test("the wake-up chip is read-only: no button, no cancel (that lives in the composer bar and the details)", () => {
+  const t = { wakes: [{ rule: "w_1", at: "2026-12-17T18:00:00Z", note: "Check CI" }] };
+  withMount(h(WakeChip, { t, now: Date.parse("2026-12-17T12:00:00Z"), cls: "pr" }), (m) => {
+    assert.ok(m.one(".wake").text.length > 0);
+    assert.equal(m.all("button").length, 0);
+  });
+});
+
+test("the phone composer has the compact Skills button beside the field", () => {
+  const t = thread("t_c", "seen", "seen");
+  withMount(
+    withApi(h(PhoneComposer, { t, now: Date.now(), onSend: async () => true, onStop() {}, onRestart() {} })),
+    (m) => {
+      const b = m.one(".m-cmp button.skills");
+      assert.ok(b.classList.contains("b44"), "the compact (44 px) Skills button");
+    },
+    { touch: true, width: 390 },
+  );
+});
+
+test("the details' settle line has Cancel, which runs thread.unsettle", () => {
+  const t = thread("t_s", "working", "working", { settleWhenDone: true });
+  for (const phone of [false, true]) {
+    const ran: Ran[] = [];
+    withMount(
+      withApi(
+        h(ThreadDetails, {
+          t,
+          phone,
+          profiles: {},
+          projects: [],
+          multiHost: false,
+          events: [],
+          now: Date.now(),
+          run: (action: string, args?: Record<string, unknown>) => void ran.push({ action, args }),
+          onProject() {},
+          onOpenPr() {},
+          onChanges() {},
+          onShowPreviews() {},
+        }),
+      ),
+      (m) => {
+        m.fire('button[aria-label="Cancel settle when done"]', "click");
+        assert.deepEqual(ran, [{ action: "thread.unsettle", args: undefined }]);
+      },
+      { touch: phone },
+    );
+  }
+});
+
+let seq = 0;
+const ev = (type: string, data: unknown) => ({ seq: ++seq, at: new Date(1_700_000_000_000 + seq * 1000).toISOString(), subject: "t", type, data });
+const msg = (type: string, content: unknown[]) => ev("msg", { type, parent_tool_use_id: null, message: { content } });
+
+test("tool calls and folded steps open with real buttons (Disclosure), never a div with role=button", async () => {
+  // A source rule: the old key handler for a div that played a button is gone everywhere.
+  assert.deepEqual(filesMatching(/\bkeyActivate\b/), []);
+  const events = [
+    ev("user", { text: "hi" }),
+    msg("assistant", [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "yarn test" } }]),
+    msg("user", [{ type: "tool_result", tool_use_id: "t1", is_error: true }]),
+    ev("effect.result", { action: "cache.clear", ok: true, text: "Cleared" }),
+    msg("assistant", [{ type: "tool_use", id: "t2", name: "Read", input: { file_path: "a.ts" } }]),
+    msg("user", [{ type: "tool_result", tool_use_id: "t2" }]),
+    msg("assistant", [{ type: "text", text: "Done it all" }]),
+    ev("run.ended", { interrupted: false }),
+  ] as unknown as FyrEvent[];
+  const m = mount(withApi(h(Conversation, { events, threadId: "t", onAtEnd() {}, now: Date.now() })));
+  try {
+    await new Promise((r) => setTimeout(r, 20));
+    const fold = m.one("button.tl.fold");
+    assert.equal(fold.getAttribute("aria-expanded"), "false");
+    m.fire(fold, "click");
+    assert.equal(m.one("button.tl.fold").getAttribute("aria-expanded"), "true");
+    const grp = m.all("button.tl.grp");
+    assert.ok(grp.length >= 2, "the fold shows its tool groups");
+    m.fire(grp[0], "click");
+    assert.ok(m.all("button.tl.row").length >= 1, "a group opens its call rows");
+    assert.deepEqual(
+      m.all("[role=button]").map((e) => e.outerHTML),
+      [],
+    );
+  } finally {
+    m.unmount();
+  }
 });

@@ -1,34 +1,46 @@
 // V0.idle-cpu: an idle window costs near no CPU. Nothing loops for ever by itself, except a spinner shown while a short
 // operation of the owner's or the host's runs. A looping motion on rows (the state glyphs) kept an idle window busy.
+// The stylesheets are read by selector in whichever file holds them (test/source.ts); the load poll and the list's
+// motion are rendered (test/dom.ts) with the window away and back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-
-const src = new URL("../src/", import.meta.url).pathname;
-const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
-const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".css"));
+import { h } from "preact";
+import { cssFor, cssRules, selectorParts, sourceFiles } from "./source.ts";
+import { FakeElement, FakeEvent, mount } from "./dom.ts";
+import { ApiContext } from "../src/api-context.ts";
+import type { Api } from "../src/api/contract.ts";
+import { useLoad } from "../src/load-ui.tsx";
+import { useListAnchor } from "../src/still-list-ui.ts";
 
 /** Spinners that loop while something runs and go away when it ends; each is an HTML box turned with a transform,
  *  which the compositor draws without the page's main thread. */
 const SPINNERS = new Set([".spin", ".dbn-spin", ".ui-spin"]);
+const INFINITE = /\banimation(-iteration-count)?\s*:[^;]*\binfinite\b/;
 
 test("no animation loops for ever outside the spinners", () => {
   const loops: string[] = [];
-  for (const f of files) {
-    const css = strip(readFileSync(src + f, "utf8"));
-    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (!/\banimation(-iteration-count)?\s*:[^;]*\binfinite\b/.test(m[2])) continue;
+  for (const f of sourceFiles(/\.css$/)) {
+    for (const m of f.code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!INFINITE.test(m[2])) continue;
       const sel = m[1].trim();
-      if (!SPINNERS.has(sel)) loops.push(`${f}: ${sel}`);
+      if (!SPINNERS.has(sel)) loops.push(`${f.path}: ${sel}`);
     }
   }
   assert.deepEqual(loops, []);
 });
 
 test("the state glyphs move a few rounds, not for ever", () => {
-  const css = strip(readFileSync(src + "glyphs.css", "utf8"));
-  assert.match(css, /\.gl\{--gl-n:[1-5]\}/);
-  assert.doesNotMatch(css, /infinite/);
+  const n = cssFor(".gl")
+    .map((r) => /--gl-n:\s*(\d+)/.exec(r.body)?.[1])
+    .filter(Boolean);
+  assert.equal(n.length, 1, ".gl sets its rounds once");
+  assert.ok(Number(n[0]) >= 1 && Number(n[0]) <= 5, `--gl-n is a few rounds (${n[0]})`);
+  const glyphs = cssRules().filter((r) => selectorParts(r.selector).some((s) => /^\.gl[-\s]/.test(s)) && /\banimation\s*:\s*(?!none)/.test(r.body));
+  assert.ok(glyphs.length > 0, "the glyphs have their motions");
+  for (const r of glyphs) {
+    assert.match(r.body, /var\(--gl-n\)/, `${r.selector} plays --gl-n rounds`);
+    assert.doesNotMatch(r.body, /infinite/, `${r.selector} loops for ever`);
+  }
 });
 
 test("the state copy is written 2 s after the load, then no more often than every few minutes", async () => {
@@ -40,10 +52,11 @@ test("the state copy is written 2 s after the load, then no more often than ever
 });
 
 test("every loop and the state glyphs hold still while the owner is away", () => {
-  const base = strip(readFileSync(src + "base.css", "utf8"));
-  const rule = /([^{}]*)\{animation-play-state:paused!important\}/.exec(base);
-  assert.ok(rule, "base.css pauses the loops under html[data-away]");
-  const paused = rule[1].split(",").map((s) => s.trim().replace(/^html\[data-away\]\s+/, ""));
+  const rules = cssRules().filter((r) => /^animation-play-state:\s*paused\s*!important;?$/.test(r.body));
+  assert.ok(rules.length > 0, "a rule pauses the loops under html[data-away]");
+  const parts = rules.flatMap((r) => selectorParts(r.selector));
+  for (const p of parts) assert.match(p, /^html\[data-away\]\s/, `${p} pauses only while away`);
+  const paused = parts.map((s) => s.replace(/^html\[data-away\]\s+/, ""));
   for (const sel of [...SPINNERS, ".gl *", ".ui-dot.pulse"]) assert.ok(paused.includes(sel), `${sel} pauses while away`);
 });
 
@@ -83,10 +96,71 @@ test("while away, updates wait a few seconds and the load is read rarely", async
   const { AWAY_FLUSH_MS, AWAY_POLL_MS } = await import("../src/away.ts");
   assert.ok(AWAY_FLUSH_MS >= 5000);
   assert.ok(AWAY_POLL_MS >= 30_000);
-  const load = strip(readFileSync(src + "load-ui.tsx", "utf8"));
-  assert.match(load, /isAway\(\)/, "load-ui skips polls while away");
-  assert.match(load, /addEventListener\("focus", onVisible\)/, "the focus coming back reads the load");
-  const list = strip(readFileSync(src + "still-list-ui.ts", "utf8"));
-  assert.match(list, /if \(m\.still \|\| isAway\(\)\) return;/, "the list plays no motion while away");
 });
 
+test("the load is read every 5 s while the owner is here, every 30 s while away, and at once when the focus comes back", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1_000_000 });
+  let reads = 0;
+  const api = { load: () => (reads++, Promise.resolve([])) } as unknown as Api;
+  function Probe() {
+    useLoad();
+    return null;
+  }
+  const m = mount(h(ApiContext.Provider, { value: api }, h(Probe, {})));
+  try {
+    assert.equal(reads, 1, "the first use reads the load");
+    t.mock.timers.tick(5_000);
+    assert.equal(reads, 2, "every 5 s while the owner is here");
+    let focus = false;
+    m.document.hasFocus = () => focus;
+    t.mock.timers.tick(25_000);
+    assert.equal(reads, 2, "away: the 5 s ticks read nothing");
+    t.mock.timers.tick(5_000);
+    assert.equal(reads, 3, "away: once the last read is 30 s old");
+    t.mock.timers.tick(10_000);
+    assert.equal(reads, 3);
+    focus = true;
+    (globalThis as unknown as { window: { dispatchEvent(e: FakeEvent): void } }).window.dispatchEvent(new FakeEvent("focus"));
+    assert.equal(reads, 4, "the focus coming back reads the load at once");
+  } finally {
+    m.unmount();
+  }
+});
+
+test("the list plays no motion while the owner is away; it lands in its new order at once", () => {
+  const proto = FakeElement.prototype as unknown as { animate?: unknown };
+  const g = globalThis as unknown as { CSS?: unknown };
+  const hadCss = "CSS" in g;
+  let played = 0;
+  proto.animate = () => {
+    played++;
+    const finished = Promise.resolve();
+    return { finished, cancel() {} };
+  };
+  if (!hadCss) g.CSS = { escape: (s: string) => s };
+  function List({ ids }: { ids: string[] }) {
+    useListAnchor(ids.join(","), null);
+    return h(
+      "div",
+      { class: "list" },
+      ids.map((id) => h("div", { key: id, "data-id": id, "data-mk": `row:${id}` }, id)),
+    );
+  }
+  try {
+    const m = mount(h(List, { ids: ["a", "b"] }));
+    try {
+      m.rerender(h(List, { ids: ["a", "b", "c"] }));
+      assert.ok(played > 0, "here: a row that arrives plays its entrance");
+      played = 0;
+      m.document.hasFocus = () => false;
+      m.rerender(h(List, { ids: ["a", "b", "c", "d"] }));
+      assert.equal(played, 0, "away: nothing moves");
+      assert.equal(m.all("[data-id]").length, 4, "the new row is in the list");
+    } finally {
+      m.unmount();
+    }
+  } finally {
+    delete proto.animate;
+    if (!hadCss) delete g.CSS;
+  }
+});

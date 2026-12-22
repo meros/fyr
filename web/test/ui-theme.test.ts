@@ -1,7 +1,15 @@
+// The theme kit (web/src/ui): the skin registry and its storage, custom tokens, the browser's theme colour, and the
+// stylesheet rules every skin relies on: AA contrast in light and dark, the cascade layers, motion, the z-index scale
+// and the overlays. The stylesheets are read by selector wherever a rule lives (test/source.ts); the components are
+// rendered (test/dom.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { h } from "preact";
+import { useRef } from "preact/hooks";
+import { cssFor, cssRules, declaration, selectorParts, sourceFiles, type CssRule } from "./source.ts";
+import { withMount } from "./dom.ts";
+import { MenuDrop } from "../src/menu-ui.tsx";
+import { Tabs } from "../src/ui/Navigation.tsx";
 import {
   DEFAULT_SKIN,
   RADIUS_PRESETS,
@@ -20,7 +28,18 @@ import {
 import { cx } from "../src/ui/cx.ts";
 import { memoryStorage, withStorage } from "./helpers.ts";
 
-const web = new URL("..", import.meta.url).pathname;
+/** The custom properties the rules for exactly `sel` set outside any @media, later rules over earlier ones (names
+ *  without the leading --). */
+function cssBlock(sel: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of cssFor(sel)) if (!r.media) for (const m of r.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);?/g)) out[m[1].slice(2)] = m[2].trim();
+  return out;
+}
+
+/** The rules (outside @media) one of whose selector parts is `part`. */
+const plain = (part: string): CssRule[] => cssFor(part).filter((r) => !r.media);
+/** Whether some rule for exactly `part` (outside @media) has a body that matches `re`. */
+const styles = (part: string, re: RegExp) => plain(part).some((r) => re.test(r.body));
 
 test("cx joins truthy class names and ignores falsy entries", () => {
   assert.equal(cx("ui-btn", false, null, undefined, "primary", "sm"), "ui-btn primary sm");
@@ -105,51 +124,33 @@ test("customTokensToStyle emits bounded CSS variables, readable primary ink, and
   assert.equal(bad["--ui-accent"], undefined);
 });
 
-test("themes.css defines light and dark blocks for every skin id", () => {
-  const css = readFileSync(join(web, "src/ui/themes.css"), "utf8");
+test("the skins' stylesheet defines light and dark blocks for every skin id, with the kit's tokens", () => {
+  const parts = new Set(cssRules().flatMap((r) => selectorParts(r.selector)));
   for (const id of SKIN_IDS) {
-    assert.ok(css.includes(`[data-skin="${id}"]`), `themes.css defines [data-skin="${id}"]`);
-    if (id !== "warm") {
-      assert.ok(css.includes(`[data-skin="${id}"][data-theme="dark"]`), `themes.css defines dark block for ${id}`);
-    }
+    assert.ok([...parts].some((p) => p.includes(`[data-skin="${id}"]`)), `a rule for [data-skin="${id}"]`);
+    if (id !== "warm") assert.ok(parts.has(`[data-skin="${id}"][data-theme="dark"]`), `a dark block for ${id}`);
   }
-  const requiredTokens = [
-    "--ui-surface",
-    "--ui-raised",
-    "--ui-sunken",
-    "--ui-ink",
-    "--ui-accent",
-    "--ui-beam",
-    "--ui-ok",
-    "--ui-err",
-    "--ui-btn-radius",
-    "--ui-border-w",
-    "--ui-card-stripe",
-  ];
-  for (const tok of requiredTokens) {
-    assert.ok(css.includes(tok), `themes.css defines ${tok}`);
+  const skinTokens = new Set(
+    cssRules()
+      .filter((r) => r.selector.includes("[data-skin"))
+      .flatMap((r) => [...r.body.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])),
+  );
+  for (const tok of ["--ui-surface", "--ui-raised", "--ui-sunken", "--ui-ink", "--ui-accent", "--ui-beam", "--ui-ok", "--ui-err", "--ui-btn-radius", "--ui-border-w", "--ui-card-stripe"]) {
+    assert.ok(skinTokens.has(tok), `the skins define ${tok}`);
   }
 });
 
 test("migrated cards and inbox controls use web/src/ui/ primitives on desktop and phone", () => {
-  const migrated = [
-    "src/runcard-ui.tsx",
-    "src/decision-card.tsx",
-    "src/phone-cards.tsx",
-    "src/offers-ui.tsx",
-    "src/inbox.tsx",
-    "src/phone.tsx",
-  ];
-  for (const rel of migrated) {
-    const src = readFileSync(join(web, rel), "utf8");
-    assert.match(src, /from ["']\.\/ui\/index\.ts["']/, `${rel} imports from ./ui/index.ts`);
+  // the module that declares each migrated surface draws it with the kit
+  for (const sym of ["DockRun", "DecisionCard", "MAsk", "ChangeCard", "Rail", "PhoneApp"]) {
+    const at = declaration(sym).path;
+    const code = sourceFiles().find((f) => f.path === at)!.code;
+    assert.match(code, /from ["'](?:\.\.?\/)+ui\/index\.ts["']/, `${sym} (${at}) draws with the kit`);
   }
-  const phoneSrc = readFileSync(join(web, "src/phone.tsx"), "utf8");
-  assert.ok(phoneSrc.includes("m-app ui-touch"), "phone shell enables ui-touch density");
-
-  const compCss = readFileSync(join(web, "src/ui/components.css"), "utf8");
+  assert.match(declaration("PhoneApp").code, /class=\{`m-app ui-touch\b/, "the phone shell enables ui-touch density");
+  const selectors = cssRules().map((r) => r.selector);
   for (const sel of [".ui-card.runc", ".ui-card.ask", ".ui-card.m-ask", ".ui-card.chc", ".ui-badge.nstep", ".ui-badge.hft", ".pfb", ".ui-search.search", ".ui-search.m-sfield"]) {
-    assert.ok(compCss.includes(sel), `components.css styles ${sel}`);
+    assert.ok(selectors.some((x) => x.includes(sel)), `the kit styles ${sel}`);
   }
 });
 
@@ -220,16 +221,6 @@ test("syncThemeColor updates theme-color, removes media duplicates, and syncs iO
 
 // ---- V0.polish-visual-skins: 6-skin AA contrast, cascade guards, hover motion & bridging ----
 
-const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
-
-function cssBlock(css: string, sel: string): Record<string, string> {
-  const s = stripComments(css);
-  const idx = s.indexOf(sel + " {") >= 0 ? s.indexOf(sel + " {") : s.indexOf(sel + "{");
-  if (idx < 0) return {};
-  const body = s.slice(s.indexOf("{", idx) + 1, s.indexOf("}", idx));
-  return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1].slice(2), m[2].trim()]));
-}
-
 function resolveColor(val: string | undefined, p: Record<string, string>, bgFallback?: number[], depth = 0): number[] | null {
   if (!val || depth > 8) return null;
   const v = val.trim();
@@ -266,12 +257,10 @@ const contrastRatio = (a: number[], b: number[]) => {
 };
 
 test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light and dark modes", () => {
-  const base = readFileSync(join(web, "src/base.css"), "utf8");
-  const themes = readFileSync(join(web, "src/ui/themes.css"), "utf8");
-  const baseLight = cssBlock(base, ":root");
-  const baseDark = { ...baseLight, ...cssBlock(base, ':root[data-theme="dark"]') };
-  const warmLight = cssBlock(themes, '[data-skin="warm"]');
-  const warmDark = { ...warmLight, ...cssBlock(themes, '[data-theme="dark"] [data-skin="warm"]') };
+  const baseLight = cssBlock(":root");
+  const baseDark = { ...baseLight, ...cssBlock(':root[data-theme="dark"]') };
+  const warmLight = cssBlock('[data-skin="warm"]');
+  const warmDark = { ...warmLight, ...cssBlock('[data-theme="dark"] [data-skin="warm"]') };
 
   const failures: string[] = [];
   for (const skin of SKIN_IDS) {
@@ -284,8 +273,8 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
               ...(dark ? baseDark : baseLight),
               ...warmLight,
               ...(dark ? warmDark : {}),
-              ...cssBlock(themes, `[data-skin="${skin}"]`),
-              ...(dark ? cssBlock(themes, `[data-theme="dark"] [data-skin="${skin}"]`) : {}),
+              ...cssBlock(`[data-skin="${skin}"]`),
+              ...(dark ? cssBlock(`[data-theme="dark"] [data-skin="${skin}"]`) : {}),
             };
 
       const textPairs: [string, string, string][] = [
@@ -404,7 +393,7 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
       const railStops = railBgRaw.includes("gradient")
         ? [...railBgRaw.matchAll(/#[0-9a-f]{6}/gi)].map((m) => resolveColor(m[0], p, surfRgb))
         : [resolveColor(railBgRaw, p, surfRgb)];
-      const railScope = skin === "meadow" ? cssBlock(themes, ':root[data-skin="meadow"] .rail') : {};
+      const railScope = skin === "meadow" ? cssBlock(':root[data-skin="meadow"] .rail') : {};
       const railPalette = { ...p, ...railScope };
       for (const [label, fg] of [
         ["ui-rail-ink", railPalette["ui-rail-ink"]],
@@ -428,45 +417,48 @@ test("all 6 skins meet WCAG AA (>= 4.5:1 text/solid, >= 3:1 icons) in both light
 });
 
 test("primary buttons converge on .ui-btn with no :not(.ui-*) patch layers and intact .danger/.commit overrides", () => {
-  const warm = stripComments(readFileSync(join(web, "src/warm.css"), "utf8"));
-  const refresh = stripComments(readFileSync(join(web, "src/refresh.css"), "utf8"));
-  const phone = stripComments(readFileSync(join(web, "src/phone.css"), "utf8"));
-  const themes = stripComments(readFileSync(join(web, "src/ui/themes.css"), "utf8"));
-  const comp = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
-  const dialogs = stripComments(readFileSync(join(web, "src/dialogs.css"), "utf8"));
+  // Pillar 6: a :not(.ui-*) exclusion only refines a kit element; no polish, phone or skin rule patches around the kit.
+  /** The compound a `:not(` at `i` is attached to: back to the last combinator outside parentheses. */
+  const compoundAt = (sel: string, i: number) => {
+    let depth = 0;
+    let j = i - 1;
+    for (; j >= 0; j--) {
+      if (sel[j] === ")") depth++;
+      else if (sel[j] === "(") depth--;
+      else if (depth === 0 && /[\s>+~]/.test(sel[j])) break;
+    }
+    return sel.slice(j + 1, i);
+  };
+  const patches = cssRules()
+    .flatMap((r) => selectorParts(r.selector))
+    .filter((p) => [...p.matchAll(/:not\(\.ui-/g)].some((m) => !/(^|[^\w-])\.ui-[\w-]/.test(compoundAt(p, m.index!))));
+  assert.deepEqual(patches, [], "no :not(.ui-*) patch exclusions");
 
-  // Pillar 6: zero :not(.ui-*) exclusion patch layers remain in polish, phone, or skin stylesheets.
-  for (const [name, text] of [
-    ["warm.css", warm],
-    ["refresh.css", refresh],
-    ["phone.css", phone],
-    ["ui/themes.css", themes],
-  ] as const) {
-    assert.doesNotMatch(text, /:not\(\.ui-/, `${name} must not contain :not(.ui-*) patch exclusions`);
-  }
-
-  // Destructive primary buttons use --ui-err across all skins in components.css.
-  assert.match(comp, /\.ui-btn\.primary\.danger\s*\{[^}]*background:\s*var\(--ui-err\)/, "components.css styles .ui-btn.primary.danger");
-  // Outlined merge commit buttons sit in phone/polish layers after components and exclude .danger.
-  assert.match(dialogs, /\.prv-df\s+\.btn\.p\.commit:not\(\.danger\)\s*\{/, "dialogs.css keeps outlined .commit:not(.danger)");
-  assert.match(phone, /\.m-sheet\.m-merge\s+\.m-mergef\s+\.m-bt\.p\.commit:not\(\.danger\):not\(:disabled\)\s*\{/, "phone.css keeps outlined .commit:not(.danger)");
+  // Destructive primary buttons use --ui-err across all skins.
+  assert.ok(styles(".ui-btn.primary.danger", /background:\s*var\(--ui-err\)/), "the kit styles .ui-btn.primary.danger");
+  // Outlined merge commit buttons sit in the phone and polish layers and exclude .danger.
+  assert.ok(plain(".prv-df .btn.p.commit:not(.danger)").length > 0, "the desktop merge dialog keeps outlined .commit:not(.danger)");
+  assert.ok(plain(".m-sheet.m-merge .m-mergef .m-bt.p.commit:not(.danger):not(:disabled)").length > 0, "the phone merge sheet keeps outlined .commit:not(.danger)");
 });
 
-test("Warm Paper is still on hover and prefers-reduced-motion disables motion in themes.css and components.css", () => {
-  const themes = readFileSync(join(web, "src/ui/themes.css"), "utf8");
-  const comp = readFileSync(join(web, "src/ui/components.css"), "utf8");
-  const warmTokens = cssBlock(themes, '[data-skin="warm"]');
+test("Warm Paper is still on hover and prefers-reduced-motion stops the kit's and the skins' hover lift", () => {
+  const warmTokens = cssBlock('[data-skin="warm"]');
   assert.equal(warmTokens["ui-hover-y"], "0px", "Warm Paper buttons do not lift on hover");
-  assert.match(comp, /\[data-skin="warm"\]\s+\.ui-btn\.primary::after[\s\S]*?display:\s*none;/, "Warm Paper hides button sheen");
-  assert.match(comp, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?transform:\s*none;/, "components.css disables transforms under reduced motion");
-  assert.match(themes, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?transform:\s*none;/, "themes.css disables transforms under reduced motion");
+  assert.ok(styles('[data-skin="warm"] .ui-btn.primary::after', /display:\s*none/), "Warm Paper hides button sheen");
+  const still = new Set(
+    cssRules()
+      .filter((r) => /prefers-reduced-motion:\s*reduce/.test(r.media ?? "") && /transform:\s*none/.test(r.body))
+      .flatMap((r) => selectorParts(r.selector)),
+  );
+  for (const sel of [".ui-btn:hover:not(:disabled)", ".ui-btn:active:not(:disabled)", ':root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew):hover']) {
+    assert.ok(still.has(sel), `reduced motion: ${sel} does not move`);
+  }
 });
 
 test("all non-warm skins bridge lift-1/2/3 in light & dark, keep opaque --ui-raised, and glass dark cards are >= 0.8 opaque", () => {
-  const themes = readFileSync(join(web, "src/ui/themes.css"), "utf8");
   for (const skin of SKIN_IDS.filter((s) => s !== "warm")) {
-    const light = cssBlock(themes, `[data-skin="${skin}"]`);
-    const dark = cssBlock(themes, `[data-theme="dark"] [data-skin="${skin}"]`);
+    const light = cssBlock(`[data-skin="${skin}"]`);
+    const dark = cssBlock(`[data-theme="dark"] [data-skin="${skin}"]`);
     for (const lift of ["lift-1", "lift-2", "lift-3"]) {
       assert.ok(light[lift], `${skin} light defines --${lift}`);
       assert.ok(dark[lift], `${skin} dark defines --${lift}`);
@@ -481,100 +473,125 @@ test("all non-warm skins bridge lift-1/2/3 in light & dark, keep opaque --ui-rai
       assert.ok(m && Number(m[1]) >= 0.8, `${skin} dark --ui-raised-bg opacity >= 0.8 (got ${dark["ui-raised-bg"]})`);
     }
   }
-  const warmDark = cssBlock(themes, '[data-theme="dark"] [data-skin="warm"]');
+  const warmDark = cssBlock('[data-theme="dark"] [data-skin="warm"]');
   assert.ok(warmDark["ui-accent-glow"], "Warm dark defines --ui-accent-glow");
   assert.ok(warmDark["ui-shadow-active"], "Warm dark defines --ui-shadow-active");
   assert.ok(warmDark["ui-ok-wash"]?.includes("#6cc39a"), "Warm dark mixes dark ok hue");
   assert.ok(warmDark["ui-err-wash"]?.includes("#ff8f7f"), "Warm dark mixes dark err hue");
 });
 
-test("no .chev collision in changes.css and no invalid var(--ui-tab-bg) padding in components.css", () => {
-  const changes = stripComments(readFileSync(join(web, "src/changes.css"), "utf8"));
-  const comp = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
-  assert.doesNotMatch(changes, /(^|[\s}])\.chev\s*\{/, "changes.css must not redefine .chev (belongs to settings.css)");
-  assert.match(changes, /\.chevid\s*\{/, "changes.css uses .chevid for change evidence links");
-  assert.doesNotMatch(comp, /padding:\s*var\(--ui-tab-bg/, "components.css must not use color token --ui-tab-bg as padding");
+test("no .chev collision between stylesheets and no invalid var(--ui-tab-bg) padding", () => {
+  // .chev alone is the settings row's chevron: one stylesheet styles it; a change's evidence links are .chevid
+  const own = cssRules().filter((r) => !r.media && selectorParts(r.selector).includes(".chev") && !/rotate|transition/.test(r.body));
+  assert.deepEqual([...new Set(own.map((r) => r.path))].length, 1, `.chev is styled in one place: ${own.map((r) => `${r.path} ${r.selector}`).join("; ")}`);
+  assert.ok(plain(".chevid").length > 0, "change evidence links use .chevid");
+  const bad = cssRules().filter((r) => /padding:\s*var\(--ui-tab-bg/.test(r.body)).map((r) => `${r.path} ${r.selector}`);
+  assert.deepEqual(bad, [], "the colour token --ui-tab-bg is never a padding");
 });
 
 test("CSS cascade layers, view-transition scoping, press motion, select chevron, z-index scale, and portaled menus", () => {
-  const appCss = stripComments(readFileSync(join(web, "src/app.css"), "utf8"));
-  const baseCss = stripComments(readFileSync(join(web, "src/base.css"), "utf8"));
-  const refreshCss = stripComments(readFileSync(join(web, "src/refresh.css"), "utf8"));
-  const phoneCss = stripComments(readFileSync(join(web, "src/phone.css"), "utf8"));
-  const compCss = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
-  const warmCss = stripComments(readFileSync(join(web, "src/warm.css"), "utf8"));
-  const layoutCss = stripComments(readFileSync(join(web, "src/layout.css"), "utf8"));
-  const railInboxCss = stripComments(readFileSync(join(web, "src/rail-inbox.css"), "utf8"));
-  const themesCss = stripComments(readFileSync(join(web, "src/ui/themes.css"), "utf8"));
-  const chromeCss = stripComments(readFileSync(join(web, "src/chrome.css"), "utf8"));
-  const threadCss = stripComments(readFileSync(join(web, "src/thread.css"), "utf8"));
-  const changesCss = stripComments(readFileSync(join(web, "src/changes.css"), "utf8"));
-  const menuTsx = readFileSync(join(web, "src/menu-ui.tsx"), "utf8");
-
-  // 1. Explicit @layer declaration & every @import assigned to a layer.
-  assert.match(appCss, /@layer\s+tokens,\s*reset,\s*layout,\s*components,\s*phone,\s*polish,\s*skins,\s*utilities;/);
-  const imports = [...appCss.matchAll(/@import\s+[^;]+;/g)].map((m) => m[0]);
-  assert.equal(imports.length, 18, "all 18 stylesheets are imported");
+  // 1. One entry stylesheet declares the layer order and imports every other stylesheet into a layer.
+  const css = sourceFiles(/\.css$/);
+  const entries = css.filter((f) => /@import\b/.test(f.code));
+  assert.equal(entries.length, 1, "one stylesheet imports the others");
+  const entry = entries[0];
+  assert.match(entry.code, /@layer\s+tokens,\s*reset,\s*layout,\s*components,\s*phone,\s*polish,\s*skins,\s*utilities;/);
+  const imports = [...entry.code.matchAll(/@import\s+[^;]+;/g)].map((m) => m[0]);
   for (const imp of imports) assert.match(imp, /layer\((tokens|reset|layout|components|phone|polish|skins|utilities)\);$/, `layered import: ${imp}`);
+  const dir = entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/") + 1) : "";
+  const imported = imports.map((imp) => dir + /["']\.\/([^"']+)["']/.exec(imp)![1]).sort();
+  assert.deepEqual(imported, css.filter((f) => f !== entry).map((f) => f.path).sort(), "every stylesheet is imported, once");
 
-  // 2. Phone data-nav slide transitions are not clobbered by refresh.css.
-  assert.match(refreshCss, /html:not\(\[data-nav\]\)::view-transition-old\(root\),\s*html:not\(\[data-nav\]\)::view-transition-new\(root\)\s*\{\s*animation:\s*none\s*\}/);
-  assert.match(phoneCss, /::view-transition-old\(root\),::view-transition-new\(root\)\{animation-duration:\.36s/);
+  // 2. Phone data-nav slide transitions are not clobbered by the desktop's "no page transition".
+  assert.ok(styles("html:not([data-nav])::view-transition-old(root)", /^animation:\s*none$/) && styles("html:not([data-nav])::view-transition-new(root)", /^animation:\s*none$/));
+  assert.ok(styles("::view-transition-old(root)", /animation-duration:\.36s/) && styles("::view-transition-new(root)", /animation-duration:\.36s/), "the phone's slide keeps its timing");
 
   // 3. .ui-btn:active:not(:disabled) does not layer translate on top of scale press physics.
-  const activeBlock = compCss.match(/\.ui-btn:active:not\(:disabled\)\s*\{([^}]*)\}/);
-  assert.ok(activeBlock, "components.css defines .ui-btn:active:not(:disabled)");
-  assert.doesNotMatch(activeBlock[1], /translate\(/, ".ui-btn:active must not translate");
-  assert.match(activeBlock[1], /transform:\s*none;/);
+  const active = plain(".ui-btn:active:not(:disabled)");
+  assert.ok(active.length > 0, "the kit styles .ui-btn:active:not(:disabled)");
+  for (const r of active) assert.doesNotMatch(r.body, /translate\(/, ".ui-btn:active must not translate");
+  assert.ok(active.some((r) => /transform:\s*none;?/.test(r.body)));
 
-  // 4. warm.css has no !important on .m-bnew.
-  const mbnewRules = [...warmCss.matchAll(/\.m-bnew\s*\{[^}]*\}/g)].map((m) => m[0]);
-  assert.ok(mbnewRules.length >= 3);
-  for (const r of mbnewRules) assert.doesNotMatch(r, /!important/, `warm.css .m-bnew must not use !important: ${r}`);
+  // 4. No .m-bnew rule needs !important.
+  const mbnew = cssRules().filter((r) => selectorParts(r.selector).includes(".m-bnew"));
+  assert.ok(mbnew.length >= 3);
+  for (const r of mbnew) assert.doesNotMatch(r.body, /!important/, `.m-bnew must not use !important: ${r.path} ${r.body}`);
 
   // 5. "Your move" section header uses --beam-ink (AA text contrast), not --beam-icon.
-  assert.match(railInboxCss, /\.sti\.att,\.sti\.att \.stc\{color:var\(--beam-ink\)\}/);
+  for (const sel of [".sti.att", ".sti.att .stc"]) assert.ok(styles(sel, /^color:var\(--beam-ink\)$/), sel);
 
   // 6. Translucent non-warm rails don't double-composite background: var(--ui-rail-bg).
-  const railRule = themesCss.match(/:root\[data-skin\]:not\(\[data-skin="warm"\]\)\s+\.rail\s*\{([^}]*)\}/);
-  assert.ok(railRule);
-  assert.match(railRule[1], /background:\s*transparent;/);
+  const rail = plain(':root[data-skin]:not([data-skin="warm"]) .rail');
+  assert.ok(rail.length > 0);
+  assert.ok(rail.some((r) => /background:\s*transparent;/.test(r.body)));
 
   // 7. Select chevron uses theme tokens / currentColor, no hardcoded Warm Paper hexes.
-  assert.doesNotMatch(layoutCss, /--sel-chev(?:-inv)?:/, "hardcoded Warm Paper SVG data-URLs removed");
-  assert.match(layoutCss, /:root select:not\(\[multiple\]\)[^}]*var\(--sel-chev-color\)/);
-  assert.match(layoutCss, /:root select\.ug-by\.on\{--sel-chev-color:currentColor\}/);
+  const chevs = cssRules().filter((r) => /--sel-chev(?:-inv)?\s*:/.test(r.body)).map((r) => `${r.path} ${r.selector}`);
+  assert.deepEqual(chevs, [], "hardcoded Warm Paper SVG data-URLs removed");
+  assert.ok(styles(":root select:not([multiple])", /var\(--sel-chev-color\)/));
+  assert.ok(styles(":root select.ug-by.on", /^--sel-chev-color:currentColor$/));
 
-  // 8. Formal z-index scale in base.css, strictly ascending, and overlay selectors wired to it.
+  // 8. Formal z-index scale on the root, strictly ascending, and overlay selectors wired to it.
   const zOrder = ["z-sticky", "z-bar", "z-toast", "z-sheet", "z-dialog", "z-confirm", "z-fullscreen", "z-popover", "z-tooltip"];
-  const rootTokens = cssBlock(baseCss, ":root");
+  const rootTokens = cssBlock(":root");
   let prev = 0;
   for (const k of zOrder) {
     const n = Number(rootTokens[k]);
     assert.ok(Number.isFinite(n) && n > prev, `--${k} (${rootTokens[k]}) must be strictly greater than ${prev}`);
     prev = n;
   }
-  assert.match(threadCss, /\.toast\{[^}]*z-index:var\(--z-toast\)/);
-  assert.match(changesCss, /\.cfm-scrim\{z-index:var\(--z-confirm\)\}/);
-  assert.match(phoneCss, /\.m-scrim\{[^}]*z-index:var\(--z-sheet\)/);
-  assert.match(phoneCss, /\.m-scrim\.cfm-scrim\{z-index:var\(--z-confirm\)\}/);
-  assert.match(chromeCss, /\.scrim\{[^}]*z-index:var\(--z-dialog\)/);
-  assert.match(chromeCss, /\.tmenu-l\{position:fixed;z-index:var\(--z-popover\)/);
+  for (const [sel, z] of [
+    [".toast", "z-toast"],
+    [".cfm-scrim", "z-confirm"],
+    [".m-scrim", "z-sheet"],
+    [".m-scrim.cfm-scrim", "z-confirm"],
+    [".scrim", "z-dialog"],
+    [".tmenu-l", "z-popover"],
+  ]) {
+    assert.ok(styles(sel, new RegExp(`z-index:var\\(--${z}\\)`)), `${sel} sits at --${z}`);
+  }
+  assert.ok(styles(".tmenu-l", /position:fixed/), "the menu is placed against the viewport");
+});
 
-  // 9. MenuDrop portals to document.body anchored via getBoundingClientRect().
-  const dropSection = menuTsx.slice(menuTsx.indexOf("export function MenuDrop"), menuTsx.indexOf("export function MoreMenu"));
-  assert.match(dropSection, /createPortal\(/);
-  assert.match(dropSection, /document\.body/);
-  assert.match(dropSection, /getBoundingClientRect\(/);
+test("MenuDrop portals to document.body and is placed from its anchor's box", () => {
+  // the fake document has no layout: the anchor gets the box it would have, before the menu is placed from it
+  const box = { x: 900, y: 100, left: 900, top: 100, right: 980, bottom: 130, width: 80, height: 30, toJSON: () => ({}) } as DOMRect;
+  function Host() {
+    const anchor = useRef<HTMLButtonElement | null>(null);
+    const setAnchor = (el: HTMLButtonElement | null) => {
+      if (el) el.getBoundingClientRect = () => box;
+      anchor.current = el;
+    };
+    return h("div", { class: "host" }, [
+      h("button", { ref: setAnchor, class: "anchor" }, "More"),
+      h(MenuDrop, { label: "Actions", items: [{ id: "a", label: "Archive" }], anchor, onPick() {}, onClose() {} }),
+    ]);
+  }
+  withMount(h(Host, {}), (m) => {
+    const menu = m.one(".tmenu-l");
+    assert.equal(menu.parentNode, m.document.body, "the menu is a child of document.body");
+    assert.equal(m.root.querySelector(".tmenu-l"), null, "not inside the tree that opened it");
+    assert.equal(menu.getAttribute("role"), "menu");
+    assert.equal(menu.style.top, "134px", "4 px below its anchor");
+  });
 });
 
 test("bar Tabs use a flat sliding underline instead of a curved rounded border-bottom", () => {
-  const compCss = stripComments(readFileSync(join(web, "src/ui/components.css"), "utf8"));
-  const navTsx = readFileSync(join(web, "src/ui/Navigation.tsx"), "utf8");
-  const tabRule = compCss.match(/(^|\n)\.ui-tab\s*\{([^}]*)\}/);
-  assert.ok(tabRule, "components.css defines .ui-tab");
-  assert.doesNotMatch(tabRule[2], /border-radius:\s*var\(--ui-tab-radius\)/, ".ui-tab must not inherit rounded --ui-tab-radius on bar tabs");
-  assert.doesNotMatch(tabRule[2], /border-bottom:/, ".ui-tab must not draw a border-bottom that curves with border-radius");
-  assert.match(compCss, /\.ui-tabs\.bar\s*>\s*\.slide\.under\s*\{[^}]*background:\s*var\(--ui-tab-indicator\)/);
-  assert.match(navTsx, /variant === "bar" && <SlideMark under at=\{value\} \/>/);
+  const tab = plain(".ui-tab");
+  assert.ok(tab.length > 0, "the kit styles .ui-tab");
+  for (const r of tab) {
+    assert.doesNotMatch(r.body, /border-radius:\s*var\(--ui-tab-radius\)/, ".ui-tab must not inherit rounded --ui-tab-radius on bar tabs");
+    assert.doesNotMatch(r.body, /border-bottom:/, ".ui-tab must not draw a border-bottom that curves with border-radius");
+  }
+  assert.ok(styles(".ui-tabs.bar > .slide.under", /background:\s*var\(--ui-tab-indicator\)/));
+  const items = [
+    { id: "a", label: "A" },
+    { id: "b", label: "B" },
+  ];
+  withMount(h(Tabs, { items, value: "a", onChange() {}, label: "Pages" }), (m) => {
+    assert.equal(m.all(".ui-tabs.bar > .slide.under").length, 1, "a bar draws its sliding underline");
+  });
+  withMount(h(Tabs, { items, value: "a", onChange() {}, label: "Pages", variant: "pill" }), (m) => {
+    assert.equal(m.all(".slide").length, 0, "a pill has no underline");
+  });
 });

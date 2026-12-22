@@ -2,18 +2,14 @@
 // ScopeFilterBar / ChangesBoard host+project filtering, ProjectFilter inline search (>= 9), and chrome parity.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { HOME_ROUTE, parseRoute, routesEqual, routeUrl } from "../src/route.ts";
 import { isDeskEntry, popRouteStep, routeEntry, routeStep } from "../src/desk-history.ts";
-import { navFromHistory, routeOfPhoneScreen } from "../src/nav.ts";
+import { navFromHistory, routeOfPhoneScreen, type Screen, type SheetKind } from "../src/nav.ts";
 import { boardFilterView, boardItems } from "../src/board.ts";
 import { activeFilters, filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "../src/filters.ts";
 import type { Change, Project, Thread } from "../src/types.ts";
 import { hid, thread } from "./helpers.ts";
-
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
+import { declaration, filesMatching, sourceFiles } from "./source.ts";
 
 test("AppRoute parseRoute and routeUrl round-trip home, thread, changes, settings and legacy deep links", () => {
   assert.deepEqual(parseRoute(""), HOME_ROUTE);
@@ -133,46 +129,39 @@ test("ProjectFilter inline search activates at 9+ projects and filters by matchP
   assert.deepEqual(filterProjectChips(chips, "nonexistent"), []);
 });
 
-test("Pillar 2 architectural invariants: no openTraps/folderPickRef/peek, main-pane Settings, shared ScopeFilterBar, chrome parity", () => {
-  const app = read("app.tsx");
-  const kb = read("app-keyboard.tsx");
-  const focusTrap = read("focus-trap.ts");
-  const inbox = read("inbox.tsx");
-  const board = read("board-ui.tsx");
-  const phone = read("phone.tsx");
-  const sheets = read("phone-sheets.tsx");
-  const nav = read("nav.ts");
+// The phone has no Filter screen or sheet of its own: the filter is the shared ScopeFilterBar (checked by the compiler).
+const noFilterScreen: [Extract<Screen["name"] | SheetKind, "filter">] extends [never] ? true : false = true;
 
-  // Single modal stack & no openTraps / folderPickRef hacks.
-  assert.doesNotMatch(focusTrap, /\bopenTraps\b/);
-  assert.doesNotMatch(kb, /\bopenTraps\b/);
-  assert.doesNotMatch(kb, /\bfolderPickRef\b/);
-
+test("Pillar 2 invariants: one modal stack, no peek, Settings in the main pane, one ScopeFilterBar on every list, chrome parity", () => {
+  const code = /\.tsx?$/;
+  // Single modal stack: no openTraps or folderPickRef side channels anywhere.
+  assert.deepEqual(filesMatching(/\bopenTraps\b/, code), []);
+  assert.deepEqual(filesMatching(/\bfolderPickRef\b/, code), []);
   // Peek mode dropped.
-  assert.doesNotMatch(kb, /mode === "peek"|openThread\([^)]*"peek"|closePeek/);
+  assert.deepEqual(filesMatching(/mode === "peek"|openThread\([^)]*"peek"|closePeek/, code), []);
 
-  // Desktop Settings in main pane (not Modal), lighthouse BrandMark navigates home.
-  assert.match(app, /class="th setpane"/);
-  assert.doesNotMatch(app, /Modal title="Settings"/);
-  assert.match(inbox, /<button type="button" class=\{`brand/);
+  // Desktop Settings is the main pane (not a Modal); the rail's lighthouse BrandMark is a button that goes home.
+  assert.match(declaration("App").code, /class="th setpane"/);
+  assert.deepEqual(filesMatching(/Modal title="Settings"/, code), []);
+  assert.match(declaration("Rail").code, /<button type="button" class=\{`brand[^>]*onClick=\{p\.onHome\}/);
 
-  // Shared ScopeFilterBar across Inbox (desktop + phone) and ChangesBoard.
-  assert.match(inbox, /<ScopeFilterBar\b/);
-  assert.match(board, /<ScopeFilterBar\b/);
-  assert.match(phone, /<ScopeFilterBar\b/);
+  // One ScopeFilterBar for the desktop Inbox, the phone's inbox and the Changes board.
+  for (const list of ["Inbox", "MInbox", "ChangesBoard"]) assert.match(declaration(list).code, /<ScopeFilterBar\b/, list);
 
-  // Desktop bulk-selection bar when picked.size > 0.
-  assert.match(inbox, /class="selbar"/);
+  // Desktop bulk-selection bar when rows are picked.
+  assert.match(declaration("Inbox").code, /class="selbar"/);
 
-  // Phone combined attention badge on More, duplicate Filter sheet & tool details toggle removed.
-  assert.match(phone, /changesNeeds \+ settingsNeeds/);
-  assert.match(phone, /class="m-mbdg"/);
-  assert.doesNotMatch(nav, /"filter"/);
+  // Phone: one attention badge on More for Changes and Settings together; no Filter screen; no Filter-by-project or
+  // tool-details row in the sheets (they live in the filter bar and Settings → This device).
+  const phoneInbox = declaration("MInbox").code;
+  assert.match(phoneInbox, /changesNeeds \+ settingsNeeds/);
+  assert.match(phoneInbox, /class="m-mbdg"/);
+  assert.ok(noFilterScreen);
+  const sheets = sourceFiles().find((f) => f.path === declaration("MSheets").path)!.code;
   assert.doesNotMatch(sheets, /label="Filter by project/);
   assert.doesNotMatch(sheets, /label="Show tool details"|setToolDetails/);
 
-  // Desktop keybar removes theme & tool details toggles; dead .phone-only extra slot removed from Inbox.
-  assert.doesNotMatch(app, /kh theme|kh details/);
-  assert.doesNotMatch(inbox, /phone-only/);
-  assert.doesNotMatch(read("chrome.css"), /\.phone-only\b/);
+  // The desktop key bar has no theme or tool-details toggle; no .phone-only slot is left in markup or CSS.
+  assert.deepEqual(filesMatching(/kh theme|kh details/, code), []);
+  assert.deepEqual(filesMatching(/phone-only/), []);
 });
