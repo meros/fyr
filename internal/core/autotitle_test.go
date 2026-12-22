@@ -10,7 +10,7 @@ func autoTitles(res Result) []string {
 	var out []string
 	for _, e := range res.Effects {
 		if e.Kind == EffectTitle {
-			out = append(out, e.TitleAuto)
+			out = append(out, e.AsTitle().TitleAuto)
 		}
 	}
 	return out

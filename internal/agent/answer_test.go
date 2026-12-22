@@ -25,7 +25,7 @@ func TestAnswerTwiceDoesNotBlock(t *testing.T) {
 	t.Parallel()
 	m := New(rlHost{}, Config{})
 	askSession(m, "t1", "d1")
-	e := core.Effect{Kind: "answer", DecisionID: "d1", Allow: true}
+	e := core.Effect{Kind: "answer", Allow: true, AnswerFx: &core.AnswerFx{DecisionID: "d1"}}
 	if err := m.answer("t1", e); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestAnswerRacesProcessExit(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			m.answer("t1", core.Effect{Kind: "answer", DecisionID: "d1", Allow: true})
+			m.answer("t1", core.Effect{Kind: "answer", Allow: true, AnswerFx: &core.AnswerFx{DecisionID: "d1"}})
 		}()
 		go func() {
 			defer wg.Done()
@@ -96,12 +96,12 @@ func TestAnswerCarriesASkippedQuestion(t *testing.T) {
 	t.Parallel()
 	m := New(rlHost{}, Config{})
 	_, ch := askSession(m, "t1", "d1")
-	e := core.Effect{Kind: core.EffectAnswer, DecisionID: "d1", Answers: map[string]string{"A?": "x"}, Skipped: []string{"B?"}}
+	e := core.Effect{Kind: core.EffectAnswer, AnswerFx: &core.AnswerFx{DecisionID: "d1", Answers: map[string]string{"A?": "x"}, Skipped: []string{"B?"}}}
 	if err := m.answer("t1", e); err != nil {
 		t.Fatal(err)
 	}
 	got := <-ch
-	if len(got.Skipped) != 1 || got.Skipped[0] != "B?" || got.Answers["A?"] != "x" {
+	if len(got.AsAnswer().Skipped) != 1 || got.AsAnswer().Skipped[0] != "B?" || got.AsAnswer().Answers["A?"] != "x" {
 		t.Fatalf("sent %+v", got)
 	}
 }

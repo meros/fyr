@@ -115,18 +115,10 @@ func reduceAutoFallback(r Rec, in Input, now time.Time) (Result, error) {
 		At:     now,
 		Auto:   true,
 	}
-	ef := Effect{
-		Kind:           EffectHandover,
-		Profile:        a.Profile,
-		Model:          a.Model,
-		Effort:         a.Effort,
-		AutoFallback:   true,
-		NoBrief:        true,
-		FallbackReason: a.Reason,
-	}
+	ef := Effect{Kind: EffectHandover, ModelFx: &ModelFx{Model: a.Model, Effort: a.Effort}, HandoverFx: &HandoverFx{Profile: a.Profile, AutoFallback: true, NoBrief: true, FallbackReason: a.Reason}}
 	if a.Until != nil {
 		u := a.Until.UTC()
-		ef.FallbackUntil = &u
+		ef.HandoverFx.FallbackUntil = &u
 	}
 	return Result{Effects: []Effect{ef}}, nil
 }

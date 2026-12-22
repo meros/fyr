@@ -164,7 +164,7 @@ func heldEvent(t *Thread, id string) Event {
 func releaseHeld(t *Thread, now time.Time) []Effect {
 	var fx []Effect
 	for _, h := range t.Held {
-		fx = append(fx, Effect{Kind: EffectSend, MessageID: h.ID, Text: h.Text, Images: h.Images, Attachments: h.Attachments})
+		fx = append(fx, Effect{Kind: EffectSend, SendFx: &SendFx{MessageID: h.ID, Text: h.Text, Images: h.Images, Attachments: h.Attachments}})
 	}
 	t.Held, t.QuotaOut = nil, nil
 	if len(fx) > 0 && !t.Running && t.Starting == nil {

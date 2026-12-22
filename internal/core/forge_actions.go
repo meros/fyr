@@ -125,7 +125,7 @@ func init() {
 				if why := fx.Blocked(t, req); why != "" {
 					return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 				}
-				return Result{Effects: []Effect{{Kind: EffectRun, Allow: true, ByOwner: true, Request: &EffectReq{Action: id, Args: req}}}}, nil
+				return Result{Effects: []Effect{{Kind: EffectRun, Allow: true, ByOwner: true, RunFx: &RunFx{Request: &EffectReq{Action: id, Args: req}}}}}, nil
 			}})
 	}
 }

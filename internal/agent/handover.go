@@ -139,20 +139,20 @@ func (m *Manager) end(threadID string, s *session) {
 	}
 }
 
-func (m *Manager) handover(threadID string, e core.Effect) {
+func (m *Manager) handover(threadID string, mc core.ModelFx, e core.HandoverFx) {
 	t, ok := m.host.Thread(threadID)
 	if !ok {
 		return
 	}
 	from, to := m.cfg.Profile(t.Profile), m.cfg.Profile(e.Profile)
-	model := e.Model
+	model := mc.Model
 	if model == "" {
 		model = to.DefaultModel
 	}
 	// V0.model-choice: the effort picked for the target, else the thread's; every rung starts with it.
 	asked := t.Effort
-	if e.Effort != nil {
-		asked = *e.Effort
+	if mc.Effort != nil {
+		asked = *mc.Effort
 	}
 	effort := cli.EffortFor(to.ModelCaps, model, asked, to.DefaultEffort)
 	var notes []string
@@ -194,7 +194,7 @@ func (m *Manager) handover(threadID string, e core.Effect) {
 			Profile:    e.Profile,
 			Model:      model,
 			SessionID:  sid,
-			Effort:     e.Effort,
+			Effort:     mc.Effort,
 			Data:       data,
 			HostNotice: hostNotice,
 			FirstText:  first,
@@ -390,7 +390,7 @@ func (m *Manager) brief(threadID string, to provider.Profile) (string, error) {
 	}
 	ch := make(chan cli.TurnEnded, 1)
 	text := fmt.Sprintf("[Fyr] Handover: the owner is handing this thread over to another agent (%s) that starts without this conversation. Write the handover now as your whole reply, in Markdown: the goal, what is done, the current state (branch, PR, uncommitted changes), open items and decisions, and exactly how to continue. Do not change files or run anything else.", name(to))
-	if err := m.send(threadID, core.Effect{Kind: core.EffectSend, Text: text, From: core.FromHandover}, ch); err != nil {
+	if err := m.send(threadID, core.SendFx{Text: text, From: core.FromHandover}, ch); err != nil {
 		return "", err
 	}
 	res, err := wait(ch)

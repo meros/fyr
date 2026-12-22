@@ -46,11 +46,11 @@ func TestKeptSendWaitsForTheOwnersCards(t *testing.T) {
 	if len(got) != 1 || len(th.Kept) != 0 {
 		t.Fatalf("want one send and an empty queue: sends %+v kept %+v", got, th.Kept)
 	}
-	if got[0].From != "t_lead" {
-		t.Fatalf("the send must read as the other thread's, from %q", got[0].From)
+	if got[0].AsSend().From != "t_lead" {
+		t.Fatalf("the send must read as the other thread's, from %q", got[0].AsSend().From)
 	}
-	if !strings.HasSuffix(got[0].Text, "use plan B") || !strings.Contains(got[0].Text, "2h 5min") || !strings.Contains(got[0].Text, "not the owner's answer") {
-		t.Fatalf("text not marked as having waited: %q", got[0].Text)
+	if !strings.HasSuffix(got[0].AsSend().Text, "use plan B") || !strings.Contains(got[0].AsSend().Text, "2h 5min") || !strings.Contains(got[0].AsSend().Text, "not the owner's answer") {
+		t.Fatalf("text not marked as having waited: %q", got[0].AsSend().Text)
 	}
 	last := slices.IndexFunc(res.Effects, func(e Effect) bool { return e.Kind == EffectSend })
 	for _, e := range res.Effects[last:] {

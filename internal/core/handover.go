@@ -92,11 +92,11 @@ func init() {
 			Unsnooze(v)
 			t.Handover = &Handover{To: p, Model: a.Str("model"), At: now}
 			v.SeenAt = now
-			e := Effect{Kind: EffectHandover, Profile: p, Model: a.Str("model")}
+			e := Effect{Kind: EffectHandover, ModelFx: &ModelFx{Model: a.Str("model")}, HandoverFx: &HandoverFx{Profile: p}}
 			// V0.model-choice: the effort the owner picked for the target; absent keeps the thread's
 			if _, ok := a["effort"]; ok {
 				eff := a.Str("effort")
-				t.Handover.Effort, e.Effort = &eff, &eff
+				t.Handover.Effort, e.ModelFx.Effort = &eff, &eff
 			}
 			return Result{Effects: []Effect{e}}, nil
 		}})
@@ -201,7 +201,7 @@ func init() {
 		var fx []Effect
 		if !t.Asleep() {
 			if a.FirstText != "" {
-				fx = append(fx, Effect{Kind: EffectSend, Text: a.FirstText, From: FromHandover})
+				fx = append(fx, Effect{Kind: EffectSend, SendFx: &SendFx{Text: a.FirstText, From: FromHandover}})
 			}
 			// V0.quota-account-out: the thread left the out account; what the
 			// owner wrote meanwhile goes to the new agent, strictly after FirstText.

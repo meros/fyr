@@ -67,7 +67,7 @@ func TestLoopKeepsTimers(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := m.sessions["t_1"]
-	if err := m.send("t_1", core.Effect{Kind: core.EffectSend, Text: "/loop 5m /babysit-prs"}, nil); err != nil {
+	if err := m.send("t_1", core.SendFx{Text: "/loop 5m /babysit-prs"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.mu.Lock()

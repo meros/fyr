@@ -262,7 +262,7 @@ func mergeRefused(t *Thread, url, text string, now time.Time) []Event {
 // green; no Merge refused, no word to the agent. Any other refusal, a merge
 // with no ask (the PR tab's Merge), or a head that moved: nil.
 func mergeHeldAgain(t *Thread, ef Effect, x EffectResult, now time.Time) []Event {
-	req := ef.Request
+	req := ef.AsRun().Request
 	if x.OK || req == nil || req.Action != FyrMerge || req.Ask == "" || !ef.Allow || ef.Press != nil ||
 		!strings.Contains(x.Text, WaitsForCI) {
 		return nil

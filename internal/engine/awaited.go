@@ -17,8 +17,9 @@ func (e *Engine) awaited(in core.Input, ef core.Effect, reply api.Reply) api.Rep
 			return fail(409, err.Error())
 		}
 	case core.EffectAutoMergeSet: // V0.102: the owner's setting
-		repo, _ := ef.Request.Args["repo"].(string)
-		on, _ := ef.Request.Args["on"].(bool)
+		req := ef.AsRun().Request
+		repo, _ := req.Args["repo"].(string)
+		on, _ := req.Args["on"].(bool)
 		if err := e.setAutoMerge(repo, on); err != nil {
 			return fail(500, err.Error())
 		}

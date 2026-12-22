@@ -1,0 +1,31 @@
+send {"id":"e1","kind":"send","text":"hello","images":[{"mediaType":"image/png","data":"AAAA"}],"from":"t_2","attachments":["att-1"],"messageId":"m1"}
+send-resend {"id":"e2","kind":"send","text":"again","resend":true,"messageId":"m2"}
+send-press {"id":"e3","kind":"send","text":"go on","press":{"on":"t_1","title":"Next","action":{"id":"next","label":"Next","run":"agent","prompt":"go on","by":"","digest":""}}}
+thread {"id":"e4","kind":"thread.create","text":"start","cwd":"/src/app","project":"p_1","press":{"on":"t_1","title":"Fork","action":{"id":"fork","label":"Fork","run":"agent","in":"new","settle":true,"by":"","digest":""}}}
+answer {"id":"e5","kind":"answer","decisionId":"d-1","answers":{"Which?":"A"},"skipped":["Why?"]}
+answer-allow {"id":"e6","kind":"answer","decisionId":"d-2","allow":true}
+cancel {"id":"e7","kind":"cancel","decisionId":"d-3"}
+cancelMessage {"id":"e8","kind":"cancelMessage","messageId":"m3"}
+setModel {"id":"e9","kind":"setModel","model":"opus","effort":"high"}
+handover {"id":"e10","kind":"handover","model":"gpt","effort":"high","profile":"codex"}
+handover-auto {"id":"e11","kind":"handover","model":"gpt","effort":"high","profile":"codex","autoFallback":true,"noBrief":true,"fallbackReason":"quota","fallbackUntil":"2026-12-22T10:30:00Z"}
+run {"id":"e12","kind":"effect","allow":true,"request":{"id":"fx-1","action":"pr.merge","args":{"head":"abc123","method":"squash","pr":"https://github.com/acme/app/pull/7"},"reason":"ready","ask":"d-1","brief":{"what":"a fix","risk":"low","riskWhy":"small"},"facts":{"head":"abc123","files":2,"additions":10,"deletions":3}},"settle":true,"then":"dev"}
+run-press {"id":"e13","kind":"effect","allow":true,"request":{"action":"pr.merge","args":{"pr":"https://github.com/acme/app/pull/7"}},"press":{"on":"c_1","title":"Merge","action":{"id":"merge","label":"Merge","run":"fyr","effect":"pr.merge","by":"","digest":""}},"settle":true,"then":"prod"}
+run-owner {"id":"e14","kind":"effect","allow":true,"request":{"action":"pr.merge","args":{"pr":"https://github.com/acme/app/pull/7"}},"byOwner":true,"settle":true,"then":"dev"}
+run-declined {"id":"e15","kind":"effect","request":{"action":"fyr.deploy","args":{}}}
+autoMerge.set {"id":"e16","kind":"autoMerge.set","request":{"action":"host.autoMerge","args":{"on":true,"repo":"acme/app"}}}
+script.run {"id":"e17","kind":"script.run","script":{"argv":["make","test"],"dir":"/src/app","timeoutSec":60,"root":true,"approval":{"token":"tok","assertion":{"id":"id","clientDataJSON":"cd","authenticatorData":"ad","signature":"sig"}}},"press":{"on":"t_1","title":"Run tests","action":{"id":"run-1","label":"Run","run":"script","argv":["make","test"],"request":true,"by":"","digest":""}}}
+script.stop {"id":"e18","kind":"script.stop","press":{"on":"t_1","title":"","action":{"id":"run-1","label":"Run","run":"script","by":"","digest":""}}}
+git.observe {"id":"e19","kind":"git.observe","git":{"Repo":"github.com/acme/app","Path":"/src/app","Branch":"fix","Base":"main","BaseHead":"b1","Ahead":2,"Unpushed":1,"Dirty":3,"Head":"h1","Default":"main"}}
+mergeText {"id":"e20","kind":"mergeText","run":4}
+title-owner {"id":"e21","kind":"title","byOwner":true}
+title-auto {"id":"e22","kind":"title","titleAuto":"goal"}
+interrupt {"id":"e23","kind":"interrupt"}
+stop {"id":"e24","kind":"stop"}
+refresh {"id":"e25","kind":"refresh"}
+restart {"id":"e26","kind":"restart"}
+agent.feed {"id":"e27","kind":"agent.feed"}
+change.refresh {"id":"e28","kind":"change.refresh"}
+result-run {"effect":{"id":"e12","kind":"effect","allow":true,"request":{"id":"fx-1","action":"pr.merge","args":{"head":"abc123","method":"squash","pr":"https://github.com/acme/app/pull/7"},"reason":"ready","ask":"d-1","brief":{"what":"a fix","risk":"low","riskWhy":"small"},"facts":{"head":"abc123","files":2,"additions":10,"deletions":3}},"settle":true,"then":"dev"},"ok":true,"text":"merged"}
+result-press {"effect":{"id":"e17","kind":"script.run","script":{"argv":["make","test"]},"press":{"on":"t_1","title":"Run tests","action":{"id":"run-1","label":"Run","run":"script","argv":["make","test"],"request":true,"by":"","digest":""}}},"ok":false,"exit":2,"text":"fail"}
+result-lost {"effect":{"id":"e4","kind":"thread.create","text":"start","cwd":"/src/app"},"ok":false,"exit":-1,"text":"Fyr restarted while this ran, so Fyr does not know whether it finished; it was not run again. Check its outcome before you retry."}

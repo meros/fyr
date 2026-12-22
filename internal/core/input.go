@@ -232,6 +232,7 @@ func ReduceIn(env Env, t *Thread, v *View, in Input, now time.Time) (*Thread, *V
 		return nil, nil, Result{}, asRejection(err)
 	}
 	runAfter(&afterPass{env: env, before: before, t: t, v: v, in: in, now: now, res: &res})
+	mustCarryOwnPayloads(res.Effects)
 	return t, v, res, nil
 }
 

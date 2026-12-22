@@ -22,7 +22,7 @@ func TestRestartResendsPendingMessages(t *testing.T) {
 		t.Fatalf("effects %+v", res.Effects)
 	}
 	ef := res.Effects[0]
-	if ef.Kind != EffectSend || !ef.Resend || ef.MessageID != "m1" || ef.Text != "first words" || ef.From != "t_other" || len(ef.Attachments) != 1 {
+	if ef.Kind != EffectSend || !ef.AsSend().Resend || ef.AsSend().MessageID != "m1" || ef.AsSend().Text != "first words" || ef.AsSend().From != "t_other" || len(ef.AsSend().Attachments) != 1 {
 		t.Fatalf("resend %+v", ef)
 	}
 
@@ -34,7 +34,7 @@ func TestRestartResendsPendingMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(th.Outbox) != 1 || th.Outbox[0].ID != "m2" || len(res.Effects) != 1 || res.Effects[0].MessageID != "m2" {
+	if len(th.Outbox) != 1 || th.Outbox[0].ID != "m2" || len(res.Effects) != 1 || res.Effects[0].AsSend().MessageID != "m2" {
 		t.Fatalf("outbox %+v effects %+v", th.Outbox, res.Effects)
 	}
 	if th.Failure == nil || th.Failure.Class != "restart" {
@@ -57,7 +57,7 @@ func TestRestartResendsPendingMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if th.Starting == nil || len(th.Outbox) != 1 || len(res.Effects) != 1 || !res.Effects[0].Resend {
+	if th.Starting == nil || len(th.Outbox) != 1 || len(res.Effects) != 1 || !res.Effects[0].AsSend().Resend {
 		t.Fatalf("kept: starting %v outbox %+v effects %+v", th.Starting, th.Outbox, res.Effects)
 	}
 }

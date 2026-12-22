@@ -528,7 +528,7 @@ func init() {
 				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
 			}
 			d := t.Decisions[idx]
-			e := Effect{Kind: EffectAnswer, DecisionID: id}
+			e := Effect{Kind: EffectAnswer, AnswerFx: &AnswerFx{DecisionID: id}}
 			if d.Kind == DecisionAsk {
 				raw, _ := a["answers"].(map[string]any)
 				// V0.ask-cancel: a question may be sent unanswered, named in skipped.
@@ -536,27 +536,27 @@ func init() {
 				for _, s := range stringsOf(a["skipped"]) {
 					skip[s] = true
 				}
-				e.Answers = map[string]string{}
+				e.AnswerFx.Answers = map[string]string{}
 				for _, q := range d.Questions {
 					s, _ := raw[q.Question].(string)
 					if skip[q.Question] {
 						if strings.TrimSpace(s) != "" {
 							return Result{}, fmt.Errorf("%w: question %q is answered and skipped", ErrBadArgs, q.Question)
 						}
-						e.Skipped = append(e.Skipped, q.Question)
+						e.AnswerFx.Skipped = append(e.AnswerFx.Skipped, q.Question)
 						continue
 					}
 					if strings.TrimSpace(s) == "" {
 						return Result{}, fmt.Errorf("%w: question %q has no answer", ErrBadArgs, q.Question)
 					}
-					e.Answers[q.Question] = s
+					e.AnswerFx.Answers[q.Question] = s
 				}
 				for s := range skip {
-					if !slices.Contains(e.Skipped, s) {
+					if !slices.Contains(e.AnswerFx.Skipped, s) {
 						return Result{}, fmt.Errorf("%w: %q is not a question of this card", ErrBadArgs, s)
 					}
 				}
-				if len(e.Answers) == 0 {
+				if len(e.AnswerFx.Answers) == 0 {
 					return Result{}, fmt.Errorf("%w: a card needs an answer to at least one question; cancel it to close it without one", ErrBadArgs)
 				}
 				e.Allow = true
@@ -594,8 +594,8 @@ func init() {
 				answerEffect(t, &res, req, e.Allow, decline, now)
 			case d.Kind == DecisionAsk && d.Async:
 				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
-				answered(&res, d, e.Answers, e.Skipped)
-				stageAnswered(t, d, e.Answers) // V0.playbook-moments
+				answered(&res, d, e.AnswerFx.Answers, e.AnswerFx.Skipped)
+				stageAnswered(t, d, e.AnswerFx.Answers) // V0.playbook-moments
 			default:
 				res.Effects = []Effect{e}
 			}
@@ -637,7 +637,7 @@ func init() {
 			var res Result
 			cancelled(&res, d)
 			if !d.Async { // a run waits in its tool call: withdraw it there
-				res.Effects = []Effect{{Kind: EffectCancel, DecisionID: id}}
+				res.Effects = []Effect{{Kind: EffectCancel, AnswerFx: &AnswerFx{DecisionID: id}}}
 			}
 			return res, nil
 		}})

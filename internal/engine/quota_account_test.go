@@ -160,8 +160,8 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 		for ef.ID != b {
 			ef = <-sent
 		}
-		if ef.Text != "please go on with the fix" {
-			t.Fatalf("released text %q", ef.Text)
+		if ef.AsSend().Text != "please go on with the fix" {
+			t.Fatalf("released text %q", ef.AsSend().Text)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the kept message was not sent at the reset")
@@ -210,8 +210,8 @@ func TestHandoverReleasesTheKeptMessage(t *testing.T) {
 	}
 	select {
 	case ef := <-sent:
-		if ef.Text != "keep this" {
-			t.Fatalf("sent %q", ef.Text)
+		if ef.AsSend().Text != "keep this" {
+			t.Fatalf("sent %q", ef.AsSend().Text)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the kept message did not reach the new agent")

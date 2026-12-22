@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -20,7 +21,7 @@ const KindEffectResult = "effect.result"
 // script, a deploy): the runner stores it and runs it at most once, also
 // across a restart. The agent's effects die with its process, as before.
 func (e Effect) Durable() bool {
-	return (e.Kind == EffectRun && e.Request != nil) || e.Kind == EffectScript
+	return (e.Kind == EffectRun && e.AsRun().Request != nil) || e.Kind == EffectScript
 }
 
 // EffectResult is what the runner reports for one effect.
@@ -46,11 +47,12 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	var res Result
 	ef := x.Effect
+	req := ef.AsRun().Request
 	// V0.merge-settle: a merge the agent said is its last work needs it no more.
 	if held := mergeHeldAgain(r.T, ef, x, now); held != nil {
 		// V0.merge-pending-held: CI still runs on the asked head; the ask
 		// waits for green again, and nobody hears of a failure.
-		mergeResult(r.T, ef.Request, false, now)
+		mergeResult(r.T, req, false, now)
 		res.Events = append(res.Events, held...)
 		return res, nil
 	}
@@ -68,11 +70,10 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 		}
 		short := TruncTail(strings.TrimSpace(x.Text), 2000)
 		res.Events = append(res.Events, Event{"action", pressData(p.On, p.Title, p.Action, map[string]any{"ok": x.OK, "exit": x.Exit, "output": short, "ended": true})})
-	case ef.Kind == EffectRun && ef.Request != nil && ef.ByOwner:
-		req := *ef.Request
-		res.Events = append(res.Events, Event{"effect.result", map[string]any{"action": req.Action, "args": req.Args, "ok": x.OK, "text": ownerLine(req, x.OK, x.Text), "output": TruncTail(strings.TrimSpace(x.Text), 2000), "by": "owner"}})
-	case ef.Kind == EffectRun && ef.Request != nil:
-		report(&res, *ef.Request, ef.Allow, x.OK, x.Text)
+	case ef.Kind == EffectRun && req != nil && ef.ByOwner:
+		res.Events = append(res.Events, Event{"effect.result", map[string]any{"action": req.Action, "args": req.Args, "ok": x.OK, "text": ownerLine(*req, x.OK, x.Text), "output": TruncTail(strings.TrimSpace(x.Text), 2000), "by": "owner"}})
+	case ef.Kind == EffectRun && req != nil:
+		report(&res, *req, ef.Allow, x.OK, x.Text)
 	case !x.OK:
 		res.Events = append(res.Events, Event{"effect.error", map[string]any{"kind": ef.Kind, "error": x.Text}})
 	}
@@ -88,10 +89,10 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 			}
 		}
 	}
-	mergeResult(r.T, ef.Request, x.OK, now) // V0.merge-in-flight
+	mergeResult(r.T, req, x.OK, now) // V0.merge-in-flight
 	// V0.136: a merge Fyr ran that failed, whoever started it, marks the
 	// change and tells the agent GitHub's words and the next step.
-	if req := ef.Request; req != nil && req.Action == FyrMerge && !x.OK && (ef.Allow || ef.ByOwner || ef.Press != nil) {
+	if req != nil && req.Action == FyrMerge && !x.OK && (ef.Allow || ef.ByOwner || ef.Press != nil) {
 		url, _ := req.Args["pr"].(string)
 		res.Events = append(res.Events, mergeRefused(r.T, url, x.Text, now)...)
 	}
@@ -159,36 +160,87 @@ func answerEffect(t *Thread, res *Result, req EffectReq, allow bool, decline Dec
 		}
 		return
 	}
-	res.Effects = append(res.Effects, Effect{Kind: EffectRun, Allow: true, Request: &req})
+	res.Effects = append(res.Effects, Effect{Kind: EffectRun, Allow: true, RunFx: &RunFx{Request: &req}})
 }
 
 // Effect is work an owner command or an Input kind asks the host to do
 // after its state change is stored. Apply never performs effects itself,
 // so it stays pure.
+//
+// The fields every kind may carry sit on Effect; what one kind needs sits in
+// its payload (EffectPayloads names them): a reduce sets only its kind's
+// payloads, and the runner reads them with the As* methods. The payloads are
+// embedded without a json tag, so encoding/json flattens their fields into
+// the effect's object: the stored and wire JSON hold no payload names. The
+// embedding order keeps each kind's keys in the order they have always been
+// stored in (testdata/effects.golden), and no two payloads share a key: a
+// shared key would make encoding/json drop it from both.
 type Effect struct {
 	// ID names the effect for its runner and its result (effect:<id>); the
 	// engine sets it when it stores the reduce that returned it.
-	ID     string     `json:"id,omitempty"`
-	Kind   EffectKind `json:"kind"`
-	Text   string     `json:"text,omitempty"`
-	Images []Image    `json:"images,omitempty"`
+	ID   string     `json:"id,omitempty"`
+	Kind EffectKind `json:"kind"`
+	*SendFx
+	*AnswerFx
+	// Allow is the owner's yes: to a permission an EffectAnswer answers, or
+	// to the request an EffectRun runs.
+	Allow bool `json:"allow,omitempty"`
+	*ModelFx
+	*HandoverFx
+	*RunFx
+	// ByOwner marks an effect the owner started (V0.43): its result is
+	// recorded in the thread and not sent to the agent.
+	ByOwner bool `json:"byOwner,omitempty"`
+	*ScriptFx
+	*ThreadFx
+	// Press is the owner's press this effect runs, when it is one: its
+	// result ends the action's run.
+	Press *Press `json:"press,omitempty"`
+	*GitFx
+	*MergeTextFx
+	*TitleFx
+	*MergeFx
+}
+
+// SendFx is a message for the agent: the payload of EffectSend, of
+// EffectThread (its first message) and of EffectCancelMessage (MessageID
+// only: the send to cancel).
+type SendFx struct {
+	Text   string  `json:"text,omitempty"`
+	Images []Image `json:"images,omitempty"`
 	// From is the thread whose agent sent this message (V0.22).
 	From string `json:"from,omitempty"`
 	// Resend: a send whose message the conversation already shows; only its
 	// delivery is owed (V0.first-message-restart).
 	Resend bool `json:"resend,omitempty"`
 	// Attachments are ids of stored files (SPEC 0.5 V0.18).
-	Attachments []string          `json:"attachments,omitempty"`
-	DecisionID  string            `json:"decisionId,omitempty"`
-	Answers     map[string]string `json:"answers,omitempty"`
+	Attachments []string `json:"attachments,omitempty"`
+	// MessageID names the message of a send, or the one to cancel (V0.33).
+	MessageID string `json:"messageId,omitempty"`
+}
+
+// AnswerFx is the owner's answer to an open question: the payload of
+// EffectAnswer, and of EffectCancel (DecisionID only: the question it
+// withdraws). The owner's yes to a permission is Effect.Allow.
+type AnswerFx struct {
+	DecisionID string            `json:"decisionId,omitempty"`
+	Answers    map[string]string `json:"answers,omitempty"`
 	// Skipped are the questions of an ask the owner left unanswered on
 	// purpose (V0.ask-cancel).
 	Skipped []string `json:"skipped,omitempty"`
-	Allow   bool     `json:"allow,omitempty"`
-	Model   string   `json:"model,omitempty"`
-	// Effort is the effort level of a setModel (V0.50); nil leaves it.
+}
+
+// ModelFx is a model choice: the payload of EffectSetModel, and the target
+// model of an EffectHandover.
+type ModelFx struct {
+	Model string `json:"model,omitempty"`
+	// Effort is the effort level (V0.50); nil leaves it.
 	Effort *string `json:"effort,omitempty"`
-	// Profile is the target of a handover (V0.45).
+}
+
+// HandoverFx is the payload of EffectHandover, beside its ModelFx.
+type HandoverFx struct {
+	// Profile is the target of the handover (V0.45).
 	Profile string `json:"profile,omitempty"`
 	// AutoFallback marks an automatic mid-thread quota fallback handover (decision 0046 §5).
 	AutoFallback bool `json:"autoFallback,omitempty"`
@@ -197,35 +249,135 @@ type Effect struct {
 	// FallbackReason and FallbackUntil carry the calm reason and reset time for an automatic quota fallback divider (decision 0046 §5).
 	FallbackReason string     `json:"fallbackReason,omitempty"`
 	FallbackUntil  *time.Time `json:"fallbackUntil,omitempty"`
-	// Request is the approved effect for Kind EffectRun.
+}
+
+// RunFx is the request an EffectRun runs (approved when Effect.Allow), and
+// the payload of EffectAutoMergeSet.
+type RunFx struct {
 	Request *EffectReq `json:"request,omitempty"`
-	// ByOwner marks an effect the owner started (V0.43): its result is
-	// recorded in the thread and not sent to the agent.
-	ByOwner bool `json:"byOwner,omitempty"`
-	// MessageID names the message of a send, or the one to cancel (V0.33).
-	MessageID string `json:"messageId,omitempty"`
-	// Script is what EffectScript runs; Cwd is where EffectThread starts.
+}
+
+// ScriptFx is the payload of EffectScript: what it runs.
+type ScriptFx struct {
 	Script *Script `json:"script,omitempty"`
-	Cwd    string  `json:"cwd,omitempty"`
-	// Project files the thread EffectThread starts.
+}
+
+// ThreadFx is where an EffectThread starts its thread; its first message is
+// the effect's SendFx.
+type ThreadFx struct {
+	Cwd string `json:"cwd,omitempty"`
+	// Project files the thread.
 	Project string `json:"project,omitempty"`
-	// Press is the owner's press this effect runs, when it is one: its
-	// result ends the action's run.
-	Press *Press `json:"press,omitempty"`
-	// Git is the folder's facts of an EffectGit, read by the agent manager
-	// at the run's end.
+}
+
+// GitFx is the payload of EffectGit: the folder's facts, read by the agent
+// manager at the run's end.
+type GitFx struct {
 	Git *GitFacts `json:"git,omitempty"`
-	// Run is the run count an EffectMergeText reads.
+}
+
+// MergeTextFx is the payload of EffectMergeText: the run count it reads.
+type MergeTextFx struct {
 	Run int `json:"run,omitempty"`
-	// TitleAuto marks an EffectTitle Fyr asked for by itself, and when:
-	// TitleAutoStart or TitleAutoGoal (V0.auto-title).
+}
+
+// TitleFx is the payload of EffectTitle: TitleAuto marks a title Fyr asked
+// for by itself, and when: TitleAutoStart or TitleAutoGoal (V0.auto-title).
+type TitleFx struct {
 	TitleAuto string `json:"titleAuto,omitempty"`
-	// Settle and Then snapshot the change's V0.merge-settle / V0.merge-then-stage
-	// intent when a merge effect starts (V0.merge-settle-land-race), so a
-	// concurrent PR poll observing the merge before effect.result lands cannot
-	// erase the intent before reduceEffectResult checks it.
+}
+
+// MergeFx is the payload of an EffectRun of FyrMerge, beside its RunFx:
+// Settle and Then snapshot the change's V0.merge-settle / V0.merge-then-stage
+// intent when the merge starts (V0.merge-settle-land-race), so a concurrent
+// PR poll observing the merge before effect.result lands cannot erase the
+// intent before reduceEffectResult checks it.
+type MergeFx struct {
 	Settle bool   `json:"settle,omitempty"`
 	Then   string `json:"then,omitempty"`
+}
+
+// The As* methods read an effect's payload; a payload the effect does not
+// carry reads as its zero value (a stored effect whose payload fields were
+// all empty decodes without it).
+
+func (e Effect) AsSend() SendFx           { return deref(e.SendFx) }
+func (e Effect) AsAnswer() AnswerFx       { return deref(e.AnswerFx) }
+func (e Effect) AsModel() ModelFx         { return deref(e.ModelFx) }
+func (e Effect) AsHandover() HandoverFx   { return deref(e.HandoverFx) }
+func (e Effect) AsRun() RunFx             { return deref(e.RunFx) }
+func (e Effect) AsScript() ScriptFx       { return deref(e.ScriptFx) }
+func (e Effect) AsThread() ThreadFx       { return deref(e.ThreadFx) }
+func (e Effect) AsGit() GitFx             { return deref(e.GitFx) }
+func (e Effect) AsMergeText() MergeTextFx { return deref(e.MergeTextFx) }
+func (e Effect) AsTitle() TitleFx         { return deref(e.TitleFx) }
+func (e Effect) AsMerge() MergeFx         { return deref(e.MergeFx) }
+
+func deref[T any](p *T) T {
+	if p == nil {
+		var z T
+		return z
+	}
+	return *p
+}
+
+// EffectPayloads names the payloads each kind may carry; a kind not listed
+// carries none. CheckPayloads holds an effect to it.
+var EffectPayloads = map[EffectKind][]string{
+	EffectSend:          {"send"},
+	EffectThread:        {"send", "thread"},
+	EffectCancelMessage: {"send"},
+	EffectAnswer:        {"answer"},
+	EffectCancel:        {"answer"},
+	EffectSetModel:      {"model"},
+	EffectHandover:      {"model", "handover"},
+	EffectRun:           {"run", "merge"},
+	EffectAutoMergeSet:  {"run"},
+	EffectScript:        {"script"},
+	EffectGit:           {"git"},
+	EffectMergeText:     {"mergeText"},
+	EffectTitle:         {"title"},
+}
+
+// payloads names the payloads e carries.
+func (e Effect) payloads() []string {
+	var out []string
+	for _, p := range []struct {
+		name string
+		set  bool
+	}{{"send", e.SendFx != nil}, {"answer", e.AnswerFx != nil}, {"model", e.ModelFx != nil}, {"handover", e.HandoverFx != nil},
+		{"run", e.RunFx != nil}, {"script", e.ScriptFx != nil}, {"thread", e.ThreadFx != nil}, {"git", e.GitFx != nil},
+		{"mergeText", e.MergeTextFx != nil}, {"title", e.TitleFx != nil}, {"merge", e.MergeFx != nil}} {
+		if p.set {
+			out = append(out, p.name)
+		}
+	}
+	return out
+}
+
+// checkEffectPayloads makes mustCarryOwnPayloads panic on an effect that
+// carries another kind's payload; core's tests set it.
+var checkEffectPayloads bool
+
+func mustCarryOwnPayloads(fx []Effect) {
+	if !checkEffectPayloads {
+		return
+	}
+	for _, e := range fx {
+		if err := e.CheckPayloads(); err != nil {
+			panic(err)
+		}
+	}
+}
+
+// CheckPayloads reports a payload e carries that its kind does not take.
+func (e Effect) CheckPayloads() error {
+	for _, p := range e.payloads() {
+		if !slices.Contains(EffectPayloads[e.Kind], p) {
+			return fmt.Errorf("effect %s carries a %s payload", e.Kind, p)
+		}
+	}
+	return nil
 }
 
 // Script is an exact command: argv in dir, within a time limit.

@@ -225,7 +225,7 @@ func TestApprovalJudgeEscalatesAndFailsClosed(t *testing.T) {
 			var opened core.Decision
 			h.onOpen = func(d core.Decision) {
 				opened = d
-				go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, DecisionID: d.ID, Allow: false})
+				go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, Allow: false, AnswerFx: &core.AnswerFx{DecisionID: d.ID}})
 			}
 
 			ans := m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": "rm -rf /tmp/x"}})
@@ -366,7 +366,7 @@ func TestApprovalJudgeOmitsBypassSandboxFromPromptButKeepsOnCard(t *testing.T) {
 	var opened core.Decision
 	h.onOpen = func(d core.Decision) {
 		opened = d
-		go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, DecisionID: d.ID, Allow: false})
+		go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, Allow: false, AnswerFx: &core.AnswerFx{DecisionID: d.ID}})
 	}
 
 	in := map[string]any{
@@ -413,7 +413,7 @@ func TestApprovalEscalationCarriesShape(t *testing.T) {
 			var opened core.Decision
 			h.onOpen = func(d core.Decision) {
 				opened = d
-				go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, DecisionID: d.ID, Allow: true})
+				go m.answer("t_1", core.Effect{Kind: core.EffectAnswer, Allow: true, AnswerFx: &core.AnswerFx{DecisionID: d.ID}})
 			}
 			m.canUseTool(s, cli.Msg{"request_id": "r1", "tool_name": "Bash", "input": map[string]any{"command": c.cmd}})
 			got := ""
