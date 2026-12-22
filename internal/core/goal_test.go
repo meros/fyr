@@ -35,6 +35,11 @@ func prChange(id string, phase Phase, st PRState) Change {
 		PR: &PR{URL: "https://github.com/acme/api/pull/1", Repo: "acme/api", Number: 1, State: st, Draft: true}}
 }
 
+// branchChange is a code change on a local branch with no PR.
+func branchChange(id string, phase Phase, by string) Change {
+	return Change{ID: id, Key: id, Kind: KindCode, Title: id, Branch: "feat/" + id, Phase: phase, PhaseBy: by, CreatedAt: goalNow.Add(-time.Hour)}
+}
+
 func question(t *Thread) {
 	t.Decisions = append(t.Decisions, Decision{ID: "d1", Kind: DecisionAsk, CreatedAt: goalNow})
 }
@@ -73,6 +78,11 @@ func TestPointStates(t *testing.T) {
 		}, PointOpen},
 		{"linked thread brings its PRs", GoalPoint{Threads: []string{"t1"}}, with(false, landed), PointDone},
 		{"linked thread without a PR", GoalPoint{Threads: []string{"t1"}}, nil, PointOpen},
+		// V0.branch-landed-no-head (2): a branch with no PR comes too, and counts only once git showed it merged.
+		{"linked thread brings its branch", GoalPoint{Threads: []string{"t1"}}, with(false, landed, branchChange("c_l", PhaseLanded, ByObserved)), PointDone},
+		{"linked thread's branch not merged yet", GoalPoint{Threads: []string{"t1"}}, with(false, landed, branchChange("c_l", PhaseWorking, ByAgent)), PointOpen},
+		{"linked thread's branch the agent says landed", GoalPoint{Threads: []string{"t1"}}, with(false, landed, branchChange("c_l", PhaseLanded, ByAgent)), PointOpen},
+		{"linked thread's branch only", GoalPoint{Threads: []string{"t1"}}, with(false, branchChange("c_l", PhaseLanded, ByObserved)), PointDone},
 		{"linked thread works", GoalPoint{Threads: []string{"t1"}}, with(true), PointMoving},
 		{"linked thread asks", GoalPoint{Threads: []string{"t1"}}, question, PointYours},
 		{"change in a thread that asks", GoalPoint{Changes: link("c_b")}, func(t *Thread) { t.Changes = []Change{open}; question(t) }, PointYours},

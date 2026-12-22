@@ -122,8 +122,9 @@ func (g *Goal) member(env GoalEnv, id string) *GoalThread {
 }
 
 // changesOf are the changes behind a point: those linked to it, and the PRs
-// of a thread linked to it when that thread works on this point only. A
-// change linked to a point by name counts there and nowhere else.
+// and branches of a thread linked to it when that thread works on this
+// point only (V0.branch-landed-no-head (2)). A change linked to a point by
+// name counts there and nowhere else.
 func (g *Goal) changesOf(p *GoalPoint, env GoalEnv) []goalChange {
 	var out []goalChange
 	for _, l := range p.Changes {
@@ -144,7 +145,7 @@ func (g *Goal) changesOf(p *GoalPoint, env GoalEnv) []goalChange {
 		for i := range th.T.Changes {
 			c := &th.T.Changes[i]
 			l := GoalLink{Thread: id, Change: c.ID}
-			if !c.HasForgeItem() || slices.ContainsFunc(g.Points, func(o GoalPoint) bool { return slices.ContainsFunc(o.Changes, l.same) }) {
+			if !c.HasForgeItem() && (c.Kind != KindCode || c.Branch == "") || slices.ContainsFunc(g.Points, func(o GoalPoint) bool { return slices.ContainsFunc(o.Changes, l.same) }) {
 				continue
 			}
 			out = append(out, goalChange{link: l, th: th, c: c})
