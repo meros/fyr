@@ -1,0 +1,973 @@
+# The owner socket (the machine's own command)
+
+== POST /session/once
+200 {"url":"http://fyr.localhost:7777/auth/once#<token>"}
+
+== POST /session/confirm {"cookie":"{desk-cookie}"}
+200 {"ok":true,"until":"<time>"}
+
+== POST /session/confirm {"cookie":"{phone-cookie}"}
+403 {"error":"the owner socket confirms only a session it made (fyr open, the desktop apps)","ok":false}
+
+== POST /session/confirm {"cookie":"{ro-cookie}"}
+403 {"error":"the owner socket confirms only a session it made (fyr open, the desktop apps)","ok":false}
+
+== POST /session/confirm not json
+400 {"ok":false,"error":"bad JSON: invalid character 'o' in literal null (expecting 'u')"}
+
+== POST /device/add {"name":"tablet"}
+200 {"expires":"<time>","note":"No address a phone can reach is set up: Fyr is served on this computer only. Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in.","qr":"<blob>","reachable":false,"svg":"<blob>","url":"http://fyr.localhost:7777/auth/once#<token>"}
+
+== POST /device/add
+200 {"expires":"<time>","note":"No address a phone can reach is set up: Fyr is served on this computer only. Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in.","qr":"<blob>","reachable":false,"svg":"<blob>","url":"http://fyr.localhost:7777/auth/once#<token>"}
+
+== POST /device/add not json
+400 {"ok":false,"error":"bad JSON: invalid character 'o' in literal null (expecting 'u')"}
+
+== POST /device/approve {"code":"{code}"}
+200 {"device":"waiting","id":"<waiting-client>","ok":true}
+
+== POST /device/approve {"code":"WRONG123"}
+409 {"error":"that code does not work (it may have ended)","ok":false}
+
+== POST /device/approve {"id":"{waiting}"}
+409 {"error":"that code does not work (it may have ended)","ok":false}
+
+== POST /device/approve
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /device/revoke {"id":"{phone}"}
+200 {"ok":true,"revoked":["<phone-client>"]}
+
+== POST /device/revoke {"id":"nobody"}
+404 {"error":"no such device","ok":false}
+
+== POST /device/revoke
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /device/allow {"id":"{gone}"}
+404 {"error":"no such signed-out device","ok":false}
+
+== POST /device/allow {"id":"nobody"}
+404 {"error":"no such signed-out device","ok":false}
+
+== POST /device/allow
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /device/readonly {"id":"{phone}","on":true}
+200 {"device":"phone","id":"<phone-client>","ok":true,"readOnly":true,"unlockSetupUntil":"<time>"}
+
+== POST /device/readonly {"id":"{ro}","on":false}
+200 {"device":"ro","id":"<ro-client>","ok":true,"readOnly":false}
+
+== POST /device/readonly {"id":"{phone}"}
+400 {"error":"id and on are required","ok":false}
+
+== POST /device/readonly {"id":"nobody","on":true}
+404 {"error":"no such device","ok":false}
+
+== POST /device/readonly
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /device/unlock-setup {"id":"{ro}"}
+200 {"device":"ro","ok":true,"until":"<time>"}
+
+== POST /device/unlock-setup {"id":"nobody"}
+409 {"error":"no such device","ok":false}
+
+== POST /device/unlock-setup
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /device/unlock-remove {"id":"{ro}"}
+200 {"device":"ro","ok":true}
+
+== POST /device/unlock-remove {"id":"nobody"}
+404 {"error":"no such device","ok":false}
+
+== POST /device/unlock-remove
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== GET /root/keys
+200 {"helper":false,"keys":[]}
+
+== GET /device/list
+200 {"blocked":[],"devices":[{"id":"<ro-client>","name":"ro","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<ro-client>","name":"ro","created":"<time>","lastSeen":"<time>"}],"readOnly":true,"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<desk-client>","name":"desk","how":"local","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<desk-client>","name":"desk","created":"<time>","lastSeen":"<time>"}],"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<phone-client>","name":"phone","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<phone-client>","name":"phone","created":"<time>","lastSeen":"<time>"}],"codeUntil":"<time>"},{"id":"<waiting-client>","name":"waiting","how":"code","created":"<time>","lastSeen":"<time>","count":1,"pending":true,"code":"<code>","codeUntil":"<time>"}]}
+
+== GET /auth/status
+200 {"devices":[{"id":"<ro-client>","name":"ro","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<ro-client>","name":"ro","created":"<time>","lastSeen":"<time>"}],"readOnly":true,"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<desk-client>","name":"desk","how":"local","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<desk-client>","name":"desk","created":"<time>","lastSeen":"<time>"}],"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<phone-client>","name":"phone","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<phone-client>","name":"phone","created":"<time>","lastSeen":"<time>"}],"codeUntil":"<time>"},{"id":"<waiting-client>","name":"waiting","how":"code","created":"<time>","lastSeen":"<time>","count":1,"pending":true,"code":"<code>","codeUntil":"<time>"}],"blocked":[],"audit":[{"at":"<time>","event":"confirm","by":"owner.sock","detail":"<desk-client> (the desktop app)"},{"at":"<time>","event":"read-only","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"unlock-setup-allowed","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"revoke","by":"test","detail":"<gone-client> (gone)"}],"ownerLogin":"","ownerSource":""}
+
+== POST /auth/mode {"mode":"observe"}
+410 {"error":"observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`","ok":false}
+
+== GET /device/nothing
+404 404 page not found
+
+# The owner socket on a front that keeps no sessions
+
+== POST /session/once
+503 {"error":"this front keeps no sessions"}
+
+== POST /session/confirm not json
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/add {"name":"tablet"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/add
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/add not json
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/approve {"code":"{code}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/approve {"code":"WRONG123"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/approve {"id":"{waiting}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/approve
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/revoke {"id":"{phone}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/revoke {"id":"nobody"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/revoke
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/allow {"id":"{gone}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/allow {"id":"nobody"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/allow
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/readonly {"id":"{phone}","on":true}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/readonly {"id":"{ro}","on":false}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/readonly {"id":"{phone}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/readonly {"id":"nobody","on":true}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/readonly
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/unlock-setup {"id":"{ro}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/unlock-setup {"id":"nobody"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/unlock-setup
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/unlock-remove {"id":"{ro}"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/unlock-remove {"id":"nobody"}
+503 {"error":"this front keeps no sessions"}
+
+== POST /device/unlock-remove
+503 {"error":"this front keeps no sessions"}
+
+== GET /root/keys
+503 {"error":"this front keeps no sessions"}
+
+== GET /device/list
+503 {"error":"this front keeps no sessions"}
+
+== GET /auth/status
+503 {"error":"this front keeps no sessions"}
+
+== POST /auth/mode {"mode":"observe"}
+503 {"error":"this front keeps no sessions"}
+
+# The browser
+
+== GET /api/front/auth/state [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== GET /api/front/auth/state [phone]
+200 {"devices":[{"id":"<phone-client>","name":"phone","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<phone-client>","name":"phone","created":"<time>","lastSeen":"<time>"}],"codeUntil":"<time>"},{"id":"<ro-client>","name":"ro","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<ro-client>","name":"ro","created":"<time>","lastSeen":"<time>"}],"readOnly":true,"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<desk-client>","name":"desk","how":"local","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<desk-client>","name":"desk","created":"<time>","lastSeen":"<time>"}],"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<waiting-client>","name":"waiting","how":"code","created":"<time>","lastSeen":"<time>","count":1,"pending":true,"code":"<code>","codeUntil":"<time>"}],"blocked":[],"audit":[{"at":"<time>","event":"confirm","by":"owner.sock","detail":"<desk-client> (the desktop app)"},{"at":"<time>","event":"read-only","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"unlock-setup-allowed","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"revoke","by":"test","detail":"<gone-client> (gone)"}],"ownerLogin":"","ownerSource":"","you":"<phone-client>","root":{"helper":false,"keys":[]}}
+
+== GET /api/front/auth/state [desk]
+200 {"devices":[{"id":"<desk-client>","name":"desk","how":"local","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<desk-client>","name":"desk","created":"<time>","lastSeen":"<time>"}],"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<ro-client>","name":"ro","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<ro-client>","name":"ro","created":"<time>","lastSeen":"<time>"}],"readOnly":true,"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<phone-client>","name":"phone","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<phone-client>","name":"phone","created":"<time>","lastSeen":"<time>"}],"codeUntil":"<time>"},{"id":"<waiting-client>","name":"waiting","how":"code","created":"<time>","lastSeen":"<time>","count":1,"pending":true,"code":"<code>","codeUntil":"<time>"}],"blocked":[],"audit":[{"at":"<time>","event":"confirm","by":"owner.sock","detail":"<desk-client> (the desktop app)"},{"at":"<time>","event":"read-only","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"unlock-setup-allowed","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"revoke","by":"test","detail":"<gone-client> (gone)"}],"ownerLogin":"","ownerSource":"","you":"<desk-client>","root":{"helper":false,"keys":[]}}
+
+== GET /api/front/auth/state [ro]
+200 {"devices":[{"id":"<ro-client>","name":"ro","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<ro-client>","name":"ro","created":"<time>","lastSeen":"<time>"}],"readOnly":true,"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<desk-client>","name":"desk","how":"local","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<desk-client>","name":"desk","created":"<time>","lastSeen":"<time>"}],"unlockSetupUntil":"<time>","codeUntil":"<time>"},{"id":"<phone-client>","name":"phone","how":"link","created":"<time>","lastSeen":"<time>","count":1,"sessions":[{"id":"<phone-client>","name":"phone","created":"<time>","lastSeen":"<time>"}],"codeUntil":"<time>"},{"id":"<waiting-client>","name":"waiting","how":"code","created":"<time>","lastSeen":"<time>","count":1,"pending":true,"code":"<code>","codeUntil":"<time>"}],"blocked":[],"audit":[{"at":"<time>","event":"confirm","by":"owner.sock","detail":"<desk-client> (the desktop app)"},{"at":"<time>","event":"read-only","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"unlock-setup-allowed","by":"test","detail":"<ro-client> (ro)"},{"at":"<time>","event":"revoke","by":"test","detail":"<gone-client> (gone)"}],"ownerLogin":"","ownerSource":"","you":"<ro-client>","root":{"helper":false,"keys":[]}}
+
+== POST /api/front/auth/approve {"code":"{code}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/approve {"code":"{code}"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/approve {"code":"{code}"} [desk]
+200 {"device":"waiting","ok":true}
+
+== POST /api/front/auth/approve {"code":"{code}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/approve {"id":"{waiting}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/approve {"id":"{waiting}"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/approve {"id":"{waiting}"} [desk]
+200 {"device":"waiting","ok":true}
+
+== POST /api/front/auth/approve {"id":"{waiting}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/approve {"code":"WRONG123"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/approve {"code":"WRONG123"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/approve {"code":"WRONG123"} [desk]
+409 {"error":"that code does not work (it may have ended)","ok":false}
+
+== POST /api/front/auth/approve {"code":"WRONG123"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/approve [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/approve [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/approve [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/approve [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/deny {"id":"{waiting}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/deny {"id":"{waiting}"} [phone]
+200 {"ok":true}
+
+== POST /api/front/auth/deny {"id":"{waiting}"} [desk]
+200 {"ok":true}
+
+== POST /api/front/auth/deny {"id":"{waiting}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/deny {"id":"nobody"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/deny {"id":"nobody"} [phone]
+200 {"ok":false}
+
+== POST /api/front/auth/deny {"id":"nobody"} [desk]
+200 {"ok":false}
+
+== POST /api/front/auth/deny {"id":"nobody"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/deny [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/deny [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/deny [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/deny [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/revoke {"id":"{phone}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/revoke {"id":"{phone}"} [phone]
+200 {"ok":true,"revoked":["<phone-client>"]}
+
+== POST /api/front/auth/revoke {"id":"{phone}"} [desk]
+200 {"ok":true,"revoked":["<phone-client>"]}
+
+== POST /api/front/auth/revoke {"id":"{phone}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/revoke {"id":"{ro}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/revoke {"id":"{ro}"} [phone]
+200 {"ok":true,"revoked":["<ro-client>"]}
+
+== POST /api/front/auth/revoke {"id":"{ro}"} [desk]
+200 {"ok":true,"revoked":["<ro-client>"]}
+
+== POST /api/front/auth/revoke {"id":"{ro}"} [ro]
+200 {"ok":true,"revoked":["<ro-client>"]}
+
+== POST /api/front/auth/revoke {"id":"nobody"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/revoke {"id":"nobody"} [phone]
+200 {"ok":false,"revoked":null}
+
+== POST /api/front/auth/revoke {"id":"nobody"} [desk]
+200 {"ok":false,"revoked":null}
+
+== POST /api/front/auth/revoke {"id":"nobody"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/revoke [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/revoke [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/revoke [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/revoke [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/allow {"id":"{gone}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/allow {"id":"{gone}"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/allow {"id":"{gone}"} [desk]
+409 {"error":"no such signed-out device","ok":false}
+
+== POST /api/front/auth/allow {"id":"{gone}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/allow {"id":"nobody"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/allow {"id":"nobody"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/allow {"id":"nobody"} [desk]
+409 {"error":"no such signed-out device","ok":false}
+
+== POST /api/front/auth/allow {"id":"nobody"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/allow [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/allow [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/allow [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/allow [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/add {"name":"tablet"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/add {"name":"tablet"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/add {"name":"tablet"} [desk]
+200 {"expires":"<time>","note":"No address a phone can reach is set up: Fyr is served on this computer only. Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in.","qr":"<blob>","reachable":false,"svg":"<blob>","url":"http://fyr.localhost:7777/auth/once#<token>"}
+
+== POST /api/front/auth/add {"name":"tablet"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/add [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/add [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/add [desk]
+200 {"expires":"<time>","note":"No address a phone can reach is set up: Fyr is served on this computer only. Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in.","qr":"<blob>","reachable":false,"svg":"<blob>","url":"http://fyr.localhost:7777/auth/once#<token>"}
+
+== POST /api/front/auth/add [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/add not json [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/add not json [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/add not json [desk]
+400 {"ok":false,"error":"bad JSON: invalid character 'o' in literal null (expecting 'u')"}
+
+== POST /api/front/auth/add not json [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/readonly {"id":"{phone}","on":true} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/readonly {"id":"{phone}","on":true} [phone]
+200 {"device":"phone","id":"<phone-client>","ok":true,"readOnly":true,"unlockSetupUntil":"<time>"}
+
+== POST /api/front/auth/readonly {"id":"{phone}","on":true} [desk]
+200 {"device":"phone","id":"<phone-client>","ok":true,"readOnly":true,"unlockSetupUntil":"<time>"}
+
+== POST /api/front/auth/readonly {"id":"{phone}","on":true} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/readonly {"id":"{ro}","on":false} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/readonly {"id":"{ro}","on":false} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/readonly {"id":"{ro}","on":false} [desk]
+200 {"device":"ro","id":"<ro-client>","ok":true,"readOnly":false}
+
+== POST /api/front/auth/readonly {"id":"{ro}","on":false} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/readonly {"id":"{phone}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/readonly {"id":"{phone}"} [phone]
+400 {"error":"id and on are required","ok":false}
+
+== POST /api/front/auth/readonly {"id":"{phone}"} [desk]
+400 {"error":"id and on are required","ok":false}
+
+== POST /api/front/auth/readonly {"id":"{phone}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/readonly {"id":"nobody","on":true} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/readonly {"id":"nobody","on":true} [phone]
+404 {"error":"no such device","ok":false}
+
+== POST /api/front/auth/readonly {"id":"nobody","on":true} [desk]
+404 {"error":"no such device","ok":false}
+
+== POST /api/front/auth/readonly {"id":"nobody","on":true} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/readonly [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/readonly [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/readonly [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/readonly [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/unlock-setup {"id":"{ro}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock-setup {"id":"{ro}"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/unlock-setup {"id":"{ro}"} [desk]
+200 {"device":"ro","ok":true,"until":"<time>"}
+
+== POST /api/front/auth/unlock-setup {"id":"{ro}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/unlock-setup {"id":"nobody"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock-setup {"id":"nobody"} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/unlock-setup {"id":"nobody"} [desk]
+409 {"error":"no such device","ok":false}
+
+== POST /api/front/auth/unlock-setup {"id":"nobody"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/unlock-setup [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock-setup [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/auth/unlock-setup [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/unlock-setup [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/unlock-remove {"id":"{ro}"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock-remove {"id":"{ro}"} [phone]
+200 {"device":"ro","ok":true}
+
+== POST /api/front/auth/unlock-remove {"id":"{ro}"} [desk]
+200 {"device":"ro","ok":true}
+
+== POST /api/front/auth/unlock-remove {"id":"{ro}"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/unlock-remove {"id":"nobody"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock-remove {"id":"nobody"} [phone]
+404 {"error":"no such device","ok":false}
+
+== POST /api/front/auth/unlock-remove {"id":"nobody"} [desk]
+404 {"error":"no such device","ok":false}
+
+== POST /api/front/auth/unlock-remove {"id":"nobody"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/unlock-remove [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock-remove [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/unlock-remove [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/unlock-remove [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/mode {"mode":"observe"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/mode {"mode":"observe"} [phone]
+410 {"error":"observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`","ok":false}
+
+== POST /api/front/auth/mode {"mode":"observe"} [desk]
+410 {"error":"observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`","ok":false}
+
+== POST /api/front/auth/mode {"mode":"observe"} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"enrol"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"enrol"} [phone]
+403 {"error":"setting up a passkey needs the machine that runs Fyr: run fyr open there and set it up within 10 minutes, or fyr device unlock-setup ID there","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"enrol"} [desk]
+200 {"ok":true,"publicKey":{"attestation":"none","authenticatorSelection":{"residentKey":"preferred","userVerification":"required"},"challenge":"<blob>","excludeCredentials":null,"pubKeyCredParams":[{"alg":-7,"type":"public-key"},{"alg":-8,"type":"public-key"},{"alg":-257,"type":"public-key"}],"rp":{"id":"fyr.localhost","name":"Fyr"},"timeout":60000,"user":{"displayName":"Fyr · desk","id":"<b64id>","name":"Fyr · desk"}}}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"enrol"} [ro]
+200 {"ok":true,"publicKey":{"attestation":"none","authenticatorSelection":{"authenticatorAttachment":"platform","residentKey":"preferred","userVerification":"required"},"challenge":"<blob>","excludeCredentials":null,"pubKeyCredParams":[{"alg":-7,"type":"public-key"},{"alg":-8,"type":"public-key"},{"alg":-257,"type":"public-key"}],"rp":{"id":"fyr.localhost","name":"Fyr"},"timeout":60000,"user":{"displayName":"Fyr · ro","id":"<b64id>","name":"Fyr · ro"}}}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"unlock"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"unlock"} [phone]
+409 {"error":"this device is not read-only: it needs no unlock","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"unlock"} [desk]
+409 {"error":"this device is not read-only: it needs no unlock","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"unlock"} [ro]
+409 {"error":"no unlock is set up for this device at this address","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"confirm"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"confirm"} [phone]
+409 {"error":"no unlock is set up for this device at this address","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"confirm"} [desk]
+409 {"error":"no unlock is set up for this device at this address","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"confirm"} [ro]
+409 {"error":"a read-only device changes no one's trust: a full device or the machine that runs Fyr can","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"other"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"other"} [phone]
+400 {"error":"purpose is enrol, unlock or confirm","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"other"} [desk]
+400 {"error":"purpose is enrol, unlock or confirm","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"other"} [ro]
+400 {"error":"purpose is enrol, unlock or confirm","ok":false}
+
+== POST /api/front/auth/passkey/challenge [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/challenge [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/passkey/challenge [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/passkey/challenge [ro]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/passkey/enrol {} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/enrol {} [phone]
+403 {"error":"setting up a passkey needs the machine that runs Fyr: run fyr open there and set it up within 10 minutes, or fyr device unlock-setup ID there","ok":false}
+
+== POST /api/front/auth/passkey/enrol {} [desk]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/auth/passkey/enrol {} [ro]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/auth/passkey/enrol [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/passkey/enrol [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/passkey/enrol [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/passkey/enrol [ro]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/unlock {} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/unlock {} [phone]
+403 {"error":"this device is not read-only: it needs no unlock","ok":false}
+
+== POST /api/front/auth/unlock {} [desk]
+403 {"error":"this device is not read-only: it needs no unlock","ok":false}
+
+== POST /api/front/auth/unlock {} [ro]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/auth/confirm {} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/confirm {} [phone]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/auth/confirm {} [desk]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/auth/confirm {} [ro]
+403 {"error":"a read-only device changes no one's trust: a full device or the machine that runs Fyr can","ok":false}
+
+== POST /api/front/auth/lock [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/lock [phone]
+200 {"ok":false}
+
+== POST /api/front/auth/lock [desk]
+200 {"ok":false}
+
+== POST /api/front/auth/lock [ro]
+200 {"ok":false}
+
+== POST /api/front/root/key/challenge [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/root/key/challenge [phone]
+200 {"ok":true,"publicKey":{"attestation":"none","authenticatorSelection":{"authenticatorAttachment":"platform","residentKey":"preferred","userVerification":"required"},"challenge":"<blob>","excludeCredentials":null,"pubKeyCredParams":[{"alg":-7,"type":"public-key"},{"alg":-8,"type":"public-key"},{"alg":-257,"type":"public-key"}],"rp":{"id":"fyr.localhost","name":"Fyr"},"timeout":60000,"user":{"displayName":"Fyr Run as root · phone","id":"<b64id>","name":"Fyr Run as root · phone"}}}
+
+== POST /api/front/root/key/challenge [desk]
+200 {"ok":true,"publicKey":{"attestation":"none","authenticatorSelection":{"authenticatorAttachment":"platform","residentKey":"preferred","userVerification":"required"},"challenge":"<blob>","excludeCredentials":null,"pubKeyCredParams":[{"alg":-7,"type":"public-key"},{"alg":-8,"type":"public-key"},{"alg":-257,"type":"public-key"}],"rp":{"id":"fyr.localhost","name":"Fyr"},"timeout":60000,"user":{"displayName":"Fyr Run as root · desk","id":"<b64id>","name":"Fyr Run as root · desk"}}}
+
+== POST /api/front/root/key/challenge [ro]
+200 {"ok":true,"publicKey":{"attestation":"none","authenticatorSelection":{"authenticatorAttachment":"platform","residentKey":"preferred","userVerification":"required"},"challenge":"<blob>","excludeCredentials":null,"pubKeyCredParams":[{"alg":-7,"type":"public-key"},{"alg":-8,"type":"public-key"},{"alg":-257,"type":"public-key"}],"rp":{"id":"fyr.localhost","name":"Fyr"},"timeout":60000,"user":{"displayName":"Fyr Run as root · ro","id":"<b64id>","name":"Fyr Run as root · ro"}}}
+
+== POST /api/front/root/key {} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/root/key {} [phone]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/root/key {} [desk]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/root/key {} [ro]
+403 {"error":"the passkey's request ended: try again","ok":false}
+
+== POST /api/front/root/key/forget {"id":"nobody"} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/root/key/forget {"id":"nobody"} [phone]
+404 {"error":"this device made no such key","ok":false}
+
+== POST /api/front/root/key/forget {"id":"nobody"} [desk]
+404 {"error":"this device made no such key","ok":false}
+
+== POST /api/front/root/key/forget {"id":"nobody"} [ro]
+404 {"error":"this device made no such key","ok":false}
+
+== POST /api/front/root/key/forget [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/root/key/forget [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/root/key/forget [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/root/key/forget [ro]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /auth/once {"token":"nothing"} [none]
+410 {"error":"that link no longer works: run fyr open again","ok":false}
+
+== POST /auth/once {"token":"nothing"} [phone]
+410 {"error":"that link no longer works: run fyr open again","ok":false}
+
+== POST /auth/once {"token":"nothing"} [desk]
+410 {"error":"that link no longer works: run fyr open again","ok":false}
+
+== POST /auth/once {"token":"nothing"} [ro]
+410 {"error":"that link no longer works: run fyr open again","ok":false}
+
+== POST /auth/once [none]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /auth/once [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /auth/once [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /auth/once [ro]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /auth/code [none] (sets a session)
+200 {"code":"<new code>","ok":true,"pending":true,"until":"<time>"}
+
+== POST /auth/code [phone]
+200 {"ok":true,"signedIn":true}
+
+== POST /auth/code [desk]
+200 {"ok":true,"signedIn":true}
+
+== POST /auth/code [ro]
+200 {"ok":true,"signedIn":true}
+
+== GET /auth/status [none]
+200 {"state":"none"}
+
+== GET /auth/status [phone]
+200 {"state":"in"}
+
+== GET /auth/status [desk]
+200 {"state":"in"}
+
+== GET /auth/status [ro]
+200 {"state":"in"}
+
+# The browser's peer routes
+
+== GET /api/front/peer/state [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/peer/invite {} [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/peer/invite {} [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/peer/invite {} [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/peer/remove [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/peer/remove [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/peer/remove [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/peer/remove [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/peer/ignore [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/peer/ignore [phone]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/peer/ignore [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/peer/ignore [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+== POST /api/front/peer/join [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/peer/join [phone]
+403 {"error":"this changes who is trusted and needs a passkey, which this device has none of: set one up in Settings → Sign-in, or run the command on the machine that runs Fyr (fyr device …, fyr pair)","ok":false,"passkey":false,"stepUp":true}
+
+== POST /api/front/peer/join [desk]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/peer/join [ro]
+403 {"error":"A read-only device never changes who is trusted, unlocked or not: do it from a full device or on the machine that runs Fyr.","ok":false,"trust":true}
+
+# The browser's routes without the front's middleware, with no session
+
+== GET /api/front/auth/state [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/auth/approve {"code":"{code}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/approve {"id":"{waiting}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/approve {"code":"WRONG123"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/approve [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/deny {"id":"{waiting}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/deny {"id":"nobody"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/deny [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/revoke {"id":"{phone}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/revoke {"id":"{ro}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/revoke {"id":"nobody"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/revoke [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/allow {"id":"{gone}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/allow {"id":"nobody"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/allow [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/add {"name":"tablet"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/add [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/add not json [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/readonly {"id":"{phone}","on":true} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/readonly {"id":"{ro}","on":false} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/readonly {"id":"{phone}"} [none]
+400 {"error":"id and on are required","ok":false}
+
+== POST /api/front/auth/readonly {"id":"nobody","on":true} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/readonly [none]
+400 {"ok":false,"error":"bad JSON: EOF"}
+
+== POST /api/front/auth/unlock-setup {"id":"{ro}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/unlock-setup {"id":"nobody"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/unlock-setup [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/unlock-remove {"id":"{ro}"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/unlock-remove {"id":"nobody"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/unlock-remove [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/mode {"mode":"observe"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"enrol"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"unlock"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"confirm"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/challenge {"purpose":"other"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/challenge [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/enrol {} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/passkey/enrol [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/unlock {} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/confirm {} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/auth/lock [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/root/key/challenge [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/root/key {} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/root/key/forget {"id":"nobody"} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/root/key/forget [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== GET /api/front/peer/state [none]
+401 {"error":"this device is not signed in","ok":false,"pending":false,"signedOut":true}
+
+== POST /api/front/peer/invite {} [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/peer/remove [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/peer/ignore [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+
+== POST /api/front/peer/join [none]
+403 {"error":"sign in first: run fyr open on the machine that runs Fyr","ok":false}
+

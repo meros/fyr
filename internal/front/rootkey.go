@@ -96,11 +96,9 @@ func (f *Front) rootState(client string, fresh bool) RootState {
 // rootKeyAPI is this client's own ceremony: it makes a key, or forgets one
 // it made. Both change only the client's own record (class view): the key
 // approves nothing until the owner adds it at the machine.
-func (f *Front) rootKeyAPI(mux muxer, need func(http.ResponseWriter, *http.Request) (principal.Principal, bool)) {
+func (f *Front) rootKeyAPI(mux muxer, need browserGuard) {
 	st := f.opt.Auth
-	refuse := func(w http.ResponseWriter, code int, err error) {
-		api.WriteJSON(w, code, map[string]any{"ok": false, "error": err.Error()})
-	}
+	refuse := func(w http.ResponseWriter, code int, err error) { api.Fail(w, code, err.Error()) }
 	mux.HandleFunc("POST /api/front/root/key/challenge", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {

@@ -98,7 +98,7 @@ func authCommand(word string, args []string) error {
 		return pairCommand(*data, *addr, rest)
 	}
 	if word == "rotate-key" {
-		out, err := ownerCall(*data, "POST", "/host/rotate", nil)
+		out, err := ownerCall(*data, "POST", session.OwnerPathHostRotate, nil)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func authCommand(word string, args []string) error {
 	verb, more := rest[0], rest[1:]
 	switch word + " " + verb {
 	case "auth status":
-		out, err := ownerCall(*data, "GET", "/auth/status", nil)
+		out, err := ownerCall(*data, "GET", session.OwnerPathAuthStatus, nil)
 		if err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ func authCommand(word string, args []string) error {
 			return fmt.Errorf("usage: fyr auth owner [LOGIN]")
 		}
 		if len(more) == 0 {
-			out, err := ownerCall(*data, "GET", "/auth/owner", nil)
+			out, err := ownerCall(*data, "GET", session.OwnerPathAuthOwner, nil)
 			if err != nil {
 				return err
 			}
@@ -132,7 +132,7 @@ func authCommand(word string, args []string) error {
 			}
 			return nil
 		}
-		out, err := ownerCall(*data, "POST", "/auth/owner", map[string]string{"login": more[0]})
+		out, err := ownerCall(*data, "POST", session.OwnerPathAuthOwner, map[string]string{"login": more[0]})
 		if err != nil {
 			return err
 		}
@@ -146,7 +146,7 @@ func authCommand(word string, args []string) error {
 	case "auth enforce":
 		fmt.Println("Fyr always asks for sign-in; there is nothing to switch on.")
 	case "device add":
-		out, err := ownerCall(*data, "POST", "/device/add", map[string]string{"name": *name})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceAdd, map[string]string{"name": *name})
 		if err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ func authCommand(word string, args []string) error {
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr device approve CODE")
 		}
-		out, err := ownerCall(*data, "POST", "/device/approve", map[string]string{"code": more[0]})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceApprove, map[string]string{"code": more[0]})
 		if err != nil {
 			return err
 		}
@@ -173,7 +173,7 @@ func authCommand(word string, args []string) error {
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr device revoke ID")
 		}
-		out, err := ownerCall(*data, "POST", "/device/revoke", map[string]string{"id": more[0]})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceRevoke, map[string]string{"id": more[0]})
 		if err != nil {
 			return err
 		}
@@ -182,7 +182,7 @@ func authCommand(word string, args []string) error {
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr device allow ID")
 		}
-		out, err := ownerCall(*data, "POST", "/device/allow", map[string]string{"id": more[0]})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceAllow, map[string]string{"id": more[0]})
 		if err != nil {
 			return err
 		}
@@ -191,7 +191,7 @@ func authCommand(word string, args []string) error {
 		if len(more) != 2 || (more[1] != "on" && more[1] != "off") {
 			return fmt.Errorf("usage: fyr device readonly ID on|off")
 		}
-		out, err := ownerCall(*data, "POST", "/device/readonly", map[string]any{"id": more[0], "on": more[1] == "on"})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceReadOnly, map[string]any{"id": more[0], "on": more[1] == "on"})
 		if err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func authCommand(word string, args []string) error {
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr device unlock-setup ID")
 		}
-		out, err := ownerCall(*data, "POST", "/device/unlock-setup", map[string]string{"id": more[0]})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceUnlockSetup, map[string]string{"id": more[0]})
 		if err != nil {
 			return err
 		}
@@ -216,13 +216,13 @@ func authCommand(word string, args []string) error {
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr device unlock-remove ID")
 		}
-		out, err := ownerCall(*data, "POST", "/device/unlock-remove", map[string]string{"id": more[0]})
+		out, err := ownerCall(*data, "POST", session.OwnerPathDeviceUnlockRemove, map[string]string{"id": more[0]})
 		if err != nil {
 			return err
 		}
 		fmt.Printf("%v can no longer unlock: its passkeys are removed.\n", out["device"])
 	case "host list":
-		out, err := ownerCall(*data, "GET", "/host/list", nil)
+		out, err := ownerCall(*data, "GET", session.OwnerPathHostList, nil)
 		if err != nil {
 			return err
 		}
@@ -256,7 +256,7 @@ func authCommand(word string, args []string) error {
 			fmt.Println(formatConfigChanged(c, runtime.GOOS))
 		}
 	case "host busy": // V0.owner-host-busy: exits 1 when this host runs anything
-		out, err := ownerCall(*data, "GET", "/host/busy", nil)
+		out, err := ownerCall(*data, "GET", session.OwnerPathHostBusy, nil)
 		if err != nil {
 			return err
 		}
@@ -271,7 +271,7 @@ func authCommand(word string, args []string) error {
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr host remove ID")
 		}
-		if _, err := ownerCall(*data, "POST", "/host/remove", map[string]string{"id": more[0]}); err != nil {
+		if _, err := ownerCall(*data, "POST", session.OwnerPathHostRemove, map[string]string{"id": more[0]}); err != nil {
 			return err
 		}
 		fmt.Printf("%s is removed from the roster, for ever: its link closed, what it signed counts for nothing. The next sync tells the other installs.\n", more[0])
@@ -279,12 +279,12 @@ func authCommand(word string, args []string) error {
 		if len(more) != 2 || (more[1] != "on" && more[1] != "off") {
 			return fmt.Errorf("usage: fyr host drive ID on|off")
 		}
-		if _, err := ownerCall(*data, "POST", "/host/drive", map[string]any{"id": more[0], "on": more[1] == "on"}); err != nil {
+		if _, err := ownerCall(*data, "POST", session.OwnerPathHostDrive, map[string]any{"id": more[0], "on": more[1] == "on"}); err != nil {
 			return err
 		}
 		fmt.Printf("%s %s drive this host.\n", more[0], map[string]string{"on": "may", "off": "may not"}[more[1]])
 	case "device list":
-		out, err := ownerCall(*data, "GET", "/device/list", nil)
+		out, err := ownerCall(*data, "GET", session.OwnerPathDeviceList, nil)
 		if err != nil {
 			return err
 		}
@@ -372,7 +372,7 @@ func writeStatus(w io.Writer, out map[string]any) {
 // other install) and `fyr pair CODE [-addr host:port]` (join with one).
 func pairCommand(data, addr string, args []string) error {
 	if len(args) == 0 {
-		out, err := ownerCall(data, "POST", "/pair/invite", nil)
+		out, err := ownerCall(data, "POST", session.OwnerPathPairInvite, nil)
 		if err != nil {
 			return err
 		}
@@ -383,7 +383,7 @@ func pairCommand(data, addr string, args []string) error {
 		fmt.Printf("%v\nThe invite works once, for 10 minutes. On the other install run: fyr pair %v\n(add -addr host:port when it cannot find this install by itself)\n", code, code)
 		return nil
 	}
-	out, err := ownerCall(data, "POST", "/pair/join", map[string]string{"code": args[0], "addr": addr})
+	out, err := ownerCall(data, "POST", session.OwnerPathPairJoin, map[string]string{"code": args[0], "addr": addr})
 	if err != nil {
 		return err
 	}

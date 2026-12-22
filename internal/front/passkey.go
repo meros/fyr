@@ -19,7 +19,6 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/httpguard"
-	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/push"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/webauthn"
@@ -81,13 +80,11 @@ func (f *Front) lockState(r *http.Request, client string) LockState {
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
-// passkeyAPI is the client's own ceremonies and the owner's two switches of a
-// client's unlock.
-func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http.Request) (principal.Principal, bool)) {
+// passkeyAPI is the client's own passkey ceremonies. The owner's two
+// switches of a client's unlock are deviceOps.
+func (f *Front) passkeyAPI(mux muxer, need browserGuard) {
 	st := f.opt.Auth
-	refuse := func(w http.ResponseWriter, code int, err error) {
-		api.WriteJSON(w, code, map[string]any{"ok": false, "error": err.Error()})
-	}
+	refuse := func(w http.ResponseWriter, code int, err error) { api.Fail(w, code, err.Error()) }
 	mux.HandleFunc("POST /api/front/auth/passkey/challenge", func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {
@@ -169,7 +166,7 @@ func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http
 				"timeout":          60000,
 			}})
 		default:
-			api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "purpose is enrol, unlock or confirm"})
+			api.Fail(w, http.StatusBadRequest, "purpose is enrol, unlock or confirm")
 		}
 	})
 	mux.HandleFunc("POST /api/front/auth/passkey/enrol", func(w http.ResponseWriter, r *http.Request) {
@@ -245,47 +242,13 @@ func (f *Front) passkeyAPI(mux muxer, need, wide func(http.ResponseWriter, *http
 			api.WriteJSON(w, 200, map[string]any{"ok": st.Lock(DeviceOf(r))})
 		}
 	})
-	// The owner's: let a read-only client set up its unlock (it widens what
-	// the client can do, so it needs step-up), and take its unlock away.
-	mux.HandleFunc("POST /api/front/auth/unlock-setup", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := wide(w, r)
-		if !ok {
-			return
-		}
-		var b struct{ ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		until, c, err := f.allowUnlockSetup(b.ID, "device:"+p.ID)
-		if err != nil {
-			refuse(w, http.StatusConflict, err)
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c, "until": until.UTC()})
-	})
-	mux.HandleFunc("POST /api/front/auth/unlock-remove", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := need(w, r)
-		if !ok {
-			return
-		}
-		var b struct{ ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		c, err := st.RemovePasskeys(b.ID, "device:"+p.ID)
-		if err != nil {
-			refuse(w, http.StatusNotFound, err)
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
-	})
 }
 
 // hasDevice: the request has a session of its own (a ceremony is the
 // session's); else it answers 403.
 func hasDevice(w http.ResponseWriter, r *http.Request) bool {
 	if DeviceOf(r) == nil {
-		api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "sign in first"})
+		api.Fail(w, http.StatusForbidden, "sign in first")
 		return false
 	}
 	return true

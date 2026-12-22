@@ -45,7 +45,7 @@ func (f *Front) authOnce(w http.ResponseWriter, r *http.Request) {
 		}
 		token, d, err := f.opt.Auth.Redeem(body.Token, cookieOf(r), BrowserName(r.UserAgent()))
 		if err != nil {
-			api.WriteJSON(w, http.StatusGone, map[string]any{"ok": false, "error": err.Error()})
+			api.Fail(w, http.StatusGone, err.Error())
 			return
 		}
 		if token != "" {
@@ -79,7 +79,7 @@ func (f *Front) authCode(w http.ResponseWriter, r *http.Request) {
 	}
 	token, d, err := st.Pending(session.HowCode, BrowserName(r.UserAgent()), "")
 	if err != nil {
-		api.WriteJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": err.Error()})
+		api.Fail(w, http.StatusTooManyRequests, err.Error())
 		return
 	}
 	setSession(w, token, r.TLS != nil || httpguard.IsViaServe(r))
@@ -233,6 +233,9 @@ func (f *Front) authState() AuthState {
 
 const notBlocked = "no such signed-out device"
 
+// signInFirst is the refusal of a browser's call that needs a session.
+const signInFirst = "sign in first: run fyr open on the machine that runs Fyr"
+
 // AuthState is GET /api/front/auth/state (Settings → Sign-in): the clients
 // signed in on this install and the others, with the devices that wait; the
 // ones that were signed out and can be allowed again; the newest audit lines
@@ -251,9 +254,10 @@ type AuthState struct {
 	Root *RootState `json:"root,omitempty"`
 }
 
-// authAPI is Settings → Devices (desktop and phone): the browser's calls
-// that need a signed-in device; trust-widening ones (approve, add) need one
-// that has lived a while.
+// authAPI is Settings → Sign-in (desktop and phone): the browser's calls
+// that need a signed-in device; trust-widening ones (approve, allow, add)
+// need the passkey step-up. The device operations are deviceOps, mounted
+// here with the browser's guard.
 func (f *Front) authAPI(mux muxer) {
 	st := f.opt.Auth
 	if st == nil {
@@ -262,7 +266,7 @@ func (f *Front) authAPI(mux muxer) {
 	need := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) {
 		p, ok := signedIn(r)
 		if !ok {
-			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "sign in first: run fyr open on the machine that runs Fyr"})
+			api.Fail(w, http.StatusForbidden, signInFirst)
 		}
 		return p, ok
 	}
@@ -286,95 +290,27 @@ func (f *Front) authAPI(mux muxer) {
 		}
 		return p, f.stepUp(w, r)
 	}
-	mux.HandleFunc("POST /api/front/auth/approve", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := wide(w, r); !ok {
-			return
+	for _, op := range deviceOps {
+		if _, p := op.paths(); p != "" {
+			mux.HandleFunc("POST "+p, op.browserHandler(f, need, wide))
 		}
-		var b struct{ Code, ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
+	}
+	mux.HandleFunc("POST /api/front/auth/deny", guarded(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
+		func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
+			p, _ := signedIn(r)
+			return map[string]any{"ok": st.Deny(b.ID, "device:"+p.ID)}, nil
+		})))
+	f.passkeyAPI(mux, need) // V0.passkey-unlock
+	f.rootKeyAPI(mux, need) // V0.root-key
+}
+
+// guarded is h once guard let the call through; guard answers a refusal itself.
+func guarded(guard browserGuard, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := guard(w, r); ok {
+			h(w, r)
 		}
-		var d *session.Device
-		var err error
-		if b.ID != "" {
-			d, err = st.ApproveDevice(b.ID, sessionID(r))
-		} else {
-			d, err = st.ApproveCode(b.Code, sessionID(r))
-		}
-		if err != nil {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": d.Name})
-	})
-	mux.HandleFunc("POST /api/front/auth/deny", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := need(w, r)
-		if !ok {
-			return
-		}
-		var b struct{ ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": st.Deny(b.ID, "device:"+p.ID)})
-	})
-	mux.HandleFunc("POST /api/front/auth/revoke", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := need(w, r)
-		if !ok {
-			return
-		}
-		var b struct{ ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		gone := st.Revoke(b.ID, "device:"+p.ID)
-		api.WriteJSON(w, 200, map[string]any{"ok": len(gone) > 0, "revoked": gone})
-	})
-	// Allowing a signed-out client again widens trust, as approving one does.
-	mux.HandleFunc("POST /api/front/auth/allow", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := wide(w, r)
-		if !ok {
-			return
-		}
-		var b struct{ ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		c, ok := st.Allow(b.ID, "device:"+p.ID)
-		if !ok {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": notBlocked})
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "device": c.Name})
-	})
-	mux.HandleFunc("POST /api/front/auth/add", func(w http.ResponseWriter, r *http.Request) {
-		p, ok := wide(w, r)
-		if !ok {
-			return
-		}
-		var b struct{ Name string }
-		if !api.DecodeOptional(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		// The browser's own origin when a phone can reach it too (Serve, LAN);
-		// on fyr.localhost the phone's origin, as fyr device add (V0.device-add-origin).
-		origin := originOf(r)
-		loopback := origin
-		if httpguard.LocalHost(r.Host) {
-			origin = ""
-		}
-		api.WriteJSON(w, 200, f.addLink(origin, loopback, b.Name, p.ID))
-	})
-	f.readOnlyRoute(mux, need, wide) // V0.readonly-client
-	f.passkeyAPI(mux, need, wide)    // V0.passkey-unlock
-	f.rootKeyAPI(mux, need)          // V0.root-key
-	mux.HandleFunc("POST /api/front/auth/mode", func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := need(w, r); !ok {
-			return
-		}
-		drain(r)
-		api.WriteJSON(w, http.StatusGone, map[string]any{"ok": false, "error": session.ErrNoModes.Error()})
-	})
+	}
 }
 
 // streams tracks each signed-in client's open streams, so a sign-out closes them.
