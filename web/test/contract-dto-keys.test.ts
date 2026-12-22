@@ -20,7 +20,11 @@ import type { SlashCommand } from "../src/slash.ts";
 import type { SystemAgentsView } from "../src/system-agents.ts";
 import type { UpdatesView } from "../src/updates.ts";
 import type { FsDir, FsListing } from "../src/types/state.ts";
-import type { Profile } from "../src/types/project.ts";
+import type { Profile, Project, ProjectGroup, QuietHours, ResolvedProject } from "../src/types/project.ts";
+import type { StateDTO } from "../src/types/state.ts";
+import type { ThreadDTO } from "../src/types/thread.ts";
+import type { HostInfo } from "../src/hosts.ts";
+import type { FyrEventBase } from "../src/types/events.ts";
 import type { ThreadLoadReply } from "../src/thread-load.ts";
 import type { HandoverPlan } from "../src/handover.ts";
 import type { ChangesDTO, FilePatchDTO } from "../src/changes.ts";
@@ -49,6 +53,30 @@ type Covered<T, J> = [Missing<T, J>] extends [never] ? true : Missing<T, J>;
 type Expect<X extends true> = X;
 
 // Keys the client adds itself, never sent by the host, are left out with Omit and the reason.
+
+/** A thread as a host sends it. host, hostId, hostOffline, rid: the front stamps the host a record came from (decision
+ *  0031). */
+type ThreadWire = Omit<ThreadDTO, "host" | "hostId" | "hostOffline" | "rid">;
+
+/** A host sends quiet hours as a list of windows; the single object is the form of a host from before the list. */
+type ListQuiet<T extends { quiet?: unknown }> = Omit<T, "quiet"> & { quiet?: QuietHours[] };
+
+/** A project as a host sends it. host, hostId, rid: the front stamps them. imageFrom, members: the client links
+ *  records itself (decision 0034). deleted: only on the stream's `{id, deleted}` frame. by: a map in Go, so its keys
+ *  are not fixed there. */
+type ProjectWire = Omit<ListQuiet<Project>, "host" | "hostId" | "rid" | "imageFrom" | "members" | "deleted" | "by" | "effective"> & {
+  effective?: ListQuiet<ResolvedProject>;
+};
+
+/** GET /api/state as a host sends it. deploy, hostMarks and a front's hosts' deploy, update, freeze and profiles are
+ *  `any` in Go (each passes on what another part sent), so their keys are checked where they are made, not here. */
+type StateWire = Omit<StateDTO, "threads" | "projects" | "projectGroups" | "deploy" | "hostMarks" | "hosts"> & {
+  threads: ThreadWire[];
+  projects: ProjectWire[];
+  projectGroups?: ListQuiet<ProjectGroup>[];
+  hosts?: Omit<HostInfo, "deploy" | "update" | "freeze" | "profiles">[];
+};
+
 export type Contract = [
   Expect<Covered<AutoDeploySetting, Full<typeof import("./fixtures/dto/autoDeploy.json")>>>,
   Expect<Covered<AutoMergeRepo[], Full<typeof import("./fixtures/dto/autoMerge.json")>>>,
@@ -78,13 +106,18 @@ export type Contract = [
   Expect<Covered<Omit<HostUsageQuota, "hostId" | "host">, Full<typeof import("./fixtures/dto/usageQuota.json")>>>,
   Expect<Covered<AuthState, Full<typeof import("./fixtures/dto/authState.json")>>>,
   Expect<Covered<PeerState, Full<typeof import("./fixtures/dto/peerState.json")>>>,
+  Expect<Covered<ThreadWire, Full<typeof import("./fixtures/dto/thread.json")>>>,
+  Expect<Covered<ProjectWire, Full<typeof import("./fixtures/dto/project.json")>>>,
+  Expect<Covered<StateWire, Full<typeof import("./fixtures/dto/state.json")>>>,
+  // data: each event type's own JSON; the host's log keeps it as raw bytes, so only the envelope is checked here.
+  Expect<Covered<FyrEventBase & { type: string }, Full<typeof import("./fixtures/dto/event.json")>>>,
 ];
 
 /** The endpoints checked above, so a fixture the Go side adds is not left unchecked. */
 export const CHECKED = [
   "autoDeploy", "autoMerge", "systemAgents", "setup", "updates", "providers", "providersFound", "profiles", "quota", "load", "threadLoad",
   "prDetail", "handoverPlan", "commands", "fsList", "fsDirs", "search", "filesStat", "changes", "filePatch", "usage", "usageOverhead", "usageQuota",
-  "authState", "peerState",
+  "authState", "peerState", "thread", "project", "state", "event",
 ];
 
 test("every fixture the Go side writes has a key check here", () => {
