@@ -5,6 +5,12 @@
 // command to the host that owns the record, and keeps the last state of a
 // host that went offline, marked read-only. It never touches an engine or a
 // store, also when its host runs in the same process.
+//
+// Locks. Front.mu guards the caches of every link and the front's own
+// records. Two locks may be taken while it is held, and nothing is taken
+// while either is held: Front.runMu (Run's context) and notifier.mu (the
+// delayed pushes, notify.go). So the order is Front.mu, then runMu or
+// notifier.mu; the notifier never calls back into Front with its lock held.
 package front
 
 import (
