@@ -11,6 +11,7 @@ import (
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/heavy"
 	"github.com/meros/fyr/internal/hostload"
+	"github.com/meros/fyr/internal/roothelper"
 )
 
 // wireGuard connects the memory guard: the heavy-work machinery to the
@@ -82,8 +83,9 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	// V0.153: on a thrashing host the agents wait; Fyr kills no CLI for
 	// being slow and restarts none into the same thrash.
 	mgr.SetPressure(adm.Thrashing)
-	b.eng.HostName = b.hostName         // V0.163: the heavy-job answers name this host
-	b.eng.FolderEnv = engine.FolderArgv // V0.run-folder-env: a Run card runs in its folder's direnv
+	b.eng.HostName = b.hostName                                     // V0.163: the heavy-job answers name this host
+	b.eng.FolderEnv = engine.FolderArgv                             // V0.run-folder-env: a Run card runs in its folder's direnv
+	b.eng.RootOffers = filepath.Join(b.data, roothelper.OffersFile) // V0.root-any-host: fyr root key add reads it
 	sd := engine.SlotDeps{
 		SlotActive:  hp.jobs.Active, // #174
 		SlotSignals: mech.Sample, SlotGrowth: hp.jobs.Growth, SlotPolicy: adm.Policy,

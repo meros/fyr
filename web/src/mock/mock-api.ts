@@ -26,6 +26,8 @@ import { asHostId, type HostId } from "../hostid.ts";
 import { baseName } from "../paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
 import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
+import { setRootReader } from "../root-host.ts";
+import { mockRootKeys, mockRootReader, mockRootSend } from "./mock-root.ts";
 
 /** V0.device-add-origin: `?mock=…&noorigin=1` is an install with neither tls nor Tailscale Serve. Read once at load (the
  *  phone app rewrites the URL when it starts). */
@@ -56,6 +58,9 @@ export function createMockApi(scenario: string): Api {
   if (readOnly) for (const d of mockAuth.devices) if (d.id === "dev_you") d.readOnly = true;
   // V0.root-run, for screenshots: &rootkey=1 gives this device a Run as root key, so a root card offers its passkey.
   const rootKey = q.get("rootkey") === "1";
+  // V0.root-any-host, for screenshots and the layout test: &root=ready|setup|helper|terminal is what each host says of
+  // Run as root; without it the hosts say nothing, as an older Fyr.
+  setRootReader(mockRootReader(q.get("root"), q.get("ask")), mockRootSend);
   // V0.137: the load, kept so that a reorder (host.slotOrder) shows on the next read.
   const load: HostLoad[] = q.get("slots") ? mockQueueLoad(q.get("slots")!) : mockLoad();
   const loadAt = Date.now(); // V0.undeclared-mock-age: each read shows the load as of that read
@@ -565,7 +570,7 @@ export function createMockApi(scenario: string): Api {
     // V0.157: Settings → Devices: this device, a phone on Tailscale with three sessions, a tablet added by a link and one
     // that waits with a code.
     async authState() {
-      return answer(() => JSON.parse(JSON.stringify(mockAuth)) as AuthState);
+      return answer(() => ({ ...(JSON.parse(JSON.stringify(mockAuth)) as AuthState), ...(q.get("root") ? { root: { helper: true, keys: rootKey ? mockRootKeys() : [] } } : {}) }));
     },
     // V0.159: Settings → Hosts: a paired Mac, a box vouched for by it, a tagged node that needs an invite.
     async peerState() {

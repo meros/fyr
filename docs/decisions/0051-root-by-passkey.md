@@ -78,3 +78,10 @@ Three things must not become true:
 | 2 | the Run card on desktop and phone, the one exception for a locked client, removal at sign-out |
 
 Each slice starts with red tests. Slice 1 is reviewed on its own for security before it merges.
+
+## Amendment 1 (2026-12-22, V0.root-any-host): any host
+
+- The front may hand a client's public key to a host as an offer. An offer approves nothing; section 3 stands: only root's own proof on that host adds the key.
+- That proof may start from the client: its press shows the password prompt on the host's own screen, with the key's fingerprint in it. The password is typed there and never passes through Fyr.
+- A removal is owed until every host has made it.
+- A client that is set up on a host trusts the machine that serves its page to show the true script, for root on that host too.

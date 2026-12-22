@@ -184,9 +184,9 @@ test("V0.passkey-step-up: a full device's line says when it has a passkey or may
   );
 });
 
-// V0.root-key (decision 0051 3): a Run as root key belongs to an address; its row says whether the machine has it.
-test("this device's Run as root keys at this address, and their words", async () => {
-  const { rootKeysHere, rootKeyWords } = await import("../src/devices.ts");
+// V0.root-key (decision 0051 3): a Run as root key belongs to an address.
+test("this device's Run as root keys at this address", async () => {
+  const { rootKeysHere } = await import("../src/devices.ts");
   const k = {
     id: "a",
     name: "phone · host-a.example.ts.net",
@@ -204,10 +204,4 @@ test("this device's Run as root keys at this address, and their words", async ()
     ["a"],
   );
   assert.deepEqual(rootKeysHere(undefined, "x"), []);
-  assert.match(
-    rootKeyWords(k),
-    /run fyr root key add and check that it shows this fingerprint/,
-  );
-  assert.match(rootKeyWords({ ...k, added: true }), /^Added on this machine/);
-  assert.match(rootKeyWords({ ...k, synced: true }), /also guards root/);
 });

@@ -179,35 +179,41 @@ var hostRoutes = map[string]Class{
 	// card's script. It runs nothing and changes no record; the press that
 	// carries the passkey's answer is the write (access.RootProof).
 	"POST /api/threads/{id}/root/begin": View,
-	"POST /api/root/forget":             Write, // V0.root-run: the front, at a client's sign-out
-	"GET /api/quota":                    Read,
-	"GET /api/usage":                    Read,
-	"GET /api/usage/overhead":           Read,
-	"GET /api/usage/quota":              Read,
-	"GET /api/load":                     Read,
-	"GET /api/threads/{id}/load":        Read,
-	"POST /api/board/visit":             View,
-	"POST /api/search":                  Write, // runs a model
-	"GET /api/autoMerge":                Read,
-	"GET /api/systemAgents":             Read,
-	"GET /api/autoDeploy":               Read,
-	"GET /api/setup":                    Read,
-	"GET /api/updates":                  Read,
-	"GET /api/updates/{build}/{name}":   Read,
-	"GET /api/profiles":                 Read,
-	"GET /api/providers":                Read,
-	"GET /api/providers/found":          Read,
-	"GET /api/projects/{id}/icon":       Read,
-	"POST /api/projects/{id}/icon":      Write,
-	"POST /api/attachments":             Write,
-	"GET /api/attachments/{id}":         Read,
-	"GET /api/previews/{id}":            Read,
-	"GET /api/previews/{id}/{path...}":  Read,
-	"GET /api/fs/list":                  Read,
-	"GET /api/fs/recent":                Read,
-	"GET /api/fs/repos":                 Read,
-	"POST /api/fs/mkdir":                Write,
-	"/mcp":                              Write, // the agents' endpoint; never a client's
+	// V0.root-any-host: an offered key approves nothing until root's password
+	// adds it here, so a locked phone may send its own; the prompt for that
+	// password shows on this host's screen, so asking for it is a write.
+	"GET /api/root":                    Read,
+	"POST /api/root/offer":             View,
+	"POST /api/root/ask":               Write,
+	"POST /api/root/forget":            Write, // V0.root-run: the front, at a client's sign-out
+	"GET /api/quota":                   Read,
+	"GET /api/usage":                   Read,
+	"GET /api/usage/overhead":          Read,
+	"GET /api/usage/quota":             Read,
+	"GET /api/load":                    Read,
+	"GET /api/threads/{id}/load":       Read,
+	"POST /api/board/visit":            View,
+	"POST /api/search":                 Write, // runs a model
+	"GET /api/autoMerge":               Read,
+	"GET /api/systemAgents":            Read,
+	"GET /api/autoDeploy":              Read,
+	"GET /api/setup":                   Read,
+	"GET /api/updates":                 Read,
+	"GET /api/updates/{build}/{name}":  Read,
+	"GET /api/profiles":                Read,
+	"GET /api/providers":               Read,
+	"GET /api/providers/found":         Read,
+	"GET /api/projects/{id}/icon":      Read,
+	"POST /api/projects/{id}/icon":     Write,
+	"POST /api/attachments":            Write,
+	"GET /api/attachments/{id}":        Read,
+	"GET /api/previews/{id}":           Read,
+	"GET /api/previews/{id}/{path...}": Read,
+	"GET /api/fs/list":                 Read,
+	"GET /api/fs/recent":               Read,
+	"GET /api/fs/repos":                Read,
+	"POST /api/fs/mkdir":               Write,
+	"/mcp":                             Write, // the agents' endpoint; never a client's
 }
 
 // frontRoutes are the front's browser routes (Front.RoutePatterns).
@@ -263,6 +269,10 @@ var frontRoutes = map[string]Class{
 	"POST /api/front/root/key/challenge": View,
 	"POST /api/front/root/key":           View,
 	"POST /api/front/root/key/forget":    View,
+	// V0.root-any-host: sends this client's own key to a host, where it waits;
+	// ask also shows the password prompt on that host's screen.
+	"POST /api/front/root/key/offer": View,
+	"POST /api/front/root/key/ask":   Write,
 
 	"/api/":                Read, // answers that it is not a host's route
 	"/mcp":                 Read, // not found: agents talk to their host

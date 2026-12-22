@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -174,13 +175,16 @@ func b64url(b []byte) string { return base64RawURL.EncodeToString(b) }
 
 var base64RawURL = base64.RawURLEncoding
 
-// RootForget takes keys out of this host's root helper: a signed-out
-// client's Run as root keys (0051 3: removing takes less trust than adding,
+// RootForget takes keys out of this host's root helper and out of the
+// offers that wait: a signed-out client's Run as root keys, or one the owner
+// removed (0051 3: removing takes less trust than adding,
 // and signing a client out does it on every host that can be reached). A key
 // the helper does not hold, or a host with no helper, is no error. It
 // answers how many it took out.
 func (e *Engine) RootForget(ids []string) (int, error) {
 	n := 0
+	e.forgetOffers(ids)
+	defer e.rootInfoStale()
 	for _, id := range ids {
 		if id == "" {
 			continue
@@ -194,7 +198,25 @@ func (e *Engine) RootForget(ids []string) (int, error) {
 		}
 		if err := c.Remove(id); err == nil {
 			n++
-			log.Printf("root: a signed-out device's key %.8s… left the helper", id)
+			log.Printf("root: the key %.8s… left the helper", id)
+		}
+	}
+	// "No such key" and a removal that failed read alike above: a key that
+	// is still there is an error, so the front tries again.
+	c, err := roothelper.Dial(e.rootSocket())
+	if errors.Is(err, roothelper.ErrNoHelper) {
+		return n, nil
+	}
+	if err != nil {
+		return n, err
+	}
+	left, err := c.Keys()
+	if err != nil {
+		return n, err
+	}
+	for _, k := range left {
+		if slices.Contains(ids, k.ID) {
+			return n, fmt.Errorf("%s is still in the root helper", k.Name)
 		}
 	}
 	return n, nil

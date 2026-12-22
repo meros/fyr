@@ -2207,7 +2207,7 @@ try {
   check(r.afterUser && r.beforeMsg, `V0.run-cards-in-conversation ${front}: the card is not where the agent asked ${JSON.stringify(r)}`);
   check(r.moves && r.innerScroll === 0, `V0.run-cards-in-conversation ${front}: the card does not scroll with the messages, or its output scrolls by itself ${JSON.stringify(r)}`);
   check(!r.wide && r.sideways === 0 && r.outside === 0, `V0.149 ${front}: a command scrolls sideways or a card leaves the screen ${JSON.stringify(r)}`);
-  check(r.title === "Run on desk" && r.why === "Mount the SD card and mint the badge onto it", `V0.149 ${front}: the card's title or why ${JSON.stringify(r)}`);
+  check(r.title === "Run as root on desk" && r.why === "Mount the SD card and mint the badge onto it", `V0.149 ${front}: the card's title or why ${JSON.stringify(r)}`);
   check(r.cmd.includes("/nix/store/prc4…-nfc-mint") && r.cmd.startsWith("sudo /nix/store/prc4…-"), `V0.149 ${front}: the command is not shortened in the middle: ${r.cmd}`);
   // V0.next-step-dock, V0.one-decision: the waiting request's card is in the dock above the composer; the conversation
   // keeps one line that points there, not the command a second time.
@@ -2295,6 +2295,23 @@ try {
   const no = await evaluate("({ off: document.querySelector('.dockrun .runc-b button').disabled, line: document.querySelector('.dockrun .runc-root')?.textContent ?? '' })");
   check(no.off && /^No password prompt can show on desk: no polkit authentication agent/.test(no.line), `V0.149 ${front}: without a polkit agent ${JSON.stringify(no)}`);
   await shot(`runcard-${front}-nopolkit.png`);
+  // V0.root-any-host: where the host takes this device's passkey, one run button and the password beside it.
+  const at = (q) => (front === "desktop" ? navigate(`${origin}/${url}${q}`, `${ready} && !!document.querySelector('.dockrun .runc-b')`) : openScreen({ url: `${url}${q}`, ready: `${ready} && !!document.querySelector('.dockrun .runc-b')` }, w, h));
+  const LABELS = "[...document.querySelectorAll('.dockrun .runc-b button')].map((b) => b.textContent.trim()).filter(Boolean).join('|')";
+  await at("&root=ready&rootkey=1");
+  await waitFor(`${LABELS}.includes('Use password')`, { soft: true });
+  const rdy = await evaluate(LABELS);
+  check(rdy === "Run as root|Use password|Copy|Not now", `V0.root-any-host ${front}: a card on a host that takes the passkey has ${rdy}`);
+  // Not set up, and no password prompt there: the setup stands in the place of the buttons, whole and inside the card.
+  await at("&root=terminal&rootprompt=no&rootkey=1");
+  await waitFor(`${LABELS}.startsWith('Set up passkey')`, { soft: true });
+  const off = await evaluate(LABELS);
+  check(off === "Set up passkey|Copy|Not now", `V0.root-any-host ${front}: a card that cannot run yet has ${off}`);
+  await evaluate("[...document.querySelectorAll('.dockrun .runc-b button')].find((b) => b.textContent.trim() === 'Set up passkey').click()");
+  await waitFor("/fyr root key add ab12-cd34-ef56-7890/.test(document.querySelector('.dockrun .rootsetup')?.textContent ?? '')", { soft: true });
+  const su = await evaluate(`(() => { const s = document.querySelector('.dockrun .rootsetup'), b = document.querySelector('.dockrun .ab'); if (!s) return null; const bs = [...s.querySelectorAll('button')].map((x) => x.getBoundingClientRect().height); return { cmd: /fyr root key add ab12-cd34-ef56-7890/.test(s.textContent), row: !!document.querySelector('.dockrun .runc-b'), side: s.scrollWidth - s.clientWidth, cut: s.scrollHeight - s.clientHeight, minH: Math.min(...bs), reach: getComputedStyle(b).overflowY !== 'hidden' || b.scrollHeight <= b.clientHeight + 1 }; })()`);
+  check(su && su.cmd && !su.row && su.side <= 1 && su.cut <= 1 && su.reach && (front === "desktop" || su.minH >= 44), `V0.root-any-host ${front}: the setup in the card ${JSON.stringify(su)}`);
+  await shot(`runcard-${front}-rootsetup.png`);
 } catch (e) {
   failures.push(`V0.149 ${front}: ${e.message}`);
 }

@@ -12,3 +12,5 @@
 6. **What this does not stop** (0051 Threats). The helper cannot see what the phone showed. fyrd serves the page and runs as the owner's user, so code already running as that user can show one script and have another signed. The proof shows that the owner approved something, with this key, now. The signature covers the script's text, not the files it calls.
 
 *Tests:* `internal/engine` `TestARootCardApprovedWithAPasskeyRunsThroughTheHelperOnly` (a real helper on a socket and a soft passkey: the begin, a wrong digest, a replayed token, a plain card with a proof, the run through the helper with no pkexec), `TestRootBeginWithoutAHelperKeepsPkexec`, `TestRootForgetTakesKeysOutOfTheHelper`; `internal/session` `TestSigningOutDropsTheClientsRootKeys`; `internal/front` the read-only gate (a bare root press refused, a proven one let through, the begin not refused); web `runcard.test.ts`.
+
+*Amended by V0.root-any-host: one run button by the passkey or the password; a host that is away loses a signed-out device's key once it is back.*

@@ -55,6 +55,30 @@ let
       echo "fyr: could not give ${cfg.user} the PSI trigger on ${agentsSlice} ($f); the guard reads every 10 s" >&2
     fi
   '';
+  # V0.root-any-host: what the password prompt says when it adds a key to
+  # fyr-root. It names the key's fingerprint (the command line ends with it)
+  # and always asks: no kept authorization. scripts/install-linux.sh writes
+  # the same file.
+  rootPolicy = pkgs.writeTextFile {
+    name = "fyr-root-polkit-action";
+    destination = "/share/polkit-1/actions/io.github.meros.fyr.root.policy";
+    text = ''
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+        <policyconfig>
+          <action id="io.github.meros.fyr.root-key">
+            <description>Let another device approve root commands on this computer through Fyr</description>
+            <message>Fyr: let another device approve root commands on this computer? Go on only if that device shows the same key as the end of this line: $(command_line)</message>
+            <defaults>
+              <allow_any>auth_admin</allow_any>
+              <allow_inactive>auth_admin</allow_inactive>
+              <allow_active>auth_admin</allow_active>
+            </defaults>
+            <annotate key="org.freedesktop.policykit.exec.path">/run/current-system/sw/bin/fyr-root</annotate>
+          </action>
+        </policyconfig>
+    '';
+  };
 in
 {
   options.services.fyr = {
@@ -402,7 +426,10 @@ in
       "services.fyr.profiles and quota are ignored: agents run on the providers in Settings → Providers, which also say where quota is read. Remove them (V0.profiles-gone).";
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && cfg.peerPort != null) [ cfg.peerPort ];
     environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package # 0038: the Linux app
-      ++ lib.optional cfg.rootHelper.enable cfg.rootHelper.package; # 0051: fyr root key add finds it here
+      ++ lib.optionals cfg.rootHelper.enable [
+        cfg.rootHelper.package # 0051: fyr root key add finds it here
+        rootPolicy
+      ];
     environment.etc."fyr/config.json".text = configJSON;
 
     # Tailscale Serve keeps its config in tailscaled; this unit sets it at boot

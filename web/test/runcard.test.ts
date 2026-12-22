@@ -57,7 +57,7 @@ test("V0.149 (4): root: Run as root, the polkit line, and off with the reason wh
   const no = cardLook(req({ root: true }), [], { host: "lab", rootPrompt: "no polkit authentication agent runs in your session" });
   assert.ok(no.runOff);
   assert.equal(no.rootLine, "No password prompt can show on lab: no polkit authentication agent runs in your session. Copy the command and run it in a terminal there.");
-  assert.equal(no.folder, "~/src/fyr · as root");
+  assert.equal(no.folder, "~/src/fyr");
 });
 
 test("V0.149 (3): running shows Stop and the streamed output; after it the exit code, Run again and Close", () => {
@@ -180,33 +180,44 @@ test("V0.run-card-rerun: a succeeded Run card asks before running again; fresh a
   assert.deepEqual(sent[0], ["action.run", { on: "thread", action: "run-1", digest: "d1" }]);
 });
 
-test("V0.root-run: a device that could have a passkey and has none is told where to make it", () => {
-  const l = cardLook(req({ root: true }), [], { host: "desk", passkeyHint: true });
-  assert.equal(l.passkey, null);
-  assert.equal(l.rootLine, "The password prompt shows on desk's screen. A passkey on this device could approve it instead: make one in Settings → Sign-in → Run as root.");
-  assert.equal(cardLook(req({}), [], { passkeyHint: true }).rootLine, null, "a plain card says nothing of root");
+test("V0.root-any-host: a root card has one run button, by the passkey where it works", () => {
+  const o = req({ root: true });
+  const pw = cardLook(o, [], { host: "desk", way: "none" });
+  assert.deepEqual([pw.run, pw.by, pw.password, pw.setup, pw.runOff], ["Run as root", "password", null, false, null]);
+  assert.equal(pw.rootLine, "The password prompt shows on desk's screen.");
+
+  const pk = cardLook(o, [], { host: "desk", way: "ready" });
+  assert.deepEqual([pk.run, pk.by, pk.password, pk.setup], ["Run as root", "passkey", "Use password", false]);
+  assert.equal(pk.rootLine, "Your passkey approves exactly this script, once, on desk.");
+
+  // No password prompt there: the passkey still runs it, and no button is offered that could only fail.
+  const far = cardLook(o, [], { host: "lab", way: "ready", rootPrompt: "no agent" });
+  assert.deepEqual([far.run, far.by, far.password, far.runOff], ["Run as root", "passkey", null, null]);
+
+  const running = cardLook(o, [run({ running: true })], { way: "ready" });
+  assert.deepEqual([running.password, running.runOff], [null, "It is running"]);
+  assert.equal(cardLook(o, [run({ ok: true, endedAt: at })], { way: "ready" }).run, "Run again");
+  assert.equal(cardLook(req({}), [], { way: "ready", key: true }).rootLine, null, "a plain card says nothing of root");
 });
 
-test("V0.root-run: a root card offers the passkey beside Run as root, which stays as it was", () => {
-  const without = cardLook(req({ root: true }), [], { host: "desk" });
-  assert.equal(without.passkey, null);
-  assert.equal(without.rootLine, "The password prompt shows on desk's screen.");
+test("V0.root-any-host: a device that is not set up on the card's host is offered it there", () => {
+  const o = req({ root: true });
+  const near = cardLook(o, [], { host: "desk", way: "setup" });
+  assert.deepEqual([near.run, near.by, near.setup], ["Run as root", "password", true]);
+  const far = cardLook(o, [], { host: "lab", way: "setup", rootPrompt: "no agent" });
+  assert.deepEqual([far.run, far.setup], [null, true], "Set up stands in the place of a button that cannot work");
+  assert.match(far.rootLine ?? "", /^No password prompt can show on lab: no agent\. Set up a passkey/);
+  // A host that has not said (an older Fyr) is tried with the key this device has.
+  assert.equal(cardLook(o, [], { way: "unknown", key: true }).by, "passkey");
+  assert.equal(cardLook(o, [], { way: "unknown" }).by, "password");
+});
 
-  const l = cardLook(req({ root: true }), [], { host: "desk", passkey: true });
-  assert.equal(l.passkey, "Approve with passkey");
-  assert.equal(l.run, "Run as root");
-  assert.equal(l.runOff, null);
-  assert.equal(l.rootLine, "Approve it with this device's passkey, or Run as root for the password prompt on desk's screen.");
-
-  // No password prompt on the host: Run as root is off as before, the passkey still approves.
-  const no = cardLook(req({ root: true }), [], { host: "lab", rootPrompt: "no polkit authentication agent runs in your session", passkey: true });
-  assert.equal(no.passkey, "Approve with passkey");
-  assert.equal(no.runOff, "No password prompt can show on lab: no polkit authentication agent runs in your session. Copy the command and run it in a terminal there.");
-  assert.match(no.rootLine ?? "", /Approve it with this device's passkey/);
-
-  assert.equal(cardLook(req({}), [], { passkey: true }).passkey, null, "a plain card has no passkey");
-  assert.equal(cardLook(req({ root: true }), [run({ running: true })], { passkey: true }).passkey, null, "not while it runs");
-  assert.equal(cardLook(req({ root: true }), [run({ ok: true, endedAt: at })], { passkey: true }).passkey, "Run again with passkey");
+test("V0.root-any-host: a root card names its host and the files the approval does not cover", () => {
+  const l = cardLook(req({ root: true, command: "install -m 0755 /tmp/build/tool /usr/local/bin/tool\n./setup.sh" }), [], { host: "lab" });
+  assert.equal(l.title, "Run as root on lab");
+  assert.match(l.risk ?? "", /\/tmp\/build\/tool, \.\/setup\.sh/);
+  assert.equal(cardLook(req({ root: true, command: "systemctl restart nginx" }), [], {}).risk, null);
+  assert.equal(cardLook(req({ command: "./setup.sh" }), [], {}).risk, null, "a plain card runs as the owner anyway");
 });
 
 test("V0.root-run: the passkey press sends action.run with the helper's token and the assertion, once approved", async () => {

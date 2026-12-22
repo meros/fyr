@@ -8,6 +8,7 @@ import { lastRun, pressArgs, quote } from "./offers.ts";
 import type { Ask } from "./confirm.ts";
 import { shortFolder } from "./paths.ts";
 import type { Item } from "./conversation.ts";
+import { changeablePaths, type RootWay } from "./root-host.ts";
 
 /** A Nix store path shortened in the middle: /nix/store/<32-char hash>-name as /nix/store/<4>…-name. */
 export function shortStore(s: string): string {
@@ -113,19 +114,25 @@ export function cardsKey(t: Pick<Thread, "runs"> & { offers?: Offer[] }): string
 export type CardState = "fresh" | "running" | "ok" | "failed";
 
 interface CardLook {
-  /** "Run on lab", or "Run" when the host is not known */
+  /** "Run on lab" or "Run as root on lab"; without the host when it is not known */
   title: string;
   why: string;
-  /** the folder, "~/src/fyr", with " · as root" for a root request */
+  /** the folder, "~/src/fyr" */
   folder: string;
-  /** the run button: Run, Run as root, Run again */
-  run: string;
+  /** the run button: Run, Run as root, Run again; null when it could only fail and Set up passkey stands in its place */
+  run: string | null;
+  /** V0.root-any-host: what the run button uses: this device's passkey, or the host's own password prompt */
+  by: "passkey" | "password";
   /** why the run button is off, or null */
   runOff: string | null;
-  /** a root request: where the password prompt shows, or why it cannot */
+  /** a root request: how it is approved, or why it cannot be */
   rootLine: string | null;
-  /** V0.root-run: the passkey button of a root request on a device with a Run as root key, or null */
-  passkey: string | null;
+  /** V0.root-any-host: the other way, beside a passkey: the password on the host's screen; null when it cannot show */
+  password: string | null;
+  /** V0.root-any-host: this device can be set up to approve root on the host */
+  setup: boolean;
+  /** V0.root-any-host: files the script uses that a program running as the owner can change, or null */
+  risk: string | null;
   /** Not now before the first run, Close after */
   close: string;
   state: CardState;
@@ -135,36 +142,46 @@ interface CardLook {
 }
 
 /** What one card shows. `host` is the thread's host; `rootPrompt` the host's word on why root cannot ask (V0.149 (4));
- *  `passkey` that this device can approve a root request with its passkey (V0.root-run: it has a Run as root key and the
- *  browser can use it). The passkey is an extra way: Run as root and its password prompt stay as they were.
- *  `passkeyHint`: this device could have one and has none, so the root line says where to make it (0051 4). */
-export function cardLook(o: Offer, runs: OfferRun[] | undefined, opts: { host?: string; rootPrompt?: string; passkey?: boolean; passkeyHint?: boolean }): CardLook {
+ *  `way` what this device can do for root there (root-host.ts), and `key` that it has a Run as root key at all: a host
+ *  that has not said (`unknown`) is tried with it. V0.root-any-host: a root card has one run button, which takes the
+ *  passkey where it works and else the password on the host's screen; it is not offered where neither can. */
+export function cardLook(o: Offer, runs: OfferRun[] | undefined, opts: { host?: string; rootPrompt?: string; way?: RootWay; key?: boolean }): CardLook {
   const r = lastRun(runs, o.id);
   const state: CardState = !r ? "fresh" : r.running ? "running" : r.ok ? "ok" : "failed";
   const host = opts.host || "";
-  const folder = `${o.cwd ? shortFolder(o.cwd) : "the thread's folder"}${o.root ? " · as root" : ""}`;
+  const there = host || "the host";
+  const folder = `${o.cwd ? shortFolder(o.cwd) : "the thread's folder"}`;
+  const way = opts.way ?? "unknown";
+  const passkey = !!o.root && (way === "ready" || (way === "unknown" && !!opts.key));
+  const setup = !!o.root && (way === "setup" || way === "helper") && state !== "running";
+  let run: string | null = state === "fresh" || state === "running" ? (o.root ? "Run as root" : "Run") : "Run again";
   let rootLine: string | null = null;
   let runOff: string | null = state === "running" ? "It is running" : null;
-  const passkey = o.root && opts.passkey && state !== "running" ? (state === "fresh" ? "Approve with passkey" : "Run again with passkey") : null;
+  let password: string | null = null;
   if (o.root) {
-    const screen = host ? `${host}'s` : "the host's";
-    if (opts.rootPrompt) {
-      const off = `No password prompt can show on ${host || "the host"}: ${opts.rootPrompt}.`;
-      runOff = runOff ?? `${off} Copy the command and run it in a terminal there.`;
-      rootLine = passkey
-        ? `${off} Approve it with this device's passkey, or copy the command and run it in a terminal there.`
-        : `${off} Copy the command and run it in a terminal there.`;
-    } else rootLine = passkey ? `Approve it with this device's passkey, or Run as root for the password prompt on ${screen} screen.` : `The password prompt shows on ${screen} screen.`;
-    if (!passkey && opts.passkeyHint) rootLine += " A passkey on this device could approve it instead: make one in Settings → Sign-in → Run as root.";
+    if (passkey) {
+      rootLine = `Your passkey approves exactly this script, once, on ${there}.`;
+      if (!opts.rootPrompt && (state === "fresh" || state === "failed")) password = "Use password";
+    } else if (opts.rootPrompt) {
+      const off = `No password prompt can show on ${there}: ${opts.rootPrompt}.`;
+      const copy = "Copy the command and run it in a terminal there.";
+      runOff = runOff ?? `${off} ${copy}`;
+      if (setup) run = null;
+      rootLine = setup ? `${off} Set up a passkey to approve it from this device, or copy the command and run it in a terminal there.` : `${off} ${copy}`;
+    } else rootLine = `The password prompt shows on ${host ? `${host}'s` : "the host's"} screen.`;
   }
+  const files = o.root && state !== "ok" ? changeablePaths(o.command ?? "") : [];
   return {
-    title: host ? `Run on ${host}` : "Run",
+    title: `${o.root ? "Run as root" : "Run"}${host ? ` on ${host}` : ""}`,
     why: o.why ?? o.label,
     folder,
-    run: state === "fresh" || state === "running" ? (o.root ? "Run as root" : "Run") : "Run again",
+    run,
+    by: passkey ? "passkey" : "password",
     runOff,
     rootLine,
-    passkey,
+    password,
+    setup,
+    risk: files.length ? `It uses files that any program of yours can change: ${files.join(", ")}. Approving covers the script above, not what is in them.` : null,
     close: state === "fresh" ? "Not now" : "Close",
     state,
     result: state === "ok" ? `Succeeded (exit ${r?.exit ?? 0})` : state === "failed" ? `Failed${r?.exit ? ` (exit ${r.exit})` : ""}` : null,
