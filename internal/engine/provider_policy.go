@@ -2,7 +2,6 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -209,16 +208,8 @@ func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID
 			}
 		}
 	}
-	effPolicy := policy
-	if !policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 && len(ps) > 0 {
-		prim := make([]core.ProviderEntry, 0, len(ps))
-		for _, p := range ps {
-			prim = append(prim, core.ProviderEntry{Profile: p.ID})
-		}
-		effPolicy.Primary = prim
-	}
 	res := providerpick.Pick(providerpick.Input{
-		Policy:   effPolicy,
+		Policy:   providerpick.ChildPolicy(policy, ps),
 		Project:  project,
 		Profiles: ps,
 		Quotas:   quotas,
@@ -226,24 +217,8 @@ func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID
 		Now:      now,
 		Accounts: accounts,
 	})
-	pickModel := func(p provider.Profile, entryModel string) string {
-		if reqModel != "" && (len(p.Models) == 0 || slices.Contains(p.Models, reqModel)) {
-			return reqModel
-		}
-		return entryModel
+	if !res.Found {
+		return "", "", "", providerpick.NoneError(project, res.Reason)
 	}
-	if res.Found {
-		p := byID[res.Entry.Profile]
-		return res.Entry.Profile, pickModel(p, res.Entry.Model), res.Entry.Effort, nil
-	}
-	if project != nil && project.Name != "" {
-		if res.Reason != "" {
-			return "", "", "", fmt.Errorf("no allowed ready provider for %s on this host (%s)", project.Name, res.Reason)
-		}
-		return "", "", "", fmt.Errorf("no allowed ready provider for %s on this host", project.Name)
-	}
-	if res.Reason != "" {
-		return "", "", "", fmt.Errorf("no allowed ready provider on this host (%s)", res.Reason)
-	}
-	return "", "", "", errors.New("no allowed ready provider on this host")
+	return res.Entry.Profile, providerpick.ChildModel(byID[res.Entry.Profile], reqModel, res.Entry.Model), res.Entry.Effort, nil
 }
