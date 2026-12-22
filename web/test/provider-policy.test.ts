@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
 import { handoverTargets, handoverTargetsForHost } from "../src/handover.ts";
 import { effectiveProviders, projectDefaults } from "../src/projects.ts";
-import { addPolicyEntry, isPolicyExpanded, movePolicyEntry, policyHasPaidEntry, policyMixesCLIs, removePolicyEntry, reorderPolicyTier, updatePolicyEntry } from "../src/provider-policy.ts";
+import { addPolicyEntry, isPolicyExpanded, movePolicyEntry, policyHasPaidEntry, policyMixesCLIs, removePolicyEntry, reorderPolicyTier, updatePolicyEntry, withFirstEntry } from "../src/provider-policy.ts";
 import type { Profile, Project } from "../src/types/project.ts";
 import { hid, TH, thread } from "./helpers.ts";
 
@@ -157,4 +157,12 @@ test("Decision 0046 §6: policyHasPaidEntry and policyMixesCLIs drive fallback c
   assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }], fallback: [{ profile: "k1" }] }, mixed), false);
   assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }], fallback: [{ profile: "a1" }] }, mixed), true);
   assert.equal(policyMixesCLIs({ primary: [{ profile: "c1" }, { profile: "a1" }] }, mixed), true);
+});
+
+// V0.providers-one-form: the simple Default provider row edits the first Primary entry and sends providers.
+test("withFirstEntry edits the first Primary entry", () => {
+  assert.deepEqual(withFirstEntry({}, { profile: "claude", model: "", effort: "" }), { primary: [{ profile: "claude", model: "", effort: "" }] });
+  assert.deepEqual(withFirstEntry({ primary: [{ profile: "claude", effort: "high" }] }, { model: "opus" }), { primary: [{ profile: "claude", model: "opus", effort: "high" }] });
+  assert.deepEqual(withFirstEntry({ primary: [{ profile: "claude" }] }, { profile: "" }), { primary: [] }, "None removes it");
+  assert.deepEqual(withFirstEntry({ primary: [], strict: true }, { model: "opus" }), { primary: [], strict: true }, "a model without a provider is no entry");
 });

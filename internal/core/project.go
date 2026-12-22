@@ -15,19 +15,15 @@ type Project struct {
 	ID string `json:"id"`
 	// Folder is a full path on this host; threads that run in it or below
 	// land in the project. "" means threads are only filed by hand.
-	Folder  string `json:"folder,omitempty"`
-	Edited  bool   `json:"edited,omitempty"` // the user changed it
-	Name    string `json:"name"`
-	Color   string `json:"color"` // a name from Palette
-	Icon    Icon   `json:"icon"`
-	Profile string `json:"profile,omitempty"`
-	Model   string `json:"model,omitempty"`
-	// Effort is the default effort of a new thread here, when its model takes
-	// one (V0.model-choice); "" leaves it to the provider.
-	Effort string `json:"effort,omitempty"`
+	Folder string `json:"folder,omitempty"`
+	Edited bool   `json:"edited,omitempty"` // the user changed it
+	Name   string `json:"name"`
+	Color  string `json:"color"` // a name from Palette
+	Icon   Icon   `json:"icon"`
 	// Providers is the project's host-local provider policy (decision 0046,
 	// V0.provider-policy): ordered Primary and Fallback tiers and fail-closed
-	// Strict isolation. nil falls back to legacy Profile/Model/Effort.
+	// Strict isolation. Its first Primary entry is the default provider, model
+	// and effort of a new thread here; nil is none.
 	Providers *ProviderPolicy `json:"providers,omitempty"`
 	Quiet     QuietHours      `json:"quiet,omitempty"` // quiet hours (V0.46): a list of windows
 	// QuietNow is the end of a quiet stretch the owner started by hand
@@ -150,22 +146,64 @@ const (
 	QuotaFallbackAuto = "auto"
 )
 
-// EffectiveProviders returns the project's effective provider policy (decision
-// 0046, V0.provider-policy). When Providers is nil and legacy Profile is set,
-// it resolves as a single Primary entry so existing projects behave unchanged.
+// EffectiveProviders returns the project's provider policy (decision 0046,
+// V0.provider-policy); the zero policy when it has none.
 func (p *Project) EffectiveProviders() ProviderPolicy {
-	if p == nil {
+	if p == nil || p.Providers == nil {
 		return ProviderPolicy{}
 	}
-	if p.Providers != nil {
-		return *p.Providers
+	return *p.Providers
+}
+
+// First is the policy's first Primary entry, the default of a new thread;
+// the zero entry when Primary is empty.
+func (pol ProviderPolicy) First() ProviderEntry {
+	if len(pol.Primary) == 0 {
+		return ProviderEntry{}
 	}
-	if p.Profile != "" {
-		return ProviderPolicy{
-			Primary: []ProviderEntry{{Profile: p.Profile, Model: p.Model, Effort: p.Effort}},
+	return pol.Primary[0]
+}
+
+// legacyProviderArgs reports whether a holds any of the top-level profile,
+// model or effort args.
+func legacyProviderArgs(a Args) bool {
+	for _, k := range []string{"profile", "model", "effort"} {
+		if _, ok := a[k].(string); ok {
+			return true
 		}
 	}
-	return ProviderPolicy{}
+	return false
+}
+
+// withFirst is pol with its first Primary entry edited by the top-level
+// profile, model and effort args a client may send to project.update
+// (V0.providers-one-form): each edits that field of the entry, and an entry
+// left without a profile is removed.
+func (pol ProviderPolicy) withFirst(a Args) ProviderPolicy {
+	first := pol.First()
+	if v, ok := a["profile"].(string); ok {
+		first.Profile = v
+	}
+	if v, ok := a["model"].(string); ok {
+		first.Model = v
+	}
+	if v, ok := a["effort"].(string); ok {
+		first.Effort = v
+	}
+	rest := pol.Primary
+	if len(rest) > 0 {
+		rest = rest[1:]
+	}
+	out := pol
+	out.Primary = nil
+	if first.Profile != "" {
+		out.Primary = append(out.Primary, first)
+	}
+	out.Primary = append(out.Primary, rest...)
+	if len(out.Primary) == 0 {
+		out.Primary = nil
+	}
+	return out
 }
 
 // ContainsProfile reports whether profileID appears in Primary or Fallback.
@@ -604,76 +642,36 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 		p.Icon = ic
 	}
-	_, hasProviders := a["providers"]
-	if hasProviders { // decision 0046, V0.provider-policy: host-local provider policy
+	var pol *ProviderPolicy
+	if raw, ok := a["providers"]; ok { // decision 0046, V0.provider-policy: host-local provider policy
 		touched.providers = true
-		raw := a["providers"]
-		if raw == nil {
-			p.Providers = nil
-			p.Profile, p.Model, p.Effort = "", "", ""
-		} else {
-			var pol ProviderPolicy
+		if raw != nil {
+			pol = &ProviderPolicy{}
 			b, err := json.Marshal(raw)
 			if err != nil {
 				return touched, reject(RejectBadArgs, "providers must be an object")
 			}
-			if err := json.Unmarshal(b, &pol); err != nil {
+			if err := json.Unmarshal(b, pol); err != nil {
 				return touched, reject(RejectBadArgs, "providers must be {primary?, fallback?, pickMode?, quotaFallback?, allowPaidFallback?, strict?}")
 			}
+		}
+	} else if legacyProviderArgs(a) {
+		// A client that sends the top-level profile, model or effort edits
+		// the first Primary entry (V0.providers-one-form).
+		touched.providers = true
+		next := p.EffectiveProviders().withFirst(a)
+		pol = &next
+	}
+	if touched.providers {
+		if pol != nil {
 			if err := pol.Validate(); err != nil {
 				return touched, err
 			}
 			if pol.IsEmpty() {
-				p.Providers = nil
-				p.Profile, p.Model, p.Effort = "", "", ""
-			} else {
-				p.Providers = &pol
-				if len(pol.Primary) > 0 {
-					p.Profile, p.Model, p.Effort = pol.Primary[0].Profile, pol.Primary[0].Model, pol.Primary[0].Effort
-				} else {
-					p.Profile, p.Model, p.Effort = "", "", ""
-				}
+				pol = nil
 			}
 		}
-	}
-	legacyChanged := false
-	if v, ok := a["profile"].(string); ok {
-		p.Profile = v
-		legacyChanged = true
-	}
-	if v, ok := a["model"].(string); ok {
-		p.Model = v
-		legacyChanged = true
-	}
-	if v, ok := a["effort"].(string); ok {
-		p.Effort = v
-		legacyChanged = true
-	}
-	if legacyChanged {
-		touched.providers = true
-	}
-	if legacyChanged && !hasProviders && p.Providers != nil {
-		// Keep Providers in sync with legacy single-entry edits.
-		pol := *p.Providers
-		if p.Profile == "" {
-			if len(pol.Primary) > 1 {
-				pol.Primary = pol.Primary[1:]
-			} else {
-				pol.Primary = nil
-			}
-		} else if len(pol.Primary) > 0 {
-			pol.Primary[0] = ProviderEntry{Profile: p.Profile, Model: p.Model, Effort: p.Effort}
-		} else {
-			pol.Primary = []ProviderEntry{{Profile: p.Profile, Model: p.Model, Effort: p.Effort}}
-		}
-		if err := pol.Validate(); err != nil {
-			return touched, err
-		}
-		if pol.IsEmpty() {
-			p.Providers = nil
-		} else {
-			p.Providers = &pol
-		}
+		p.Providers = pol
 	}
 	if raw, ok := a["quiet"]; ok {
 		touched.quiet = true
@@ -892,7 +890,6 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 			p.OwnProviders = b
 			if !b {
 				p.Providers = nil
-				p.Profile, p.Model, p.Effort = "", "", ""
 			}
 		}
 	}
@@ -924,7 +921,6 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 					p.Quiet, p.Priority, p.AgentSettle, p.ToolApproval = nil, "", "", ""
 					p.OwnProviders = false
 					p.Providers = nil
-					p.Profile, p.Model, p.Effort = "", "", ""
 				}
 			case "quiet":
 				if p.GroupID != "" {
@@ -950,7 +946,6 @@ func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 				if p.GroupID != "" {
 					p.OwnProviders = false
 					p.Providers = nil
-					p.Profile, p.Model, p.Effort = "", "", ""
 				}
 			default:
 				return Result{}, reject(RejectBadArgs, "unknown reset field %q", f)

@@ -18,6 +18,7 @@ import {
   reorderPolicyTierByKeys,
   suggestNextProfile,
   updatePolicyEntry,
+  withFirstEntry,
   type ProviderTier,
 } from "./provider-policy.ts";
 import { effortsFor, offLabel, projectModelOff } from "./providers.ts";
@@ -77,12 +78,14 @@ export function ProjectProvidersEditor({ project, profiles, initialPolicy, error
 
   if (!showExpanded) {
     const first = policy.primary[0];
-    const selectedProfile = first?.profile ?? project.profile ?? "";
-    const selectedModel = first?.model ?? project.model ?? "";
-    const selectedEffort = first?.effort ?? project.effort ?? "";
+    const selectedProfile = first?.profile ?? "";
+    const selectedModel = first?.model ?? "";
+    const selectedEffort = first?.effort ?? "";
+    // The simple row edits the first Primary entry; a new provider clears its model and effort.
+    const saveFirst = (e: Partial<ProviderEntry>) => savePolicy(withFirstEntry(policy, e));
     const prof = profiles.find((p) => p.id === selectedProfile);
     const defEfforts = prof ? effortsFor(prof, projectDefaults(project, profiles).model ?? "") : [];
-    const modelErr = error ?? projectModelOff(project, profiles);
+    const modelErr = error ?? projectModelOff(first, profiles);
     return (
       <Row
         title={
@@ -109,7 +112,7 @@ export function ProjectProvidersEditor({ project, profiles, initialPolicy, error
         class="two"
         end={
           <>
-            <select aria-label="Default provider" value={selectedProfile} disabled={env.readOnly} onChange={(e) => void onSave(patchFor("profile", (e.target as HTMLSelectElement).value))}>
+            <select aria-label="Default provider" value={selectedProfile} disabled={env.readOnly} onChange={(e) => void saveFirst({ profile: (e.target as HTMLSelectElement).value, model: "", effort: "" })}>
               <option value="">None</option>
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -117,7 +120,7 @@ export function ProjectProvidersEditor({ project, profiles, initialPolicy, error
                 </option>
               ))}
             </select>
-            <select aria-label="Default model" value={selectedModel} disabled={!prof || env.readOnly} onChange={(e) => void onSave(patchFor("model", (e.target as HTMLSelectElement).value))}>
+            <select aria-label="Default model" value={selectedModel} disabled={!prof || env.readOnly} onChange={(e) => void saveFirst({ model: (e.target as HTMLSelectElement).value })}>
               <option value="">{prof ? "The provider's default" : "None"}</option>
               {prof && selectedModel && !prof.models.includes(selectedModel) && <option value={selectedModel}>{offLabel(selectedModel)}</option>}
               {(prof?.models ?? []).map((m) => (
@@ -128,7 +131,7 @@ export function ProjectProvidersEditor({ project, profiles, initialPolicy, error
             </select>
             {/* V0.model-choice (#23): the default effort, only for a model that takes one */}
             {defEfforts.length > 0 && (
-              <select aria-label="Default effort" value={selectedEffort} disabled={env.readOnly} onChange={(e) => void onSave(patchFor("effort", (e.target as HTMLSelectElement).value))}>
+              <select aria-label="Default effort" value={selectedEffort} disabled={env.readOnly} onChange={(e) => void saveFirst({ effort: (e.target as HTMLSelectElement).value })}>
                 <option value="">The provider's default</option>
                 {defEfforts.map((x) => (
                   <option key={x} value={x}>

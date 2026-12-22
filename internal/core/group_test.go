@@ -245,7 +245,7 @@ func TestProjectUngroupMaterializesPolicies(t *testing.T) {
 		t.Fatalf("ungroup did not materialize cross-host fields: %+v", after)
 	}
 	if after.Providers == nil || !after.Providers.Strict || after.Providers.PickMode != PickModeBalance ||
-		len(after.Providers.Primary) != 1 || after.Providers.Primary[0].Profile != "claude-work" || after.Profile != "claude-work" {
+		len(after.Providers.Primary) != 1 || after.Providers.Primary[0].Profile != "claude-work" {
 		t.Fatalf("ungroup did not materialize group providers + strict: %+v", after.Providers)
 	}
 

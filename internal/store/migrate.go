@@ -8,6 +8,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -37,7 +38,9 @@ type migration struct {
 // migrations is the schema after BaseVersion, in order: step i brings a
 // store to version BaseVersion+i+1. A new step goes at the end, and a step
 // is never changed or removed while a store may still be below it.
-var migrations = []migration{}
+var migrations = []migration{
+	{"a project's profile, model and effort become the first entry of its providers (V0.providers-one-form)", projectProvidersOneForm},
+}
 
 // SchemaVersion is the version Open brings a store to.
 func SchemaVersion() int { return BaseVersion + len(migrations) }
@@ -155,4 +158,80 @@ func schemaVersion(q querier) (int, error) {
 		return 0, fmt.Errorf("store: schema version %q is not a number", raw)
 	}
 	return v, nil
+}
+
+// projectProvidersOneForm moves a project's top-level profile, model and
+// effort into its providers (V0.providers-one-form): a project without
+// providers and with a profile gets {primary: [{profile, model, effort}]};
+// one with providers already held them as its first Primary entry. The three
+// keys are then dropped. A project with none of them is left as it is.
+func projectProvidersOneForm(tx *sql.Tx, _ time.Time) error {
+	rows, err := tx.Query(`SELECT id, data FROM projects`)
+	if err != nil {
+		return err
+	}
+	type row struct{ id, data string }
+	var all []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.data); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, r := range all {
+		out, changed, err := providersOneForm([]byte(r.data))
+		if err != nil {
+			return fmt.Errorf("project %s: %w", r.id, err)
+		}
+		if !changed {
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE projects SET data=? WHERE id=?`, string(out), r.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// providersOneForm is projectProvidersOneForm on one project record.
+func providersOneForm(data []byte) ([]byte, bool, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, false, err
+	}
+	str := func(k string) string {
+		var s string
+		json.Unmarshal(m[k], &s)
+		return s
+	}
+	_, hasP := m["profile"]
+	_, hasM := m["model"]
+	_, hasE := m["effort"]
+	if !hasP && !hasM && !hasE {
+		return data, false, nil
+	}
+	profile, model, effort := str("profile"), str("model"), str("effort")
+	delete(m, "profile")
+	delete(m, "model")
+	delete(m, "effort")
+	if pol, ok := m["providers"]; (!ok || string(pol) == "null") && profile != "" {
+		type entry struct {
+			Profile string `json:"profile"`
+			Model   string `json:"model,omitempty"`
+			Effort  string `json:"effort,omitempty"`
+		}
+		b, err := json.Marshal(map[string][]entry{"primary": {{profile, model, effort}}})
+		if err != nil {
+			return nil, false, err
+		}
+		m["providers"] = b
+	}
+	out, err := json.Marshal(m)
+	return out, true, err
 }

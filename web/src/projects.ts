@@ -299,7 +299,8 @@ export const FILTER_KEY = "fyr.projectFilter";
 
 /** Decision 0046, V0.provider-policy; Decision 0047, V0.project-groups: resolve a project's effective provider policy.
  *  When grouped and not overriding (`!ownProviders`), uses the host-local group policy + cross-host `StrictProviders`
- *  (or `pr.effective` from the host). When `providers` is absent and legacy `profile` is set, resolves as one Primary entry. */
+ *  (or `pr.effective` from the host). A host on an older release may send a project's default only as the top-level
+ *  `profile`, `model` and `effort` (V0.providers-one-form): without `providers` they resolve as one Primary entry. */
 export function effectiveProviders(
   pr: Pick<Project, "providers" | "profile" | "model" | "effort" | "groupId" | "ownProviders" | "effective"> | undefined,
   group?: ProjectGroup,
@@ -497,11 +498,7 @@ interface ProjectFields {
   name: string;
   color: string;
   icon: { kind: string; value: string };
-  profile: string;
-  model: string;
-  /** V0.model-choice */
-  effort: string;
-  /** Decision 0046, V0.provider-policy */
+  /** Decision 0046, V0.provider-policy: also the default provider, model and effort, its first Primary entry */
   providers: ProviderPolicy | null;
   quiet: QuietHours[];
   /** V0.quiet-now: the end of the quiet stretch started by hand, or null to end it */
@@ -518,7 +515,7 @@ interface ProjectFields {
   ownProviders: boolean;
   reset: string | string[];
 }
-type ProjectFieldPatch = { toolApproval?: "auto" | null; approvalRules?: string | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; profile?: string; model?: string; effort?: string; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null; groupId?: string | null; own?: Partial<ProjectOverrides> | null; ownProviders?: boolean; reset?: string | string[] };
+type ProjectFieldPatch = { toolApproval?: "auto" | null; approvalRules?: string | null; agentSettle?: "auto" | null; name?: string; color?: string; icon?: { kind: string; value: string }; providers?: ProviderPolicy | null; quiet?: QuietHours[] | null; quietNow?: string | null; quietLift?: string | null; priority?: "high" | "low" | null; groupId?: string | null; own?: Partial<ProjectOverrides> | null; ownProviders?: boolean; reset?: string | string[] };
 
 /** V0.project-priority: a project's priority as the page shows it; normal is stored as none. */
 export type ProjectPriority = "high" | "normal" | "low";
@@ -562,13 +559,11 @@ export function approvalRulesError(v: string): string | null {
 }
 
 /** project.update's args for one field, and only that field, so an untouched field never becomes the owner's
- *  (V0.116 (2)). A new provider clears the model; no quiet windows turns quiet hours off. */
+ *  (V0.116 (2)).  no quiet windows turns quiet hours off. */
 export function patchFor<K extends keyof ProjectFields>(field: K, value: ProjectFields[K]): ProjectFieldPatch {
   switch (field) {
     case "name":
       return { name: (value as string).trim() };
-    case "profile":
-      return { profile: value as string, model: "", effort: "" };
     case "providers":
       return { providers: (value as ProviderPolicy | null) ?? null };
     case "quiet": {
