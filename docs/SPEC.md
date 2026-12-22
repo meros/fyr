@@ -1016,6 +1016,15 @@ A level above threads (V0.goals-record): work spread over many threads is one th
 - **Always the owner's**, whatever the rules: merges, questions, tool approvals, production, root, and anything sent under their name. The auto-merge setting is neither read nor changed by a rule.
 - **What was done.** `settle` and `restart` write an event in the thread (`goal.settled`, `goal.restarted`) and a line on the goal (`acts`, newest first, at most 50), in the transaction of the act. A settle can be undone from its line (`thread.unsettle`). A held push writes none: nothing was done, and the thread stands in the inbox.
 
+### 3.20 Hold
+
+A thread on hold was told to wait (V0.hold-and-stopped). `hold {at, by, from?, fromTitle?, why?}` on the Thread says when, by whom (`owner` or `agent`), from which thread and why; Resume ends it.
+
+- **Commands.** `thread.hold {why?}` and `thread.resume`, for the owner and for agents (`thread_hold`, 5.12). An agent reaches its own thread, a thread it started and the threads of its open goal. Holding a settled thread brings it back without a turn.
+- **What it stops.** The claim `hold` (6.2a) keeps the thread in Moving without you. Its settle Rules are suspended, `settle_request` and a bulk settle are refused, a delivery waits. The owner's own Settle or Archive ends the hold.
+- **Who ends it.** The owner any hold, also by a message to the thread. An agent never the owner's, nor one another thread put on its own thread. Another thread's message is not a go.
+- **The agent.** It reads of the hold at its next tool call or turn, and the end of the hold wakes it (5.14).
+
 ## 4. Events
 
 ### 4.1 Core event types
@@ -1317,6 +1326,7 @@ Each session gets Fyr's MCP server (V0.12, 16.2). A tool call becomes an Input w
 | `thread_new {cwd, text, title?, model?, point?, separate?}` | `thread.create` | Starts a thread with source `agent` and `from` this thread; at most 12 an hour per thread (V0.22, V0.202). From a goal's member it joins the goal, at `point` when given, unless `separate` (3.19). |
 | `goal {points?, title?, point?, change?, thread?}` | `goal.points`, `goal.update`, `goal.link` | Reads the goal this thread is in, writes its points, and links a change or a thread to a point (3.19). |
 | `thread_send {id, text}` | `thread.send`, or `thread.keep` | Sends another thread a message with `from` this thread; field rights apply (5.2); at most 30 an hour per thread (V0.22, V0.71). To a thread with an open question or approval for the owner it is kept on that thread and sent once no card is open, after the owner's answer, marked as having waited (V0.kept-sends). |
+| `thread_hold {why?, threads?, goal?, resume?}` | `thread.hold`, `thread.resume` | Puts this thread, the threads it started or those of its goal on hold, or ends the hold and wakes their agents (3.20). The owner's hold ends only by the owner (V0.hold-and-stopped). |
 | `threads {query?, state?}` | read | The owner's other threads (5.11, V0.22). |
 | `thread_read {id, last?}` | read | Another thread's last `last` messages (default 30, at most 500), tool calls between them counted; says when older events were not read (5.11, V0.22, V0.thread-read-messages). |
 | `show {path? \| html? \| url?, entry?, title?, caption?, size?, full?}` | `record` (observer `host`) | Appends a preview event: an image, a sandboxed HTML page or folder, or a screenshot of a URL (V0.19, V0.47). |
@@ -1380,6 +1390,8 @@ type Feed = { queue?: Notice[];    // at most 50
 | `upkeep.stop` | stop | At the run's end: the live view or the agent's open changes were not touched in this run (V0.37, V0.62). |
 | `upkeep.reminder` | next | At a tool call: a run went 4 min (`ReminderAfter`) since the latest of its start, the last touch and the last reminder (V0.52, V0.62). |
 | `split` | next | Once per thread: a new change makes the third separate piece of work, or is the first in a second repo and tied to no other change (a stack by `after` and a group are one piece): start the other topics with `thread_new` and a full brief (V0.thread-focus). |
+| `hold` | next, or wake | The thread was put on hold: stop and start nothing. It wakes an idle agent only when a task or a queued job of its own must stop. The end of a hold wakes the agent (3.20). |
+| `stop.ask` | wake | Once until the owner writes: a run ended with nothing Fyr can see the thread wait for, no delivery, and another thread's agent wrote last. It names `settle_request`, `thread_hold`, `watch` and `ask` (V0.hold-and-stopped). |
 | everything else | silent | Only in the log and in `fyr_state`. |
 
 - **Coalescing.** A notice with the key of a queued one merges into it: the higher urgency wins, and the same subject appends its state ("PR #12: merged → live."). A notice without a subject replaces the older text.
@@ -1397,8 +1409,9 @@ type Feed = { queue?: Notice[];    // at most 50
 
 ```ts
 type AttentionState = "asking" | "failed" | "blocked" | "done" | "working" | "waiting" | "seen" | "snoozed" | "settled" | "archived";
-type Section = "needs" | "seen" | "working" | "snoozed" | "settled" | "archived";   // as built (internal/core/attention.go); shown as Your move, Finished, Moving without you, Snoozed, Settled
-type Group = "answer" | "approve" | "unblock" | "settle";   // the owner's move inside needs (V0.row-group-code, V0.settle-subgroup)
+type Section = "needs" | "seen" | "working" | "snoozed" | "settled" | "archived";   // as built (internal/core/attention.go); shown as Your move, Stopped and Finished (both seen), Moving without you, Snoozed, Settled
+type Group = "answer" | "approve" | "unblock" | "settle"   // the owner's move inside needs (V0.row-group-code, V0.settle-subgroup)
+  | "hold" | "stopped";   // inside working and seen (V0.hold-and-stopped)
 type Attention = { state: AttentionState; reason: string; section: Section; sortKey: SortKey; decisions: EntityId[] };
 type Signal = { entity: EntityRef; state: "asking" | "failed" | "blocked" | "waiting"; reason: string; since: number; atEseq: number; source: string };   // atEseq: the entity's eseq when the Signal was raised
 declare function attention(e: ConversationEntityProjection, view: View, decisions: Decision[], signals: Signal[]): Attention;
@@ -1406,7 +1419,7 @@ declare function attention(e: ConversationEntityProjection, view: View, decision
 
 `attention` is computed per `(user, entity)` (R19). As built it is `core.Compute(thread, view, now)` over the claims of 6.2a; the signature above with Decisions and Signals is the design.
 
-**The sections as built** (V0.your-move, V0.ux-inbox-vocabulary-queue, V0.settle-subgroup): **Your move** (`needs`: asking, failed, blocked, and an offer to settle; grouped Answer, Approve, Unblock, Settle, by the host's `group` code, never by the reason's words, V0.row-group-code), **Finished** (`seen`: done and seen, unread rows first), **Moving without you** (`working`: working and waiting), **Snoozed**, **Settled**. Pinned rows sit above them. The keys `g1` to `g5` follow that order. Each section's header is a band across the list, softer when the section is empty (V0.section-heads, V0.section-bands, V0.empty-section-bands). The wire keeps the codes; the names `attention` and `hidden` below are the design's.
+**The sections as built** (V0.your-move, V0.ux-inbox-vocabulary-queue, V0.settle-subgroup): **Your move** (`needs`: asking, failed, blocked, and an offer to settle; grouped Answer, Approve, Unblock, Settle, by the host's `group` code, never by the reason's words, V0.row-group-code), **Stopped** (`seen` with the group `stopped`: the thread ended with no claim and no word of what it delivered, unread rows first), **Finished** (`seen` without it: the agent reported a delivery, unread rows first), **Moving without you** (`working`: working and waiting; what is on hold last, one group per holder with Resume all, 3.20), **Snoozed**, **Settled**. Pinned rows sit above them. The keys `g1` to `g6` follow that order (V0.hold-and-stopped). Each section's header is a band across the list, softer when the section is empty (V0.section-heads, V0.section-bands, V0.empty-section-bands). The wire keeps the codes; the names `attention` and `hidden` below are the design's.
 
 **The vocabulary** (one label and one icon each, everywhere; 13.3):
 
@@ -1454,7 +1467,7 @@ Coordinators have no lifecycle, so rows 1, 4 and 5 never match a coordinator.
 
 ### 6.2a The v0 precedence: claims (V0.thread-claims)
 
-In v0 the residence host lists what a thread waits on as **claims** (`core.Claims`, `internal/core/claims.go`). Each claim is the owner's move (`yours`) or work that goes on without the owner (`moving`), and its condition holds on its own. After archived, settled and the snooze, the attention is the first claim that is not quiet; with none the thread is finished (`done` until the owner has seen the result, then `seen`).
+In v0 the residence host lists what a thread waits on as **claims** (`core.Claims`, `internal/core/claims.go`). Each claim is the owner's move (`yours`) or work that goes on without the owner (`moving`), and its condition holds on its own. After archived, settled and the snooze, the attention is the first claim that is not quiet; with none the thread is over (`done` until the owner has seen the result, then `seen`): finished when its agent reported a delivery (7.6), else stopped (the group `stopped`, V0.hold-and-stopped).
 
 | # | Claim | Side | State | Holds when |
 |---|---|---|---|---|
@@ -1477,6 +1490,7 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 | 15 | run-request | yours | blocked | a command the agent asked the owner to run |
 | 16 | command | moving | waiting | that command runs |
 | 16a | merging | moving | waiting | a merge Fyr started on a change's PR that GitHub has not reported yet (V0.merge-in-flight) |
+| 16b | hold | moving | waiting | the owner or an agent put the thread on hold (3.20, V0.hold-and-stopped) |
 | 17 | settle-offer | yours | blocked | the agent offers to settle |
 | 18 | ci | moving | waiting | CI runs on an open PR, or a merge ask is held for it |
 | 19 | watch | moving | waiting | an armed watch of the agent's, or the owner's quota wake |
@@ -1608,7 +1622,8 @@ Each evaluation first sets a Rule's `suspendedBy` from the thread's state. A sus
 |---|---|
 | `watch` | the thread is settled or archived; a wake-up (`at` or `quota`, then notify) only while it is archived (V0.settle-keeps-wake) |
 | `deployWatch`, `builtins` | the thread is archived |
-| `settle`, `snooze` | never: settling clears every settle Rule, and settling or archiving clears the snooze |
+| `settle` | the thread is on hold (V0.hold-and-stopped); else never: settling clears every settle Rule |
+| `snooze` | never: settling or archiving clears the snooze |
 
 When the last reason goes, the Rule resumes:
 - an anchored Condition keeps its last value, so an event during the pause still fires once (K5);
@@ -2066,7 +2081,7 @@ type HoursBody = {
 ## 13. UX (R12)
 
 ### 13.1 Principles (testable)
-- **U1. Inbox.** The default view is the inbox. It is one list with five linear sections in visual = shortcut (`g1`–`g5`) order: Your move (`g1`), Finished (`g2`, unread rows sorted first with bold title + unread dot, then seen rows, with a `Settle all` action that excludes unread rows on sweep), Moving without you (`g3`), Snoozed (`g4`, folded by default), and Settled (`g5`, folded by default) (V0.ux-inbox-vocabulary-queue). Section open/closed state persists identically whether toggled in the list or jumped to from the Rail. A thread that waits for room for a heavy job is a row in Moving without you at its own place, and the owner orders the queue from Moving's header or the interactive host popover (V0.queue-in-moving, V0.ux-inbox-vocabulary-queue).
+- **U1. Inbox.** The default view is the inbox. It is one list with six linear sections in visual = shortcut (`g1`–`g6`) order: Your move (`g1`), Stopped (`g2`, V0.hold-and-stopped), Finished (`g3`, unread rows sorted first with bold title + unread dot, then seen rows, with a `Settle all` action that excludes unread rows on sweep), Moving without you (`g4`), Snoozed (`g5`, folded by default), and Settled (`g6`, folded by default) (V0.ux-inbox-vocabulary-queue). Section open/closed state persists identically whether toggled in the list or jumped to from the Rail. A thread that waits for room for a heavy job is a row in Moving without you at its own place, and the owner orders the queue from Moving's header or the interactive host popover (V0.queue-in-moving, V0.ux-inbox-vocabulary-queue).
 - **U2. One vocabulary.** Each state has one label and one icon (6.1). `StatusBadge` has no label override. Decision kinds ("Question", "Approval") are plain text beside the badge. Coordinators use the same states. Plan steps use their own small step marks, never state icons.
 - **U3. One Action, one name.** Each Action has one label, one icon and one shortcut, and the same position everywhere. An unavailable Action is shown disabled, with the reason.
 - **U4. Nothing moves under the user.** Reorders wait until the pointer and the keyboard focus leave the section, then animate for 150 ms. A row that leaves `attention` stays in place, dimmed, until then. Streamed text never moves content above the reading position.

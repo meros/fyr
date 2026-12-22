@@ -6,7 +6,7 @@ import type { Thread } from "./types/thread.ts";
 /** A working thread: what its run does now. */
 export type WorkGlyph = "thinking" | "command" | "edit" | "read" | "search" | "web" | "agent" | "tool" | "approval" | "starting" | "working";
 /** A waiting thread: what it waits for. */
-export type WaitGlyph = "timer" | "quota" | "ci" | "merge" | "background" | "agents" | "machine" | "queue" | "frozen" | "handover" | "watch" | "waiting";
+export type WaitGlyph = "timer" | "quota" | "ci" | "merge" | "background" | "agents" | "machine" | "queue" | "frozen" | "handover" | "watch" | "hold" | "waiting";
 export type Glyph = WorkGlyph | WaitGlyph;
 
 export const GLYPH_LABEL: Record<Glyph, string> = {
@@ -32,6 +32,7 @@ export const GLYPH_LABEL: Record<Glyph, string> = {
   frozen: "Frozen",
   handover: "Moving to another provider",
   watch: "Waits for a watch",
+  hold: "On hold",
   waiting: "Waiting",
 };
 
@@ -71,6 +72,8 @@ function waitGlyph(t: Thread): WaitGlyph {
       return "queue";
     case "frozen":
       return "frozen";
+    case "hold":
+      return "hold";
     case "tasks":
       // a background command, or subagents: the running task kinds say which
       return t.tasks.some((x) => x.status === "running" && x.type === "local_bash") ? "background" : "agents";

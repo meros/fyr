@@ -42,6 +42,8 @@ var kinds = map[string]Class{
 	"thread.settleWhenDone":   Write, // arms a Rule that settles the thread later
 	"thread.settleWhenMerged": Write,
 	"thread.unsettle":         Write,
+	"thread.hold":             Write,
+	"thread.resume":           Write,
 	"thread.archive":          Write,
 	"thread.unarchive":        Write,
 	"thread.shelve":           Write,

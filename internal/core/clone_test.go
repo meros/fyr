@@ -249,7 +249,9 @@ func fullTestThread() *Thread {
 		},
 		Settle:    Settle{At: testTimePtr(53)},
 		SettleAsk: &SettleAsk{At: *testTimePtr(54), Why: "finished"},
-		PinnedAt:  testTimePtr(55),
+		Hold:      &Hold{At: *testTimePtr(60), By: ByAgent, From: "t_lead", FromTitle: "Lead", Why: "host busy"},
+		StopAsked: true, AskedByAgent: true,
+		PinnedAt: testTimePtr(55),
 		Rules: []Rule{{
 			ID:      "r_1",
 			Purpose: PurposeWatch,

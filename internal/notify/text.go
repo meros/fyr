@@ -28,6 +28,9 @@ func AttentionDetail(d api.Thread) (meta, detail string) {
 		}
 		return "Failed", d.Attention.Reason
 	case core.Done:
+		if d.Attention.Group == core.GroupStopped { // V0.hold-and-stopped
+			return "Stopped", d.Summary
+		}
 		return "Finished", d.Summary // V0.thread-claims: the section's word
 	case core.Waiting:
 		// V0.quota-wait: the reason says what it waits on, as Blocked's does.
@@ -260,6 +263,11 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 				s = firstLine(str("text"))
 			}
 			return join("Start thread", s)
+		case toolname.ThreadHold:
+			if b, _ := in["resume"].(bool); b {
+				return "Resume threads"
+			}
+			return join("Put on hold", str("why"))
 		case toolname.ThreadSend:
 			return join("Message thread", firstLine(str("text")))
 		case toolname.ThreadRename:

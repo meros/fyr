@@ -22,6 +22,7 @@ import (
 type Host interface {
 	// The domain work of the tools that need more than Apply and the reads
 	// below, each declared beside its tools.
+	holdHost         // thread_hold
 	threadWorkHost   // thread_send, thread_rename, thread_new
 	goalHost         // goal
 	viewHost         // view_publish, view_state, view_unchanged
@@ -84,6 +85,7 @@ func Register(s *mcp.Server, h Host) {
 		settleRequestTool(h), // V0.settle-request
 		showTool(h),          // V0.19
 		stateTool(h),         // fyr_state, #47
+		threadHoldTool(h),    // V0.hold-and-stopped
 		threadNewTool(h),     // V0.22
 		threadReadTool(h),
 		threadRenameTool(h),

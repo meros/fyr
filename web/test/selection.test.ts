@@ -6,7 +6,7 @@ import { afterSettle, cutSection, drawnRows, foldedRow, guestOf, hiddenWhy, deco
 import { parseJson } from "../src/decode.ts";
 import { thread } from "./helpers.ts";
 
-const OPEN: Record<SectionKey, number> = { needs: 500, seen: 2, working: 500, snoozed: 0, settled: 0 };
+const OPEN: Record<SectionKey, number> = { needs: 500, stopped: 2, seen: 2, working: 500, snoozed: 0, settled: 0 };
 
 function sec() {
   const at = (m: number) => new Date(Date.UTC(2026, 10, 16, 9, m)).toISOString();

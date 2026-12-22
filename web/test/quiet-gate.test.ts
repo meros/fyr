@@ -76,7 +76,7 @@ test("an open thread keeps working when its window starts, or its lift ends (V0.
   assert.deepEqual(admitThread(before.admitted, "f1", quietNow, now), { admitted: "f1", gated: false });
 });
 
-test("j/k and g1–g5 walk the inbox order, which holds no quiet thread", () => {
+test("j/k and g1–g6 walk the inbox order, which holds no quiet thread", () => {
   const all = { needs: Infinity, working: Infinity, seen: Infinity, settled: Infinity, snoozed: Infinity };
   assert.deepEqual(flatOrder(sections(inbox("p_acme", "")), all), []);
   assert.deepEqual(flatOrder(sections(inbox(null, "")), all), ["f1"]);

@@ -66,7 +66,7 @@ test("V0.queue-in-moving: a queued thread is in Moving without you from any sect
   );
   assert.deepEqual(
     SECTIONS.map((s) => s.key),
-    ["needs", "seen", "working", "snoozed", "settled"],
+    ["needs", "stopped", "seen", "working", "snoozed", "settled"],
     "no queue section",
   );
   assert.deepEqual(flatOrder(sec), ["t_n", "t_x", "t_w", "t_a", "t_b"]);

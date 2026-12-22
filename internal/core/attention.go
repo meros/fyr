@@ -39,8 +39,10 @@ type Attention struct {
 	Reason  string  `json:"reason,omitempty"`
 	// Group is the owner's move in Needs you (V0.row-group-code, #454,
 	// V0.settle-subgroup): GroupAnswer, GroupApprove, GroupUnblock or
-	// GroupSettle, set only in that section. Clients group by it and never by
-	// the words of Reason.
+	// GroupSettle. In Working it is GroupHold for a thread on hold, and in
+	// Seen GroupStopped for one whose agent reported no delivery
+	// (V0.hold-and-stopped). Clients group by it and never by the words of
+	// Reason.
 	Group Group `json:"group,omitempty"`
 	// Word and Subject are the two parts of a Reason "<a>: <b>" that a row
 	// splits: Word goes in the state's place ("Run", "Settle", "Merge"),
@@ -68,6 +70,11 @@ const (
 	GroupUnblock Group = "unblock"
 	// GroupSettle: an agent's offer to settle a finished thread (V0.settle-subgroup).
 	GroupSettle Group = "settle"
+	// GroupHold: on hold until someone resumes it (V0.hold-and-stopped).
+	GroupHold Group = "hold"
+	// GroupStopped: nothing Fyr can see is left, and the agent did not say
+	// that the work is done (V0.hold-and-stopped).
+	GroupStopped Group = "stopped"
 )
 
 // ComputeWith returns the attention of t for the user who owns v at time now.
@@ -117,10 +124,14 @@ func ComputeWith(t *Thread, v *View, now time.Time, on func(repo string) bool) A
 	if c := firstClaim(Claims(t, now, on)); c != nil {
 		return c.attention()
 	}
+	a := Attention{State: Seen, Section: SeenSec}
 	if v == nil || t.ActivityAt.After(v.SeenAt) {
-		return Attention{State: Done, Section: SeenSec}
+		a.State = Done
 	}
-	return Attention{State: Seen, Section: SeenSec}
+	if !Delivered(t) {
+		a.Group = GroupStopped
+	}
+	return a
 }
 
 // UnresponsiveText is the one line that names an unresponsive agent

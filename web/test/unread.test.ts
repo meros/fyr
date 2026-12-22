@@ -42,12 +42,12 @@ test("opening (Mark seen) moves it from unread to seen inside Finished; Mark uns
   assert.equal(isUnread({ ...after, attention: before.attention }), true);
 });
 
-test("five linear sections match g1–g5 in exact visual = shortcut order", () => {
-  assert.deepEqual(SECTIONS.map((s) => s.key), ["needs", "seen", "working", "snoozed", "settled"]);
+test("the linear sections match g1–g6 in exact visual = shortcut order", () => {
+  assert.deepEqual(SECTIONS.map((s) => s.key), ["needs", "stopped", "seen", "working", "snoozed", "settled"]);
   const g = Object.fromEntries(SECTIONS.filter((s) => s.g).map((s) => [s.key, s.g]));
-  assert.deepEqual(g, { needs: 1, seen: 2, working: 3, snoozed: 4, settled: 5 });
+  assert.deepEqual(g, { needs: 1, stopped: 2, seen: 3, working: 4, snoozed: 5, settled: 6 });
   const help = keyHints({ zone: "list", view: null, card: null, hasSelection: false, picked: 0, failed: false, undo: false, running: false, inText: false } as never);
-  assert.ok(help.some(([k]) => k === "g1–5"), "the shortcuts help lists g1–5");
+  assert.ok(help.some(([k]) => k === "g1–6"), "the shortcuts help lists g1–6");
 });
 
 test("j/k walks unread rows before seen rows inside Finished; Finished folds as one section and is open by default", () => {
@@ -91,14 +91,14 @@ test("Finished Settle all sweeps seen threads while excluding unread and pinned 
   const mixed = [unread("u"), seen("s"), seen("p", pin)];
   const f = finishedToSettle(mixed);
   assert.equal(f.any, true);
-  assert.deepEqual(bulkSettle(mixed, true), { ids: ["s"], kept: 1, unread: 1, running: 0 });
+  assert.deepEqual(bulkSettle(mixed, true), { ids: ["s"], kept: 1, unread: 1, running: 0, held: 0, stopped: 0 });
 });
 
 test("a sweep leaves Unread alone and says so; threads picked one by one settle even when unread", () => {
   const pin = { pinnedAt: "2026-11-17T09:00:00Z" };
   const ts = [seen("s"), unread("u"), seen("p", pin), unread("up", pin)];
-  assert.deepEqual(bulkSettle(ts, true), { ids: ["s"], kept: 2, unread: 1, running: 0 }, "⇧E on a section");
-  assert.deepEqual(bulkSettle(ts), { ids: ["s", "u"], kept: 2, unread: 0, running: 0 }, "the owner's own picks");
+  assert.deepEqual(bulkSettle(ts, true), { ids: ["s"], kept: 2, unread: 1, running: 0, held: 0, stopped: 0 }, "⇧E on a section");
+  assert.deepEqual(bulkSettle(ts), { ids: ["s", "u"], kept: 2, unread: 0, running: 0, held: 0, stopped: 0 }, "the owner's own picks");
   assert.equal(bulkSettleText(0, 0, 2), "Nothing settled; 2 unread threads kept");
   assert.equal(bulkSettleText(3, 0, 1), "Settled 3 threads; 1 unread thread kept");
   assert.equal(bulkSettleText(3, 1, 1), "Settled 3 threads; 1 pinned and 1 unread threads kept");

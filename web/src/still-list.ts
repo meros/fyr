@@ -12,6 +12,7 @@ function arrivalKey(t: Thread, queued: ReadonlySet<string>): string | null {
   if (k === "needs") return `needs:${needsGroupRank(t)}`;
   if (k && queued.has(t.id)) return "working";
   if (k === "working") return "working";
+  if (k === "stopped") return isUnread(t) ? "stopped" : null;
   return isUnread(t) ? "unread" : null;
 }
 
@@ -48,7 +49,7 @@ export interface RowPlace {
   index: number;
 }
 
-const HELD: SectionKey[] = ["needs", "seen", "working"];
+const HELD: SectionKey[] = ["needs", "stopped", "seen", "working"];
 
 /** The row's place among the sections, or null. */
 export function placeOf(sec: Sections, id: string | null): RowPlace | null {

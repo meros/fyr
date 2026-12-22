@@ -1,21 +1,24 @@
 // The inbox's sections and order, one rule for both fronts: which section a thread is in, how each section sorts, the
 // flat j/k order, search, and which threads a bulk settle takes. Pure: no I/O, no clock reads.
+import { compareHold } from "./hold.ts";
 import { needsGroup, needsGroupRank } from "./rows.ts";
 import type { QueueEntry } from "./slot-queue.ts";
 import { isAvailable, ts } from "./store.ts";
 import type { AttentionState, Thread } from "./types/thread.ts";
 
-export type SectionKey = "needs" | "seen" | "working" | "snoozed" | "settled";
+export type SectionKey = "needs" | "stopped" | "seen" | "working" | "snoozed" | "settled";
 
-/** V0.your-move, V0.ux-inbox-vocabulary-queue: five linear sections whose visual order matches g1–g5.
- *  Finished merges unread and seen (unread sorted first with bold title + unread dot, then seen); Moving without you
+/** V0.your-move, V0.ux-inbox-vocabulary-queue: linear sections whose visual order matches g1–g6.
+ *  V0.hold-and-stopped: Stopped holds the threads that ended with nothing Fyr can see them wait for and no word from the
+ *  agent of what it delivered; Finished only those whose agent reported a delivery. Finished merges unread and seen (unread sorted first with bold title + unread dot, then seen); Moving without you
  *  holds running, waiting and queued threads (V0.queue-in-moving). */
-export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState; g?: number }[] = [
+export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState | "stopped"; g?: number }[] = [
   { key: "needs", label: "Your move", short: "Yours", state: "asking", g: 1 },
-  { key: "seen", label: "Finished", short: "Finished", state: "seen", g: 2 },
-  { key: "working", label: "Moving without you", short: "Moving", state: "working", g: 3 },
-  { key: "snoozed", label: "Snoozed", short: "Snoozed", state: "snoozed", g: 4 },
-  { key: "settled", label: "Settled", short: "Settled", state: "settled", g: 5 },
+  { key: "stopped", label: "Stopped", short: "Stopped", state: "stopped", g: 2 },
+  { key: "seen", label: "Finished", short: "Finished", state: "seen", g: 3 },
+  { key: "working", label: "Moving without you", short: "Moving", state: "working", g: 4 },
+  { key: "snoozed", label: "Snoozed", short: "Snoozed", state: "snoozed", g: 5 },
+  { key: "settled", label: "Settled", short: "Settled", state: "settled", g: 6 },
 ];
 
 // ---- sections and order ----
@@ -127,12 +130,14 @@ export function unpinned(list: Thread[]): Thread[] {
   return list.filter((t) => !isPinned(t));
 }
 
-/** V0.ux-inbox-vocabulary-queue: the five linear sections match the host's section keys directly; Finished ("seen") holds
- *  both unread (`state: "done"`) and seen (`state: "seen"`) threads, with unread sorted first. */
+/** V0.ux-inbox-vocabulary-queue: the linear sections match the host's section keys; Finished ("seen") holds both unread
+ *  (`state: "done"`) and seen (`state: "seen"`) threads, with unread sorted first. V0.hold-and-stopped: the host sends a
+ *  stopped thread in section "seen" with the group "stopped", so an older client still shows it. */
 export function sectionOf(t: Thread): SectionKey | null {
   switch (t.attention?.section) {
-    case "needs":
     case "seen":
+      return t.attention.group === "stopped" ? "stopped" : "seen";
+    case "needs":
     case "working":
     case "snoozed":
     case "settled":
@@ -155,7 +160,7 @@ export function queuedIds(queue: readonly QueueEntry[]): Set<string> {
  *  Moving and unread rows in Finished are oldest first by that time, so a new row goes last and later activity does not
  *  move a row. V0.ux-inbox-vocabulary-queue: Finished sorts unread rows first (by arrival), followed by seen rows (by seenAt). */
 export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}): Sections {
-  const out: Sections = { needs: [], seen: [], working: [], snoozed: [], settled: [], pinned: [] };
+  const out: Sections = { needs: [], stopped: [], seen: [], working: [], snoozed: [], settled: [], pinned: [] };
   const queued = queue.length ? queuedIds(queue) : null;
   for (const id in threads) {
     const t = threads[id];
@@ -165,14 +170,16 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
   }
   const byArrival = compareArrival(arrivals);
   if (out.needs.length > 1) out.needs.sort(compareNeeds(arrivals));
-  if (out.seen.length > 1)
-    out.seen.sort((a, b) => {
-      const ua = isUnread(a);
-      const ub = isUnread(b);
-      if (ua !== ub) return ua ? -1 : 1;
-      return ua ? byArrival(a, b) : compareSeen(a, b);
-    });
-  if (out.working.length > 1) out.working.sort(byArrival);
+  const unreadFirst = (a: Thread, b: Thread): number => {
+    const ua = isUnread(a);
+    const ub = isUnread(b);
+    if (ua !== ub) return ua ? -1 : 1;
+    return ua ? byArrival(a, b) : compareSeen(a, b);
+  };
+  if (out.stopped.length > 1) out.stopped.sort(unreadFirst);
+  if (out.seen.length > 1) out.seen.sort(unreadFirst);
+  // V0.hold-and-stopped: what is on hold goes last in Moving, each holder's threads together.
+  if (out.working.length > 1) out.working.sort((a, b) => compareHold(a, b) || byArrival(a, b));
   if (out.snoozed.length > 1) out.snoozed.sort(compareWake);
   if (out.settled.length > 1) out.settled.sort(compareActivityDesc);
   for (let i = 0; i < SECTIONS.length; i++) {
@@ -212,37 +219,53 @@ export function matchesQuery(t: Thread, q: string): boolean {
 /** V0.162, V0.settle-subgroup: a bulk settle (⇧E, Settle all, the phone's Settle N) takes the threads that can settle
  *  and leaves the pinned ones out: no settle, no unpin. `kept` counts the pinned threads it left. V0.189: a `sweep` (⇧E
  *  on a section) also leaves Unread out, what the owner has not read is not swept away (`unread` counts them); threads
- *  the owner picked one by one are their explicit choice and settle even when unread. */
-export function bulkSettle(threads: Thread[], sweep = false): { ids: string[]; kept: number; unread: number; running: number } {
+ *  the owner picked one by one are their explicit choice and settle even when unread. V0.hold-and-stopped: a thread on
+ *  hold is left out of every bulk settle (`held`), as the host leaves it; a sweep leaves out Stopped too (`stopped`). */
+export interface BulkSettle {
+  ids: string[];
+  kept: number;
+  unread: number;
+  running: number;
+  held: number;
+  stopped: number;
+}
+
+export function bulkSettle(threads: Thread[], sweep = false): BulkSettle {
   const ids: string[] = [];
+  let held = 0;
+  let stopped = 0;
   let kept = 0;
   let unread = 0;
   let running = 0; // V0.203: only a thread's own Settle stops its run
   for (const t of threads) {
     if (isPinned(t)) kept++;
+    else if (t.hold) held++;
     else if (t.running) running++;
+    else if (sweep && sectionOf(t) === "stopped") stopped++;
     else if (sweep && isUnread(t)) unread++;
     else if (isAvailable(t, "thread.settle")) ids.push(t.id);
   }
-  return { ids, kept, unread, running };
+  return { ids, kept, unread, running, held, stopped };
 }
 
 /** V0.189: the phone's Select all is a sweep: it picks every row but the unread ones (a pinned one stays picked, the
  *  settle counts it as pinned), so "Settle N" counts what it will settle and a row tapped afterwards is the owner's pick.
- *  V0.203: a running row is left out too, a bulk settle does not take it. */
+ *  V0.203: a running row is left out too, a bulk settle does not take it. V0.hold-and-stopped: nor does it pick what is on
+ *  hold or stopped. */
 export function selectAllIds(threads: Thread[]): string[] {
-  return threads.filter((t) => !t.goal && (isPinned(t) || (!t.running && !isUnread(t)))).map((t) => t.id);
+  return threads.filter((t) => !t.goal && (isPinned(t) || (!t.running && !t.hold && !isUnread(t) && sectionOf(t) !== "stopped"))).map((t) => t.id);
 }
 
 /** V0.189: the unread threads a Select all left out and the owner has not picked since, for the toast. */
 export function sweptUnread(threads: Thread[], picked: ReadonlySet<string>): number {
-  return threads.filter((t) => !t.goal && !isPinned(t) && isUnread(t) && !picked.has(t.id)).length;
+  return threads.filter((t) => !t.goal && !isPinned(t) && sectionOf(t) === "seen" && isUnread(t) && !picked.has(t.id)).length;
 }
 
 /** The toast after a bulk settle: "Settled 7 threads; 1 pinned thread kept". */
-export function bulkSettleText(settled: number, kept: number, unread = 0, running = 0): string {
+export function bulkSettleText(settled: number, kept: number, unread = 0, running = 0, held = 0, stopped = 0): string {
   const head = settled === 0 ? "Nothing settled" : settled === 1 ? "Settled" : `Settled ${settled} threads`;
-  const left = [kept && `${kept} pinned`, unread && `${unread} unread`].filter(Boolean).join(" and ");
-  const parts = [head, left && `${left} ${kept + unread === 1 ? "thread" : "threads"} kept`, running && `${running} still running`];
+  const names = [kept && `${kept} pinned`, unread && `${unread} unread`, stopped && `${stopped} stopped`].filter(Boolean);
+  const left = names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(" and ");
+  const parts = [head, left && `${left} ${kept + unread + stopped === 1 ? "thread" : "threads"} kept`, held && `${held} on hold`, running && `${running} still running`];
   return parts.filter(Boolean).join("; ");
 }

@@ -67,8 +67,9 @@ func TestAttentionGroupCodes(t *testing.T) {
 		t.Fatalf("a change stopped on a failure: %+v", a)
 	}
 
-	// Out of Needs you there is no code.
-	if a := Compute(&Thread{ID: "t"}, nil, at(10)); a.Group != "" || a.Word != "" || a.Subject != "" {
+	// V0.hold-and-stopped: with no claim and no delivery the thread stopped;
+	// an auto delivery that waits for the owner to read it is finished.
+	if a := Compute(&Thread{ID: "t"}, nil, at(10)); a.Group != GroupStopped || a.Section != SeenSec || a.Word != "" || a.Subject != "" {
 		t.Fatalf("done: %+v", a)
 	}
 }

@@ -1,5 +1,7 @@
 # V0.delivered: a thread is done when its purpose is delivered, wherever the work landed; every kind of delivery settles by the project's one policy
 
+*Amended by V0.hold-and-stopped: a delivery waits while the thread is on hold, and Finished holds only threads with one.*
+
 → decision 0052. Amends V0.settle-auto-merged (merged work is one kind, no longer the only one that settles by itself), V0.settle-request (1) and (3), V0.offer-new-settle (3), V0.merge-settle (2). SPEC 3.4, 5.12, 7.6.
 
 (1) **The tool.** `settle_request {why, kind, ref?}`. `kind` is where the work landed: `merged`, `pushed`, `ran`, `wrote`, `handoff`, `sent`, `answered` or `cancelled` (`core.DeliveryKinds`). Another word is refused with the list. Open-ended or paused work does not call.

@@ -11,7 +11,7 @@ import type { Thread } from "./types/thread.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
 import { loadNews, stripHosts } from "./host-load.ts";
 import { currentDecision } from "./decode.ts";
-import { StateIcon, ThreadIcon, stateClass } from "./icons.tsx";
+import { GlyphIcon, StateIcon, ThreadIcon, stateClass } from "./icons.tsx";
 import { rowDetail, rowState } from "./rows.ts";
 import { SNOOZE_CUSTOM_LABEL, snoozeChoices, snoozeCommand, type SnoozeChoice } from "./snooze.ts";
 import { rowPrs } from "./offers.ts";
@@ -234,6 +234,10 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
           return { icon: <StateIcon state="settled" size={16} /> };
         case "snooze":
           return { icon: <StateIcon state="snoozed" size={16} />, right: peek ? "← swipe" : undefined };
+        case "hold":
+          return { icon: <GlyphIcon glyph="hold" state="waiting" size={16} /> };
+        case "resume":
+          return { icon: <StateIcon state="working" size={16} /> };
         case "unsnooze":
           return { icon: <StateIcon state="snoozed" size={16} /> };
         case "pin":

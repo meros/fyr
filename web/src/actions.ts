@@ -21,6 +21,8 @@ export type ActionId =
   | "settle"
   | "unsettle"
   | "settleWhenDone"
+  | "hold"
+  | "resume"
   | "snooze"
   | "unsnooze"
   | "markSeen"
@@ -125,6 +127,9 @@ export function threadActions(t: Thread, where: Where, goal?: Goal): ThreadActio
     out.push(cmd("settle", "thread.settle", settleLabel(t), "state", { key: "e", hint: t.running ? "Settle now and stop the run" : "Settle now" }));
     out.push(cmd("settleWhenDone", done.action, done.label, "state", t.settleWhenDone ? {} : { hint: SETTLE_DONE_HINT }));
   }
+  // V0.hold-and-stopped: both fronts. The owner's hold ends only by the owner.
+  if (t.hold) out.push(cmd("resume", "thread.resume", "Resume", "state", { hint: "End the hold; the agent goes on" }));
+  else if (!settled && !archived) out.push(cmd("hold", "thread.hold", "Put on hold", "state", { hint: "The agent stops and starts nothing until you resume it" }));
   if (snoozed) out.push(cmd("unsnooze", "thread.unsnooze", "Unsnooze", "state"));
   else {
     const d = why("thread.snooze");

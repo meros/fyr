@@ -25,6 +25,7 @@ import { rowClockEqual as pureRowClockEqual } from "./row-clock.ts";
 import { rowDetail, rowState, stateNamesPr } from "./rows.ts";
 import { relTime, whenLabel } from "./format.ts";
 import { snoozeLine } from "./snooze.ts";
+import { onHold } from "./hold.ts";
 import { rowPrChip } from "./pr.ts";
 import { changeChip, needLook, pressArgs, rowNeed, rowPrs, threadPrs } from "./offers.ts";
 import { groupTasks, workingLine } from "./tasks.ts";
@@ -92,26 +93,25 @@ export function SectionTitle(p: { label: string; icon: ComponentChildren; n: num
 
 /** V0.186: a section header's toggle on both fronts, the only thing that folds a section from its header. */
 /** V0.your-move, V0.settle-subgroup: the label over a group of Your move, on both fronts. */
-export function NeedsGroupHead({ label, action }: { label: string; action?: ComponentChildren }) {
+export function NeedsGroupHead({ label, action, mk = label }: { label: string; action?: ComponentChildren; mk?: string }) {
   return (
-    <div class={`ngh${action ? " hasbtn" : ""}`} data-mk={`gh:${label}`}>
-      {action ? <span>{label}</span> : label}
+    <div class={`ngh${action ? " hasbtn" : ""}`} data-mk={`gh:${mk}`}>
+      {action ? <span class="ell">{label}</span> : label}
       {action}
     </div>
   );
 }
 
-/** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: one-click "Settle all" on the Your move -> Settle sub-group and
- *  Finished section header, shared by desktop and phone. Difference: the phone uses size="sm" and m-sbtn for a 44 px
- *  touch target vs desktop's compact 24 px sbtn. */
-export function SettleAllButton({ title = "Settle every thread in this Settle group", onSettle }: { title?: string; onSettle(): unknown }) {
+/** A bulk button in a header line, shared by desktop and phone. Difference: the phone uses size="sm" and m-sbtn for a
+ *  44 px touch target vs desktop's compact 24 px sbtn. */
+function HeadButton({ action, label, busyLabel, title, onPress }: { action: string; label: string; busyLabel: string; title: string; onPress(): unknown }) {
   const { phone } = useFront();
   const [busy, setBusy] = useState(false);
   return (
     <Button
       size={phone ? "sm" : "xs"}
       class={phone ? "m-sbtn" : "sbtn"}
-      data-action="settle-all"
+      data-action={action}
       loading={busy}
       disabled={busy}
       title={title}
@@ -119,12 +119,23 @@ export function SettleAllButton({ title = "Settle every thread in this Settle gr
         e.stopPropagation();
         if (busy) return;
         setBusy(true);
-        void Promise.resolve(onSettle()).finally(() => setBusy(false));
+        void Promise.resolve(onPress()).finally(() => setBusy(false));
       }}
     >
-      {busy ? "Settling…" : "Settle all"}
+      {busy ? busyLabel : label}
     </Button>
   );
+}
+
+/** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: one-click "Settle all" on the Your move -> Settle sub-group and
+ *  Finished section header. */
+export function SettleAllButton({ title = "Settle every thread in this Settle group", onSettle }: { title?: string; onSettle(): unknown }) {
+  return <HeadButton action="settle-all" label="Settle all" busyLabel="Settling…" title={title} onPress={onSettle} />;
+}
+
+/** V0.hold-and-stopped: ends one holder's hold on all its threads; each agent goes on. */
+export function ResumeAllButton({ onResume }: { onResume(): unknown }) {
+  return <HeadButton action="resume-all" label="Resume all" busyLabel="Resuming…" title="End the hold: every agent in this group goes on" onPress={onResume} />;
 }
 
 export function sectionHead(o: { n: number; open: boolean; toggle(): void }): Record<string, unknown> {
@@ -367,7 +378,7 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
         ? [said ? "" : word, rowDetail(t, { keys: look.keys })].filter(Boolean).join(" · ")
         : "";
   const firstTask = working ? agents.map((x) => x.startedAt).filter(Boolean).sort()[0] : undefined;
-  const when = working ? relTime(t.runStartedAt ?? firstTask, now) : whenLabel(t.activityAt ?? t.updatedAt, now);
+  const when = working ? relTime(onHold(t) ? t.hold?.at : (t.runStartedAt ?? firstTask), now) : whenLabel(t.activityAt ?? t.updatedAt, now);
   const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
   const alert = !!und || !!heavy;
   const queued = !und && !!heavy && waits(heavy);

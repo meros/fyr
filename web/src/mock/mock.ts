@@ -140,6 +140,10 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   };
   let nextId = 1;
 
+  // V0.hold-and-stopped: nothing left to wait for: finished with the agent's word, else stopped. A fixture's thread that
+  // is in Finished stays there when it is only marked seen or unseen.
+  const ended = (t: ThreadDTO, state: ThreadDTO["attention"]["state"]): ThreadDTO["attention"] => ({ state, section: "seen", reason: "", ...(t.settleAsk || (t.attention.section === "seen" && t.attention.group !== "stopped") ? {} : { group: "stopped" }) });
+
   const put = (t: ThreadDTO, patch: Partial<ThreadDTO>) => {
     const n: ThreadDTO = { ...t, ...patch, updatedAt: new Date(clock()).toISOString() };
     n.projectId = n.projectId ?? projectIdFor(n);
@@ -233,7 +237,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         summary: reply,
         activityAt: new Date(clock()).toISOString(),
         decisions: [],
-        attention: { state: "done", section: "seen", reason: "" },
+        attention: ended(threads.get(id)!, "done"),
         unavailable: quiet,
       });
     }, 1800);
@@ -364,7 +368,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
           const cur = threads.get(t.id)!;
           const done = { ...run, running: false, ok: true, output: `$ ${(o.argv ?? [o.effect]).join(" ")}\nok (mock)`, endedAt: new Date(clock()).toISOString() };
           // V0.waiting-for-command: the end of the command ends the wait.
-          const ends: Partial<ThreadDTO> = o.request && cur.attention.state === "waiting" ? { attention: { state: readState(cur), section: "seen", reason: "" } } : {};
+          const ends: Partial<ThreadDTO> = o.request && cur.attention.state === "waiting" ? { attention: ended(cur, readState(cur)) } : {};
           put(cur, { ...withRuns(cur, (rs) => (rs ?? []).map((r) => (r === run || (r.action === run.action && r.running) ? done : r))), ...ends });
           // V0.mock-contract: the end of a run the agent asked for tells the agent, which takes a turn, as on the host.
           if (o.request && !cur.running) runFor(t.id, "The command ran; going on. (mock)");
@@ -435,7 +439,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
     const reason = t.unavailable?.[action];
     if (reason) return { ok: false, error: reason };
     const idle = (state: ThreadDTO["attention"]["state"], section: ThreadDTO["attention"]["section"], extra: Partial<ThreadDTO> = {}) =>
-      put(t, { attention: { state, section, reason: "" }, ...extra });
+      put(t, { attention: section === "seen" ? ended(t, state) : { state, section, reason: "" }, ...extra });
     switch (action) {
       case "thread.send": {
         deliver(t.id, String(args.text ?? ""), args, t.running);
@@ -465,7 +469,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         put(t, {
           decisions: left,
           changes: (t.changes ?? []).map((x) => (x.need?.ask && x.need.ask === args.decisionId ? { ...x, need: undefined } : x)),
-          ...(left.length ? {} : { attention: { state: "seen", section: "seen", reason: "" }, view: { ...t.view, seenAt: new Date(clock()).toISOString() } }),
+          ...(left.length ? {} : { attention: ended(t, "seen"), view: { ...t.view, seenAt: new Date(clock()).toISOString() } }),
         });
         setTimeout(() => runFor(t.id, "Thanks, continuing with that answer. (mock)"), 100);
         break;
@@ -474,7 +478,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         // V0.ask-cancel: the card closes without an answer, and the agent hears it.
         const d = t.decisions?.find((x) => x.id === args.decisionId);
         emit(t.id, "decision.closed", { id: args.decisionId, answer: (d?.questions ?? []).map((q) => q.question).join("\n"), cancelled: true, asked: true });
-        put(t, { decisions: (t.decisions ?? []).filter((x) => x.id !== args.decisionId), attention: { state: "seen", section: "seen", reason: "" } });
+        put(t, { decisions: (t.decisions ?? []).filter((x) => x.id !== args.decisionId), attention: ended(t, "seen") });
         runFor(t.id, "Understood, I'll go on without an answer. (mock)");
         break;
       }
@@ -499,6 +503,14 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         if (args.now && t.pinnedAt) return { ok: false, error: "A pinned thread settles only by its own Settle" }; // V0.162
         if (args.now && t.running) return { ok: false, error: "A running thread settles only by its own Settle" }; // V0.203
         idle("settled", "settled", { settledAt: new Date(clock()).toISOString(), pinnedAt: null, settleWhenDone: false });
+        break;
+      case "thread.hold": // V0.hold-and-stopped
+        put(t, { hold: { at: new Date(clock()).toISOString(), by: "owner" }, settledAt: null, attention: { state: "waiting", section: "working", group: "hold", kind: "hold", reason: "On hold" } });
+        break;
+      case "thread.resume":
+        if (!t.hold) return { ok: false, error: "Not on hold" };
+        put(t, { hold: null });
+        runFor(t.id, "Went on from where I stopped. (mock)");
         break;
       case "thread.cancelWait": // V0.waits-strip
         put(t, { waits: (t.waits ?? []).filter((w) => w.rule !== args.rule), wakes: (t.wakes ?? []).filter((w) => w.rule !== args.rule) });

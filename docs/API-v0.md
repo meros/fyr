@@ -77,13 +77,14 @@ The front's own calls (its stream, its state reads) are `kind=install` with its 
   "pr": {"url": "…", "repo": "acme/app", "number": 42, "title": "…", "state": "OPEN", "checks": "pass|fail|pending|none", "review": "APPROVED", "conflict": false, "checksDone": 3, "checksTotal": 5, "failedChecks": ["test"], "rules": ["pull_request"], "missingChecks": ["build"], "protected": false},
   "prs": ["all non-dismissed PR snapshots of the thread's code changes, primary first (V0.multi-pr)"],
   "settledAt": null, "archivedAt": null, "settleWhenDone": false, "settleWhenMerged": false,
+  "hold": {"at": "…", "by": "owner|agent", "from": "t_… (the thread whose agent did)", "fromTitle": "…", "why": "…"},
   "parent": "t_… (the thread whose agent started this one, V0.22)",
   "branch": "fix/map-lasso (empty when not a git checkout)",
   "rev": 1794643457123456789,
   "liveView": true,
   "live": {"pageId": "…", "state": {"headline": "Tests pass; PR open", "steps": ["…"]}, "updatedAt": "…", "checkedAt": "…", "headline": "Tests pass; PR open"},
 
-  "attention": {"state": "asking|failed|blocked|done|working|waiting|seen|snoozed|settled|archived", "section": "needs|working|seen|snoozed|settled|archived", "reason": "…", "group": "answer|approve|unblock|settle (Needs you only, V0.row-group-code, V0.settle-subgroup)", "word": "the short word a row shows: Run, Settle, Merge", "subject": "what the word is about: the why, or the change title (V0.row-group-code)"},
+  "attention": {"state": "asking|failed|blocked|done|working|waiting|seen|snoozed|settled|archived", "section": "needs|working|seen|snoozed|settled|archived", "reason": "…", "group": "answer|approve|unblock|settle (Needs you, V0.row-group-code, V0.settle-subgroup); hold (working); stopped (seen: the agent did not say what it delivered, V0.hold-and-stopped)", "word": "the short word a row shows: Run, Settle, Merge", "subject": "what the word is about: the why, or the change title (V0.row-group-code)"},
   "view": {"seenAt": "…", "snoozeUntil": "…", "snoozeWhenDone": true},
   "unavailable": {"thread.interrupt": "No run is going"},
   "quietUntil": "2026-11-15T06:00:00+01:00 (absent unless the project is in its quiet hours, V0.46)",
@@ -177,7 +178,8 @@ Actions and their args:
 | `thread.cancelAsk` | V0.ask-cancel: `decisionId` of an open `ask`; the card closes without an answer, and the agent is told why it has none |
 | `thread.markSeen` | `upTo`: the thread's `activityAt` the client showed (RFC 3339). Without it, now. |
 | `thread.interrupt`, `thread.retry`, `thread.dismiss`, `thread.dismissPR` (V0.36, V0.multi-pr: optional `pr` or `change`; merged or closed PR only), `thread.unsettle`, `thread.unsnooze`, `thread.archive`, `thread.unarchive`, `thread.markUnseen`, `thread.pin` and `thread.unpin` (V0.104, owner only), `thread.restart` (V0.143: only while the agent does not respond) | none (or `pr?` / `change?` for `thread.dismissPR`) |
-| `thread.settle` | settles now and stops a live run; `now?: true` for bulk settle, which refuses a pinned or running thread |
+| `thread.settle` | settles now and stops a live run; `now?: true` for bulk settle, which refuses a pinned or running thread and one on hold |
+| `thread.hold`, `thread.resume` | V0.hold-and-stopped: `why?` for hold. Puts the thread on hold or ends it; the agent is told, and woken when it ends |
 | `thread.settleWhenDone` | V0.203: settles once no run or task is live, nothing waits for the owner and no PR is open |
 | `thread.wakeOnQuota` | V0.quota-reset-wake, V0.quota-auto-continue: `{provider?, window?, note?}` arms an owner-owned wake when that provider's quota window resets and clears a stopped thread's failure; falls back to the thread's own parsed future `failure` reset notice when the provider has no quota polling and no specific window was named |
 | `thread.cancelWake` | V0.wakeups-via-watch: `{rule?}` cancels the agent's wake-up (its watch on a time or quota reset; no rule: the soonest); the agent is told for agent-armed wakes |

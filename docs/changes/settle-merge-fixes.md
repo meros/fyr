@@ -1,5 +1,7 @@
 # V0.settle-merge-fixes: a merge is asked with the call, "settle when merged" waits for every PR, a one-shot watch fires on resume, and another agent's message does not keep a settled thread open
 
+*Amended by V0.hold-and-stopped: a hold suspends the "settle when done" that another agent's message arms again.*
+
 → V0.203, V0.settle-request, V0.changes-code-only, V0.22, 7.4, SPEC 13.1 `m`. *Amends 7.4 (resume of a state Condition) and what "settle when merged" waits for.* 
 
 The day's log showed four causes:

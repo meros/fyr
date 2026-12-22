@@ -29,8 +29,11 @@ type Thread struct {
 	// agent ("device:<id>", "local:owner"); "" when Fyr or another agent
 	// wrote it (V0.project-icons-on-demand).
 	LastAsker string `json:"lastAsker,omitempty"`
-	Cwd       string `json:"cwd"`
-	ProjectID string `json:"projectId,omitempty"` // V0.23
+	// AskedByAgent: another thread's agent wrote the newest message
+	// (V0.hold-and-stopped); no owner is about to read the reply.
+	AskedByAgent bool   `json:"askedByAgent,omitempty"`
+	Cwd          string `json:"cwd"`
+	ProjectID    string `json:"projectId,omitempty"` // V0.23
 	// ProjectManual: the thread was filed by hand; folder matching never
 	// moves it again (V0.55).
 	ProjectManual bool      `json:"projectManual,omitempty"`
@@ -91,6 +94,12 @@ type Thread struct {
 	// (V0.settle-request), on a project that asks the owner: the thread shows
 	// a Settle chip. A new run, a message and a settle clear it.
 	SettleAsk *SettleAsk `json:"settleAsk,omitempty"`
+	// Hold is who told the thread to wait and why (V0.hold-and-stopped);
+	// Resume, the owner's message and a settle clear it.
+	Hold *Hold `json:"hold,omitempty"`
+	// StopAsked: Fyr asked the agent once what the thread waits for
+	// (stopAskAfter); the owner's message clears it.
+	StopAsked bool `json:"stopAsked,omitempty"`
 	// PinnedAt is when the owner pinned the thread (V0.104): it sorts above
 	// every other thread. Snooze, settle and archive drop it; only the
 	// owner pins.

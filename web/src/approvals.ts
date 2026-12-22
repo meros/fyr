@@ -526,6 +526,21 @@ export function describeApproval(d: Pick<Decision, "tool" | "input"> & Pick<Part
         });
       }
 
+      case "thread_hold": {
+        const fields: ApprovalField[] = [];
+        const ids = Array.isArray(input.threads) ? input.threads.map(str).filter(Boolean) : [];
+        const what = input.goal === true ? "every other open thread of its goal" : ids.length ? ids.join(", ") : "this thread";
+        fields.push({ label: ids.length > 1 ? "Threads" : "Thread", value: what, thread: ids.length === 1 });
+        if (str(input.why)) fields.push({ label: "Why", value: str(input.why) });
+        const resume = input.resume === true;
+        return base({
+          label: resume ? "Resume threads" : "Put on hold",
+          subject: resume ? what : subjectLine(str(input.why), 72),
+          title: resume ? "Resume threads on hold?" : "Put threads on hold?",
+          fields,
+        });
+      }
+
       case "thread_read": {
         const fields: ApprovalField[] = [];
         if (str(input.id)) fields.push({ label: "Thread", value: str(input.id), thread: true });

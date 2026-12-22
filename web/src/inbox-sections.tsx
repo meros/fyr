@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Thread } from "./types/thread.ts";
 import { QueueOrder, queuedRows, useSlotQueue, type SlotRowArgs } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "./invariants-ui.tsx";
-import { NeedsGroupHead, PIN_ICON, SectionTitle, SettleAllButton, sectionHead, type RowDensity } from "./row-ui.tsx";
+import { NeedsGroupHead, PIN_ICON, ResumeAllButton, SectionTitle, SettleAllButton, sectionHead, type RowDensity } from "./row-ui.tsx";
 import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
 import { StateIcon } from "./icons.tsx";
 import { count } from "./format.ts";
@@ -35,6 +35,8 @@ export interface InboxSectionsProps {
   onExpand(k: SectionKey): void;
   /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle (sweep=false) and Finished (sweep=true) */
   onSettleAll?(ids: string[], sweep?: boolean): unknown;
+  /** V0.hold-and-stopped: "Resume all" on a holder's threads in Moving */
+  onResumeAll?(ids: string[]): unknown;
   /** V0.round: start a round over Your move */
   onRound?(): void;
   onOpenThread(id: string): void;
@@ -151,6 +153,15 @@ export function InboxSections(p: InboxSectionsProps) {
                     />
                   )}
                   {p.renderRow(t, { density: "needs" })}
+                </Fragment>
+              ) : v.holds[t.id] ? (
+                <Fragment key={t.id}>
+                  <NeedsGroupHead
+                    mk="hold"
+                    label={v.holds[t.id].label}
+                    action={v.holds[t.id].ids.length > 0 && p.onResumeAll && !p.selecting ? <ResumeAllButton onResume={() => p.onResumeAll?.(v.holds[t.id].ids)} /> : undefined}
+                  />
+                  {p.renderRow(t, { density: "compact" })}
                 </Fragment>
               ) : (
                 p.renderRow(t, { density: "compact" })

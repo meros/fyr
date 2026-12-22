@@ -26,8 +26,9 @@ export interface Attention {
   state: AttentionState;
   section: Section;
   reason?: string;
-  /** V0.row-group-code: set in Needs you only. Absent from a host before it (see rows.ts). */
-  group?: NeedsCode;
+  /** V0.row-group-code: the group in Your move. V0.hold-and-stopped: "hold" in Moving without you, and "stopped" in
+   *  section "seen" (the client's Stopped). Absent from a host before it (see rows.ts). */
+  group?: NeedsCode | "hold" | "stopped";
   /** V0.row-group-code: the two parts of a reason "<word>: <subject>" or "<change title>: <need>" a row splits: the
    *  word goes in the state's place ("Run", "Settle", "Merge"), the subject on the line under it. */
   word?: string;
@@ -255,6 +256,8 @@ export interface ThreadDTO {
   archivedAt?: string | null;
   /** V0.project-archive: put away with its archived project; out of the inbox until new work brings it back */
   shelvedAt?: string | null;
+  /** V0.hold-and-stopped: the thread was told to wait: by the owner, or by the agent of thread `from`; Resume ends it */
+  hold?: { at: string; by: string; from?: string; fromTitle?: string; why?: string } | null;
   settleWhenDone?: boolean;
   settleWhenMerged?: boolean;
   /** V0.delivered: what the agent delivered when the thread settled on its word */

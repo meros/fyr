@@ -17,7 +17,7 @@ export interface DeskEntry {
   desk: number;
 }
 
-/** Who navigated: the owner (a click, a link, a notification, j/k, g1–g5, rail tap) or Fyr itself (initial load,
+/** Who navigated: the owner (a click, a link, a notification, j/k, g1–g6, rail tap) or Fyr itself (initial load,
  *  back and forward). */
 export type OpenCause = "owner" | "auto";
 

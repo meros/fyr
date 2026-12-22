@@ -26,7 +26,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -49,6 +50,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -68,11 +70,13 @@
       "projects": [],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -101,7 +105,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -124,6 +129,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -143,11 +149,13 @@
       "projects": [],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -176,7 +184,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -199,6 +208,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -218,11 +228,13 @@
       "projects": [],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -252,7 +264,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -276,6 +289,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Already pinned",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -294,11 +308,13 @@
       "projects": [],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -327,7 +343,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -350,6 +367,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -369,7 +387,8 @@
       "projects": [],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "settled",
@@ -426,6 +445,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Settled threads do not pin",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settle": "Already settled",
           "thread.settleWhenDone": "Already settled",
@@ -452,7 +472,8 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -484,7 +505,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -507,6 +529,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -526,7 +549,8 @@
       "projects": [],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "snoozed",
@@ -603,6 +627,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Snoozed threads do not pin",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -625,7 +650,8 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -654,7 +680,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -677,6 +704,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -696,7 +724,8 @@
       "projects": [],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "archived",
@@ -753,9 +782,11 @@
           "thread.dismiss": "No failure to dismiss",
           "thread.dismissPR": "No PR",
           "thread.handover": "The thread is archived",
+          "thread.hold": "The thread is archived",
           "thread.interrupt": "No run is going",
           "thread.pin": "The thread is archived",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.send": "The thread is archived",
           "thread.setModel": "The thread is archived",
@@ -784,7 +815,8 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -813,7 +845,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -836,6 +869,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -855,11 +889,13 @@
       "projects": [],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -889,7 +925,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -913,6 +950,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Already pinned",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -931,7 +969,8 @@
       "projects": [],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "settled",
@@ -988,6 +1027,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Settled threads do not pin",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settle": "Already settled",
           "thread.settleWhenDone": "Already settled",
@@ -1014,7 +1054,8 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1046,7 +1087,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -1069,6 +1111,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1107,11 +1150,13 @@
       ],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1145,7 +1190,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -1168,6 +1214,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1206,11 +1253,13 @@
       ],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1245,7 +1294,8 @@
         "rev": 1,
         "attention": {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -1268,6 +1318,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1307,11 +1358,13 @@
       ],
       "before": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1343,7 +1396,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -1366,6 +1420,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1404,7 +1459,8 @@
       ],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "snoozed",
@@ -1481,6 +1537,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Snoozed threads do not pin",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1522,7 +1579,8 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1551,7 +1609,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -1574,6 +1633,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1612,7 +1672,8 @@
       ],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "archived",
@@ -1669,9 +1730,11 @@
           "thread.dismiss": "No failure to dismiss",
           "thread.dismissPR": "No PR",
           "thread.handover": "The thread is archived",
+          "thread.hold": "The thread is archived",
           "thread.interrupt": "No run is going",
           "thread.pin": "The thread is archived",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.send": "The thread is archived",
           "thread.setModel": "The thread is archived",
@@ -1719,7 +1782,8 @@
       },
       "after": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1748,7 +1812,8 @@
         "rev": 1,
         "attention": {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         "view": {
           "user": "owner",
@@ -1771,6 +1836,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenDone": "Nothing to wait for",
           "thread.settleWhenMerged": "No open PR",
@@ -1809,7 +1875,8 @@
       ],
       "before": {
         "state": "done",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "after": {
         "state": "settled",
@@ -1866,6 +1933,7 @@
           "thread.interrupt": "No run is going",
           "thread.pin": "Settled threads do not pin",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settle": "Already settled",
           "thread.settleWhenDone": "Already settled",
@@ -1911,7 +1979,8 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       }
     },
     {
@@ -1993,6 +2062,7 @@
           "thread.handover": "Answer the open question first",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.send": "Answer the open question first",
           "thread.settleWhenMerged": "No open PR",
@@ -2036,12 +2106,14 @@
       },
       "after": {
         "state": "seen",
-        "section": "seen"
+        "section": "seen",
+        "group": "stopped"
       },
       "path": [
         {
           "state": "seen",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         {
           "state": "working",
@@ -2049,7 +2121,8 @@
         },
         {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         }
       ]
     },
@@ -2133,6 +2206,7 @@
           "thread.dismissPR": "No PR",
           "thread.interrupt": "No run is going",
           "thread.restart": "The agent is responding",
+          "thread.resume": "Not on hold",
           "thread.retry": "The last run did not fail",
           "thread.settleWhenMerged": "No open PR",
           "thread.snoozeUntilWait": "Nothing is waited for",
@@ -2185,7 +2259,8 @@
         },
         {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         },
         {
           "state": "working",
@@ -2193,7 +2268,8 @@
         },
         {
           "state": "done",
-          "section": "seen"
+          "section": "seen",
+          "group": "stopped"
         }
       ]
     }

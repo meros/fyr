@@ -617,6 +617,10 @@ func checkRulesInvalid(t *Thread, v *View) string {
 		if slices.Contains(r.SuspendedBy, SuspendPin) != wantPin {
 			probs = append(probs, fmt.Sprintf("rule %s suspendPin=%t want=%t", r.ID, slices.Contains(r.SuspendedBy, SuspendPin), wantPin))
 		}
+		wantHold := t.Hold != nil && r.Purpose == PurposeSettle
+		if slices.Contains(r.SuspendedBy, SuspendHold) != wantHold {
+			probs = append(probs, fmt.Sprintf("rule %s suspendHold=%t want=%t", r.ID, slices.Contains(r.SuspendedBy, SuspendHold), wantHold))
+		}
 		if r.About != "" && FindChange(t, r.About) == nil {
 			probs = append(probs, fmt.Sprintf("rule %s references missing change %q", r.ID, r.About))
 		}
@@ -821,7 +825,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 	if a.Section == NeedsYou && !validGroup {
 		probs = append(probs, fmt.Sprintf("NeedsYou state=%s has invalid group=%q", a.State, a.Group))
 	}
-	if a.Section != NeedsYou && a.Group != "" {
+	if a.Section != NeedsYou && a.Group != "" && !(a.Section == SeenSec && a.Group == GroupStopped) && !(a.Section == WorkingSec && a.Group == GroupHold) {
 		probs = append(probs, fmt.Sprintf("non-NeedsYou section=%s has group=%q", a.Section, a.Group))
 	}
 	if a.State == Failed && a.Group != GroupUnblock {
@@ -887,7 +891,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 		for name, on := range map[string]bool{
 			"running": t.Running, "starting": t.Starting != nil, "tasks": t.RunningTasks() > 0, "slotQueued": t.SlotQueued,
 			"gateHold": t.GateHold != nil, "frozen": t.Frozen != nil, "machineWait": t.MachineWait != nil, "handover": t.Handover != nil,
-			"failure": t.Failure != nil, "unresponsive": t.Unresponsive != nil, "settleAsk": t.SettleAsk != nil,
+			"failure": t.Failure != nil, "unresponsive": t.Unresponsive != nil, "settleAsk": t.SettleAsk != nil && !t.SettleAsk.Auto, "hold": t.Hold != nil,
 			"runRequest": PendingRequest(t) != nil, "runningRequest": RunningRequest(t) != nil, "heldAsks": len(t.HeldAsks) > 0,
 		} {
 			if on {
@@ -897,6 +901,9 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 		if len(live) > 0 {
 			slices.Sort(live)
 			probs = append(probs, fmt.Sprintf("finished (%s) with %s", a.State, strings.Join(live, ",")))
+		}
+		if (a.Group == GroupStopped) == (t.SettleAsk != nil) { // V0.hold-and-stopped
+			probs = append(probs, fmt.Sprintf("group=%q with a delivery=%t", a.Group, t.SettleAsk != nil))
 		}
 		want := Seen
 		if t.ActivityAt.After(v.SeenAt) {

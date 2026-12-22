@@ -22,6 +22,7 @@ import { useGoals } from "./app-goals.tsx";
 import { GoalBody, GoalMenu } from "./goal-ui.tsx";
 import { InboxViewSwitch } from "./goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
+import { resumeHeld } from "./hold.ts";
 import { SECTIONS, matchesQuery, selectAllIds, sweptUnread, type SectionKey } from "./inbox-order.ts";
 import { bannerDeploy, connLabel, connWords } from "./store.ts";
 import { undoVerb } from "./undo.ts";
@@ -401,6 +402,7 @@ function MInbox(p: PhoneProps) {
           onToggle={p.list.toggleSection}
           onExpand={p.list.onExpand}
           onSettleAll={(ids, sweep) => p.actions.settle(ids, true, undefined, sweep)}
+          onResumeAll={(ids) => resumeHeld(p.commands, ids)}
           onRound={p.round.start}
           onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })}
           renderRow={(t, { density, queue: a }) =>
