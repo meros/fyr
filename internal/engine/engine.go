@@ -218,10 +218,9 @@ type Engine struct {
 	// UseSlots. nil: the slot tools say there are none.
 	Slots *slots.Pool
 	// TrainGate runs a merge train's gate (V0.merge-train); nil runs the
-	// repo's scripts/merge-queue.sh. TrainGh reads a head's statuses and
-	// cancels its redundant runner jobs; nil cancels nothing.
+	// repo's scripts/merge-queue.sh. The train reads a head's statuses and
+	// cancels its redundant runner jobs through Forge.
 	TrainGate TrainGateFunc
-	TrainGh   GhRunner
 	// Kept: the threads whose processes the launcher's runner kept across
 	// the restart (V0.90); set before Load.
 	Kept map[string]bool

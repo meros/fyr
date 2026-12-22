@@ -40,7 +40,7 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 	t.Parallel()
 	h, id, c := briefHarness(t)
 	reads := 0
-	h.e.MergeFacts = func(_ context.Context, u string, diff bool) (core.MergeFacts, string, error) {
+	h.e.Forge = &fakeForge{e: h.e, t: t, mergeFacts: func(_ context.Context, u string, diff bool) (core.MergeFacts, string, error) {
 		reads++
 		if u != "https://github.com/acme/app/pull/9" {
 			t.Errorf("read %s", u)
@@ -50,7 +50,7 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 			return f, "", nil
 		}
 		return f, briefDiff, nil
-	}
+	}}
 	guardDeps(t, h.e) // V0.182: Fyr reads the PR outside the engine's lock
 	brief := map[string]any{"what": "The card says more", "risk": "LOW", "riskWhy": "one component",
 		"lookAt":   []any{map[string]any{"file": "web/src/card.tsx", "lines": "11", "why": "the new line"}},

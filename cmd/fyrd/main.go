@@ -238,10 +238,10 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	// The setup checker reads the peer environment, which wireListeners makes.
 	var peerEnv atomic.Pointer[peer.Env]
 	dep, gh, setupChecker := wireDeploy(ctx, stop, b, hp.pool, peerEnv.Load)
-	prDetails := wireBackground(ctx, b, mgr, hp.sampler, dep, gh)
+	wireBackground(ctx, b, mgr, hp.sampler, dep, gh)
 	key := installKey(data)
 	srv := hostServer(b, key.ID(), hostAPI{mgr: mgr, mcpSrv: mcpSrv, quotas: quotas, meter: meter, accountOf: accountOf,
-		sampler: hp.sampler, dep: dep, gh: gh, prDetails: prDetails, setup: setupChecker})
+		sampler: hp.sampler, dep: dep, gh: gh, setup: setupChecker})
 	fe, srvs := wireListeners(ctx, b, key, srv, dep, hostBusy(mgr, hp.jobs, dep), &peerEnv)
 
 	<-ctx.Done()

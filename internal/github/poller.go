@@ -12,7 +12,6 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/ghclient"
-	"github.com/meros/fyr/internal/kvstore"
 )
 
 // Source is what the poller needs from the engine.
@@ -25,17 +24,15 @@ type Source interface {
 type PRThread struct{ ID, URL string }
 
 // Poller refreshes open PRs every Interval, and one thread at once on Kick.
+// Its reads go through C's poll runner, which gives way to the budget; its
+// deploy-watch times and failing-check annotations outlive a restart in C's
+// KV (V0.persist-runtime-state).
 type Poller struct {
-	Gh       ghclient.Runner
+	C        *Client
 	Src      Source
 	Interval time.Duration
-	// KV keeps deployAt and failing-check annotations across restarts
-	// (V0.persist-runtime-state); nil keeps them in memory only.
-	KV     kvstore.Table
-	loaded bool
-	notes  map[string]noteCache // V0.66 (7): by PR URL
-	// Now is the clock (tests); nil is time.Now.
-	Now func() time.Time
+	loaded   bool
+	notes    map[string]noteCache // V0.66 (7): by PR URL
 	// missing is when GitHub first said a PR does not exist (V0.72), by URL.
 	missing map[string]time.Time
 	// deployAt is when each deploy watch was last read (V0.173), by
@@ -58,12 +55,7 @@ type kickReq struct {
 	done chan struct{}
 }
 
-func (p *Poller) now() time.Time {
-	if p.Now != nil {
-		return p.Now()
-	}
-	return time.Now()
-}
+func (p *Poller) now() time.Time { return p.C.now() }
 
 func (p *Poller) kicks() chan kickReq {
 	p.kickOnce.Do(func() { p.kick = make(chan kickReq, 16) })
@@ -173,12 +165,9 @@ func (p *Poller) pollAll(ctx context.Context) {
 func (p *Poller) poll(ctx context.Context, t PRThread) {
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	pr, failed, err := fetch(c, p.Gh, t.URL)
+	pr, failed, err := p.C.fetch(c, p.C.poll, t.URL)
 	if Missing(err) {
-		now := time.Now()
-		if p.Now != nil {
-			now = p.Now()
-		}
+		now := p.now()
 		first, seen := p.missing[t.URL]
 		if !seen {
 			if p.missing == nil {
@@ -213,7 +202,7 @@ func (p *Poller) pollBatch(ctx context.Context, repo string, ts []PRThread) {
 		urls[i] = t.URL
 	}
 	asked := time.Now()
-	views, err := FetchViews(c, p.Gh, repo, urls)
+	views, err := fetchViews(c, p.C.poll, repo, urls)
 	if errors.Is(err, ghclient.ErrBudget) {
 		return
 	}
@@ -224,7 +213,7 @@ func (p *Poller) pollBatch(ctx context.Context, repo string, ts []PRThread) {
 			continue
 		}
 		r, n, _ := core.ParsePR(t.URL)
-		pr, failed, ferr := fromView(c, p.Gh, t.URL, r, n, out, asked)
+		pr, failed, ferr := p.C.fromView(c, p.C.poll, t.URL, r, n, out, asked)
 		if ferr != nil {
 			if !errors.Is(ferr, ghclient.ErrBudget) {
 				log.Printf("pr %s: %v", t.URL, ferr)

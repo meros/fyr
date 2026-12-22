@@ -64,18 +64,24 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 		return r
 	}
 	var gh []string
-	h.e.TrainGh = func(_ context.Context, args ...string) ([]byte, error) {
+	call := func(c string) {
 		mu.Lock()
-		gh = append(gh, strings.Join(args, " "))
+		gh = append(gh, c)
 		mu.Unlock()
-		switch {
-		case strings.Contains(args[1], "/status"):
-			return []byte("success\n"), nil
-		case strings.Contains(args[1], "actions/runs?"):
-			return []byte("77\n"), nil
-		}
-		return nil, nil
 	}
+	h.e.Forge = &fakeForge{e: h.e, t: t,
+		commitStatus: func(_ context.Context, repo, sha, name string) (string, error) {
+			call(fmt.Sprintf("repos/%s/commits/%s/status %s", repo, sha, name))
+			return "success", nil
+		},
+		activeRuns: func(_ context.Context, repo, sha string) ([]string, error) {
+			call(fmt.Sprintf("repos/%s/actions/runs?head_sha=%s", repo, sha))
+			return []string{"77"}, nil
+		},
+		cancelRun: func(_ context.Context, repo, id string) error {
+			call(fmt.Sprintf("repos/%s/actions/runs/%s/cancel", repo, id))
+			return nil
+		}}
 
 	h.e.TrainOnce(context.Background())
 
@@ -214,7 +220,8 @@ func TestAutoMergeNeedsFreshCI(t *testing.T) {
 		runs = append(runs, slices.Clone(prs))
 		return mergetrain.Result{OK: true, Main: gateMain}
 	}
-	h.e.TrainGh = func(context.Context, ...string) ([]byte, error) { return nil, nil }
+	h.e.Forge = &fakeForge{e: h.e, t: t,
+		commitStatus: func(context.Context, string, string, string) (string, error) { return "", nil }}
 	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": repo, "on": true}); !r.OK {
 		t.Fatalf("set: %+v", r)
 	}

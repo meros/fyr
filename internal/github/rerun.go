@@ -37,8 +37,14 @@ func FailedRuns(runs []Run, sha string) []Run {
 	return out
 }
 
-// RerunFailed reruns the failed jobs of each failed workflow run of the PR's head commit.
-func RerunFailed(ctx context.Context, gh ghclient.Runner, url string) (string, error) {
+// RerunFailed reruns the failed jobs of each failed workflow run of the PR's
+// head commit. The PR tab's detail of the PR is forgotten after.
+func (c *Client) RerunFailed(ctx context.Context, url string) (string, error) {
+	defer c.details.Forget(url)
+	return rerunFailed(ctx, c.act, url)
+}
+
+func rerunFailed(ctx context.Context, gh ghclient.Runner, url string) (string, error) {
 	repo, _, ok := core.ParsePR(url)
 	canon, _ := core.CanonicalPR(url)
 	if !ok {

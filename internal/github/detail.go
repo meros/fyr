@@ -88,7 +88,7 @@ type Detail struct {
 	ThreadsError   string         `json:"threadsError,omitempty"`
 	FetchedAt      time.Time      `json:"fetchedAt"`
 
-	// Checked is the checks summed up (Summarize, V0.112): pending also
+	// Checked is the checks summed up (summarize, V0.112): pending also
 	// when no check has reported yet on a repo with CI.
 	Checked core.Checks `json:"checked"`
 }
@@ -114,8 +114,8 @@ func ts(t time.Time) *time.Time {
 	return &t
 }
 
-// FetchDetail reads one PR with gh pr view (without review threads).
-func FetchDetail(ctx context.Context, gh ghclient.Runner, url string) (Detail, error) {
+// fetchDetail reads one PR with gh pr view (without review threads).
+func (c *Client) fetchDetail(ctx context.Context, gh ghclient.Runner, url string) (Detail, error) {
 	repo, n, ok := core.ParsePR(url)
 	canon, _ := core.CanonicalPR(url)
 	if !ok {
@@ -191,7 +191,7 @@ func FetchDetail(ctx context.Context, gh ghclient.Runner, url string) (Detail, e
 		for i, c := range gating {
 			states[i] = c.State
 		}
-		d.Checked, _ = Summarize(ctx, gh, repo, states)
+		d.Checked, _ = c.summarize(ctx, gh, repo, states)
 	}
 	return d, nil
 }
@@ -209,8 +209,8 @@ const threadsQuery = `query($owner: String!, $name: String!, $number: Int!) {
   }
 }`
 
-// FetchThreads reads the unresolved review threads (the first 50) with gh api graphql.
-func FetchThreads(ctx context.Context, gh ghclient.Runner, repo string, number int) ([]ReviewThread, error) {
+// fetchThreads reads the unresolved review threads (the first 50) with gh api graphql.
+func fetchThreads(ctx context.Context, gh ghclient.Runner, repo string, number int) ([]ReviewThread, error) {
 	owner, name, ok := strings.Cut(repo, "/")
 	if !ok {
 		return nil, fmt.Errorf("not a repository: %s", repo)
@@ -292,11 +292,11 @@ func Friendly(err error) error {
 	return err
 }
 
-// Details caches PR details for TTL (default 30 s) per URL.
+// Details caches PR details for TTL (default 30 s) per URL, read with the
+// client's act runner. Client.PRDetails is the one of a client.
 type Details struct {
-	Gh  ghclient.Runner
+	c   *Client
 	TTL time.Duration
-	Now func() time.Time
 
 	mu sync.Mutex
 	m  map[string]Detail
@@ -305,10 +305,7 @@ type Details struct {
 // Get returns the cached detail of url, or reads it with its review threads.
 // A failure to read the threads keeps the rest (ThreadsError).
 func (c *Details) Get(ctx context.Context, url string, fresh bool) (Detail, error) {
-	now := time.Now
-	if c.Now != nil {
-		now = c.Now
-	}
+	now := c.c.now
 	ttl := c.TTL
 	if ttl == 0 {
 		ttl = 30 * time.Second
@@ -319,11 +316,11 @@ func (c *Details) Get(ctx context.Context, url string, fresh bool) (Detail, erro
 	if ok && !fresh && now().Sub(d.FetchedAt) < ttl {
 		return d, nil
 	}
-	d, err := FetchDetail(ctx, c.Gh, url)
+	d, err := c.c.fetchDetail(ctx, c.c.act, url)
 	if err != nil {
 		return Detail{}, err
 	}
-	if th, err := FetchThreads(ctx, c.Gh, d.Repo, d.Number); err != nil {
+	if th, err := fetchThreads(ctx, c.c.act, d.Repo, d.Number); err != nil {
 		d.ThreadsError = err.Error()
 	} else {
 		d.Threads = th

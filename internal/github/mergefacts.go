@@ -17,9 +17,13 @@ import (
 // maxDiffBytes bounds the diff Fyr keeps in memory to cut hunks from.
 const maxDiffBytes = 4 << 20
 
-// FetchMergeFacts reads the PR's files and sums them up; with diff, it also
+// MergeFacts reads the PR's files and sums them up; with diff, it also
 // returns the PR's unified diff ("" when it is too large).
-func FetchMergeFacts(ctx context.Context, gh ghclient.Runner, url string, diff bool) (core.MergeFacts, string, error) {
+func (c *Client) MergeFacts(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error) {
+	return fetchMergeFacts(ctx, c.act, url, diff)
+}
+
+func fetchMergeFacts(ctx context.Context, gh ghclient.Runner, url string, diff bool) (core.MergeFacts, string, error) {
 	canon, ok := core.CanonicalPR(url)
 	if !ok {
 		return core.MergeFacts{}, "", fmt.Errorf("not a PR URL: %s", url)

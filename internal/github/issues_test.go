@@ -12,6 +12,7 @@ import (
 
 // V0.thread-issues: the batched PR read carries the issues the PR closes.
 func TestBatchViewClosingIssues(t *testing.T) {
+	gc := testClient()
 	const pr = `{"state":"OPEN","headRefOid":"h1","closingIssuesReferences":{"nodes":[
 	  {"url":"https://github.com/acme/app/issues/4","number":4,"title":"Crash","state":"OPEN"},
 	  {"url":"https://github.com/acme/app/pull/5","number":5,"title":"not an issue","state":"OPEN"}]},
@@ -21,7 +22,7 @@ func TestBatchViewClosingIssues(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _ := json.Marshal(b.view())
-	p, _, err := fromView(context.Background(), fakeGh(""), "https://github.com/acme/app/pull/1", "acme/app", 1, out, time.Now())
+	p, _, err := gc.fromView(context.Background(), fakeGh(""), "https://github.com/acme/app/pull/1", "acme/app", 1, out, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestPollIssues(t *testing.T) {
 		  "i2":null}}}`), nil
 	}
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	p := &Poller{Gh: gh, Now: func() time.Time { return now }}
+	p := &Poller{C: clientOn(gh, func() time.Time { return now })}
 	src := &issueSrc{ts: []IssueThread{
 		{ID: "t1", URL: "https://github.com/acme/app/issues/4", State: "OPEN"},
 		{ID: "t1", URL: "https://github.com/acme/app/issues/6", Title: "Leak", State: "OPEN"},

@@ -22,9 +22,13 @@ type CreatePRReq struct {
 	Reviewers []string
 }
 
-// CreatePR opens a GitHub pull request with gh pr create and returns its
-// canonical PR URL (V0.pr-create-tool).
-func CreatePR(ctx context.Context, gh ghclient.Runner, req CreatePRReq) (string, error) {
+// CreatePR opens a GitHub pull request with gh pr create in req.Dir and
+// returns its canonical PR URL (V0.pr-create-tool).
+func (c *Client) CreatePR(ctx context.Context, req CreatePRReq) (string, error) {
+	return createPR(ctx, c.in(req.Dir), req)
+}
+
+func createPR(ctx context.Context, gh ghclient.Runner, req CreatePRReq) (string, error) {
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
 		return "", errors.New("title is required")

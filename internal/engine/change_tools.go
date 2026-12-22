@@ -219,7 +219,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 	}, mcp.Describe("change", changeRef+" Not needed for fyr.deploy."), mcp.Enum("ask", core.ChangeAsks()...), mcp.Enum("brief.risk", core.RiskLow, core.RiskMedium, core.RiskHigh)))
 
 	s.Add(mcp.Typed(toolname.PRCreate, PRCreateDesc, func(ctx context.Context, th string, a prCreateArgs) (string, error) {
-		if e.CreatePR == nil {
+		if e.Forge == nil {
 			return "", errors.New("this host cannot open GitHub pull requests")
 		}
 		t, ok := e.Thread(th)
@@ -267,7 +267,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			Labels:    nonEmpty(a.Labels),
 			Reviewers: nonEmpty(a.Reviewers),
 		}
-		url, err := e.CreatePR(ctx, req)
+		url, err := e.Forge.CreatePR(ctx, req)
 		if err != nil {
 			return "", err
 		}
@@ -431,7 +431,7 @@ func nonEmpty(xs []string) []string {
 // the card and, for the brief's lookAt, the hunks. nil when Fyr cannot read
 // it; the ask goes on without them.
 func (e *Engine) mergeFacts(ctx context.Context, th, ref string, args map[string]any, b *core.MergeBrief) *core.MergeFacts {
-	if e.MergeFacts == nil {
+	if e.Forge == nil {
 		return nil
 	}
 	url, _ := args["pr"].(string)
@@ -449,7 +449,7 @@ func (e *Engine) mergeFacts(ctx context.Context, th, ref string, args map[string
 	}
 	c, cancel := context.WithTimeout(ctx, mergeAskReadWait)
 	defer cancel()
-	f, diff, err := e.MergeFacts(c, url, b != nil && len(b.LookAt) > 0)
+	f, diff, err := e.Forge.MergeFacts(c, url, b != nil && len(b.LookAt) > 0)
 	if err != nil {
 		return nil
 	}

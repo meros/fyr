@@ -6,7 +6,6 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/provider"
@@ -101,15 +100,36 @@ type OutsideDeps struct {
 	// RefreshPR reads the thread's PRs now and returns when Fyr has them, or
 	// when ctx ends (V0.199). nil: Fyr goes by its last read.
 	RefreshPR func(ctx context.Context, threadID string)
-	// CreatePR opens a GitHub pull request from a checkout inside the thread
-	// (V0.pr-create-tool). nil: this host cannot open PRs via MCP.
-	CreatePR func(ctx context.Context, req github.CreatePRReq) (string, error)
-	// MergeFacts reads a PR's files (and its diff, when diff) at a merge ask
-	// (V0.merge-brief). nil: the card shows only the agent's brief.
-	MergeFacts func(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error)
+	// Forge is the code host: it opens PRs (V0.pr-create-tool), reads a
+	// PR's files at a merge ask (V0.merge-brief) and serves the merge
+	// train. nil: this host cannot open PRs via MCP, the merge card shows
+	// only the agent's brief, and the train cancels no runner job.
+	Forge Forge
 	// OnAttention is called when a thread's attention state changes (push,
 	// SPEC 0.5 V0.15). prev is "" for a new thread.
 	OnAttention func(d api.Thread, prev core.State)
+}
+
+// Forge is the code host the engine reaches past the host, by what the
+// engine does with it; GitHub (*github.Client) is fyrd's. It takes its own
+// locks: the engine calls it without e.mu (V0.147).
+type Forge interface {
+	// MergeChecked reads the PR at url again and merges it with method
+	// unless the host would refuse, or its head is not head (V0.43, V0.97).
+	MergeChecked(ctx context.Context, url, method, head string) (string, error)
+	// RerunFailed re-runs the failed runs of the PR's head.
+	RerunFailed(ctx context.Context, url string) (string, error)
+	// CreatePR opens a pull request from the checkout req.Dir and returns
+	// its URL (V0.pr-create-tool).
+	CreatePR(ctx context.Context, req PRCreate) (string, error)
+	// MergeFacts reads a PR's files, and its diff when diff (V0.merge-brief).
+	MergeFacts(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error)
+	// CommitStatus is the state of the newest commit status name on sha.
+	CommitStatus(ctx context.Context, repo, sha, name string) (string, error)
+	// ActiveRuns are the ids of sha's pull_request runs still going.
+	ActiveRuns(ctx context.Context, repo, sha string) ([]string, error)
+	// CancelRun cancels the run id of repo.
+	CancelRun(ctx context.Context, repo, id string) error
 }
 
 // DeployDeps are the deployer's (V0.83, V0.111, V0.126); nil: this host

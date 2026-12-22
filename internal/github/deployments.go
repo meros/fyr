@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
@@ -57,11 +56,11 @@ func (p *Poller) loadState() {
 		return
 	}
 	p.loaded = true
-	if p.KV == nil {
+	if p.C.kv == nil {
 		return
 	}
 	now := p.now()
-	if raw, _ := p.KV.GetKV(deployAtKey); raw != "" {
+	if raw, _ := p.C.kv.GetKV(deployAtKey); raw != "" {
 		var m map[string]time.Time
 		if json.Unmarshal([]byte(raw), &m) == nil {
 			for k, t := range m {
@@ -74,7 +73,7 @@ func (p *Poller) loadState() {
 			}
 		}
 	}
-	if raw, _ := p.KV.GetKV(notesKey); raw != "" {
+	if raw, _ := p.C.kv.GetKV(notesKey); raw != "" {
 		var m map[string]savedNoteCache
 		if json.Unmarshal([]byte(raw), &m) == nil {
 			for k, v := range m {
@@ -90,7 +89,7 @@ func (p *Poller) loadState() {
 }
 
 func (p *Poller) saveDeployAt() {
-	if p.KV == nil {
+	if p.C.kv == nil {
 		return
 	}
 	now := p.now()
@@ -101,16 +100,16 @@ func (p *Poller) saveDeployAt() {
 		}
 	}
 	if len(m) == 0 {
-		p.KV.SetKV(deployAtKey, "")
+		p.C.kv.SetKV(deployAtKey, "")
 		return
 	}
 	if b, err := json.Marshal(m); err == nil {
-		p.KV.SetKV(deployAtKey, string(b))
+		p.C.kv.SetKV(deployAtKey, string(b))
 	}
 }
 
 func (p *Poller) saveNotes() {
-	if p.KV == nil {
+	if p.C.kv == nil {
 		return
 	}
 	now := p.now()
@@ -121,11 +120,11 @@ func (p *Poller) saveNotes() {
 		}
 	}
 	if len(m) == 0 {
-		p.KV.SetKV(notesKey, "")
+		p.C.kv.SetKV(notesKey, "")
 		return
 	}
 	if b, err := json.Marshal(m); err == nil {
-		p.KV.SetKV(notesKey, string(b))
+		p.C.kv.SetKV(notesKey, string(b))
 	}
 }
 
@@ -136,7 +135,7 @@ func (p *Poller) annotations(ctx context.Context, url string, pr core.PR, failed
 	if c, ok := p.notes[url]; ok && c.sha == pr.Head && c.failed == failed && (c.at.IsZero() || now.Sub(c.at) < NotesKeep) {
 		return c.notes
 	}
-	notes, err := FetchAnnotations(ctx, p.Gh, pr.Repo, pr.Head)
+	notes, err := p.C.fetchAnnotations(ctx, p.C.poll, pr.Repo, pr.Head)
 	if err != nil {
 		if !errors.Is(err, ghclient.ErrBudget) {
 			log.Printf("annotations %s: %v", url, err)
@@ -178,7 +177,7 @@ func (p *Poller) pollDeploy(ctx context.Context, src DeploySource, d DeployThrea
 	p.saveDeployAt()
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	obs, err := FetchDeployments(c, p.Gh, d.Repo, d.SHA, d.First)
+	obs, err := p.C.fetchDeployments(c, p.C.poll, d.Repo, d.SHA, d.First)
 	if errors.Is(err, ghclient.ErrBudget) {
 		delete(p.deployAt, key) // not read: due again at the next poll
 		p.saveDeployAt()
@@ -191,10 +190,10 @@ func (p *Poller) pollDeploy(ctx context.Context, src DeploySource, d DeployThrea
 	src.ObserveDeploy(d.ID, d.Change, obs)
 }
 
-// FetchAnnotations reads the annotations of the failed check runs of a
+// fetchAnnotations reads the annotations of the failed check runs of a
 // commit: at most 10 runs and 50 annotations.
-func FetchAnnotations(ctx context.Context, gh ghclient.Runner, repo, sha string) ([]core.Annotation, error) {
-	out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/commits/%s/check-runs?per_page=100", repo, sha))
+func (c *Client) fetchAnnotations(ctx context.Context, gh ghclient.Runner, repo, sha string) ([]core.Annotation, error) {
+	out, err := c.etags.Get(ctx, gh, fmt.Sprintf("repos/%s/commits/%s/check-runs?per_page=100", repo, sha))
 	if err != nil {
 		return nil, err
 	}
@@ -254,48 +253,42 @@ func FetchAnnotations(ctx context.Context, gh ghclient.Runner, repo, sha string)
 // deployments (V0.173): a merge in it then arms no read at all.
 const RepoDeploysRecheck = 24 * time.Hour
 
-// repoDeploys is what Fyr read of each repo's deployments, by RepoKey.
-var repoDeploys sync.Map
-
 type deploysFact struct {
 	has bool
 	at  time.Time
 }
 
-// RepoHasDeploys reports what Fyr knows of the repo's deployments: known
+// repoHasDeploys reports what Fyr knows of the repo's deployments: known
 // is false when it has not read them, or read that there are none more
 // than RepoDeploysRecheck ago.
-func RepoHasDeploys(repo string) (has, known bool) {
-	v, ok := repoDeploys.Load(core.RepoKey(repo))
+func (c *Client) repoHasDeploys(repo string) (has, known bool) {
+	v, ok := c.repoDeploys.Load(core.RepoKey(repo))
 	if !ok {
 		return false, false
 	}
 	f := v.(deploysFact)
-	if !f.valid(nowCache()) {
+	if !f.valid(c.now()) {
 		return false, false
 	}
 	return f.has, true
 }
 
-func markDeploys(repo string, has bool) {
+func (c *Client) markDeploys(repo string, has bool) {
 	if k := core.RepoKey(repo); k != "" {
-		now := nowCache()
-		if v, ok := repoDeploys.Load(k); ok {
+		now := c.now()
+		if v, ok := c.repoDeploys.Load(k); ok {
 			if f := v.(deploysFact); f.has == has && !f.at.IsZero() && now.Sub(f.at) < time.Hour {
 				return
 			}
 		}
-		repoDeploys.Store(k, deploysFact{has: has, at: now})
-		saveRepoDeploys()
+		c.repoDeploys.Store(k, deploysFact{has: has, at: now})
+		c.saveRepoDeploys()
 	}
 }
 
 // finalStates are the deployment states that end a deployment's story for
 // Fyr; their statuses are not read again (V0.173).
 var finalStates = map[string]bool{"success": true, "inactive": true, "failure": true, "error": true}
-
-// finalStatus caches the final status of a deployment, by repo and id.
-var finalStatus sync.Map
 
 type statusRead struct {
 	State, EnvURL, LogURL string
@@ -313,16 +306,16 @@ const stateCancelled = "cancelled"
 // deploymentStatus is the newest status of a deployment, read once it is
 // final. A failure or error is told apart from a cancelled run by one read
 // of the run its log URL names, cached with the status.
-func deploymentStatus(ctx context.Context, gh ghclient.Runner, repo string, id int64) (statusRead, error) {
+func (c *Client) deploymentStatus(ctx context.Context, gh ghclient.Runner, repo string, id int64) (statusRead, error) {
 	key := fmt.Sprintf("%s#%d", core.RepoKey(repo), id)
 	var st statusRead
-	if v, ok := finalStatus.Load(key); ok && v.(statusRead).valid(nowCache()) {
+	if v, ok := c.finalStatus.Load(key); ok && v.(statusRead).valid(c.now()) {
 		st = v.(statusRead)
 		if st.Checked || (st.State != "failure" && st.State != "error") {
 			return st, nil
 		}
 	} else {
-		out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments/%d/statuses?per_page=1", repo, id))
+		out, err := c.etags.Get(ctx, gh, fmt.Sprintf("repos/%s/deployments/%d/statuses?per_page=1", repo, id))
 		if err != nil {
 			return statusRead{}, err
 		}
@@ -347,7 +340,7 @@ func deploymentStatus(ctx context.Context, gh ghclient.Runner, repo string, id i
 		}
 	}
 	if st.State == "failure" || st.State == "error" {
-		cancelled, err := runCancelled(ctx, gh, repo, st.LogURL)
+		cancelled, err := c.runCancelled(ctx, gh, repo, st.LogURL)
 		if err != nil {
 			return statusRead{}, err
 		}
@@ -355,9 +348,9 @@ func deploymentStatus(ctx context.Context, gh ghclient.Runner, repo string, id i
 			st.State = stateCancelled
 		}
 	}
-	st.Checked, st.at = true, nowCache()
-	finalStatus.Store(key, st)
-	saveFinalStatus()
+	st.Checked, st.at = true, c.now()
+	c.finalStatus.Store(key, st)
+	c.saveFinalStatus()
 	return st, nil
 }
 
@@ -369,7 +362,7 @@ var (
 // runCancelled reports that the Actions run a deployment's log URL names
 // concluded cancelled: one read when the URL names the run, two when it
 // names only the job. A log elsewhere is not an Actions run: false.
-func runCancelled(ctx context.Context, gh ghclient.Runner, repo, logURL string) (bool, error) {
+func (c *Client) runCancelled(ctx context.Context, gh ghclient.Runner, repo, logURL string) (bool, error) {
 	if !strings.Contains(logURL, "github.com/") {
 		return false, nil
 	}
@@ -377,7 +370,7 @@ func runCancelled(ctx context.Context, gh ghclient.Runner, repo, logURL string) 
 	if m := runURL.FindStringSubmatch(logURL); m != nil {
 		run = m[1]
 	} else if m := jobURL.FindStringSubmatch(logURL); m != nil {
-		out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/actions/jobs/%s", repo, m[1]))
+		out, err := c.etags.Get(ctx, gh, fmt.Sprintf("repos/%s/actions/jobs/%s", repo, m[1]))
 		if err != nil {
 			return false, err
 		}
@@ -391,7 +384,7 @@ func runCancelled(ctx context.Context, gh ghclient.Runner, repo, logURL string) 
 	} else {
 		return false, nil
 	}
-	out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/actions/runs/%s", repo, run))
+	out, err := c.etags.Get(ctx, gh, fmt.Sprintf("repos/%s/actions/runs/%s", repo, run))
 	if err != nil {
 		return false, err
 	}
@@ -404,16 +397,12 @@ func runCancelled(ctx context.Context, gh ghclient.Runner, repo, logURL string) 
 	return r.Conclusion == "cancelled", nil
 }
 
-// contains caches whether a deployed commit contains a merge commit, by
-// repo, merge and deployed commit: a fact that never changes.
-var contains sync.Map
-
 // laterDeploy decides a cancelled deployment of sha by the newest deployment
 // to its environment: when that one is later, ended and contains sha, its
 // status is the change's, cached as the cancelled one's so nothing more is
 // read for it. Otherwise the change stays cancelled (pending).
-func laterDeploy(ctx context.Context, gh ghclient.Runner, repo, env string, id int64, sha string, st statusRead) (statusRead, error) {
-	out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/deployments?environment=%s&per_page=1", repo, url.QueryEscape(env)))
+func (c *Client) laterDeploy(ctx context.Context, gh ghclient.Runner, repo, env string, id int64, sha string, st statusRead) (statusRead, error) {
+	out, err := c.etags.Get(ctx, gh, fmt.Sprintf("repos/%s/deployments?environment=%s&per_page=1", repo, url.QueryEscape(env)))
 	if err != nil {
 		return st, err
 	}
@@ -427,45 +416,45 @@ func laterDeploy(ctx context.Context, gh ghclient.Runner, repo, env string, id i
 	if len(ds) == 0 || ds[0].ID <= id {
 		return st, nil
 	}
-	later, err := deploymentStatus(ctx, gh, repo, ds[0].ID)
+	later, err := c.deploymentStatus(ctx, gh, repo, ds[0].ID)
 	if err != nil || !finalStates[later.State] {
 		return st, err
 	}
 	if ds[0].SHA != sha {
 		ck := core.RepoKey(repo) + "@" + sha + "..." + ds[0].SHA
-		has, ok := contains.Load(ck)
+		has, ok := c.contains.Load(ck)
 		if !ok {
-			out, err := ghclient.RestGet(ctx, gh, fmt.Sprintf("repos/%s/compare/%s...%s?per_page=1", repo, sha, ds[0].SHA))
+			out, err := c.etags.Get(ctx, gh, fmt.Sprintf("repos/%s/compare/%s...%s?per_page=1", repo, sha, ds[0].SHA))
 			if err != nil {
 				return st, err
 			}
-			var c struct {
+			var cmp struct {
 				Status string `json:"status"`
 			}
-			if err := json.Unmarshal(out, &c); err != nil {
+			if err := json.Unmarshal(out, &cmp); err != nil {
 				return st, fmt.Errorf("compare: %w", err)
 			}
-			has = c.Status == "ahead" || c.Status == "identical"
-			contains.Store(ck, has)
+			has = cmp.Status == "ahead" || cmp.Status == "identical"
+			c.contains.Store(ck, has)
 		}
 		if !has.(bool) {
 			return st, nil
 		}
 	}
-	later.at = nowCache()
-	finalStatus.Store(fmt.Sprintf("%s#%d", core.RepoKey(repo), id), later)
-	saveFinalStatus()
+	later.at = c.now()
+	c.finalStatus.Store(fmt.Sprintf("%s#%d", core.RepoKey(repo), id), later)
+	c.saveFinalStatus()
 	return later, nil
 }
 
-// FetchDeployments reads the deployments of a merge commit: the newest per
+// fetchDeployments reads the deployments of a merge commit: the newest per
 // environment and its newest status. First reads the repo's newest
 // deployments instead, so a repo without any ends the watch in one call;
 // V0.173: and in none once Fyr knows it has none. The reads send ETags, and
 // a deployment whose status is final is not read again.
-func FetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string, first bool) (core.DeployObs, error) {
+func (c *Client) fetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string, first bool) (core.DeployObs, error) {
 	if first {
-		if has, known := RepoHasDeploys(repo); known {
+		if has, known := c.repoHasDeploys(repo); known {
 			if !has {
 				return core.DeployObs{None: true}, nil
 			}
@@ -476,7 +465,7 @@ func FetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string,
 	if first {
 		q = fmt.Sprintf("repos/%s/deployments?per_page=30", repo)
 	}
-	out, err := ghclient.RestGet(ctx, gh, q)
+	out, err := c.etags.Get(ctx, gh, q)
 	if err != nil {
 		return core.DeployObs{}, err
 	}
@@ -490,7 +479,7 @@ func FetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string,
 		return core.DeployObs{}, fmt.Errorf("deployments: %w", err)
 	}
 	if first {
-		markDeploys(repo, len(ds) > 0)
+		c.markDeploys(repo, len(ds) > 0)
 		if len(ds) == 0 {
 			return core.DeployObs{None: true}, nil
 		}
@@ -503,12 +492,12 @@ func FetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string,
 		}
 		seen[strings.ToLower(d.Env)] = true
 		x := core.Deployment{Env: d.Env, Production: core.IsProduction(d.Env, d.Production), State: "pending"}
-		st, err := deploymentStatus(ctx, gh, repo, d.ID)
+		st, err := c.deploymentStatus(ctx, gh, repo, d.ID)
 		if err != nil {
 			return core.DeployObs{}, err
 		}
 		if st.State == stateCancelled {
-			if st, err = laterDeploy(ctx, gh, repo, d.Env, d.ID, sha, st); err != nil {
+			if st, err = c.laterDeploy(ctx, gh, repo, d.Env, d.ID, sha, st); err != nil {
 				return core.DeployObs{}, err
 			}
 		}

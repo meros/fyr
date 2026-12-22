@@ -139,18 +139,12 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 // script would then miss the fixes main has (V0.train-script-from-main).
 // A failed fetch falls back to the origin/main this clone already has.
 func mainScript(ctx context.Context, dir string) (string, error) {
-	fetch := exec.CommandContext(ctx, "git", "fetch", "-q", "origin", "main")
-	fetch.Dir = dir
-	if out, err := fetch.CombinedOutput(); err != nil {
-		log.Printf("merge train: fetch origin main in %s: %v: %s (using the origin/main it has)", dir, err, bytes.TrimSpace(out))
+	if err := fetchOriginMain(ctx, dir); err != nil {
+		log.Printf("merge train: fetch origin main in %s: %v (using the origin/main it has)", dir, err)
 	}
-	show := exec.CommandContext(ctx, "git", "show", "origin/main:"+mergetrain.Script)
-	show.Dir = dir
-	var stderr bytes.Buffer
-	show.Stderr = &stderr
-	body, err := show.Output()
+	body, err := originMainFile(ctx, dir, mergetrain.Script)
 	if err != nil {
-		return "", fmt.Errorf("read %s from origin/main: %v: %s", mergetrain.Script, err, bytes.TrimSpace(stderr.Bytes()))
+		return "", fmt.Errorf("read %s from origin/main: %v", mergetrain.Script, err)
 	}
 	f, err := os.CreateTemp("", "fyr-merge-queue-*.sh")
 	if err != nil {
@@ -284,11 +278,8 @@ func (e *Engine) trainRepoOf(folder string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if exec.CommandContext(ctx, "git", "-C", folder, "cat-file", "-e", "origin/main:"+mergetrain.Script).Run() == nil {
-		out, err := exec.CommandContext(ctx, "git", "-C", folder, "remote", "get-url", "origin").Output()
-		if r, ok := strings.CutPrefix(normalizeRemote(string(out)), "github.com/"); err == nil && ok {
-			repo = core.RepoKey(r)
-		}
+	if r, ok := strings.CutPrefix(originRepo(ctx, folder, mergetrain.Script), "github.com/"); ok {
+		repo = core.RepoKey(r)
 	}
 	e.train.mu.Lock()
 	if e.train.repos == nil {
@@ -444,24 +435,21 @@ func (e *Engine) trainPassed(ctx context.Context, tr *Train, ms []mergetrain.Mem
 // running, only when Fyr reads a green local/test on that head (a cancelled
 // test without one fails the PR, V0.merge-queue).
 func (e *Engine) cancelRedundantRuns(ctx context.Context, repo string, m mergetrain.Member) {
-	gh := e.TrainGh
-	if gh == nil {
+	f := e.Forge
+	if f == nil {
 		return
 	}
-	out, err := gh(ctx, "api", fmt.Sprintf("repos/%s/commits/%s/status", repo, m.Head),
-		"--jq", `.statuses[] | select(.context=="local/test") | .state`)
-	if err != nil || strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0]) != "success" {
+	if st, err := f.CommitStatus(ctx, repo, m.Head, "local/test"); err != nil || st != "success" {
 		log.Printf("merge train: #%d %s has no green local/test; its runner jobs stay", m.Number, m.Head)
 		return
 	}
-	out, err = gh(ctx, "api", fmt.Sprintf("repos/%s/actions/runs?head_sha=%s&event=pull_request&per_page=20", repo, m.Head),
-		"--jq", `.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested") | .id`)
+	ids, err := f.ActiveRuns(ctx, repo, m.Head)
 	if err != nil {
 		log.Printf("merge train: #%d: list runs: %v", m.Number, err)
 		return
 	}
-	for _, id := range strings.Fields(string(out)) {
-		if _, err := gh(ctx, "api", "-X", "POST", fmt.Sprintf("repos/%s/actions/runs/%s/cancel", repo, id)); err != nil {
+	for _, id := range ids {
+		if err := f.CancelRun(ctx, repo, id); err != nil {
 			log.Printf("merge train: #%d: cancel run %s: %v", m.Number, id, err)
 		}
 		select { // serialize writes (content-creation limits)

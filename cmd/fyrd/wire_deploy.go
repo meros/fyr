@@ -17,10 +17,8 @@ import (
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
-	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
-	"github.com/meros/fyr/internal/ghclient"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/peer"
@@ -31,25 +29,10 @@ import (
 	"github.com/meros/fyr/internal/tailnet"
 )
 
-// githubParts are fyrd's gh runners: gh acts, poll polls, both counted by
-// meter and paced by budget (V0.173, V0.178).
-type githubParts struct {
-	gh, poll ghclient.Runner
-	budget   *ghclient.Budget
-	meter    *ghclient.Meter
-}
-
-// view is the GitHub budget as Settings → Updates shows it.
-func (g githubParts) view() ghclient.MeterView {
-	v := g.meter.View()
-	v.Paused = g.budget.Paused()
-	return v
-}
-
-// wireDeploy makes the deployer, the GitHub runners and the setup checker,
+// wireDeploy makes the deployer, the GitHub client and the setup checker,
 // and starts the meter and the update watcher. stop ends fyrd for a deploy;
 // peers is the peer environment once wireListeners has made it.
-func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *slots.Pool, peers func() *peer.Env) (*deploy.Deployer, githubParts, *setup.Checker) {
+func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *slots.Pool, peers func() *peer.Env) (*deploy.Deployer, *github.Client, *setup.Checker) {
 	// V0.90: with the runner the agents outlive the switch: no drain.
 	dep := &deploy.Deployer{Data: b.data, DB: b.h.st, Host: b.eng, Quit: stop, Live: BuildID(), Cgroup: b.tree.Deploy(), Wrap: b.tree.DeployWrap(), Survive: b.rn != nil}
 	dep.OnProgress = func(p deploy.Progress) { b.eng.SetDeploy(p, p.Phase) } // V0.39
@@ -72,12 +55,8 @@ func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *
 	// V0.178: one budget: polls give way while the account is low or
 	// rate limited; the updater, merges, re-runs and the PR tab run.
 	// V0.persist-runtime-state: GitHub caches, budget and poller state survive restarts.
-	github.UseCache(b.h.st)
-	ghBudget := &ghclient.Budget{KV: b.h.st}
-	ghMeter := &ghclient.Meter{OnRate: ghBudget.SetRate}
-	metered := ghMeter.Wrap(ghclient.Gh)
-	gh, pollGh := ghBudget.Runner(metered, ghclient.Act), ghBudget.Runner(metered, ghclient.Poll)
-	go ghMeter.Run(ctx, ghclient.Gh)
+	gh := github.New(github.Options{KV: b.h.st})
+	go gh.Run(ctx)
 	// V0.release-without-gh: releases are read over HTTPS, no gh; a token
 	// (github.env, else gh's login when gh is there) is optional.
 	// V0.updater-token-only: github.env's token is the updater's alone.
@@ -157,12 +136,12 @@ func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *
 			return setupChecker.Fix(context.Background(), action, args)
 		}}
 	go watcher.Run(ctx)
-	return dep, githubParts{gh: gh, poll: pollGh, budget: ghBudget, meter: ghMeter}, setupChecker
+	return dep, gh, setupChecker
 }
 
 // wireBackground starts what runs for the life of the host: the poller, the
-// sampler, the watchers. It returns the PR tab's details.
-func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler *cgroup.Sampler, dep *deploy.Deployer, g githubParts) *github.Details {
+// sampler, the watchers.
+func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler *cgroup.Sampler, dep *deploy.Deployer, gh *github.Client) {
 	// V0.116: each project from before gets one setup run, a minute after start and 30 s apart.
 	// Here and not in wireProjects: ctx is made only after wireGuard.
 	go func() {
@@ -175,19 +154,10 @@ func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler
 			log.Printf("project setup: started %d runs for projects from before", n)
 		}
 	}()
-	prDetails := &github.Details{Gh: g.gh} // V0.43: the PR tab's details, cached 30 s
-	poller := &github.Poller{Gh: g.poll, Src: engine.PRWatch{E: b.eng}, KV: b.h.st}
-	createPR := func(ctx context.Context, req github.CreatePRReq) (string, error) {
-		r := g.budget.Runner(g.meter.Wrap(ghclient.GhIn(req.Dir)), ghclient.Act)
-		return github.CreatePR(ctx, r, req)
-	}
-	b.eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Gh: g.gh, PR: prDetails, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, CreatePR: createPR,
-		MergeFacts: func(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error) {
-			return github.FetchMergeFacts(ctx, g.gh, url, diff)
-		}}
+	poller := &github.Poller{C: gh, Src: engine.PRWatch{E: b.eng}}
+	b.eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Forge: gh, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, Forge: gh}
 	go poller.Run(ctx)
-	go b.eng.ProbeLoop(ctx) // V0.project-playbook: the stage probes after a merge
-	b.eng.TrainGh = g.gh
+	go b.eng.ProbeLoop(ctx)      // V0.project-playbook: the stage probes after a merge
 	go b.eng.TrainLoop(ctx)      // V0.merge-train: a pile-up of PRs runs as one merge train
 	go checkModels(ctx, b.h.reg) // V0.120: each provider's models, once a day
 	go sampler.Run(ctx)
@@ -269,5 +239,4 @@ func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler
 		}
 	}()
 
-	return prDetails
 }

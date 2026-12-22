@@ -9,7 +9,7 @@ import (
 // (a newer merge superseded it in the environment's concurrency group) is
 // not a failure: it reads as cancelled, and the run is read once.
 func TestCancelledRunIsNotAFailure(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
@@ -17,7 +17,7 @@ func TestCancelledRunIsNotAFailure(t *testing.T) {
 		"repos/o/r/deployments?environment=dev&per_page=1": `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 	}}
 	for i := 0; i < 3; i++ {
-		d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
+		d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", false)
 		if err != nil || len(d.Deployments) != 1 || d.Deployments[0].State != "cancelled" {
 			t.Fatalf("%+v %v %v", d, err, b.calls)
 		}
@@ -31,7 +31,7 @@ func TestCancelledRunIsNotAFailure(t *testing.T) {
 // contains the change decides it: its success is the change's, and once
 // it is known nothing more is read for it.
 func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
@@ -41,7 +41,7 @@ func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
 		"repos/o/r/compare/m1...m2":                        `{"status": "ahead"}`,
 	}}
 	for i := 0; i < 3; i++ {
-		d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
+		d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", false)
 		if err != nil || len(d.Deployments) != 1 || d.Deployments[0].State != "success" || d.Deployments[0].URL != "https://dev.example" {
 			t.Fatalf("%+v %v %v", d, err, b.calls)
 		}
@@ -54,7 +54,7 @@ func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
 // V0.deploy-cancelled-not-failed: a later deployment that does not contain
 // the change does not decide it.
 func TestCancelledLaterDeployWithoutTheChange(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55"}]`,
@@ -64,7 +64,7 @@ func TestCancelledLaterDeployWithoutTheChange(t *testing.T) {
 		"repos/o/r/compare/m1...r0":                        `{"status": "behind"}`,
 	}}
 	for i := 0; i < 2; i++ {
-		d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
+		d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", false)
 		if err != nil || len(d.Deployments) != 1 || d.Deployments[0].State != "cancelled" {
 			t.Fatalf("%+v %v %v", d, err, b.calls)
 		}
@@ -77,7 +77,7 @@ func TestCancelledLaterDeployWithoutTheChange(t *testing.T) {
 // V0.deploy-cancelled-not-failed: a run that failed stays a failure, and so
 // does an error whose log is not an Actions run.
 func TestFailedRunStaysAFailure(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?sha=m1": `[{"id": 5, "sha": "m1", "environment": "dev"}, {"id": 6, "sha": "m1", "environment": "prod"}]`,
 		"deployments/5/statuses":       `[{"state": "error", "log_url": "https://github.com/o/r/actions/runs/55/job/66"}]`,
@@ -85,7 +85,7 @@ func TestFailedRunStaysAFailure(t *testing.T) {
 		"repos/o/r/actions/runs/55":    `{"conclusion": "failure"}`,
 	}}
 	for i := 0; i < 2; i++ {
-		d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
+		d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", false)
 		if err != nil || len(d.Deployments) != 2 || d.Deployments[0].State != "error" || d.Deployments[1].State != "failure" {
 			t.Fatalf("%+v %v %v", d, err, b.calls)
 		}
@@ -98,7 +98,7 @@ func TestFailedRunStaysAFailure(t *testing.T) {
 // V0.deploy-cancelled-not-failed: a log URL that names only the job (a check
 // run) reaches the run through the job.
 func TestCancelledRunThroughTheJob(t *testing.T) {
-	resetDeployCaches()
+	gc := testClient()
 	b := &byArgs{out: map[string]string{
 		"repos/o/r/deployments?sha=m1":                     `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 		"deployments/5/statuses":                           `[{"state": "error", "log_url": "https://github.com/o/r/runs/66"}]`,
@@ -106,7 +106,7 @@ func TestCancelledRunThroughTheJob(t *testing.T) {
 		"repos/o/r/actions/runs/55":                        `{"conclusion": "cancelled"}`,
 		"repos/o/r/deployments?environment=dev&per_page=1": `[{"id": 5, "sha": "m1", "environment": "dev"}]`,
 	}}
-	d, err := FetchDeployments(context.Background(), b.run, "o/r", "m1", false)
+	d, err := gc.fetchDeployments(context.Background(), b.run, "o/r", "m1", false)
 	if err != nil || len(d.Deployments) != 1 || d.Deployments[0].State != "cancelled" {
 		t.Fatalf("%+v %v %v", d, err, b.calls)
 	}

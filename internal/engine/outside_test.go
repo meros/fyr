@@ -25,9 +25,10 @@ func TestOutsideRunsFyrEffects(t *testing.T) {
 		}
 		return []byte(`{}`), nil
 	}
-	details := &github.Details{Gh: gh}
+	client := github.New(github.Options{Gh: gh})
+	details := client.PRDetails()
 	var deployed []string
-	x := Outside{Gh: gh, PR: details, Deploy: func(ctx context.Context, threadID string, req core.EffectReq, dir string) (string, error) {
+	x := Outside{Forge: client, Deploy: func(ctx context.Context, threadID string, req core.EffectReq, dir string) (string, error) {
 		deployed = append(deployed, threadID+" "+dir)
 		return "deploying", nil
 	}}

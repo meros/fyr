@@ -16,7 +16,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
@@ -46,43 +45,29 @@ type scopeState struct {
 	learned bool      // a merge was refused for the workflow scope
 }
 
-var (
-	scopeMu sync.Mutex
-	scope   scopeState
-	// prWorkflows is whether a PR at a head edits .github/workflows/, by
-	// "url@head"; bounded, cleared when full.
-	prWorkflows = map[string]bool{}
-)
-
+// prWorkflowsMax bounds Client.prWorkflows (whether a PR at a head edits
+// .github/workflows/, by "url@head"); past it, it starts again.
 const prWorkflowsMax = 500
-
-// resetScopes forgets what Fyr read (tests).
-func resetScopes() {
-	scopeMu.Lock()
-	scope = scopeState{}
-	prWorkflows = map[string]bool{}
-	scopeMu.Unlock()
-}
 
 // lacksWorkflow reports whether Fyr's gh login cannot merge a PR that
 // edits workflows: its scopes, read once, lack the workflow scope, or a
 // merge was refused for it. A login whose scopes Fyr cannot read counts as
 // able, so the merge is not held on a guess.
-func lacksWorkflow(ctx context.Context, gh ghclient.Runner) bool {
-	scopeMu.Lock()
-	s := scope
-	scopeMu.Unlock()
+func (c *Client) lacksWorkflow(ctx context.Context, gh ghclient.Runner) bool {
+	c.scopeMu.Lock()
+	s := c.scope
+	c.scopeMu.Unlock()
 	if s.learned {
 		return true
 	}
-	now := nowCache()
+	now := c.now()
 	fresh := !s.at.IsZero() && (s.read && now.Sub(s.at) < ScopeRecheck || !s.read && now.Sub(s.at) < scopeFailRecheck)
 	if !fresh {
 		s = readScopes(ctx, gh, now)
-		scopeMu.Lock()
-		s.learned = scope.learned
-		scope = s
-		scopeMu.Unlock()
+		c.scopeMu.Lock()
+		s.learned = c.scope.learned
+		c.scope = s
+		c.scopeMu.Unlock()
 	}
 	if s.learned {
 		return true
@@ -123,11 +108,11 @@ func hasScope(scopes []string, want string) bool {
 // missingScope is the scope Fyr's login lacks to merge the PR at head, or
 // "": the workflow scope when the PR edits .github/workflows/ and the
 // login lacks it. Its files are read only then, once per head.
-func missingScope(ctx context.Context, gh ghclient.Runner, url, head string) string {
-	if head == "" || !lacksWorkflow(ctx, gh) {
+func (c *Client) missingScope(ctx context.Context, gh ghclient.Runner, url, head string) string {
+	if head == "" || !c.lacksWorkflow(ctx, gh) {
 		return ""
 	}
-	edits, ok := editsWorkflows(ctx, gh, url, head)
+	edits, ok := c.editsWorkflows(ctx, gh, url, head)
 	if !ok || !edits {
 		return ""
 	}
@@ -137,11 +122,11 @@ func missingScope(ctx context.Context, gh ghclient.Runner, url, head string) str
 // editsWorkflows reports whether the PR's files at head add, change,
 // remove or rename a file under .github/workflows/; ok is false when the
 // read failed.
-func editsWorkflows(ctx context.Context, gh ghclient.Runner, url, head string) (bool, bool) {
+func (c *Client) editsWorkflows(ctx context.Context, gh ghclient.Runner, url, head string) (bool, bool) {
 	key := url + "@" + head
-	scopeMu.Lock()
-	v, hit := prWorkflows[key]
-	scopeMu.Unlock()
+	c.scopeMu.Lock()
+	v, hit := c.prWorkflows[key]
+	c.scopeMu.Unlock()
 	if hit {
 		return v, true
 	}
@@ -162,24 +147,24 @@ func editsWorkflows(ctx context.Context, gh ghclient.Runner, url, head string) (
 			break
 		}
 	}
-	scopeMu.Lock()
-	if len(prWorkflows) >= prWorkflowsMax {
-		prWorkflows = map[string]bool{}
+	c.scopeMu.Lock()
+	if c.prWorkflows == nil || len(c.prWorkflows) >= prWorkflowsMax {
+		c.prWorkflows = map[string]bool{}
 	}
-	prWorkflows[key] = edits
-	scopeMu.Unlock()
+	c.prWorkflows[key] = edits
+	c.scopeMu.Unlock()
 	return edits, true
 }
 
 // noteScopeRefusal learns from GitHub's refusal of a merge that the login
 // lacks the workflow scope, for a token whose scopes Fyr cannot read.
-func noteScopeRefusal(err error) {
+func (c *Client) noteScopeRefusal(err error) {
 	if err == nil || !ScopeRefusal(err.Error()) {
 		return
 	}
-	scopeMu.Lock()
-	scope.learned = true
-	scopeMu.Unlock()
+	c.scopeMu.Lock()
+	c.scope.learned = true
+	c.scopeMu.Unlock()
 }
 
 // ScopeRefusal reports GitHub's refusal of a change to a workflow file by a

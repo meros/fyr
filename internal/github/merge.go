@@ -15,9 +15,9 @@ import (
 	"github.com/meros/fyr/internal/ghclient"
 )
 
-// Merge merges a PR with gh (the pr.merge effect), only while its head is
+// merge merges a PR with gh (the pr.merge effect), only while its head is
 // head (V0.97): GitHub refuses the merge when the head moved.
-func Merge(ctx context.Context, gh ghclient.Runner, url, method, head string) (string, error) {
+func merge(ctx context.Context, gh ghclient.Runner, url, method, head string) (string, error) {
 	canon, ok := core.CanonicalPR(url)
 	if !ok {
 		return "", fmt.Errorf("not a PR URL: %s", url)
@@ -99,7 +99,14 @@ func waitCI(d Detail) string {
 var methods = map[string]bool{"squash": true, "merge": true, "rebase": true}
 
 // MergeChecked reads the PR again and merges it unless MergeBlock refuses
-// or its head is not head, the commit the owner saw (V0.97).
+// or its head is not head, the commit the owner saw (V0.97). The PR tab's
+// detail of the PR is forgotten after.
+func (c *Client) MergeChecked(ctx context.Context, url, method, head string) (string, error) {
+	defer c.details.Forget(url)
+	return c.mergeChecked(ctx, c.act, url, method, head)
+}
+
+// mergeChecked is MergeChecked on gh.
 //
 // V0.merge-github-trouble: when GitHub's own trouble (a 5xx, a lost
 // connection) answers the merge or the read, the merge may still have
@@ -107,7 +114,7 @@ var methods = map[string]bool{"squash": true, "merge": true, "rebase": true}
 // the merge's success; an open one is merged again. Only when GitHub fails
 // every try does it fail, with GitHubFailed. Each try is one read and at most
 // one merge, after a wait of seconds: no tight loop on GitHub's API.
-func MergeChecked(ctx context.Context, gh ghclient.Runner, url, method, head string) (string, error) {
+func (c *Client) mergeChecked(ctx context.Context, gh ghclient.Runner, url, method, head string) (string, error) {
 	if method == "" {
 		method = "squash"
 	}
@@ -128,7 +135,7 @@ func MergeChecked(ctx context.Context, gh ghclient.Runner, url, method, head str
 		}
 	}
 	for {
-		d, err := FetchDetail(ctx, gh, url)
+		d, err := c.fetchDetail(ctx, gh, url)
 		if err != nil {
 			if !GitHubTrouble(err) {
 				return "", err
@@ -150,11 +157,11 @@ func MergeChecked(ctx context.Context, gh ghclient.Runner, url, method, head str
 		if why := MergeBlock(d); why != "" {
 			return "", fmt.Errorf("not merged: %s", why)
 		}
-		if sc := missingScope(ctx, gh, url, d.HeadSha); sc != "" { // V0.workflow-scope
+		if sc := c.missingScope(ctx, gh, url, d.HeadSha); sc != "" { // V0.workflow-scope
 			return "", fmt.Errorf("not merged: %s", core.ScopeBlock(&core.PR{MissingScope: sc}))
 		}
-		out, err := Merge(ctx, gh, url, method, d.HeadSha)
-		noteScopeRefusal(err)
+		out, err := merge(ctx, gh, url, method, d.HeadSha)
+		c.noteScopeRefusal(err)
 		switch {
 		case err == nil:
 			return out, nil

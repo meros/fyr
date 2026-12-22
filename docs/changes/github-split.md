@@ -8,3 +8,5 @@
 2. **The facts kept across a restart stay with the watcher.** `cache.go` saves whether a repo has CI, its rules, its default branch, its deployments and final deploy statuses. Each is a fact the watcher reads and its types are the watcher's, so moving it to the client would make a cycle. Only the budget's own saved state moved.
 3. **The watcher's files, by concern:** `github.go` (reading a PR and its repo's facts), `checks.go` (Counts, Gating, CheckState), `merge.go` (MergeBlock, Merge, MergeChecked and the retries while GitHub is in trouble), `rerun.go` (FailedRuns, RerunFailed), `poller.go` (Poller, Kick, the poll loop), next to `batch.go`, `detail.go`, `issues.go`, `deployments.go` and `create.go`. The code moved word for word, except that MergeBlock now compares a check's state with `checkFail` and not with the bare word.
 4. `internal/setup`: `installGH` and its download, checksum, unzip and untar helpers move from `setup.go` to `installgh.go`, unchanged.
+
+*Amended by V0.github-client: the ETag cache is a `ghclient.ETags` value, and `internal/github`'s `Client` owns one of each part of the client and the facts kept across a restart.*
