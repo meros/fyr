@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { deployLine, deployOnTop, deployShown, OK_SHOW_MS, type DeployLine, type DeployProgress } from "./deploy.ts";
 import { AnchoredOverlay, useDismissedKey } from "./ui/index.ts";
 import type { Thread } from "./types/thread.ts";
+import { useFront } from "./front.ts";
 
 export const DEPLOY_DISMISSED_KEY = "fyr.deploy.dismissed";
 
@@ -50,7 +51,9 @@ export function useDeploy(p: DeployProgress | null, threads: Record<string, Thre
  *  taking the focus or moving anything the owner uses (U26): it is a small button in a place that keeps its size. The
  *  sentence is its title (the desktop's tooltip on hover) and its accessible name; a press shows it via AnchoredOverlay:
  *  a popover beside the rail on desktop, a bottom sheet on phone (no hover there). */
-export function DeployMark({ p, threads, conn, phone, holdOk }: { p: DeployProgress | null; threads: Record<string, Thread>; conn: string; phone?: boolean; holdOk?: boolean }) {
+export function DeployMark({ p, threads, conn, holdOk }: { p: DeployProgress | null; threads: Record<string, Thread>; conn: string; holdOk?: boolean }) {
+// b44: on the phone the mark is a 44 px target for a finger
+  const { phone } = useFront();
   const { line, shown, onTop } = useDeploy(p, threads, conn, holdOk);
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
@@ -64,7 +67,7 @@ export function DeployMark({ p, threads, conn, phone, holdOk }: { p: DeployProgr
       <button ref={btn} type="button" class={`umk ${line.tone}${phone ? " b44" : ""}`} title={line.text} aria-label={line.text} aria-expanded={open} onClick={() => setOpen(!open)}>
         {line.tone === "busy" ? <span class="dbn-spin" aria-hidden="true" /> : <span class="dbn-dot" aria-hidden="true" />}
       </button>
-      <AnchoredOverlay open={open} phone={phone} anchor={btn} place="right" label="Update" layer portal={false} onClose={() => setOpen(false)}>
+      <AnchoredOverlay open={open} anchor={btn} place="right" label="Update" layer portal={false} onClose={() => setOpen(false)}>
         <p class={phone ? "umk-t m" : "umk-t"}>{line.text}</p>
       </AnchoredOverlay>
     </>

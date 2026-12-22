@@ -3,7 +3,7 @@
  *  weekly quotas, token mix, interactive hourly/daily activity, sortable breakdown, and Fyr's own footprint. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "../api.ts";
-import { Empty, Group, LoadError, Row, Seg, Skeleton, useSet } from "./settings-rows.tsx";
+import { Empty, Group, LoadError, Row, Seg, Skeleton } from "./settings-rows.tsx";
 import { UsageBars } from "../usage-ui.tsx";
 import { Button } from "../ui/index.ts";
 import { relTime, untilLabel } from "../format.ts";
@@ -47,6 +47,7 @@ import {
   type UsageRange,
   type UsageRow,
 } from "../usage.ts";
+import { useFront } from "../front.ts";
 
 interface Loaded {
   by: HostUsage[];
@@ -388,12 +389,12 @@ function UsageItem({
   onPick?(): void;
   action: string;
 }) {
-  const env = useSet();
+  const { phone } = useFront();
   const val = mode === "quota" ? r.weighted : r.total;
   const share = rangeTotal > 0 ? Math.round((val / rangeTotal) * 1000) / 10 : 0;
   const primaryEst = primaryQuotaEst(est, range);
   const qtTip = quotaTooltip(est);
-  const endTip = [`${r.total.toLocaleString()} tokens (${share}% of range)`, qtTip, onPick ? `${env.phone ? "Tap" : "Click"} to ${action}` : ""].filter(Boolean).join("\n");
+  const endTip = [`${r.total.toLocaleString()} tokens (${share}% of range)`, qtTip, onPick ? `${phone ? "Tap" : "Click"} to ${action}` : ""].filter(Boolean).join("\n");
   const primaryText = mode === "quota" && primaryEst ? formatQuotaTag(primaryEst) : tokens(r.total);
   const secondaryText = mode === "quota" && primaryEst ? tokens(r.total) : primaryEst ? formatQuotaTag(primaryEst) : `${share}%`;
   return (

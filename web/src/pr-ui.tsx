@@ -18,6 +18,7 @@ import { stepTabIndex } from "./host-tabs.ts";
 import { Button, cx } from "./ui/index.ts";
 import { useDirectory } from "./thread-context.ts";
 import { openThreadLink, useThreadLinks } from "./thread-links-ui.tsx";
+import { useFront } from "./front.ts";
 
 
 interface PrViewProps {
@@ -33,7 +34,6 @@ interface PrViewProps {
   onDismiss(url: string): unknown;
   /** opens the Changes tab */
   onChanges(): void;
-  phone?: boolean;
 }
 
 type Load = { kind: "loading" } | { kind: "error"; error: string } | { kind: "ok"; d: PrDetail };
@@ -41,6 +41,7 @@ type Load = { kind: "loading" } | { kind: "error"; error: string } | { kind: "ok
 const STATE_WORD: Record<string, string> = { OPEN: "Open", MERGED: "Merged", CLOSED: "Closed" };
 
 export function PrView(p: PrViewProps) {
+  const { phone } = useFront();
   const { t, prs, pr } = p;
   const source = useApi();
   const multiRepo = hasMultipleRepos(prs);
@@ -57,7 +58,7 @@ export function PrView(p: PrViewProps) {
   const [swFade, setSwFade] = useState(false);
   useEffect(() => {
     const el = swRef.current;
-    if (!el || !p.phone) {
+    if (!el || !phone) {
       setSwFade(false);
       return;
     }
@@ -70,7 +71,7 @@ export function PrView(p: PrViewProps) {
       ro.disconnect();
       el.removeEventListener("scroll", sync);
     };
-  }, [prs.length, p.phone]);
+  }, [prs.length, phone]);
   const onSwKeyDown = (e: KeyboardEvent) => {
     const idx = prs.findIndex((item) => item.url === pr.url);
     const next = stepTabIndex(prs.length, idx < 0 ? 0 : idx, e.key);
@@ -169,7 +170,7 @@ export function PrView(p: PrViewProps) {
   const mergeDone = mergeDec ? decisionDone(mergeDec) || undefined : undefined;
 
   return (
-    <div class={`prv${p.phone ? " ph" : ""}`}>
+    <div class={`prv${phone ? " ph" : ""}`}>
       {prs.length > 1 && (
         <div class={`prv-sw${swFade ? " fade-r" : ""}`} role="tablist" aria-label="Pull requests" ref={swRef} onKeyDown={onSwKeyDown}>
           <SlideMark at={pr.url} />

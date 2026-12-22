@@ -10,6 +10,7 @@ import { isAvailable, unavailableReason } from "./store.ts";
 import { DetailsText, DetailsToggle } from "./tool-calls-ui.tsx";
 import type { Thread } from "./types/thread.ts";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** V0.quota-account-out, V0.quota-handover-buttons: Hand over beside a quota wait, and Hand over all when other threads
  *  wait on the same account. One markup on both fronts; phone.css stacks the row under the text at 44 px touch size. */
@@ -33,7 +34,6 @@ function QuotaHandover({ t, peers, onHandover }: { t: Thread; peers: number; onH
 export interface ComposerStatusBarProps {
   t: Thread;
   now: number;
-  phone?: boolean;
   onRestart(): void;
   /** V0.quota-account-out: other threads waiting on this account */
   peers?: number;
@@ -53,7 +53,6 @@ export interface ComposerStatusBarProps {
 export function ComposerStatusBar({
   t,
   now,
-  phone,
   onRestart,
   peers = 0,
   onHandover,
@@ -63,6 +62,7 @@ export function ComposerStatusBar({
   onCancelSettle,
   hideScheduled = false,
 }: ComposerStatusBarProps) {
+  const { phone } = useFront();
   const [details, setDetails] = useState(false); // V0.error-voice: opens only on the owner's press
   const restarting = useCommandBusy("thread.restart", t.id);
 

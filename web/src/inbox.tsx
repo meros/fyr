@@ -9,7 +9,7 @@ import type { FilterView } from "./filters.ts";
 import { LoadRail } from "./load-ui.tsx";
 import { LINE_ICONS } from "./lucide.ts";
 import { SettingsGear } from "./settings/settings-entry.tsx";
-import { DESKTOP_LOOK, ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
+import { ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
 import { useApi } from "./api-context.ts";
 import type { Api } from "./api/contract.ts";
 import { InboxSections } from "./inbox-sections.tsx";
@@ -155,7 +155,7 @@ function rowAttrs({ t, sel, onOpen }: Pick<RowProps, "t" | "sel" | "onOpen">) {
 
 const DeskRow = memo(
   function DeskRow(p: RowProps) {
-    return <ThreadRow t={p.t} now={p.now} look={DESKTOP_LOOK} density={p.density} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
+    return <ThreadRow t={p.t} now={p.now} density={p.density} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
   },
   (a, b) =>
     a.t === b.t &&
@@ -277,7 +277,6 @@ export function Inbox(p: InboxProps) {
                 key={t.id}
                 t={t}
                 now={p.now}
-                look={DESKTOP_LOOK}
                 density="compact"
                 lead={a.lead}
                 guest={why(t)}

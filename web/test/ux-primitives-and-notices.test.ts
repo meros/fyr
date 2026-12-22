@@ -190,7 +190,6 @@ test("the details' settle line has Cancel, which runs thread.unsettle", () => {
       withApi(
         h(ThreadDetails, {
           t,
-          phone,
           profiles: {},
           projects: [],
           multiHost: false,
@@ -207,7 +206,7 @@ test("the details' settle line has Cancel, which runs thread.unsettle", () => {
         m.fire('button[aria-label="Cancel settle when done"]', "click");
         assert.deepEqual(ran, [{ action: "thread.unsettle", args: undefined }]);
       },
-      { touch: phone },
+      { touch: phone, front: phone ? "phone" : "desktop" },
     );
   }
 });

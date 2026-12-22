@@ -19,13 +19,12 @@ import { UndeclaredStrip } from "./undeclared-ui.tsx";
 export interface ThreadNoticeSlotProps {
   t: Thread;
   now: number;
-  phone?: boolean;
   /** On phone when a decision card is open, only ArrivedBar shows under the header. */
   cardOpen?: boolean;
   arrived?: { a: AnswerMove; onBack(): void; onDismiss(): void } | null;
 }
 
-export function ThreadNoticeSlot({ t, now, phone, cardOpen, arrived }: ThreadNoticeSlotProps) {
+export function ThreadNoticeSlot({ t, now, cardOpen, arrived }: ThreadNoticeSlotProps) {
   const load = useLoad();
   const und = findUndeclared(load, t.id);
   const hasUndeclared = !!(und && stripView(und.h, und.u));
@@ -47,7 +46,7 @@ export function ThreadNoticeSlot({ t, now, phone, cardOpen, arrived }: ThreadNot
   if (!kind) return null;
   if (kind === "undeclared") return <UndeclaredStrip id={t.id} />;
   if (kind === "leftovers") return <LeftoverStrip id={t.id} now={now} />;
-  if (kind === "handover") return <HandoverLinkBar t={t} phone={phone} />;
-  if (kind === "goal") return <GoalOfferBar t={t} n={offer} phone={phone} />;
-  return <ArrivedBar phone={phone} a={arrived!.a} onBack={arrived!.onBack} onDismiss={arrived!.onDismiss} />;
+  if (kind === "handover") return <HandoverLinkBar t={t} />;
+  if (kind === "goal") return <GoalOfferBar t={t} n={offer} />;
+  return <ArrivedBar a={arrived!.a} onBack={arrived!.onBack} onDismiss={arrived!.onDismiss} />;
 }

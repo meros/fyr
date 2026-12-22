@@ -9,6 +9,7 @@ import { whenLabel } from "./format.ts";
 import { ACT_WORDS, GOAL_RULES, actsUpTo, type Goal, type GoalRule } from "./goals.ts";
 import type { Thread } from "./types/thread.ts";
 import { Button, Switch } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 function RuleSwitch({ g, rule, label, desc }: { g: Goal; rule: GoalRule; label: string; desc: string }) {
   const goals = useGoals();
@@ -57,7 +58,9 @@ export function GoalRules({ g }: { g: Goal }) {
 const ACTS_FIRST = 6;
 
 /** What Fyr did under the rules, newest first. Each line opens its thread; a settle can be undone here. */
-export function GoalActs({ g, threads, now, phone }: { g: Goal; threads: Record<string, Thread>; now: number; phone?: boolean }) {
+export function GoalActs({ g, threads, now }: { g: Goal; threads: Record<string, Thread>; now: number }) {
+// the phone's buttons keep their touch size; the desktop's are small
+  const { phone } = useFront();
   const goals = useGoals();
   const [upTo, setUpTo] = useState(g.acts[0]?.at ?? "");
   const [whole, setWhole] = useState(false);

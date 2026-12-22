@@ -11,6 +11,7 @@ import type { HostId } from "./hostid.ts";
 import { ProjectList, useDirectory } from "./project-ui.tsx";
 import { useBackLayer } from "./back-layer.ts";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 /** A project's one folder (V0.55): the short path and what it does with "Change…" through the host folder picker, or
  *  that threads are filed by hand with "Choose folder…". × leaves the folder out where onClear is given.
@@ -165,9 +166,10 @@ export function NewProjectStep({ initialName, initialFolder, initialGroupId = ""
   );
 }
 
-/** The one project picker (V0.30): file a thread, unfile it, or make a project from it in one step. `phone`: the
- *  front it is on (the sheet of the phone, the dialog of the desktop). */
-export function ProjectPicker({ projects, threads, onPick, onCreate, onEdit, phone }: { projects: Project[]; threads: Thread[]; onPick(p: Project | null): void; onCreate(name: string, folder: string, groupId?: string): Promise<string | null>; onEdit?(p: Project): void; phone?: boolean }) {
+/** The one project picker (V0.30): file a thread, unfile it, or make a project from it in one step. The front
+ *  (useFront) picks the sheet of the phone or the dialog of the desktop. */
+export function ProjectPicker({ projects, threads, onPick, onCreate, onEdit }: { projects: Project[]; threads: Thread[]; onPick(p: Project | null): void; onCreate(name: string, folder: string, groupId?: string): Promise<string | null>; onEdit?(p: Project): void }) {
+  const { phone } = useFront();
   const one = threads.length === 1 ? threads[0] : undefined;
   const base = one ? newProjectDraft(one) : { name: "", folder: "" };
   // V0.dialogs-review (12): what was typed in the New project step stays while the picker is open: Back shows the

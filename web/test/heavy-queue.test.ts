@@ -108,13 +108,13 @@ const busy = (): HostLoad => ({
 });
 
 test("desktop and phone headers both carry the one heavy-job chip, and it says the same line on both", async () => {
-  // The two thread headers place the same component; the phone passes only its look.
+  // The two thread headers place the same component; the phone's look comes from its front (useFront).
   assert.match(declaration("ThreadPane").code, /<ThreadHeavyChip\b/, "the desktop thread header has the chip");
   assert.match(declaration("MThread").code, /<ThreadHeavyChip\b/, "the phone thread header has the chip");
   const lines: string[] = [];
   for (const phone of [false, true]) {
     const { api } = fakeApi([busy()]);
-    const m = mount(withApi(api, h(ThreadHeavyChip, { t: { id: "a", title: "Fix the build" }, phone })), { touch: phone, width: phone ? 390 : 1280 });
+    const m = mount(withApi(api, h(ThreadHeavyChip, { t: { id: "a", title: "Fix the build" } })), { touch: phone, width: phone ? 390 : 1280, front: phone ? "phone" : "desktop" });
     try {
       await settle();
       const chip = m.one("button.hqc");

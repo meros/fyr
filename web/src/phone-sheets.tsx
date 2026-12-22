@@ -136,7 +136,6 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         {ids.length === 1 && p.store.threads[ids[0]]?.title && <div class="dsub ell">{p.store.threads[ids[0]].title}</div>}
         <div class="m-pform">
           <ProjectPicker
-            phone
             projects={p.store.projects}
             threads={ids.map((id) => p.store.threads[id]).filter(Boolean)}
             onPick={async (pr) => {
@@ -194,7 +193,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     return (
       <MSheet onClose={close} label="Goal">
         <div class="m-shh">{((x) => (x && !x.finishedAt ? "Add threads" : "Make it a goal"))(goals.of.get(t.id))}</div>
-        <GoalPicker phone lead={t} threads={p.store.threads} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />
+        <GoalPicker lead={t} threads={p.store.threads} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />
       </MSheet>
     );
   }
@@ -309,7 +308,6 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
       <MSheet onClose={close} label="Hand over">
         <div class="m-shh">Hand over</div>
         <HandoverForm
-          phone
           t={t}
           profiles={profilesOf(t, p.profiles)}
           projects={p.store.projects}
@@ -351,7 +349,7 @@ function SnoozeSheet({ ids, title, threads, onClose, onPick }: { ids: string[]; 
       ))}
       {/* V0.dialogs-review (15): the same last choice and the same field as the desktop's snooze dialog (dialogs.tsx).
           No Cancel row: a list sheet closes by its scrim, a drag down or Back, as the Project and Filter sheets do. */}
-      {custom ? <SnoozeCustom phone onPick={onPick} onFold={() => setCustom(false)} /> : <Item label={SNOOZE_CUSTOM_LABEL} onClick={() => setCustom(true)} />}
+      {custom ? <SnoozeCustom onPick={onPick} onFold={() => setCustom(false)} /> : <Item label={SNOOZE_CUSTOM_LABEL} onClick={() => setCustom(true)} />}
     </MSheet>
   );
 }

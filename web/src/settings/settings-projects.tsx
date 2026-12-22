@@ -15,6 +15,7 @@ import { type AllSettings } from "./settings-load.ts";
 import { HostParts } from "./settings-providers.tsx";
 import { AutoMergeGroup } from "./settings-automerge.tsx";
 import { Button, cx } from "../ui/index.ts";
+import { useFront } from "../front.ts";
 
 // ---- Projects ----
 
@@ -45,12 +46,13 @@ export function projectsPage(p: SettingsProps, ui: PageUi, s?: AllSettings): Omi
 /** V0.settings-ia: New project opens the sub-page projects/new (settings-ui.tsx), as Add provider does. */
 function NewProjectButton({ ui, n, onNew }: { ui: PageUi; n: number; onNew(): void }) {
   const env = useSet();
+  const { phone } = useFront();
   // The phone reorders in a mode (reorder-ui.tsx says why). The desktop drags the grip, so it has no button.
-  if (env.phone && ui.reordering) return <ReorderButton on set={ui.setReordering} />;
+  if (phone && ui.reordering) return <ReorderButton on set={ui.setReordering} />;
   const ordered = ui.projView === "order";
   return (
     <>
-      {env.phone && ordered && n > 1 && !ui.q.trim() && !env.readOnly && <ReorderButton on={false} set={ui.setReordering} />}
+      {phone && ordered && n > 1 && !ui.q.trim() && !env.readOnly && <ReorderButton on={false} set={ui.setReordering} />}
       <Button variant={ui.empty ? "primary" : "default"} class={cx("btn addp", ui.empty && "p")} disabled={env.readOnly} data-sub="new" onClick={onNew}>
         New project
       </Button>
@@ -61,6 +63,7 @@ function NewProjectButton({ ui, n, onNew }: { ui: PageUi; n: number; onNew(): vo
 function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSettings }) {
   const { q, setQ } = ui;
   const env = useSet();
+  const { phone } = useFront();
   const all = activeProjects(p.projects);
   const archived = archivedProjects(p.projects);
   const allSaved = settingsProjects(p.projects);
@@ -77,8 +80,8 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
   );
   const ids = ro.ids;
   const view = ui.projView;
-  const mode = env.phone && ui.reordering && ids.length > 1 && view === "order";
-  const grips = !env.phone && !q.trim() && ids.length > 1 && !env.readOnly && view === "order"; // while the search has text, reorder is off
+  const mode = phone && ui.reordering && ids.length > 1 && view === "order";
+  const grips = !phone && !q.trim() && ids.length > 1 && !env.readOnly && view === "order"; // while the search has text, reorder is off
   const multiHost = (p.hosts?.length ?? 0) > 1;
   // V0.multi-project-scope: what applies to the project comes first (its group, its host or hosts, how many settings
   // differ from its group), so a narrow row cuts the folder, not those. A linked project has a folder per host.

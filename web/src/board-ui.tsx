@@ -22,6 +22,7 @@ import { clockTime, shortWeekday } from "./format.ts";
 import { clickHost, type FilterView } from "./filters.ts";
 import { ScopeFilterBar } from "./scope-filter-ui.tsx";
 import { Button } from "./ui/index.ts";
+import { useFront } from "./front.ts";
 
 interface BoardProps {
   threads: Record<string, Thread>;
@@ -31,7 +32,6 @@ interface BoardProps {
   /** a thread command, for example action.run */
   onRun(threadId: string, action: string, args?: Record<string, unknown>): void;
   onOpenThread(id: string): void;
-  phone?: boolean;
   /** V0.98 (3): a visit of the board; the host stores it and returns the visit before (null at the first) */
   visit?(): Promise<string | null>;
   /** the clock (tests); Date.now by default */
@@ -44,6 +44,7 @@ interface BoardProps {
 const hhmm = (iso: string) => clockTime(iso);
 
 export function ChangesBoard(p: BoardProps) {
+  const { phone } = useFront();
   const [localProject, setLocalProject] = useState<string | null>(null);
   const [localHostsOff, setLocalHostsOff] = useState<string[]>([]);
   const [q, setQ] = useState("");
@@ -109,12 +110,11 @@ export function ChangesBoard(p: BoardProps) {
     }
   };
   return (
-    <div class={`board${p.phone ? " phone" : ""}`}>
+    <div class={`board${phone ? " phone" : ""}`}>
       <div class="bdf">
         <ScopeFilterBar
           filter={scopeFilter}
           now={now}
-          phone={p.phone}
           unit="change"
           rowClass="sfb-row bdf-row"
           search={{
@@ -279,7 +279,7 @@ function Card({ i, p, err, onClose }: { i: BoardItem; p: BoardProps; err?: strin
       )}
     </>
   );
-  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} phone={p.phone} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
+  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
   if (!err) return card;
   return (
     <div class="bdmerged">
