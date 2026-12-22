@@ -178,12 +178,12 @@ func TestAgyResolveAndIdentity(t *testing.T) {
 		wantID string
 	}{
 		{
-			Profile{ID: "agy", Binary: "agy"},
+			Profile{ID: "agy", Binary: "agy", Spec: &Spec{Kind: KindAgy}},
 			Spec{Kind: KindAgy, ConfigDir: "/home/u/.gemini"},
 			"agy:/home/u/.gemini",
 		},
 		{
-			Profile{ID: "agy-key", Binary: "agy", Env: []string{"GEMINI_API_KEY=k"}},
+			Profile{ID: "agy-nospec", Binary: "agy"},
 			Spec{Kind: KindNone},
 			"",
 		},

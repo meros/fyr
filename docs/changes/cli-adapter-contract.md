@@ -17,5 +17,3 @@ Every built-in adapter (claude, agy, pi) already did the same five things, but e
    For the usage estimate this means tokens of an unknown model now count toward a scoped window, and every model's tokens count toward a `7 d apps` window. OpenAI models are recognised by the pick's stricter rule (`openai`, `o1`/`o3`/`o4` as a word), not by any `o3` inside a name. The provider pick's parity tests are unchanged.
 
 No wire JSON, stored record, MCP tool name or user-facing text changes. The only rule change is point 4.
-
-Left for other threads: `quota.Resolve` still guesses a profile's quota kind from its binary for a profile without a spec. The thread that removes config profiles (`clean:profiles-gone`) deletes that guess, together with `quota.Profile.Env`.
