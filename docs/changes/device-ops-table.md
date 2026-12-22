@@ -1,0 +1,12 @@
+# V0.device-ops-table: the device operations are declared once and mounted on the owner socket and in the browser, each with its own guard
+
+No rule change.
+
+**Why.** Approve, revoke, allow, add, read-only, unlock-setup, unlock-remove and the gone mode switch were written twice: once for the owner socket (`fyr device …`) and once for Settings → Sign-in. The two copies differed only in their guard and in who the audit trail names, and they drifted in small ways a reader had to compare line by line. The owner socket's paths were also spelled out again in the CLI, the desktop app and the roster's routes.
+
+1. **One table**, `deviceOps` in `internal/front/deviceops.go`. Each entry names its owner socket path, its browser path, its body, its step-up rule and what it does. `OwnerHandler` mounts every entry behind the owner socket's guard (a front that keeps no sessions answers 503). `authAPI` mounts it behind the browser's guard: a signed-in session, plus the passkey step-up for approve, allow, add, unlock-setup and switching a client back from read-only. Where the two sides answer differently, the entry says so by its caller. On the owner socket, revoke and allow answer 404 for a miss because `fyr device` reads the status, and approve also returns the device's id. A browser's revoke of no one answers 200 with `ok: false`.
+2. **Guards unchanged.** Every route keeps the guard it had and checks it in the same order against the body. Read-only is the one route that reads its body before the guard, because the body decides whether the step-up applies. `TestDeviceRoutesGolden` pins every route's status and bytes for each kind of caller: none, signed in, confirmed, read-only, and the routes alone without the front's middleware. The test was written before the change and passes unchanged after it. `internal/access`'s route table is untouched.
+3. **Replies through `api.Fail` and `api.Handle`.** The sign-in, device, passkey, Run as root key, peer and native push routes no longer write `{"ok":false,"error":…}` by hand. Refusals with extra fields (`stepUp`, `locked`, `trust`, `signedOut`) keep their own shape.
+4. **One list of owner socket paths**, `session.OwnerPath…` in `internal/session/ownerpaths.go`. It is used by the front, `internal/peerwire`, `cmd/fyr` and the desktop app.
+
+*Tests:* `internal/front` `TestDeviceRoutesGolden` (golden file `internal/front/testdata/device_routes.golden`).

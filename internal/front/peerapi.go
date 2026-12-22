@@ -22,7 +22,7 @@ func (f *Front) peerAPI(mux muxer) {
 	}
 	need := func(w http.ResponseWriter, r *http.Request) bool {
 		if _, ok := signedIn(r); !ok {
-			api.WriteJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "sign in first: run fyr open on the machine that runs Fyr"})
+			api.Fail(w, http.StatusForbidden, signInFirst)
 			return false
 		}
 		return true
@@ -60,54 +60,43 @@ func (f *Front) peerAPI(mux muxer) {
 		}
 		api.WriteJSON(w, 200, out)
 	})
-	mux.HandleFunc("POST /api/front/peer/remove", func(w http.ResponseWriter, r *http.Request) {
-		if !need(w, r) { // ending trust needs no step-up: a lost phone is removed at once
-			return
-		}
-		var b struct{ ID string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		if err := p.Remove(b.ID); err != nil {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true})
-	})
+	// Ending trust needs no step-up: a lost phone is removed at once.
+	mux.HandleFunc("POST /api/front/peer/remove", allowed(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
+		func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
+			if err := p.Remove(b.ID); err != nil {
+				return nil, api.WithStatus(http.StatusConflict, err)
+			}
+			return map[string]any{"ok": true}, nil
+		})))
 	// #259: Ignore hides a found install from Not paired; Show ignored brings it
 	// back (on: false). Local to this install; the owner's signed-in session only.
-	mux.HandleFunc("POST /api/front/peer/ignore", func(w http.ResponseWriter, r *http.Request) {
-		if !need(w, r) {
-			return
-		}
-		var b struct {
+	mux.HandleFunc("POST /api/front/peer/ignore", allowed(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
+		func(r *http.Request, b struct {
 			ID string
 			On *bool
+		}) (map[string]any, error) {
+			if err := p.SetIgnored(b.ID, b.On == nil || *b.On); err != nil {
+				return nil, api.WithStatus(http.StatusConflict, err)
+			}
+			return map[string]any{"ok": true}, nil
+		})))
+	mux.HandleFunc("POST /api/front/peer/join", allowed(wide, api.Handle(httpguard.SmallBody, api.ShapeFail,
+		func(r *http.Request, b struct{ Code, Addr string }) (map[string]any, error) {
+			res, err := p.Join(r.Context(), b.Code, b.Addr)
+			if err != nil {
+				return nil, api.WithStatus(http.StatusConflict, err)
+			}
+			return map[string]any{"ok": true, "name": res.Name, "addr": res.Addr}, nil
+		})))
+}
+
+// allowed is h once guard let the call through; guard answers a refusal itself.
+func allowed(guard func(http.ResponseWriter, *http.Request) bool, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if guard(w, r) {
+			h(w, r)
 		}
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		if err := p.SetIgnored(b.ID, b.On == nil || *b.On); err != nil {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true})
-	})
-	mux.HandleFunc("POST /api/front/peer/join", func(w http.ResponseWriter, r *http.Request) {
-		if !wide(w, r) {
-			return
-		}
-		var b struct{ Code, Addr string }
-		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
-			return
-		}
-		res, err := p.Join(r.Context(), b.Code, b.Addr)
-		if err != nil {
-			api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		api.WriteJSON(w, 200, map[string]any{"ok": true, "name": res.Name, "addr": res.Addr})
-	})
+	}
 }
 
 // PeerState is GET /api/front/peer/state (Settings → Hosts): the members, the
