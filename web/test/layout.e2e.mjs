@@ -6068,7 +6068,8 @@ try {
   await key("Enter");
   await waitFor(`!document.querySelector('.dlg')`, { soft: true });
   await evaluate(`document.querySelector('.thh .tdc')?.click()`);
-  await waitFor(`!!document.querySelector('.lcpop .tdpj')`, { soft: true });
+  // The dialog closes on the command's reply; the thread with its new project comes after it, on the stream.
+  await waitFor(`document.querySelector('.lcpop .tdpj .tdlink > span')?.textContent === 'No project'`, { soft: true });
   const u = await evaluate(`({ dlg: !!document.querySelector('.dlg'), chip: document.querySelector('.lcpop .tdpj .tdlink > span')?.textContent ?? '' })`);
   check(!u.dlg && u.chip === "No project", `V0.30 desktop: No project does not unfile the thread (${JSON.stringify(u)})`);
 } catch (e) {
