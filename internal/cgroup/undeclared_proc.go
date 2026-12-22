@@ -42,7 +42,7 @@ func ReadRSS(proc string, pid int) uint64 {
 	return n * uint64(pageSize())
 }
 
-func bootTime(proc string) (time.Time, bool) {
+func BootTime(proc string) (time.Time, bool) {
 	b, err := os.ReadFile(filepath.Join(proc, "stat"))
 	if err != nil {
 		return time.Time{}, false
@@ -125,7 +125,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 	}
 	td := tr.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
 	in := undeclaredPids(td)
-	boot, ok := bootTime(proc)
+	boot, ok := BootTime(proc)
 	if !ok || len(in) == 0 {
 		return nil
 	}

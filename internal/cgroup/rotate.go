@@ -195,7 +195,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	ud := g.udir(thread)
 	if err := os.Mkdir(ud, 0o755); err != nil && !os.IsExist(err) {
-		g.Tree.logf("cgroups: undeclared work of %s: %v", thread, err)
+		g.Tree.Logf("cgroups: undeclared work of %s: %v", thread, err)
 		return false
 	}
 	g.made(ud)
@@ -206,7 +206,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 		d := g.unitDir(thread, u.PID)
 		err := os.Mkdir(d, 0o755)
 		if err != nil && !os.IsExist(err) {
-			g.Tree.logf("cgroups: undeclared unit of %s: %v", thread, err)
+			g.Tree.Logf("cgroups: undeclared unit of %s: %v", thread, err)
 			continue
 		}
 		if err == nil {

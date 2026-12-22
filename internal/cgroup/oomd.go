@@ -118,6 +118,6 @@ func (t *Tree) NoteOomd(now time.Time, stall float64) {
 	}
 	t.mu.Unlock()
 	if !quiet {
-		t.logf("guard: near oomd's limit: unit_full=%.0f%% limit=%.0f%%: oomd kills under this unit after its duration", stall, t.oomdLimit)
+		t.Logf("guard: near oomd's limit: unit_full=%.0f%% limit=%.0f%%: oomd kills under this unit after its duration", stall, t.oomdLimit)
 	}
 }

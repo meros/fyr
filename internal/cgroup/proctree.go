@@ -122,8 +122,8 @@ func (t procTable) RootsWith(cli int, cut time.Time, minOld uint64, service func
 	return out
 }
 
-// etimeSeconds reads ps's etime, [[dd-]hh:]mm:ss.
-func etimeSeconds(et string) int {
+// EtimeSeconds reads ps's etime, [[dd-]hh:]mm:ss.
+func EtimeSeconds(et string) int {
 	days := 0
 	if d, rest, ok := strings.Cut(et, "-"); ok {
 		days, _ = strconv.Atoi(d)
@@ -157,7 +157,7 @@ func parseTreePS(out string, now time.Time) procTable {
 			sec = sec*60 + v
 		}
 		t[pid] = procRow{pid: pid, ppid: ppid, rss: rss * 1024, cpu: sec,
-			at: now.Add(-time.Duration(etimeSeconds(f[3])) * time.Second), args: strings.Join(f[6:], " ")}
+			at: now.Add(-time.Duration(EtimeSeconds(f[3])) * time.Second), args: strings.Join(f[6:], " ")}
 	}
 	return t
 }
@@ -195,7 +195,7 @@ func (r *TreeReader) Table(now time.Time) (procTable, bool) {
 	if proc == "" {
 		proc = "/proc"
 	}
-	boot, _ := bootTime(proc)
+	boot, _ := BootTime(proc)
 	t := procTable{}
 	if err := procfs.EachPID(proc, func(pid int) {
 		st, ok := procfs.ReadStat(proc, pid)

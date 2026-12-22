@@ -1,4 +1,4 @@
-package cgroup
+package leftovers
 
 // V0.176: leftover processes. A thread's cgroup (agents/<thread>/ and its
 // subgroups) holds its CLI and everything the CLI starts. A process there that
@@ -33,6 +33,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/kvstore"
 )
 
@@ -115,7 +116,7 @@ type pinfo struct {
 // Leftovers tracks the host's leftovers, applies the policy and keeps the
 // keeps. Tick is called by one goroutine; the views never wait.
 type Leftovers struct {
-	Tree *Tree // nil: the process-tree mode
+	Tree *cgroup.Tree // nil: the process-tree mode
 	Proc string
 	// PS gives `ps -A -o pid=,ppid=,rss=,etime=,args=` on a host without /proc.
 	PS       func() (string, error)

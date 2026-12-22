@@ -193,7 +193,7 @@ func (g *JobGroups) Sync(thread, needle string) {
 		return
 	}
 	if err := os.Mkdir(jd, 0o755); err != nil && !os.IsExist(err) {
-		g.Tree.logf("cgroups: job of %s: %v", thread, err)
+		g.Tree.Logf("cgroups: job of %s: %v", thread, err)
 		return
 	}
 	g.made(jd)
@@ -407,7 +407,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 		return false
 	}
 	if err := os.Mkdir(ud, 0o755); err != nil && !os.IsExist(err) {
-		g.Tree.logf("cgroups: undeclared work of %s: %v", thread, err)
+		g.Tree.Logf("cgroups: undeclared work of %s: %v", thread, err)
 		return false
 	}
 	g.made(ud)
@@ -587,10 +587,10 @@ func (g *JobGroups) thawGuardFrozen(reason string) {
 			}
 			rel, _ := filepath.Rel(c.Dir, d)
 			if err := g.setFreeze(d, "0"); err != nil {
-				g.Tree.logf("guard: thaw %s/ thread=%s failed: %v", rel, c.Name, err)
+				g.Tree.Logf("guard: thaw %s/ thread=%s failed: %v", rel, c.Name, err)
 				continue
 			}
-			g.Tree.logf("guard: thawed %s/ thread=%s reason=%q", rel, c.Name, reason)
+			g.Tree.Logf("guard: thawed %s/ thread=%s reason=%q", rel, c.Name, reason)
 		}
 	}
 }

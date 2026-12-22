@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/leftovers"
+
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
@@ -78,8 +80,8 @@ type Load struct {
 	Rerun *learn.RerunView `json:"rerun,omitempty"`
 	// V0.176: the leftover processes past their grace, and the temporary
 	// folders listed for the owner (settled threads' worktrees).
-	Leftovers []cgroup.Leftover `json:"leftovers,omitempty"`
-	Temps     []sweep.Temp      `json:"temps,omitempty"`
+	Leftovers []leftovers.Leftover `json:"leftovers,omitempty"`
+	Temps     []sweep.Temp         `json:"temps,omitempty"`
 	// ServicePatterns: the host's service patterns (V0.services-not-jobs).
 	ServicePatterns []resource.ServicePattern `json:"servicePatterns,omitempty"`
 	// Invariants: load and thread invariants when Slots/Guard is absent (V0.thread-invariants).
@@ -173,7 +175,7 @@ type Sampler struct {
 	CLIs         func() map[string]int
 	clis         atomic.Pointer[map[string]int]
 	// V0.176: the leftover tracker and the temp sweep; optional.
-	Leftovers *cgroup.Leftovers
+	Leftovers *leftovers.Leftovers
 	Temps     *sweep.Temps
 	// V0.services-not-jobs: the threads' services and the host's patterns; optional.
 	Services    *cgroup.Services

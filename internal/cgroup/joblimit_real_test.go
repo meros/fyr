@@ -50,7 +50,7 @@ func TestRealJobLimits(t *testing.T) {
 	}
 	put(agents, "memory.high", strconv.Itoa(4<<30))
 	l := &logs{}
-	tr := &Tree{root: root, logf: l.logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{}}
+	tr := &Tree{root: root, Logf: l.logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{}}
 	cli := tr.Thread("t_real")
 	if cli == "" {
 		t.Fatalf("no thread dir: %v", l.lines)

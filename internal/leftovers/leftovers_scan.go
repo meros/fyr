@@ -1,4 +1,4 @@
-package cgroup
+package leftovers
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/procfs"
 )
 
@@ -19,28 +20,28 @@ func readP(proc string, pid int, boot time.Time) (pinfo, bool) {
 	if !ok || st.Zombie() {
 		return pinfo{}, false
 	}
-	return pinfo{pid: pid, ppid: st.PPID, start: st.Start, at: boot.Add(time.Duration(st.Start) * time.Second / ClkTck),
-		rss: ReadRSS(proc, pid), argv: procfs.Argv(proc, pid)}, true
+	return pinfo{pid: pid, ppid: st.PPID, start: st.Start, at: boot.Add(time.Duration(st.Start) * time.Second / cgroup.ClkTck),
+		rss: cgroup.ReadRSS(proc, pid), argv: procfs.Argv(proc, pid)}, true
 }
 
 // ScanLeftovers reads every thread's cgroup under agents/ and returns its
 // leftovers, roots only. clis gives each thread's live CLI pid; 0 is a CLI
 // that is live or starting with no pid known, and that thread is skipped.
-func ScanLeftovers(tr *Tree, proc string, clis map[string]int) []Leftover {
+func ScanLeftovers(tr *cgroup.Tree, proc string, clis map[string]int) []Leftover {
 	if tr == nil {
 		return nil
 	}
 	if proc == "" {
 		proc = "/proc"
 	}
-	boot, ok := bootTime(proc)
+	boot, ok := cgroup.BootTime(proc)
 	if !ok {
 		return nil
 	}
 	var out []Leftover
 	for _, c := range tr.ThreadCgroups() {
 		name := c.Name
-		if name == DeployDir {
+		if name == cgroup.DeployDir {
 			continue
 		}
 		cli, live := clis[name]
@@ -50,7 +51,7 @@ func ScanLeftovers(tr *Tree, proc string, clis map[string]int) []Leftover {
 		var in []int
 		filepath.WalkDir(c.Dir, func(p string, d os.DirEntry, err error) error {
 			if err == nil && !d.IsDir() && d.Name() == "cgroup.procs" {
-				in = append(in, Pids(p)...)
+				in = append(in, cgroup.Pids(p)...)
 			}
 			return nil
 		})
@@ -227,7 +228,7 @@ func (l *Leftovers) table(now time.Time) map[int]pinfo {
 	if proc == "" {
 		proc = "/proc"
 	}
-	boot, ok := bootTime(proc)
+	boot, ok := cgroup.BootTime(proc)
 	if !ok {
 		return nil
 	}
@@ -256,7 +257,7 @@ func psTable(out string, now time.Time) map[int]pinfo {
 		if e1 != nil || e2 != nil || e3 != nil {
 			continue
 		}
-		at := now.Add(-time.Duration(etimeSeconds(f[3])) * time.Second)
+		at := now.Add(-time.Duration(cgroup.EtimeSeconds(f[3])) * time.Second)
 		h := fnv.New64a()
 		h.Write([]byte(strings.Join(f[4:], " ")))
 		t[pid] = pinfo{pid: pid, ppid: ppid, rss: rss * 1024, at: at, start: h.Sum64() >> 1, argv: f[4:]}
