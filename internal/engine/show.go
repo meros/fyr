@@ -11,36 +11,17 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/mcp"
+	"github.com/meros/fyr/internal/engine/tools"
 )
 
 // Shooter renders a page to PNG (SPEC 0.5 V0.19).
 type Shooter interface {
 	Shoot(ctx context.Context, url string, width, height int, full bool) ([]byte, error)
-}
-
-func parseSize(s string) (int, int, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "", "phone":
-		return 390, 844, nil
-	case "desktop":
-		return 1280, 800, nil
-	}
-	parts := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == 'x' || r == '×' })
-	if len(parts) == 2 {
-		w, e1 := strconv.Atoi(strings.TrimSpace(parts[0]))
-		h, e2 := strconv.Atoi(strings.TrimSpace(parts[1]))
-		if e1 == nil && e2 == nil && w >= 200 && h >= 200 && w <= 2560 && h <= 4000 {
-			return w, h, nil
-		}
-	}
-	return 0, 0, fmt.Errorf("size must be phone, desktop or WxH (200 to 2560 by 200 to 4000)")
 }
 
 // themePage wraps an HTML fragment in a page with the Fyr theme variables.
@@ -59,118 +40,82 @@ func (e *Engine) addPreview(thread string, data map[string]any) {
 	e.record(thread, core.Event{Type: "preview", Data: data})
 }
 
-func (e *Engine) showTool() mcp.Tool {
-	return mcp.Tool{Name: "show",
-		Description: "Show something to the user inside this Fyr thread, on desktop and phone. Give exactly one of: path (an image file; an HTML page, shown with the files next to it; or a folder, shown from its index.html or entry), html (a page or an HTML fragment; fragments get the Fyr theme with CSS variables --bg --fg --muted --line --accent and light and dark modes), or url (Fyr takes a screenshot of the page, for example a dev server on localhost, and shows it). Pages run real HTML in a sandbox: scripts, ES modules, WebGL, WASM, workers, and their own files by relative URL (models such as .glb, textures, .wasm). Libraries load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com, esm.sh, ajax.googleapis.com and www.gstatic.com; no other network, no Fyr API. A folder is at most 500 files and 50 MB (dot names and node_modules are skipped). A 3D page, for example:\n<script type=importmap>{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js\",\"three/addons/\":\"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/\"}}</script>\n<style>body{margin:0}canvas{display:block;width:100vw;height:100vh;touch-action:none}</style>\n<script type=module>\nimport * as THREE from 'three'; import {OrbitControls} from 'three/addons/controls/OrbitControls.js';\nconst r=new THREE.WebGLRenderer({antialias:true}); r.setSize(innerWidth,innerHeight); document.body.append(r.domElement);\nconst s=new THREE.Scene(), c=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,100); c.position.set(2,2,3);\ns.add(new THREE.Mesh(new THREE.TorusKnotGeometry(.6,.2,128,16), new THREE.MeshNormalMaterial()));\nconst o=new OrbitControls(c,r.domElement); r.setAnimationLoop(()=>{o.update(); r.render(s,c)});\n</script>\nA model in a folder: <script type=module src=\"https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js\"></script><model-viewer src=\"duck.glb\" camera-controls auto-rotate style=\"width:100%;height:100vh\"></model-viewer>. Optional: title, caption, size (phone, desktop or WxH; without it an HTML card is 16:10) and full (whole page). Returns at once with the stored file's path; read that file only if you need to look at it yourself. Use it after UI work and whenever a picture says more than text.",
-		Schema: obj(map[string]any{
-			"path":  str("A local image, an HTML page (with the files next to it) or a folder (index.html or entry)."),
-			"entry": str("For a folder: the page to open, a relative path (default index.html)."), "html": str("A self-contained HTML page or fragment."),
-			"url": str("An http(s) page to screenshot."), "title": str("A short title."), "caption": str("One line under it."),
-			"size": str("phone (390×844), desktop (1280×800) or WxH; for url and html."),
-			"full": map[string]any{"type": "boolean", "description": "Screenshot the whole page, not only the first screen."},
-		}),
-		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
-			if e.Attach == nil {
-				return "", errors.New("Fyr has no attachment store")
-			}
-			path, _ := a["path"].(string)
-			html, _ := a["html"].(string)
-			link, _ := a["url"].(string)
-			n := 0
-			for _, s := range []string{path, html, link} {
-				if s != "" {
-					n++
-				}
-			}
-			if n != 1 {
-				return "", errors.New("give exactly one of path, html or url")
-			}
-			title, _ := a["title"].(string)
-			caption, _ := a["caption"].(string)
-			w, h, err := parseSize(fmt.Sprint(orEmpty(a["size"])))
-			if err != nil {
-				return "", err
-			}
-			full, _ := a["full"].(bool)
-			entry, _ := a["entry"].(string)
-			size, _ := a["size"].(string)
-			sized := strings.TrimSpace(size) != ""
-			data := map[string]any{"title": title, "caption": caption}
-			switch {
-			case path != "":
-				st, err := os.Stat(path)
-				if err == nil && (st.IsDir() || isHTMLFile(path)) {
-					return e.showFolder(th, data, path, st.IsDir(), entry, sized, w, h)
-				}
-				if entry != "" {
-					return "", errors.New("entry is for a folder")
-				}
-				if err != nil || !st.Mode().IsRegular() {
-					return "", fmt.Errorf("%s is not a readable file", path)
-				}
-				if st.Size() > 5<<20 {
-					return "", errors.New("images over 5 MB are not shown")
-				}
-				mt := mime.TypeByExtension(strings.ToLower(filepath.Ext(path)))
-				if !strings.HasPrefix(mt, "image/") {
-					return "", fmt.Errorf("%s is not an image, an HTML page or a folder", filepath.Base(path))
-				}
-				f, err := os.Open(path)
-				if err != nil {
-					return "", err
-				}
-				defer f.Close()
-				m, err := e.Attach.Save(filepath.Base(path), mt, f)
-				if err != nil {
-					return "", err
-				}
-				data["kind"], data["attachmentId"] = "image", m.ID
-				e.addPreview(th, data)
-				return fmt.Sprintf("Shown in the thread: %s (attachment %s, %s).", nameOr(title, m.Name), m.ID, m.Path), nil
-			case html != "":
-				id, err := e.storeHTML(title, html)
-				if err != nil {
-					return "", err
-				}
-				data["kind"], data["attachmentId"] = "html", id
-				if sized {
-					data["width"], data["height"] = w, h
-				}
-				e.addPreview(th, data)
-				return fmt.Sprintf("Shown in the thread: %s (preview %s).", nameOr(title, "HTML"), id), nil
-			default:
-				u, err := url.Parse(link)
-				if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-					return "", errors.New("url must be http or https")
-				}
-				if e.Shooter == nil {
-					return "", errors.New("Fyr has no browser for screenshots on this host")
-				}
-				if !e.shotLimit.allow(th, e.Now()) {
-					return "", errors.New("screenshot limit: 10 a minute per thread")
-				}
-				sctx, cancel := context.WithTimeout(ctx, 45*time.Second)
-				defer cancel()
-				png, err := e.Shooter.Shoot(sctx, link, w, h, full)
-				if err != nil {
-					return "", fmt.Errorf("screenshot of %s failed: %v", link, err)
-				}
-				m, err := e.Attach.Save(nameOr(title, u.Host)+".png", "image/png", strings.NewReader(string(png)))
-				if err != nil {
-					return "", err
-				}
-				data["kind"], data["attachmentId"], data["width"], data["height"], data["url"] = "image", m.ID, w, h, link
-				e.addPreview(th, data)
-				return fmt.Sprintf("Shown in the thread: screenshot of %s at %d×%d (attachment %s, %s).", link, w, h, m.ID, m.Path), nil
-			}
-		}}
-}
-
-func orEmpty(v any) any {
-	if v == nil {
-		return ""
+// Show is the show tool's work (V0.19, V0.47): it stores the image, page
+// or folder, or takes the screenshot, and adds the preview to the thread.
+func (e *Engine) Show(ctx context.Context, th string, r tools.ShowRequest) (string, error) {
+	if e.Attach == nil {
+		return "", errors.New("Fyr has no attachment store")
 	}
-	return v
+	path, html, link, title, caption, entry := r.Path, r.HTML, r.URL, r.Title, r.Caption, r.Entry
+	w, h, full, sized := r.Width, r.Height, r.Full, r.Sized
+	data := map[string]any{"title": title, "caption": caption}
+	switch {
+	case path != "":
+		st, err := os.Stat(path)
+		if err == nil && (st.IsDir() || isHTMLFile(path)) {
+			return e.showFolder(th, data, path, st.IsDir(), entry, sized, w, h)
+		}
+		if entry != "" {
+			return "", errors.New("entry is for a folder")
+		}
+		if err != nil || !st.Mode().IsRegular() {
+			return "", fmt.Errorf("%s is not a readable file", path)
+		}
+		if st.Size() > 5<<20 {
+			return "", errors.New("images over 5 MB are not shown")
+		}
+		mt := mime.TypeByExtension(strings.ToLower(filepath.Ext(path)))
+		if !strings.HasPrefix(mt, "image/") {
+			return "", fmt.Errorf("%s is not an image, an HTML page or a folder", filepath.Base(path))
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return "", err
+		}
+		defer f.Close()
+		m, err := e.Attach.Save(filepath.Base(path), mt, f)
+		if err != nil {
+			return "", err
+		}
+		data["kind"], data["attachmentId"] = "image", m.ID
+		e.addPreview(th, data)
+		return fmt.Sprintf("Shown in the thread: %s (attachment %s, %s).", nameOr(title, m.Name), m.ID, m.Path), nil
+	case html != "":
+		id, err := e.storeHTML(title, html)
+		if err != nil {
+			return "", err
+		}
+		data["kind"], data["attachmentId"] = "html", id
+		if sized {
+			data["width"], data["height"] = w, h
+		}
+		e.addPreview(th, data)
+		return fmt.Sprintf("Shown in the thread: %s (preview %s).", nameOr(title, "HTML"), id), nil
+	default:
+		u, err := url.Parse(link)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return "", errors.New("url must be http or https")
+		}
+		if e.Shooter == nil {
+			return "", errors.New("Fyr has no browser for screenshots on this host")
+		}
+		if !e.shotLimit.allow(th, e.Now()) {
+			return "", errors.New("screenshot limit: 10 a minute per thread")
+		}
+		sctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+		defer cancel()
+		png, err := e.Shooter.Shoot(sctx, link, w, h, full)
+		if err != nil {
+			return "", fmt.Errorf("screenshot of %s failed: %v", link, err)
+		}
+		m, err := e.Attach.Save(nameOr(title, u.Host)+".png", "image/png", strings.NewReader(string(png)))
+		if err != nil {
+			return "", err
+		}
+		data["kind"], data["attachmentId"], data["width"], data["height"], data["url"] = "image", m.ID, w, h, link
+		e.addPreview(th, data)
+		return fmt.Sprintf("Shown in the thread: screenshot of %s at %d×%d (attachment %s, %s).", link, w, h, m.ID, m.Path), nil
+	}
 }
 
 func nameOr(a, b string) string {

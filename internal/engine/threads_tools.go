@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/store"
 )
 
@@ -191,115 +189,65 @@ func threadText(evs []store.Event) string {
 	return core.TruncTail(b.String(), 8000)
 }
 
-func (e *Engine) threadTools(s *mcp.Server) {
+// SendToThread delivers an agent's message from thread self to thread id
+// (thread_send, #48): at once, or kept until the owner answers the thread's
+// open question or approval (V0.kept-sends). It returns the receiver's title.
+func (e *Engine) SendToThread(self, id, text string) (title string, kept bool, err error) {
+	if id == self {
+		return "", false, errors.New("that is this thread")
+	}
+	t, ok := e.Thread(id)
+	if !ok {
+		return "", false, fmt.Errorf("no thread %q", id)
+	}
+	if w := core.QuotaWaitText(&t, e.Now()); w != "" {
+		// V0.quota-held-wakes: the provider would refuse the turn again.
+		return "", false, fmt.Errorf("that thread is stopped by the provider's quota (%s); it continues by itself at the reset, so do not message it now", strings.ToLower(w))
+	}
+	if core.AccountOut(&t, e.Now()) && !t.Running {
+		// V0.quota-account-out: its account is out; a turn now meets the limit.
+		return "", false, errors.New("that thread's provider account is out of quota until its reset, so do not message it now")
+	}
+	if !e.sendLimit.allow(self, e.Now()) {
+		return "", false, errors.New("send limit: 30 messages an hour per thread")
+	}
+	if len(t.Decisions) > 0 {
+		// V0.kept-sends: the owner's card comes first; the message waits
+		// on the thread and goes after the answer, marked as having waited.
+		r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: core.KindThreadKeep, Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})
+		if !r.OK {
+			return "", false, errors.New(r.Error)
+		}
+		return t.Title, true, nil
+	}
+	// #48: the receiving thread's Input is the agent's, naming this thread.
+	r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: "thread.send", Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})
+	if !r.OK {
+		return "", false, errors.New(r.Error)
+	}
+	return t.Title, false, nil
+}
 
-	s.Add(mcp.Tool{Name: "thread_send",
-		Description: "Send a message to another Fyr thread's agent; it starts or steers that thread's run, and the receiver sees which thread wrote it. You cannot answer another thread's questions or approvals: those belong to the user. A message to a thread with an open question or approval is kept and delivered after the owner answers it.",
-		Schema:      obj(map[string]any{"id": str("The thread id."), "text": str("The message.")}, "id", "text"),
-		Call: func(_ context.Context, self string, a map[string]any) (string, error) {
-			id, _ := a["id"].(string)
-			text, _ := a["text"].(string)
-			if id == self {
-				return "", errors.New("that is this thread")
-			}
-			t, ok := e.Thread(id)
-			if !ok {
-				return "", fmt.Errorf("no thread %q", id)
-			}
-			if w := core.QuotaWaitText(&t, e.Now()); w != "" {
-				// V0.quota-held-wakes: the provider would refuse the turn again.
-				return "", fmt.Errorf("that thread is stopped by the provider's quota (%s); it continues by itself at the reset, so do not message it now", strings.ToLower(w))
-			}
-			if core.AccountOut(&t, e.Now()) && !t.Running {
-				// V0.quota-account-out: its account is out; a turn now meets the limit.
-				return "", errors.New("that thread's provider account is out of quota until its reset, so do not message it now")
-			}
-			if !e.sendLimit.allow(self, e.Now()) {
-				return "", errors.New("send limit: 30 messages an hour per thread")
-			}
-			if len(t.Decisions) > 0 {
-				// V0.kept-sends: the owner's card comes first; the message waits
-				// on the thread and goes after the answer, marked as having waited.
-				r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: core.KindThreadKeep, Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})
-				if !r.OK {
-					return "", errors.New(r.Error)
-				}
-				return fmt.Sprintf("Kept for %q (%s): it has an open question or approval for the owner, so your message is delivered after the owner answers or it is withdrawn, marked as having waited. Do not send it again.", t.Title, id), nil
-			}
-			// #48: the receiving thread's Input is the agent's, naming this thread.
-			r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: "thread.send", Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})
-			if !r.OK {
-				return "", errors.New(r.Error)
-			}
-			return fmt.Sprintf("Sent to %q (%s).", t.Title, id), nil
-		}})
+// MakeTitle writes a thread's title from its conversation so far with a
+// small model (thread_rename {regenerate: true}).
+func (e *Engine) MakeTitle(id string) (string, error) { return e.makeTitle(id, false) }
 
-	s.Add(mcp.Tool{Name: "thread_rename",
-		Description: "Rename this Fyr thread, or a thread this thread started (id), so the owner's list says what the work is. Fyr titles a thread by itself after its first run and when its goal is clear; rename it when that title is wrong. Give a short, specific title (3 to 8 words, at most 50 characters, in the language the owner writes in): the goal of the work, like an issue title (\"Header overlaps the menu on phones\"), not the step you are at now. Your title stops Fyr's own. Or pass regenerate: true instead of a title, and Fyr writes one from the thread's conversation so far with a small model. A name the owner gave is kept.",
-		Schema: obj(map[string]any{"title": str("The new title."), "id": str("Optional: a thread this thread started; default this thread."),
-			"regenerate": map[string]any{"type": "boolean", "description": "Fyr writes the title from the conversation so far; give no title."}}),
-		Call: func(_ context.Context, self string, a map[string]any) (string, error) {
-			id := sArg(a, "id")
-			if id == "" {
-				id = self
-			}
-			t, ok := e.Thread(id)
-			if !ok {
-				return "", fmt.Errorf("no thread %q", id)
-			}
-			if id != self && t.Parent != self {
-				return "", errors.New("you can rename this thread or a thread it started")
-			}
-			title := sArg(a, "title")
-			if regen, _ := a["regenerate"].(bool); regen {
-				// V0.108: no call for a name the owner keeps.
-				if err := core.CanWrite(core.FieldThreadTitle, core.ByAgent, t.TitleBy, "this thread"); err != nil {
-					return "", err
-				}
-				made, err := e.makeTitle(id, false)
-				if err != nil {
-					return "", errors.New(core.TitleFailed(err.Error()))
-				}
-				title = made
-			}
-			if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindThreadRename, Thread: id, Args: map[string]any{"title": title}}); err != nil {
-				return "", err
-			}
-			t, _ = e.Thread(id)
-			return fmt.Sprintf("The thread is now %q.", t.Title), nil
-		}})
-
-	s.Add(mcp.Tool{Name: "thread_new",
-		Description: "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
-		Schema: obj(map[string]any{"cwd": str("The folder to work in (absolute path)."), "text": str("The first message: a full brief."),
-			"title": str("A short title."), "model": str("Optional model id."),
-			"point":    str("When this thread is in a goal: the id of the point the new thread works on."),
-			"separate": map[string]any{"type": "boolean", "description": "The work does not belong to this thread's goal. Without it the new thread joins the goal."}}, "cwd", "text"),
-		Call: func(_ context.Context, self string, a map[string]any) (string, error) {
-			if strings.TrimSpace(sArg(a, "text")) == "" { // V0.empty-thread-start is the owner's: an agent's thread carries its brief
-				return "", errors.New("text is required: the new thread's first message, a full brief")
-			}
-			if !e.newLimit.allow(self, e.Now()) {
-				return "", errors.New("limit: 12 new threads an hour per thread")
-			}
-			args := core.Args{}
-			for _, k := range []string{"cwd", "text", "title", "model"} {
-				if v, ok := a[k].(string); ok && v != "" {
-					args[k] = v
-				}
-			}
-			if g := e.goalOf(self); g != nil && a["separate"] != true {
-				args["goalId"], args["point"] = g.ID, sArg(a, "point")
-			}
-			var err error
-			args, err = childArgs(e, self, args)
-			if err != nil {
-				return "", err
-			}
-			r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: "thread.create", Args: args, CmdID: NewID("agent_")})
-			if !r.OK {
-				return "", errors.New(r.Error)
-			}
-			return fmt.Sprintf("Started thread %s.", r.ThreadID), nil
-		}})
+// StartThread starts a thread for an agent's thread_new: within the limit of
+// 12 an hour, as a child of self, in self's goal on point when joinGoal.
+func (e *Engine) StartThread(self string, args core.Args, joinGoal bool, point string) (string, error) {
+	if !e.newLimit.allow(self, e.Now()) {
+		return "", errors.New("limit: 12 new threads an hour per thread")
+	}
+	if g := e.goalOf(self); g != nil && joinGoal {
+		args["goalId"], args["point"] = g.ID, point
+	}
+	args, err := childArgs(e, self, args)
+	if err != nil {
+		return "", err
+	}
+	r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: "thread.create", Args: args, CmdID: NewID("agent_")})
+	if !r.OK {
+		return "", errors.New(r.Error)
+	}
+	return r.ThreadID, nil
 }

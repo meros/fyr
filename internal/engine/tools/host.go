@@ -1,16 +1,16 @@
+// Package tools declares the agent MCP tools of SPEC 0.5 V0.12, each with
+// mcp.Typed and its toolname, grouped by domain (V0.typed-tools). A tool
+// reads and acts on the engine only through Host: Apply, a few reads, and
+// each domain's small interface declared beside its tools. The engine
+// implements Host and registers the tools from Engine.Tools; this package
+// never imports the engine. The change tools (change_open, change_update,
+// change_request, pr_create) are declared in the engine itself.
 package tools
-
-// Package tools holds the agent MCP tools of SPEC 0.5 V0.12 that need from
-// the engine only its Apply, a few read queries and a few small methods
-// (V0.engine-tools). The engine implements Host and registers them from
-// Engine.Tools; this package never imports the engine, so the engine's own
-// tests can use it.
 
 import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"strings"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
@@ -20,6 +20,17 @@ import (
 
 // Host is what the tools of this package read and do on the engine.
 type Host interface {
+	// The domain work of the tools that need more than Apply and the reads
+	// below, each declared beside its tools.
+	threadWorkHost   // thread_send, thread_rename, thread_new
+	goalHost         // goal
+	viewHost         // view_publish, view_state, view_unchanged
+	showHost         // show
+	projectSetupHost // project_setup
+	projectLearnHost // project_learn
+	hostSetupHost    // host_setup
+	keepProcessHost  // keep_process
+
 	// Apply takes an Input as the reducer does (the engine's Apply).
 	Apply(in core.Input) (any, error)
 	// Thread is a thread's record; Shown is it with the changes it shows
@@ -59,46 +70,32 @@ type Host interface {
 
 // Register adds this package's tools to s.
 func Register(s *mcp.Server, h Host) {
-	changeListTool(s, h)        // V0.59
-	offerTool(s, h)             // V0.60
-	runRequestTool(s, h)        // V0.149
-	threadTools(s, h)           // V0.22
-	s.Add(settleRequestTool(h)) // V0.settle-request
-	s.Add(watchTool(h))
-	s.Add(stateTool(h))
-	s.Add(askTool(h)) // V0.ask-tool
-}
-
-// Obj builds an object schema. "required" is left out when empty: null is
-// not valid JSON Schema, and the CLI drops every tool of a server when one
-// schema is invalid.
-func Obj(props map[string]any, required ...string) map[string]any {
-	s := map[string]any{"type": "object", "properties": props}
-	if len(required) > 0 {
-		s["required"] = required
+	for _, t := range []mcp.Tool{
+		askTool(h),        // V0.ask-tool
+		changeListTool(h), // V0.59
+		goalTool(h),       // V0.goals-record
+		hostSetupTool(h),  // V0.208
+		issueLinkTool(h),
+		keepProcessTool(h),   // V0.176
+		offerTool(h),         // V0.60
+		projectLearnTool(h),  // V0.project-playbook
+		projectSetupTool(h),  // V0.116
+		runRequestTool(h),    // V0.149
+		settleRequestTool(h), // V0.settle-request
+		showTool(h),          // V0.19
+		stateTool(h),         // fyr_state, #47
+		threadNewTool(h),     // V0.22
+		threadReadTool(h),
+		threadRenameTool(h),
+		threadSendTool(h),
+		threadsTool(h),
+		viewPublishTool(h), // V0.37
+		viewStateTool(h),
+		viewUnchangedTool(h),
+		watchTool(h), // SPEC 7
+	} {
+		s.Add(t)
 	}
-	return s
-}
-
-// Str is a string property with its description.
-func Str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
-
-// SArg is the string argument k, trimmed, or "".
-func SArg(a map[string]any, k string) string {
-	v, _ := a[k].(string)
-	return strings.TrimSpace(v)
-}
-
-// ListArg is the list of strings argument k; other items are left out.
-func ListArg(a map[string]any, k string) []string {
-	raw, _ := a[k].([]any)
-	var out []string
-	for _, x := range raw {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 func orEmpty(v any) any {

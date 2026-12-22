@@ -13,19 +13,9 @@ import (
 
 // Tools registers the agent tools of SPEC 0.5 V0.12 on an MCP server.
 func (e *Engine) Tools(s *mcp.Server) {
-	e.changeTools(s) // V0.59
-	s.Add(e.showTool())
-	e.viewTools(s)
-	e.threadTools(s)
-	s.Add(e.goalTool()) // V0.goals-record
-	e.setupTools(s)     // V0.116
-	e.playbookTools(s)  // V0.project-playbook
-	e.hostSetupTools(s) // V0.208
-	e.leftoverTools(s)  // V0.176
-	// V0.engine-tools: the tools that need only Apply, read queries and the
-	// methods of tools.Host (ask, change_list, fyr_state, issue_link,
-	// offer_action, run_request, settle_request, thread_read, threads, watch).
-	tools.Register(s, e)
+	e.changeTools(s)     // V0.59: change_open, change_update, change_request, pr_create
+	tools.Register(s, e) // every other tool, behind tools.Host
+
 	for name, instead := range Retired {
 		s.Retire(name, instead)
 	}
@@ -83,16 +73,6 @@ func (e *Engine) ResolveQuotaWhen(ctx context.Context, th string, w *core.When) 
 	w.Provider, w.Window, w.At = prov, win, &at
 	return nil
 }
-
-// obj, str and sArg are the schema and argument helpers of the tools that
-// stay in the engine (tools.Obj, tools.Str, tools.SArg).
-func obj(props map[string]any, required ...string) map[string]any {
-	return tools.Obj(props, required...)
-}
-
-func str(desc string) map[string]any { return tools.Str(desc) }
-
-func sArg(a map[string]any, k string) string { return tools.SArg(a, k) }
 
 // SettlesOnRequest reports that the thread's project settles on the agent's
 // request (V0.settle-request).

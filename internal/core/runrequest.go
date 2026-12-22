@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/toolname"
 )
 
 const (
@@ -431,7 +433,7 @@ func lastLines(s string, n int) string {
 
 // ProseCommandText is the notice of an agent message that asks the owner
 // to run a command.
-const ProseCommandText = "You asked the owner to run a command in your message. The owner cannot run it there, least of all on the phone. Call mcp__fyr__run_request {command, why, root?} instead: Fyr shows a Run card and sends you the exit code and the output. Put several commands in one script; use root: true instead of sudo."
+const ProseCommandText = "You asked the owner to run a command in your message. The owner cannot run it there, least of all on the phone. Call " + toolname.Prefix + toolname.RunRequest + " {command, why, root?} instead: Fyr shows a Run card and sends you the exit code and the output. Put several commands in one script; use root: true instead of sudo."
 
 // runRequestNotices: an agent message with a prose command (V0.149 (8)).
 func runRequestNotices(r Reduced) []Notice {

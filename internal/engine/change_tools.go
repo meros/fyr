@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mcp"
+	"github.com/meros/fyr/internal/toolname"
 )
 
 // The change tools of SPEC 0.5 V0.59 (5), decision 0018: one family for every
@@ -46,246 +48,255 @@ const (
 	PRCreateDesc      = "Open a GitHub pull request for a pushed branch in this thread's repo or one of its change worktrees, and link it to the change card immediately. Preferred over shelling out to gh pr create (never blocked by CLI permission classifiers and needs no temp files). Call change_request {change, ask: \"merge\", settle: true} (or then / after) right after when the PR is ready to merge."
 )
 
+// revisionArgs is a change's revision as change_update and change_open take it.
+type revisionArgs struct {
+	ID      string `json:"id" mcp:"required" desc:"A commit SHA."`
+	Summary string `json:"summary" desc:"One line: what this version changes."`
+	URL     string `json:"url" desc:"A link to this version."`
+}
+
+// evidenceArgs is one item of change_update's evidence.
+type evidenceArgs struct {
+	Kind       string `json:"kind" mcp:"required" desc:"log, preview, pr, other"`
+	URL        string `json:"url" desc:"A link."`
+	Attachment string `json:"attachment" desc:"A Fyr attachment id (from show)."`
+	Title      string `json:"title" desc:"A short label."`
+}
+
+type changeUpdateArgs struct {
+	Change     string  `json:"change" mcp:"required"`
+	Phase      string  `json:"phase"`
+	Label      *string `json:"label" mcp:"raw" desc:"A word for where it is that Fyr cannot read, for example \"waits for the API PR\"."`
+	Conditions []struct {
+		Type   string `json:"type" mcp:"required" desc:"What the fact is about: tests, lint, a local check, …"`
+		Status string `json:"status" mcp:"required"`
+		Reason string `json:"reason" desc:"One line, mainly for fail and pending."`
+	} `json:"conditions"`
+	Revision *revisionArgs  `json:"revision"`
+	Evidence []evidenceArgs `json:"evidence"`
+}
+
+type changeOpenArgs struct {
+	Key       string        `json:"key" desc:"A stable name, unique in this thread, for example \"api:retry-backoff\". The same key returns the same change. With pr, the PR names it."`
+	Kind      string        `json:"kind" desc:"code, the default: Fyr tracks no other changes."`
+	Title     string        `json:"title" mcp:"required" desc:"One line for the owner: what changes."`
+	Targets   []string      `json:"targets" desc:"Where it lands, as kind:name, for example \"repo:github.com/o/r\"."`
+	Branch    string        `json:"branch" desc:"The git branch. A branch or a pr is required."`
+	PR        string        `json:"pr" desc:"A GitHub PR URL; Fyr watches its checks and reviews."`
+	Group     string        `json:"group" desc:"A name shared by changes that belong together, for example one feature across several repos."`
+	After     []string      `json:"after" desc:"Changes this one builds on (a stack), by id or key. With workspace, the new branch starts from the first one's branch."`
+	Workspace bool          `json:"workspace" desc:"true: Fyr makes a git worktree of repo on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change."`
+	Repo      string        `json:"repo" desc:"With workspace: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder."`
+	Revision  *revisionArgs `json:"revision"`
+}
+
+type changeRequestArgs struct {
+	Change string         `json:"change"`
+	Ask    string         `json:"ask" mcp:"required"`
+	Args   map[string]any `json:"args"`
+	Reason string         `json:"reason" desc:"One sentence for the owner: why now."`
+	Settle bool           `json:"settle" desc:"Only with ask \"merge\" (pass exactly one of settle, then, or after): true when nothing is left for you once the PR lands; Fyr then acts as if you called settle_request at the landing, and the merge's success does not wake you."`
+	Then   string         `json:"then" desc:"Only with ask \"merge\" (pass exactly one of settle, then, or after): the playbook stage (for example \"dev\") whose check is your next step once the PR lands. The merge's success then does not wake you; Fyr wakes you once, when the change reaches that stage, fails there, or after 1 h."`
+	After  string         `json:"after" desc:"Only with ask \"merge\" (pass exactly one of settle, then, or after): a short description of what you will do right after the PR lands, for example \"cut release tag and verify next build\" or \"open cleanup PR\". Fyr wakes you on merge and shows why the thread stays open."`
+	Brief  *briefArgs     `json:"brief" desc:"Only with ask \"merge\": what the owner needs to decide from the card alone. All fields optional."`
+}
+
+type prCreateArgs struct {
+	Title     string   `json:"title" mcp:"required" desc:"Pull request title."`
+	Body      string   `json:"body" mcp:"required" desc:"Pull request description (Markdown)."`
+	Change    string   `json:"change" desc:"Optional: the change id or key to link this PR to; defaults dir to its worktree and head to its branch."`
+	Dir       string   `json:"dir" desc:"Optional: repo or worktree directory (absolute or relative to the thread's folder). Defaults to the change's worktree or the thread's folder."`
+	Head      string   `json:"head" desc:"Optional: pushed branch name. Defaults to the change's branch or the checkout's current branch."`
+	Base      string   `json:"base" desc:"Optional: target base branch. Defaults to the repo's default branch."`
+	Draft     bool     `json:"draft" desc:"Open as a draft pull request."`
+	Labels    []string `json:"labels" desc:"Optional labels to apply."`
+	Reviewers []string `json:"reviewers" desc:"Optional GitHub logins to request review from."`
+}
+
 func (e *Engine) changeTools(s *mcp.Server) {
-	s.Add(mcp.Tool{Name: "change_update",
-		Description: ChangeUpdateDesc,
-		Schema: obj(map[string]any{
-			"change": str(changeRef),
-			"phase":  map[string]any{"type": "string", "enum": core.Phases()},
-			"label":  str("A word for where it is that Fyr cannot read, for example \"waits for the API PR\"."),
-			"conditions": map[string]any{"type": "array", "items": obj(map[string]any{
-				"type":   str("What the fact is about: tests, lint, a local check, …"),
-				"status": map[string]any{"type": "string", "enum": core.CondStatuses()},
-				"reason": str("One line, mainly for fail and pending."),
-			}, "type", "status")},
-			"revision": revisionSchema(),
-			"evidence": evidenceSchema(),
-		}, "change"),
-		Call: func(_ context.Context, th string, a map[string]any) (string, error) {
-			out, err := e.changeInput(th, core.KindChangeUpdate, core.ChangeUpdateArgs{Change: sArg(a, "change"), Update: updateArg(a), Revision: revisionArg(a["revision"]), Evidence: evidenceArg(a)})
-			if err != nil {
-				return "", err
+	s.Add(mcp.Typed(toolname.ChangeUpdate, ChangeUpdateDesc, func(_ context.Context, th string, a changeUpdateArgs) (string, error) {
+		out, err := e.changeInput(th, core.KindChangeUpdate, core.ChangeUpdateArgs{Change: a.Change, Update: updateArg(a), Revision: revisionArg(a.Revision), Evidence: evidenceArg(a.Evidence)})
+		if err != nil {
+			return "", err
+		}
+		return updateReply(out), nil
+	}, mcp.Describe("change", changeRef), mcp.Enum("phase", core.Phases()...), mcp.Enum("conditions.status", core.CondStatuses()...)))
+	s.Add(mcp.Typed(toolname.ChangeOpen, ChangeOpenDesc, func(ctx context.Context, th string, a changeOpenArgs) (string, error) {
+		o := core.ChangeOpen{Key: a.Key, Kind: core.ChangeKind(a.Kind), Title: a.Title, Branch: a.Branch, Group: a.Group,
+			Targets: nonEmpty(a.Targets), After: nonEmpty(a.After), Revision: revisionArg(a.Revision)}
+		pr := a.PR
+		if pr != "" {
+			var ok bool
+			if pr, ok = core.CanonicalPR(pr); !ok {
+				return "", errors.New("pr must be a GitHub pull request URL")
 			}
-			return updateReply(out), nil
-		}})
-	s.Add(mcp.Tool{Name: "change_open",
-		Description: ChangeOpenDesc,
-		Schema: obj(map[string]any{
-			"key":       str("A stable name, unique in this thread, for example \"api:retry-backoff\". The same key returns the same change. With pr, the PR names it."),
-			"kind":      map[string]any{"type": "string", "enum": core.OpenKinds(), "description": "code, the default: Fyr tracks no other changes."},
-			"title":     str("One line for the owner: what changes."),
-			"targets":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Where it lands, as kind:name, for example \"repo:github.com/o/r\"."},
-			"branch":    str("The git branch. A branch or a pr is required."),
-			"pr":        str("A GitHub PR URL; Fyr watches its checks and reviews."),
-			"group":     str("A name shared by changes that belong together, for example one feature across several repos."),
-			"after":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Changes this one builds on (a stack), by id or key. With workspace, the new branch starts from the first one's branch."},
-			"workspace": map[string]any{"type": "boolean", "description": "true: Fyr makes a git worktree of repo on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change."},
-			"repo":      str("With workspace: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder."),
-			"revision":  revisionSchema(),
-		}, "title"),
-		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
-			o := core.ChangeOpen{Key: sArg(a, "key"), Kind: core.ChangeKind(sArg(a, "kind")), Title: sArg(a, "title"), Branch: sArg(a, "branch"), Group: sArg(a, "group"),
-				Targets: listArg(a, "targets"), After: listArg(a, "after"), Revision: revisionArg(a["revision"])}
-			pr := sArg(a, "pr")
-			if pr != "" {
-				var ok bool
-				if pr, ok = core.CanonicalPR(pr); !ok {
-					return "", errors.New("pr must be a GitHub pull request URL")
-				}
-				prRepo, prN, _ := core.ParsePR(pr)
-				o.Evidence = append(o.Evidence, core.Evidence{Kind: "pr", URL: pr, Title: fmt.Sprintf("#%d", prN)})
-				if prRepo != "" && strings.Count(prRepo, "/") == 1 {
-					o.Targets = append(o.Targets, "repo:github.com/"+prRepo)
-				}
-				if o.Key == "" { // V0.101: the PR names the change
-					o.Key = core.PRKey(prRepo, prN)
-				}
-			}
-			if a["workspace"] == true {
-				if err := e.openWorkspace(ctx, th, sArg(a, "repo"), &o); err != nil {
-					return "", err
-				}
-			}
-			r, err := e.changeInput(th, core.KindChangeOpen, core.ChangeOpenArgs{Open: o, PR: pr})
-			if err != nil {
-				return "", err
-			}
-			if pr != "" && e.OnPR != nil {
-				e.OnPR(th)
-			}
-			c, made := r.Change, r.New
-			verb := "Opened"
-			if !made {
-				verb = "Found"
-			}
-			out := fmt.Sprintf("%s change %s %q · %s. Fyr shows it in the thread's Changes tab. Report what only you know with change_update, and ask the owner with change_request.", verb, c.ID, c.Title, phaseText(c))
-			if a["workspace"] == true && c.Workspace != nil {
-				out += " " + workspaceText(c.Workspace)
-			}
-			return out, nil
-		}})
-
-	s.Add(mcp.Tool{Name: "change_request",
-		Description: ChangeRequestDesc,
-		Schema: obj(map[string]any{
-			"change": str(changeRef + " Not needed for fyr.deploy."),
-			"ask":    map[string]any{"type": "string", "enum": core.Names(core.ChangeAsks())},
-			"args":   map[string]any{"type": "object"},
-			"reason": str("One sentence for the owner: why now."),
-			"settle": map[string]any{"type": "boolean", "description": "Only with ask \"merge\" (pass exactly one of settle, then, or after): true when nothing is left for you once the PR lands; Fyr then acts as if you called settle_request at the landing, and the merge's success does not wake you."},
-			"then":   str("Only with ask \"merge\" (pass exactly one of settle, then, or after): the playbook stage (for example \"dev\") whose check is your next step once the PR lands. The merge's success then does not wake you; Fyr wakes you once, when the change reaches that stage, fails there, or after 1 h."),
-			"after":  str("Only with ask \"merge\" (pass exactly one of settle, then, or after): a short description of what you will do right after the PR lands, for example \"cut release tag and verify next build\" or \"open cleanup PR\". Fyr wakes you on merge and shows why the thread stays open."),
-			"brief":  briefSchema(),
-		}, "ask"),
-		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
-			ask := core.ChangeAsk(sArg(a, "ask"))
-			args, _ := a["args"].(map[string]any)
-			if args == nil {
-				args = map[string]any{}
-			}
-			if err := canonicalArgs(args); err != nil {
-				return "", err
-			}
-			if ask == core.AskMerge {
-				e.readPRForMergeAsk(ctx, th)
-			}
-			settle, _ := a["settle"].(bool)
-			then, err := e.thenStage(th, sArg(a, "then"))
-			if err != nil {
-				return "", err
-			}
-			after := sArg(a, "after")
-			brief := briefArg(a["brief"])
-			var facts *core.MergeFacts
-			if ask == core.AskMerge {
-				facts = e.mergeFacts(ctx, th, sArg(a, "change"), args, brief)
-			}
-			out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeRequest, Thread: th,
-				Args: core.ChangeRequest{ID: NewID("d_"), Change: sArg(a, "change"), Ask: ask, Args: args, Reason: sArg(a, "reason"),
-					FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th), Then: then, After: after,
-					Elsewhere: e.otherMergeAsks(th, ask), Brief: brief, Facts: facts}})
-			if err != nil {
-				return "", err
-			}
-			r := out.(core.ChangeRequestReply)
-			afterText := ""
-			if r.Change != nil {
-				afterText = r.Change.AfterOnLand
-			}
-			if s := e.heldReply(th, r.ID); s != "" {
-				return s + settleNote(settle) + thenNote(then) + afterNote(afterText), nil
-			}
-			what := "deploy Fyr"
-			if r.Change != nil {
-				what = fmt.Sprintf("%s %q", ask, r.Change.Title)
-			}
-			if o := r.Elsewhere; o != nil { // V0.merge-ask-one-per-pr (5)
-				return fmt.Sprintf("Not asked again: thread %s already asks the owner to merge this PR at %s (ask %s), and one card is enough. The owner's answer goes to that thread; Fyr tells you here when the PR merges, its CI fails or its head moves. Do not ask again or merge another way.", o.Thread, shortHead(o.Head), o.ID), nil
-			}
-			nudge := briefNudge(facts, brief)
-			if r.Again {
-				if r.Rebriefed {
-					return fmt.Sprintf("Already asked: the owner has your ask to %s, and its card now shows your newer brief. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
-				}
-				return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
-			}
-			return fmt.Sprintf("Asked the owner to %s. The answer arrives in a later message starting with [Fyr]. Continue with other work or end your turn; do not do it another way meanwhile.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
-		}})
-
-	s.Add(mcp.Tool{Name: "pr_create",
-		Description: PRCreateDesc,
-		Schema: obj(map[string]any{
-			"title":     str("Pull request title."),
-			"body":      str("Pull request description (Markdown)."),
-			"change":    str("Optional: the change id or key to link this PR to; defaults dir to its worktree and head to its branch."),
-			"dir":       str("Optional: repo or worktree directory (absolute or relative to the thread's folder). Defaults to the change's worktree or the thread's folder."),
-			"head":      str("Optional: pushed branch name. Defaults to the change's branch or the checkout's current branch."),
-			"base":      str("Optional: target base branch. Defaults to the repo's default branch."),
-			"draft":     map[string]any{"type": "boolean", "description": "Open as a draft pull request."},
-			"labels":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional labels to apply."},
-			"reviewers": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional GitHub logins to request review from."},
-		}, "title", "body"),
-		Call: func(ctx context.Context, th string, a map[string]any) (string, error) {
-			if e.CreatePR == nil {
-				return "", errors.New("this host cannot open GitHub pull requests")
-			}
-			t, ok := e.Thread(th)
-			if !ok {
-				return "", errors.New("no such thread")
-			}
-			var ch *core.Change
-			if ref := sArg(a, "change"); ref != "" {
-				ch = core.FindChange(&t, ref)
-				if ch == nil {
-					return "", noChange(map[string]any{"change": ref})
-				}
-			}
-			rawDir := sArg(a, "dir")
-			if rawDir == "" && ch != nil && ch.Workspace != nil {
-				rawDir = ch.Workspace.Path
-			}
-			dir, err := allowedPRDir(t, rawDir)
-			if err != nil {
-				return "", err
-			}
-			head := sArg(a, "head")
-			if head == "" && ch != nil {
-				head = ch.Branch
-			}
-			// If no change was named explicitly, match a change whose worktree is dir.
-			if ch == nil {
-				for i := range t.Changes {
-					if ws := t.Changes[i].Workspace; ws != nil && filepath.Clean(ws.Path) == dir {
-						ch = &t.Changes[i]
-						if head == "" {
-							head = ch.Branch
-						}
-						break
-					}
-				}
-			}
-			draft, _ := a["draft"].(bool)
-			req := PRCreate{
-				Dir:       dir,
-				Title:     sArg(a, "title"),
-				Body:      sArg(a, "body"),
-				Head:      head,
-				Base:      sArg(a, "base"),
-				Draft:     draft,
-				Labels:    listArg(a, "labels"),
-				Reviewers: listArg(a, "reviewers"),
-			}
-			url, err := e.CreatePR(ctx, req)
-			if err != nil {
-				return "", err
-			}
-			prRepo, prN, _ := core.ParsePR(url)
-			o := core.ChangeOpen{
-				Kind:   core.KindCode,
-				Title:  req.Title,
-				Branch: head,
-				Evidence: []core.Evidence{
-					{Kind: "pr", URL: url, Title: fmt.Sprintf("#%d", prN)},
-				},
-			}
+			prRepo, prN, _ := core.ParsePR(pr)
+			o.Evidence = append(o.Evidence, core.Evidence{Kind: "pr", URL: pr, Title: fmt.Sprintf("#%d", prN)})
 			if prRepo != "" && strings.Count(prRepo, "/") == 1 {
 				o.Targets = append(o.Targets, "repo:github.com/"+prRepo)
 			}
-			if ch != nil {
-				o.Key = ch.Key
-			} else {
+			if o.Key == "" { // V0.101: the PR names the change
 				o.Key = core.PRKey(prRepo, prN)
 			}
-			r, err := e.changeInput(th, core.KindChangeOpen, core.ChangeOpenArgs{Open: o, PR: url})
-			if err != nil {
-				return "", fmt.Errorf("PR opened at %s, but linking failed: %w", url, err)
+		}
+		if a.Workspace {
+			if err := e.openWorkspace(ctx, th, a.Repo, &o); err != nil {
+				return "", err
 			}
-			if e.OnPR != nil {
-				e.OnPR(th)
-			}
-			return fmt.Sprintf("Opened pull request %s (change %s %q). Fyr is watching its checks; call change_request {change: %q, ask: \"merge\"} now if it is ready to merge.", url, r.Change.ID, r.Change.Title, r.Change.ID), nil
-		}})
+		}
+		r, err := e.changeInput(th, core.KindChangeOpen, core.ChangeOpenArgs{Open: o, PR: pr})
+		if err != nil {
+			return "", err
+		}
+		if pr != "" && e.OnPR != nil {
+			e.OnPR(th)
+		}
+		c, made := r.Change, r.New
+		verb := "Opened"
+		if !made {
+			verb = "Found"
+		}
+		out := fmt.Sprintf("%s change %s %q · %s. Fyr shows it in the thread's Changes tab. Report what only you know with change_update, and ask the owner with change_request.", verb, c.ID, c.Title, phaseText(c))
+		if a.Workspace && c.Workspace != nil {
+			out += " " + workspaceText(c.Workspace)
+		}
+		return out, nil
+	}, mcp.Enum("kind", core.OpenKinds()...)))
 
+	s.Add(mcp.Typed(toolname.ChangeRequest, ChangeRequestDesc, func(ctx context.Context, th string, a changeRequestArgs) (string, error) {
+		ask := core.ChangeAsk(a.Ask)
+		args := a.Args
+		if args == nil {
+			args = map[string]any{}
+		}
+		if err := canonicalArgs(args); err != nil {
+			return "", err
+		}
+		if ask == core.AskMerge {
+			e.readPRForMergeAsk(ctx, th)
+		}
+		settle := a.Settle
+		then, err := e.thenStage(th, a.Then)
+		if err != nil {
+			return "", err
+		}
+		after := a.After
+		brief := briefArg(a.Brief)
+		var facts *core.MergeFacts
+		if ask == core.AskMerge {
+			facts = e.mergeFacts(ctx, th, a.Change, args, brief)
+		}
+		out, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeRequest, Thread: th,
+			Args: core.ChangeRequest{ID: NewID("d_"), Change: a.Change, Ask: ask, Args: args, Reason: a.Reason,
+				FyrRepo: ask == core.AskFyrDeploy && e.onFyrRepo(th), Settle: settle, SettleAuto: settle && e.SettlesOnRequest(th), Then: then, After: after,
+				Elsewhere: e.otherMergeAsks(th, ask), Brief: brief, Facts: facts}})
+		if err != nil {
+			return "", err
+		}
+		r := out.(core.ChangeRequestReply)
+		afterText := ""
+		if r.Change != nil {
+			afterText = r.Change.AfterOnLand
+		}
+		if s := e.heldReply(th, r.ID); s != "" {
+			return s + settleNote(settle) + thenNote(then) + afterNote(afterText), nil
+		}
+		what := "deploy Fyr"
+		if r.Change != nil {
+			what = fmt.Sprintf("%s %q", ask, r.Change.Title)
+		}
+		if o := r.Elsewhere; o != nil { // V0.merge-ask-one-per-pr (5)
+			return fmt.Sprintf("Not asked again: thread %s already asks the owner to merge this PR at %s (ask %s), and one card is enough. The owner's answer goes to that thread; Fyr tells you here when the PR merges, its CI fails or its head moves. Do not ask again or merge another way.", o.Thread, shortHead(o.Head), o.ID), nil
+		}
+		nudge := briefNudge(facts, brief)
+		if r.Again {
+			if r.Rebriefed {
+				return fmt.Sprintf("Already asked: the owner has your ask to %s, and its card now shows your newer brief. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
+			}
+			return fmt.Sprintf("Already asked: the owner has your ask to %s. The answer arrives in a later message starting with [Fyr]; do not ask again or do it another way.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
+		}
+		return fmt.Sprintf("Asked the owner to %s. The answer arrives in a later message starting with [Fyr]. Continue with other work or end your turn; do not do it another way meanwhile.", what) + settleNote(settle) + thenNote(then) + afterNote(afterText) + nudge, nil
+	}, mcp.Describe("change", changeRef+" Not needed for fyr.deploy."), mcp.Enum("ask", core.ChangeAsks()...), mcp.Enum("brief.risk", core.RiskLow, core.RiskMedium, core.RiskHigh)))
+
+	s.Add(mcp.Typed(toolname.PRCreate, PRCreateDesc, func(ctx context.Context, th string, a prCreateArgs) (string, error) {
+		if e.CreatePR == nil {
+			return "", errors.New("this host cannot open GitHub pull requests")
+		}
+		t, ok := e.Thread(th)
+		if !ok {
+			return "", errors.New("no such thread")
+		}
+		var ch *core.Change
+		if ref := a.Change; ref != "" {
+			ch = core.FindChange(&t, ref)
+			if ch == nil {
+				return "", core.NoChange(ref)
+			}
+		}
+		rawDir := a.Dir
+		if rawDir == "" && ch != nil && ch.Workspace != nil {
+			rawDir = ch.Workspace.Path
+		}
+		dir, err := allowedPRDir(t, rawDir)
+		if err != nil {
+			return "", err
+		}
+		head := a.Head
+		if head == "" && ch != nil {
+			head = ch.Branch
+		}
+		// If no change was named explicitly, match a change whose worktree is dir.
+		if ch == nil {
+			for i := range t.Changes {
+				if ws := t.Changes[i].Workspace; ws != nil && filepath.Clean(ws.Path) == dir {
+					ch = &t.Changes[i]
+					if head == "" {
+						head = ch.Branch
+					}
+					break
+				}
+			}
+		}
+		req := PRCreate{
+			Dir:       dir,
+			Title:     a.Title,
+			Body:      a.Body,
+			Head:      head,
+			Base:      a.Base,
+			Draft:     a.Draft,
+			Labels:    nonEmpty(a.Labels),
+			Reviewers: nonEmpty(a.Reviewers),
+		}
+		url, err := e.CreatePR(ctx, req)
+		if err != nil {
+			return "", err
+		}
+		prRepo, prN, _ := core.ParsePR(url)
+		o := core.ChangeOpen{
+			Kind:   core.KindCode,
+			Title:  req.Title,
+			Branch: head,
+			Evidence: []core.Evidence{
+				{Kind: "pr", URL: url, Title: fmt.Sprintf("#%d", prN)},
+			},
+		}
+		if prRepo != "" && strings.Count(prRepo, "/") == 1 {
+			o.Targets = append(o.Targets, "repo:github.com/"+prRepo)
+		}
+		if ch != nil {
+			o.Key = ch.Key
+		} else {
+			o.Key = core.PRKey(prRepo, prN)
+		}
+		r, err := e.changeInput(th, core.KindChangeOpen, core.ChangeOpenArgs{Open: o, PR: url})
+		if err != nil {
+			return "", fmt.Errorf("PR opened at %s, but linking failed: %w", url, err)
+		}
+		if e.OnPR != nil {
+			e.OnPR(th)
+		}
+		return fmt.Sprintf("Opened pull request %s (change %s %q). Fyr is watching its checks; call change_request {change: %q, ask: \"merge\"} now if it is ready to merge.", url, r.Change.ID, r.Change.Title, r.Change.ID), nil
+	}))
 }
 
 // changeInput sends a change tool's Input and returns the change it
@@ -317,75 +328,104 @@ func phaseText(c core.Change) string {
 	return s
 }
 
-func noChange(a map[string]any) error { return core.NoChange(sArg(a, "change")) }
-
-func listArg(a map[string]any, k string) []string { return listOf[string](a, k) }
-
-// listOf reads a list of strings into a typed list.
-func listOf[T ~string](a map[string]any, k string) []T {
-	raw, _ := a[k].([]any)
-	var out []T
-	for _, x := range raw {
-		if s, ok := x.(string); ok {
-			out = append(out, T(s))
-		}
-	}
-	return out
+// briefArgs is change_request's brief (V0.merge-brief). n counts the keys
+// it was given: a brief of none is no brief.
+type briefArgs struct {
+	What    string `json:"what" desc:"One line in the owner's terms, not the code's: what changes for them."`
+	Risk    string `json:"risk" desc:"How much could go wrong if this is wrong."`
+	RiskWhy string `json:"riskWhy" desc:"One line: why that risk."`
+	LookAt  []struct {
+		File  string     `json:"file" mcp:"required" desc:"The file's path in the repo."`
+		Lines briefLines `json:"lines" desc:"A line or a range of the new file, for example 40-62."`
+		Why   string     `json:"why" desc:"One line: why look here."`
+	} `json:"lookAt" maxItems:"3" desc:"1-3 places in the diff worth the owner's reading; Fyr shows their hunks on the card."`
+	Verified briefVerified `json:"verified" desc:"What you actually ran, one item each: \"go test ./internal/core\", \"the app locally on desktop and phone\", \"dev after deploy\"."`
+	Evidence []struct {
+		Attachment string `json:"attachment" desc:"A Fyr attachment id (from show's result)."`
+		URL        string `json:"url" desc:"A link, when it is not an attachment."`
+		Label      string `json:"label" desc:"before or after (or a short word)."`
+		Pair       string `json:"pair" desc:"What pairs a before with its after: desktop, phone, or a screen's name."`
+		Title      string `json:"title" desc:"A short label."`
+	} `json:"evidence" maxItems:"8" desc:"Attachments from show. For a UI change, before/after shots of the same screen."`
+	n int
 }
 
-func revisionSchema() map[string]any {
-	return obj(map[string]any{
-		"id":      str("A commit SHA."),
-		"summary": str("One line: what this version changes."),
-		"url":     str("A link to this version."),
-	}, "id")
-}
-
-// briefSchema is change_request's brief (V0.merge-brief).
-func briefSchema() map[string]any {
-	return map[string]any{"type": "object", "description": "Only with ask \"merge\": what the owner needs to decide from the card alone. All fields optional.",
-		"properties": map[string]any{
-			"what":     str("One line in the owner's terms, not the code's: what changes for them."),
-			"risk":     map[string]any{"type": "string", "enum": []string{core.RiskLow, core.RiskMedium, core.RiskHigh}, "description": "How much could go wrong if this is wrong."},
-			"riskWhy":  str("One line: why that risk."),
-			"lookAt":   map[string]any{"type": "array", "maxItems": 3, "description": "1-3 places in the diff worth the owner's reading; Fyr shows their hunks on the card.", "items": obj(map[string]any{"file": str("The file's path in the repo."), "lines": str("A line or a range of the new file, for example 40-62."), "why": str("One line: why look here.")}, "file")},
-			"verified": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What you actually ran, one item each: \"go test ./internal/core\", \"the app locally on desktop and phone\", \"dev after deploy\"."},
-			"evidence": map[string]any{"type": "array", "maxItems": 8, "description": "Attachments from show. For a UI change, before/after shots of the same screen.", "items": obj(map[string]any{
-				"attachment": str("A Fyr attachment id (from show's result)."),
-				"url":        str("A link, when it is not an attachment."),
-				"label":      str("before or after (or a short word)."),
-				"pair":       str("What pairs a before with its after: desktop, phone, or a screen's name."),
-				"title":      str("A short label."),
-			})},
-		}}
-}
-
-// briefArg reads change_request's brief; nil when none was given.
-func briefArg(raw any) *core.MergeBrief {
-	m, ok := raw.(map[string]any)
-	if !ok || len(m) == 0 {
+// UnmarshalJSON reads a brief leniently, as the other arguments are read: a
+// value that is not an object is no brief, a field of the wrong type is left
+// empty.
+func (b *briefArgs) UnmarshalJSON(raw []byte) error {
+	var keys map[string]json.RawMessage
+	if json.Unmarshal(raw, &keys) != nil {
 		return nil
 	}
-	b := &core.MergeBrief{What: sArg(m, "what"), Risk: sArg(m, "risk"), RiskWhy: sArg(m, "riskWhy"), Verified: listArg(m, "verified")}
-	if s, ok := m["verified"].(string); ok && s != "" { // a single line is fine too
-		b.Verified = []string{s}
+	type plain briefArgs
+	json.Unmarshal(raw, (*plain)(b))
+	b.n = len(keys)
+	return nil
+}
+
+// briefLines is a lookAt's lines: a string, or a number for one line.
+type briefLines string
+
+func (l *briefLines) UnmarshalJSON(raw []byte) error {
+	var v any
+	json.Unmarshal(raw, &v)
+	switch x := v.(type) {
+	case string:
+		*l = briefLines(strings.TrimSpace(x))
+	case float64:
+		*l = briefLines(fmt.Sprint(int(x)))
 	}
-	for _, x := range anyList(m["lookAt"]) {
-		l, _ := x.(map[string]any)
-		lines := sArg(l, "lines")
-		if n, ok := l["lines"].(float64); ok {
-			lines = fmt.Sprint(int(n))
+	return nil
+}
+
+// briefVerified is a brief's verified: a list of strings, or a single line.
+type briefVerified []string
+
+func (v *briefVerified) UnmarshalJSON(raw []byte) error {
+	var x any
+	json.Unmarshal(raw, &x)
+	switch x := x.(type) {
+	case string:
+		if x != "" {
+			*v = briefVerified{x}
 		}
-		b.LookAt = append(b.LookAt, core.LookAt{File: sArg(l, "file"), Lines: lines, Why: sArg(l, "why")})
+	case []any:
+		var out []string
+		for _, s := range x {
+			if s, ok := s.(string); ok {
+				out = append(out, s)
+			}
+		}
+		*v = out
 	}
-	for _, x := range anyList(m["evidence"]) {
-		e, _ := x.(map[string]any)
-		b.Evidence = append(b.Evidence, core.BriefShot{Attachment: sArg(e, "attachment"), URL: sArg(e, "url"), Label: sArg(e, "label"), Pair: sArg(e, "pair"), Title: sArg(e, "title")})
+	return nil
+}
+
+// briefArg is change_request's brief as core takes it; nil when none was
+// given.
+func briefArg(a *briefArgs) *core.MergeBrief {
+	if a == nil || a.n == 0 {
+		return nil
+	}
+	tr := strings.TrimSpace
+	b := &core.MergeBrief{What: tr(a.What), Risk: tr(a.Risk), RiskWhy: tr(a.RiskWhy), Verified: []string(a.Verified)}
+	for _, l := range a.LookAt {
+		b.LookAt = append(b.LookAt, core.LookAt{File: tr(l.File), Lines: string(l.Lines), Why: tr(l.Why)})
+	}
+	for _, e := range a.Evidence {
+		b.Evidence = append(b.Evidence, core.BriefShot{Attachment: tr(e.Attachment), URL: tr(e.URL), Label: tr(e.Label), Pair: tr(e.Pair), Title: tr(e.Title)})
 	}
 	return b
 }
 
-func anyList(v any) []any { l, _ := v.([]any); return l }
+// nonEmpty is a list argument as change tools keep it: nil when empty.
+func nonEmpty(xs []string) []string {
+	if len(xs) == 0 {
+		return nil
+	}
+	return xs
+}
 
 // mergeFacts reads the PR a merge ask names (V0.merge-brief): its facts for
 // the card and, for the brief's lookAt, the hunks. nil when Fyr cannot read
@@ -432,36 +472,21 @@ func briefNudge(f *core.MergeFacts, b *core.MergeBrief) string {
 	return " " + core.UINudge
 }
 
-func evidenceSchema() map[string]any {
-	return map[string]any{"type": "array", "items": obj(map[string]any{
-		"kind":       str("log, preview, pr, other"),
-		"url":        str("A link."),
-		"attachment": str("A Fyr attachment id (from show)."),
-		"title":      str("A short label."),
-	}, "kind")}
-}
-
-func evidenceArg(a map[string]any) []core.Evidence {
+func evidenceArg(in []evidenceArgs) []core.Evidence {
 	var evs []core.Evidence
-	raw, _ := a["evidence"].([]any)
-	for _, x := range raw {
-		m, _ := x.(map[string]any)
-		evs = append(evs, core.Evidence{Kind: sArg(m, "kind"), URL: sArg(m, "url"), Attachment: sArg(m, "attachment"), Title: sArg(m, "title")})
+	tr := strings.TrimSpace
+	for _, m := range in {
+		evs = append(evs, core.Evidence{Kind: tr(m.Kind), URL: tr(m.URL), Attachment: tr(m.Attachment), Title: tr(m.Title)})
 	}
 	return evs
 }
 
 // updateArg reads the report of change_update.
-func updateArg(a map[string]any) core.ChangeUpdate {
-	u := core.ChangeUpdate{Phase: core.Phase(sArg(a, "phase"))}
-	if v, ok := a["label"].(string); ok {
-		u.Label = &v
-	}
-	if raw, ok := a["conditions"].([]any); ok {
-		for _, x := range raw {
-			m, _ := x.(map[string]any)
-			u.Conditions = append(u.Conditions, core.Condition{Type: core.CondType(sArg(m, "type")), Status: core.CondStatus(sArg(m, "status")), Reason: sArg(m, "reason")})
-		}
+func updateArg(a changeUpdateArgs) core.ChangeUpdate {
+	u := core.ChangeUpdate{Phase: core.Phase(a.Phase), Label: a.Label}
+	tr := strings.TrimSpace
+	for _, m := range a.Conditions {
+		u.Conditions = append(u.Conditions, core.Condition{Type: core.CondType(tr(m.Type)), Status: core.CondStatus(tr(m.Status)), Reason: tr(m.Reason)})
 	}
 	return u
 }
@@ -476,12 +501,12 @@ func updateReply(r core.ChangeReply) string {
 	return out
 }
 
-func revisionArg(v any) *core.Revision {
-	m, _ := v.(map[string]any)
-	if m == nil || sArg(m, "id") == "" {
+func revisionArg(m *revisionArgs) *core.Revision {
+	if m == nil || strings.TrimSpace(m.ID) == "" {
 		return nil
 	}
-	return &core.Revision{ID: sArg(m, "id"), Summary: sArg(m, "summary"), URL: sArg(m, "url"), By: core.ByAgent}
+	tr := strings.TrimSpace
+	return &core.Revision{ID: tr(m.ID), Summary: tr(m.Summary), URL: tr(m.URL), By: core.ByAgent}
 }
 
 // onFyrRepo reports that the thread works on Fyr's own repo
