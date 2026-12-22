@@ -43,7 +43,7 @@ func explainPlan(t *testing.T, db *sql.DB, query string, args ...any) string {
 }
 
 // A new store has the indexes the hot queries use, and none that duplicates
-// a primary key, so it starts at BaseVersion with no migration to run.
+// a primary key, from the schema itself rather than a migration.
 func TestNewStoreIndexes(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "fyr.db"))
 	if err != nil {

@@ -25,6 +25,15 @@ function withLists(pol: ProviderPolicy): NormalizedPolicy {
 }
 
 /** True when the project has more than one provider, any Fallback entry, or any policy flag set. */
+/** V0.providers-one-form: pol with its first Primary entry edited by e (the simple Default provider row); an entry
+ *  left without a provider is removed. */
+export function withFirstEntry(pol: ProviderPolicy, e: Partial<ProviderEntry>): ProviderPolicy {
+  const [first, ...rest] = pol.primary ?? [];
+  const next: ProviderEntry = { ...first, ...e, profile: e.profile ?? first?.profile ?? "" };
+  const primary = next.profile ? [next, ...rest] : rest;
+  return { ...pol, primary };
+}
+
 export function isPolicyExpanded(pol: ProviderPolicy | undefined): boolean {
   if (!pol) return false;
   return (

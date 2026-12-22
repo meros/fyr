@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// Decision 0046, V0.provider-policy: ProviderPolicy on Project, backward-compatible
-// EffectiveProviders resolution, validation, and host-local storage.
-func TestProviderPolicyEffectiveAndBackwardCompat(t *testing.T) {
+// Decision 0046, V0.provider-policy: EffectiveProviders is the project's
+// policy, and the zero policy without one.
+func TestProviderPolicyEffective(t *testing.T) {
 	t.Parallel()
 	// Nil project resolves to empty policy.
 	var nilProj *Project
@@ -16,19 +16,17 @@ func TestProviderPolicyEffectiveAndBackwardCompat(t *testing.T) {
 		t.Fatalf("nil project policy = %+v, want empty", pol)
 	}
 
-	// Legacy single-provider project (Providers == nil, Profile != "") resolves as one Primary entry.
-	legacy := &Project{ID: "p1", Name: "acme", Profile: "claude", Model: "opus", Effort: "high"}
-	pol := legacy.EffectiveProviders()
+	one := &Project{ID: "p1", Name: "acme", Providers: &ProviderPolicy{Primary: []ProviderEntry{{Profile: "claude", Model: "opus", Effort: "high"}}}}
+	pol := one.EffectiveProviders()
 	want := []ProviderEntry{{Profile: "claude", Model: "opus", Effort: "high"}}
-	if !slices.Equal(pol.Primary, want) || len(pol.Fallback) != 0 || pol.Strict {
-		t.Fatalf("legacy EffectiveProviders = %+v, want Primary=%+v", pol, want)
+	if !slices.Equal(pol.Primary, want) || len(pol.Fallback) != 0 || pol.Strict || pol.First() != want[0] {
+		t.Fatalf("EffectiveProviders = %+v, want Primary=%+v", pol, want)
 	}
 
-	// Explicit Providers overrides legacy fields even when empty (e.g. Strict with empty lists).
+	// Strict with empty lists.
 	strictEmpty := &Project{
 		ID:        "p2",
 		Name:      "acme-strict",
-		Profile:   "claude",
 		Providers: &ProviderPolicy{Strict: true},
 	}
 	pol2 := strictEmpty.EffectiveProviders()
@@ -38,14 +36,15 @@ func TestProviderPolicyEffectiveAndBackwardCompat(t *testing.T) {
 }
 
 // Decision 0046, V0.provider-policy: project.update accepts providers, validates
-// PickMode, QuotaFallback and duplicate (Profile, Model, Effort) tuples, and keeps
-// legacy profile/model/effort edits working cleanly.
+// PickMode, QuotaFallback and duplicate (Profile, Model, Effort) tuples, and a
+// client's top-level profile/model/effort edit the first Primary entry
+// (V0.providers-one-form).
 func TestProviderPolicyUpdateValidation(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 	base := func() map[string]*Project {
 		return map[string]*Project{
-			"p1": {ID: "p1", Name: "acme", Color: "blue", Icon: Icon{Kind: "monogram"}, Profile: "claude", Model: "opus", Effort: "medium"},
+			"p1": {ID: "p1", Name: "acme", Color: "blue", Icon: Icon{Kind: "monogram"}, Providers: &ProviderPolicy{Primary: []ProviderEntry{{Profile: "claude", Model: "opus", Effort: "medium"}}}},
 		}
 	}
 
@@ -79,10 +78,6 @@ func TestProviderPolicyUpdateValidation(t *testing.T) {
 	}
 	if after.Providers.PickMode != PickModeBalance || after.Providers.QuotaFallback != QuotaFallbackAuto || !after.Providers.AllowPaidFallback || !after.Providers.Strict {
 		t.Fatalf("flags not stored: %+v", after.Providers)
-	}
-	// Legacy fields sync to Primary[0] for backward compatibility.
-	if after.Profile != "claude-work" || after.Model != "opus" || after.Effort != "high" {
-		t.Fatalf("legacy sync = (%q, %q, %q), want (claude-work, opus, high)", after.Profile, after.Model, after.Effort)
 	}
 
 	// Reject duplicate (Profile, Model, Effort) within Primary.
@@ -175,7 +170,7 @@ func TestProviderPolicyUpdateValidation(t *testing.T) {
 		t.Fatalf("afterDefault.Providers = %+v", afterDefault.Providers)
 	}
 
-	// Clearing with providers: null clears Providers and legacy defaults.
+	// Clearing with providers: null clears Providers.
 	psWithPol := map[string]*Project{"p1": after}
 	_, cleared, _, err := ReduceProject(psWithPol, nil, Input{
 		Source: FromOwner,
@@ -185,11 +180,11 @@ func TestProviderPolicyUpdateValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("providers: null failed: %v", err)
 	}
-	if cleared.Providers != nil || cleared.Profile != "" || cleared.Model != "" || cleared.Effort != "" {
-		t.Fatalf("expected cleared policy and legacy fields, got %+v", cleared)
+	if cleared.Providers != nil {
+		t.Fatalf("expected cleared policy, got %+v", cleared)
 	}
 
-	// Legacy single-entry edit still works when Providers == nil.
+	// The top-level args edit the first Primary entry.
 	_, legAfter, _, err := ReduceProject(base(), nil, Input{
 		Source: FromOwner,
 		Kind:   KindProjectUpdate,
@@ -198,8 +193,8 @@ func TestProviderPolicyUpdateValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("legacy edit failed: %v", err)
 	}
-	if legAfter.Profile != "agy" || legAfter.Model != "gemini" || legAfter.Providers != nil {
-		t.Fatalf("legacy edit unexpected: %+v", legAfter)
+	if got, want := legAfter.EffectiveProviders().Primary, []ProviderEntry{{Profile: "agy", Model: "gemini"}}; !slices.Equal(got, want) {
+		t.Fatalf("legacy edit = %+v, want %+v", got, want)
 	}
 
 	// Decision 0046: Providers is host-local and ignored by KindProjectShared.

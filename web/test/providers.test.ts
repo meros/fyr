@@ -216,9 +216,9 @@ test("V0.120 (5): a model in use that is off shows as (off) in its picker, and n
   assert.equal(withCurrent(opts, "claude-opus-5-5"), opts);
   assert.equal(withCurrent(opts, ""), opts);
   const claude = { id: "claude", name: "Claude", color: "", models: ["claude-opus-5-5"] } as Profile;
-  assert.equal(projectModelOff({ name: "x", profile: "claude", model: "claude-opus-5-4" }, [claude]), "opus 5.4 is turned off in Claude. New threads here start on Claude's default until you pick another.");
-  assert.equal(projectModelOff({ name: "x", profile: "claude", model: "claude-opus-5-5" }, [claude]), null);
-  assert.equal(projectModelOff({ name: "x", profile: "gone", model: "m" }, [claude]), null);
+  assert.equal(projectModelOff({ profile: "claude", model: "claude-opus-5-4" }, [claude]), "opus 5.4 is turned off in Claude. New threads here start on Claude's default until you pick another.");
+  assert.equal(projectModelOff({ profile: "claude", model: "claude-opus-5-5" }, [claude]), null);
+  assert.equal(projectModelOff({ profile: "gone", model: "m" }, [claude]), null);
 });
 
 // Found live 16 Nov: a check that only has Fyr's known list says so in the foot (not as an error); a failed check's
