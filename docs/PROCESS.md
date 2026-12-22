@@ -45,7 +45,7 @@ Milestones and their order are in `docs/PLAN.md`.
 
 ```sh
 nix develop            # Go, Node, gh, sqlite
-make test              # go vet, gofmt, go test, web typecheck, hooks lint, unit, layout and sign-in tests; the web
+make test              # go vet (also for macOS), gofmt, go test, web typecheck, hooks lint, unit, layout and sign-in tests; the web
                        # checks skip when their inputs match a passing run, the layout test runs one phone size
                        # (V0.make-test-speed); NOCACHE=1 runs them all
 make web-layout        # the layout browser test alone (against web/dist)
@@ -54,7 +54,8 @@ make test-ci           # CI's gate: make test's parts with the layout timing bud
 scripts/ci-local.sh    # a PR's gate when the runner is down: make test-ci, nix build, gitleaks; posts local/test
 ```
 
-The gate fails on gofmt drift (`make go-fmt` names the files) and on any oxlint warning about hooks (V0.lint-gates).
+The gate fails on gofmt drift (`make go-fmt` names the files) and on any oxlint warning about hooks (V0.lint-gates). It also
+type-checks the Go code and its tests for macOS, arm64 and amd64 (`make go-vet-darwin`, V0.darwin-gate).
 
 Every push to main runs one job on the self-hosted Linux runner (`.github/workflows/test.yml`: gitleaks, the
 tests, the nix build, the release); `gh workflow run test.yml` starts it by hand. A PR runs `.github/workflows/pr.yml` on the same runner (V0.ci-self-hosted; a fork's PR never runs there, and it has the Nix store and Chrome), and Fyr's merge waits for
