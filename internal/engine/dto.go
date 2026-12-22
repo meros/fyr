@@ -69,7 +69,7 @@ func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thre
 	quiet := core.PushQuiet(t, att.State, e.autoMergeOn)
 	return api.Thread{Thread: t, Rev: e.revs[t.ID], Attention: att, View: vd, Unavailable: un, NewProject: e.draft(t), QuietUntil: e.quietUntil(t.ProjectID, now), PushQuiet: quiet,
 		PR: t.MainPR(), Project: e.projectName(t), LiveView: t.ViewOn(),
-		SettledAt: t.Settle.At, SettleWhenDone: core.SettlesWhenDone(t), SettleWhenMerged: core.SettlesWhenMerged(t), SettleWhen: core.SettleWhenChange(t), Wakes: core.Wakes(t), Waits: core.Waits(t, now), QuotaAccount: core.QuotaAccountOf(t, now), Changes: changes,
+		SettledAt: t.Settle.At, Settle: api.SettledOf(t), SettleWhenDone: core.SettlesWhenDone(t), SettleWhenMerged: core.SettlesWhenMerged(t), SettleWhen: core.SettleWhenChange(t), Wakes: core.Wakes(t), Waits: core.Waits(t, now), QuotaAccount: core.QuotaAccountOf(t, now), Changes: changes,
 		RootPrompt: e.threadRootPrompt(t), Usage: e.threadUsage(t.ID)}
 }
 

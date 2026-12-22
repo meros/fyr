@@ -71,8 +71,10 @@ type Thread struct {
 	// QuotaAccount is the account the thread waits on for quota
 	// (V0.quota-account-out): threads with one key are handed over together.
 	QuotaAccount string `json:"quotaAccount,omitempty"`
-	// Settle shadows thread.settle, which the fields above carry.
-	Settle *struct{} `json:"settle,omitempty"`
+	// Settle shadows thread.settle, whose time and Rules the fields above
+	// carry; it keeps what the agent delivered when the thread settled on
+	// its word (V0.delivered), which the settled row shows (V0.delivery-row).
+	Settle *Settled `json:"settle,omitempty"`
 	// Feed shadows thread.feed: the notices are the agent's (#47).
 	Feed *struct{} `json:"feed,omitempty"`
 	// Changes are the thread's own changes and the host records it shows
@@ -89,6 +91,21 @@ type Thread struct {
 	// (V0.cold-threads-engine); the fields of a row are set and the rest
 	// are left out. GET /api/threads/{id} gives the whole thread.
 	Cold bool `json:"cold,omitempty"`
+}
+
+// Settled is what a settled thread delivered and why (V0.delivery-row).
+type Settled struct {
+	Delivery *core.Delivery `json:"delivery,omitempty"`
+	Why      string         `json:"why,omitempty"`
+}
+
+// SettledOf is the thread's Settled, or nil when it is not settled or
+// settled with no delivery and no why.
+func SettledOf(t *core.Thread) *Settled {
+	if t == nil || t.Settle.At == nil || (t.Settle.Delivery == nil && t.Settle.Why == "") {
+		return nil
+	}
+	return &Settled{Delivery: t.Settle.Delivery, Why: t.Settle.Why}
 }
 
 // Usage is a sum of tokens by kind (V0.usage-ledger, decision 0041).
