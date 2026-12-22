@@ -75,6 +75,12 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 		out, _ := json.Marshal([]any{st["threads"], st["projects"], st["goals"], st["projectGroups"], st["hostMarks"]})
 		return string(out)
 	}
+	// V0.readonly-roster-settled: the phone's read-only switch is said before its
+	// add (V0.readonly-from-the-start), so b can refuse it while the add is still
+	// on its way from a. The count is taken once b holds all a said of devices.
+	until(t, "b to hold every device statement a holds", func() bool {
+		return deviceStatements(t, b) == deviceStatements(t, a)
+	})
 	beforeIndex, beforeRoster := index(), deviceStatements(t, b)
 
 	phone := func(method, path, body string) (int, string) {
