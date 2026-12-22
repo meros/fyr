@@ -102,8 +102,9 @@ func (Git) Facts(dir string) core.GitFacts { return Facts(dir) }
 // is merged into base (origin/HEAD, origin/main or origin/master when base
 // is ""). lastHead is the newest head Fyr saw ahead of the base: the branch
 // is merged when lastHead is an ancestor of base and the branch, when it is
-// still there, has no commit of its own that is not on base. A branch Fyr
-// saw no commit of its own on (lastHead "") is never merged. known is false
+// still there, has no commit of its own that is not on base. With no
+// lastHead, the newest commit made on the branch as its reflog shows it
+// stands in (ownHead); a branch with no such commit is never merged. known is false
 // when dir is not a git checkout, or git hangs before the branch is read.
 func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	git, hung := runner(dir)
@@ -118,6 +119,12 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	// #51, V0.76 (1): a branch behind its base has nothing of its own to
 	// merge, so its tip's ancestor test answers true for every base that
 	// moved on. The test is on the head Fyr saw ahead of the base instead.
+	// V0.branch-landed-no-head (1): when Fyr never saw one (the work was
+	// committed and merged within one run), the branch's reflog stands in
+	// for it: the newest commit made on the branch.
+	if lastHead == "" && !gone {
+		lastHead = ownHead(git, branch)
+	}
 	if lastHead == "" {
 		return gone, false, true
 	}
@@ -132,6 +139,9 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 		bases = baseCandidates(origin)
 	}
 	for _, b := range bases {
+		if b == branch {
+			continue // the base itself is no change of its own
+		}
 		if !gone {
 			if n, ok := git("rev-list", "--count", b+".."+branch); !ok || n != "0" {
 				continue
@@ -142,6 +152,38 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 		}
 	}
 	return gone, false, true
+}
+
+// ownHead is the newest commit made on branch, read from its reflog
+// (V0.branch-landed-no-head (1)), or "" when git shows none. Only a commit
+// made on the branch (commit, amend, cherry-pick, revert, am) proves work
+// of its own; a branch made at the base, fast-forwarded, reset or rebased
+// with no such commit has none, so it never reads as merged. A rebase
+// after such a commit moves the work, so its result counts as the newest.
+// A reset after it does not: the commit it dropped stays the newest, and
+// it is on the base only if it landed.
+func ownHead(git func(args ...string) (string, bool), branch string) string {
+	out, ok := git("log", "-g", "--format=%H%x09%gs", "refs/heads/"+branch, "--")
+	if !ok || out == "" {
+		return ""
+	}
+	made := false
+	newest := ""
+	for _, line := range strings.Split(out, "\n") { // newest first
+		sha, subject, _ := strings.Cut(line, "\t")
+		committed := false
+		for _, p := range []string{"commit:", "commit (", "cherry-pick:", "revert:", "am:"} {
+			committed = committed || strings.HasPrefix(subject, p)
+		}
+		made = made || committed
+		if newest == "" && (committed || strings.HasPrefix(subject, "rebase (finish)") || strings.HasPrefix(subject, "rebase -i (finish)")) {
+			newest = sha
+		}
+	}
+	if !made {
+		return ""
+	}
+	return newest
 }
 
 // baseCandidates are the bases a branch is read against: origin's default

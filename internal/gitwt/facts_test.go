@@ -211,3 +211,64 @@ func TestGitHangIsNoAnswer(t *testing.T) {
 		t.Fatalf("Facts kept calling a hung git: %v", d)
 	}
 }
+
+// V0.branch-landed-no-head (1): with no head Fyr saw ahead of the base, a
+// branch that has commits made on it and whose work is on the base is
+// merged; a branch made at the base and never committed on is not, however
+// it was moved there.
+func TestGitEndNoRecordedHead(t *testing.T) {
+	work, run := gitRepo(t)
+	var g Git
+	merged := func(branch string) bool {
+		t.Helper()
+		gone, m, known := g.End(work, branch, "origin/HEAD", "")
+		if gone || !known {
+			t.Fatalf("%s: gone %v known %v", branch, gone, known)
+		}
+		return m
+	}
+	// Made at the base and never committed on: level with it, then behind it, then fast-forwarded and rebased onto it.
+	run(work, "branch", "idle")
+	run(work, "branch", "ff")
+	run(work, "branch", "rebased")
+	if merged("idle") {
+		t.Fatal("a branch made at the base reads as merged")
+	}
+	run(work, "commit", "-q", "--allow-empty", "-m", "base moves on")
+	run(work, "push", "-q", "origin", "main")
+	run(work, "checkout", "-q", "ff")
+	run(work, "merge", "-q", "--ff-only", "origin/main")
+	run(work, "checkout", "-q", "rebased")
+	run(work, "rebase", "-q", "origin/main")
+	run(work, "checkout", "-q", "main")
+	for _, b := range []string{"idle", "ff", "rebased"} {
+		if merged(b) {
+			t.Fatalf("%s: a branch never committed on reads as merged", b)
+		}
+	}
+	// Committed on in its own worktree, rebased, fast-forwarded into main and pushed; the worktree removed, the branch kept.
+	wt := filepath.Join(t.TempDir(), "wt")
+	run(work, "worktree", "add", "-q", "-b", "done", wt, "origin/main")
+	run(wt, "commit", "-q", "--allow-empty", "-m", "wip")
+	run(wt, "commit", "-q", "--amend", "--allow-empty", "-m", "the work")
+	run(work, "commit", "-q", "--allow-empty", "-m", "base moves on again")
+	run(work, "push", "-q", "origin", "main")
+	run(wt, "rebase", "-q", "origin/main")
+	if merged("done") {
+		t.Fatal("committed work not on the base reads as merged")
+	}
+	run(work, "merge", "-q", "--ff-only", "done")
+	run(work, "push", "-q", "origin", "main")
+	run(work, "worktree", "remove", wt)
+	if !merged("done") {
+		t.Fatal("work committed on the branch and merged into the base does not read as merged")
+	}
+	// Committed on, then reset to the base: the work never landed.
+	run(work, "checkout", "-q", "-b", "dropped")
+	run(work, "commit", "-q", "--allow-empty", "-m", "thrown away")
+	run(work, "reset", "-q", "--hard", "origin/main")
+	run(work, "checkout", "-q", "main")
+	if merged("dropped") {
+		t.Fatal("a branch reset to the base after a commit reads as merged")
+	}
+}
