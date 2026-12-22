@@ -71,7 +71,6 @@ func wireClients(ros *roster.Roster, st Auth) {
 				}
 				st.ApplyClient(c.ID, c.Name, state, c.At)
 			}
-			st.ApplyReadOnly(c.ID, c.Name, c.ReadOnly)
 		}
 		for _, d := range st.Signed() {
 			if ros.DeviceRevoked(d.ID) {
@@ -79,8 +78,22 @@ func wireClients(ros *roster.Roster, st Auth) {
 			}
 		}
 	}
-	ros.OnChange(take)
+	switches := func() {
+		st.SyncReadOnly(func() (out []session.Switch) {
+			for _, c := range ros.Clients() {
+				out = append(out, session.Switch{ID: c.ID, Name: c.Name, On: c.ReadOnly})
+			}
+			return out
+		})
+	}
+	ros.OnChange(func() {
+		take()
+		// On its own: this change can be the switch the store is telling the
+		// roster of right now, and SyncReadOnly waits until it has.
+		go switches()
+	})
 	take()
+	switches()
 	tell()
 }
 

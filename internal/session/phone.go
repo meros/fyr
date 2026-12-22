@@ -50,34 +50,52 @@ func approver(d *Device) string {
 	return "device:" + d.By
 }
 
-// newClientDefault switches a phone that was just let in to read-only, when
-// it is a new client: no other session of it is signed in here or on another
-// install (the roster says so), and nothing was switched for it before.
+// newPhone is one letting-in: what must be known before it, and the client it
+// started read-only, if it did.
+type newPhone struct {
+	elsewhere map[string]bool // the clients signed in on another install
+	started   *ClientRef
+}
+
+// newPhone reads the roster for a letting-in. The caller holds s.switching from
+// here until tellPhone, and not s.mu: the roster has its own lock.
+func (s *Store) newPhone() *newPhone {
+	n := &newPhone{elsewhere: map[string]bool{}}
+	for _, r := range s.remotes() {
+		n.elsewhere[r.ID] = true
+	}
+	return n
+}
+
+// startPhoneLocked makes d read-only when it is a phone and a new client: no
+// other session of it is signed in here or on another install (the roster says
+// so), and nothing was switched for it before. It runs in the step that lets d
+// in, under the same hold of s.mu and before d is saved, so no request and no
+// listener ever finds the new phone full (V0.readonly-from-the-start).
 //
 // A session the owner socket made (HowLocal: fyr open, and the desktop apps on
 // the laptop and the Mac) is never a new phone: it was made on the machine
 // that runs Fyr, whatever its browser says.
-func (s *Store) newClientDefault(d *Device, by string) {
-	if d == nil || !d.Phone || d.How == HowLocal {
+func (s *Store) startPhoneLocked(n *newPhone, d *Device) {
+	client := d.Client()
+	if !d.Phone || d.How == HowLocal || n.elsewhere[client] || s.readOnly[client] {
 		return
 	}
-	client := d.Client()
-	known := false
-	for _, r := range s.remotes() { // the roster's lock: never under s.mu
-		known = known || r.ID == client
-	}
-	s.mu.Lock()
-	known = known || s.readOnly[client]
 	for _, x := range s.devices {
 		if x.ID != d.ID && !x.Pending && x.Client() == client {
-			known = true
+			return
 		}
 	}
-	if !known {
-		s.auditLocked("new-phone", by, client+" ("+d.Name+") starts read-only")
-	}
-	s.mu.Unlock()
-	if !known {
-		s.SetReadOnly(client, true, by)
+	by := approver(d)
+	s.auditLocked("new-phone", by, client+" ("+d.Name+") starts read-only")
+	c := ClientRef{ID: client, Name: s.clientNameLocked(client), How: d.How}
+	s.switchLocked(c, true, by)
+	n.started = &c
+}
+
+// tellPhone tells the roster and the front of the phone that started read-only.
+func (s *Store) tellPhone(n *newPhone) {
+	if n.started != nil {
+		s.tellReadOnly(*n.started, true)
 	}
 }

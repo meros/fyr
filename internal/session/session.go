@@ -86,6 +86,13 @@ type Store struct {
 	kv  kvstore.Table
 	now func() time.Time
 
+	// switching is held while a client's read-only switch changes here and the
+	// listeners are told, and while the roster's switches are read and applied
+	// (V0.readonly-from-the-start): what the roster said before a switch made
+	// here never undoes it. Taken before mu and before the roster's lock, and
+	// never by a listener of OnReadOnly or OnClients.
+	switching sync.Mutex
+
 	mu      sync.Mutex
 	devices map[string]*Device // by hash
 	once    map[string]once    // by the SHA-256 of the link's token
@@ -240,12 +247,12 @@ func (s *Store) Redeem(tok, have, agent string) (cookie string, d *Device, err e
 	if agent != "" {
 		name = agent + " · " + o.Name
 	}
-	cookie, d = s.mint(Device{How: o.How, Name: name, By: o.By, Phone: MobileName(agent)})
-	by := "owner.sock"
-	if o.By != "" {
-		by = "device:" + o.By
-	}
-	s.newClientDefault(d, by) // V0.readonly-default: the link was a full device's or the owner socket's
+	// V0.readonly-default: the link was a full device's or the owner socket's
+	s.switching.Lock()
+	defer s.switching.Unlock()
+	n := s.newPhone()
+	cookie, d = s.mint(Device{How: o.How, Name: name, By: o.By, Phone: MobileName(agent)}, n)
+	s.tellPhone(n)
 	return cookie, d, nil
 }
 
@@ -255,16 +262,21 @@ func (s *Store) Mint(how, name string) (string, *Device) { return s.MintFor(how,
 // MintFor is Mint for a device that came from a tailnet node (stable id, ""
 // for none) or was added by another device (its id, "" for none).
 func (s *Store) MintFor(how, name, node, by string) (string, *Device) {
-	return s.mint(Device{How: how, Name: name, Node: node, By: by})
+	return s.mint(Device{How: how, Name: name, Node: node, By: by}, nil)
 }
 
-func (s *Store) mint(rec Device) (string, *Device) {
+// mint makes a device that is let in at once. n is set when a new phone made
+// this way starts read-only.
+func (s *Store) mint(rec Device, n *newPhone) (string, *Device) {
 	session := random(32)
 	now := s.now()
 	d := &rec
 	d.ID, d.Created, d.LastSeen, d.Hash = "dev_"+random(6), now, now, hash(session)
 	s.mu.Lock()
 	s.devices[d.Hash] = d
+	if n != nil {
+		s.startPhoneLocked(n, d)
+	}
 	s.saveLocked()
 	cp := *d
 	s.mu.Unlock()
@@ -293,7 +305,7 @@ func (s *Store) mintNode(agent, node, nodeName string) (string, *Device) {
 		delete(s.handed, key)
 	}
 	s.mu.Unlock()
-	session, d := s.mint(Device{How: HowTailnet, Name: agent, Node: node, NodeName: nodeName})
+	session, d := s.mint(Device{How: HowTailnet, Name: agent, Node: node, NodeName: nodeName}, nil)
 	s.mu.Lock()
 	if s.handed == nil {
 		s.handed = map[string]handed{}

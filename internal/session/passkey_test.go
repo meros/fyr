@@ -74,7 +74,7 @@ func TestAnUnlockIsSetUpOnlyInsideItsWindow(t *testing.T) {
 	// The roster's switch opens the window here too: the press was a full
 	// client's on another install.
 	_, e := s.MintFor(HowTailnet, "Safari on iPhone", "n2", "")
-	s.ApplyReadOnly(e.Client(), "iphone", true)
+	s.SyncReadOnly(func() []Switch { return []Switch{{ID: e.Client(), Name: "iphone", On: true}} })
 	if s.EnrolUntil(e.Client()).IsZero() {
 		t.Fatal("the roster's switch opened no window")
 	}
@@ -215,12 +215,12 @@ func TestAPasskeyBelongsToAnAddress(t *testing.T) {
 func TestReadOnlyAgainOpensTheWindowAgain(t *testing.T) {
 	s, _, c := newTest(t)
 	_, d := s.MintFor(HowTailnet, "Chrome on Android", "n1", "")
-	s.ApplyReadOnly(d.Client(), "phone", true) // switched on another install
+	s.SyncReadOnly(func() []Switch { return []Switch{{ID: d.Client(), Name: "phone", On: true}} }) // switched on another install
 	c.t = c.t.Add(EnrolFor)
 	if !s.EnrolUntil(d.Client()).IsZero() {
 		t.Fatal("the window outlived EnrolFor")
 	}
-	s.ApplyReadOnly(d.Client(), "phone", true)
+	s.SyncReadOnly(func() []Switch { return []Switch{{ID: d.Client(), Name: "phone", On: true}} })
 	if !s.EnrolUntil(d.Client()).IsZero() {
 		t.Fatal("the roster's repeat opened a window")
 	}

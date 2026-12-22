@@ -4,7 +4,7 @@ package session
 // read-only switch on a client. It is kept by the client's id, so all of a
 // phone's sessions, and a session the node makes later, are read-only alike;
 // the roster carries it to every install (peerwire), and what it says comes
-// back here with ApplyReadOnly.
+// back here with SyncReadOnly.
 
 import (
 	"errors"
@@ -27,6 +27,8 @@ func (s *Store) ReadOnly(client string) bool {
 // sessions'; by is who switched it, for the audit trail. It tells the roster
 // and every other listener (OnReadOnly) of a change.
 func (s *Store) SetReadOnly(id string, on bool, by string) (ClientRef, error) {
+	s.switching.Lock()
+	defer s.switching.Unlock()
 	remote := s.remotes()
 	s.mu.Lock()
 	c, ok := s.clientRefLocked(id)
@@ -41,51 +43,74 @@ func (s *Store) SetReadOnly(id string, on bool, by string) (ClientRef, error) {
 		s.mu.Unlock()
 		return ClientRef{}, ErrNoClient
 	}
-	changed := s.setReadOnlyLocked(c.ID, on)
-	if changed {
-		ev := "read-only"
-		if !on {
-			ev = "full"
-		}
-		s.auditLocked(ev, by, c.ID+" ("+c.Name+")")
-		s.switchedLocked(c.ID, on, by)
-	} else if on {
+	changed := s.switchLocked(c, on, by)
+	if !changed && on {
 		// V0.readonly-reopens-setup: pressing read-only on a client that is
 		// read-only already is still a full client's or the owner socket's
 		// allow (0042 rule 4), so it opens the window again. Only this press
-		// does: the roster's repeat of a switch (ApplyReadOnly) opens nothing.
+		// does: the roster's repeat of a switch (SyncReadOnly) opens nothing.
 		s.allowEnrolLocked(c.ID, by)
 	}
-	fs := append([]func(ClientRef, bool){}, s.onReadOnly...)
 	s.mu.Unlock()
 	if changed {
-		for _, f := range fs {
-			f(c, on)
-		}
+		s.tellReadOnly(c, on)
 	}
 	return c, nil
 }
 
-// ApplyReadOnly takes what the roster says of a client's switch. A change is
-// told to the listeners as one made here would be, so a client locked from
-// another install loses its forwards here too.
-func (s *Store) ApplyReadOnly(id, name string, on bool) {
-	s.mu.Lock()
-	changed := s.setReadOnlyLocked(id, on)
-	if changed {
-		ev := "read-only"
-		if !on {
-			ev = "full"
-		}
-		s.auditLocked(ev, "roster", id+" ("+name+")")
-		s.switchedLocked(id, on, "roster")
+// switchLocked makes the switch and says so in the audit trail; false when the
+// client was that already. The caller holds s.switching and s.mu, and tells the
+// listeners (tellReadOnly) of a change when it has let s.mu go.
+func (s *Store) switchLocked(c ClientRef, on bool, by string) bool {
+	if !s.setReadOnlyLocked(c.ID, on) {
+		return false
 	}
+	ev := "read-only"
+	if !on {
+		ev = "full"
+	}
+	s.auditLocked(ev, by, c.ID+" ("+c.Name+")")
+	s.switchedLocked(c.ID, on, by)
+	return true
+}
+
+func (s *Store) tellReadOnly(c ClientRef, on bool) {
+	s.mu.Lock()
 	fs := append([]func(ClientRef, bool){}, s.onReadOnly...)
 	s.mu.Unlock()
+	for _, f := range fs {
+		f(c, on)
+	}
+}
+
+// Switch is what the roster says of a client's read-only switch.
+type Switch struct {
+	ID, Name string
+	On       bool
+}
+
+// SyncReadOnly takes what the roster says of the clients' switches. read lists
+// them; it runs while no switch is made here, so its answer already has every
+// switch this install made and told. Never call it from a listener of
+// OnReadOnly or OnClients: it waits for the switch that is being told.
+func (s *Store) SyncReadOnly(read func() []Switch) {
+	s.switching.Lock()
+	defer s.switching.Unlock()
+	for _, w := range read() {
+		s.applyReadOnly(w.ID, w.Name, w.On)
+	}
+}
+
+// applyReadOnly takes what the roster says of one client's switch. A change is
+// told to the listeners as one made here would be, so a client locked from
+// another install loses its forwards here too.
+func (s *Store) applyReadOnly(id, name string, on bool) {
+	c := ClientRef{ID: id, Name: name}
+	s.mu.Lock()
+	changed := s.switchLocked(c, on, "roster")
+	s.mu.Unlock()
 	if changed {
-		for _, f := range fs {
-			f(ClientRef{ID: id, Name: name}, on)
-		}
+		s.tellReadOnly(c, on)
 	}
 }
 

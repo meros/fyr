@@ -21,7 +21,7 @@ func TestOwnerReadOnlyAgainOpensTheSetupWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, d := st.MintFor(session.HowTailnet, "Chrome on Android", "n1", "")
-	st.ApplyReadOnly(d.Client(), "phone", true)
+	st.SyncReadOnly(func() []session.Switch { return []session.Switch{{ID: d.Client(), Name: "phone", On: true}} })
 	now = now.Add(session.EnrolFor) // that window has ended
 	f := New(Options{Name: "desk", BuildID: "b", Auth: st}, nil)
 	h := f.OwnerHandler("http://fyr.localhost:7777")

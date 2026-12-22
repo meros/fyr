@@ -251,14 +251,15 @@ var ErrCode = errors.New("that code does not work (it may have ended)")
 // device that approves ("" for the owner socket). Five wrong tries within five
 // minutes end every open code; more than ten attempts a minute are refused.
 func (s *Store) ApproveCode(code, by string) (*Device, error) {
-	d, err := s.approveCode(code, by)
-	if err == nil {
-		s.newClientDefault(d, approver(d))
-	}
+	s.switching.Lock()
+	defer s.switching.Unlock()
+	n := s.newPhone()
+	d, err := s.approveCode(code, by, n)
+	s.tellPhone(n)
 	return d, err
 }
 
-func (s *Store) approveCode(code, by string) (*Device, error) {
+func (s *Store) approveCode(code, by string, n *newPhone) (*Device, error) {
 	code = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(code), "-", ""))
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -278,7 +279,7 @@ func (s *Store) approveCode(code, by string) (*Device, error) {
 	}
 	for _, d := range s.devices {
 		if d.Pending && code != "" && d.Code == code && now.Before(d.CodeUntil) {
-			return s.approveLocked(d, by)
+			return s.approveLocked(d, by, n)
 		}
 	}
 	s.wrong = append(s.wrong, now)
@@ -297,25 +298,26 @@ func (s *Store) approveCode(code, by string) (*Device, error) {
 
 // ApproveDevice lets in a pending device by its id (the Allow button).
 func (s *Store) ApproveDevice(id, by string) (*Device, error) {
-	d, err := s.approveDevice(id, by)
-	if err == nil {
-		s.newClientDefault(d, approver(d))
-	}
+	s.switching.Lock()
+	defer s.switching.Unlock()
+	n := s.newPhone()
+	d, err := s.approveDevice(id, by, n)
+	s.tellPhone(n)
 	return d, err
 }
 
-func (s *Store) approveDevice(id, by string) (*Device, error) {
+func (s *Store) approveDevice(id, by string, n *newPhone) (*Device, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, d := range s.devices {
 		if d.ID == id && d.Pending && s.now().Before(d.CodeUntil) {
-			return s.approveLocked(d, by)
+			return s.approveLocked(d, by, n)
 		}
 	}
 	return nil, ErrCode
 }
 
-func (s *Store) approveLocked(d *Device, by string) (*Device, error) {
+func (s *Store) approveLocked(d *Device, by string, n *newPhone) (*Device, error) {
 	if by != "" {
 		// Step-up (0028): widening trust needs a session older than the one
 		// approved, or the owner socket.
@@ -338,15 +340,10 @@ func (s *Store) approveLocked(d *Device, by string) (*Device, error) {
 	if d.Node != "" {
 		s.approveNodeLocked(d.Node, nameOfNode(d), d.ID)
 	}
+	s.auditLocked("approve", approver(d), d.ID+" ("+d.Name+")")
+	s.startPhoneLocked(n, d) // V0.readonly-default
 	s.saveLocked()
 	go s.clientsChanged() // s.mu is held here
-	by2 := by
-	if by2 == "" {
-		by2 = "owner.sock"
-	} else {
-		by2 = "device:" + by2
-	}
-	s.auditLocked("approve", by2, d.ID+" ("+d.Name+")")
 	c := *d
 	return &c, nil
 }
