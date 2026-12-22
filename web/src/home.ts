@@ -4,6 +4,7 @@
 
 import { allChanges, COLD_MS, finishedSince } from "./board.ts";
 import { clockTime } from "./format.ts";
+import { onHold } from "./hold.ts";
 import type { HostInfo } from "./hosts.ts";
 import { wakeChip } from "./offers.ts";
 import { needsGroup, needsGroupRank, rowDetail, rowState } from "./rows.ts";
@@ -50,10 +51,11 @@ export function homeMoves(needs: Thread[]): HomeMove[] {
   });
 }
 
-/** What moves without the owner: the working threads, running ones first, then the longest running. */
+/** What moves without the owner: the working threads, running ones first, then the longest running. What is on hold
+ *  does not move (V0.hold-and-stopped). */
 export function homeRunning(threads: Thread[]): Thread[] {
   const seen = new Set<string>();
-  const out = threads.filter((t) => t.attention.section === "working" && !seen.has(t.id) && seen.add(t.id));
+  const out = threads.filter((t) => t.attention.section === "working" && !onHold(t) && !seen.has(t.id) && seen.add(t.id));
   const since = (t: Thread) => Date.parse(t.runStartedAt ?? t.updatedAt) || 0;
   return out.sort((a, b) => Number(b.running) - Number(a.running) || since(a) - since(b));
 }

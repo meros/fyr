@@ -5,6 +5,7 @@
 import { useRef } from "preact/hooks";
 import { useLive } from "./latest.ts";
 import type { Thread } from "./types/thread.ts";
+import { resumeHeld } from "./hold.ts";
 import { bulkSettle, bulkSettleText, sectionOf } from "./inbox-order.ts";
 import { afterSettle } from "./selection.ts";
 import { leaveAfterHost } from "./leave.ts";
@@ -148,14 +149,14 @@ export function useThreadActions(
       ids.map((id) => store.threads[id]).filter((t): t is Thread => !!t),
       o.sweep,
     );
-    const { ids: take, kept, running } = r;
+    const { ids: take, kept, running, held, stopped } = r;
     const unread = r.unread + (o.unreadKept ?? 0); // V0.189: what the phone's Select all left out
     if (!take.length) {
-      if (kept || unread || running) cmds.notify(bulkSettleText(0, kept, unread, running));
+      if (kept || unread || running || held || stopped) cmds.notify(bulkSettleText(0, kept, unread, running, held, stopped));
       else cmds.showError("Nothing here can be settled");
       return Promise.resolve([]);
     }
-    return cmds.took("thread.settle", take, { now: true }, { label: (n) => bulkSettleText(n, kept, unread, running) });
+    return cmds.took("thread.settle", take, { now: true }, { label: (n) => bulkSettleText(n, kept, unread, running, held, stopped) });
   };
 
   const settleGroup = () => {
@@ -171,6 +172,9 @@ export function useThreadActions(
 
   /** V0.settle-subgroup, V0.ux-inbox-vocabulary-queue: "Settle all" on Your move -> Settle (sweep=false) and Finished (sweep=true). */
   const settleAll = (ids: string[], sweep = false) => leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);
+
+  /** V0.hold-and-stopped: "Resume all" on one holder's threads. */
+  const resumeAll = (ids: string[]) => resumeHeld(cmds, ids);
 
   const archive = (ids: string[]) => {
     setPicked(new Set());
@@ -215,6 +219,7 @@ export function useThreadActions(
     settleWhenDone,
     settleBulk,
     settleGroup,
+    resumeAll,
     settleAll,
     archive,
     openSnooze,

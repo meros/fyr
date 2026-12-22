@@ -323,6 +323,10 @@ export function callLabel(name: string, input: unknown, cwd: string): string {
       return "Started a subagent";
     case "mcp__fyr__thread_send":
       return str(i.id) ? `Messaged ${str(i.id)}` : "Messaged a thread";
+    case "mcp__fyr__thread_hold": {
+      const n = i.goal === true ? "the goal's threads" : Array.isArray(i.threads) && i.threads.length ? `${i.threads.length} ${i.threads.length === 1 ? "thread" : "threads"}` : "this thread";
+      return i.resume === true ? `Resumed ${n}` : `Put ${n} on hold`;
+    }
     case "mcp__fyr__thread_read":
       return str(i.id) ? `Read ${str(i.id)}` : "Read a thread";
     case "mcp__fyr__thread_new":

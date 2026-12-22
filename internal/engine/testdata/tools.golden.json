@@ -894,6 +894,34 @@
       "name": "show"
     },
     {
+      "description": "Pause threads: Fyr shows them as On hold with your why, tells a working agent to stop and start nothing, and settles none of them until the hold ends. An idle thread is not woken. Use it when the owner says pause, instead of messages with thread_send, and on this thread (no threads) when you were told to wait for a go. resume: true ends it and wakes each agent; resume a few at a time when they must not all run at once. You may hold and resume this thread, the threads it started and those in its goal. The owner's own hold, only they end.",
+      "inputSchema": {
+        "properties": {
+          "goal": {
+            "description": "Every other open thread of this thread's goal.",
+            "type": "boolean"
+          },
+          "resume": {
+            "description": "End the hold instead: each thread's agent is woken and goes on.",
+            "type": "boolean"
+          },
+          "threads": {
+            "description": "The threads, by id. Default: this thread.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "Why, in a few words the owner reads on the row: \"the host is short on memory\". Not with resume.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "thread_hold"
+    },
+    {
       "description": "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
       "inputSchema": {
         "properties": {

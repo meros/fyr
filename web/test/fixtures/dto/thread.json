@@ -5,6 +5,7 @@
     "titleBy": "x",
     "titleAuto": "x",
     "lastAsker": "x",
+    "askedByAgent": true,
     "cwd": "x",
     "projectId": "x",
     "projectManual": true,
@@ -454,6 +455,14 @@
       },
       "auto": true
     },
+    "hold": {
+      "at": "2026-01-01T00:00:00Z",
+      "by": "x",
+      "from": "x",
+      "fromTitle": "x",
+      "why": "x"
+    },
+    "stopAsked": true,
     "pinnedAt": "2026-01-01T00:00:00Z",
     "rules": [
       {
@@ -961,6 +970,7 @@
     ".titleBy",
     ".titleAuto",
     ".lastAsker",
+    ".askedByAgent",
     ".projectId",
     ".projectManual",
     ".effort",
@@ -1294,6 +1304,11 @@
     ".settleAsk.delivery.ref",
     ".settleAsk.delivery.proof",
     ".settleAsk.auto",
+    ".hold",
+    ".hold.from",
+    ".hold.fromTitle",
+    ".hold.why",
+    ".stopAsked",
     ".pinnedAt",
     ".rules",
     ".rules[].about",

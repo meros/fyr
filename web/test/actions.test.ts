@@ -17,6 +17,7 @@ const states = [
   thread("pinned", "seen", "seen", { pinnedAt: "2026-11-16T10:00:00Z", liveView: true }),
   thread("merged", "seen", "seen", { pr: { url: "u", number: 1, state: "MERGED" } }),
   thread("armed", "working", "working", { running: true, settleWhenDone: true }),
+  thread("held", "waiting", "working", { hold: { at: "2026-01-01T00:00:00Z", by: "owner" } }),
 ];
 
 /** What a front puts in reach of the owner here: the desktop thread pane has header buttons beside its ⋯ menu. */
@@ -44,7 +45,7 @@ test("every action is reachable on both fronts, unless it says why not", () => {
       }
     }
   // The matrix reaches every action, so the check above covers them all.
-  const ids: ActionId[] = ["open", "retry", "pin", "unpin", "settle", "unsettle", "settleWhenDone", "snooze", "unsnooze", "markSeen", "markUnseen", "archive", "unarchive", "project", "liveView", "makeGoal", "handover", "regenTitle", "interrupt", "dismissPR", "details", "select", "copyLink"];
+  const ids: ActionId[] = ["open", "retry", "pin", "unpin", "settle", "unsettle", "settleWhenDone", "hold", "resume", "snooze", "unsnooze", "markSeen", "markUnseen", "archive", "unarchive", "project", "liveView", "makeGoal", "handover", "regenTitle", "interrupt", "dismissPR", "details", "select", "copyLink"];
   assert.deepEqual([...seen].sort(), [...ids].sort());
 });
 

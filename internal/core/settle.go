@@ -122,6 +122,7 @@ func settleNow(t *Thread, now time.Time) {
 	t.Frozen = nil
 	t.PinnedAt = nil
 	t.SettleAsk = nil
+	t.Hold = nil
 	t.Plan = nil // V0.agent-plan: the work it listed is done
 	DropSettleRules(t)
 }
@@ -252,6 +253,9 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	if t.Settle.At != nil {
 		return Result{}, errors.New("the thread is already settled")
+	}
+	if t.Hold != nil { // V0.hold-and-stopped
+		return Result{}, reject(RejectConflict, "this thread is on hold, so it cannot settle: Fyr wakes you when the hold is over")
 	}
 	var d *Delivery
 	if k := DeliveryKind(a.trimmed("kind")); k != "" {

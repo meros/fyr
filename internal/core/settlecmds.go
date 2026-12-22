@@ -30,6 +30,9 @@ func init() {
 			if bulk && (t.Running || t.Starting != nil) {
 				return Result{}, reject(RejectConflict, "A running thread settles only by its own Settle")
 			}
+			if bulk && t.Hold != nil { // V0.hold-and-stopped
+				return Result{}, reject(RejectConflict, "A thread on hold settles only by its own Settle")
+			}
 			var fx []Effect
 			for _, m := range t.Outbox {
 				fx = append(fx, Effect{Kind: EffectCancelMessage, MessageID: m.ID})

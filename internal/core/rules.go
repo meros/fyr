@@ -61,6 +61,7 @@ const (
 	RuleSuspended  = "suspended"
 	SuspendSettle  = "settle"
 	SuspendArchive = "archive"
+	SuspendHold    = "hold"   // V0.hold-and-stopped: a settle Rule waits while the thread is on hold
 	SuspendPin     = "pinned" // V0.106: a settle Rule the owner did not arm waits while the thread is pinned
 	maxFirings     = 8
 	maxRejections  = 10
@@ -509,6 +510,9 @@ func suspend(r *Rule, t *Thread, now time.Time) {
 	}
 	if autoSettle(*r) && t.PinnedAt != nil {
 		why = append(why, SuspendPin)
+	}
+	if r.Purpose == PurposeSettle && t.Hold != nil {
+		why = append(why, SuspendHold)
 	}
 	was := len(r.SuspendedBy) > 0
 	r.SuspendedBy = why

@@ -12,6 +12,7 @@
         "titleBy": "x",
         "titleAuto": "x",
         "lastAsker": "x",
+        "askedByAgent": true,
         "cwd": "x",
         "projectId": "x",
         "projectManual": true,
@@ -461,6 +462,14 @@
           },
           "auto": true
         },
+        "hold": {
+          "at": "2026-01-01T00:00:00Z",
+          "by": "x",
+          "from": "x",
+          "fromTitle": "x",
+          "why": "x"
+        },
+        "stopAsked": true,
         "pinnedAt": "2026-01-01T00:00:00Z",
         "rules": [
           {
@@ -1421,6 +1430,7 @@
     ".threads[].titleBy",
     ".threads[].titleAuto",
     ".threads[].lastAsker",
+    ".threads[].askedByAgent",
     ".threads[].projectId",
     ".threads[].projectManual",
     ".threads[].effort",
@@ -1754,6 +1764,11 @@
     ".threads[].settleAsk.delivery.ref",
     ".threads[].settleAsk.delivery.proof",
     ".threads[].settleAsk.auto",
+    ".threads[].hold",
+    ".threads[].hold.from",
+    ".threads[].hold.fromTitle",
+    ".threads[].hold.why",
+    ".threads[].stopAsked",
     ".threads[].pinnedAt",
     ".threads[].rules",
     ".threads[].rules[].about",

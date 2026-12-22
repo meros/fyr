@@ -22,7 +22,7 @@ export function stateClass(s: AttentionState): string {
   return CLS[s] ?? "";
 }
 
-function shape(s: AttentionState) {
+function shape(s: AttentionState | "stopped") {
   switch (s) {
     case "asking":
       return (
@@ -60,6 +60,13 @@ function shape(s: AttentionState) {
       return <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 2.1" />;
     case "seen":
       return <rect x="4" y="4" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />;
+    case "stopped":
+      return (
+        <>
+          <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <rect x="5.8" y="5.8" width="4.4" height="4.4" rx=".8" fill="currentColor" />
+        </>
+      );
     case "snoozed":
       return <path d="M10.5 2.6a5.6 5.6 0 1 0 3 8.9A4.6 4.6 0 0 1 10.5 2.6Z" fill="currentColor" />;
     case "settled":
@@ -76,9 +83,11 @@ function shape(s: AttentionState) {
   }
 }
 
-export function StateIcon({ state, size = 16 }: { state: AttentionState; size?: number }) {
+/** `stopped` (V0.hold-and-stopped) is the section's own icon, in the ink of a seen thread; the rows in it keep the dot or
+ *  the square that says unread or seen. */
+export function StateIcon({ state, size = 16 }: { state: AttentionState | "stopped"; size?: number }) {
   return (
-    <svg class={`ic ${stateClass(state)}`} width={size} height={size} viewBox="0 0 16 16" aria-label={stateLabel(state)} role="img">
+    <svg class={`ic ${stateClass(state === "stopped" ? "seen" : state)}`} width={size} height={size} viewBox="0 0 16 16" aria-label={state === "stopped" ? "Stopped" : stateLabel(state)} role="img">
       {shape(state)}
     </svg>
   );
@@ -238,6 +247,13 @@ function glyphShape(g: Glyph) {
       return <path d="M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6.2 2.6 8 4.2l1.8-1.6M6.2 13.4 8 11.8l1.8 1.6" {...S} stroke-width="1.3" />;
     case "handover":
       return <path d="M2.5 5.2h9.5M9.6 2.8 12 5.2 9.6 7.6M13.5 10.8H4M6.4 8.4 4 10.8l2.4 2.4" {...S} />;
+    case "hold":
+      return (
+        <>
+          <circle cx="8" cy="8" r="6.2" {...S} />
+          <path d="M6.3 5.8v4.4M9.7 5.8v4.4" {...S} stroke-width="1.7" />
+        </>
+      );
     case "watch":
       return (
         <>

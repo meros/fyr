@@ -3,17 +3,19 @@
 import { snoozedHint } from "./snooze.ts";
 import { drawnRows, type Guest } from "./selection.ts";
 import { needsHeads } from "./rows.ts";
+import { holdHeads, onHold, type HoldHead } from "./hold.ts";
 import { canReorder, queuedRows, type QueueEntry } from "./slot-queue.ts";
 import { finishedToSettle, isOpen, settleGroupToSettle, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
 import type { Thread } from "./types/thread.ts";
 
-export const SECTION_LIMIT: Record<SectionKey, number> = { needs: 500, seen: 400, working: 500, snoozed: 200, settled: 60 };
+export const SECTION_LIMIT: Record<SectionKey, number> = { needs: 500, stopped: 400, seen: 400, working: 500, snoozed: 200, settled: 60 };
 
 /** Section header hint shared by both fronts. */
 export function inboxSectionHint(k: SectionKey, list: Thread[], now: number): string {
   if (k === "working") {
-    const waiting = list.filter((t) => t.attention.state === "waiting").length;
-    return waiting ? `${waiting} waiting` : "";
+    const held = list.filter(onHold).length;
+    const waiting = list.filter((t) => t.attention.state === "waiting").length - held;
+    return [waiting && `${waiting} waiting`, held && `${held} on hold`].filter(Boolean).join(", ");
   }
   if (k === "snoozed") return snoozedHint(list, now);
   if (k === "settled") return "last 24 h";
@@ -57,6 +59,8 @@ export interface SectionView {
   finishedSettle: { ids: string[]; any: boolean };
   /** Your move sub-group headings by first thread id */
   heads: Record<string, string>;
+  /** V0.hold-and-stopped: Moving's line above each holder's threads, by first thread id */
+  holds: Record<string, HoldHead>;
   /** true when "Show all N" should render */
   hasMore: boolean;
 }
@@ -77,6 +81,7 @@ export function inboxSectionView(i: SectionViewInput): SectionView {
   const settleOffers = i.key === "needs" ? settleGroupToSettle(i.sec.needs) : { ids: [], any: false };
   const finishedSettle = i.key === "seen" ? finishedToSettle(i.sec.seen) : { ids: [], any: false };
   const heads = i.key === "needs" ? needsHeads(shown) : {};
+  const holds = i.key === "working" ? holdHeads(shown, rows) : {};
   const hasMore = open && rows.length > shown.length + (ord ? inQueue.length : 0);
-  return { list, rows, open, inQueue, ord, reorder, shown, hint, settleOffers, finishedSettle, heads, hasMore };
+  return { list, rows, open, inQueue, ord, reorder, shown, hint, settleOffers, finishedSettle, heads, holds, hasMore };
 }

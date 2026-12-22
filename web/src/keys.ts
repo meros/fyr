@@ -53,7 +53,7 @@ export function keyHints(c: HintContext): Hint[] {
   if (c.failed) h.push(["r", "retry"]);
   // V0.conversation-jumps: in the open conversation, your messages and the next card that waits for you.
   if (c.view) h.push(["[/]", "your messages"], ["w", "card waiting"]);
-  h.push(["a", "start round"], ["c", "new"], ["g1–5", "section"]);
+  h.push(["a", "start round"], ["c", "new"], ["g1–6", "section"]);
   if (c.undo) h.push([mod("Z"), "undo"]);
   if (c.view === "open" && c.zone === "thread") h.push(["Esc", "back to list"]);
   else if (c.view === "open") h.push(["Esc", "close"]);
