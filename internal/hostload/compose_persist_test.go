@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cgroup"
+	"github.com/meros/fyr/internal/services"
+
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
 )
@@ -20,12 +21,12 @@ func TestComposeProjectsSurviveRestart(t *testing.T) {
 	now := boot
 	db := kv{}
 	ps := "aaa\tacme-dev\n"
-	docker := func() *cgroup.Docker {
-		return &cgroup.Docker{FS: fs, Now: func() time.Time { return now }, PS: func() (string, error) { return ps, nil }}
+	docker := func() *services.Docker {
+		return &services.Docker{FS: fs, Now: func() time.Time { return now }, PS: func() (string, error) { return ps, nil }}
 	}
 	c := resource.Capacity{CPU: 8, Memory: 12 << 30}
 
-	s := &cgroup.Services{Docker: docker(), KV: db, Now: func() time.Time { return now }}
+	s := &services.Services{Docker: docker(), KV: db, Now: func() time.Time { return now }}
 	s.Bash("t_a", "docker compose -p acme-dev up -d")
 	s.Tick(nil, nil)
 	if n := s.Notice("t_a", c); !strings.Contains(n, "compose project acme-dev") {
@@ -34,7 +35,7 @@ func TestComposeProjectsSurviveRestart(t *testing.T) {
 
 	// Simulate fyrd restart with containers still running.
 	now = now.Add(5 * time.Minute)
-	s2 := &cgroup.Services{Docker: docker(), KV: db, Now: func() time.Time { return now }}
+	s2 := &services.Services{Docker: docker(), KV: db, Now: func() time.Time { return now }}
 	s2.Tick(nil, nil)
 	got := s2.Of("t_a")
 	if len(got) != 1 || got[0].Name != "compose acme-dev" || got[0].Containers != 3<<30 {
@@ -53,14 +54,14 @@ func TestComposeProjectsSurviveRestart(t *testing.T) {
 	if n := s2.Notice("t_a", c); n != "" {
 		t.Fatalf("notice repeated before serviceNoticeEvery: %q", n)
 	}
-	now = now.Add(cgroup.ServiceNoticeEvery)
+	now = now.Add(services.ServiceNoticeEvery)
 	if n := s2.Notice("t_a", c); !strings.Contains(n, "compose project acme-dev") {
 		t.Fatalf("notice after serviceNoticeEvery: %q", n)
 	}
 
 	// Stopping the project removes it from KV too.
 	s2.Bash("t_a", "docker compose -p acme-dev down")
-	s3 := &cgroup.Services{Docker: docker(), KV: db, Now: func() time.Time { return now }}
+	s3 := &services.Services{Docker: docker(), KV: db, Now: func() time.Time { return now }}
 	s3.Tick(nil, nil)
 	if len(s3.Of("t_a")) != 0 {
 		t.Fatalf("still tracked after down + restart: %+v", s3.Of("t_a"))

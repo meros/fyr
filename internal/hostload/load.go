@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/services"
+
 	"github.com/meros/fyr/internal/leftovers"
 
 	"github.com/meros/fyr/internal/cgroup"
@@ -118,7 +120,7 @@ type ThreadLoad struct {
 	// Paused: the memory guard froze this thread's job (decision 0029 S5).
 	Paused bool `json:"paused,omitempty"`
 	// Services: its running services (V0.services-not-jobs).
-	Services []cgroup.Service `json:"services,omitempty"`
+	Services []services.Service `json:"services,omitempty"`
 }
 
 // Pool is the slot pool as the load reads it (V0.guard-mechanism: the
@@ -178,7 +180,7 @@ type Sampler struct {
 	Leftovers *leftovers.Leftovers
 	Temps     *sweep.Temps
 	// V0.services-not-jobs: the threads' services and the host's patterns; optional.
-	Services    *cgroup.Services
+	Services    *services.Services
 	ServiceBook ServiceBook
 	// V0.thread-invariants: invariant view fallback when slots are off.
 	Invariants func() *resource.Invariants

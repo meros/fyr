@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/meros/fyr/internal/services"
+
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
@@ -30,7 +32,7 @@ type heavyParts struct {
 	usettings *learn.UndeclaredSettings
 	detector  *learn.Detector
 	svcBook   *heavy.Services
-	services  *cgroup.Services
+	services  *services.Services
 	rerun     *learn.RerunClasses
 	sampler   *hostload.Sampler
 }
@@ -102,7 +104,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	// V0.services-not-jobs: the service patterns, and the threads' running services.
 	svcBook := &heavy.Services{KV: b.h.st, Base: b.cfg.ServicePatterns}
 	svcBook.Load()
-	services := &cgroup.Services{Match: svcBook.Match, Docker: &cgroup.Docker{}, KV: b.h.st,
+	services := &services.Services{Match: svcBook.Match, Docker: &services.Docker{}, KV: b.h.st,
 		Cwd:   func(th string) string { t, _ := b.eng.Thread(th); return t.Cwd },
 		Alive: func(th string) bool { t, ok := b.eng.Thread(th); return ok && !t.Asleep() }}
 	// V0.rerun-classes: the classes the owner marked rerunnable on this host.

@@ -6,11 +6,9 @@ package cgroup
 // or written. /proc is the real one, so ppid, start time and argv are real.
 
 import (
-	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,28 +16,6 @@ import (
 
 	"github.com/meros/fyr/internal/procfs"
 )
-
-func needLinux(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS != "linux" {
-		t.Skip("reads /proc")
-	}
-}
-
-// startCLI starts a fake CLI: a shell that keeps one child (sleep) and waits.
-func startCLI(t *testing.T) (cli, child int) {
-	t.Helper()
-	cmd := exec.Command("sh", "-c", "sleep 300 & echo $!; wait")
-	out, _ := cmd.StdoutPipe()
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-	line, _ := bufio.NewReader(out).ReadString('\n')
-	child, _ = strconv.Atoi(strings.TrimSpace(line))
-	t.Cleanup(func() { kill(child) })
-	return cmd.Process.Pid, child
-}
 
 // orphan starts script's background job from a shell that exits at once, so
 // the job is reparented away from the test: a real leftover. It returns the
@@ -80,16 +56,6 @@ func childrenOf(pid int) []int {
 	return out
 }
 
-func alive(pid int) bool {
-	st, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
-	if err != nil {
-		return false
-	}
-	s := string(st)
-	i := strings.LastIndexByte(s, ')')
-	return i > 0 && !strings.HasPrefix(strings.TrimSpace(s[i+1:]), "Z")
-}
-
 func waitFor(t *testing.T, ok func() bool) {
 	t.Helper()
 	for i := 0; i < 100; i++ {
@@ -110,13 +76,4 @@ func scratch(t *testing.T) (*Tree, string) {
 		t.Fatal("no tree")
 	}
 	return tr, filepath.Join(o.FS, unit, "agents")
-}
-
-func putProcs(t *testing.T, dir string, ps ...int) {
-	t.Helper()
-	var b strings.Builder
-	for _, p := range ps {
-		b.WriteString(strconv.Itoa(p) + "\n")
-	}
-	write(t, filepath.Join(dir, "cgroup.procs"), b.String())
 }

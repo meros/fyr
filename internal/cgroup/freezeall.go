@@ -152,8 +152,8 @@ func (p *ProcStops) FreezeAll() int {
 	p.mu.Unlock()
 	n := 0
 	for thread := range p.CLIs() {
-		if p.stopUnder(stopAll+thread, thread, true, func(t procTable, kids map[int][]int, cli int) []int {
-			return under(kids, cli)
+		if p.stopUnder(stopAll+thread, thread, true, func(t ProcTable, kids map[int][]int, cli int) []int {
+			return Under(kids, cli)
 		}) {
 			n++
 		}

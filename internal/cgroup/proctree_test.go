@@ -53,7 +53,7 @@ func TestV207PsTableSkipsZombiesAndKeepsTheCommand(t *testing.T) {
 	if !ok || len(tb) != 1 {
 		t.Fatalf("%+v", tb)
 	}
-	if r.rss != 2048*1024 || r.cpu != 62.5 || r.args != "claude --print" || !r.at.Equal(now.Add(-86410*time.Second)) {
+	if r.RSS != 2048*1024 || r.cpu != 62.5 || r.Args != "claude --print" || !r.at.Equal(now.Add(-86410*time.Second)) {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -216,7 +216,7 @@ func TestV207CAStopSurvivesARestartAndTheNextStartResumes(t *testing.T) {
 		if !ok {
 			t.Fatal("no process table")
 		}
-		job = under(tb.kids(), pid)[1:]
+		job = Under(tb.Kids(), pid)[1:]
 	}
 	if len(job) < 2 {
 		t.Fatalf("the job did not start: %v", job)
@@ -272,7 +272,7 @@ func TestProcStopsRealTurnsAndKill(t *testing.T) {
 		if !ok {
 			t.Fatal("no process table")
 		}
-		kids = under(tb.kids(), pid)[1:]
+		kids = Under(tb.Kids(), pid)[1:]
 	}
 	if len(kids) < 2 {
 		t.Fatalf("the two workers did not start: %v", kids)

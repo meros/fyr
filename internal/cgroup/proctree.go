@@ -26,28 +26,28 @@ const treeKeep = time.Hour
 // treeGapMax is the longest gap a rate is read over.
 const treeGapMax = time.Minute
 
-// procRow is one live process of the table.
-type procRow struct {
-	pid, ppid int
-	rss       uint64
+// ProcRow is one live process of the table.
+type ProcRow struct {
+	pid, PPID int
+	RSS       uint64
 	cpu       float64 // seconds, user + system
 	at        time.Time
-	args      string
+	Args      string
 }
 
-// procTable is the host's live processes by pid; zombies are left out.
-type procTable map[int]procRow
+// ProcTable is the host's live processes by pid; zombies are left out.
+type ProcTable map[int]ProcRow
 
-func (t procTable) kids() map[int][]int {
+func (t ProcTable) Kids() map[int][]int {
 	out := map[int][]int{}
 	for p, r := range t {
-		out[r.ppid] = append(out[r.ppid], p)
+		out[r.PPID] = append(out[r.PPID], p)
 	}
 	return out
 }
 
-// under is root and its descendants, parents first.
-func under(kids map[int][]int, root int) []int {
+// Under is root and its descendants, parents first.
+func Under(kids map[int][]int, root int) []int {
 	seen := map[int]bool{root: true}
 	out := []int{root}
 	for i := 0; i < len(out); i++ {
@@ -67,21 +67,21 @@ func under(kids map[int][]int, root int) []int {
 // minOld bytes (V0.freeze-old-work; 0 takes none). It skips roots whose
 // subtree holds a service (V0.services-not-jobs). A detached job left the
 // tree under the CLI and is not seen here.
-func (t procTable) RootsWith(cli int, cut time.Time, minOld uint64, service func(string) bool) []Root {
+func (t ProcTable) RootsWith(cli int, cut time.Time, minOld uint64, service func(string) bool) []Root {
 	if _, ok := t[cli]; !ok {
 		return nil
 	}
-	kids := t.kids()
+	kids := t.Kids()
 	here := map[int]bool{}
-	for _, p := range under(kids, cli) {
+	for _, p := range Under(kids, cli) {
 		if p != cli {
 			here[p] = true
 		}
 	}
 	sum := func(p int) uint64 {
 		var rss uint64
-		for _, q := range under(kids, p) {
-			rss += t[q].rss
+		for _, q := range Under(kids, p) {
+			rss += t[q].RSS
 		}
 		return rss
 	}
@@ -90,21 +90,21 @@ func (t procTable) RootsWith(cli int, cut time.Time, minOld uint64, service func
 	if minOld > 0 {
 		for _, p := range kids[cli] {
 			r := t[p]
-			if r.at.Before(cut) && agentShell(r.args) {
+			if r.at.Before(cut) && AgentShell(r.Args) {
 				if rss := sum(p); rss >= minOld {
 					elder[p] = true
-					out = append(out, Root{PID: p, Cmdline: r.args, RSS: rss})
+					out = append(out, Root{PID: p, Cmdline: r.Args, RSS: rss})
 				}
 			}
 		}
 	}
 	for p := range here {
 		r := t[p]
-		if r.at.Before(cut) || (here[r.ppid] && !t[r.ppid].at.Before(cut)) {
+		if r.at.Before(cut) || (here[r.PPID] && !t[r.PPID].at.Before(cut)) {
 			continue
 		}
 		inElder := false
-		for q, n := r.ppid, 0; here[q] && n < len(here); q, n = t[q].ppid, n+1 {
+		for q, n := r.PPID, 0; here[q] && n < len(here); q, n = t[q].PPID, n+1 {
 			if elder[q] {
 				inElder = true
 				break
@@ -113,10 +113,10 @@ func (t procTable) RootsWith(cli int, cut time.Time, minOld uint64, service func
 		if inElder {
 			continue
 		}
-		out = append(out, Root{PID: p, Cmdline: r.args, RSS: sum(p)})
+		out = append(out, Root{PID: p, Cmdline: r.Args, RSS: sum(p)})
 	}
 	if service != nil {
-		out = skipServices(out, here, kids, func(p int) string { return t[p].args }, service)
+		out = skipServices(out, here, kids, func(p int) string { return t[p].Args }, service)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].PID < out[j].PID })
 	return out
@@ -138,8 +138,8 @@ func EtimeSeconds(et string) int {
 }
 
 // parseTreePS reads the output of `ps -A -o` TreePS.
-func parseTreePS(out string, now time.Time) procTable {
-	t := procTable{}
+func parseTreePS(out string, now time.Time) ProcTable {
+	t := ProcTable{}
 	for _, ln := range strings.Split(out, "\n") {
 		f := strings.Fields(ln)
 		if len(f) < 6 || strings.HasPrefix(f[5], "Z") {
@@ -156,8 +156,8 @@ func parseTreePS(out string, now time.Time) procTable {
 			v, _ := strconv.ParseFloat(part, 64)
 			sec = sec*60 + v
 		}
-		t[pid] = procRow{pid: pid, ppid: ppid, rss: rss * 1024, cpu: sec,
-			at: now.Add(-time.Duration(EtimeSeconds(f[3])) * time.Second), args: strings.Join(f[6:], " ")}
+		t[pid] = ProcRow{pid: pid, PPID: ppid, RSS: rss * 1024, cpu: sec,
+			at: now.Add(-time.Duration(EtimeSeconds(f[3])) * time.Second), Args: strings.Join(f[6:], " ")}
 	}
 	return t
 }
@@ -183,7 +183,7 @@ type treeMark struct {
 }
 
 // Table is the host's live processes now; false when they cannot be read.
-func (r *TreeReader) Table(now time.Time) (procTable, bool) {
+func (r *TreeReader) Table(now time.Time) (ProcTable, bool) {
 	if r.PS != nil {
 		out, err := r.PS()
 		if err != nil {
@@ -196,14 +196,14 @@ func (r *TreeReader) Table(now time.Time) (procTable, bool) {
 		proc = "/proc"
 	}
 	boot, _ := BootTime(proc)
-	t := procTable{}
+	t := ProcTable{}
 	if err := procfs.EachPID(proc, func(pid int) {
 		st, ok := procfs.ReadStat(proc, pid)
 		if !ok || st.Zombie() {
 			return
 		}
-		t[pid] = procRow{pid: pid, ppid: st.PPID, rss: ReadRSS(proc, pid), cpu: float64(st.Ticks) / ClkTck,
-			at: boot.Add(time.Duration(st.Start) * time.Second / ClkTck), args: procfs.Cmdline(proc, pid)}
+		t[pid] = ProcRow{pid: pid, PPID: st.PPID, RSS: ReadRSS(proc, pid), cpu: float64(st.Ticks) / ClkTck,
+			at: boot.Add(time.Duration(st.Start) * time.Second / ClkTck), Args: procfs.Cmdline(proc, pid)}
 	}); err != nil {
 		return nil, false
 	}
@@ -220,7 +220,7 @@ func (r *TreeReader) Read(now time.Time, clis map[string]int) []learn.Reading {
 	if r.marks == nil {
 		r.marks = map[string]*treeMark{}
 	}
-	kids := t.kids()
+	kids := t.Kids()
 	var out []learn.Reading
 	for th, cli := range clis {
 		if _, ok := t[cli]; !ok {
@@ -235,9 +235,9 @@ func (r *TreeReader) Read(now time.Time, clis map[string]int) []learn.Reading {
 		rd := learn.Reading{Thread: th}
 		cpu := map[int]float64{}
 		grew := 0.0
-		for _, p := range under(kids, cli) {
+		for _, p := range Under(kids, cli) {
 			row := t[p]
-			rd.Work += row.rss
+			rd.Work += row.RSS
 			cpu[p] = row.cpu
 			if was, known := m.cpu[p]; known && row.cpu >= was {
 				grew += row.cpu - was

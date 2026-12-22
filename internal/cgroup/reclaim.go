@@ -201,7 +201,7 @@ func (g *JobGroups) anonRSS(ps []int) uint64 {
 		res, _ := strconv.ParseUint(f[1], 10, 64)
 		shared, _ := strconv.ParseUint(f[2], 10, 64)
 		if res > shared {
-			sum += (res - shared) * uint64(pageSize())
+			sum += (res - shared) * uint64(PageSize())
 		}
 	}
 	return sum
