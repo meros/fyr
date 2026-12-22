@@ -608,7 +608,11 @@ func workspaceText(w *core.Workspace) string {
 	if w.Base != "" {
 		from = " from " + w.Base
 	}
-	return fmt.Sprintf("Fyr made its worktree at %s on branch %s%s: work there (cd into it), and give that path to a subagent that works on this change. Fyr removes it only once nothing in it is uncommitted or unpushed.", w.Path, w.Branch, from)
+	hook := ""
+	if hookRunning(w.Path) { // V0.worktree-slow-hook
+		hook = " The checkout is complete, but the repo's post-checkout hook still runs there: what it sets up (for example node_modules) may be missing for a while. Read and edit now; do not install it yourself."
+	}
+	return fmt.Sprintf("Fyr made its worktree at %s on branch %s%s: work there (cd into it), and give that path to a subagent that works on this change. Fyr removes it only once nothing in it is uncommitted or unpushed.%s", w.Path, w.Branch, from, hook)
 }
 
 // allowedPRDir resolves rawDir for pr_create and ensures it stays inside the

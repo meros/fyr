@@ -49,6 +49,10 @@ func worktreeName(branch string) string {
 // worktree goes at <main checkout>/.claude/worktrees/<branch>: on the branch
 // when it exists, else on a new branch from r.From or origin's default
 // branch, with no upstream so a plain push never goes to the base.
+//
+// V0.worktree-slow-hook: it returns once the checkout is there, also while the
+// repo's post-checkout hook still runs (HookRunning), and a call that gave up
+// before that is picked up by the next one for the branch.
 func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -72,11 +76,14 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	if u, err := run(main, "remote", "get-url", "origin"); err == nil && u != "" {
 		ws.Repo = NormalizeRemote(u)
 	}
+	path := filepath.Join(main, WorktreeDir, worktreeName(branch))
+	if a := unclaimed(path, branch); a != nil {
+		return a.wait(ctx)
+	}
 	if path := checkedOut(ctx, main, branch); path != "" {
 		ws.Path = path
 		return ws, nil
 	}
-	path := filepath.Join(main, WorktreeDir, worktreeName(branch))
 	if _, err := os.Stat(path); err == nil {
 		return core.Workspace{}, fmt.Errorf("%s already exists and is not a worktree on %s; pick another branch", path, branch)
 	}
@@ -84,12 +91,8 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 		log.Printf("gitwt: %s not excluded from git status: %v", WorktreeDir, err)
 	}
 	if _, err := run(main, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
-		if _, err := run(main, "worktree", "add", path, branch); err != nil {
-			return core.Workspace{}, fmt.Errorf("git worktree add: %v", err)
-		}
-		ws.Path, ws.MadeByFyr = path, true
-		ws.Base = r.From
-		return ws, nil
+		ws.Path, ws.MadeByFyr, ws.Base = path, true, r.From
+		return startAdd(ctx, main, ws, path, branch).wait(ctx)
 	}
 	from := r.From
 	if from != "" {
@@ -99,11 +102,8 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	} else {
 		from = defaultBase(ctx, main)
 	}
-	if _, err := run(main, "worktree", "add", "--no-track", "-b", branch, path, from); err != nil {
-		return core.Workspace{}, fmt.Errorf("git worktree add: %v", err)
-	}
 	ws.Path, ws.MadeByFyr, ws.Base = path, true, from
-	return ws, nil
+	return startAdd(ctx, main, ws, "--no-track", "-b", branch, path, from).wait(ctx)
 }
 
 // checkedOut is the worktree of main's repo that has branch checked out,
