@@ -86,8 +86,15 @@ func (e *Engine) SettlesOnRequest(th string) bool {
 // Clock is the engine's now, for tools.Host (Now is the field that sets it).
 func (e *Engine) Clock() time.Time { return e.Now() }
 
-// RootPromptWhy is rootPrompt for tools.Host (RootPrompt is the hook field).
-func (e *Engine) RootPromptWhy() string { return e.rootPrompt() }
+// RootPromptWhy is why nothing can run as root here, for tools.Host: no
+// password prompt can show, and no passkey is set up (V0.root-any-host).
+func (e *Engine) RootPromptWhy() string {
+	why := e.rootPrompt()
+	if why != "" && len(e.RootInfo().Keys) > 0 {
+		return ""
+	}
+	return why
+}
 
 // ReadMessages is the last want messages of a thread as thread_read shows
 // them, and whether older events were left unread (V0.thread-read-messages).

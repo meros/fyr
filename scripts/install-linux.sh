@@ -95,6 +95,7 @@ helper=/usr/local/lib/fyr/agents-pressure-chown
 root_bin=/usr/local/libexec/fyr-root
 root_socket=/etc/systemd/system/fyr-root.socket
 root_service=/etc/systemd/system/fyr-root@.service
+root_policy=/usr/share/polkit-1/actions/io.github.meros.fyr.root.policy
 
 # root runs one command of the system part with sudo; --print only shows it.
 root() {
@@ -106,7 +107,7 @@ if [ "$mode" = uninstall ]; then
   echo "removing the unit and the root files with sudo:"
   root systemctl disable --now fyr.service || true
   root systemctl disable --now fyr-root.socket || true
-  root rm -f "$unit" "$slice" "$rule" "$helper" "$root_socket" "$root_service" "$root_bin"
+  root rm -f "$unit" "$slice" "$rule" "$helper" "$root_socket" "$root_service" "$root_policy" "$root_bin"
   [ "$(readlink "$binlink" 2>/dev/null)" != "$data/launcher/fyr" ] || rm -f "$binlink"
   root systemctl daemon-reload
   echo "stopped and removed fyr.service; data stays in $data, the config in $cfg, fyr-root's keys in /var/lib/fyr-root"
@@ -305,6 +306,25 @@ StateDirectory=fyr-root
 StateDirectoryMode=0700
 EOF
 
+# V0.root-any-host: what the password prompt says when it adds a key, as
+# nix/module.nix writes it.
+cat >"$stage/fyr-root.policy" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="io.github.meros.fyr.root-key">
+    <description>Let another device approve root commands on this computer through Fyr</description>
+    <message>Fyr: let another device approve root commands on this computer? Go on only if that device shows the same key as the end of this line: \$(command_line)</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">$root_bin</annotate>
+  </action>
+</policyconfig>
+EOF
+
 # The cgroups keys of the config, as the module writes them (nix/module.nix,
 # services.fyr.cgroups defaults). Other keys in the file are kept.
 cgroups='{"enable": true, "serverMemoryLow": "1G", "agentsMemoryHigh": "40%", "agentsMemoryMax": "46%", "agentsMemorySwapMax": "30%"'
@@ -377,7 +397,7 @@ if [ "$mode" = print ]; then
   done
   if [ -n "$root_helper" ]; then
     echo "as $user: download fyr-root-$target with the release and check its SHA256SUMS line"
-    for f in fyr-root.socket fyr-root@.service; do
+    for f in fyr-root.socket fyr-root@.service fyr-root.policy; do
       echo
       echo "---- $f"
       cat "$stage/$f"
@@ -491,6 +511,9 @@ if [ -n "$root_helper" ]; then
   root install -D -o root -g root -m 0755 "${dl:-<release>}/fyr-root-$target" "$root_bin"
   root install -D -m 0644 "$stage/fyr-root.socket" "$root_socket"
   root install -D -m 0644 "$stage/fyr-root@.service" "$root_service"
+  # A read-only /usr leaves polkit's own words in the prompt; the rest works.
+  root install -D -m 0644 "$stage/fyr-root.policy" "$root_policy" ||
+    echo "could not write $root_policy: the password prompt uses polkit's own words" >&2
 fi
 root systemctl daemon-reload
 root systemctl enable fyr.service

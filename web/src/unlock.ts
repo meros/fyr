@@ -11,6 +11,7 @@ import {
   setLockedHandler,
   setStepUpHandler,
 } from "./http.ts";
+import { rootKeyGone, rootKeyMade } from "./root-host.ts";
 import { frontPath } from "./urls.ts";
 
 /** What the front says of this device's lock (GET /api/front/state `lock`). Times are the front's clock, ISO. */
@@ -533,22 +534,33 @@ export async function makeRootKey(): Promise<
       body: credentialBody(c as PublicKeyCredential),
     });
     const key = (r.json as Json | null)?.key as Json | undefined;
-    return r.ok && key
-      ? { ok: true, fingerprint: String(key.fingerprint ?? "") }
-      : { ok: false, error: replyError(r) };
+    if (!r.ok || !key) return { ok: false, error: replyError(r) };
+    rootKeyMade(String(key.id));
+    return { ok: true, fingerprint: String(key.fingerprint ?? "") };
   } catch {
     return { ok: false, error: "Fyr is not reachable." };
   }
 }
 
-/** Forgets one of this device's Run as root keys, and takes it out of this machine's root helper. */
-export async function forgetRootKey(id: string): Promise<Outcome> {
+/** Forgets one of this device's Run as root keys, and takes it out of every host's root helper. `later` names the hosts
+ *  that are away: the front takes it out there once they are back (V0.root-any-host). */
+export async function forgetRootKey(
+  id: string,
+): Promise<Outcome & { later?: string[] }> {
   try {
     const r = await request(frontPath("/root/key/forget"), {
       method: "POST",
       body: { ID: id },
     });
-    return r.ok ? { ok: true } : { ok: false, error: replyError(r) };
+    if (!r.ok) return { ok: false, error: replyError(r) };
+    rootKeyGone(id);
+    const later = (r.json as { later?: unknown } | null)?.later;
+    return {
+      ok: true,
+      later: Array.isArray(later)
+        ? later.filter((x): x is string => typeof x === "string")
+        : [],
+    };
   } catch {
     return { ok: false, error: "Fyr is not reachable." };
   }
@@ -628,7 +640,7 @@ export async function approveRoot(
     return {
       ok: false,
       error:
-        "The host's root helper does not have this device's passkey for this address. Add it at the machine with `fyr root key add`.",
+        "This device's passkey is not set up on that host. Press Set up passkey.",
     };
   let c: Credential | null;
   try {

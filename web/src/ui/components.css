@@ -913,6 +913,15 @@ a.ui-btn { text-decoration: none; }
 .ui-code.runc-out { padding: 8px 10px; font-size: var(--fs-11); line-height: 16px; overflow-x: hidden; }
 .ui-card.runc .ui-callout.runc-root.no,
 .ui-card.dockrun .ui-callout.runc-root.no { padding: 6px 10px; font-size: var(--fs-12); line-height: 16px; border-radius: var(--ui-radius-s); }
+/* V0.root-any-host: the setup of a device on one host, in a Run card and in Settings. */
+.rootsetup { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: none; min-width: 0; padding: 10px 12px; font: var(--t-copy); border: 1px solid var(--line); border-radius: var(--ui-radius-s); }
+.rootprint { white-space: nowrap; }
+.rootsetup p { margin: 0; overflow-wrap: anywhere; }
+.rootsetup-key { font-size: var(--fs-16); line-height: 24px; font-weight: 600; letter-spacing: .04em; }
+.rootsetup-cmd { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.rootsetup-cmd > .ui-code { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.sg-c > .rootsetup { margin: 10px 12px; }
+.m-app .rootsetup .ui-btn { min-height: 44px; }
 .ui-card.runc .ui-btn.runc-more { align-self: flex-start; padding-inline: 6px; color: var(--ui-accent); }
 .ui-card.dockrun { margin: 0 24px; }
 /* V0.dock-run-spacing, Decision 0049 Pillar 4: .ask.dockrun and .ask.chiprun outrank `.ui-card.ask > .ab { gap: 0 }`. */

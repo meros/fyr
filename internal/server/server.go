@@ -40,6 +40,7 @@ import (
 	"github.com/meros/fyr/internal/projicon"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
+	"github.com/meros/fyr/internal/roothelper"
 	"github.com/meros/fyr/internal/setup"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/stream"
@@ -243,8 +244,11 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("POST /api/threads/{id}/focus", s.focus)
 	mux.HandleFunc("GET /api/commands", s.folderCommands)
 	mux.HandleFunc("POST /api/command", s.command)
-	mux.HandleFunc("POST /api/threads/{id}/root/begin", s.rootBegin) // V0.root-run
-	mux.HandleFunc("POST /api/root/forget", s.rootForget)            // V0.root-run: at a client's sign-out
+	mux.HandleFunc("POST /api/threads/{id}/root/begin", s.rootBegin)                                                             // V0.root-run
+	mux.HandleFunc("GET /api/root", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.RootInfo()) }) // V0.root-any-host
+	mux.HandleFunc("POST /api/root/offer", s.rootOffer)
+	mux.HandleFunc("POST /api/root/ask", s.rootAsk)
+	mux.HandleFunc("POST /api/root/forget", s.rootForget) // V0.root-run: at a client's sign-out
 	mux.HandleFunc("GET /api/quota", s.quota)
 	mux.HandleFunc("GET /api/usage", s.usage)
 	mux.HandleFunc("GET /api/usage/overhead", s.usageOverhead)
@@ -1306,6 +1310,38 @@ func (s *Server) rootForget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.WriteJSON(w, 200, map[string]any{"ok": true, "removed": n})
+}
+
+// rootOffer keeps a client's Run as root key until the owner adds it on this
+// host (V0.root-any-host): POST /api/root/offer {key}. It approves nothing.
+func (s *Server) rootOffer(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Key roothelper.Key `json:"key"`
+	}
+	if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+		return
+	}
+	if err := s.Engine.RootOffer(b.Key); err != nil {
+		api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, map[string]any{"ok": true})
+}
+
+// rootAsk shows the password prompt on this host's screen that adds an
+// offered key: POST /api/root/ask {id}. GET /api/root says how it went.
+func (s *Server) rootAsk(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		ID string `json:"id"`
+	}
+	if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+		return
+	}
+	if err := s.Engine.RootAskAdd(b.ID); err != nil {
+		api.WriteJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, map[string]any{"ok": true})
 }
 
 // rootBegin asks this host's root helper for a challenge over a Run as root

@@ -186,6 +186,13 @@ type Engine struct {
 	// RootSocket is the root helper's socket (V0.root-run); empty is
 	// roothelper.DefaultSocket.
 	RootSocket string
+	// RootOffers is the file of the keys that wait to be added to the
+	// helper (V0.root-any-host); RootBin and RootPkexec replace fyr-root and
+	// pkexec in tests.
+	RootOffers string
+	RootBin    string
+	RootPkexec string
+	rootSet    rootSetup
 	rootMu     sync.Mutex
 	rootOpen   map[string]*rootPending
 	// LongRunAfter is when a pressed run request that still runs tells the

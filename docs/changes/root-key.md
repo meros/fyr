@@ -11,3 +11,5 @@
 5. **Not here yet:** the Run card's phone flow, the one exception for a locked client, and removal at sign-out (0051 slice 2).
 
 *Tests:* `internal/session` `TestAClientMakesARootKeyApartFromItsUnlock`, `TestARootKeyNeedsUserVerification`; `internal/front` `TestAPhoneMakesARootKeyThatTheMachineAdds` (a locked read-only phone through a real front and a helper on a real socket: the challenge, the key, the page's state, the owner socket's list, added, Remove taking it out of the helper); `cmd/fyr` `TestFyrRootKeyAddTakesThePhonesKey`; web `devices.test.ts`.
+
+*Amended by V0.root-any-host: a key is sent to the host that should take it and added from a prompt on its screen; removing it reaches every host.*

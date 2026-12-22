@@ -259,6 +259,8 @@
         assert nixpkgs.lib.hasInfix "/bin/fyr-root serve --owner u --path " rootSvc.ExecStart && nixpkgs.lib.hasPrefix "/nix/store/" rootSvc.ExecStart;
         assert (builtins.fromJSON rooted.config.environment.etc."fyr-root/keys.json".text).keys == [ { id = "AAAA"; name = "phone"; publicKey = "pQ"; rpId = "host-a.example.ts.net"; origins = [ "https://host-a.example.ts.net" ]; synced = false; } ];
         assert builtins.any (p: (p.pname or "") == "fyr-root") rooted.config.environment.systemPackages;
+        # V0.root-any-host: the prompt that adds a key says what it does, and always asks.
+        assert builtins.any (p: (p.name or "") == "fyr-root-polkit-action" && nixpkgs.lib.hasInfix "auth_admin</allow_active>" p.text) rooted.config.environment.systemPackages;
         nixpkgs.legacyPackages.x86_64-linux.runCommand "fyr-module-check" { } "touch $out";
 
       nixosModules.fyr = import ./nix/module.nix self;

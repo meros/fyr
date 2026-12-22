@@ -9,9 +9,11 @@ package front
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -165,38 +167,194 @@ func (f *Front) rootKeyAPI(mux muxer, need browserGuard) {
 		if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
 			return
 		}
-		for _, k := range st.RootKeys(p.ID) {
-			if k.ID == b.ID {
-				f.forgetRootKey(k, "device:"+p.ID)
-				api.WriteJSON(w, 200, map[string]any{"ok": true})
+		k, ok := f.ownRootKey(p.ID, b.ID)
+		if !ok {
+			refuse(w, http.StatusNotFound, errors.New("this device made no such key"))
+			return
+		}
+		st.ForgetRootKey(k.ID, "device:"+p.ID)
+		// Out of every host's helper, not this machine's alone: later is the
+		// hosts that are away, which lose it when they are back.
+		later := f.forgetRootKeysEverywhere([]string{k.ID})
+		api.WriteJSON(w, 200, map[string]any{"ok": true, "later": later})
+	})
+	// V0.root-any-host: this client's key goes to the host that should take
+	// it. The front sends its own record of the key, never one from the page.
+	send := func(ask bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			p, ok := need(w, r)
+			if !ok {
 				return
 			}
-		}
-		refuse(w, http.StatusNotFound, errors.New("this device made no such key"))
-	})
-}
-
-// forgetRootKey drops a root key here and takes it out of this machine's
-// helper: removing takes less trust than adding (0051 3), so the owner's
-// user may.
-func (f *Front) forgetRootKey(k session.RootKey, by string) {
-	f.opt.Auth.ForgetRootKey(k.ID, by)
-	if c, err := roothelper.Dial(f.rootSocket()); err == nil {
-		if err := c.Remove(k.ID); err == nil {
-			log.Printf("root: %s took %s out of the helper", by, k.Name)
+			var b struct{ ID, Host string }
+			if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+				return
+			}
+			k, ok := f.ownRootKey(p.ID, b.ID)
+			if !ok {
+				refuse(w, http.StatusNotFound, errors.New("this device made no such key"))
+				return
+			}
+			l := f.byID(b.Host)
+			if l == nil {
+				refuse(w, http.StatusNotFound, errors.New("Fyr does not follow that host"))
+				return
+			}
+			key := roothelper.Key{ID: k.ID, Name: k.Name, PublicKey: k.Key, RPID: k.RPID, Origins: []string{k.Origin}, Synced: k.Synced}
+			steps := []struct {
+				path string
+				body any
+			}{{"/api/root/offer", map[string]any{"key": key}}}
+			if ask {
+				steps = append(steps, struct {
+					path string
+					body any
+				}{"/api/root/ask", map[string]any{"id": k.ID}})
+			}
+			for _, s := range steps {
+				var out struct {
+					Error string `json:"error"`
+				}
+				code, err := f.postHostJSON(r.Context(), l, p, originOf(r), s.path, s.body, hostCallTimeout, &out)
+				switch {
+				case err != nil:
+					refuse(w, http.StatusBadGateway, errors.New(l.name()+" does not answer"))
+					return
+				case code == http.StatusNotFound:
+					refuse(w, http.StatusBadGateway, errors.New(l.name()+" runs an older Fyr: update it first"))
+					return
+				case code != 200:
+					refuse(w, code, errors.New(nameOr(out.Error, "the host refused the key")))
+					return
+				}
+			}
+			if ask {
+				log.Printf("root: %s asked %s for the password to add %s", DeviceOf(r).Name, l.name(), k.Name)
+			}
+			api.WriteJSON(w, 200, map[string]any{"ok": true, "fingerprint": roothelper.Fingerprint(k.Key)})
 		}
 	}
-	f.rootView.mu.Lock()
-	f.rootView.at = time.Time{}
-	f.rootView.mu.Unlock()
+	mux.HandleFunc("POST /api/front/root/key/offer", send(false))
+	mux.HandleFunc("POST /api/front/root/key/ask", send(true))
 }
 
-// forgetRootKeysEverywhere takes a signed-out client's Run as root keys out
-// of this machine's helper and out of the helper of every host this front
-// follows that answers now (0051 3: signing the client out does it on every
-// host that can be reached). A host that is away keeps the key until the
-// owner removes it there with fyr root key remove.
-func (f *Front) forgetRootKeysEverywhere(ids []string) {
+// ownRootKey is client's key id.
+func (f *Front) ownRootKey(client, id string) (session.RootKey, bool) {
+	for _, k := range f.opt.Auth.RootKeys(client) {
+		if k.ID == id {
+			return k, true
+		}
+	}
+	return session.RootKey{}, false
+}
+
+// rootRemovalsKey keeps the keys that hosts still have to drop, by host id
+// (V0.root-any-host): a host that is away when a key is removed would
+// otherwise let a lost phone run as root there once it is back.
+const rootRemovalsKey = "front.rootRemovals"
+
+const rootRemovalTick = 30 * time.Second
+
+func (f *Front) rootRemovals() map[string][]string {
+	m := map[string][]string{}
+	if f.opt.Store == nil {
+		return m
+	}
+	raw, err := f.opt.Store.GetKV(rootRemovalsKey)
+	if err != nil {
+		log.Printf("root: removals: %v", err)
+	}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			log.Printf("root: removals: %v", err)
+		}
+	}
+	return m
+}
+
+// editRootRemovals changes the kept removals of one host.
+func (f *Front) editRootRemovals(host string, ids []string, owed bool) {
+	if f.opt.Store == nil || host == "" {
+		return
+	}
+	f.rootRemMu.Lock()
+	defer f.rootRemMu.Unlock()
+	m := f.rootRemovals()
+	was := len(m[host])
+	keep := slices.DeleteFunc(m[host], func(id string) bool { return slices.Contains(ids, id) })
+	if owed {
+		keep = append(keep, ids...)
+	} else if len(keep) == was {
+		return
+	}
+	if m[host] = keep; len(keep) == 0 {
+		delete(m, host)
+	}
+	b, _ := json.Marshal(m)
+	if err := f.opt.Store.SetKV(rootRemovalsKey, string(b)); err != nil {
+		log.Printf("root: removals: %v", err)
+	}
+}
+
+// retryRootRemovals sends each host that is online the removals it owes.
+func (f *Front) retryRootRemovals() {
+	f.rootRemMu.Lock()
+	m := f.rootRemovals()
+	f.rootRemMu.Unlock()
+	for host, ids := range m {
+		l := f.byID(host)
+		if l == nil {
+			continue // it may be paired again
+		}
+		f.mu.Lock()
+		online := l.online
+		f.mu.Unlock()
+		if online && f.dropRootKeys(l, ids) {
+			f.editRootRemovals(host, ids, false)
+		}
+	}
+}
+
+// watchRootRemovals retries until ctx ends.
+func (f *Front) watchRootRemovals(ctx context.Context) {
+	t := time.NewTicker(rootRemovalTick)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			f.retryRootRemovals()
+		}
+	}
+}
+
+// dropRootKeys takes keys out of one host's helper; false when it did not.
+func (f *Front) dropRootKeys(l *link, ids []string) bool {
+	var out struct {
+		Removed int    `json:"removed"`
+		Error   string `json:"error"`
+	}
+	code, err := f.postHostJSON(context.Background(), l, principal.Principal{}, "", "/api/root/forget", map[string]any{"ids": ids}, hostCallTimeout, &out)
+	switch {
+	case err != nil:
+		log.Printf("root: %s did not answer; it drops a removed Run as root key once it is back: %v", l.name(), err)
+		return false
+	case code != 200:
+		log.Printf("root: %s kept a removed Run as root key (%d), Fyr tries again: %s", l.name(), code, out.Error)
+		return false
+	case out.Removed > 0:
+		log.Printf("root: %s took %d removed Run as root keys out of its helper", l.name(), out.Removed)
+	}
+	return true
+}
+
+// forgetRootKeysEverywhere takes Run as root keys (a signed-out client's, or
+// one the owner removed) out of this machine's helper and out of the helper
+// of every host this front follows (0051 3). A host that does not answer
+// owes the removal, which is kept across a restart and sent when it is back
+// (V0.root-any-host); it returns those hosts' names.
+func (f *Front) forgetRootKeysEverywhere(ids []string) []string {
 	for _, id := range ids {
 		if c, err := roothelper.Dial(f.rootSocket()); err == nil {
 			_ = c.Remove(id)
@@ -205,25 +363,27 @@ func (f *Front) forgetRootKeysEverywhere(ids []string) {
 	f.rootView.mu.Lock()
 	f.rootView.at = time.Time{}
 	f.rootView.mu.Unlock()
+	later := []string{}
+	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, l := range f.all() {
+		f.mu.Lock()
+		id, online := f.idOfLocked(l), l.online
+		f.mu.Unlock()
+		f.editRootRemovals(id, ids, true) // owed until the host says it is gone
 		wg.Add(1)
-		go func(l *link) {
+		go func() {
 			defer wg.Done()
-			var out struct {
-				Removed int    `json:"removed"`
-				Error   string `json:"error"`
+			if online && f.dropRootKeys(l, ids) {
+				f.editRootRemovals(id, ids, false)
+				return
 			}
-			code, err := f.postHostJSON(context.Background(), l, principal.Principal{}, "", "/api/root/forget", map[string]any{"ids": ids}, 10*time.Second, &out)
-			switch {
-			case err != nil:
-				log.Printf("root: %s did not answer; a signed-out device's Run as root keys stay in its helper: %v", l.name(), err)
-			case code != 200:
-				log.Printf("root: %s kept a signed-out device's Run as root keys (%d): %s", l.name(), code, out.Error)
-			case out.Removed > 0:
-				log.Printf("root: %s took %d of a signed-out device's Run as root keys out of its helper", l.name(), out.Removed)
-			}
-		}(l)
+			mu.Lock()
+			later = append(later, l.name())
+			mu.Unlock()
+		}()
 	}
 	wg.Wait()
+	slices.Sort(later)
+	return later
 }

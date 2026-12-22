@@ -291,6 +291,9 @@ func TestInstallLinuxRootHelper(t *testing.T) {
 		"StateDirectoryMode=0700",
 		"root: install -D -o root -g root -m 0755 <release>/fyr-root-linux-",
 		"root: systemctl enable --now fyr-root.socket",
+		"---- fyr-root.policy", // V0.root-any-host
+		"shows the same key as the end of this line: $(command_line)</message>",
+		`exec.path">/usr/local/libexec/fyr-root</annotate>`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)

@@ -92,22 +92,6 @@ export function rootKeysHere(
   return (root?.keys ?? []).filter((k) => k.rpId === host.toLowerCase());
 }
 
-/** What a key's row says. */
-export function rootKeyWords(k: RootKeyRow): string {
-  const synced = k.synced
-    ? " Synced by this phone's account, which then also guards root."
-    : "";
-  if (k.added)
-    return (
-      "Added on this machine: this device can approve Run as root here." +
-      synced
-    );
-  return (
-    "Waits to be added: on the machine, run fyr root key add and check that it shows this fingerprint." +
-    synced
-  );
-}
-
 const HOW: Record<string, string> = {
   local: "Link from the host",
   tailnet: "Tailscale",

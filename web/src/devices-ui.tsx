@@ -35,7 +35,6 @@ import {
   enrol,
   forgetRootKey,
   inDesktopApp,
-  makeRootKey,
   passkeysWork,
 } from "./unlock.ts";
 
@@ -126,6 +125,19 @@ export function DevicesPage({
     env.saved();
     reload();
   };
+  // V0.root-any-host: a host that is away loses the key once it is back, and the owner is told which.
+  const forgetKey = async (id: string) => {
+    let later: string[] = [];
+    await ceremony(async () => {
+      const r = await forgetRootKey(id);
+      later = (r.ok && r.later) || [];
+      return r;
+    });
+    if (later.length)
+      setMsg(
+        `Removed. ${later.join(" and ")} did not answer: the key is taken out there once it is back.`,
+      );
+  };
   const { signedIn, waiting } = splitDevices(s);
   const ro = env.readOnly || busy;
   const you = s.you;
@@ -208,8 +220,7 @@ export function DevicesPage({
           root={s.root}
           host={typeof location !== "undefined" ? location.hostname : ""}
           disabled={ro}
-          onMake={() => void ceremony(makeRootKey)}
-          onForget={(id) => void ceremony(() => forgetRootKey(id))}
+          onForget={(id) => void forgetKey(id)}
         />
       )}
       {!!s.blocked?.length && (

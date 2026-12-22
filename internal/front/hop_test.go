@@ -72,6 +72,7 @@ var routes = map[string]routeClass{
 	"POST /api/front/auth/revoke": local, "POST /api/front/auth/allow": local, "POST /api/front/auth/add": local, "POST /api/front/auth/mode": local, "POST /api/front/auth/readonly": local,
 	"POST /api/front/auth/passkey/challenge": local, "POST /api/front/auth/passkey/enrol": local, "POST /api/front/auth/unlock": local, "POST /api/front/auth/lock": local, "POST /api/front/auth/unlock-setup": local, "POST /api/front/auth/unlock-remove": local, "POST /api/front/auth/confirm": local, // V0.passkey-unlock, V0.passkey-step-up
 	"POST /api/front/root/key/challenge": local, "POST /api/front/root/key": local, "POST /api/front/root/key/forget": local, // V0.root-key
+	"POST /api/front/root/key/offer": local, "POST /api/front/root/key/ask": local, // V0.root-any-host: the front's own record goes to the host (rootkey_test.go)
 	"/mcp": local, "/": local,
 	// V0.forwarded-ports: the front makes the forward itself; it asks the host for the thread's ports as the device,
 	// which the forward tests hold (a call that names no host reaches none).

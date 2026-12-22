@@ -162,3 +162,20 @@ func TestFyrRootKeyAddTakesThePhonesKey(t *testing.T) {
 		t.Fatalf("export: %+v %v", k, err)
 	}
 }
+
+// V0.root-any-host: a key offered to this host is found without an owner
+// socket (a host that serves no web page has none); one the helper has is not.
+func TestFyrRootKeyAddTakesAKeyOfferedToThisHost(t *testing.T) {
+	data := t.TempDir()
+	k := phoneKey("phone")
+	if err := roothelper.WriteOffers(filepath.Join(data, roothelper.OffersFile), []roothelper.Offer{{Key: k, At: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := waitingKey(data, roothelper.AddArg(roothelper.Fingerprint(k.PublicKey)), nil, time.Now())
+	if err != nil || got.ID != k.ID {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := waitingKey(data, "", map[string]bool{k.ID: true}, time.Now()); err == nil {
+		t.Fatal("a key the helper has still waits")
+	}
+}

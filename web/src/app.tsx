@@ -56,7 +56,7 @@ import { HostMarksContext } from "./host-mark-ui.tsx";
 import { DeployMark } from "./deploy-ui.tsx";
 import { SystemBanner } from "./system-banner-ui.tsx";
 import { LockMark } from "./lock-mark-ui.tsx";
-import { RootKeysContext } from "./runcard-ui.tsx";
+import { RootKeysContext } from "./root-host.ts";
 import type { HostId } from "./hostid.ts";
 import { liveTrain, trainMark } from "./train.ts";
 import { BottomSheet, installPress, Pop } from "./motion-ui.tsx";

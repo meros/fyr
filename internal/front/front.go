@@ -133,6 +133,7 @@ type Front struct {
 	fwConns     forwardConns           // V0.readonly-client: their open connections, by client
 	opt         Options
 	streams     streams
+	rootRemMu   sync.Mutex     // V0.root-any-host: the kept removals
 	rootView    rootHelperView // V0.root-key: what this machine's fyr-root said
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
 	authTicks atomic.Int64
@@ -435,6 +436,8 @@ func (f *Front) Run(ctx context.Context) {
 	f.mu.Unlock()
 	wg.Add(1)
 	go func() { defer wg.Done(); f.watchAuth(ctx) }()
+	wg.Add(1)
+	go func() { defer wg.Done(); f.watchRootRemovals(ctx) }()
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

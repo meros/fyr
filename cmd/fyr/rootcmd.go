@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/meros/fyr/internal/roothelper"
 	"github.com/meros/fyr/internal/session"
@@ -25,17 +26,14 @@ import (
 const rootUsage = `usage:
   fyr root status                  whether this host has the helper, and its keys
   fyr root key list                the keys that may approve Run as root
-  fyr root key add [NAME|FILE|-]   add the key your phone made (Settings → Sign-in → Run as root),
-                                   or one from a file; asks for your password
+  fyr root key add [KEY|FILE|-]    let the phone or computer whose key waits here (Set up passkey on a
+                                   Run card, or in Settings → Sign-in) approve root commands on this
+                                   machine; KEY is its fingerprint or name; asks for your password
   fyr root key export [NAME]       print a phone's key as JSON, to add it on another machine
   fyr root key remove ID|NAME      take a key out (no password: removing takes less trust)
   -socket PATH                     the helper's socket (default ` + roothelper.DefaultSocket + `)
   -data DIR                        Fyr's data folder (its owner socket)
 `
-
-// helperPaths are where the NixOS module and scripts/install-linux.sh put
-// fyr-root, both root's.
-var helperPaths = []string{"/run/current-system/sw/bin/fyr-root", "/usr/local/libexec/fyr-root"}
 
 func rootCommand(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fl := flag.NewFlagSet("fyr root", flag.ContinueOnError)
@@ -99,7 +97,14 @@ func rootCommand(args []string, stdin io.Reader, stdout, stderr io.Writer) error
 			}
 			return rootKeyAdd(k, raw, arg == "-", stdout, stderr)
 		}
-		k, err := madeKey(*data, arg, true)
+		have := map[string]bool{}
+		if c, err := roothelper.Dial(*sock); err == nil {
+			ks, _ := c.Keys()
+			for _, k := range ks {
+				have[k.ID] = true
+			}
+		}
+		k, err := waitingKey(*data, arg, have, time.Now())
 		if err != nil {
 			return err
 		}
@@ -155,15 +160,9 @@ func describeKey(k roothelper.Key) string {
 // rootKeyAdd shows the key, then runs fyr-root key add as root with it on
 // stdin. On a terminal the password prompt is sudo's, else pkexec's.
 func rootKeyAdd(k roothelper.Key, raw []byte, fromStdin bool, stdout, stderr io.Writer) error {
-	helper := ""
-	for _, p := range helperPaths {
-		if _, err := os.Stat(p); err == nil {
-			helper = p
-			break
-		}
-	}
+	helper := roothelper.Bin()
 	if helper == "" {
-		return fmt.Errorf("fyr-root is not installed (looked in %s): enable services.fyr.rootHelper, or run scripts/install-linux.sh --root-helper", strings.Join(helperPaths, ", "))
+		return fmt.Errorf("fyr-root is not installed (looked in %s): enable services.fyr.rootHelper, or run scripts/install-linux.sh --root-helper", strings.Join(roothelper.BinPaths, ", "))
 	}
 	io.WriteString(stdout, describeKey(k))
 	elevate := "pkexec"
@@ -188,45 +187,88 @@ func isFile(p string) bool {
 // owner socket: the one named by its name, id or fingerprint, else the only
 // one; notAdded skips the ones this machine's helper has.
 func madeKey(data, name string, notAdded bool) (roothelper.Key, error) {
-	out, err := ownerCall(data, "GET", session.OwnerPathRootKeys, nil)
+	ks, err := madeKeys(data, notAdded)
 	if err != nil {
 		return roothelper.Key{}, err
 	}
+	return pickKey(ks, name)
+}
+
+func madeKeys(data string, notAdded bool) ([]roothelper.Key, error) {
+	out, err := ownerCall(data, "GET", session.OwnerPathRootKeys, nil)
+	if err != nil {
+		return nil, err
+	}
 	var st struct {
-		Helper bool `json:"helper"`
-		Keys   []struct {
-			ID          string `json:"id"`
-			Key         string `json:"publicKey"`
-			RPID        string `json:"rpId"`
-			Origin      string `json:"origin"`
-			Synced      bool   `json:"synced"`
-			Name        string `json:"name"`
-			Fingerprint string `json:"fingerprint"`
-			Added       bool   `json:"added"`
+		Keys []struct {
+			ID     string `json:"id"`
+			Key    string `json:"publicKey"`
+			RPID   string `json:"rpId"`
+			Origin string `json:"origin"`
+			Synced bool   `json:"synced"`
+			Name   string `json:"name"`
+			Added  bool   `json:"added"`
 		} `json:"keys"`
 	}
 	b, _ := json.Marshal(out)
 	json.Unmarshal(b, &st)
-	squash := func(s string) string { return strings.ReplaceAll(s, " ", "") }
-	var hit []roothelper.Key
-	var names []string
+	var ks []roothelper.Key
 	for _, k := range st.Keys {
 		if notAdded && k.Added {
 			continue
 		}
-		if name != "" && k.ID != name && k.Name != name && squash(k.Fingerprint) != squash(name) {
+		ks = append(ks, roothelper.Key{ID: k.ID, Name: k.Name, PublicKey: k.Key, RPID: k.RPID, Origins: []string{k.Origin}, Synced: k.Synced})
+	}
+	return ks, nil
+}
+
+// waitingKey is the key to add here (V0.root-any-host): one a front sent to
+// this host (the offers in the data folder), or one a client made on this
+// machine's own front. have are the ids the helper has already. A host that
+// serves no web page has no owner socket, and an offer is enough.
+func waitingKey(data, name string, have map[string]bool, now time.Time) (roothelper.Key, error) {
+	offers, oerr := roothelper.ReadOffers(filepath.Join(data, roothelper.OffersFile), now)
+	made, merr := madeKeys(data, true)
+	var ks []roothelper.Key
+	seen := map[string]bool{}
+	add := func(k roothelper.Key) {
+		if !have[k.ID] && !seen[k.ID] {
+			ks, seen[k.ID] = append(ks, k), true
+		}
+	}
+	for _, o := range offers {
+		add(o.Key)
+	}
+	for _, k := range made {
+		add(k)
+	}
+	if len(ks) == 0 && (oerr != nil || merr != nil) {
+		return roothelper.Key{}, errors.Join(oerr, merr)
+	}
+	return pickKey(ks, name)
+}
+
+// pickKey is the one key name means (its name, id or fingerprint), else the
+// only one.
+func pickKey(ks []roothelper.Key, name string) (roothelper.Key, error) {
+	var hit []roothelper.Key
+	var names []string
+	for _, k := range ks {
+		fp := roothelper.Fingerprint(k.PublicKey)
+		if name != "" && k.ID != name && k.Name != name && !roothelper.SameFingerprint(fp, name) {
 			continue
 		}
-		hit = append(hit, roothelper.Key{ID: k.ID, Name: k.Name, PublicKey: k.Key, RPID: k.RPID, Origins: []string{k.Origin}, Synced: k.Synced})
-		names = append(names, fmt.Sprintf("  %s  %s", k.Fingerprint, k.Name))
+		hit = append(hit, k)
+		names = append(names, fmt.Sprintf("  %s  %s", roothelper.AddArg(fp), k.Name))
 	}
+	const how = "on your phone press Set up passkey on a Run as root card, or in Settings → Sign-in → Run as root"
 	switch {
 	case len(hit) == 1:
 		return hit[0], nil
 	case len(hit) == 0 && name != "":
-		return roothelper.Key{}, fmt.Errorf("no key %q waits to be added: make one on your phone in Settings → Sign-in → Run as root", name)
+		return roothelper.Key{}, fmt.Errorf("no key %q waits to be added: %s", name, how)
 	case len(hit) == 0:
-		return roothelper.Key{}, errors.New("no key waits to be added: make one on your phone in Settings → Sign-in → Run as root, then run this again")
+		return roothelper.Key{}, fmt.Errorf("no key waits to be added: %s, then run this again", how)
 	}
 	return roothelper.Key{}, fmt.Errorf("%d keys wait; name one by its fingerprint or name:\n%s", len(hit), strings.Join(names, "\n"))
 }

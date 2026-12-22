@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -159,5 +160,120 @@ func TestAPhoneMakesARootKeyThatTheMachineAdds(t *testing.T) {
 	})
 	if got := a.RootKeys(phone.Client()); len(got) != 0 {
 		t.Fatalf("the front kept %+v", got)
+	}
+}
+
+// V0.root-any-host: a phone's key goes to the host it names, from the front's
+// own record; a locked phone may offer it and may not ask for the password.
+// A removed key is owed by a host that is away, and leaves it once it is back.
+func TestARootKeyReachesAnotherHostAndLeavesItWhenItIsBack(t *testing.T) {
+	var mu sync.Mutex
+	var calls []string
+	bodies := map[string]string{}
+	broken := true
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, r.URL.Path)
+		bodies[r.URL.Path] = string(b)
+		if r.URL.Path == "/api/root/forget" && broken {
+			w.WriteHeader(502)
+		}
+		w.Write([]byte(`{"ok":true,"removed":1}`))
+	}))
+	defer host.Close()
+	saw := func(path string) (string, int) {
+		mu.Lock()
+		defer mu.Unlock()
+		n := 0
+		for _, c := range calls {
+			if c == path {
+				n++
+			}
+		}
+		return bodies[path], n
+	}
+	a, err := session.Open(&memKV{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, phone := a.Mint(session.HowLink, "phone")
+	kv := &memKV{}
+	f := New(Options{ID: "FRNT-0000-0000-0000", Name: "front", BuildID: "b", Auth: a, Store: kv, RootSocket: filepath.Join(t.TempDir(), "none"),
+		Web: fstest.MapFS{"index.html": {Data: []byte("<title>Fyr</title>")}}}, []HostConfig{{Name: "laptop", URL: host.URL}})
+	l := f.all()[0]
+	f.mu.Lock()
+	f.pins = map[string]string{"laptop": "LAPT-0000-0000-0000"}
+	l.online = true
+	f.mu.Unlock()
+	fs := httptest.NewServer(f.Handler())
+	defer fs.Close()
+	send := func(path, body string) (int, map[string]any) {
+		req, _ := http.NewRequest("POST", fs.URL+path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: session.Cookie, Value: tok})
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Fyr", "1")
+		req.Header.Set("Origin", fs.URL)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var m map[string]any
+		json.NewDecoder(resp.Body).Decode(&m)
+		return resp.StatusCode, m
+	}
+	_, m := send("/api/front/root/key/challenge", "{}")
+	ch, _ := base64.RawURLEncoding.DecodeString(m["publicKey"].(map[string]any)["challenge"].(string))
+	body, _ := json.Marshal(softkey.New().Create(ch, fs.URL, "127.0.0.1"))
+	_, m = send("/api/front/root/key", string(body))
+	key := m["key"].(map[string]any)
+	id := key["id"].(string)
+	to := `{"ID":"` + id + `","Host":"LAPT-0000-0000-0000"}`
+
+	a.SetReadOnly(phone.Client(), true, "test")
+	if code, m := send("/api/front/root/key/offer", to); code != 200 || m["fingerprint"] != key["fingerprint"] {
+		t.Fatalf("offer: %d %v", code, m)
+	}
+	if b, n := saw("/api/root/offer"); n != 1 || !strings.Contains(b, key["publicKey"].(string)) {
+		t.Fatalf("the host got %q (%d)", b, n)
+	}
+	if code, _ := send("/api/front/root/key/ask", to); code != 403 {
+		t.Fatalf("a locked phone opened a password prompt: %d", code)
+	}
+	a.SetReadOnly(phone.Client(), false, "test")
+	if code, m := send("/api/front/root/key/ask", to); code != 200 {
+		t.Fatalf("ask: %d %v", code, m)
+	}
+	if b, n := saw("/api/root/ask"); n != 1 || !strings.Contains(b, id) {
+		t.Fatalf("the host got %q (%d)", b, n)
+	}
+	if code, _ := send("/api/front/root/key/offer", `{"ID":"`+id+`","Host":"none"}`); code != 404 {
+		t.Fatalf("an unknown host: %d", code)
+	}
+	if code, _ := send("/api/front/root/key/offer", `{"ID":"stranger","Host":"LAPT-0000-0000-0000"}`); code != 404 {
+		t.Fatalf("a key this device did not make: %d", code)
+	}
+
+	code, m := send("/api/front/root/key/forget", `{"ID":"`+id+`"}`)
+	if later, _ := m["later"].([]any); code != 200 || len(later) != 1 || later[0] != "laptop" {
+		t.Fatalf("forget: %d %v", code, m)
+	}
+	f.retryRootRemovals()
+	if got := f.rootRemovals()["LAPT-0000-0000-0000"]; len(got) != 1 || got[0] != id {
+		t.Fatalf("the front forgot what the host owes: %v", got)
+	}
+	mu.Lock()
+	broken = false
+	mu.Unlock()
+	f.retryRootRemovals()
+	if got := f.rootRemovals(); len(got) != 0 {
+		t.Fatalf("still owed: %v", got)
+	}
+	_, n := saw("/api/root/forget")
+	f.retryRootRemovals()
+	if _, again := saw("/api/root/forget"); again != n {
+		t.Fatal("a removal that was done was sent again")
 	}
 }

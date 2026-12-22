@@ -4,7 +4,7 @@
 // helper; this is its entry point.
 //
 //	fyr-root serve --owner USER      one connection on fd 0 (systemd Accept=yes)
-//	fyr-root key add                 as root: add the key read from stdin
+//	fyr-root key add [FINGERPRINT]   as root: add the key read from stdin, only if its fingerprint is this one
 //	fyr-root key list                as root: the keys in force
 //	fyr-root key remove ID|NAME      as root: take a key out of force
 //
@@ -33,7 +33,7 @@ var version = "dev"
 
 const usage = `usage:
   fyr-root serve --owner USER [--state DIR] [--keys FILE] [--path PATH]
-  fyr-root key add [--state DIR] [--keys FILE]   (as root; the key as JSON on stdin)
+  fyr-root key add [--state DIR] [--keys FILE] [FINGERPRINT]   (as root; the key as JSON on stdin)
   fyr-root key list [--state DIR] [--keys FILE]
   fyr-root key remove [--state DIR] [--keys FILE] ID|NAME
   fyr-root --version`
@@ -49,7 +49,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	switch args[0] {
 	case "--version", "version":
-		fmt.Fprintf(stdout, "fyr-root %s, protocol %d\n", version, roothelper.Version)
+		fmt.Fprintf(stdout, "fyr-root %s, protocol %d, %s\n", version, roothelper.Version, roothelper.ChecksFingerprint)
 		return 0
 	case "serve":
 		return serve(args[1:], stderr)
@@ -168,7 +168,7 @@ func key(op string, args []string, stdin io.Reader, stdout, stderr io.Writer) in
 	st := roothelper.Store{Dir: *state, Fixed: *keys, Warn: func(f string, a ...any) { fmt.Fprintf(stderr, f+"\n", a...) }}
 	switch op {
 	case "add":
-		if fs.NArg() != 0 {
+		if fs.NArg() > 1 {
 			fmt.Fprintln(stderr, usage)
 			return 64
 		}
@@ -181,6 +181,12 @@ func key(op string, args []string, stdin io.Reader, stdout, stderr io.Writer) in
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&k); err != nil {
 			fmt.Fprintf(stderr, "the key on stdin: %v\n", err)
+			return 1
+		}
+		// V0.root-any-host: the password prompt showed this fingerprint, so
+		// the key that came on stdin must be that one.
+		if want := fs.Arg(0); want != "" && !roothelper.SameFingerprint(want, roothelper.Fingerprint(k.PublicKey)) {
+			fmt.Fprintf(stderr, "not added: the key's fingerprint is %s, not %s\n", roothelper.Fingerprint(k.PublicKey), want)
 			return 1
 		}
 		k.Added = time.Time{}
