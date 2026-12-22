@@ -2,45 +2,52 @@
 // custom property a stylesheet reads exists, and the nine row states keep their colours: four hues, the rest neutral.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { h } from "preact";
+import { cssFor, cssRules, declaration, sourceFiles } from "./source.ts";
+import { withMount } from "./dom.ts";
+import { Rail } from "../src/inbox.tsx";
+import { sections } from "../src/store.ts";
 
-const src = new URL("../src/", import.meta.url).pathname;
-function files(dir: string, ext: RegExp): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? files(join(dir, e.name), ext) : ext.test(e.name) ? [join(dir, e.name)] : [],
-  );
-}
-const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
-const css = files(src, /\.css$/).map((p) => ({ name: p.slice(src.length), text: strip(readFileSync(p, "utf8")) }));
-const ts = files(src, /\.tsx?$/).map((p) => readFileSync(p, "utf8")).join("\n");
+const css = sourceFiles(/\.css$/);
+const ts = sourceFiles(/\.tsx?$/)
+  .map((f) => f.code)
+  .join("\n");
+/** The palette's own definitions: the tokens on the root and the skins' and themes' blocks. */
+const PALETTE_RULE = /^:root|data-theme|^\[data-skin|^html\[/;
 
-test("a state hue is mixed only where its tiers are defined (base.css, the skins)", () => {
-  const bad = css
-    .filter((s) => s.name !== "base.css" && s.name !== "ui/themes.css")
-    .flatMap((s) => [...s.text.matchAll(/color-mix\(in srgb, ?var\(--(signal-ink|harbour|calm|beam)\)[^)]*\)/g)].map((m) => `${s.name}: ${m[0]}`));
+test("a state hue is mixed only where its tiers are defined (the palette's root and skin blocks)", () => {
+  const bad = cssRules()
+    .filter((r) => !PALETTE_RULE.test(r.selector))
+    .flatMap((r) => [...r.body.matchAll(/color-mix\(in srgb, ?var\(--(signal-ink|harbour|calm|beam)\)[^)]*\)/g)].map((m) => `${r.path} ${r.selector}: ${m[0]}`));
   assert.deepEqual(bad, [], "write var(--<hue>-wash|tint|border) (design/system/README.md, Colour)");
 });
 
 test("every custom property a stylesheet reads is defined in a stylesheet or set by the client", () => {
   const defined = new Set([
-    ...css.flatMap((s) => [...s.text.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])),
+    ...css.flatMap((s) => [...s.code.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])),
     ...[...ts.matchAll(/["'`](--[\w-]+)["'`]|(--[\w-]+)\s*:/g)].map((m) => m[1] ?? m[2]),
   ]);
-  const missing = [...new Set(css.flatMap((s) => [...s.text.matchAll(/var\((--[\w-]+)/g)].map((m) => `${s.name}: ${m[1]}`)))].filter(
+  const missing = [...new Set(css.flatMap((s) => [...s.code.matchAll(/var\((--[\w-]+)/g)].map((m) => `${s.path}: ${m[1]}`)))].filter(
     (u) => !defined.has(u.split(": ")[1]),
   );
   assert.deepEqual(missing, [], "an undefined property silently falls back (or draws nothing)");
 });
 
 test("the row states: four hues, the rest neutral", () => {
-  const base = css.find((s) => s.name === "base.css")!.text;
-  const colour = (cls: string) => base.match(new RegExp(`\\.${cls}(?:,[^{]*)?\\{color:var\\((--[\\w-]+)\\)`))?.[1];
+  /** The colour the plain rule for `.cls` (alone or in a list) gives, wherever it lives. */
+  const colour = (cls: string) => {
+    const hits = cssFor(`.${cls}`)
+      .filter((r) => !r.media)
+      .map((r) => /^color:var\((--[\w-]+)\)$/.exec(r.body)?.[1])
+      .filter(Boolean);
+    assert.equal(hits.length, 1, `one rule colours .${cls}`);
+    return hits[0];
+  };
   assert.deepEqual(
     { ask: colour("s-ask"), fail: colour("s-fail"), block: colour("s-block"), done: colour("s-done"), set: colour("s-set"), work: colour("s-work") },
     { ask: "--beam-icon", fail: "--signal-ink", block: "--harbour", done: "--ink", set: "--calm", work: "--ink-muted" },
   );
-  assert.match(base, /\.s-work,\.s-wait,\.s-seen,\.s-snz,\.s-arch\{color:var\(--ink-muted\)\}/);
+  for (const cls of ["s-wait", "s-seen", "s-snz", "s-arch"]) assert.equal(colour(cls), "--ink-muted", `.${cls} is neutral`);
 });
 
 // V0.calm-chrome: red (signal) means something failed and needs the owner, amber (beam) means needs you. Every rule
@@ -90,11 +97,10 @@ test("signal and beam are used only where something failed or needs the owner (t
   const allowed = new Set([...FAILED, ...DESTROYS, ...NEEDS_YOU, ...LATER]);
   const used = new Map<string, string>();
   for (const s of css) {
-    if (s.name.startsWith("ui/")) continue; // the kit's tones (err, beam) are chosen per use in the components
-    for (const m of s.text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const m of s.code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const sel = m[1].trim().replace(/\s+/g, " ");
-      if (/^:root|data-theme|^\[data-skin|^html\[/.test(sel)) continue; // the palette's definitions
-      if (/var\(--(signal|beam)[\w-]*\)/.test(m[2])) used.set(sel, s.name);
+      if (PALETTE_RULE.test(sel)) continue; // the palette's definitions
+      if (/var\(--(signal|beam)[\w-]*\)/.test(m[2])) used.set(sel, s.path);
     }
   }
   const stray = [...used].filter(([sel]) => !allowed.has(sel)).map(([sel, f]) => `${f}: ${sel}`);
@@ -103,8 +109,21 @@ test("signal and beam are used only where something failed or needs the owner (t
   assert.deepEqual(stale, [], "the selector no longer uses signal or beam: take it off the list");
 });
 
-test("the Settings and Changes counts are neutral, never red or amber", () => {
-  const read = (p: string) => readFileSync(join(src, p), "utf8");
-  for (const p of ["inbox.tsx", "settings/settings-entry.tsx"]) assert.doesNotMatch(read(p), /<Badge tone="(err|beam)"[^>]*class="rb"/, p);
-  assert.doesNotMatch(read("settings/settings-ui.tsx"), /pst needs-login">\{badges/, "the nav's counts");
+test("the Changes count on the rail is neutral, never red or amber", () => {
+  withMount(h(Rail, { sec: sections({}), yours: 0, active: null, conn: "live", onJump() {}, onChanges() {}, changesNeeds: 3 }), (m) => {
+    const n = m.one(".rchg .rb");
+    assert.equal(n.text, "3");
+    assert.ok(n.classList.contains("neutral"), n.className);
+    assert.ok(!n.classList.contains("err") && !n.classList.contains("beam"), n.className);
+  });
+});
+
+test("the Settings counts (the gear's badge and the nav's) are neutral, never red or amber", () => {
+  const gear = declaration("SettingsGear").code;
+  const badges = [...gear.matchAll(/<Badge\b[^>]*>/g)].map((m) => m[0]);
+  assert.ok(badges.length > 0, "the gear shows its count in a Badge");
+  for (const b of badges) assert.match(b, /tone="neutral"/, b);
+  const nav = declaration("SettingsNav").code;
+  assert.match(nav, /badges\[/, "the nav shows a count per page");
+  assert.doesNotMatch(nav, /needs-login|tone="(err|beam)"/, "the nav's counts");
 });

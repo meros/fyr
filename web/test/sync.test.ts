@@ -2,7 +2,8 @@
 // talks HTTP only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { declaration, sourceFiles } from "./source.ts";
 import { syncHosts, type SyncReads, type SyncStore } from "../src/sync.ts";
 import type { FrontState } from "../src/hostfeed.ts";
 import type { HostId } from "../src/hostid.ts";
@@ -57,8 +58,13 @@ test("a newer connection stops the backfill; a host that cannot be read is liste
   assert.deepEqual(down.states[H].threads, []);
 });
 
-test("api.ts talks HTTP only: it keeps nothing on the device", () => {
-  const src = readFileSync(new URL("../src/api.ts", import.meta.url), "utf8");
-  assert.ok(!/from "\.\/cache\.ts"/.test(src), "api.ts imports no cache.ts");
-  assert.ok(!/indexedDB|localStorage|sessionStorage/.test(src.replace(/\/\/.*$/gm, "")), "api.ts reads no storage");
+test("the Api talks HTTP only: it keeps nothing on the device", () => {
+  // The Api is the folder of the module that declares createApi (its contract, HTTP and stream).
+  const dir = dirname(declaration("createApi").path);
+  const files = sourceFiles(/\.tsx?$/).filter((f) => dirname(f.path) === dir);
+  assert.ok(files.length > 1, `the Api's modules in ${dir}`);
+  for (const f of files) {
+    assert.ok(!/from "[./]*cache\.ts"/.test(f.code), `${f.path} imports no cache.ts`);
+    assert.ok(!/indexedDB|localStorage|sessionStorage/.test(f.code), `${f.path} reads no storage`);
+  }
 });

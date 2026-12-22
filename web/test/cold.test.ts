@@ -3,17 +3,20 @@
 // into memory, never into the store or the device's cache. The board and the home log reach 7 days back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { h } from "preact";
+import { act } from "preact/test-utils";
 import { boardItems, COLD_MS, finishedSince } from "../src/board.ts";
-import { coldKey, forgetWhole, readWhole, wholeOf } from "../src/cold.ts";
+import { coldKey, forgetWhole, readWhole, useWholeThread, wholeOf } from "../src/cold.ts";
 import { decodeThread } from "../src/decode.ts";
 import { homeLog } from "../src/home.ts";
 import type { FrontState } from "../src/hostfeed.ts";
 import type { HostId } from "../src/hostid.ts";
 import { matchesQuery, sections } from "../src/store.ts";
 import { syncHosts, type SyncReads, type SyncStore } from "../src/sync.ts";
-import type { Change, StateDTO, ThreadDTO } from "../src/types.ts";
+import type { Change, StateDTO, Thread, ThreadDTO } from "../src/types.ts";
 import { thread, TH } from "./helpers.ts";
+import { mount } from "./dom.ts";
+import { declaration, filesMatching, sourceFiles } from "./source.ts";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z");
 const ago = (days: number) => new Date(NOW - days * 86400_000).toISOString();
@@ -124,12 +127,50 @@ test("the opened cold thread is read whole once per rev, into memory only", asyn
   assert.equal(await readWhole(api, TH, row.id, row.rev).then((t) => t?.tasks.length), 1, "a failed read is tried again on the next open");
 });
 
+test("the opened thread is the row until its whole copy is read, then the whole copy under the row's id and host state", async () => {
+  forgetWhole();
+  const row = { ...decodeThread(slimRaw(), TH), hostOffline: undefined };
+  const full = { ...slimRaw({ cold: undefined }), tasks: [{ id: "t1" }] } as unknown as ThreadDTO;
+  let answer!: (t: ThreadDTO) => void;
+  const api = { thread: () => new Promise<ThreadDTO | null>((r) => (answer = r)) };
+  const seen: (Thread | undefined)[] = [];
+  function Pane({ t }: { t: Thread | undefined }) {
+    const opened = useWholeThread(api, t);
+    seen.push(opened);
+    return h("i", null, `${opened?.tasks.length ?? "none"} ${opened?.cold ? "cold" : "whole"}`);
+  }
+  const m = mount(h(Pane, { t: row }));
+  try {
+    assert.equal(m.text(), "0 cold", "the row while the read runs");
+    await act(async () => {
+      answer(full);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    assert.equal(m.text(), "1 whole");
+    const last = seen.at(-1)!;
+    assert.equal(last.id, row.id, "keyed by the row's id, so the composer stays mounted");
+    const warm = thread("w", "seen", "seen");
+    m.rerender(h(Pane, { t: warm }));
+    assert.equal(seen.at(-1), warm, "a warm thread is drawn as it is");
+  } finally {
+    m.unmount();
+  }
+});
+
 test("the whole thread never reaches the store or the device's cache", () => {
-  const src = readFileSync(new URL("../src/cold.ts", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
-  assert.ok(!/from "\.\/(cache|store|sync|host-store)\.ts"/.test(src), "cold.ts imports no store or cache");
-  assert.ok(!/indexedDB|localStorage|sessionStorage|setStore|upsertThread/.test(src), "cold.ts writes no storage and no store");
-  const app = readFileSync(new URL("../src/app.tsx", import.meta.url), "utf8");
-  assert.match(app, /const opened = useWholeThread\(api, viewThread\)/, "one hook for both fronts");
-  assert.match(app, /thread: opened,/, "the phone's thread screen draws it");
-  assert.match(app, /thread=\{opened\}/, "the desktop's pane draws it");
+  // The module that keeps the whole threads (it declares readWhole) imports no store or cache and writes no storage.
+  const keeper = declaration("readWhole").path;
+  const code = sourceFiles().find((f) => f.path === keeper)!.code;
+  assert.ok(!/from "\.\/(cache|store|sync|host-store)\.ts"/.test(code), `${keeper} imports no store or cache`);
+  assert.ok(!/indexedDB|localStorage|sessionStorage|setStore|upsertThread/.test(code), `${keeper} writes no storage and no store`);
+  // One hook for both fronts: the shell calls useWholeThread once, and the phone's thread screen and the desktop's pane
+  // both draw what it returned.
+  const callers = filesMatching(/\buseWholeThread\(/).filter((f) => f !== declaration("useWholeThread").path);
+  assert.equal(callers.length, 1, `one caller: ${callers.join(", ")}`);
+  const app = declaration("App").code;
+  const call = /const (\w+) = useWholeThread\(/.exec(app);
+  assert.ok(call, "App keeps the opened thread");
+  assert.equal(app.match(/\buseWholeThread\(/g)?.length, 1);
+  assert.match(app, new RegExp(`\\bthread: ${call[1]},`), "the phone's thread screen draws it");
+  assert.match(app, new RegExp(`\\bthread=\\{${call[1]}\\}`), "the desktop's pane draws it");
 });

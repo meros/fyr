@@ -1,13 +1,19 @@
-// Timer, listener, and unmount cleanup guarantees across PWA, connection batching, viewport vars, swipe row,
-// settings fetchers/polling, and folder picker.
+// Timer, listener and unmount cleanup across the PWA hooks, the shell's connection batching, the phone's viewport vars
+// and swipe row, the modal stack's waiting asks, Settings' fetchers and polling, and a new thread's open retries. The
+// hooks that render cheaply are mounted and unmounted here; the shell's own hooks are checked by symbol (test/source.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { h } from "preact";
+import { act } from "preact/test-utils";
 import { registerServiceWorker, watchInstall } from "../src/pwa.ts";
-
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const readSrc = (f: string) => readFileSync(join(srcDir, f), "utf8");
+import { useViewportVars } from "../src/app-util.tsx";
+import { ApiContext } from "../src/api-context.ts";
+import { MRow } from "../src/phone-row.tsx";
+import { LONG_PRESS_MS } from "../src/gesture.ts";
+import { useModalStack } from "../src/dialog-state.ts";
+import { mount } from "./dom.ts";
+import { thread } from "./helpers.ts";
+import { declaration } from "./source.ts";
 
 function fakeEmitter() {
   const map = new Map<string, Set<(e: Event) => void>>();
@@ -126,39 +132,134 @@ test("registerServiceWorker cleanup before register resolves prevents late liste
   assert.equal(reg.count("updatefound"), 0);
 });
 
-test("app-connection, app-util, phone-row, settings-load, and app-projects clean up timers, listeners, and promises on unmount", () => {
-  const conn = readSrc("app-connection.tsx");
-  assert.match(conn, /const stopSw = registerServiceWorker\(/);
-  assert.match(conn, /const stopInstall = watchInstall\(/);
-  assert.match(conn, /stopSw\(\)/);
-  assert.match(conn, /stopInstall\(\)/);
-  assert.match(conn, /let flushTimer:/);
-  assert.match(conn, /let flushRaf:/);
+/** Wraps setTimeout and clearTimeout on globalThis, so a test can see which timers (of more than 0 ms) were left
+ *  pending. */
+function watchTimers(t: { after(fn: () => void): void }) {
+  const set = globalThis.setTimeout;
+  const clear = globalThis.clearTimeout;
+  const pending = new Set<unknown>();
+  globalThis.setTimeout = ((fn: () => void, ms?: number) => {
+    const id = set(() => {
+      pending.delete(id);
+      fn();
+    }, ms);
+    // A frame (dom.ts's requestAnimationFrame is a 0 ms timeout) is not a timer a hook keeps.
+    if (ms) pending.add(id);
+    return id;
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id: ReturnType<typeof setTimeout>) => {
+    pending.delete(id);
+    clear(id);
+  }) as typeof clearTimeout;
+  t.after(() => {
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  });
+  return pending;
+}
+
+type Target = { addEventListener(type: string, fn: unknown, o?: unknown): void; removeEventListener(type: string, fn: unknown, o?: unknown): void };
+
+/** The listeners on an event target that were added and not removed since the call, by listener. */
+function watchListeners(target: Target) {
+  const live = new Map<unknown, string>();
+  const add = target.addEventListener.bind(target);
+  const remove = target.removeEventListener.bind(target);
+  target.addEventListener = (type, fn, o) => (live.set(fn, type), add(type, fn, o));
+  target.removeEventListener = (type, fn, o) => (live.delete(fn), remove(type, fn, o));
+  return live;
+}
+
+test("the phone's viewport vars: turning them off removes every listener, the pending re-read and the vars on <html>", async (t) => {
+  function Vars({ on }: { on: boolean }) {
+    useViewportVars(on);
+    return null;
+  }
+  const m = mount(h(Vars, { on: false }), { touch: true, width: 390 });
+  try {
+    const win = watchListeners(window as unknown as Target);
+    const doc = watchListeners(document as unknown as Target);
+    const timers = watchTimers(t);
+    m.rerender(h(Vars, { on: true }));
+    const root = m.document.documentElement;
+    assert.ok(win.size > 0 && doc.size > 0, "it listens to the window and the document");
+    assert.notEqual(root.style.getPropertyValue("--app-h"), "");
+    // A resume re-reads again a little later: that timer is pending when the vars go.
+    window.dispatchEvent(new Event("pageshow"));
+    assert.ok(timers.size > 0, "a re-read is pending");
+    m.rerender(h(Vars, { on: false }));
+    assert.deepEqual([...win.values()], [], "no window listener left");
+    assert.deepEqual([...doc.values()], [], "no document listener left");
+    assert.equal(timers.size, 0, "no re-read left pending");
+    assert.equal(root.style.getPropertyValue("--app-h"), "");
+    assert.equal(root.classList.contains("kb-open"), false);
+    // The resume's next-frame re-reads find the vars off and do nothing; let them run while the page is still there.
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(root.style.getPropertyValue("--app-h"), "", "a late frame does not set the vars again");
+  } finally {
+    m.unmount();
+  }
+});
+
+test("the phone's inbox row: a long press cut short by unmount never fires, and no timer outlives the row", async (t) => {
+  const timers = watchTimers(t);
+  const went: unknown[] = [];
+  const live = { current: { list: { selecting: false, picked: new Set() }, nav: { at: { screen: { name: "inbox" }, sheet: null }, go: (x: unknown) => went.push(x) } } as never };
+  const row = thread("t_1", "working", "working");
+  const api = { load: () => new Promise(() => {}) } as never;
+  const m = mount(h(ApiContext.Provider, { value: api }, h(MRow, { t: row, density: "comfortable" as never, now: Date.parse("2026-11-14T09:00:00Z"), selecting: false, picked: false, live })), { touch: true, width: 390 });
+  m.fire(".m-mv", "pointerdown", { pointerType: "touch", button: 0, clientX: 10, clientY: 10 });
+  assert.ok(timers.size > 0, "the long press waits");
+  m.unmount();
+  assert.equal(timers.size, 0, "unmount clears it");
+  await new Promise((r) => setTimeout(r, LONG_PRESS_MS + 50));
+  assert.deepEqual(went, [], "no actions sheet opened for a row that is gone");
+  // A row that flew off and unmounted before its spring ended draws nothing again (its unmounted guard).
+  assert.match(declaration("MRow").code, /if \(unmounted\.current\) return;/);
+});
+
+test("the modal stack: unmounting the shell settles every waiting ask, so no caller hangs", async () => {
+  let stack!: ReturnType<typeof useModalStack>;
+  function Shell() {
+    stack = useModalStack();
+    return null;
+  }
+  const m = mount(h(Shell, null));
+  let folder!: Promise<string | null>;
+  let confirm!: Promise<boolean>;
+  let merge!: Promise<boolean>;
+  act(() => {
+    folder = stack.pickFolder();
+    confirm = stack.askConfirm({ title: "Delete?" } as never);
+    merge = stack.askMerge({ title: "Merge?" } as never);
+  });
+  m.unmount();
+  assert.deepEqual(await Promise.all([folder, confirm, merge]), [null, false, false]);
+});
+
+test("the shell's connection keeps the stop of what it starts and runs it on unmount: the service worker, the install watch and the flush timers", () => {
+  const conn = declaration("useConnection").code;
+  for (const [start, stop] of [
+    ["registerServiceWorker", "stopSw"],
+    ["watchInstall", "stopInstall"],
+  ]) {
+    assert.match(conn, new RegExp(`const ${stop} = ${start}\\(`), `${start}'s stop is kept`);
+  }
+  // The batched flush: its timer and its frame are both cancelled by cancelFlush.
   assert.match(conn, /clearTimeout\(flushTimer\)/);
   assert.match(conn, /cancelAnimationFrame\(flushRaf\)/);
-  assert.match(conn, /cancelFlush\(\)/);
+  assert.match(conn, /return \(\) => \{[^}]*stopSw\(\);\s*stopInstall\(\);\s*cancelFlush\(\);/, "the effect's cleanup stops all three");
+});
 
-  const util = readSrc("app-util.tsx");
-  assert.match(util, /const timers = new Set<ReturnType<typeof setTimeout>>\(\)/);
-  assert.match(util, /timers\.delete\(id\)/);
-  assert.match(util, /timers\.clear\(\)/);
-
-  const row = readSrc("phone-row.tsx");
-  assert.match(row, /const unmounted = useRef\(false\)/);
-  assert.match(row, /if \(unmounted\.current\) return;/);
-
-  const settingsLoad = readSrc("settings/settings-load.ts");
-  assert.match(settingsLoad, /const mounted = useRef\(true\)/);
-  assert.match(settingsLoad, /const polling = useRef\(new Set<string>\(\)\)/);
-  assert.match(settingsLoad, /if \(polling\.current\.has\(h\)\) continue/);
-  assert.match(settingsLoad, /polling\.current\.delete\(h\)/);
-  // Every one of the 5 fetchers checks mounted.current
-  const mountGuards = settingsLoad.match(/if \(!mounted\.current\) return;/g) ?? [];
-  assert.ok(mountGuards.length >= 6, `expected mount guard in patch + all 5 fetchers, got ${mountGuards.length}`);
-
-  const projects = readSrc("app-projects.tsx");
-  assert.match(projects, /openTimersRef\.current/);
-
-  const dialogs = readSrc("dialog-state.ts");
-  assert.match(dialogs, /for \(const m of stackRef\.current\) settleAndCancel\(m\)/);
+test("Settings' reads write nothing after unmount and a provider login poll never overlaps itself; a new thread's open retries stop on unmount", () => {
+  const load = declaration("useSettingsData").code;
+  assert.match(load, /const mounted = useRef\(true\)/);
+  // patch and every one of the five fetchers check it after their await.
+  const guards = load.match(/if \(!mounted\.current\) return;/g) ?? [];
+  assert.ok(guards.length >= 6, `a mount guard in patch and all 5 fetchers, got ${guards.length}`);
+  assert.match(load, /if \(polling\.current\.has\(h\)\) continue/, "a host whose read is still out is not read again");
+  assert.match(load, /polling\.current\.delete\(h\)/);
+  assert.match(load, /clearInterval\(t\)/, "the poll stops with its effect");
+  const projects = declaration("useProjectActions").code;
+  assert.match(projects, /for \(const t of openTimersRef\.current\) clearTimeout\(t\)/, "the open retries are cleared on unmount");
 });

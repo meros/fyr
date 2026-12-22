@@ -2,7 +2,11 @@
 // must update stick synchronously so the backfill layout effect never yanks scrollTop back to 1e9.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { h } from "preact";
+import { ApiContext } from "../src/api-context.ts";
+import { Conversation } from "../src/conversation-ui.tsx";
+import type { FyrEvent } from "../src/types.ts";
+import { withMount } from "./dom.ts";
 import { goneByScroll } from "../src/catch-up.ts";
 import {
   applyScrollLayout,
@@ -104,9 +108,20 @@ test("resetScrollStick re-pins to bottom and drops any pending backfill anchor o
   assert.equal(state.prevScrollBottom, null);
 });
 
-test("conversation-ui.tsx wires .convo onScroll through syncStickOnScroll instead of deferred scheduleCheck", () => {
-  const conv = readFileSync(new URL("../src/conversation-ui.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(conv, /class="convo"[^>]*onScroll=\{scheduleCheck\}/);
-  assert.match(conv, /class="convo"[^>]*onScroll=\{onScroll\}/);
-  assert.match(conv, /const onScroll = \(\) => \{[\s\S]*syncStickOnScroll\([\s\S]*scheduleCheck\(\);/);
+let seq = 0;
+const said = (text: string) => ({ seq: ++seq, at: new Date(1_700_000_000_000 + seq * 1000).toISOString(), subject: "t", type: "user", data: { text } }) as unknown as FyrEvent;
+
+test("the conversation's scroll event unsticks it at once: new content that lands before the next frame keeps the owner's place", () => {
+  const events = [said("one"), said("two")];
+  const conv = (evs: FyrEvent[]) => h(ApiContext.Provider, { value: {} as never }, h(Conversation, { events: evs, threadId: "t_1", onAtEnd: () => {} }));
+  withMount(conv(events), (m) => {
+    const el = m.one(".convo");
+    assert.equal(el.scrollTop, 1e9, "a thread opens pinned to its end");
+    // The owner scrolls up; no frame has run yet, so the deferred check has not either.
+    Object.assign(el, { scrollHeight: 2000, clientHeight: 445, scrollTop: 300 });
+    m.fire(el, "scroll", { bubbles: false });
+    // A message arrives in the same frame: the layout effect that follows new content must not pull the view down.
+    m.rerender(conv([...events, said("three")]));
+    assert.equal(el.scrollTop, 300, "the view stays where the owner scrolled to");
+  });
 });

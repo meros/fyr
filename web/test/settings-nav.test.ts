@@ -2,8 +2,6 @@
 // state each, unified attention counts (Hosts absorbs Setup), 4-tab Host & Project mappings, and backward-compatible URL redirects.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   HOST_TABS,
   NAV_GROUPS,
@@ -27,9 +25,7 @@ import {
   type HostNeeds,
 } from "../src/settings/settings-nav.ts";
 import { moreSummary } from "../src/new-thread.ts";
-
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
+import { declaration, filesMatching, sourceFiles } from "./source.ts";
 
 const ready = { status: "ready" as const };
 const login = { status: "needs-login" as const };
@@ -228,34 +224,29 @@ test("Decision 0049 (Pillar 5.2): moreSummary reflects tucked Folder override wh
   assert.equal(moreSummary({ title: "", liveView: false }, ["all quotas"], false), "More: title, live view, all quotas");
 });
 
-test("Decision 0049 (Pillar 5) architectural invariants: no MProject, shared AddDeviceQR, shared NewThreadFormView, 4-tab Host & Project views", () => {
-  const phone = read("phone.tsx");
-  const dialogs = read("dialogs.tsx");
-  const phoneNew = read("phone-new.tsx");
-  const devices = read("devices-ui.tsx");
-  const setup = read("setup-ui.tsx");
-  const hosts = read("settings/settings-hosts.tsx");
-  const proj = read("project-editor.tsx");
-  const prov = read("settings/settings-providers.tsx");
-  const ntView = read("new-thread-view.tsx");
+test("Decision 0049 (Pillar 5) invariants: no MProject, shared AddDeviceQR, shared NewThreadFormView, 4-tab Host & Project views", () => {
+  // The phone has no project screen of its own: a project is a Settings page on both fronts.
+  assert.deepEqual(filesMatching(/\bfunction MProject\b/), []);
 
-  // Phone MProject eliminated.
-  assert.doesNotMatch(phone, /\bfunction MProject\b/);
+  // One AddDeviceQR for the Sign-in page and the setup checks.
+  assert.match(declaration("DevicesPage").code, /<AddDeviceQR\b/);
+  assert.match(declaration("StepCard").code, /<AddDeviceQR\b/);
 
-  // Shared AddDeviceQR used by both Sign-in and Setup checks.
-  assert.match(devices, /<AddDeviceQR\b/);
-  assert.match(setup, /<AddDeviceQR\b/);
+  // One NewThreadFormView for the desktop dialog and the phone screen, with the AnchoredOverlay project picker, a
+  // reload held while it is open, and the folder tucked under More once a project is chosen.
+  assert.match(declaration("NewThreadDialog").code, /<NewThreadFormView\b/);
+  assert.match(declaration("MNew").code, /<NewThreadFormView\b/);
+  const form = sourceFiles().find((f) => f.path === declaration("NewThreadFormView").path)!.code;
+  assert.match(form, /<AnchoredOverlay\b/);
+  assert.match(form, /data-fyr-busy=""/);
+  assert.match(declaration("NewThreadFormView").code, /folderInMore/);
 
-  // Shared NewThreadFormView used by both desktop and phone, with AnchoredOverlay project picker.
-  assert.match(dialogs, /<NewThreadFormView\b/);
-  assert.match(phoneNew, /<NewThreadFormView\b/);
-  assert.match(ntView, /<AnchoredOverlay\b/);
-  assert.match(ntView, /data-fyr-busy=""/);
-  assert.match(ntView, /folderInMore/);
+  // The 4-tab Host and Project pages use ui/Tabs (their titles: HOST_TABS and PROJECT_TABS above).
+  assert.match(declaration("HostPage").code, /<Tabs\b/);
+  assert.match(declaration("ProjectEditorBody").code, /<Tabs\b/);
 
-  // 4-tab Host & Project editors using ui/Tabs; read-only provider policy summary on ProviderPage.
-  assert.match(hosts, /<Tabs\b/);
-  assert.match(proj, /<Tabs\b/);
-  assert.doesNotMatch(prov, /Offer to group/);
-  assert.match(prov, /Manage provider policies in Projects/);
+  // The Providers page keeps no provider-policy editor: it points to Projects.
+  const providers = sourceFiles().find((f) => f.path === declaration("ProvidersPage").path)!.code;
+  assert.doesNotMatch(providers, /Offer to group/);
+  assert.match(providers, /Manage provider policies in Projects/);
 });

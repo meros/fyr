@@ -1,10 +1,11 @@
 // V0.type-scale: every stylesheet sets text through the type system: a role (font:var(--t-label)) or a
-// ramp step (font-size:var(--fs-13)), three weights, and base.css carries exactly the roles of
+// ramp step (font-size:var(--fs-13)), three weights, and the top-level :root rules carry exactly the roles of
 // design/system/tokens.json. A raw size fails here, so the scale cannot drift back to 150 combinations.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { cssRules } from "./source.ts";
 
 const src = new URL("../src/", import.meta.url).pathname;
 const tokensPath = new URL("../../design/system/tokens.json", import.meta.url).pathname;
@@ -17,7 +18,11 @@ function cssFiles(dir: string): string[] {
 // Comments are dropped, except the mark of a glyph, which stays as the text "GLYPH".
 const strip = (css: string) => css.replace(/\/\* glyph \*\//g, "GLYPH").replace(/\/\*[\s\S]*?\*\//g, "");
 const sheets = cssFiles(src).map((p) => ({ name: p.slice(src.length), text: strip(readFileSync(p, "utf8")) }));
-const base = strip(readFileSync(join(src, "base.css"), "utf8"));
+// The tokens live in the stylesheets' top-level :root rules, wherever they are.
+const base = cssRules()
+  .filter((r) => r.selector === ":root" && !r.media)
+  .map((r) => r.body + ";")
+  .join("\n");
 
 // Each declaration's value, up to the next ; or }.
 function decls(prop: string): { file: string; value: string }[] {
@@ -47,13 +52,13 @@ test("three weights: 400, 500, 600", () => {
   assert.deepEqual(bad, []);
 });
 
-test("every role and step used is defined in base.css", () => {
+test("every role and step used is defined in a :root rule", () => {
   const defined = new Set([...base.matchAll(/(--(?:tm?|fs)-[a-z0-9-]+):/g)].map((m) => m[1]));
   const used = new Set(sheets.flatMap((s) => [...s.text.matchAll(/var\((--(?:tm?|fs)-[a-z0-9-]+)\)/g)].map((m) => m[1])));
   assert.deepEqual([...used].filter((u) => !defined.has(u)), []);
 });
 
-test("base.css carries the roles and the ramp of design/system/tokens.json", () => {
+test("the :root rules carry the roles and the ramp of design/system/tokens.json", () => {
   type Style = { name: string; fontSize: string; lineHeight: string; fontWeight: number };
   const tokens = JSON.parse(readFileSync(tokensPath, "utf8")) as {
     type: { ramp: number[]; groups: { name: string; family: string; prefix: string; styles: Style[] }[] };

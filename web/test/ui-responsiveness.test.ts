@@ -2,7 +2,6 @@
 // and still-list animation tracking.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { rowClockEqual } from "../src/row-clock.ts";
 import { findProject, projectOf, recordOf } from "../src/projects.ts";
 import { trackArrivals } from "../src/still-list.ts";
@@ -11,8 +10,7 @@ import { hideQuiet } from "../src/quiet.ts";
 import { inboxThreads } from "../src/archived.ts";
 import { asHostId } from "../src/hostid.ts";
 import type { Project, Thread } from "../src/types.ts";
-
-const src = new URL("../src/", import.meta.url).pathname;
+import { cssRules, declaration, filesMatching } from "./source.ts";
 
 function mkThread(overrides: Partial<Thread> = {}): Thread {
   return {
@@ -97,18 +95,23 @@ test("single-host allThreads, hideQuiet and inboxThreads keep referential identi
   assert.equal(inboxThreads(threads, projects), threads);
 });
 
-test("hot CSS paths avoid per-row and root :has() selectors and still-list tracks moves without el.getAnimations() scans", () => {
-  const railInbox = readFileSync(src + "rail-inbox.css", "utf8");
-  const phone = readFileSync(src + "phone.css", "utf8");
-  const refresh = readFileSync(src + "refresh.css", "utf8");
-  const cards = readFileSync(src + "cards.css", "utf8");
-  const stillList = readFileSync(src + "still-list-ui.ts", "utf8");
+test("hot CSS paths avoid per-row and root :has() selectors, with explicit classes in their place", () => {
+  const sels = cssRules().map((r) => r.selector);
+  const none = (re: RegExp, why: string) => assert.deepEqual(sels.filter((x) => re.test(x)), [], why);
+  none(/\.one(?:\s|\.|:not\()*:has\(/, "compact inbox rows use explicit classes instead of :has()");
+  none(/html:has\(\.m-app\)/, "phone overscroll uses html.is-phone instead of root :has()");
+  none(/\.m-app:has\(>\.m-bn\)/, "phone bar spacing uses .m-app.has-bar instead of :has()");
+  none(/\.cv:has\(>\.msgw>\.msgcp\)/, "conversation copy offset uses .cv.has-cp instead of :has()");
+  const some = (re: RegExp, why: string) => assert.ok(sels.some((x) => re.test(x)), why);
+  some(/html\.is-phone/, "phone overscroll is keyed on html.is-phone");
+  some(/\.m-app\.has-bar/, "phone bar spacing is keyed on .m-app.has-bar");
+  some(/\.cv\.has-cp/, "conversation copy offset is keyed on .cv.has-cp");
+});
 
-  assert.doesNotMatch(railInbox, /\.one(?:\s|\.|:not\()*:has\(/, "compact inbox rows use explicit classes instead of :has()");
-  assert.doesNotMatch(phone, /html:has\(\.m-app\)/, "phone overscroll uses html.is-phone instead of root :has()");
-  assert.doesNotMatch(refresh, /\.m-app:has\(>\.m-bn\)/, "phone bar spacing uses .m-app.has-bar instead of :has()");
-  assert.doesNotMatch(cards, /\.cv:has\(>\.msgw>\.msgcp\)/, "conversation copy offset uses .cv.has-cp instead of :has()");
-  assert.doesNotMatch(stillList, /for\s*\([^)]*keyed\([^)]*\)\)\s*for\s*\([^)]*getAnimations/, "still-list cancels tracked activeMoves instead of scanning every DOM node");
+test("still-list tracks its moves instead of scanning every keyed node for animations", () => {
+  // A source rule: a frame's cost is not visible in a render. No loop over the keyed nodes asks each for its animations.
+  assert.deepEqual(filesMatching(/for\s*\([^)]*keyed\([^)]*\)\)\s*for\s*\([^)]*getAnimations/), []);
+  assert.match(declaration("activeMoves").code, /new Set<Animation>\(\)/, "the running moves are kept in a set");
 });
 
 test("upsertThreads batches multiple updates cleanly and respects newer() ordering", () => {

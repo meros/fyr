@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allowArgs, answerArgs, answerThenNext, back, cardKey, goTo, initCard, pick, setOther, settledOf, skip, submitOf, submitState, updateCard, type CardState } from "../src/question.ts";
 import type { Decision } from "../src/types.ts";
+import { declaration, filesMatching } from "./source.ts";
 
 const d: Decision = {
   id: "d1",
@@ -165,11 +166,13 @@ test("the answer payload has one builder: skips go named, an approval carries al
   assert.deepEqual(allowArgs(d, false), { decisionId: "d1", allow: false });
 });
 
-test("no front builds a thread.answer payload of its own: app-cards.tsx's useAnswers is the one", async () => {
-  const { readdirSync, readFileSync } = await import("node:fs");
-  const dir = new URL("../src/", import.meta.url);
-  const hits = readdirSync(dir).filter((f) => /^(app|phone|thread)[\w-]*\.tsx?$/.test(f) && /"thread\.answer"/.test(readFileSync(new URL(f, dir), "utf8")));
-  assert.deepEqual(hits, ["app-cards.tsx"]);
+test("no front builds a thread.answer payload of its own: useAnswers is the one for a decision card", () => {
+  // The change list's need line (NeedLine) answers a change's ask through offers.ts's builders; the mock host reads
+  // the command. Every other module leaves thread.answer to these.
+  const allowed = new Set([declaration("useAnswers").path, declaration("NeedLine").path]);
+  const hits = filesMatching(/"thread\.answer"/, /\.tsx?$/).filter((f) => !f.startsWith("mock/"));
+  assert.ok(hits.includes(declaration("useAnswers").path), "useAnswers sends the answer");
+  assert.deepEqual(hits.filter((f) => !allowed.has(f)), []);
 });
 
 // V0.app-shell-tidy: both fronts change a card through one updater on the card as it is now.

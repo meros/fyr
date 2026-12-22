@@ -1,91 +1,227 @@
-// V0.ux-action-card-and-merge: Decision 0049 Wave B, Pillar 4 — unified ActionCard & ActionRow,
-// single Merge confirmation flow (SensitiveCallout, MergeBrief, MergeMethodPicker), scrollable
-// phone card dock with +N more parity, SPEC U26 guards, and reconciled ui/FyrCards.tsx.
+// V0.ux-action-card-and-merge: Decision 0049 Wave B, Pillar 4 — one ActionCard and ActionRow behind every owner
+// action surface (decision cards, Run cards, the change card), one Merge confirmation flow (SensitiveCallout,
+// MergeBrief, MergeMethodPicker), the phone's collapsible card dock with +N more, SPEC U26 guards, and the UI kit's
+// OptionGrid and StageTrack. The surfaces render in test/dom.ts; a rule a render cannot show finds its code by symbol.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { findMergeDecision } from "../src/pr.ts";
-import type { Decision } from "../src/types.ts";
+import { h, type ComponentChild } from "preact";
+import { findMergeDecision, type MergeAsk } from "../src/pr.ts";
+import type { Change, Decision, Offer, ThreadDTO } from "../src/types.ts";
+import type { Api } from "../src/api/contract.ts";
+import { ApiContext } from "../src/api-context.ts";
+import * as ui from "../src/ui/index.ts";
+import * as fyrCards from "../src/ui/FyrCards.tsx";
+import { ActionCard, ActionRow, type ActionCardKind } from "../src/ui/ActionCard.tsx";
+import { DecisionActions } from "../src/decision-ui.tsx";
+import { DecisionCard } from "../src/decision-card.tsx";
+import { MAllow, MAsk } from "../src/phone-cards.tsx";
+import { DockRun, NextSteps, ProseCommand, RunCardAt, RunCards } from "../src/runcard-ui.tsx";
+import { ChangeCard } from "../src/offers-ui.tsx";
+import { MergeDialog, MergeMethodPicker, MergeProvider, SensitiveCallout } from "../src/merge-ui.tsx";
+import { initCard, type CardState } from "../src/question.ts";
+import { mount, withMount, type Mounted } from "./dom.ts";
+import { cssFor, declaration, filesMatching } from "./source.ts";
+import { thread } from "./helpers.ts";
 
-const srcDir = new URL("../src/", import.meta.url).pathname;
-const read = (f: string) => readFileSync(join(srcDir, f), "utf8");
+const prUrl = "https://github.com/acme/app/pull/42";
+const fakeApi = {
+  attachmentUrl: (_h: unknown, id: string) => `/att/${id}`,
+  previewUrl: (_h: unknown, id: string) => `/preview/${id}`,
+  command: async () => ({ ok: true }),
+  quota: async () => [],
+  load: async () => [],
+} as unknown as Api;
+const app = (v: ComponentChild, merge?: (a: MergeAsk) => Promise<boolean>) => h(ApiContext.Provider, { value: fakeApi }, merge ? h(MergeProvider, { value: merge }, v) : v);
+const kindOf = (m: Mounted) => m.all("[data-action-kind]").map((e) => e.getAttribute("data-action-kind"));
 
-test("ActionCard and ActionRow are exported from ui/index.ts with all four kinds and unified ActionRow features", () => {
-  const idx = read("ui/index.ts");
-  for (const name of ["ActionCard", "ActionRow", "RuleOfferBox", "OptionGrid", "StageTrack"]) {
-    assert.ok(idx.includes(name), `ui/index.ts exports ${name}`);
+const approval: Decision = { id: "d_ap", kind: "approval", tool: "Bash", input: { command: "rm -rf build" } };
+const mergeDec: Decision = {
+  id: "d_m",
+  kind: "effect",
+  effect: { action: "pr.merge", args: { change: "c_42", pr: prUrl, sensitive: "It changes the sign-in" }, brief: { what: "Adds a sign-in check", risk: "medium", riskWhy: "touches sign-in" } },
+} as unknown as Decision;
+const askDec: Decision = { id: "d_q", kind: "ask", questions: [{ question: "Which colour?", options: [{ label: "Red" }, { label: "Blue" }] }] };
+const req = (id: string): Offer => ({ id, on: "thread", label: "Run", run: "script", request: true, command: `echo ${id}`, why: `Check ${id}`, by: "agent", digest: id });
+
+test("the UI kit exports ActionCard, ActionRow, RuleOfferBox, OptionGrid and StageTrack", () => {
+  for (const name of ["ActionCard", "ActionRow", "RuleOfferBox", "OptionGrid", "StageTrack"] as const) assert.equal(typeof ui[name], "function", `ui/index.ts exports ${name}`);
+});
+
+test("ActionCard has four kinds and marks its kind, its busy state and +N more on the card", () => {
+  // Exactly these four kinds: a kind added or dropped fails the typecheck here.
+  const kinds: Record<ActionCardKind, true> = { question: true, approval: true, merge: true, command: true };
+  for (const kind of Object.keys(kinds) as ActionCardKind[]) {
+    withMount(h(ActionCard, { kind, header: "Head", more: 2, "data-fyr-busy": "" }, "Body"), (m) => {
+      const card = m.one(".ui-card");
+      assert.equal(card.getAttribute("data-action-kind"), kind);
+      assert.equal(card.getAttribute("data-fyr-busy"), "");
+      assert.match(m.text(), /\+2 more/);
+    });
   }
-  const ac = read("ui/ActionCard.tsx");
-  assert.match(ac, /export type ActionCardKind = "question" \| "approval" \| "merge" \| "command"/);
-  assert.match(ac, /useGitHubMergeRefresh/);
-  assert.match(ac, /<CopyButton\b/);
-  assert.match(ac, /<ChangeLine\b/);
-  assert.match(ac, /<RuleOfferBox\b/);
-  assert.match(ac, /\+\{more\} more/);
-  assert.match(ac, /data-action-kind=\{kind\}/);
-  assert.match(ac, /data-fyr-busy=\{fyrBusy\}/);
+  withMount(h(ActionCard, { kind: "command", header: "Head" }), (m) => {
+    assert.equal(m.one(".ui-card").hasAttribute("data-fyr-busy"), false);
+    assert.doesNotMatch(m.text(), /more/);
+  });
 });
 
-test("all five action surfaces route through ActionCard and ActionRow without DockRun chip reuse", () => {
-  const decUi = read("decision-ui.tsx");
-  const decCard = read("decision-card.tsx");
-  const phoneCards = read("phone-cards.tsx");
-  const runCard = read("runcard-ui.tsx");
-  const offers = read("offers-ui.tsx");
-
-  // 1. DecisionActions delegates to ActionRow.
-  assert.match(decUi, /<ActionRow\b/);
-  assert.doesNotMatch(decUi, /useGitHubMergeRefresh/);
-
-  // 2. Desktop DecisionCard / AskCard and Phone MAsk / MAllow share ActionCard + OptionGrid.
-  assert.match(decCard, /<ActionCard[\s\S]*?kind=\{kind\}/);
-  assert.match(decCard, /<ActionCard[\s\S]*?kind="question"/);
-  assert.match(decCard, /<OptionGrid\b/);
-  assert.match(phoneCards, /<ActionCard[\s\S]*?kind="question"/);
-  assert.match(phoneCards, /<ActionCard[\s\S]*?kind=\{kind\}/);
-  assert.match(phoneCards, /<OptionGrid\b/);
-
-  // 3. Inline RunCard, docked DockRun, NextSteps CompactRunCard, and ProseCommand all use ActionCard kind="command" + ActionRow.
-  assert.match(runCard, /<ActionCard[\s\S]*?kind="command"/);
-  assert.match(runCard, /<ActionRow\b/);
-  assert.match(runCard, /function CompactRunCard\b/);
-  assert.match(runCard, /<CompactRunCard\b/);
-  assert.doesNotMatch(runCard, /<DockRun\s+chip\b/);
-
-  // 4. ChangeCard NeedLine & OfferBar embed ActionRow and StageTrail backs onto StageTrack.
-  assert.match(offers, /<ActionRow[\s\S]*?inline/);
-  assert.match(offers, /<ActionRow[\s\S]*?rowClass="offb"/);
-  assert.doesNotMatch(offers, /useGitHubMergeRefresh/);
-  assert.doesNotMatch(offers, /<ChangeLine\b/);
-  assert.match(offers, /<StageTrack\b/);
+test("ActionRow carries GitHub merge with Check now, a copy button, the Change line and the rule offer", () => {
+  const refreshed: string[] = [];
+  const ruled: [string, boolean][] = [];
+  withMount(
+    h(ActionRow, {
+      actions: [{ id: "yes", kind: "primary", label: "Allow", onClick() {} }],
+      copy: "echo hi",
+      githubMerge: { url: prUrl, why: "Only GitHub can merge this one", change: "c_42" },
+      onRefresh: (c: string) => void refreshed.push(c),
+      changeLine: { value: "", onInput() {}, onSend() {}, onCancel() {} },
+      ruleOffer: { offer: { key: "k", words: "rm", allows: 3, rule: "allow rm", outside: false }, onRule: (k: string, a: boolean) => void ruled.push([k, a]) },
+    } as Parameters<typeof ActionRow>[0]),
+    (m) => {
+      assert.equal(m.one("a.ghm").getAttribute("href"), prUrl);
+      m.fire('button[data-action="check-github"]', "click");
+      assert.deepEqual(refreshed, ["c_42"], "Check now asks the host to re-read the change");
+      assert.equal(m.all(".ui-copy").length, 1, "the copy button");
+      assert.ok(m.find(".rule-offer"), "the rule offer box");
+      assert.ok(m.find(".decl-chg input"), "the Change line");
+    },
+  );
 });
 
-test("single Merge confirmation flow unifies SensitiveCallout, MergeBrief, and MergeMethodPicker across all 4 surfaces", () => {
-  const mergeUi = read("merge-ui.tsx");
-  const decCard = read("decision-card.tsx");
-  const offers = read("offers-ui.tsx");
-  const prUi = read("pr-ui.tsx");
-  const appCards = read("app-cards.tsx");
+test("decision cards on both fronts are ActionCards: approval, merge and question, with their choices in an ActionRow", () => {
+  const base = { more: 0, card: null, onCard() {}, onAllow() {} };
+  // desktop
+  withMount(app(h(DecisionCard, { ...base, d: approval })), (m) => {
+    assert.deepEqual(kindOf(m), ["approval"]);
+    assert.ok(m.find(".ui-card .ui-ar.dec"), "DecisionActions is an ActionRow");
+  });
+  withMount(app(h(DecisionCard, { ...base, d: mergeDec })), (m) => assert.deepEqual(kindOf(m), ["merge"]));
+  withMount(app(h(DecisionCard, { ...base, d: askDec, card: initCard(askDec) })), (m) => {
+    assert.deepEqual(kindOf(m), ["question"]);
+    assert.ok(m.find(".ui-card .ui-opt-grid"), "the options are an OptionGrid");
+  });
+  // phone
+  const t = thread("t_1", "asking", "needs", { decisions: [approval] } as Partial<ThreadDTO>);
+  withMount(app(h(MAllow, { d: approval, t, host: "host-a", commit() {} })), (m) => {
+    assert.deepEqual(kindOf(m), ["approval"]);
+    assert.ok(m.find(".ui-card .ui-ar"));
+  }, { touch: true, width: 390 });
+  withMount(app(h(MAllow, { d: mergeDec, t, host: "host-a", commit() {} })), (m) => assert.deepEqual(kindOf(m), ["merge"]), { touch: true, width: 390 });
+  withMount(app(h(MAsk, { d: askDec, card: initCard(askDec), onCard() {}, submit() {}, cancel() {} })), (m) => {
+    assert.deepEqual(kindOf(m), ["question"]);
+    assert.ok(m.find(".ui-card .ui-opt-grid"));
+  }, { touch: true, width: 390 });
+  // DecisionActions is the ActionRow itself.
+  withMount(app(h(DecisionActions, { choices: [{ id: "yes", label: "Allow", primary: true }, { id: "no", label: "Not now" }], onChoose() {} } as unknown as Parameters<typeof DecisionActions>[0])), (m) => {
+    assert.ok(m.find(".ui-ar.dec > .ui-ar-row"));
+  });
+});
 
-  assert.match(mergeUi, /export function SensitiveCallout\b/);
-  assert.match(mergeUi, /<Callout tone="err" role="note" class=\{cx\("chsens", cls\)\}>/);
-  assert.match(mergeUi, /export function MergeMethodPicker\b/);
-  assert.match(mergeUi, /<SensitiveCallout\b/);
-  assert.match(mergeUi, /<MergeBrief\b/);
-  assert.match(mergeUi, /<MergeMethodPicker\b/);
+test("every Run card is an ActionCard of kind command with an ActionRow: inline, docked, from a next-step chip, and a command in prose", () => {
+  const t = thread("t_r", "waiting", "needs", { offers: [req("a")], runs: [] } as Partial<ThreadDTO>);
+  const ctx = (v: ComponentChild) => app(h(RunCards.Provider, { value: { t, onRun() {} } }, v));
+  // docked (desktop and phone): the full card, not a chip
+  for (const phone of [false, true]) {
+    withMount(app(h(DockRun, { o: req("a"), t, more: 1, phone, onRun() {}, onShow() {} })), (m) => {
+      assert.deepEqual(kindOf(m), ["command"]);
+      assert.ok(m.find(".ui-card.dockrun .ui-ar"));
+      assert.match(m.text(), /\+1 more/);
+    });
+  }
+  // inline in the conversation, once the card is not the docked one
+  const t2 = thread("t_r2", "waiting", "needs", { offers: [req("a"), req("b")], runs: [] } as Partial<ThreadDTO>);
+  withMount(app(h(RunCards.Provider, { value: { t: t2, onRun() {} } }, h(RunCardAt, { id: "a" }))), (m) => {
+    assert.deepEqual(kindOf(m), ["command"]);
+    // its ActionRow is inline in the card's footer: Run and Copy
+    assert.ok(m.all(".ui-card .ui-ac-f.runc-b button").length >= 2);
+    assert.equal(m.all(".ui-card .ui-ac-f .ui-copy").length, 1);
+  });
+  // a next-step chip opens a compact card of its own
+  const tc = thread("t_c", "seen", "seen", { offers: [{ ...req("n"), optional: true }], runs: [] } as Partial<ThreadDTO>);
+  withMount(app(h(RunCards.Provider, { value: { t: tc, onRun() {} } }, h(NextSteps, {}))), (m) => {
+    assert.deepEqual(kindOf(m), [], "a chip, no card yet");
+    m.fire("button.nstep.run", "click");
+    assert.deepEqual(kindOf(m), ["command"]);
+    assert.ok(m.find(".ui-card.chiprun .ui-ar"));
+  });
+  // a command in the agent's prose: copy only
+  withMount(ctx(h(ProseCommand, { text: "make deploy" })), (m) => {
+    assert.deepEqual(kindOf(m), ["command"]);
+    assert.equal(m.all(".ui-card .ui-copy").length, 1);
+  });
+});
 
-  assert.match(decCard, /<SensitiveCallout\b/);
-  assert.match(offers, /<SensitiveCallout\b/);
-  assert.match(offers, /<MergeBrief\b/);
-  assert.match(prUi, /<SensitiveCallout\b/);
-  assert.match(prUi, /<MergeBrief\b/);
-  assert.match(prUi, /decision:\s*mergeDec/);
-  assert.match(appCards, /decision:\s*d/);
+test("the change card's need line and offer bar are ActionRows, and its stages a StageTrack", () => {
+  const c = {
+    id: "c_42",
+    key: "k",
+    kind: "code",
+    title: "Sign-in check",
+    phase: "review",
+    phaseBy: "agent",
+    need: { cause: "ask", ask: "d_m", text: "Merge?" },
+    sensitive: "It changes the sign-in",
+    offers: [{ id: "o1", on: "change", label: "Deploy preview", run: "script", command: "make preview", by: "agent", digest: "o1" }],
+    runs: [],
+  } as unknown as Change;
+  withMount(
+    app(h(ChangeCard, { c, onRun() {}, thread: { id: "t_1", hostId: thread("t_1", "seen", "seen").hostId, decisions: [mergeDec] }, stages: [] })),
+    (m) => {
+      assert.ok(m.find(".chneed"), "the need line");
+      assert.ok(m.find(".chneed .chdecl"), "its buttons come from ActionRow (inline)");
+      assert.ok(m.find(".offers .ui-ar-row.offb"), "the offer bar is an ActionRow");
+      assert.ok(m.find(".chsens"), "a sensitive merge says so");
+      assert.ok(m.find(".mb"), "and shows its merge brief");
+    },
+  );
+  assert.match(declaration("StageTrail").code, /<StageTrack\b/, "the playbook's stage trail is the UI kit's StageTrack");
+});
+
+test("one GitHub merge refresh and one Change line: both live in ActionRow only", () => {
+  // Source rules: a second copy would show the same, so the render cannot tell.
+  const row = declaration("ActionRow").path;
+  const hook = declaration("useGitHubMergeRefresh").path;
+  assert.deepEqual(filesMatching(/\buseGitHubMergeRefresh\(/).filter((p) => p !== hook), [row]);
+  assert.deepEqual(filesMatching(/<ChangeLine\b/), [row]);
+});
+
+test("one Merge confirmation: the dialog has the sensitive callout, the brief and the method picker", () => {
+  withMount(h(SensitiveCallout, { sensitive: "It changes the sign-in", class: "x" }), (m) => {
+    const c = m.one(".chsens");
+    assert.equal(c.getAttribute("role"), "note");
+    assert.ok(c.classList.contains("x"));
+    assert.match(c.className, /err/);
+  });
+  withMount(h(SensitiveCallout, null), (m) => assert.equal(m.all(".chsens").length, 0));
+  const picked: string[] = [];
+  withMount(h(MergeMethodPicker, { value: "squash", onChange: (x: string) => void picked.push(x) }), (m) => {
+    const radios = m.all('input[type="radio"]');
+    assert.ok(radios.length >= 2);
+    m.fire(radios.find((r) => r.getAttribute("value") !== "squash")!, "change");
+    assert.equal(picked.length, 1);
+  });
+  const a: MergeAsk = { number: 42, title: "Sign-in check", repo: "acme/app", sensitive: "It changes the sign-in", decision: mergeDec, choose: true, run: async () => null };
+  // The dialog's body (callout, brief, picker) is the same on both fronts; only its frame differs (a dialog on the
+  // desktop, a sheet with a Back layer on the phone, which test/dom.ts has no history for).
+  withMount(app(h(MergeDialog, { a, phone: false, onDone() {} })), (m) => {
+    const body = m.one(".prv-dlg");
+    assert.ok(body.querySelector(".chsens"));
+    assert.ok(body.querySelector(".mb"));
+    assert.ok(body.querySelector('[role="radiogroup"][aria-label="Merge method"]'));
+    assert.match(m.document.activeElement.text, /^Cancel/, "a sensitive merge starts on Cancel");
+  });
+  // The decision card's merge shows the same callout and brief.
+  withMount(app(h(DecisionCard, { more: 0, card: null, onCard() {}, onAllow() {}, d: mergeDec })), (m) => {
+    assert.ok(m.find(".chsens"));
+    assert.ok(m.find(".mb"));
+  });
+  // The PR tab and the agent's merge ask hand their merge decision to the dialog, so it shows the brief too.
+  assert.match(declaration("PrView").code, /<SensitiveCallout\b/);
+  assert.match(declaration("PrView").code, /<MergeBrief\b/);
+  assert.match(declaration("PrView").code, /decision:\s*mergeDec\b/);
+  assert.match(declaration("useAnswers").code, /decision:\s*d\b/);
 });
 
 test("findMergeDecision matches open pr.merge decisions by change id or PR URL", () => {
-  const prUrl = "https://github.com/acme/app/pull/42";
   const d1 = { id: "d1", kind: "approval", tool: "Bash", input: {} } as unknown as Decision;
   const d2 = { id: "d2", kind: "effect", effect: { action: "fyr.deploy", args: {} } } as unknown as Decision;
   const d3 = { id: "d3", kind: "effect", effect: { action: "pr.merge", args: { change: "c_42", pr: prUrl } } } as unknown as Decision;
@@ -96,34 +232,74 @@ test("findMergeDecision matches open pr.merge decisions by change id or PR URL",
   assert.equal(findMergeDecision(undefined, { changeId: "c_42" }), undefined);
 });
 
-test("phone card dock keeps thread tabs and ThreadTabBody scrollable above collapsible ActionCard and preserves SPEC U26 guards", () => {
-  const phone = read("phone.tsx");
-  const phoneCards = read("phone-cards.tsx");
-  const phoneCss = read("phone.css");
-  const compCss = read("ui/components.css");
-
-  assert.doesNotMatch(phone, /m-peekc/);
-  assert.doesNotMatch(phone, /\{!cardOpen && \(\s*<div class="m-tabs"/);
-  assert.match(phone, /<DockRun[\s\S]*?phone[\s\S]*?collapsed=\{collapsed\}/);
-  assert.match(phoneCss, /\.m-thread>:is\(\.convo,\.prv,\.chtab\)\{min-height:clamp\(84px,20%,140px\)\}/);
-  assert.match(compCss, /\.ui-card\.m-ask\s*\{[\s\S]*?flex:\s*0 1 auto;[\s\S]*?max-height:/);
-  // SPEC U26 guards preserved on MAsk and MAllow
-  assert.match(phoneCards, /data-fyr-busy=\{!collapsed \|\| cardHasProgress\(card\) \? "" : undefined\}/);
-  assert.match(phoneCards, /focusOtherRef\.current/);
+test("the phone's docked card folds to its head and keeps the conversation and tabs in view", () => {
+  // The phone's dock passes its fold to the Run card, and the tabs stand whether the card is open or not.
+  const mthread = declaration("MThread").code;
+  assert.match(mthread, /<DockRun\b[\s\S]*?collapsed=\{collapsed\}/);
+  assert.doesNotMatch(mthread, /\{!cardOpen && \(\s*<div class="m-tabs"/);
+  assert.deepEqual(filesMatching(/m-peekc/), [], "no peek strip");
+  // A folded card shows its head only; its toggle is a 44 px button on the phone.
+  let collapsed = false;
+  const t = thread("t_r", "waiting", "needs", { offers: [req("a")], runs: [] } as Partial<ThreadDTO>);
+  const m = mount(app(h(DockRun, { o: req("a"), t, more: 0, phone: true, collapsed, onCollapse: () => (collapsed = !collapsed), onRun() {}, onShow() {} })), { touch: true, width: 390 });
+  try {
+    assert.ok(m.find(".ui-ac-b"), "open: the body shows");
+    m.fire(".ui-ac-h button.b44", "click");
+    assert.equal(collapsed, true);
+    m.rerender(app(h(DockRun, { o: req("a"), t, more: 0, phone: true, collapsed, onCollapse() {}, onRun() {}, onShow() {} })));
+    assert.equal(m.all(".ui-ac-b").length, 0, "folded: the head only");
+  } finally {
+    m.unmount();
+  }
+  // The conversation keeps a floor of height above the card, and the card shrinks before it does.
+  assert.ok(
+    cssFor(".m-thread>:is(.convo,.prv,.chtab)").some((r) => /min-height:\s*clamp\(84px,\s*20%,\s*140px\)/.test(r.body)),
+    "the thread's body keeps 84 to 140 px",
+  );
+  assert.ok(
+    cssFor(".ui-card.m-ask").some((r) => /flex:\s*0 1 auto/.test(r.body) && /max-height:/.test(r.body)),
+    "the phone's card shrinks and has a cap",
+  );
 });
 
-test("ui/FyrCards.tsx keeps only production-backed OptionGrid and StageTrack and deletes unused showcase duplicates", () => {
-  const fyrCards = read("ui/FyrCards.tsx");
-  const idx = read("ui/index.ts");
-  const wb = read("ui/workbench.tsx");
-
-  assert.match(fyrCards, /export function OptionGrid\b/);
-  assert.match(fyrCards, /export function StageTrack\b/);
-  for (const removed of ["CommandBlock", "OfferBar", "MessageBubble"]) {
-    assert.doesNotMatch(fyrCards, new RegExp(`export function ${removed}\\b`), `FyrCards.tsx removes ${removed}`);
-    assert.doesNotMatch(idx, new RegExp(`\\b${removed}\\b`), `ui/index.ts no longer exports ${removed}`);
-    assert.doesNotMatch(wb, new RegExp(`\\b${removed}\\b`), `workbench.tsx no longer imports ${removed}`);
+test("SPEC U26 on the phone's question card: busy while open or answered in part, and Other takes the focus only on the owner's press", () => {
+  const props = (card: CardState, collapsed: boolean) => ({ d: askDec, card, collapsed, onCollapse() {}, onCard() {}, submit() {}, cancel() {} });
+  const fresh = initCard(askDec);
+  withMount(app(h(MAsk, props(fresh, false))), (m) => assert.equal(m.one(".ui-card").getAttribute("data-fyr-busy"), ""), { touch: true });
+  withMount(app(h(MAsk, props(fresh, true))), (m) => assert.equal(m.one(".ui-card").hasAttribute("data-fyr-busy"), false), { touch: true });
+  const picked: CardState = { ...fresh, picks: [["Red"]] };
+  withMount(app(h(MAsk, props(picked, true))), (m) => assert.equal(m.one(".ui-card").getAttribute("data-fyr-busy"), ""), { touch: true });
+  // A card that comes back with Other open does not take the focus (no keyboard pops up unasked).
+  const other: CardState = { ...fresh, otherOpen: true };
+  withMount(app(h(MAsk, props(other, false))), (m) => {
+    assert.ok(m.find(".m-otherf"), "the Other field shows");
+    assert.equal(m.document.activeElement, m.document.body);
+  }, { touch: true });
+  // The owner's tap on Other… opens the field and puts the focus in it.
+  let card = fresh;
+  const m = mount(app(h(MAsk, { ...props(card, false), onCard: (f: (c: CardState) => CardState) => void (card = f(card)) })), { touch: true });
+  try {
+    m.fire(m.all("button.m-op").find((b) => /Other/.test(b.text))!, "click");
+    m.rerender(app(h(MAsk, { ...props(card, false), onCard: (f: (c: CardState) => CardState) => void (card = f(card)) })));
+    assert.equal(m.document.activeElement, m.one(".m-otherf"));
+  } finally {
+    m.unmount();
   }
+});
+
+test("the UI kit keeps OptionGrid and StageTrack, and the workbench shows the action surfaces as ActionCard and ActionRow", () => {
+  withMount(h(ui.OptionGrid, { options: [{ id: "a", label: "Red" }, { id: "b", label: "Blue" }], selected: ["a"], onSelect() {} } as Parameters<typeof ui.OptionGrid>[0]), (m) => {
+    assert.equal(m.all(".ui-opt-grid .ui-opt").length, 2);
+  });
+  withMount(h(ui.StageTrack, { steps: [{ id: "s", label: "on staging", state: "done" }, { id: "p", label: "prod next", state: "pending" }], ariaLabel: "Stages" } as Parameters<typeof ui.StageTrack>[0]), (m) => {
+    assert.equal(m.all(".ui-stages .ui-stage").length, 2);
+  });
+  // The showcase-only components are gone from the kit; the workbench shows the production ones.
+  for (const removed of ["CommandBlock", "OfferBar", "MessageBubble"]) {
+    assert.equal(removed in ui, false, `the UI kit does not export ${removed}`);
+    assert.equal(removed in fyrCards, false, `FyrCards does not export ${removed}`);
+  }
+  const wb = declaration("Workbench").code;
   assert.match(wb, /<ActionCard\b/);
   assert.match(wb, /<ActionRow\b/);
 });
