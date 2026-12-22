@@ -11,6 +11,7 @@ import (
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/qr"
+	"github.com/meros/fyr/internal/session"
 )
 
 // Owner is what the owner socket's peer routes act on.
@@ -32,7 +33,7 @@ type Owner struct {
 // fyr pair, fyr host remove, fyr rotate-key, fyr host drive and fyr auth owner.
 func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 	return func(mux *http.ServeMux) {
-		mux.HandleFunc("GET /host/list", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("GET "+session.OwnerPathHostList, func(w http.ResponseWriter, r *http.Request) {
 			owner, _ := p.ownerInfo()
 			api.WriteJSON(w, http.StatusOK, map[string]any{"members": p.Env.Members(), "candidates": p.Env.Candidates(r.Context()),
 				"rounds": p.Env.Rounds.Load(), "ownerLogin": owner,
@@ -40,7 +41,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 		})
 		// V0.owner-without-tailnet (#197): first-run / owner-socket step to read or
 		// set the Tailscale owner login without falling back to tailnet.Self.
-		mux.HandleFunc("GET /auth/owner", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("GET "+session.OwnerPathAuthOwner, func(w http.ResponseWriter, r *http.Request) {
 			owner, source := p.ownerInfo()
 			api.WriteJSON(w, http.StatusOK, map[string]any{
 				"ownerLogin":  owner,
@@ -49,7 +50,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 				"rosterOwner": p.Env.Roster.OwnerLogin(),
 			})
 		})
-		mux.HandleFunc("POST /auth/owner", api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ Login string }) (map[string]any, error) {
+		mux.HandleFunc("POST "+session.OwnerPathAuthOwner, api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ Login string }) (map[string]any, error) {
 			login := strings.TrimSpace(b.Login)
 			if login == "" || strings.ContainsAny(login, " \t\r\n") {
 				return nil, api.Errorf(http.StatusBadRequest, "owner login must be a non-empty Tailscale login without spaces (e.g. you@example.com)")
@@ -66,7 +67,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 		}))
 		// The owner's invite (decision 0030 3.6 condition 3): open one here, or join
 		// with one from another install. The owner socket is never gated.
-		mux.HandleFunc("POST /pair/invite", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("POST "+session.OwnerPathPairInvite, func(w http.ResponseWriter, r *http.Request) {
 			code, until := p.Env.NewInvite()
 			out := map[string]any{"code": code, "until": until}
 			if m, err := qr.Encode(code); err == nil {
@@ -74,14 +75,14 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 			}
 			api.WriteJSON(w, http.StatusOK, out)
 		})
-		mux.HandleFunc("POST /pair/join", api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ Code, Addr string }) (map[string]any, error) {
+		mux.HandleFunc("POST "+session.OwnerPathPairJoin, api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ Code, Addr string }) (map[string]any, error) {
 			res, err := p.Env.Join(r.Context(), b.Code, b.Addr)
 			if err != nil {
 				return nil, api.WithStatus(joinStatus(err), err)
 			}
 			return map[string]any{"ok": true, "name": res.Name, "id": res.ID, "addr": res.Addr}, nil
 		}))
-		mux.HandleFunc("POST /host/remove", api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
+		mux.HandleFunc("POST "+session.OwnerPathHostRemove, api.Handle(httpguard.SmallBody, api.ShapeError, func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
 			if err := p.Env.Remove(b.ID); err != nil {
 				return nil, api.WithStatus(http.StatusConflict, err)
 			}
@@ -90,7 +91,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 		// fyr rotate-key: a new key waits beside the old, the roster says so (signed by the
 		// old key), and fyrd restarts on the new one. A key that may be stolen is removed
 		// and paired again instead.
-		mux.HandleFunc("POST /host/rotate", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("POST "+session.OwnerPathHostRotate, func(w http.ResponseWriter, r *http.Request) {
 			nk, err := identity.New()
 			if err == nil {
 				err = identity.WriteNext(p.Data, nk)
@@ -105,7 +106,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 			// sleeping goroutine: the reply above is on its way first.
 			time.AfterFunc(300*time.Millisecond, p.Restart)
 		})
-		mux.HandleFunc("POST /host/drive", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("POST "+session.OwnerPathHostDrive, func(w http.ResponseWriter, r *http.Request) {
 			var b struct {
 				ID string
 				On bool

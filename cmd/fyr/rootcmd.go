@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/roothelper"
+	"github.com/meros/fyr/internal/session"
 )
 
 const rootUsage = `usage:
@@ -187,7 +188,7 @@ func isFile(p string) bool {
 // owner socket: the one named by its name, id or fingerprint, else the only
 // one; notAdded skips the ones this machine's helper has.
 func madeKey(data, name string, notAdded bool) (roothelper.Key, error) {
-	out, err := ownerCall(data, "GET", "/root/keys", nil)
+	out, err := ownerCall(data, "GET", session.OwnerPathRootKeys, nil)
 	if err != nil {
 		return roothelper.Key{}, err
 	}
