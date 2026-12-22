@@ -381,7 +381,7 @@ function profileFor(
 /** V0.model-choice (#23), decision 0046: why a project's default provider is not used: it cannot run, or this host has
  *  no such provider; "" when the project has no default. */
 function defaultNote(pr: Project, there: Profile[], group?: ProjectGroup, gp?: ProviderPolicy): string {
-  const first = effectiveProviders(pr, group, gp).primary[0]?.profile ?? pr.profile;
+  const first = effectiveProviders(pr, group, gp).primary[0]?.profile;
   if (!first) return "";
   const p = there.find((x) => x.id === first);
   if (!p) return `${pr.name}'s default provider is not on this host`;

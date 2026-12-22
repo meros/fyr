@@ -167,3 +167,46 @@ func TestOpenNewerStore(t *testing.T) {
 		t.Fatalf("version %d, want %s", v, newer)
 	}
 }
+
+// V0.providers-one-form: schema 6 moves a project's top-level profile, model
+// and effort into its providers, and leaves a project's own providers and
+// every other key as they were.
+func TestMigrateProjectProvidersOneForm(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fyr.db")
+	rows := map[string][][2]string{"projects": {
+		{"p_legacy", `{"id":"p_legacy","name":"a","color":"teal","icon":{"kind":"monogram"},"profile":"claude","model":"opus","effort":"high","quiet":[{"from":"19:00","to":"08:00"}]}`},
+		{"p_profile", `{"id":"p_profile","name":"b","color":"teal","icon":{"kind":"monogram"},"profile":"codex"}`},
+		{"p_synced", `{"id":"p_synced","name":"c","color":"teal","icon":{"kind":"monogram"},"profile":"pi","providers":{"primary":[{"profile":"pi"},{"profile":"claude"}],"strict":true}}`},
+		{"p_model_only", `{"id":"p_model_only","name":"d","color":"teal","icon":{"kind":"monogram"},"model":"opus"}`},
+		{"p_none", `{"id":"p_none","name":"e","color":"teal","icon":{"kind":"monogram"}}`},
+	}}
+	writeRaw(t, path, rows, map[string]string{SchemaKey: "5"})
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if v := version(t, s); v < 6 {
+		t.Fatalf("version %d", v)
+	}
+	want := map[string]string{
+		"p_legacy":     `{"color":"teal","icon":{"kind":"monogram"},"id":"p_legacy","name":"a","providers":{"primary":[{"profile":"claude","model":"opus","effort":"high"}]},"quiet":[{"from":"19:00","to":"08:00"}]}`,
+		"p_profile":    `{"color":"teal","icon":{"kind":"monogram"},"id":"p_profile","name":"b","providers":{"primary":[{"profile":"codex"}]}}`,
+		"p_synced":     `{"color":"teal","icon":{"kind":"monogram"},"id":"p_synced","name":"c","providers":{"primary":[{"profile":"pi"},{"profile":"claude"}],"strict":true}}`,
+		"p_model_only": `{"color":"teal","icon":{"kind":"monogram"},"id":"p_model_only","name":"d"}`,
+		"p_none":       `{"id":"p_none","name":"e","color":"teal","icon":{"kind":"monogram"}}`,
+	}
+	for id, w := range want {
+		var got string
+		if err := s.db.QueryRow(`SELECT data FROM projects WHERE id=?`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != w {
+			t.Errorf("%s:\n got %s\nwant %s", id, got, w)
+		}
+	}
+	ps, err := s.Projects()
+	if err != nil || len(ps) != len(want) {
+		t.Fatalf("projects %v %d", err, len(ps))
+	}
+}

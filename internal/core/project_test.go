@@ -196,7 +196,7 @@ func TestProjectShared(t *testing.T) {
 	t.Parallel()
 	t0 := time.Unix(100, 0).UTC()
 	const link = "l_0123456789abcdef"
-	ps := map[string]*Project{"p1": {ID: "p1", Name: "a", Link: link, Folder: "/w", Model: "m", SharedAt: t0}}
+	ps := map[string]*Project{"p1": {ID: "p1", Name: "a", Link: link, Folder: "/w", Providers: &ProviderPolicy{Primary: []ProviderEntry{{Profile: "c", Model: "m"}}}, SharedAt: t0}}
 	send := func(at time.Time, l string) (*Project, error) {
 		_, p, _, err := ReduceProject(ps, nil, Input{Source: FromOwner, Kind: KindProjectShared, Args: Args{"id": "p1", "link": l, "at": at.Format(time.RFC3339Nano), "name": "new", "folder": "/x", "model": "z"}}, t0)
 		return p, err
@@ -208,7 +208,7 @@ func TestProjectShared(t *testing.T) {
 		t.Fatal("another link's values were taken")
 	}
 	p, err := send(t0.Add(time.Second), link)
-	if err != nil || p.Name != "new" || p.Folder != "/w" || p.Model != "m" || !p.SharedAt.Equal(t0.Add(time.Second)) {
+	if err != nil || p.Name != "new" || p.Folder != "/w" || p.EffectiveProviders().First().Model != "m" || !p.SharedAt.Equal(t0.Add(time.Second)) {
 		t.Fatalf("newer: %v %+v", err, p)
 	}
 }

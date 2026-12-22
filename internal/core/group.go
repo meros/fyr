@@ -310,15 +310,9 @@ func MaterializeProject(p *Project, g *ProjectGroup, gp *ProviderPolicy) {
 	p.ToolApproval = r.ToolApproval
 	if r.Providers.IsEmpty() {
 		p.Providers = nil
-		p.Profile, p.Model, p.Effort = "", "", ""
 	} else {
 		pol := cloneProviderPolicyVal(r.Providers)
 		p.Providers = &pol
-		if len(pol.Primary) > 0 {
-			p.Profile, p.Model, p.Effort = pol.Primary[0].Profile, pol.Primary[0].Model, pol.Primary[0].Effort
-		} else {
-			p.Profile, p.Model, p.Effort = "", "", ""
-		}
 	}
 	p.GroupID = ""
 	p.Own = ProjectOverrides{}

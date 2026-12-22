@@ -205,7 +205,8 @@ func (e *Engine) Projects() []api.Project {
 			r := e.resolveProjectLocked(p)
 			eff = &r
 		}
-		out = append(out, api.Project{Project: *p, Rev: rev, Threads: counts[p.ID], LastUsed: last[p.ID], QuietUntil: e.quietUntil(p.ID, now), Repo: e.projectRepo(p.Folder, now), Effective: eff})
+		first := p.EffectiveProviders().First()
+		out = append(out, api.Project{Project: *p, Profile: first.Profile, Model: first.Model, Effort: first.Effort, Rev: rev, Threads: counts[p.ID], LastUsed: last[p.ID], QuietUntil: e.quietUntil(p.ID, now), Repo: e.projectRepo(p.Folder, now), Effective: eff})
 	}
 	return out
 }

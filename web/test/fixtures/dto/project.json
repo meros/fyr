@@ -9,9 +9,6 @@
       "kind": "x",
       "value": "x"
     },
-    "profile": "x",
-    "model": "x",
-    "effort": "x",
     "providers": {
       "primary": [
         {
@@ -113,6 +110,9 @@
     },
     "groupAt": "2026-01-01T00:00:00Z",
     "ownProviders": true,
+    "profile": "x",
+    "model": "x",
+    "effort": "x",
     "rev": 1,
     "threads": 1,
     "lastUsed": "2026-01-01T00:00:00Z",
@@ -161,9 +161,6 @@
     ".folder",
     ".edited",
     ".icon.value",
-    ".profile",
-    ".model",
-    ".effort",
     ".providers",
     ".providers.primary",
     ".providers.primary[].model",
@@ -228,6 +225,9 @@
     ".own.toolApproval",
     ".groupAt",
     ".ownProviders",
+    ".profile",
+    ".model",
+    ".effort",
     ".quietUntil",
     ".repo",
     ".effective",

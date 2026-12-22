@@ -1014,9 +1014,6 @@
           "kind": "x",
           "value": "x"
         },
-        "profile": "x",
-        "model": "x",
-        "effort": "x",
         "providers": {
           "primary": [
             {
@@ -1118,6 +1115,9 @@
         },
         "groupAt": "2026-01-01T00:00:00Z",
         "ownProviders": true,
+        "profile": "x",
+        "model": "x",
+        "effort": "x",
         "rev": 1,
         "threads": 1,
         "lastUsed": "2026-01-01T00:00:00Z",
@@ -1919,9 +1919,6 @@
     ".projects[].folder",
     ".projects[].edited",
     ".projects[].icon.value",
-    ".projects[].profile",
-    ".projects[].model",
-    ".projects[].effort",
     ".projects[].providers",
     ".projects[].providers.primary",
     ".projects[].providers.primary[].model",
@@ -1986,6 +1983,9 @@
     ".projects[].own.toolApproval",
     ".projects[].groupAt",
     ".projects[].ownProviders",
+    ".projects[].profile",
+    ".projects[].model",
+    ".projects[].effort",
     ".projects[].quietUntil",
     ".projects[].repo",
     ".projects[].effective",

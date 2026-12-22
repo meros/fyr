@@ -1,5 +1,5 @@
 // SPEC 0.5 V0.50: Settings → Providers, as words and command arguments. Pure.
-import type { Profile, Project } from "./types/project.ts";
+import type { Profile } from "./types/project.ts";
 import { move } from "./reorder.ts";
 import { ago, clockTime, dayMonth, daysBetween, shortModel } from "./format.ts";
 
@@ -473,11 +473,11 @@ export function offLabel(model: string): string {
   return `${shortModel(model)} (off)`;
 }
 
-/** V0.120 (5): a project whose default model is off says so on its row (C12), or null. */
-export function projectModelOff(pr: Pick<Project, "name" | "profile" | "model">, profiles: Profile[]): string | null {
-  const prof = profiles.find((x) => x.id === pr.profile);
-  if (!prof || !pr.model || prof.models.includes(pr.model)) return null;
-  return `${shortModel(pr.model)} is turned off in ${prof.name}. New threads here start on ${prof.name}'s default until you pick another.`;
+/** V0.120 (5): a project whose default model (its first provider entry) is off says so on its row (C12), or null. */
+export function projectModelOff(first: { profile?: string; model?: string } | undefined, profiles: Profile[]): string | null {
+  const prof = profiles.find((x) => x.id === first?.profile);
+  if (!prof || !first?.model || prof.models.includes(first.model)) return null;
+  return `${shortModel(first.model)} is turned off in ${prof.name}. New threads here start on ${prof.name}'s default until you pick another.`;
 }
 
 /** The Models group's foot: a failed check's reason (red), else the note that the list is only Fyr's known one, else

@@ -146,6 +146,12 @@ type NewProject struct {
 // Project is a project as clients see it (SPEC 0.5 V0.23).
 type Project struct {
 	core.Project
+	// Profile, Model and Effort are the first Primary entry of the project's
+	// providers, for a client that reads them at the top level
+	// (V0.providers-one-form).
+	Profile string `json:"profile,omitempty"`
+	Model   string `json:"model,omitempty"`
+	Effort  string `json:"effort,omitempty"`
 	// Rev is when this copy was built (#42): a client keeps the higher of a
 	// snapshot's copy and a stream frame's.
 	Rev      int64     `json:"rev"`

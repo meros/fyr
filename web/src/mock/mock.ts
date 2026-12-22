@@ -281,7 +281,14 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       const p = projects.find((x) => x.id === args.id);
       if (!p) return { ok: false, error: "No such project" };
       const patch: Partial<Project> = {};
-      for (const k of ["name", "color", "icon", "profile", "model", "effort", "providers", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"] as const) if (k in args) (patch as Record<string, unknown>)[k] = args[k] ?? undefined;
+      for (const k of ["name", "color", "icon", "providers", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"] as const) if (k in args) (patch as Record<string, unknown>)[k] = args[k] ?? undefined;
+      if ("providers" in args) {
+        // As the host sends it (V0.providers-one-form): the top-level default is the first Primary entry.
+        const first = patch.providers?.primary?.[0];
+        patch.profile = first?.profile;
+        patch.model = first?.model;
+        patch.effort = first?.effort;
+      }
       if ("groupId" in args) {
         patch.groupId = args.groupId ? String(args.groupId) : undefined;
         patch.groupAt = new Date(clock()).toISOString();
@@ -298,7 +305,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         if ("priority" in args) own.priority = true;
         if ("agentSettle" in args) own.agentSettle = true;
         if ("toolApproval" in args) own.toolApproval = true;
-        if ("providers" in args || "profile" in args || "model" in args || "effort" in args) ownProviders = true;
+        if ("providers" in args) ownProviders = true;
       }
       if ("own" in args) {
         if (!args.own) {
