@@ -36,7 +36,7 @@ func (o Owner) client(timeout time.Duration) *http.Client {
 
 // Once asks for a one-time sign-in link, as `fyr open` does.
 func (o Owner) Once() (string, error) {
-	resp, err := o.client(5*time.Second).Post("http://owner/session/once", "application/json", nil)
+	resp, err := o.client(5*time.Second).Post("http://owner"+session.OwnerPathSessionOnce, "application/json", nil)
 	if err != nil {
 		return "", fmt.Errorf("Fyr does not answer on %s (is it running, as this user?): %w", o.Socket, unwrapOwnerErr(err))
 	}
@@ -68,7 +68,7 @@ var ErrUnknown = errors.New("fyrd does not know this device")
 // still knows it, so the device's settings survive restarts.
 func (o Owner) Register(endpoint, device string) (string, error) {
 	body, _ := json.Marshal(map[string]string{"endpoint": endpoint, "device": device})
-	resp, err := o.client(5*time.Second).Post("http://owner/push/native", "application/json", bytes.NewReader(body))
+	resp, err := o.client(5*time.Second).Post("http://owner"+session.OwnerPathPushNative, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return "", err
 	}
@@ -91,7 +91,7 @@ func (o Owner) Register(endpoint, device string) (string, error) {
 // no passkey to use; the socket stands for it, as fyr device does.
 func (o Owner) Confirm(cookie string) (string, error) {
 	body, _ := json.Marshal(map[string]string{"cookie": cookie})
-	resp, err := o.client(5*time.Second).Post("http://owner/session/confirm", "application/json", bytes.NewReader(body))
+	resp, err := o.client(5*time.Second).Post("http://owner"+session.OwnerPathSessionConfirm, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return "", err
 	}
@@ -148,7 +148,7 @@ const silence = 90 * time.Second
 func (o Owner) Follow(ctx context.Context, endpoint string, up func(), show func(Notice)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", "http://owner/push/native/stream?endpoint="+url.QueryEscape(endpoint), nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", "http://owner"+session.OwnerPathPushNativeStream+"?endpoint="+url.QueryEscape(endpoint), nil)
 	resp, err := o.client(0).Do(req)
 	if err != nil {
 		return err
@@ -179,7 +179,7 @@ func (o Owner) Follow(ctx context.Context, endpoint string, up func(), show func
 
 // Ping reports whether fyrd answers on the owner socket.
 func (o Owner) Ping() bool {
-	resp, err := o.client(3 * time.Second).Get("http://owner/auth/status")
+	resp, err := o.client(3 * time.Second).Get("http://owner" + session.OwnerPathAuthStatus)
 	if err != nil {
 		return false
 	}
