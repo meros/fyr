@@ -13,6 +13,7 @@ import { MoveControls, useReorder } from "./reorder-ui.tsx";
 import { priorityLabel, queueParts, reorderOwners, slotQueue, withQueue, type QueueEntry, type QueuePart } from "./slot-queue.ts";
 export { canReorder, queuedRows } from "./slot-queue.ts";
 import type { Thread } from "./types/thread.ts";
+import { useFront } from "./front.ts";
 
 /** Every host's queue, from the one load poll (5 s; at once after a reorder). */
 export function useSlotQueue(): QueueEntry[] {
@@ -28,7 +29,6 @@ export interface SlotRowArgs {
 }
 
 interface Props {
-  phone: boolean;
   /** the whole queue (useSlotQueue) */
   queue: QueueEntry[];
   /** the queued threads the list shows (queuedRows); the queue's other threads are hidden by a filter or search */
@@ -45,13 +45,14 @@ export function QueueOrder(p: Props) {
   return (
     <div class="sq" data-mk="queue-order">
       {queueParts(p.queue).map((part) => (
-        <Part key={part.host} part={part} shown={shown} phone={p.phone} row={p.row} />
+        <Part key={part.host} part={part} shown={shown} row={p.row} />
       ))}
     </div>
   );
 }
 
-function Part({ part, shown, phone, row }: { part: QueuePart; shown: Record<string, Thread>; phone: boolean; row: Props["row"] }) {
+function Part({ part, shown, row }: { part: QueuePart; shown: Record<string, Thread>; row: Props["row"] }) {
+  const { phone } = useFront();
   const api = useApi();
   const rows = withQueue(part.entries, shown);
   const threads = rows.filter((r) => r.thread);

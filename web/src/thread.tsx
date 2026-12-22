@@ -266,12 +266,11 @@ interface ThreadTabBodyProps {
   /** a thread command on this thread */
   run(action: string, args?: Record<string, unknown>): unknown;
   send(args: SendArgs): Promise<boolean>;
-  phone?: boolean;
 }
 
 /** #41: what a thread tab shows, the same on desktop and phone: View (V0.37), Conversation with its filmstrip
  *  (V0.19), Changes (V0.25, V0.59) and PR (V0.43, V0.multi-pr). */
-export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, events, now, onAtEnd, onEarlier, run, send, phone }: ThreadTabBodyProps) {
+export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, events, now, onAtEnd, onEarlier, run, send }: ThreadTabBodyProps) {
   const api = useApi();
   const previews = useMemo(() => previewsOf(events ?? [], t.hostId, api), [api, events, t.hostId]);
   const viewAction = useViewAction(run, t.cwd);
@@ -288,7 +287,7 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
   const reads = t.conduct.reads;
   const delivery = useMemo(() => ({ cancel: async (messageId: string) => runLatest("thread.cancelMessage", { messageId }), resend: sendLatest, reads }), [runLatest, sendLatest, reads]);
   const cards = useMemo(() => ({ t, onRun: runLatest }), [t, runLatest]);
-  const strip = useMemo(() => <Filmstrip cards={previews} threadRef={t.id} phone={phone} />, [previews, t.id, phone]);
+  const strip = useMemo(() => <Filmstrip cards={previews} threadRef={t.id} />, [previews, t.id]);
   // Conversation only shows CatchUpBlock's "N min ago" label, which changes once per minute, not every 15 s tick.
   const nowMinute = Math.floor(now / 60_000) * 60_000;
   return (
@@ -312,9 +311,9 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
       )}
       {tab === "changes" && (
         <div class="chtab">
-          <ChangeList t={t} onRun={run} phone={phone} />
+          <ChangeList t={t} onRun={run} />
           <CiNotesScope changes={t.changes}>
-            <ChangesView host={t.hostId} threadId={t.id} changes={t.changes} phone={phone} onSend={(text) => send({ text })} sendOff={unavailableReason(t, "thread.send")} />
+            <ChangesView host={t.hostId} threadId={t.id} changes={t.changes} onSend={(text) => send({ text })} sendOff={unavailableReason(t, "thread.send")} />
           </CiNotesScope>
         </div>
       )}
@@ -325,7 +324,6 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
           pr={currentPr}
           onSelect={(url) => onSelectPr?.(url)}
           now={now}
-          phone={phone}
           onSend={(text) => send({ text })}
           onDismiss={(url) => run("thread.dismissPR", { pr: url })}
           onChanges={() => setTab("changes")}
@@ -379,9 +377,9 @@ function ThreadMenu({ items, onPick }: { items: ThreadAction[]; onPick(a: Thread
 }
 
 /** The PR tab (V0.43, V0.multi-pr). */
-function PrTab({ t, prs, pr, onSelect, now, onSend, onDismiss, onChanges, phone }: { t: Thread; prs: PullRequest[]; pr: PullRequest | null; onSelect(url: string): void; now: number; onSend(text: string): Promise<boolean>; onDismiss(url: string): unknown; onChanges(): void; phone?: boolean }) {
+function PrTab({ t, prs, pr, onSelect, now, onSend, onDismiss, onChanges }: { t: Thread; prs: PullRequest[]; pr: PullRequest | null; onSelect(url: string): void; now: number; onSend(text: string): Promise<boolean>; onDismiss(url: string): unknown; onChanges(): void }) {
   if (!pr) return <div class="pane-note">No pull request is linked to this thread.</div>;
-  return <PrView key={t.id} t={t} prs={prs} pr={pr} onSelect={onSelect} now={now} onSend={onSend} onDismiss={onDismiss} onChanges={onChanges} phone={phone} />;
+  return <PrView key={t.id} t={t} prs={prs} pr={pr} onSelect={onSelect} now={now} onSend={onSend} onDismiss={onDismiss} onChanges={onChanges} />;
 }
 
 

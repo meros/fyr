@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useState } from "preact/hooks";
 import { storedGet, storedSet } from "../prefs.ts";
 import { cx, type Tone } from "./cx.ts";
+import { useFront } from "../front.ts";
 
 /** Shared persistent dismissal state backed by localStorage (storedGet/storedSet). */
 export function useDismissedKey(storageKey: string): {
@@ -65,13 +66,14 @@ export interface NoticeBarProps {
   role?: "status" | "note" | "alert";
   /** Set aria-live on status/alert bars (default "polite" for role="status"). */
   live?: "polite" | "assertive" | "off";
-  /** Touch-density styling flag. */
-  phone?: boolean;
   class?: string;
   summaryClass?: string;
   textClass?: string;
   actionsClass?: string;
   bodyClass?: string;
+  /** Touch-density styling; the front's (useFront) when left out. The undeclared-use and leftover strips pass false:
+   *  they draw the desktop bar on both fronts. */
+  phone?: boolean;
 }
 
 export function NoticeBar({
@@ -94,13 +96,15 @@ export function NoticeBar({
   dismissClass,
   role = "status",
   live,
-  phone,
   class: className,
   summaryClass,
   textClass,
   actionsClass,
   bodyClass,
+  phone: phoneProp,
 }: NoticeBarProps) {
+  const front = useFront();
+  const phone = phoneProp ?? front.phone;
   const stored = useDismissedKey(dismissKey ?? "");
   const [innerOpen, setInnerOpen] = useState(false);
 

@@ -129,7 +129,7 @@ export function PhoneApp(p: PhoneProps) {
           <MHeader onBack={p.nav.back} title="Changes" />
           <Boundary name="Changes">
             <div class="m-nbody">
-              <ChangesBoard phone threads={p.store.threads} projects={p.store.projects} filter={p.filters} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
+              <ChangesBoard threads={p.store.threads} projects={p.store.projects} filter={p.filters} trains={p.store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void p.commands.run(a, [id], args)} onOpenThread={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} />
             </div>
           </Boundary>
         </div>
@@ -140,7 +140,7 @@ export function PhoneApp(p: PhoneProps) {
           <MHeader onBack={p.nav.back} title="Status" />
           <Boundary name="Status">
             <div class="m-nbody">
-              <HomeScreen phone sec={p.inbox.threads} needs={p.inbox.moves} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
+              <HomeScreen sec={p.inbox.threads} needs={p.inbox.moves} projects={p.store.projects} profiles={p.profiles} hosts={p.store.hostList} now={p.now} loaded={p.store.loaded} conn={p.store.connShown} onOpen={(id) => p.nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={p.nav.back} onRound={p.round.start} />
             </div>
           </Boundary>
         </div>
@@ -148,9 +148,9 @@ export function PhoneApp(p: PhoneProps) {
       {s.name === "round" && (
         // V0.round: Your move one card at a time, the same component as the desktop's pane.
         <div class="m-screen m-round">
-          <MHeader onBack={p.nav.back} title="Your round" right={<RoundTools v={p.round.view} phone />} />
+          <MHeader onBack={p.nav.back} title="Your round" right={<RoundTools v={p.round.view} />} />
           <Boundary name="Your round">
-            <RoundScreen phone v={p.round.view} sec={p.inbox.threads} projects={p.store.projects} hosts={p.store.hostList} conn={p.store.connShown} now={p.now} />
+            <RoundScreen v={p.round.view} sec={p.inbox.threads} projects={p.store.projects} hosts={p.store.hostList} conn={p.store.connShown} now={p.now} />
           </Boundary>
         </div>
       )}
@@ -174,7 +174,7 @@ function MGoal(p: PhoneProps & { id: string }) {
   return (
     <div class="m-screen m-goal">
       <MHeader onBack={p.nav.back} title="Goal" right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} />} />
-      {g ? <GoalBody phone g={g} threads={p.store.threads} projects={p.store.projects} now={p.now} commands={p.commands} renaming={renaming} onRenamed={() => setRenaming(false)} /> : <div class="m-empty">{p.store.loaded ? "This goal is not here anymore." : "Loading…"}</div>}
+      {g ? <GoalBody g={g} threads={p.store.threads} projects={p.store.projects} now={p.now} commands={p.commands} renaming={renaming} onRenamed={() => setRenaming(false)} /> : <div class="m-empty">{p.store.loaded ? "This goal is not here anymore." : "Loading…"}</div>}
     </div>
   );
 }
@@ -321,8 +321,8 @@ function MInbox(p: PhoneProps) {
           )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
               connection here; a press opens a sheet with the sentence (no hover on a phone). */}
-          <LockMark on={p.store.readOnly} lock={p.store.lock} skew={p.store.clockOffset} phone />
-          <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} phone holdOk={MOCK_OK_HOLD} />
+          <LockMark on={p.store.readOnly} lock={p.store.lock} skew={p.store.clockOffset} />
+          <DeployMark p={bannerDeploy(p.store)} threads={p.store.threads} conn={p.store.conn} holdOk={MOCK_OK_HOLD} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}
           {loadShown && <LoadStrip hosts={strip} onOpen={() => p.nav.go({ ...p.nav.at, sheet: { kind: "load" } })} />}
@@ -352,13 +352,12 @@ function MInbox(p: PhoneProps) {
         <ScopeFilterBar
           filter={p.filters}
           now={p.now}
-          phone
           rowClass="m-lens"
           openProject={p.inbox.openProject}
           leading={<SectionLens sec={p.inbox.sec} yours={p.inbox.moves.length} active={active} fmt={stripCount} onJump={jump} />}
         />
       )}
-      {!p.list.selecting && <InboxViewSwitch phone />}
+      {!p.list.selecting && <InboxViewSwitch />}
       {p.store.connShown === "offline" && (
         <div class="m-cstrip" role="status">
           <span class="ell">Reconnecting…</span>
@@ -386,13 +385,11 @@ function MInbox(p: PhoneProps) {
           <SetupInboxCard
             hosts={p.allHosts ?? p.store.hostList}
             projectCount={p.allProjects.length}
-            phone
             onOpen={() => p.nav.go({ screen: { name: "settings", page: "hosts", focus: "overview" }, sheet: null })}
           />
         )}
         {!p.list.selecting && <FilterEmpty f={p.filters} cls="m-fempty" />}
         <InboxSections
-          phone
           sec={p.inbox.sec}
           yours={p.inbox.moves.length}
           rows={p.inbox.rows}
@@ -559,7 +556,7 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
           </div>
           {/* V0.thread-load-header: the desktop header's meters, without their labels and with shorter sparklines (the
               title needs the 390 px row); a tap opens the processes as a sheet */}
-          <ThreadMeters t={t} phone />
+          <ThreadMeters t={t} />
           <button class="b44" onClick={() => p.nav.go({ ...p.nav.at, sheet: { kind: "thread-menu", ids: [t.id] } })} aria-label="Thread actions">
             {I.more}
           </button>
@@ -567,13 +564,12 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
         <div class="m-chips">
           {/* V0.quiet-header: the desktop header's row: the state, at most one chip that needs the owner, and the quiet
               details line that opens Details. The same components; the host offline is the line under the row here. */}
-          <StateChip t={t} phone />
+          <StateChip t={t} />
           <AttentionChip t={t} look={PHONE_CHIPS} activePr={p.tab === "pr" ? activePr?.url : undefined} onOpenPr={openPr} onChanges={() => setTab("changes")} />
           {/* V0.heavy-queue: the desktop header's heavy-job chip. On the chip row, not beside the meters: the title needs the
               390 px first row. A tap opens its own sheet (Run now, Cancel) */}
-          <ThreadHeavyChip t={t} phone />
+          <ThreadHeavyChip t={t} />
           <DeskDetails
-            phone
             t={t}
             profiles={p.profiles}
             projects={p.store.projects}
@@ -603,7 +599,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
         </div>
       </div>
       <ThreadNoticeSlot
-        phone
         t={t}
         now={p.now}
         cardOpen={cardOpen}
@@ -623,7 +618,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
       />
       <ActivityBar key={t.id} steps={t.plan} tasks={t.tasks} running={t.running} now={p.now} events={p.open.events} cwd={t.cwd} />
       <ThreadTabBody
-        phone
         t={t}
         tab={p.tab}
         setTab={setTab}
@@ -667,7 +661,6 @@ function MThread(p: PhoneProps & { t: Thread; tab: string; pr?: string }) {
       {/* V0.next-step-dock, Decision 0049 Pillar 4: required run request shares the collapsible docked ActionCard shell */}
       {!decision && dock && showsDecision(p.tab) && (
         <DockRun
-          phone
           o={dock.o}
           t={t}
           host={t.host || undefined}

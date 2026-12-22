@@ -1,5 +1,6 @@
 // The app shell: the App component wires the app-*.tsx hooks (state, connection, answers, actions, the keyboard,
-// navigation) together and draws the phone (PhoneApp) or the desktop, both inside the same providers (AppProviders).
+// navigation) together and draws the phone (PhoneApp) or the desktop, both inside the same providers (AppProviders),
+// under the front it picked (FrontContext: PHONE or DESKTOP), which every component reads with useFront().
 
 import { type Zone } from "./app-util.tsx";
 import { render, type ComponentChildren, type ComponentProps } from "preact";
@@ -74,6 +75,7 @@ import { paneTransition } from "./pane-transition.ts";
 import { mod } from "./modkey.ts";
 import type { AppRoute } from "./route.ts";
 import type { ModalEntry } from "./dialog-state.ts";
+import { DESKTOP, FrontContext, PHONE } from "./front.ts";
 
 /** V0.status-home: the keys the status screen names at its foot. */
 const HOME_KEYS: [string, string][] = [
@@ -270,10 +272,10 @@ function App() {
       );
     }
     if (entry.kind === "confirm") {
-      return <ConfirmDialog key={entry.id} a={entry.ask} phone={phone} isTop={isTop} onDone={(ok) => modalStack.resolveConfirm(entry.id, ok)} />;
+      return <ConfirmDialog key={entry.id} a={entry.ask} isTop={isTop} onDone={(ok) => modalStack.resolveConfirm(entry.id, ok)} />;
     }
     if (entry.kind === "merge") {
-      return <MergeDialog key={entry.id} a={entry.ask} phone={phone} isTop={isTop} onDone={(ok) => modalStack.resolveMerge(entry.id, ok)} />;
+      return <MergeDialog key={entry.id} a={entry.ask} isTop={isTop} onDone={(ok) => modalStack.resolveMerge(entry.id, ok)} />;
     }
     return null;
   };
@@ -401,68 +403,70 @@ function App() {
 
   if (phone) {
     return (
-      <AppProviders {...providers}>
-        <Boundary name="Fyr">
-          <PreviewViewer />
-          <CompareViewer />
-          <FileViewer />
-          <PhoneApp
-            nav={{ at: nav, go: navGo, replace: navReplace, back: navBack }}
-            store={store}
-            profiles={byHost}
-            onRetry={api.reconnect ? () => api.reconnect!() : undefined}
-            allProjects={fullStore.projects}
-            allHosts={fullStore.hostList}
-            shownHere={{ hidden: A.deviceHidden, set: A.setHidden }}
-            inbox={{ sec, threads: secThreads, moves, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
-            now={now}
-            commands={cmds}
-            open={{
-              thread: opened,
-              gated: gatedThread,
-              events: nav.screen.name === "thread" ? store.events[nav.screen.id] : undefined,
-              onEarlier: openThreadId && earlier[openThreadId] ? () => loadEarlier(openThreadId) : undefined,
-              onAtEnd: (b) => setTracker((tr) => setAtEnd(tr, b)),
-              card,
-              onCard,
-              submitAsk: (d) => thenRound(() => answers.submit(d)),
-              cancelAsk: (d) => thenRound(() => answers.cancel(d)),
-              allow: (d, ok, change) => thenRound(() => answers.allow(d, ok, change)),
-              fromRound: () => roundFromRef.current === openThreadId,
-              arrival: arrivedHere,
-              setArrival,
-            }}
-            round={{ view: roundView, start: openRound }}
-            list={{
-              sectionOpen,
-              toggleSection,
-              nameSection,
-              expanded,
-              onExpand: (k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true }))),
-              picked,
-              setPicked,
-              selecting,
-              setSelecting,
-            }}
-            device={{
-              push: pushSt,
-              pushReason,
-              ios: env.ios,
-              standalone: env.standalone,
-              canInstall: canInstall && !isStandalone(),
-              onInstall: () => void promptInstall().then((ok) => ok && setCanInstall(false)),
-            }}
-            settings={(at, header) => settingsFor(at, phoneSettingsGo, header, phoneSettingsReplace)}
-            actions={phoneActions}
-            filters={filterView}
-            projectActions={projectActions}
-            status={
-              <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} phone onThaw={thawHost} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
-            }
-            overlay={<>{modalStack.modals.map((m, idx) => renderOverlayModal(m, idx === modalStack.modals.length - 1))}</>}
-          />
-        </Boundary>
-      </AppProviders>
+      <FrontContext.Provider value={PHONE}>
+        <AppProviders {...providers}>
+          <Boundary name="Fyr">
+            <PreviewViewer />
+            <CompareViewer />
+            <FileViewer />
+            <PhoneApp
+              nav={{ at: nav, go: navGo, replace: navReplace, back: navBack }}
+              store={store}
+              profiles={byHost}
+              onRetry={api.reconnect ? () => api.reconnect!() : undefined}
+              allProjects={fullStore.projects}
+              allHosts={fullStore.hostList}
+              shownHere={{ hidden: A.deviceHidden, set: A.setHidden }}
+              inbox={{ sec, threads: secThreads, moves, rows, guest, search: { query, setQuery, list: searchList, quietHits }, openProject: openProjectScreen }}
+              now={now}
+              commands={cmds}
+              open={{
+                thread: opened,
+                gated: gatedThread,
+                events: nav.screen.name === "thread" ? store.events[nav.screen.id] : undefined,
+                onEarlier: openThreadId && earlier[openThreadId] ? () => loadEarlier(openThreadId) : undefined,
+                onAtEnd: (b) => setTracker((tr) => setAtEnd(tr, b)),
+                card,
+                onCard,
+                submitAsk: (d) => thenRound(() => answers.submit(d)),
+                cancelAsk: (d) => thenRound(() => answers.cancel(d)),
+                allow: (d, ok, change) => thenRound(() => answers.allow(d, ok, change)),
+                fromRound: () => roundFromRef.current === openThreadId,
+                arrival: arrivedHere,
+                setArrival,
+              }}
+              round={{ view: roundView, start: openRound }}
+              list={{
+                sectionOpen,
+                toggleSection,
+                nameSection,
+                expanded,
+                onExpand: (k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true }))),
+                picked,
+                setPicked,
+                selecting,
+                setSelecting,
+              }}
+              device={{
+                push: pushSt,
+                pushReason,
+                ios: env.ios,
+                standalone: env.standalone,
+                canInstall: canInstall && !isStandalone(),
+                onInstall: () => void promptInstall().then((ok) => ok && setCanInstall(false)),
+              }}
+              settings={(at, header) => settingsFor(at, phoneSettingsGo, header, phoneSettingsReplace)}
+              actions={phoneActions}
+              filters={filterView}
+              projectActions={projectActions}
+              status={
+                <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} onThaw={thawHost} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
+              }
+              overlay={<>{modalStack.modals.map((m, idx) => renderOverlayModal(m, idx === modalStack.modals.length - 1))}</>}
+            />
+          </Boundary>
+        </AppProviders>
+      </FrontContext.Provider>
     );
   }
 
@@ -618,100 +622,102 @@ function App() {
   };
 
   return (
-    <AppProviders {...providers}>
-      <div class="shell">
-        <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} onThaw={thawHost} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
-        {ctxMenu}
-        <PreviewViewer />
-        <CompareViewer />
-        <FileViewer />
-        <div class={`${route.kind === "thread" || route.kind === "goal" ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
-          <Rail
-            sec={sec}
-            yours={moves.length}
-            active={activeSection}
-            profiles={byHost}
-            conn={store.connShown}
-            onHome={railHome}
-            homeOn={route.kind === "home"}
-            onRetry={railRetry}
-            onJump={railJump}
-            extra={pwaControls}
-            listOn={listOn}
-            onToggleList={railToggleList}
-            onSettings={railSettings}
-            settingsOn={route.kind === "settings"}
-            onChanges={railChanges}
-            changesOn={route.kind === "changes"}
-            changesNeeds={needsCount(store.threads)}
-            changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))}
-            update={railUpdate}
-          />
-          <Boundary name="The inbox">
-            <Inbox
+    <FrontContext.Provider value={DESKTOP}>
+      <AppProviders {...providers}>
+        <div class="shell">
+          <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} onThaw={thawHost} onRestartNow={() => void restartNow()} holdOk={MOCK_OK_HOLD} />
+          {ctxMenu}
+          <PreviewViewer />
+          <CompareViewer />
+          <FileViewer />
+          <div class={`${route.kind === "thread" || route.kind === "goal" ? "app open" : "app"}${listOn ? "" : " nolist"}`}>
+            <Rail
               sec={sec}
               yours={moves.length}
-              rows={rows}
-              guest={guest}
-              now={now}
-              selected={sel}
-              picked={picked}
-              open={sectionOpen}
-              expanded={expanded}
-              query={query}
-              searchRef={searchRef}
-              searchable={searchList}
-              onQuery={setQuery}
-              onToggle={toggleSection}
-              onSettleAll={settleAll}
-              onRound={openRound}
-              onClick={(id) => (route.kind === "thread" && id === route.id ? openThread(id) : paneTransition(() => openThread(id)))}
-              onBackground={closeThread}
-              onExpand={(k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })))}
-              onNew={() => modalStack.openNew()}
-              onBulkSettle={() => void settleGroup()}
-              onBulkSnooze={() => openSnooze([...picked])}
-              onBulkProject={() => modalStack.openPicker([...picked])}
-              onBulkArchive={() => void archive([...picked])}
-              onBulkClear={() => setPicked(new Set())}
-              filter={filterView}
-              openProject={openProjectScreen}
-              quietHits={quietHits}
-              setup={<SetupInboxCard hosts={fullStore.hostList} projectCount={fullStore.projects.length} onOpen={() => openSettings({ page: "hosts", focus: "overview" })} />}
-              onFocusZone={() => setZone("list")}
-              // V0.184: desktop only. The phone shows the list full screen with no pane beside it, so it has no edge to drag.
-              resizer={<ListResizer win={winW} />}
+              active={activeSection}
+              profiles={byHost}
+              conn={store.connShown}
+              onHome={railHome}
+              homeOn={route.kind === "home"}
+              onRetry={railRetry}
+              onJump={railJump}
+              extra={pwaControls}
+              listOn={listOn}
+              onToggleList={railToggleList}
+              onSettings={railSettings}
+              settingsOn={route.kind === "settings"}
+              onChanges={railChanges}
+              changesOn={route.kind === "changes"}
+              changesNeeds={needsCount(store.threads)}
+              changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))}
+              update={railUpdate}
             />
-          </Boundary>
-          {renderMainPane()}
-        </div>
-        {help && (
-          <footer class="keys" aria-label="Keys">
-            {hints.map(([key, label]) => (
+            <Boundary name="The inbox">
+              <Inbox
+                sec={sec}
+                yours={moves.length}
+                rows={rows}
+                guest={guest}
+                now={now}
+                selected={sel}
+                picked={picked}
+                open={sectionOpen}
+                expanded={expanded}
+                query={query}
+                searchRef={searchRef}
+                searchable={searchList}
+                onQuery={setQuery}
+                onToggle={toggleSection}
+                onSettleAll={settleAll}
+                onRound={openRound}
+                onClick={(id) => (route.kind === "thread" && id === route.id ? openThread(id) : paneTransition(() => openThread(id)))}
+                onBackground={closeThread}
+                onExpand={(k) => (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })))}
+                onNew={() => modalStack.openNew()}
+                onBulkSettle={() => void settleGroup()}
+                onBulkSnooze={() => openSnooze([...picked])}
+                onBulkProject={() => modalStack.openPicker([...picked])}
+                onBulkArchive={() => void archive([...picked])}
+                onBulkClear={() => setPicked(new Set())}
+                filter={filterView}
+                openProject={openProjectScreen}
+                quietHits={quietHits}
+                setup={<SetupInboxCard hosts={fullStore.hostList} projectCount={fullStore.projects.length} onOpen={() => openSettings({ page: "hosts", focus: "overview" })} />}
+                onFocusZone={() => setZone("list")}
+                // V0.184: desktop only. The phone shows the list full screen with no pane beside it, so it has no edge to drag.
+                resizer={<ListResizer win={winW} />}
+              />
+            </Boundary>
+            {renderMainPane()}
+          </div>
+          {help && (
+            <footer class="keys" aria-label="Keys">
+              {hints.map(([key, label]) => (
+                <span class="kh">
+                  <kbd>{key}</kbd>
+                  {label}
+                </span>
+              ))}
               <span class="kh">
-                <kbd>{key}</kbd>
-                {label}
+                <kbd>?</kbd>close
               </span>
-            ))}
-            <span class="kh">
-              <kbd>?</kbd>close
-            </span>
-          </footer>
-        )}
-        {toast && (
-          // V0.toast-spot: with a thread open the toast hangs under its header, off the chips and the composer
-          <Pop key={toast.at} kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status" place={(el) => placeToast(el, false)} placeKey={toastPlaceKey(route, listOn)}>
-            <span class="ell">{toast.text}</span>
-            {toast.undo && cmds.canUndo() && (
-              <Button size="sm" class="btn sm" kbd={mod("Z")} onClick={() => void cmds.doUndo()}>
-                Undo
-              </Button>
-            )}
-          </Pop>
-        )}
-        {modalStack.modals.map((entry, idx) => renderDesktopModal(entry, idx === modalStack.modals.length - 1))}
-      </div>
-    </AppProviders>
+            </footer>
+          )}
+          {toast && (
+            // V0.toast-spot: with a thread open the toast hangs under its header, off the chips and the composer
+            <Pop key={toast.at} kind="toast" class={`toast${toast.error ? " err" : ""}`} role="status" place={(el) => placeToast(el, false)} placeKey={toastPlaceKey(route, listOn)}>
+              <span class="ell">{toast.text}</span>
+              {toast.undo && cmds.canUndo() && (
+                <Button size="sm" class="btn sm" kbd={mod("Z")} onClick={() => void cmds.doUndo()}>
+                  Undo
+                </Button>
+              )}
+            </Pop>
+          )}
+          {modalStack.modals.map((entry, idx) => renderDesktopModal(entry, idx === modalStack.modals.length - 1))}
+        </div>
+      </AppProviders>
+    </FrontContext.Provider>
   );
 }
 
