@@ -288,5 +288,5 @@ func (e *Engine) coldDTO(id string, row *coldRow, now time.Time) api.Thread {
 	return api.Thread{Thread: t, Rev: e.revs[id], Attention: row.att,
 		View:        &api.View{View: &core.View{User: core.Owner, Entity: id, SeenAt: row.seen}},
 		Unavailable: maps.Clone(row.un), PR: row.pr, Project: e.projectName(t), QuietUntil: e.quietUntil(t.ProjectID, now),
-		SettledAt: t.Settle.At, Changes: e.shown(t), Cold: true}
+		SettledAt: t.Settle.At, Settle: api.SettledOf(t), Changes: e.shown(t), Cold: true}
 }

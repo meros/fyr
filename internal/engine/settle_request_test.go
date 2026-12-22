@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,6 +66,13 @@ func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
 		t.Fatalf("seen: %+v", r)
 	}
 	h.wait(q, "settled once read", func(th core.Thread, _ core.Attention) bool { return th.Settle.At != nil })
+	// V0.delivery-row: the thread's JSON carries what it delivered, for
+	// its settled row.
+	if ds := h.e.ThreadsByID([]string{q}, true); len(ds) != 1 || ds[0].Settle == nil || ds[0].Settle.Delivery == nil || ds[0].Settle.Delivery.Kind != core.DeliveredAnswered || ds[0].Settle.Why != "question answered" {
+		t.Fatalf("settled DTO: %+v", ds)
+	} else if js, _ := json.Marshal(ds[0]); !strings.Contains(string(js), `"settle":{"delivery":{"kind":"answered"},"why":"question answered"}`) {
+		t.Fatalf("settled JSON: %s", js)
+	}
 	n := h.cmd("thread.create", "", core.Args{"cwd": ws, "text": "n"}).ThreadID
 	h.wait(n, "done", state(core.Done))
 	if out, isErr = callAs(t, h.e, n, "settle_request", map[string]any{"why": "done"}); isErr || !strings.Contains(out, "Settle chip") {
