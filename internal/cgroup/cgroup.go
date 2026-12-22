@@ -447,9 +447,15 @@ func (t *Tree) Hold(id string) {
 // and enables cpu and memory for d's children (V0.job-limits). A refusal (a
 // process forked during the move) is tried again at the next call and logged
 // once: until then the thread's jobs run without limits of their own. false
-// when cli/ cannot be made. Holds t.mu.
+// when cli/ cannot be made. A scope without cli/ and without a process gets
+// none (V0.budget-ended-scope): it has not started, or it ended and systemd is
+// removing it, cli/ first; a cli/ made again then keeps the directory after
+// its unit is gone, and fyrd cannot remove it (the slice is root's). Holds t.mu.
 func (t *Tree) split(name, d string) (string, bool) {
 	cli := filepath.Join(d, CLIDir)
+	if strings.HasSuffix(d, scopeSuffix) && !pathExists(cli) && len(Pids(filepath.Join(d, "cgroup.procs"))) == 0 {
+		return "", false
+	}
 	if err := os.Mkdir(cli, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
 		t.Logf("cgroups: thread %s: %v", name, err)
 		return "", false

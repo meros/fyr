@@ -19,3 +19,5 @@
 (6) **The log.** `guard: job limit thread=… cgroup=job|undeclared class=… high=… cpu=… why=learned|unknown|swap-full|no-budget learned_peak=… learned_demand=… agents_mem=…/… was=…` on each change, and `guard: job limit hit thread=… class=… high=… mem=… high_events=+… learned_peak=…` once per job.
 
 Tests: `internal/cgroup/joblimit_test.go` (TestJL1–TestJL6), `internal/cgroup/joblimit_real_test.go` (TestRealJobLimits: run in a delegated scope with `FYR_REAL_CGROUP_SCOPE=1`), `internal/heavy/hint_test.go`, `internal/agent/onbash_test.go` (TestJobLimitsGateHookNamesTheWorkerFlag).
+
+*Amended by V0.budget-ended-scope: a scope gets its `cli/` only while a process sits in its own cgroup.*
