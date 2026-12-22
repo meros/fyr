@@ -1688,6 +1688,7 @@ type JobSpec = { id: JobId; kind: string; class: "session" | "heavy" | "browser"
   - A `wait` adds a Wait with source `admission` (3.3). The runner re-checks at `until`, on each `resource.level` change, and when a slot is released.
   - A `deny` ends the run with class `admission_denied` and the reason.
 - **Providers.** The `governor` provides one. The `hours` module (12.8) and a budget module can provide others.
+- **Built: a short job does not wait for a share.** A class whose own runs take a median of at most 30 s, with cheap memory, starts beside the CPU and memory budgets in a lane of half the CPU. The memory protections (a critical stall, oomd's limit, memory really free above the reserve) still hold it. A class learns from each command's own start to its own end (V0.short-class).
 - **Built: an ended thread leaves the queue.** A thread that is settled, archived or cold loses its place in the heavy-job queue, the gate's hold and the rerun wait at the next tick; unsettled, it asks again (V0.settled-leaves-queue).
 
 ### 8.3 Governor

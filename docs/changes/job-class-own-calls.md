@@ -1,6 +1,6 @@
 # V0.job-class-own-calls: a job record belongs to the command that kept the hold, not the newest command in it, and a mis-learned tiny helper recovers by its own runs
 
-→ V0.142 (5), V0.instant-gate-hold, V0.admission-blips (5). *Amends the class of a job record (`cgroup.Jobs`, V0.142 (5): "the newest heavy command seen in the hold") and tiny memory (`resource.Learned.TinyMemory`).*
+→ V0.142 (5), V0.instant-gate-hold, V0.admission-blips (5). *Amends the class of a job record (`cgroup.Jobs`, V0.142 (5): "the newest heavy command seen in the hold") and tiny memory (`resource.Learned.TinyMemory`).* *Amended by V0.short-class: a foreground command teaches its class itself, from its own start to its own end; its hold teaches nothing.*
 
 (1) **What happened.** In the 22 h after V0.instant-gate-hold went live, the memory gate still held tiny CLI helpers 14 times while memory was short (13 on a review-marking helper of about 1 s and 30 MB, 1 on a board-status helper). Their `slot-costs` entries carried 4.3 GB peaks and 380 s walls over 19 runs, and 4.5 GB and 350 s over 7, so `Learned.TinyMemory` was false and the gate held them as heavy.
 

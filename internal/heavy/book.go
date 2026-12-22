@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/kvstore"
@@ -445,6 +446,11 @@ func Trivial(pattern string) bool {
 		return true
 	}
 	f := strings.Fields(p)
+	// V0.short-class: a program with no lowercase letter is a word left over
+	// from the line's syntax (`HEAD` after `$(git merge-base …)`, `,1`).
+	if len(f) > 0 && f[0] != "R" && !strings.ContainsFunc(f[0], unicode.IsLower) {
+		return true
+	}
 	if len(f) > 0 && interpreters[f[0]] {
 		return len(f) == 1 || strings.HasPrefix(f[1], "<<") || f[1] == "-c" || f[1] == "-e" || f[1] == "-"
 	}

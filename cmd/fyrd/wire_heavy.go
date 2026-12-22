@@ -60,7 +60,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	if err != nil {
 		log.Fatal(err)
 	}
-	jobs := &cgroup.Jobs{KV: b.h.st, Project: b.eng.ThreadProject}
+	jobs := &cgroup.Jobs{KV: b.h.st, Project: b.eng.ThreadProject, Meter: cgroup.MeterTree(b.tree)}
 	if !pool.Off() {
 		snap := pool.Snapshot()
 		owners := make([]string, 0, len(snap.Held)+len(snap.Waiting))
@@ -141,6 +141,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 		groups.Seen(c.Thread, text)
 		stops.Seen(c.Thread, text)
 		if b.cfg.HeavyGate == "off" {
+			jobs.CallStarted(c.Thread, c.ToolUse)
 			calls.NoteCall(c.Thread, c.ToolUse, c.Command, bg, now)
 			return agent.BashAnswer{}
 		}
@@ -148,6 +149,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 		// tool call, until it is admitted.
 		a := b.eng.HeavyAdmit(c.Ctx, engine.HeavyCall{Thread: c.Thread, Class: class, ToolUse: c.ToolUse, Background: bg, Subagent: c.Subagent, Agent: c.Agent, AgentType: c.AgentType})
 		if a.Deny == "" {
+			jobs.CallStarted(c.Thread, c.ToolUse) // V0.short-class: its own measures start after the wait
 			calls.NoteCall(c.Thread, c.ToolUse, c.Command, bg, time.Now())
 		} else {
 			jobs.CallDone(c.Thread, c.ToolUse) // it did not run

@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -106,6 +105,7 @@ type hold struct {
 	// calls: the heavy commands run in the hold (V0.job-class-own-calls),
 	// oldest first; owner() names the hold's class from them.
 	calls []jobCall
+	busy  bool // a reading above its baseline was seen
 }
 
 // jobCall is one heavy command a thread ran (V0.job-class-own-calls): its
@@ -116,6 +116,7 @@ type jobCall struct {
 	id, class string
 	at, end   time.Time
 	bg        bool
+	own       *ownRun // set once it runs, when it can be measured (V0.short-class)
 }
 
 // keepCalls bounds the commands kept per hold or waiting thread.
@@ -131,21 +132,29 @@ func (c jobCall) live() bool { return c.bg || c.end.IsZero() }
 // 1 s review helper learned 4.3 GB and 380 s walls of a background job in its
 // thread, because the newest command named the hold.
 func (h *hold) owner() string {
-	if len(h.calls) == 0 {
-		return h.class
+	if c := h.ownerCall(); c != nil {
+		return c.class
 	}
-	for _, c := range h.calls {
-		if c.live() {
-			return c.class
+	return h.class
+}
+
+// ownerCall is the command owner names the class of, nil without one.
+func (h *hold) ownerCall() *jobCall {
+	if len(h.calls) == 0 {
+		return nil
+	}
+	for i := range h.calls {
+		if h.calls[i].live() {
+			return &h.calls[i]
 		}
 	}
-	best := h.calls[0]
-	for _, c := range h.calls[1:] {
-		if c.end.Sub(c.at) >= best.end.Sub(best.at) {
+	best := &h.calls[0]
+	for i := range h.calls[1:] {
+		if c := &h.calls[i+1]; c.end.Sub(c.at) >= best.end.Sub(best.at) {
 			best = c
 		}
 	}
-	return best.class
+	return best
 }
 
 // Jobs tracks the holds of a pool and keeps their records. Project names a
@@ -153,6 +162,11 @@ func (h *hold) owner() string {
 type Jobs struct {
 	KV      kvstore.Table
 	Project func(thread string) string
+	// Meter reads a thread now, with a memory.peak fd reset now (nil without
+	// one), for a command's own start and end (V0.short-class); nil, or false,
+	// where a thread cannot be read at any moment: then the hold's measures
+	// teach the class. It is called without j.mu.
+	Meter func(thread string, peak bool) (reading, *os.File, bool)
 	// OnLearn hears the unqualified class names whose learned costs just
 	// updated, outside j.mu (V0.instant-gate-hold). Optional.
 	OnLearn func(classes []string)
@@ -303,14 +317,14 @@ func (j *Jobs) SawCall(thread, toolUse, class string, background bool) {
 	now := j.now()
 	c := jobCall{id: toolUse, class: class, at: now, bg: background || toolUse == ""}
 	if h := j.holds[thread]; h != nil {
-		h.calls = keepLast(append(h.calls, c))
+		h.calls = j.keepLast(append(h.calls, c))
 		h.class = h.owner()
 		h.active = now
 	} else {
 		if j.pending == nil {
 			j.pending = map[string][]jobCall{}
 		}
-		j.pending[thread] = keepLast(append(j.pending[thread], c))
+		j.pending[thread] = j.keepLast(append(j.pending[thread], c))
 	}
 	j.seen[thread], j.seenAt[thread] = class, now
 	_, known := j.projects[thread]
@@ -334,8 +348,8 @@ func (j *Jobs) CallDone(thread, toolUse string) {
 	if j == nil || toolUse == "" {
 		return
 	}
+	run := j.ownEnd(thread, toolUse) // before j.mu: it reads the cgroup
 	j.mu.Lock()
-	defer j.mu.Unlock()
 	now := j.now()
 	end := func(l []jobCall) {
 		for i := len(l) - 1; i >= 0; i-- {
@@ -351,10 +365,13 @@ func (j *Jobs) CallDone(thread, toolUse string) {
 		j.publishLocked()
 	}
 	end(j.pending[thread])
+	j.mu.Unlock()
+	j.learn(run)
 }
 
-func keepLast(l []jobCall) []jobCall {
+func (j *Jobs) keepLast(l []jobCall) []jobCall {
 	if len(l) > keepCalls {
+		closeOwn(l[:len(l)-keepCalls])
 		l = l[len(l)-keepCalls:]
 	}
 	return l
@@ -573,6 +590,8 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 			for _, c := range j.pending[sh.Owner] {
 				if (c.live() || !c.end.Before(sh.Since)) && now.Sub(c.at) < seenFor {
 					h.calls = append(h.calls, c)
+				} else {
+					closeOwn([]jobCall{c})
 				}
 			}
 			delete(j.pending, sh.Owner)
@@ -612,7 +631,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 				if dt := now.Sub(prevAt).Seconds(); dt > 0 {
 					h.rate, h.rateAt = float64(u-prevCPU)/1e6/dt, now
 					if h.rate > h.base+busyAbove {
-						h.active = now
+						h.active, h.busy = now, true
 					}
 				}
 			}
@@ -646,6 +665,7 @@ func (j *Jobs) tick(t *Tree, trees map[string]reading, snap resource.Snapshot, r
 			delete(j.seen, th)
 			delete(j.seenAt, th)
 			delete(j.projects, th)
+			closeOwn(j.pending[th])
 			delete(j.pending, th)
 			seenDirty = true
 		}
@@ -698,20 +718,39 @@ func (j *Jobs) finish(done []ended) {
 	if len(done) == 0 {
 		return
 	}
-	var recs []JobRecord
+	var runs []measured
 	for _, e := range done {
-		if r, ok := j.record(e.owner, e.h); ok {
-			recs = append(recs, r)
+		r, ok := j.record(e.owner, e.h)
+		o := e.h.ownerCall()
+		closeOwn(e.h.calls)
+		// V0.short-class: a command measured by itself has taught its class.
+		if !ok || (o != nil && o.own != nil && o.own.done) {
+			continue
 		}
+		runs = append(runs, measured{r, o != nil && o.bg && o.own != nil && !o.own.shared, false})
 	}
-	if len(recs) == 0 {
+	j.learn(runs)
+}
+
+// measured is a record and what it says of its class (learn.Run).
+type measured struct {
+	JobRecord
+	own, shared bool
+}
+
+// learn keeps the records and teaches their classes, the I/O without j.mu.
+func (j *Jobs) learn(ms []measured) {
+	if len(ms) == 0 {
 		return
 	}
-	runs := make([]learn.Run, len(recs))
-	for i, r := range recs {
-		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Wall: r.Wall}
+	recs := make([]JobRecord, len(ms))
+	runs := make([]learn.Run, len(ms))
+	for i, r := range ms {
+		recs[i] = r.JobRecord
+		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Wall: r.Wall, Own: r.own, Shared: r.shared}
 	}
 	j.mu.Lock()
+	j.load()
 	j.recs = append(j.recs, recs...)
 	if len(j.recs) > KeepJobs {
 		j.recs = j.recs[len(j.recs)-KeepJobs:]
@@ -752,17 +791,20 @@ func (j *Jobs) finish(done []ended) {
 func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 	peak := h.maxMem
 	if h.peak != nil {
-		buf := make([]byte, 32)
-		if n, _ := h.peak.ReadAt(buf, 0); n > 0 {
-			if v, err := strconv.ParseUint(strings.TrimSpace(string(buf[:n])), 10, 64); err == nil {
-				peak = max(peak, v)
-			}
-		}
+		peak = max(peak, peakOf(h.peak))
 		h.peak.Close()
 	}
 	// The hold ends at its last reading while held: the pool does not say
 	// when it was released, and a late tick would add idle time.
 	end := h.last.UTC()
+	if o := h.ownerCall(); o != nil && o.bg && o.own != nil && h.busy {
+		// V0.short-class: the pool keeps a background job's hold up to
+		// idleHold after its last work, which is not the job's wall.
+		end = end.Add(-idleHold)
+		if h.active.After(end) {
+			end = h.active.UTC()
+		}
+	}
 	wall := end.Sub(h.since).Seconds()
 	if wall <= 0 {
 		return JobRecord{}, false
