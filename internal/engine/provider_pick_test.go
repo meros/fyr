@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,98 +10,6 @@ import (
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
 )
-
-type pickFixtureFile struct {
-	Now   time.Time         `json:"now"`
-	Cases []pickFixtureCase `json:"cases"`
-}
-
-type pickFixtureThread struct {
-	ID         string     `json:"id"`
-	Profile    string     `json:"profile"`
-	Running    bool       `json:"running"`
-	Starting   *time.Time `json:"starting"`
-	Handover   bool       `json:"handover"`
-	RunEndedAt *time.Time `json:"runEndedAt"`
-	ArchivedAt *time.Time `json:"archivedAt"`
-}
-
-type pickFixtureWant struct {
-	Found         bool               `json:"found"`
-	Entry         core.ProviderEntry `json:"entry"`
-	ResolvedModel string             `json:"resolvedModel"`
-	Reason        string             `json:"reason"`
-}
-
-type pickFixtureCase struct {
-	Name     string              `json:"name"`
-	Project  *core.Project       `json:"project"`
-	Policy   core.ProviderPolicy `json:"policy"`
-	Profiles []provider.Profile  `json:"profiles"`
-	Quotas   []quota.Status      `json:"quotas"`
-	Threads  []pickFixtureThread `json:"threads"`
-	Want     pickFixtureWant     `json:"want"`
-}
-
-// Decision 0046, V0.provider-pick: Go/TypeScript parity fixture for PickProvider.
-func TestPickProviderParityFixture(t *testing.T) {
-	t.Parallel()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "web", "test", "fixtures", "provider-pick-cases.json"))
-	if err != nil {
-		t.Fatalf("read parity fixture: %v", err)
-	}
-	var doc pickFixtureFile
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		t.Fatalf("parse parity fixture: %v", err)
-	}
-	if len(doc.Cases) == 0 {
-		t.Fatal("parity fixture has no cases")
-	}
-	utcClock := func(at, now time.Time) string {
-		a, n := at.UTC(), now.UTC()
-		if a.Year() == n.Year() && a.YearDay() == n.YearDay() {
-			return a.Format("15:04")
-		}
-		return a.Format("2 Jan 15:04")
-	}
-	for _, tc := range doc.Cases {
-		t.Run(tc.Name, func(t *testing.T) {
-			threads := make([]PickThread, 0, len(tc.Threads))
-			for _, th := range tc.Threads {
-				threads = append(threads, PickThread{
-					ID:         th.ID,
-					Profile:    th.Profile,
-					Running:    th.Running,
-					Starting:   th.Starting,
-					Handover:   th.Handover,
-					RunEndedAt: th.RunEndedAt,
-					ArchivedAt: th.ArchivedAt,
-				})
-			}
-			got := PickProvider(PickInput{
-				Policy:      tc.Policy,
-				Project:     tc.Project,
-				Profiles:    tc.Profiles,
-				Quotas:      tc.Quotas,
-				Threads:     threads,
-				Now:         doc.Now,
-				FormatClock: utcClock,
-			})
-			if got.Found != tc.Want.Found {
-				t.Fatalf("Found = %v, want %v (got=%+v)", got.Found, tc.Want.Found, got)
-			}
-			if got.Entry != tc.Want.Entry {
-				t.Fatalf("Entry = %+v, want %+v", got.Entry, tc.Want.Entry)
-			}
-			if got.ResolvedModel != tc.Want.ResolvedModel {
-				t.Fatalf("ResolvedModel = %q, want %q", got.ResolvedModel, tc.Want.ResolvedModel)
-			}
-			if got.Reason != tc.Want.Reason {
-				t.Fatalf("Reason = %q, want %q", got.Reason, tc.Want.Reason)
-			}
-		})
-	}
-}
 
 // Decision 0046, V0.provider-pick: EnrichQuota stamps opaque Account and active
 // OutUntil (> now) onto quota.Status copies without holding e.mu across AccountOf.

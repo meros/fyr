@@ -1,5 +1,5 @@
 // Decision 0046, V0.provider-pick: pure, synchronous PickProvider for New thread
-// pre-selection. Mirrors internal/engine/provider_pick.go (pinned by parity fixture).
+// pre-selection. Mirrors internal/providerpick/pick.go (pinned by parity fixture).
 import { untilLabel } from "./format.ts";
 import type { Quota } from "./quota.ts";
 import type { Profile, Project, ProviderEntry, ProviderPolicy } from "./types/project.ts";
