@@ -33,7 +33,10 @@ export interface AnchoredOverlayProps {
   role?: "dialog" | "alertdialog";
   /** Register a browser history back-layer on phone so Back closes the sheet (default true). */
   layer?: boolean;
-  /** Portal the phone BottomSheet to the nearest .m-app or document.body (default true when anchor is provided, false when unanchored). */
+  /** Portal an unanchored phone BottomSheet to the nearest .m-app or document.body (default false). An anchored sheet
+   *  always portals (V0.lock-sheet-on-top): its anchor sits in chrome such as the phone header, whose skin may give it a
+   *  backdrop-filter, and that makes the header the containing block and stacking context of the absolute .m-scrim, so a
+   *  sheet left there is squeezed into the 52 px header and drawn under the list. */
   portal?: boolean;
   /** Close on Escape key when rendered as a phone BottomSheet (default false; Back layer handles phone dismiss). */
   escapeOnPhone?: boolean;
@@ -95,7 +98,7 @@ export function AnchoredOverlay({
         {children}
       </BottomSheet>
     );
-    const shouldPortal = portal ?? !!anchor;
+    const shouldPortal = !!anchor || !!portal;
     if (!shouldPortal || typeof document === "undefined") return sheet;
     const host = anchor?.current?.closest(".m-app") ?? document.querySelector(".m-app") ?? document.body;
     return createPortal(sheet, host);

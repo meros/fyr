@@ -4182,6 +4182,45 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 39
   });
 }
 
+// V0.lock-sheet-on-top: the header marks' overlays (the lock mark of a read-only device, the update mark) open on top of
+// everything and their buttons take a press, on both fronts and in every kind of skin. A glass skin (aurora) gives the
+// phone header a backdrop-filter, which made the header the containing block of a sheet left inside it: the sheet was
+// squeezed into the 52 px header and the list drew over Set up unlock.
+const SHEET_ON_TOP = (mobile) => `(() => {
+  const p = document.querySelector(${JSON.stringify(mobile ? ".m-sheet" : ".lcpop")});
+  if (!p) return null;
+  const r = p.getBoundingClientRect();
+  const hit = (el) => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(x, y); return { what: (el.textContent || el.className).trim().slice(0, 40), ok: !!top && (top === el || el.contains(top)), top: top ? String(top.className || top.tagName) : null, inView: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth }; };
+  return { text: p.querySelector(".umk-t")?.textContent ?? "", secure: isSecureContext, h: Math.round(r.height), top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, parts: [...p.querySelectorAll(".umk-t, button")].map(hit), btns: [...p.querySelectorAll("button")].map((b) => b.textContent.trim()) };
+})()`;
+for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 390, 844, true], ["phone", 360, 640, true]]) {
+  for (const skin of ["warm", "aurora"]) section(`V0.lock-sheet-on-top ${label} ${w}×${h} ${skin}`, async ({ send, evaluate, waitFor, settle, navigate, openScreen }) => {
+    const storage = { "fyr.skin": skin };
+    for (const [mark, q, want] of [[".lockmk", "&readonly=setup", "Set up unlock"], [".umk:not(.lockmk)", "&deploy=build", null]]) {
+      const ctx = `V0.lock-sheet-on-top ${label} ${w}×${h} ${skin} ${mark}`;
+      try {
+        if (mobile) await openScreen({ url: `?mock=rail${q}`, storage, ready: `!!document.querySelector(${JSON.stringify(mark)})` }, w, h);
+        else {
+          await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+          await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+          await navigate(`${origin}/?mock=rail${q}`, `!!document.querySelector(${JSON.stringify(mark)})`, storage);
+        }
+        await evaluate(`document.querySelector(${JSON.stringify(mark)}).click()`);
+        await waitFor(`!!document.querySelector(${JSON.stringify(mobile ? ".m-sheet .umk-t" : ".lcpop .umk-t")})`, { soft: true });
+        await settle();
+        const s = await evaluate(SHEET_ON_TOP(mobile));
+        check(!!s, `${ctx}: a press on the mark opens no overlay`);
+        if (!s) continue;
+        if (want) check(s.btns.includes(want), `${ctx}: the overlay does not offer ${want} (${JSON.stringify(s)})`);
+        check(s.h >= (mobile ? 80 : 32) && s.bottom <= s.vh + 0.5, `${ctx}: the overlay is squeezed or off screen (${JSON.stringify(s)})`);
+        for (const x of s.parts) check(x.ok && x.inView, `${ctx}: "${x.what}" is under ${x.top} or off screen, so it takes no press (${JSON.stringify(s)})`);
+      } catch (e) {
+        failures.push(`${ctx}: ${e.message}`);
+      }
+    }
+  });
+}
+
 // V0.54: with two hosts the phone rows name each thread's host and an offline host's rows say so; the offline
 // thread's header carries "<host> offline since HH:MM · read-only" inside the screen; one host shows no host at all.
 section('V0.54', async (h) => {

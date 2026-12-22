@@ -76,7 +76,7 @@ export function LockMark({ on, lock: front = {}, skew = 0 }: { on: boolean; lock
         </svg>
         {until !== null && <span class="lockmk-m">{minutesLeft(until - now)}</span>}
       </button>
-      <AnchoredOverlay open={shown} anchor={btn} place="right" label={until !== null ? "Unlocked" : "Read-only"} layer portal={false} onClose={close}>
+      <AnchoredOverlay open={shown} anchor={btn} place="right" label={until !== null ? "Unlocked" : "Read-only"} layer onClose={close}>
         <p class={phone ? "umk-t m" : "umk-t"}>{lockWords({ unlockedFor: until === null ? null : until - now, unlock: canUnlock, setup, asking: !!local.asking, works: passkeysWork() })}</p>
         {error && (
           <p class={phone ? "umk-t m err" : "umk-t err"} role="alert">

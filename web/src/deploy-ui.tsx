@@ -67,7 +67,7 @@ export function DeployMark({ p, threads, conn, holdOk }: { p: DeployProgress | n
       <button ref={btn} type="button" class={`umk ${line.tone}${phone ? " b44" : ""}`} title={line.text} aria-label={line.text} aria-expanded={open} onClick={() => setOpen(!open)}>
         {line.tone === "busy" ? <span class="dbn-spin" aria-hidden="true" /> : <span class="dbn-dot" aria-hidden="true" />}
       </button>
-      <AnchoredOverlay open={open} anchor={btn} place="right" label="Update" layer portal={false} onClose={() => setOpen(false)}>
+      <AnchoredOverlay open={open} anchor={btn} place="right" label="Update" layer onClose={() => setOpen(false)}>
         <p class={phone ? "umk-t m" : "umk-t"}>{line.text}</p>
       </AnchoredOverlay>
     </>
