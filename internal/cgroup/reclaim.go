@@ -54,8 +54,8 @@ func (g *JobGroups) frozenDirs(thread string) []string {
 // margin, or the host's free swap less the margin when they have no cap.
 func (g *JobGroups) swapRoom() uint64 {
 	agents := g.Tree.agentsDir()
-	limit := readBytes(filepath.Join(agents, "memory.swap.max"))
-	used := readBytes(filepath.Join(agents, "memory.swap.current"))
+	limit := ReadBytes(filepath.Join(agents, "memory.swap.max"))
+	used := ReadBytes(filepath.Join(agents, "memory.swap.current"))
 	if limit == 0 {
 		total, free := swapInfo(g.proc())
 		limit, used = total, total-free
@@ -130,7 +130,7 @@ func (g *JobGroups) reclaimFrozen(thread string) uint64 {
 	var moved, held, rss uint64
 	dirs := g.frozenDirs(thread)
 	for _, d := range dirs {
-		anon, _ := readKey(filepath.Join(d, "memory.stat"), "anon")
+		anon, _ := ReadKey(filepath.Join(d, "memory.stat"), "anon")
 		held += anon
 		rss += g.anonRSS(procsUnder(d))
 		moved += reclaimDir(d, min(anon, g.swapRoom()))
@@ -147,8 +147,8 @@ func (g *JobGroups) reclaimFrozen(thread string) uint64 {
 	// coldest in cli/: the reclaim takes them first (measured in
 	// TestRealFreezeChargeReclaimsCLIsCharge), while the CLI runs on.
 	cli := filepath.Join(g.threadDir(thread), CLIDir)
-	anon, _ := readKey(filepath.Join(cli, "memory.stat"), "anon")
-	own := g.anonRSS(pids(filepath.Join(cli, "cgroup.procs")))
+	anon, _ := ReadKey(filepath.Join(cli, "memory.stat"), "anon")
+	own := g.anonRSS(Pids(filepath.Join(cli, "cgroup.procs")))
 	if anon <= own {
 		return moved
 	}
@@ -161,7 +161,7 @@ func reclaimDir(d string, want uint64) uint64 {
 	if want < reclaimMin {
 		return 0
 	}
-	before := readBytes(filepath.Join(d, "memory.current"))
+	before := ReadBytes(filepath.Join(d, "memory.current"))
 	// swappiness=200 reclaims anonymous memory only, which leaves the
 	// page cache the running work shares; a kernel before 6.13 refuses
 	// the key. A partial reclaim answers EAGAIN, which is fine.
@@ -169,7 +169,7 @@ func reclaimDir(d string, want uint64) uint64 {
 	if err := reclaim(d, v+" swappiness=200"); err != nil && strings.Contains(err.Error(), "invalid argument") {
 		reclaim(d, v)
 	}
-	if after := readBytes(filepath.Join(d, "memory.current")); after < before {
+	if after := ReadBytes(filepath.Join(d, "memory.current")); after < before {
 		return before - after
 	}
 	return 0
@@ -177,9 +177,9 @@ func reclaimDir(d string, want uint64) uint64 {
 
 // procsUnder are the processes of cgroup d and of the units under it.
 func procsUnder(d string) []int {
-	in := pids(filepath.Join(d, "cgroup.procs"))
+	in := Pids(filepath.Join(d, "cgroup.procs"))
 	for _, u := range unitDirs(d) {
-		in = append(in, pids(filepath.Join(u, "cgroup.procs"))...)
+		in = append(in, Pids(filepath.Join(u, "cgroup.procs"))...)
 	}
 	return in
 }
@@ -218,7 +218,7 @@ func (g *JobGroups) nearOomd(thread string) bool {
 	if limit <= 0 {
 		return false
 	}
-	stall, ok := g.Tree.unitStall()
+	stall, ok := g.Tree.UnitStall()
 	if !ok || stall < limit-OomdNearMargin {
 		return false
 	}

@@ -100,5 +100,5 @@ func TestElderProcessTree(t *testing.T) {
 
 // roots is rootsWith with no service check.
 func (t procTable) roots(cli int, cut time.Time, minOld uint64) []Root {
-	return t.rootsWith(cli, cut, minOld, nil)
+	return t.RootsWith(cli, cut, minOld, nil)
 }

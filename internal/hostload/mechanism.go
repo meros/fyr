@@ -1,6 +1,7 @@
-package cgroup
+package hostload
 
 import (
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
 )
@@ -11,7 +12,7 @@ import (
 // detector keeps which threads it flagged. A host without the tree has
 // ProcMechanism (V0.guard-finish).
 type Mechanism struct {
-	Groups   *JobGroups
+	Groups   *cgroup.JobGroups
 	Sampler  *Sampler
 	Detector *learn.Detector
 }
@@ -54,7 +55,7 @@ func (m *Mechanism) Kill(thread string, undeclared bool) int {
 // V0.guard-finish): ProcStops stops and resumes process trees with SIGSTOP
 // and SIGCONT; the sampler and the detector serve as for Mechanism.
 type ProcMechanism struct {
-	Stops    *ProcStops
+	Stops    *cgroup.ProcStops
 	Sampler  *Sampler
 	Detector *learn.Detector
 	// Bashes returns thread's newest Bash commands (JobGroups.Bashes) so
@@ -133,7 +134,7 @@ func (m *Mechanism) Units(thread string) []resource.WorkUnit {
 	}
 	var out []resource.WorkUnit
 	for _, u := range m.Groups.Units(thread, m.Sampler.Roots(f)) {
-		out = append(out, resource.WorkUnit{PID: u.PID, RSS: u.RSS, Command: CommandOf(Root{PID: u.PID, Cmdline: u.Cmdline}, m.Groups.Bashes(thread))})
+		out = append(out, resource.WorkUnit{PID: u.PID, RSS: u.RSS, Command: cgroup.CommandOf(cgroup.Root{PID: u.PID, Cmdline: u.Cmdline}, m.Groups.Bashes(thread))})
 	}
 	return out
 }
@@ -141,9 +142,9 @@ func (m *Mechanism) Units(thread string) []resource.WorkUnit {
 // Rotate lets the part with pid active run and freezes the others, and marks
 // the work paused in the detector.
 func (m *Mechanism) Rotate(thread string, units []resource.WorkUnit, active int) bool {
-	us := make([]Unit, 0, len(units))
+	us := make([]cgroup.Unit, 0, len(units))
 	for _, u := range units {
-		us = append(us, Unit{PID: u.PID, RSS: u.RSS})
+		us = append(us, cgroup.Unit{PID: u.PID, RSS: u.RSS})
 	}
 	if !m.Groups.RotateUndeclared(thread, us, active) {
 		return false
@@ -173,7 +174,7 @@ func (m *ProcMechanism) Units(thread string) []resource.WorkUnit {
 	}
 	var out []resource.WorkUnit
 	for _, u := range m.Stops.Units(thread, m.Sampler.Roots(f)) {
-		out = append(out, resource.WorkUnit{PID: u.PID, RSS: u.RSS, Command: CommandOf(Root{PID: u.PID, Cmdline: u.Cmdline}, bashes)})
+		out = append(out, resource.WorkUnit{PID: u.PID, RSS: u.RSS, Command: cgroup.CommandOf(cgroup.Root{PID: u.PID, Cmdline: u.Cmdline}, bashes)})
 	}
 	return out
 }
@@ -181,9 +182,9 @@ func (m *ProcMechanism) Units(thread string) []resource.WorkUnit {
 // Rotate lets the part with pid active run and SIGSTOPs the others, and marks
 // the work paused in the detector.
 func (m *ProcMechanism) Rotate(thread string, units []resource.WorkUnit, active int) bool {
-	us := make([]Unit, 0, len(units))
+	us := make([]cgroup.Unit, 0, len(units))
 	for _, u := range units {
-		us = append(us, Unit{PID: u.PID, RSS: u.RSS})
+		us = append(us, cgroup.Unit{PID: u.PID, RSS: u.RSS})
 	}
 	if !m.Stops.RotateUndeclared(thread, us, active) {
 		return false

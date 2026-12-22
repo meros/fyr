@@ -57,7 +57,7 @@ func TestRaisePeakAfterAKill(t *testing.T) {
 	if j.RaisePeak("fyr: make test", 1.2) {
 		t.Fatal("raised an unknown class")
 	}
-	j.costTable().Put("fyr: make test", resource.Learned{Peak: 1000, Runs: 3})
+	j.CostTable().Put("fyr: make test", resource.Learned{Peak: 1000, Runs: 3})
 	if !j.RaisePeak("fyr: make test", 1.2) {
 		t.Fatal("not raised")
 	}

@@ -413,7 +413,7 @@ func TestV176NameIsShort(t *testing.T) {
 		"node /home/x/node_modules/.bin/vite --port 5173":                        "vite",
 		"setsid nohup timeout 4h cloud-sql-proxy inst --port 1":                  "cloud-sql-proxy",
 	} {
-		if got := shortName(strings.Fields(in)); got != want {
+		if got := ShortName(strings.Fields(in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
@@ -430,7 +430,7 @@ func TestV176EPsTableKeepsAProcessIdentityAcrossReads(t *testing.T) {
 	if d := now.Sub(a[102].at); d < 24*time.Hour || d > 24*time.Hour+10*time.Second {
 		t.Fatalf("etime with days: %v", d)
 	}
-	if got := shortName(a[101].argv); got != "http.server" {
+	if got := ShortName(a[101].argv); got != "http.server" {
 		t.Fatal(got)
 	}
 }

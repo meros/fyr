@@ -31,7 +31,7 @@ func simFixJob(t *testing.T) (*JobGroups, string, *logs, *[]string) {
 		},
 		Raise: func(class string) { raised = append(raised, class) }}
 	g.Sync("t_a", "pytest")
-	return g, filepath.Join(td, jobDir), l, &raised
+	return g, filepath.Join(td, JobDir), l, &raised
 }
 
 func highOf(t *testing.T, job string) uint64 {

@@ -25,7 +25,7 @@ func TestGuardSwapFullAtNinetyPercentOfTheCap(t *testing.T) {
 	} {
 		write(t, filepath.Join(d, "memory.swap.max"), c.max)
 		write(t, filepath.Join(d, "memory.swap.current"), c.cur)
-		if got := swapFull(d); got != c.full {
+		if got := SwapFull(d); got != c.full {
 			t.Errorf("max=%s current=%s: full=%v, want %v", c.max, c.cur, got, c.full)
 		}
 	}

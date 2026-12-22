@@ -22,8 +22,8 @@ import (
 	"github.com/meros/fyr/internal/procfs"
 )
 
-// jobDir is the name of a thread's job cgroup.
-const jobDir = "job"
+// JobDir is the name of a thread's job cgroup.
+const JobDir = "job"
 
 // JobGroups keeps the slot holders' jobs in their own cgroups. With a nil Tree
 // nothing is moved; a host without the tree pauses a job with SIGSTOP through
@@ -106,11 +106,11 @@ func (g *JobGroups) proc() string {
 }
 
 func (g *JobGroups) dir(thread string) string {
-	return filepath.Join(g.threadDir(thread), jobDir)
+	return filepath.Join(g.threadDir(thread), JobDir)
 }
 
 func (g *JobGroups) threadDir(thread string) string {
-	return g.Tree.threadDir(unsafe.ReplaceAllString(thread, "_"))
+	return g.Tree.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
 }
 
 // ppid is a process's parent; 0 when gone.
@@ -121,7 +121,7 @@ func (g *JobGroups) ppid(pid int) int {
 
 func (g *JobGroups) cmdline(pid int) string { return procfs.Cmdline(g.proc(), pid) }
 
-func pids(file string) []int {
+func Pids(file string) []int {
 	b, _ := os.ReadFile(file)
 	var out []int
 	for _, f := range strings.Fields(string(b)) {
@@ -142,7 +142,7 @@ func (g *JobGroups) Sync(thread, needle string) {
 		return
 	}
 	td := g.threadDir(thread)
-	g.Tree.splitDir(unsafe.ReplaceAllString(thread, "_"), td) // V0.job-limits: a scope's CLI moves to cli/ first
+	g.Tree.splitDir(UnsafeChars.ReplaceAllString(thread, "_"), td) // V0.job-limits: a scope's CLI moves to cli/ first
 	in := threadPids(td)
 	if len(in) == 0 {
 		return
@@ -157,7 +157,7 @@ func (g *JobGroups) Sync(thread, needle string) {
 	}
 	jd := g.dir(thread)
 	inJob := map[int]bool{}
-	for _, p := range pids(filepath.Join(jd, "cgroup.procs")) {
+	for _, p := range Pids(filepath.Join(jd, "cgroup.procs")) {
 		inJob[p] = true
 	}
 	// A process belongs to the job when it or an ancestor (in this cgroup,
@@ -254,7 +254,7 @@ func (g *JobGroups) FrozenUsec(thread string, undeclared bool) (uint64, bool) {
 	if undeclared {
 		d = g.udir(thread)
 	}
-	return readKey(filepath.Join(d, "cgroup.stat.local"), "frozen_usec")
+	return ReadKey(filepath.Join(d, "cgroup.stat.local"), "frozen_usec")
 }
 
 // Frozen reports thread's job frozen by Freeze, or its undeclared work by
@@ -359,7 +359,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 		return false
 	}
 	td := g.threadDir(thread)
-	g.Tree.splitDir(unsafe.ReplaceAllString(thread, "_"), td) // V0.job-limits
+	g.Tree.splitDir(UnsafeChars.ReplaceAllString(thread, "_"), td) // V0.job-limits
 	in := threadPids(td)
 	children := map[int][]int{}
 	here := map[int]bool{}
@@ -471,7 +471,7 @@ func (g *JobGroups) EndUndeclared(thread string) {
 // removeEmptyGroup removes a cgroup that holds no process. A plain directory
 // (tests) holds the files fyrd wrote; the kernel's rmdir needs none of this.
 func removeEmptyGroup(dir string) {
-	if len(pids(filepath.Join(dir, "cgroup.procs"))) > 0 {
+	if len(Pids(filepath.Join(dir, "cgroup.procs"))) > 0 {
 		return
 	}
 	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max", oomGroupFile} {
@@ -489,7 +489,7 @@ func (g *JobGroups) End(thread string) {
 		return
 	}
 	jd := g.dir(thread)
-	if len(pids(filepath.Join(jd, "cgroup.procs"))) > 0 {
+	if len(Pids(filepath.Join(jd, "cgroup.procs"))) > 0 {
 		return
 	}
 	g.forgetSize(jd) // V0.job-limits
@@ -576,12 +576,12 @@ func (g *JobGroups) thawGuardFrozen(reason string) {
 	if g == nil || g.Tree == nil {
 		return
 	}
-	for _, c := range g.Tree.threadCgroups() {
+	for _, c := range g.Tree.ThreadCgroups() {
 		if c.Name == DeployDir || c.Name == "probe" {
 			continue
 		}
 		ud := filepath.Join(c.Dir, undeclaredDir)
-		for _, d := range append([]string{filepath.Join(c.Dir, jobDir), ud}, unitDirs(ud)...) {
+		for _, d := range append([]string{filepath.Join(c.Dir, JobDir), ud}, unitDirs(ud)...) {
 			if b, err := os.ReadFile(filepath.Join(d, "cgroup.freeze")); err != nil || strings.TrimSpace(string(b)) != "1" {
 				continue
 			}

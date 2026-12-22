@@ -9,6 +9,7 @@ import (
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/sweep"
 )
 
@@ -25,7 +26,7 @@ const worktreesEvery = 10
 //
 // V0.worktree-sweep: the sweep also removes the worktrees that may go (unless
 // worktrees is "list"), and a thread that starts in one makes it again.
-func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *cgroup.Sampler, eng *engine.Engine, mgr *agent.Manager, h *host, worktrees string) {
+func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *hostload.Sampler, eng *engine.Engine, mgr *agent.Manager, h *host, worktrees string) {
 	lt := &cgroup.Leftovers{Tree: tree, CLIs: mgr.LeftoverCLIs, KV: h.st, Logf: log.Printf,
 		Thread: func(name string) cgroup.ThreadState {
 			k, a, r := eng.LeftoverThread(name)

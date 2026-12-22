@@ -119,28 +119,28 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 	now := t.budgetClock()
 	agents := t.agentsDir()
 	budget := t.memoryBudget()
-	swapUsed, swapLimit := readBytes(filepath.Join(agents, "memory.swap.current")), readBytes(filepath.Join(agents, "memory.swap.max"))
+	swapUsed, swapLimit := ReadBytes(filepath.Join(agents, "memory.swap.current")), ReadBytes(filepath.Join(agents, "memory.swap.max"))
 	swapFull := swapLimit > 0 && float64(swapUsed) >= SwapFullShare*float64(swapLimit)
 	swapClear := swapLimit == 0 || float64(swapUsed) < swapCapClear*float64(swapLimit)
 	page := uint64(os.Getpagesize())
 
 	byName := make(map[string]bool, len(held))
 	for id := range held {
-		byName[unsafe.ReplaceAllString(id, "_")] = true
+		byName[UnsafeChars.ReplaceAllString(id, "_")] = true
 	}
 	var rs []threadReading
 	live := map[string]bool{}
 	active := 0
-	for _, c := range t.threadCgroups() {
+	for _, c := range t.ThreadCgroups() {
 		// A thread with two cgroups (a handover, or one from before the
 		// switch to scopes) is limited where its newest process runs.
-		if c.Name == DeployDir || live[c.Name] || c.Dir != t.threadDir(c.Name) {
+		if c.Name == DeployDir || live[c.Name] || c.Dir != t.ThreadDir(c.Name) {
 			continue
 		}
 		live[c.Name] = true
-		r := threadReading{name: c.Name, dir: c.Dir, held: byName[c.Name], current: readBytes(filepath.Join(c.Dir, "memory.current"))}
+		r := threadReading{name: c.Name, dir: c.Dir, held: byName[c.Name], current: ReadBytes(filepath.Join(c.Dir, "memory.current"))}
 		r.working = r.current
-		if in, ok := readKey(filepath.Join(c.Dir, "memory.stat"), "inactive_file"); ok && in <= r.current {
+		if in, ok := ReadKey(filepath.Join(c.Dir, "memory.stat"), "inactive_file"); ok && in <= r.current {
 			r.working -= in
 		}
 		if r.held || (budget > 0 && r.working > budget*activePercent/100) {
@@ -165,7 +165,7 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 	for _, r := range rs {
 		jobHigh := ""
 		if r.held {
-			b, _ := os.ReadFile(filepath.Join(r.dir, jobDir, "memory.high"))
+			b, _ := os.ReadFile(filepath.Join(r.dir, JobDir, "memory.high"))
 			jobHigh = strings.TrimSpace(string(b))
 		}
 		high, why := threadHigh(share, r.held, jobHigh, budget, page)
@@ -178,8 +178,8 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		if !known {
 			// What the cgroup holds now: a limit or a cap from before a
 			// restart of fyrd is taken over, not written again.
-			s.high = readValue(filepath.Join(r.dir, "memory.high"))
-			if v, err := strconv.ParseUint(readValue(filepath.Join(r.dir, "memory.max")), 10, 64); err == nil {
+			s.high = ReadValue(filepath.Join(r.dir, "memory.high"))
+			if v, err := strconv.ParseUint(ReadValue(filepath.Join(r.dir, "memory.max")), 10, 64); err == nil {
 				s.capped = v
 			}
 		}
@@ -242,7 +242,7 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 	t.mu.Unlock()
 	if summary {
 		t.logf("guard: budget summary share=%s budget=%s threads=%d active=%d limited=%d over=%d capped=%d agents_mem=%s agents_swap=%s/%s",
-			inMB(share), inMB(budget), len(rs), active, limited, over, capped, inMB(readBytes(filepath.Join(agents, "memory.current"))), inMB(swapUsed), inMB(swapLimit))
+			inMB(share), inMB(budget), len(rs), active, limited, over, capped, inMB(ReadBytes(filepath.Join(agents, "memory.current"))), inMB(swapUsed), inMB(swapLimit))
 	}
 }
 
@@ -256,11 +256,11 @@ func (t *Tree) memoryBudget() uint64 {
 	if proc == "" {
 		proc = "/proc"
 	}
-	return capacity(t, proc, 1, MemoryShare).Memory
+	return Capacity(t, proc, 1, MemoryShare).Memory
 }
 
-// readValue is a control file's value, "max" when it is missing.
-func readValue(path string) string {
+// ReadValue is a control file's value, "max" when it is missing.
+func ReadValue(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return "max"
@@ -281,8 +281,8 @@ func highMB(v string) string {
 // the thread's entry, updated in place.
 func (t *Tree) observeThread(now time.Time, r threadReading, ref uint64, why string, s *budgetSeen) bool {
 	d := r.dir
-	events, _ := readKey(filepath.Join(d, "memory.events"), "high")
-	faults, _ := readKey(filepath.Join(d, "memory.stat"), "pgmajfault")
+	events, _ := ReadKey(filepath.Join(d, "memory.events"), "high")
+	faults, _ := ReadKey(filepath.Join(d, "memory.stat"), "pgmajfault")
 	isOver := ref > 0 && r.working > ref
 
 	if s.since.IsZero() {
@@ -302,9 +302,9 @@ func (t *Tree) observeThread(now time.Time, r threadReading, ref uint64, why str
 		if secs := now.Sub(prev.since).Seconds(); secs >= 1 && faults >= prev.faults {
 			rate = uint64(float64(faults-prev.faults) * float64(os.Getpagesize()) / secs)
 		}
-		p, _ := readPSI(filepath.Join(d, "memory.pressure"))
+		p, _ := ReadPSI(filepath.Join(d, "memory.pressure"))
 		t.logf("guard: budget over thread=%s why=%s working=%s mem=%s limit=%s swap=%s read_back=%s/s high_events=+%d psi_some=%.0f psi_full=%.0f",
-			r.name, why, inMB(r.working), inMB(r.current), inMB(ref), inMB(readBytes(filepath.Join(d, "memory.swap.current"))), inMB(rate), events-min(events, prev.events), p.some, p.full)
+			r.name, why, inMB(r.working), inMB(r.current), inMB(ref), inMB(ReadBytes(filepath.Join(d, "memory.swap.current"))), inMB(rate), events-min(events, prev.events), p.Some, p.Full)
 	}
 	return isOver
 }

@@ -9,12 +9,13 @@ package cgroup
 
 import (
 	"bufio"
-	"github.com/meros/fyr/internal/guard/resource"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/guard/resource"
 )
 
 // MemoryShare is the share of the RAM agents may use without a cgroup memory
@@ -31,12 +32,12 @@ const (
 // psi is one pressure file: the "some" and "full" lines' avg10 (percent)
 // and total (µs stalled).
 type psi struct {
-	some, full           float64
-	someTotal, fullTotal uint64
-	hasFull              bool
+	Some, Full           float64
+	someTotal, FullTotal uint64
+	HasFull              bool
 }
 
-func readPSI(path string) (psi, bool) {
+func ReadPSI(path string) (psi, bool) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return psi{}, false
@@ -59,16 +60,16 @@ func readPSI(path string) (psi, bool) {
 		}
 		switch f[0] {
 		case "some":
-			p.some, p.someTotal, ok = avg, total, true
+			p.Some, p.someTotal, ok = avg, total, true
 		case "full":
-			p.full, p.fullTotal, p.hasFull = avg, total, true
+			p.Full, p.FullTotal, p.HasFull = avg, total, true
 		}
 	}
 	return p, ok
 }
 
-// meminfo reads /proc/meminfo's MemTotal and MemAvailable in bytes.
-func meminfo(proc string) (total, avail uint64, ok bool) {
+// Meminfo reads /proc/Meminfo's MemTotal and MemAvailable in bytes.
+func Meminfo(proc string) (total, avail uint64, ok bool) {
 	f, err := os.Open(filepath.Join(proc, "meminfo"))
 	if err != nil {
 		return 0, 0, false
@@ -111,9 +112,9 @@ func cpuCount(list string) int {
 	return n
 }
 
-// capacity is C: the smallest of agents/cpu.max, the cpuset and the CPU
+// Capacity is C: the smallest of agents/cpu.max, the cpuset and the CPU
 // count; agents/memory.high (else memory.max), else share of the RAM.
-func capacity(t *Tree, proc string, cores int, share float64) resource.Capacity {
+func Capacity(t *Tree, proc string, cores int, share float64) resource.Capacity {
 	c := resource.Capacity{CPU: float64(cores)}
 	if t != nil {
 		agents := t.agentsDir()
@@ -125,13 +126,13 @@ func capacity(t *Tree, proc string, cores int, share float64) resource.Capacity 
 				c.CPU = float64(n)
 			}
 		}
-		c.Memory = readBytes(filepath.Join(agents, "memory.high"))
+		c.Memory = ReadBytes(filepath.Join(agents, "memory.high"))
 		if c.Memory == 0 {
-			c.Memory = readBytes(filepath.Join(agents, "memory.max"))
+			c.Memory = ReadBytes(filepath.Join(agents, "memory.max"))
 		}
 	}
 	if c.Memory == 0 {
-		if total, _, ok := meminfo(proc); ok {
+		if total, _, ok := Meminfo(proc); ok {
 			c.Memory = uint64(float64(total) * share)
 		}
 	}
@@ -142,14 +143,14 @@ func capacity(t *Tree, proc string, cores int, share float64) resource.Capacity 
 // swap counts as full (V0.guard-swap).
 const SwapFullShare = 0.9
 
-// swapFull says agents holds SwapFullShare of a set memory.swap.max in swap;
+// SwapFull says agents holds SwapFullShare of a set memory.swap.max in swap;
 // false for "max", 0 or unreadable files.
-func swapFull(agents string) bool {
-	limit := readBytes(filepath.Join(agents, "memory.swap.max"))
+func SwapFull(agents string) bool {
+	limit := ReadBytes(filepath.Join(agents, "memory.swap.max"))
 	if limit == 0 {
 		return false
 	}
-	return float64(readBytes(filepath.Join(agents, "memory.swap.current"))) >= SwapFullShare*float64(limit)
+	return float64(ReadBytes(filepath.Join(agents, "memory.swap.current"))) >= SwapFullShare*float64(limit)
 }
 
 // cpuMax reads a cpu.max file as cores; 0 for "max" or none.
@@ -180,8 +181,8 @@ const (
 	StallWorst Stall = "critical"
 )
 
-// stallLevel names memory PSI full avg10.
-func stallLevel(full float64) Stall {
+// StallLevel names memory PSI full avg10.
+func StallLevel(full float64) Stall {
 	switch {
 	case full >= StallCriticalPct:
 		return StallWorst
@@ -206,108 +207,3 @@ func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
 // RefaultWindow is how far ahead the read-back rate of the agents' page cache
 // is taken as cache in use (V0.admission-tidy), as PSI's avg10.
 const RefaultWindow = 10 * time.Second
-
-// refaulting is how much of the agents' page cache is read back within
-// RefaultWindow at the rate since the last read (memory.stat's
-// workingset_refault_file, in pages), in bytes; 0 on the first read, after a
-// gap of over a minute, or without the key. V0.admission-tidy: on 19 Nov 16:02
-// the headroom read 48 % while the agents sat at memory.high with a critical
-// full stall, because the inactive_file it took off was refaulted as fast as
-// the kernel dropped it. Call it with s.mu held.
-func (s *Sampler) refaulting(stat string) uint64 {
-	n, ok := readKey(stat, "workingset_refault_file")
-	if !ok {
-		return 0
-	}
-	now := s.now()
-	prev, at := s.refaults, s.refaultAt
-	s.refaults, s.refaultAt = n, now
-	gap := now.Sub(at)
-	if at.IsZero() || gap <= 0 || gap > time.Minute || n < prev {
-		return 0
-	}
-	rate := float64(n-prev) * float64(os.Getpagesize()) / gap.Seconds()
-	return uint64(rate * RefaultWindow.Seconds())
-}
-
-// signals fills l's decision 0029 fields; agentsMem is agents/memory.current
-// (0 without the tree).
-func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
-	_, avail, ok := meminfo(proc)
-	var c resource.Capacity
-	if ok {
-		l.Provider = "proc"
-		if s.Tree != nil {
-			l.Provider = "cgroups"
-		}
-		c = capacity(s.Tree, proc, l.Cores, MemoryShare)
-	} else {
-		var total uint64
-		var stall Stall
-		if total, avail, stall, ok = hostMemory(); !ok {
-			return // no provider: the fields stay absent
-		}
-		l.Provider = "sysctl"
-		c = resource.Capacity{CPU: float64(l.Cores), Memory: uint64(float64(total) * MemoryShare)}
-		l.MemoryStall = stall
-	}
-	l.Capacity = &c
-	if c.Memory > 0 {
-		h := float64(avail) / float64(c.Memory)
-		if s.Tree != nil {
-			// The working set: page cache the kernel drops first
-			// (inactive_file) is not used memory; memory.current fills to
-			// memory.high with it.
-			ws := agentsMem
-			stat := filepath.Join(s.Tree.agentsDir(), "memory.stat")
-			if inactive, ok := readKey(stat, "inactive_file"); ok && inactive <= ws {
-				ws -= inactive - min(inactive, s.refaulting(stat))
-			}
-			if ws <= c.Memory {
-				h = min(h, float64(c.Memory-ws)/float64(c.Memory))
-			} else {
-				h = 0
-			}
-		}
-		h = round2(clamp01(h)*1000) / 1000
-		l.Headroom = &h
-	}
-	if s.Tree != nil {
-		l.AgentsSwapFull = swapFull(s.Tree.agentsDir())
-	}
-	if p, ok := readPSI(filepath.Join(proc, "pressure", "memory")); ok && p.hasFull {
-		f := p.full
-		l.MemoryPressure = &f
-		l.MemoryStall = stallLevel(f)
-	}
-	if s.Tree != nil {
-		if p, ok := readPSI(filepath.Join(s.Tree.agentsDir(), "cpu.pressure")); ok {
-			v := p.some
-			l.AgentsPressure = &v
-		}
-		if p, ok := readPSI(filepath.Join(s.Tree.agentsDir(), "memory.pressure")); ok && p.hasFull {
-			l.AgentsMemoryStall = stallLevel(p.full)
-			// V0.guard-own-limits: a stall made by cgroups held at their
-			// own memory.high is read from the others, while there is room
-			// to lift their limits into.
-			if o := s.ownLimits(s.Tree.agentsDir(), p.full); o != nil && l.Headroom != nil && *l.Headroom >= OwnLimitRoom {
-				l.AgentsOwnLimits = o
-				if o.Others < p.full {
-					l.AgentsMemoryStall = stallLevel(o.Others)
-				}
-			}
-		}
-		// V0.oomd-guard: what oomd reads on the unit, and a warning near its
-		// limit.
-		if st, ok := s.Tree.unitStall(); ok {
-			l.UnitMemoryStall = &st
-			s.Tree.noteOomd(s.now(), st)
-		}
-		l.OomdLimit = s.Tree.OomdLimit()
-	}
-	psiNow := l.AgentsPressure
-	if psiNow == nil {
-		psiNow = l.CPUPressure
-	}
-	l.Slowdown = s.Probe.Value(s.now(), psiNow)
-}

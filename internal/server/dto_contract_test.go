@@ -5,11 +5,11 @@ import (
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/git"
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/hostfs"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/setup"
@@ -42,7 +42,7 @@ func TestDTOContractFixtures(t *testing.T) {
 	fixture[[]provider.Found](t, "providersFound")
 	fixture[[]provider.Profile](t, "profiles")
 	fixture[[]quota.Status](t, "quota")
-	fixture[[]cgroup.Load](t, "load")
+	fixture[[]hostload.Load](t, "load")
 	fixture[ThreadLoad](t, "threadLoad")
 	fixture[github.Detail](t, "prDetail")
 	fixture[agent.Plan](t, "handoverPlan")

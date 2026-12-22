@@ -3,12 +3,13 @@ package cgroup
 
 import (
 	"fmt"
-	"github.com/meros/fyr/internal/guard/resource"
-	"github.com/meros/fyr/internal/learn"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/learn"
 )
 
 // fakeProc2 is one process of a fake /proc with its start time (clock ticks after boot, 100 per second) and its

@@ -17,8 +17,8 @@ import (
 
 func pageSize() int { return os.Getpagesize() }
 
-// clkTck is the kernel's USER_HZ (100 on Linux).
-const clkTck = 100
+// ClkTck is the kernel's USER_HZ (100 on Linux).
+const ClkTck = 100
 
 // Root is the first process of a job in a thread's cgroup: new since the
 // episode began, and started by something older (or outside the cgroup). The
@@ -29,7 +29,7 @@ type Root struct {
 	RSS     uint64 // the whole subtree's resident memory, bytes
 }
 
-func readRSS(proc string, pid int) uint64 {
+func ReadRSS(proc string, pid int) uint64 {
 	b, err := os.ReadFile(filepath.Join(proc, strconv.Itoa(pid), "statm"))
 	if err != nil {
 		return 0
@@ -56,9 +56,9 @@ func bootTime(proc string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// rootGrace is how long before the first over reading a job may have started
+// RootGrace is how long before the first over reading a job may have started
 // and still be the episode's.
-const rootGrace = 15 * time.Second
+const RootGrace = 15 * time.Second
 
 // Elders are the older work an episode's roots also take (V0.freeze-old-work):
 // a job that started before the episode's window but holds its memory, such
@@ -123,13 +123,13 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 	if proc == "" {
 		proc = "/proc"
 	}
-	td := tr.threadDir(unsafe.ReplaceAllString(thread, "_"))
+	td := tr.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
 	in := undeclaredPids(td)
 	boot, ok := bootTime(proc)
 	if !ok || len(in) == 0 {
 		return nil
 	}
-	cut := after.Add(-rootGrace)
+	cut := after.Add(-RootGrace)
 	start := map[int]time.Time{}
 	parent := map[int]int{}
 	here := map[int]bool{}
@@ -140,7 +140,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 		}
 		here[p] = true
 		parent[p] = st.PPID
-		start[p] = boot.Add(time.Duration(st.Start) * time.Second / clkTck)
+		start[p] = boot.Add(time.Duration(st.Start) * time.Second / ClkTck)
 	}
 	children := map[int][]int{}
 	for p, pp := range parent {
@@ -148,7 +148,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 	}
 	var sum func(int) uint64
 	sum = func(q int) uint64 {
-		t := readRSS(proc, q)
+		t := ReadRSS(proc, q)
 		for _, c := range children[q] {
 			t += sum(c)
 		}

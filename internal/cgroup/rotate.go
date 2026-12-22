@@ -49,20 +49,20 @@ func unitDirs(dir string) []string {
 // and its cli/ leaf's, those of undeclared/ and those of the units under it.
 func undeclaredPids(td string) []int {
 	ud := filepath.Join(td, undeclaredDir)
-	in := append(threadPids(td), pids(filepath.Join(ud, "cgroup.procs"))...)
+	in := append(threadPids(td), Pids(filepath.Join(ud, "cgroup.procs"))...)
 	for _, d := range unitDirs(ud) {
-		in = append(in, pids(filepath.Join(d, "cgroup.procs"))...)
+		in = append(in, Pids(filepath.Join(d, "cgroup.procs"))...)
 	}
 	return in
 }
 
 // holdsWork says a process is in undeclared directory ud or a unit under it.
 func holdsWork(ud string) bool {
-	if len(pids(filepath.Join(ud, "cgroup.procs"))) > 0 {
+	if len(Pids(filepath.Join(ud, "cgroup.procs"))) > 0 {
 		return true
 	}
 	for _, d := range unitDirs(ud) {
-		if len(pids(filepath.Join(d, "cgroup.procs"))) > 0 {
+		if len(Pids(filepath.Join(d, "cgroup.procs"))) > 0 {
 			return true
 		}
 	}
@@ -85,7 +85,7 @@ func (g *JobGroups) family(thread string) *family {
 			continue // ended meanwhile, or listed twice during a move
 		}
 		f.here[p] = true
-		f.rss[p] = readRSS(g.proc(), p)
+		f.rss[p] = ReadRSS(g.proc(), p)
 		f.children[pp] = append(f.children[pp], p)
 	}
 	for _, c := range f.children {
@@ -252,6 +252,6 @@ func (g *JobGroups) MajorFaultBytes(thread string) uint64 {
 	if g == nil || g.Tree == nil {
 		return 0
 	}
-	n, _ := readKey(filepath.Join(g.threadDir(thread), "memory.stat"), "pgmajfault")
+	n, _ := ReadKey(filepath.Join(g.threadDir(thread), "memory.stat"), "pgmajfault")
 	return n * uint64(os.Getpagesize())
 }

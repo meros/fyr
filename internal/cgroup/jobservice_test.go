@@ -24,7 +24,7 @@ func TestJobGroupsHoldsAServiceInTheJobOrUndeclaredWork(t *testing.T) {
 		}
 	}
 	write(filepath.Join(td, "cli"), "10\n")
-	write(filepath.Join(td, jobDir), "20\n")
+	write(filepath.Join(td, JobDir), "20\n")
 	write(filepath.Join(td, undeclaredDir, "u30"), "30\n31\n")
 	for pid, want := range map[int]bool{10: false, 20: true, 31: true, 99: false, 0: false} {
 		if got := g.Holds(th, pid); got != want {

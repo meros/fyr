@@ -71,7 +71,7 @@ type OOMKill struct {
 type oomCounts struct{ kernel, oomd uint64 }
 
 func (g *JobGroups) readOOMCounts(dir, key string) (oomCounts, bool) {
-	k, ok := readKey(filepath.Join(dir, "memory.events"), key)
+	k, ok := ReadKey(filepath.Join(dir, "memory.events"), key)
 	ooms := oomdOoms
 	if g.oomdOoms != nil {
 		ooms = g.oomdOoms
@@ -108,11 +108,11 @@ func (g *JobGroups) CheckOOM() {
 	}
 	g.mu.Unlock()
 	live := map[string]bool{}
-	for _, c := range g.Tree.threadCgroups() {
+	for _, c := range g.Tree.ThreadCgroups() {
 		if c.Name == DeployDir || c.Name == "probe" {
 			continue
 		}
-		for _, grp := range []string{jobDir, undeclaredDir, CLIDir} {
+		for _, grp := range []string{JobDir, undeclaredDir, CLIDir} {
 			d := filepath.Join(c.Dir, grp)
 			key := "oom_group_kill"
 			if grp == CLIDir {
@@ -169,7 +169,7 @@ func (g *JobGroups) reportOOM(c threadCg, grp, d string, was, now oomCounts) {
 	default:
 		return
 	}
-	k := OOMKill{Thread: c.Name, Group: grp, By: by, Reached: readBytes(filepath.Join(d, "memory.peak"))}
+	k := OOMKill{Thread: c.Name, Group: grp, By: by, Reached: ReadBytes(filepath.Join(d, "memory.peak"))}
 	if grp != CLIDir && g.Size != nil {
 		s := g.Size(c.Name, grp == undeclaredDir)
 		k.Class, k.Peak = s.Class, s.Peak
@@ -177,7 +177,7 @@ func (g *JobGroups) reportOOM(c threadCg, grp, d string, was, now oomCounts) {
 	if grp == CLIDir && by == "oomd" {
 		// oomd ended the agent: end the rest of its scope, so no job runs
 		// on without the agent that waits for it.
-		for _, w := range []string{jobDir, undeclaredDir} {
+		for _, w := range []string{JobDir, undeclaredDir} {
 			wd := filepath.Join(c.Dir, w)
 			ps := treePIDs(wd)
 			if len(ps) == 0 {

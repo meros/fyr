@@ -90,24 +90,24 @@ func (t *Tree) watchOomd(o Options, unit, dir string) {
 	}
 }
 
-// unitStall is the memory.pressure full avg10 of the unit oomd watches for the
+// UnitStall is the memory.pressure full avg10 of the unit oomd watches for the
 // agents, what oomd compares with its limit; ok false without it.
-func (t *Tree) unitStall() (float64, bool) {
+func (t *Tree) UnitStall() (float64, bool) {
 	dir := t.oomdDir
 	if dir == "" {
 		dir = t.root
 	}
-	p, ok := readPSI(filepath.Join(dir, "memory.pressure"))
-	if !ok || !p.hasFull {
+	p, ok := ReadPSI(filepath.Join(dir, "memory.pressure"))
+	if !ok || !p.HasFull {
 		return 0, false
 	}
-	return p.full, true
+	return p.Full, true
 }
 
-// noteOomd logs, at most once a minute, that the unit's stall is within
+// NoteOomd logs, at most once a minute, that the unit's stall is within
 // OomdNearMargin of oomd's limit: oomd is about to kill, and the guard has not
 // brought the stall down.
-func (t *Tree) noteOomd(now time.Time, stall float64) {
+func (t *Tree) NoteOomd(now time.Time, stall float64) {
 	if t.oomdLimit <= 0 || stall < t.oomdLimit-OomdNearMargin {
 		return
 	}

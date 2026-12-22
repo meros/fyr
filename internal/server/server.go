@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/meros/fyr/internal/machine"
 	"io"
 	"mime"
 	"net/http"
@@ -21,11 +20,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/machine"
+
 	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
-	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
@@ -34,6 +34,7 @@ import (
 	"github.com/meros/fyr/internal/github"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/hostfs"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/projicon"
@@ -80,7 +81,7 @@ type Server struct {
 	// (V0.85); optional.
 	Focus func(device, thread string, on bool)
 	// Load reads the machine's and the threads' load (V0.80); optional.
-	Load *cgroup.Sampler
+	Load *hostload.Sampler
 	// HandoverPlan says which rung a handover would use (V0.45); optional.
 	HandoverPlan func(threadID, profile string) agent.Plan
 	// HandoverExport carries a session to another host (decision 0039,
@@ -1131,17 +1132,17 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 	}
 	l := s.Load.Get()
 	l.Host = s.hostName()
-	api.WriteJSON(w, 200, []cgroup.Load{l})
+	api.WriteJSON(w, 200, []hostload.Load{l})
 }
 
 // threadLoad answers GET /api/threads/{id}/load (V0.thread-load-header): the
 // thread's CPU and memory over the last ten minutes, its memory peak, and with
 // ?procs=1 the processes in its cgroup (read now, so only when asked).
 type ThreadLoad struct {
-	Every   int                 `json:"every"` // seconds between two points
-	History []cgroup.LoadPoint  `json:"history"`
-	Peak    uint64              `json:"peak,omitempty"`
-	Procs   *cgroup.ThreadProcs `json:"procs,omitempty"`
+	Every   int                   `json:"every"` // seconds between two points
+	History []hostload.LoadPoint  `json:"history"`
+	Peak    uint64                `json:"peak,omitempty"`
+	Procs   *hostload.ThreadProcs `json:"procs,omitempty"`
 	// Queue is the thread's entry in the host's heavy-job queue
 	// (V0.heavy-queue), absent when it has none.
 	Queue *resource.QueueEntry `json:"queue,omitempty"`
@@ -1149,10 +1150,10 @@ type ThreadLoad struct {
 
 func (s *Server) threadLoad(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	out := ThreadLoad{Every: int(cgroup.HistoryEvery / time.Second), History: []cgroup.LoadPoint{}}
+	out := ThreadLoad{Every: int(hostload.HistoryEvery / time.Second), History: []hostload.LoadPoint{}}
 	if s.Load == nil {
 		if r.URL.Query().Get("procs") == "1" {
-			out.Procs = &cgroup.ThreadProcs{Procs: []cgroup.ProcLoad{}}
+			out.Procs = &hostload.ThreadProcs{Procs: []hostload.ProcLoad{}}
 		}
 		api.WriteJSON(w, 200, out)
 		return

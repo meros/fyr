@@ -58,7 +58,7 @@ func TestJL3AMovedJobGetsItsLimitsTheValveLiftsThemAndAHitRaisesItsClass(t *test
 		Raise: func(class string) { raised = append(raised, class) }}
 
 	g.Sync("t_a", "make test-go")
-	job := filepath.Join(td, jobDir)
+	job := filepath.Join(td, JobDir)
 	if got := read(t, filepath.Join(job, "cgroup.procs")); got != "20" {
 		t.Fatalf("job procs %q", got)
 	}
@@ -106,7 +106,7 @@ func TestJL3AMovedJobGetsItsLimitsTheValveLiftsThemAndAHitRaisesItsClass(t *test
 func TestJL5RaisePeakAndSizeOf(t *testing.T) {
 	t.Parallel()
 	j := &Jobs{}
-	j.costTable().Put("fyr: make test-go", resource.Learned{Demand: 2.9, Peak: 1000, Runs: 3})
+	j.CostTable().Put("fyr: make test-go", resource.Learned{Demand: 2.9, Peak: 1000, Runs: 3})
 	j.RaiseOverrun("fyr: make test-go")
 	j.RaiseOverrun("unknown")
 	if l, _ := j.Learned("fyr: make test-go"); l.Peak != 1200 {
@@ -170,7 +170,7 @@ func TestJL7AScopesCLIMovesToItsLeaf(t *testing.T) {
 	write(t, filepath.Join(sc, CLIDir, "cgroup.procs"), "11\n20\n")
 	g := &JobGroups{Tree: tr, Proc: proc, Limit: guard.JobLimit, Size: func(string, bool) resource.JobSize { return resource.JobSize{Peak: 1 << 30, Demand: 1, Known: true} }}
 	g.Sync("t_a", "make test-go")
-	if got := read(t, filepath.Join(sc, jobDir, "memory.high")); got != "1342177280" {
+	if got := read(t, filepath.Join(sc, JobDir, "memory.high")); got != "1342177280" {
 		t.Fatalf("job memory.high %q", got)
 	}
 }
@@ -195,7 +195,7 @@ func TestJL8TheValveReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
 	write(t, filepath.Join(agents, "memory.swap.current"), "1G")
 	g := &JobGroups{Tree: tr, Proc: proc, Limit: guard.JobLimit, Size: func(string, bool) resource.JobSize { return resource.JobSize{Peak: 1 << 30, Demand: 1, Known: true} }}
 	g.Sync("t_a", "make test-go")
-	job := filepath.Join(sc, jobDir)
+	job := filepath.Join(sc, JobDir)
 	if got := read(t, filepath.Join(job, "memory.high")); got != "1342177280" {
 		t.Fatalf("job memory.high %q", got)
 	}
@@ -226,7 +226,7 @@ func TestJL9AnUnknownJobKeepsItsFirstLimitAsItGrows(t *testing.T) {
 	write(t, filepath.Join(td, CLIDir, "cgroup.procs"), "10\n20\n")
 	g := &JobGroups{Tree: tr, Proc: proc, Limit: guard.JobLimit, Size: func(string, bool) resource.JobSize { return resource.JobSize{Class: "fyr: make build"} }}
 	g.Sync("t_a", "make build")
-	job := filepath.Join(td, jobDir)
+	job := filepath.Join(td, JobDir)
 	first := read(t, filepath.Join(job, "memory.high"))
 	if first != strconv.FormatUint((13<<30)/2/uint64(os.Getpagesize())*uint64(os.Getpagesize()), 10) {
 		t.Fatalf("first memory.high %q", first)

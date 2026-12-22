@@ -26,7 +26,7 @@ func TestGuardTidyNoReclaimNearOomdsLimit(t *testing.T) {
 	agents := filepath.Dir(td)
 	write(t, filepath.Join(agents, "memory.swap.max"), "10240M")
 	write(t, filepath.Join(agents, "memory.swap.current"), "0")
-	jd := filepath.Join(td, jobDir)
+	jd := filepath.Join(td, JobDir)
 	write(t, filepath.Join(jd, "memory.stat"), "anon 1073741824\n")
 	write(t, filepath.Join(jd, "memory.reclaim"), "")
 	write(t, filepath.Join(jd, "cgroup.freeze"), "1")

@@ -40,7 +40,7 @@ func TestRealJobLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, p := range pids(filepath.Join(root, "cgroup.procs")) {
+	for _, p := range Pids(filepath.Join(root, "cgroup.procs")) {
 		os.WriteFile(filepath.Join(self, "cgroup.procs"), []byte(strconv.Itoa(p)), 0o644)
 	}
 	for _, d := range []string{root, agents} {
@@ -64,7 +64,7 @@ func TestRealJobLimits(t *testing.T) {
 		cmd.Process.Kill()
 		cmd.Wait()
 		time.Sleep(100 * time.Millisecond)
-		os.Remove(filepath.Join(td, jobDir))
+		os.Remove(filepath.Join(td, JobDir))
 		tr.Release("t_real")
 		os.Remove(agents)
 	})
@@ -78,7 +78,7 @@ func TestRealJobLimits(t *testing.T) {
 		return resource.JobSize{Class: "real", Peak: 100 << 20, Demand: 1.5, Known: true}
 	}}
 	g.Sync("t_real", "sleep 30")
-	job := filepath.Join(td, jobDir)
+	job := filepath.Join(td, JobDir)
 	if got := strings.TrimSpace(string(must(os.ReadFile(filepath.Join(job, "cgroup.procs"))))); got != strconv.Itoa(cmd.Process.Pid) {
 		t.Fatalf("job procs %q; log %v", got, l.lines)
 	}

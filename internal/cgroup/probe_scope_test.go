@@ -78,13 +78,13 @@ func TestProbeScopeIsNoThread(t *testing.T) {
 		}
 	}
 	var names []string
-	for _, c := range tr.threadCgroups() {
+	for _, c := range tr.ThreadCgroups() {
 		names = append(names, c.Name)
 	}
 	if !slices.Equal(names, []string{"t_a"}) {
 		t.Fatalf("threads %q", names)
 	}
-	if n, _, ok := scopeThread("fyr-agent-probe-42-3.scope"); ok {
+	if n, _, ok := ScopeThread("fyr-agent-probe-42-3.scope"); ok {
 		t.Fatalf("the probe scope parses as thread %q", n)
 	}
 }
@@ -145,7 +145,7 @@ func TestBackgroundWrapStartsAProbeScopeAtBackgroundWeight(t *testing.T) {
 	if !strings.HasPrefix(unit, "fyr-agent-probe-quota-") || !strings.HasSuffix(unit, ".scope") {
 		t.Fatalf("unit %q is not a probe scope the polkit rule allows", unit)
 	}
-	if _, _, ok := scopeThread(unit); ok {
+	if _, _, ok := ScopeThread(unit); ok {
 		t.Fatalf("unit %q reads as a thread", unit)
 	}
 	for _, want := range []string{"--slice=fyr-agents.slice", "--property=CPUWeight=" + backgroundWeight} {

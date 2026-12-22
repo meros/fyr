@@ -91,7 +91,7 @@ func TestRealFreezeChargeReclaimsCLIsCharge(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, p := range pids(filepath.Join(root, "cgroup.procs")) {
+	for _, p := range Pids(filepath.Join(root, "cgroup.procs")) {
 		os.WriteFile(filepath.Join(self, "cgroup.procs"), []byte(strconv.Itoa(p)), 0o644)
 	}
 	for _, d := range []string{root, agents} {
@@ -144,9 +144,9 @@ func TestRealFreezeChargeReclaimsCLIsCharge(t *testing.T) {
 		t.Fatal("not frozen")
 	}
 	mb := func(b uint64) string { return fmt.Sprintf("%.0f MB", float64(b)/(1<<20)) }
-	tdBefore := readBytes(filepath.Join(td, "memory.current"))
-	cliBefore := readBytes(filepath.Join(cli, "memory.current"))
-	udBefore := readBytes(filepath.Join(ud, "memory.current"))
+	tdBefore := ReadBytes(filepath.Join(td, "memory.current"))
+	cliBefore := ReadBytes(filepath.Join(cli, "memory.current"))
+	udBefore := ReadBytes(filepath.Join(ud, "memory.current"))
 	workRSS := procStatus(wcmd.Process.Pid, "VmRSS")
 	t.Logf("frozen: thread %s, cli/ %s, undeclared/ %s; the work's RSS %s, the CLI's %s",
 		mb(tdBefore), mb(cliBefore), mb(udBefore), mb(workRSS), mb(procStatus(ccmd.Process.Pid, "VmRSS")))
@@ -158,7 +158,7 @@ func TestRealFreezeChargeReclaimsCLIsCharge(t *testing.T) {
 	moved := g.reclaimFrozen("t_real")
 	took := time.Since(at)
 	time.Sleep(time.Second) // the CLI runs on: what it lost it reads back
-	tdAfter := readBytes(filepath.Join(td, "memory.current"))
+	tdAfter := ReadBytes(filepath.Join(td, "memory.current"))
 	cliSwap := procStatus(ccmd.Process.Pid, "VmSwap")
 	workSwap := procStatus(wcmd.Process.Pid, "VmSwap")
 	t.Logf("reclaimed in %v: moved %s; thread %s → %s; the work in swap %s; the CLI in swap %s, resident %s",

@@ -1,8 +1,9 @@
-package cgroup
+package hostload
 
 import (
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
 )
@@ -33,7 +34,7 @@ func (s *Sampler) detect(l Load) {
 		}
 	}
 	for _, t := range l.Threads {
-		if t.ID == "probe" || t.ID == DeployDir {
+		if t.ID == "probe" || t.ID == cgroup.DeployDir {
 			continue
 		}
 		// V0.services-not-jobs: a service's memory is reserved, not undeclared work.
@@ -49,8 +50,8 @@ func (s *Sampler) detect(l Load) {
 		if s.Project != nil {
 			names[f.Thread] = s.Project(f.Thread)
 		}
-		if root, ok := Heaviest(s.Roots(f)); ok {
-			s.Detect.SetCommand(f.Thread, CommandOf(root, s.Groups.Bashes(f.Thread)))
+		if root, ok := cgroup.Heaviest(s.Roots(f)); ok {
+			s.Detect.SetCommand(f.Thread, cgroup.CommandOf(root, s.Groups.Bashes(f.Thread)))
 		}
 	}
 	s.classify()
@@ -79,8 +80,8 @@ func (s *Sampler) FlagNow() string {
 		if f.Thread != th {
 			continue
 		}
-		if root, ok := Heaviest(s.Roots(f)); ok {
-			s.Detect.SetCommand(th, CommandOf(root, s.Groups.Bashes(th)))
+		if root, ok := cgroup.Heaviest(s.Roots(f)); ok {
+			s.Detect.SetCommand(th, cgroup.CommandOf(root, s.Groups.Bashes(th)))
 		}
 	}
 	return th
@@ -91,7 +92,7 @@ func (s *Sampler) FlagNow() string {
 // memory threshold also takes the older work that holds a quarter of its
 // memory or more (V0.freeze-old-work), so a long job is what is named and
 // frozen, not the newest small process.
-func (s *Sampler) Roots(f learn.Flag) []Root {
+func (s *Sampler) Roots(f learn.Flag) []cgroup.Root {
 	var minOld uint64
 	if f.MemOver {
 		minOld = max(f.Mem/4, 1)
@@ -105,7 +106,7 @@ func (s *Sampler) Roots(f learn.Flag) []Root {
 		svc = s.Services.IsService // V0.services-not-jobs
 	}
 	if s.Tree != nil {
-		return ReadRootsWith(s.Tree, s.Proc, f.Thread, f.FirstOver, Elders{CLI: cli, Min: minOld, Service: svc})
+		return cgroup.ReadRootsWith(s.Tree, s.Proc, f.Thread, f.FirstOver, cgroup.Elders{CLI: cli, Min: minOld, Service: svc})
 	}
 	if s.Trees == nil {
 		return nil
@@ -114,7 +115,7 @@ func (s *Sampler) Roots(f learn.Flag) []Root {
 	if cli <= 0 || !ok {
 		return nil
 	}
-	return t.rootsWith(cli, f.FirstOver.Add(-rootGrace), minOld, svc)
+	return t.RootsWith(cli, f.FirstOver.Add(-cgroup.RootGrace), minOld, svc)
 }
 
 // Undeclared lists the threads that run heavy work Fyr did not admit, for the

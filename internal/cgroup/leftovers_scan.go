@@ -19,8 +19,8 @@ func readP(proc string, pid int, boot time.Time) (pinfo, bool) {
 	if !ok || st.Zombie() {
 		return pinfo{}, false
 	}
-	return pinfo{pid: pid, ppid: st.PPID, start: st.Start, at: boot.Add(time.Duration(st.Start) * time.Second / clkTck),
-		rss: readRSS(proc, pid), argv: procfs.Argv(proc, pid)}, true
+	return pinfo{pid: pid, ppid: st.PPID, start: st.Start, at: boot.Add(time.Duration(st.Start) * time.Second / ClkTck),
+		rss: ReadRSS(proc, pid), argv: procfs.Argv(proc, pid)}, true
 }
 
 // ScanLeftovers reads every thread's cgroup under agents/ and returns its
@@ -38,7 +38,7 @@ func ScanLeftovers(tr *Tree, proc string, clis map[string]int) []Leftover {
 		return nil
 	}
 	var out []Leftover
-	for _, c := range tr.threadCgroups() {
+	for _, c := range tr.ThreadCgroups() {
 		name := c.Name
 		if name == DeployDir {
 			continue
@@ -50,7 +50,7 @@ func ScanLeftovers(tr *Tree, proc string, clis map[string]int) []Leftover {
 		var in []int
 		filepath.WalkDir(c.Dir, func(p string, d os.DirEntry, err error) error {
 			if err == nil && !d.IsDir() && d.Name() == "cgroup.procs" {
-				in = append(in, pids(p)...)
+				in = append(in, Pids(p)...)
 			}
 			return nil
 		})
@@ -91,7 +91,7 @@ func rootsOf(thread string, table map[int]pinfo, cli int) []Leftover {
 		if _, ok := table[pi.ppid]; ok && !mine[pi.ppid] {
 			continue // its parent is a leftover: part of that root
 		}
-		l := Leftover{Thread: thread, PID: p, Started: pi.at, Command: cut(strings.Join(pi.argv, " ")), Name: shortName(pi.argv),
+		l := Leftover{Thread: thread, PID: p, Started: pi.at, Command: cut(strings.Join(pi.argv, " ")), Name: ShortName(pi.argv),
 			ID: fmt.Sprintf("%d@%d", p, pi.start), starts: map[int]uint64{}}
 		var walk func(int)
 		var until time.Duration
@@ -159,10 +159,10 @@ func timeoutOf(argv []string) time.Duration {
 	return time.Duration(f * float64(unit))
 }
 
-// shortName names a command line for a person: the program, past the
+// ShortName names a command line for a person: the program, past the
 // wrappers (timeout, setsid, nohup, env), a Python module (-m), a node
 // script, and a kubectl verb.
-func shortName(argv []string) string {
+func ShortName(argv []string) string {
 	for len(argv) > 0 {
 		b := filepath.Base(argv[0])
 		switch b {

@@ -1,4 +1,4 @@
-package cgroup
+package hostload
 
 // V0.guard-own-limits: a stall that a cgroup in the agents' tree makes at
 // its own memory.high is not the host's memory running short.
@@ -28,6 +28,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/cgroup"
 )
 
 // OwnLimitWindow is how long after its last memory.high event a cgroup
@@ -73,10 +75,10 @@ func (s *Sampler) ownLimits(agents string, full float64) *OwnLimits {
 	now := s.now()
 	seen := make(map[string]limitSeen, len(s.limits))
 	held := func(dir string) bool {
-		high := readValue(filepath.Join(dir, "memory.high"))
-		ev, ok := readKey(filepath.Join(dir, "memory.events.local"), "high")
+		high := cgroup.ReadValue(filepath.Join(dir, "memory.high"))
+		ev, ok := cgroup.ReadKey(filepath.Join(dir, "memory.events.local"), "high")
 		if !ok {
-			ev, ok = readKey(filepath.Join(dir, "memory.events"), "high")
+			ev, ok = cgroup.ReadKey(filepath.Join(dir, "memory.events"), "high")
 		}
 		prev, had := s.limits[dir]
 		cur := prev
@@ -88,7 +90,7 @@ func (s *Sampler) ownLimits(agents string, full float64) *OwnLimits {
 		case !had && ev > 0 && high != "" && high != "max":
 			// First sight (a new cgroup, or fyrd started): it hit its
 			// limit at some point; count it only while it sits at it.
-			if h, cur0 := readBytes(filepath.Join(dir, "memory.high")), readBytes(filepath.Join(dir, "memory.current")); h > 0 && cur0 >= h-h/10 {
+			if h, cur0 := cgroup.ReadBytes(filepath.Join(dir, "memory.high")), cgroup.ReadBytes(filepath.Join(dir, "memory.current")); h > 0 && cur0 >= h-h/10 {
 				cur.rose = now
 			}
 		}
@@ -96,19 +98,19 @@ func (s *Sampler) ownLimits(agents string, full float64) *OwnLimits {
 		return high != "" && high != "max" && !cur.rose.IsZero() && now.Sub(cur.rose) < OwnLimitWindow
 	}
 	stall := func(dir string) float64 {
-		p, ok := readPSI(filepath.Join(dir, "memory.pressure"))
-		if !ok || !p.hasFull {
+		p, ok := cgroup.ReadPSI(filepath.Join(dir, "memory.pressure"))
+		if !ok || !p.HasFull {
 			return 0
 		}
-		v := p.full
+		v := p.Full
 		c := seen[dir]
 		prev, had := s.limits[dir]
-		if had && !prev.at.IsZero() && p.fullTotal >= prev.total {
+		if had && !prev.at.IsZero() && p.FullTotal >= prev.total {
 			if gap := now.Sub(prev.at); gap > 0 && gap <= time.Minute {
-				v = max(v, float64(p.fullTotal-prev.total)/float64(gap.Microseconds())*100)
+				v = max(v, float64(p.FullTotal-prev.total)/float64(gap.Microseconds())*100)
 			}
 		}
-		c.total, c.at = p.fullTotal, now
+		c.total, c.at = p.FullTotal, now
 		seen[dir] = c
 		return v
 	}
@@ -181,7 +183,7 @@ func (o *OwnLimits) HeldNames() string {
 	names := make([]string, 0, len(o.Held))
 	for _, h := range o.Held {
 		parts := strings.Split(h, string(filepath.Separator))
-		if n, _, ok := scopeThread(parts[0]); ok {
+		if n, _, ok := cgroup.ScopeThread(parts[0]); ok {
 			parts[0] = n
 		}
 		names = append(names, strings.Join(parts, "/"))

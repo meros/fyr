@@ -39,6 +39,7 @@ import (
 
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/hostload"
 )
 
 const gb = 1e9
@@ -728,7 +729,7 @@ func (h *simHost) oomd() string {
 	return victim
 }
 
-// signals is what cgroup.Sampler.Signals would read on this host.
+// signals is what hostload.Sampler.Signals would read on this host.
 func (h *simHost) signals() resource.Signals {
 	hostAvail := h.p.RAM - h.p.HostBase - h.desktop - h.agentsRes
 	ws := h.agentsRes - h.frozenFile
@@ -739,10 +740,10 @@ func (h *simHost) signals() resource.Signals {
 	sig := resource.Signals{Provider: "cgroups", Slowdown: &s, Headroom: &hr, Stall: level(h.hostAvg), AgentsStall: level(h.agentsAvg),
 		CPU: h.p.Cores, Memory: uint64(h.p.Budget), SwapFull: h.swapUsed >= cgroup.SwapFullShare*h.p.SwapCap,
 		AgentsMem: uint64(h.agentsRes), UnitStall: &unit, OomdLimit: h.p.OomdLimit}
-	// V0.guard-own-limits: within cgroup.OwnLimitWindow of a part held at its
-	// own limit (the slice not at its own), with cgroup.OwnLimitRoom of
+	// V0.guard-own-limits: within hostload.OwnLimitWindow of a part held at its
+	// own limit (the slice not at its own), with hostload.OwnLimitRoom of
 	// headroom, the agents' stall is the others'.
-	if h.p.OwnLimits && h.heldAt >= 0 && h.t-h.heldAt < cgroup.OwnLimitWindow && hr >= cgroup.OwnLimitRoom {
+	if h.p.OwnLimits && h.heldAt >= 0 && h.t-h.heldAt < hostload.OwnLimitWindow && hr >= hostload.OwnLimitRoom {
 		full := unit
 		sig.OwnLimits, sig.AgentsFull = "sim", &full
 		sig.AgentsStall = level(min(h.agentsAvg, h.othersAvg))

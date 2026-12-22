@@ -49,8 +49,8 @@ func (g *JobGroups) agentsNow() (budget, used uint64, cores float64, lifted bool
 	}
 	// V0.no-budget-bounds: without a memory limit on the agents, MemoryShare
 	// of the RAM, as the guard and the thread share count it.
-	c := capacity(g.Tree, g.proc(), n, MemoryShare)
-	return c.Memory, readBytes(filepath.Join(agents, "memory.current")), c.CPU, swapFull(agents)
+	c := Capacity(g.Tree, g.proc(), n, MemoryShare)
+	return c.Memory, ReadBytes(filepath.Join(agents, "memory.current")), c.CPU, SwapFull(agents)
 }
 
 // sizeJob writes the limits of the job cgroup dir of thread, made by the
@@ -66,7 +66,7 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 	if !known {
 		s = sizedJob{thread: thread, undeclared: undeclared, size: g.Size(thread, undeclared)}
 		s.class = s.size.Class
-		s.events, _ = readKey(filepath.Join(dir, "memory.events"), "high")
+		s.events, _ = ReadKey(filepath.Join(dir, "memory.events"), "high")
 	}
 	budget, used, cores, lifted := g.agentsNow()
 	g.mu.Lock()
@@ -75,8 +75,8 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 	ask := resource.LimitAsk{Size: s.size, N: g.N, Budget: budget, Used: used, Cores: cores, Lifted: lifted,
 		Undeclared: undeclared, First: !known, Kept: s.kept, Raised: s.raised, Turns: turns, Page: uint64(os.Getpagesize())}
 	// V0.sim-fixes (2): the job's own memory full stall, at which its limit lifts.
-	if p, ok := readPSI(filepath.Join(dir, "memory.pressure")); ok && p.hasFull && p.full >= OwnStallLift {
-		ask.Stalled, ask.Current = true, readBytes(filepath.Join(dir, "memory.current"))
+	if p, ok := ReadPSI(filepath.Join(dir, "memory.pressure")); ok && p.HasFull && p.Full >= OwnStallLift {
+		ask.Stalled, ask.Current = true, ReadBytes(filepath.Join(dir, "memory.current"))
 	}
 	lim := g.Limit(ask)
 	if lim.Keep != nil {
@@ -100,7 +100,7 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 		}
 		// A memory.high below what the cgroup holds makes the writer reclaim
 		// down to it before the write returns: that waits off the guard's tick.
-		if n, err := strconv.ParseUint(v, 10, 64); err == nil && f == "memory.high" && readBytes(filepath.Join(dir, "memory.current")) > n {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil && f == "memory.high" && ReadBytes(filepath.Join(dir, "memory.current")) > n {
 			go func(d, f, v string) {
 				if err := put(d, f, v); err != nil {
 					g.Tree.logf("guard: job limit could not set %s/%s: %v", d, f, err)
@@ -126,7 +126,7 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 	}
 	g.sized[dir] = s
 	g.mu.Unlock()
-	kind := jobDir
+	kind := JobDir
 	if undeclared {
 		kind = undeclaredDir
 	}
@@ -196,11 +196,11 @@ func (g *JobGroups) resize() {
 		if s.high == "max" {
 			continue
 		}
-		ev, ok := readKey(filepath.Join(d, "memory.events"), "high")
+		ev, ok := ReadKey(filepath.Join(d, "memory.events"), "high")
 		if !ok || ev <= s.events {
 			continue
 		}
-		use := readBytes(filepath.Join(d, "memory.current"))
+		use := ReadBytes(filepath.Join(d, "memory.current"))
 		first := !s.hit
 		g.mu.Lock()
 		if cur, ok := g.sized[d]; ok {
@@ -289,29 +289,4 @@ func JobEnv(c resource.Capacity) []string {
 		env = append(env, "PYTEST_XDIST_AUTO_NUM_WORKERS="+strconv.Itoa(Workers(c)))
 	}
 	return env
-}
-
-// JobHints are the shares of the agents' capacity that the tools of a job
-// read (V0.job-limits): the environment of an agent CLI (JobEnv), and the
-// hint the gate hook gives a heavy command (its runner's workers, and the
-// thread's services). Worker names a runner's workers flag for a command
-// (heavy.WorkerHint); cgroup does not import the patterns' package.
-type JobHints struct {
-	Sampler  *Sampler
-	Services *Services
-	Worker   func(command string, workers int) string
-}
-
-// capacity is the agents' capacity as the sampler reads it now.
-func (h JobHints) capacity() resource.Capacity {
-	sig := h.Sampler.Signals()
-	return resource.Capacity{CPU: sig.CPU, Memory: sig.Memory}
-}
-
-// Env is JobEnv of the agents' capacity now.
-func (h JobHints) Env() []string { return JobEnv(h.capacity()) }
-
-// Hint is the hint for thread's heavy command.
-func (h JobHints) Hint(thread, command string) string {
-	return strings.TrimSpace(h.Worker(command, Workers(h.capacity())) + "\n" + h.Services.Notice(thread, h.capacity()))
 }

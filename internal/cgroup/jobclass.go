@@ -12,12 +12,12 @@ import (
 	"github.com/meros/fyr/internal/learn"
 )
 
-// seenFor is how long a thread's named job (a refused or announced heavy
+// SeenFor is how long a thread's named job (a refused or announced heavy
 // command) names its class while it waits.
-const seenFor = 30 * time.Minute
+const SeenFor = 30 * time.Minute
 
-// costTable is the learned cost table, after load gave it j.KV.
-func (j *Jobs) costTable() *learn.Costs {
+// CostTable is the learned cost table, after load gave it j.KV.
+func (j *Jobs) CostTable() *learn.Costs {
 	j.mu.Lock()
 	j.load()
 	j.mu.Unlock()
@@ -29,7 +29,7 @@ func (j *Jobs) Learned(class string) (resource.Learned, bool) {
 	if j == nil {
 		return resource.Learned{}, false
 	}
-	return j.costTable().Learned(class)
+	return j.CostTable().Learned(class)
 }
 
 // RaisePeak multiplies class's learned memory peak by f; see
@@ -38,7 +38,7 @@ func (j *Jobs) RaisePeak(class string, f float64) bool {
 	if j == nil {
 		return false
 	}
-	return j.costTable().RaisePeak(class, f)
+	return j.CostTable().RaisePeak(class, f)
 }
 
 // TinyMemory says every learned entry for class proves tiny memory on sig
@@ -47,11 +47,11 @@ func (j *Jobs) TinyMemory(class string, sig resource.Signals) bool {
 	if j == nil {
 		return false
 	}
-	return j.costTable().TinyMemory(class, sig)
+	return j.CostTable().TinyMemory(class, sig)
 }
 
 // Reset forgets class (the owner's Reset); false when it was not learned.
-func (j *Jobs) Reset(class string) bool { return j.costTable().Reset(class) }
+func (j *Jobs) Reset(class string) bool { return j.CostTable().Reset(class) }
 
 // ClassOf is the class a thread's slot runs or will run: its project and
 // the heavy command of its hold, or the one it named while waiting (within
@@ -65,7 +65,7 @@ func (j *Jobs) ClassOf(thread, kind string) string {
 	c := ""
 	if h := j.holds[thread]; h != nil && h.class != "" {
 		c = h.class
-	} else if s, ok := j.seen[thread]; ok && j.now().Sub(j.seenAt[thread]) < seenFor {
+	} else if s, ok := j.seen[thread]; ok && j.now().Sub(j.seenAt[thread]) < SeenFor {
 		c = s
 	}
 	p := j.projects[thread]

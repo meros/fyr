@@ -45,7 +45,7 @@ func treePIDs(dir string) []int {
 	var out []int
 	filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
 		if err == nil && e.IsDir() {
-			out = append(out, pids(filepath.Join(p, "cgroup.procs"))...)
+			out = append(out, Pids(filepath.Join(p, "cgroup.procs"))...)
 		}
 		return nil
 	})

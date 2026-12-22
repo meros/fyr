@@ -1,4 +1,4 @@
-package cgroup
+package hostload
 
 import (
 	"bufio"
@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/procfs"
 )
 
@@ -69,9 +70,9 @@ func (s *Sampler) Procs(thread string) ThreadProcs {
 	if proc == "" {
 		proc = "/proc"
 	}
-	name := unsafe.ReplaceAllString(thread, "_")
+	name := cgroup.UnsafeChars.ReplaceAllString(thread, "_")
 	members := map[int]string{} // pid → its leaf
-	for _, c := range s.Tree.threadCgroups() {
+	for _, c := range s.Tree.ThreadCgroups() {
 		if c.Name == name {
 			cgroupPids(c.Dir, "", members)
 		}
@@ -124,7 +125,7 @@ func (s *Sampler) Procs(thread string) ThreadProcs {
 		if len(argv) == 0 {
 			continue // a kernel thread or gone
 		}
-		n := shortName(argv)
+		n := cgroup.ShortName(argv)
 		k := key{n, leaf}
 		p := byKey[k]
 		if p == nil {
@@ -135,7 +136,7 @@ func (s *Sampler) Procs(thread string) ThreadProcs {
 		p.Count++
 		p.Memory += readPSS(proc, pid)
 		if b, ok := prev.cpu[pid]; ok && b.started == c.started && c.ticks >= b.ticks && gap > 0 {
-			v := float64(c.ticks-b.ticks) / clkTck / gap
+			v := float64(c.ticks-b.ticks) / cgroup.ClkTck / gap
 			if p.CPU != nil {
 				v += *p.CPU
 			}
@@ -178,7 +179,7 @@ func cpuOr0(c *float64) float64 {
 // cgroupPids adds the pids of dir and every cgroup under it to out, each with
 // its leaf's path under the thread's cgroup.
 func cgroupPids(dir, rel string, out map[int]string) {
-	for _, pid := range pids(filepath.Join(dir, "cgroup.procs")) {
+	for _, pid := range cgroup.Pids(filepath.Join(dir, "cgroup.procs")) {
 		out[pid] = rel
 	}
 	es, _ := os.ReadDir(dir)
@@ -205,10 +206,10 @@ func readPSS(proc string, pid int) uint64 {
 			}
 		}
 	}
-	return readRSS(proc, pid)
+	return cgroup.ReadRSS(proc, pid)
 }
 
 // History is thread's last ten minutes, oldest first (V0.thread-load-header).
 func (s *Sampler) History(thread string) []LoadPoint {
-	return s.hist.of(unsafe.ReplaceAllString(thread, "_"))
+	return s.hist.of(cgroup.UnsafeChars.ReplaceAllString(thread, "_"))
 }

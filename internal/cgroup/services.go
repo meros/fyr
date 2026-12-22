@@ -34,8 +34,8 @@ const (
 	// composeGrace is how long a compose project a thread started counts with
 	// no container running (docker may still be starting them).
 	composeGrace = 2 * time.Minute
-	// serviceNoticeEvery is how often a thread is told about its containers.
-	serviceNoticeEvery = time.Hour
+	// ServiceNoticeEvery is how often a thread is told about its containers.
+	ServiceNoticeEvery = time.Hour
 	serviceNameMax     = 100
 )
 
@@ -223,7 +223,7 @@ func (s *Services) Notice(thread string, c resource.Capacity) string {
 	defer s.mu.Unlock()
 	s.loadLocked()
 	now := s.now()
-	if now.Sub(s.noticed[thread]) < serviceNoticeEvery {
+	if now.Sub(s.noticed[thread]) < ServiceNoticeEvery {
 		return ""
 	}
 	s.noticed[thread] = now
@@ -250,7 +250,7 @@ func (s *Services) loadLocked() {
 	if raw, _ := s.KV.GetKV(serviceNoticedKey); raw != "" {
 		json.Unmarshal([]byte(raw), &s.noticed)
 		for th, at := range s.noticed {
-			if now.Sub(at) >= serviceNoticeEvery {
+			if now.Sub(at) >= ServiceNoticeEvery {
 				delete(s.noticed, th)
 			}
 		}
@@ -290,7 +290,7 @@ func (s *Services) saveComposeLocked() {
 // serviceNoticeEvery; an entry older than that is dropped. Holds s.mu.
 func (s *Services) saveNoticedLocked(now time.Time) {
 	for th, at := range s.noticed {
-		if now.Sub(at) >= serviceNoticeEvery {
+		if now.Sub(at) >= ServiceNoticeEvery {
 			delete(s.noticed, th)
 		}
 	}
@@ -464,7 +464,7 @@ func (s *Services) Tick(tr *Tree, threads []string) {
 
 // read finds thread's service processes from its cgroup.
 func (s *Services) read(tr *Tree, thread string) []Service {
-	td := tr.threadDir(unsafe.ReplaceAllString(thread, "_")) // its scope, or agents/<thread> (V0.agents-unit)
+	td := tr.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_")) // its scope, or agents/<thread> (V0.agents-unit)
 	proc := s.proc()
 	table := map[int]procEntry{}
 	for _, p := range undeclaredPids(td) {
@@ -472,7 +472,7 @@ func (s *Services) read(tr *Tree, thread string) []Service {
 		if !ok {
 			continue
 		}
-		table[p] = procEntry{ppid: st.PPID, cmd: procfs.Cmdline(proc, p), rss: readRSS(proc, p)}
+		table[p] = procEntry{ppid: st.PPID, cmd: procfs.Cmdline(proc, p), rss: ReadRSS(proc, p)}
 	}
 	return s.findServices(thread, table, func(p int) string {
 		cwd, _ := os.Readlink(filepath.Join(proc, strconv.Itoa(p), "cwd"))

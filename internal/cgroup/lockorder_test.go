@@ -3,7 +3,6 @@
 package cgroup
 
 import (
-	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -38,11 +37,11 @@ func TestV147RecordAsksProjectWithoutTheLock(t *testing.T) {
 	p := slots.New(1)
 	p.Acquire("t_a", resource.Test)
 	t0 := time.Now()
-	j.tick(nil, nil, p.Snapshot(), nil, nil, t0)
-	j.tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(5*time.Second))
+	j.Tick(nil, nil, p.Snapshot(), nil, nil, t0)
+	j.Tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(5*time.Second))
 	p.Release("t_a")
 	within(t, 5*time.Second, "an ended hold's record", func() {
-		j.tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(10*time.Second))
+		j.Tick(nil, nil, p.Snapshot(), nil, nil, t0.Add(10*time.Second))
 	})
 	if rs := j.Records(); len(rs) != 1 || rs[0].Class != "fyr: test" {
 		t.Fatalf("%+v", rs)
@@ -50,40 +49,6 @@ func TestV147RecordAsksProjectWithoutTheLock(t *testing.T) {
 	if cs := j.View().Classes; len(cs) != 1 || cs[0].Class != "fyr: test" {
 		t.Fatalf("the view did not follow: %+v", cs)
 	}
-}
-
-func TestV147LoadAnswersWhileThePoolAndTheTrackerAreBusy(t *testing.T) {
-	t.Parallel()
-	proc := t.TempDir()
-	write(t, filepath.Join(proc, "loadavg"), "1.00 2.00 3.00 1/10 1\n")
-	p := slots.New(1)
-	j := &Jobs{}
-	s := &Sampler{Proc: proc, Cores: 4, Slots: p, Jobs: j}
-	p.Acquire("t_a", resource.Test)
-	j.Saw("t_a", "make test")
-	j.tick(nil, nil, p.Snapshot(), nil, nil, time.Now())
-	if l := s.Get(); len(l.Slots.Held) != 1 {
-		t.Fatalf("%+v", l.Slots)
-	}
-	// Admission runs under the pool's lock; one that hangs holds it.
-	block, entered := make(chan struct{}), make(chan struct{})
-	p.Admit = func(resource.Holder, []resource.Holder) (bool, string, string) {
-		close(entered)
-		<-block
-		return false, "x", ""
-	}
-	go p.Acquire("t_b", resource.Test)
-	<-entered
-	j.mu.Lock() // and the tracker's lock is held too
-	within(t, 2*time.Second, "GET /api/load", func() {
-		l := s.Get()
-		if l.Slots == nil || len(l.Slots.Held) != 1 || l.Slots.Held[0].Owner != "t_a" {
-			t.Errorf("not the last snapshot: %+v", l.Slots)
-		}
-	})
-	within(t, 2*time.Second, "Signals", func() { s.Signals() })
-	j.mu.Unlock()
-	close(block)
 }
 
 // Decision 0029 S3 on V0.147's order: the S3 paths that run under the pool's lock (Admit, Backfill and Cost asking

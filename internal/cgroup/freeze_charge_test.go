@@ -62,7 +62,7 @@ func TestFreezeChargeAnUnknownJobIsNeverLimitedBelowThePrior(t *testing.T) {
 	g.Sync("t_a", "make build")
 	page := uint64(os.Getpagesize())
 	want := strconv.FormatUint((13<<30)/4/page*page, 10)
-	if got := read(t, filepath.Join(td, jobDir, "memory.high")); got != want {
+	if got := read(t, filepath.Join(td, JobDir, "memory.high")); got != want {
 		t.Fatalf("memory.high %q, want the prior %s: %v", got, want, l.lines)
 	}
 }

@@ -1,4 +1,4 @@
-package cgroup
+package hostload
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/lockwatch"
@@ -30,9 +31,9 @@ type Load struct {
 	// CgroupLayout is where the agents run (V0.agents-unit): "unit" is
 	// fyr.service/agents/<thread>, "scope" a scope per thread in the
 	// agents' slice; "" without cgroups.
-	CgroupLayout Layout       `json:"cgroupLayout,omitempty"`
-	Agents       *Use         `json:"agents,omitempty"`
-	Threads      []ThreadLoad `json:"threads"`
+	CgroupLayout cgroup.Layout `json:"cgroupLayout,omitempty"`
+	Agents       *Use          `json:"agents,omitempty"`
+	Threads      []ThreadLoad  `json:"threads"`
 	// Heavy is the host's heavy jobs (V0.86; V0.163 in percent of the
 	// host), read fresh on each Get; nil without a pool. Slots is the same,
 	// under its old name, for older fronts for one release.
@@ -52,9 +53,9 @@ type Load struct {
 	Slowdown          *float64           `json:"slowdown,omitempty"`
 	Headroom          *float64           `json:"headroom,omitempty"`
 	MemoryPressure    *float64           `json:"memoryPressure,omitempty"`
-	MemoryStall       Stall              `json:"memoryStall,omitempty"`
+	MemoryStall       cgroup.Stall       `json:"memoryStall,omitempty"`
 	AgentsPressure    *float64           `json:"agentsCpuPressure,omitempty"`
-	AgentsMemoryStall Stall              `json:"agentsMemoryStall,omitempty"`
+	AgentsMemoryStall cgroup.Stall       `json:"agentsMemoryStall,omitempty"`
 	// AgentsOwnLimits: cgroups of the agents are held at their own
 	// memory.high, and AgentsMemoryStall is read from the others
 	// (V0.guard-own-limits); nil when none is.
@@ -68,7 +69,7 @@ type Load struct {
 	UnitMemoryStall *float64 `json:"unitMemoryStall,omitempty"`
 	OomdLimit       float64  `json:"oomdLimit,omitempty"`
 	// Jobs: the measured slot holds per class, the newest first.
-	Jobs []JobClass `json:"jobs,omitempty"`
+	Jobs []cgroup.JobClass `json:"jobs,omitempty"`
 	// V0.164: the suggested heavy jobs, the ones the owner added, and the
 	// thresholds of "undeclared".
 	HeavyAdded         []resource.Added      `json:"heavyAdded,omitempty"`
@@ -77,8 +78,8 @@ type Load struct {
 	Rerun *learn.RerunView `json:"rerun,omitempty"`
 	// V0.176: the leftover processes past their grace, and the temporary
 	// folders listed for the owner (settled threads' worktrees).
-	Leftovers []Leftover   `json:"leftovers,omitempty"`
-	Temps     []sweep.Temp `json:"temps,omitempty"`
+	Leftovers []cgroup.Leftover `json:"leftovers,omitempty"`
+	Temps     []sweep.Temp      `json:"temps,omitempty"`
 	// ServicePatterns: the host's service patterns (V0.services-not-jobs).
 	ServicePatterns []resource.ServicePattern `json:"servicePatterns,omitempty"`
 	// Invariants: load and thread invariants when Slots/Guard is absent (V0.thread-invariants).
@@ -115,7 +116,7 @@ type ThreadLoad struct {
 	// Paused: the memory guard froze this thread's job (decision 0029 S5).
 	Paused bool `json:"paused,omitempty"`
 	// Services: its running services (V0.services-not-jobs).
-	Services []Service `json:"services,omitempty"`
+	Services []cgroup.Service `json:"services,omitempty"`
 }
 
 // Pool is the slot pool as the load reads it (V0.guard-mechanism: the
@@ -143,20 +144,20 @@ const MinGap = 2 * time.Second
 // Sampler reads the load when asked, at most every MinGap; a CPU figure is
 // the cgroup's usage_usec between this read and the one before.
 type Sampler struct {
-	Tree  *Tree
+	Tree  *cgroup.Tree
 	Proc  string // default /proc
 	Cores int    // default runtime.NumCPU()
 	Now   func() time.Time
 	Slots Pool // V0.86; optional
 	// Decision 0029 S1: the slowdown probe and the job records; optional.
-	Probe *Slowdown
-	Jobs  *Jobs
+	Probe *cgroup.Slowdown
+	Jobs  *cgroup.Jobs
 	// Groups keeps the holders' jobs in their own cgroups (S5); optional.
-	Groups *JobGroups
+	Groups *cgroup.JobGroups
 	// Control is the job control the sampler ticks and asks what is paused:
 	// Groups with the cgroup tree, ProcStops without (V0.guard-finish); nil
 	// is Groups.
-	Control Control
+	Control cgroup.Control
 	// V0.164: the detector of undeclared heavy work, its settings (nil is the
 	// defaults) and, on a host without the cgroup tree, the reader of the
 	// process tree under each thread's CLI (CLIs says each thread's pid; each
@@ -168,14 +169,14 @@ type Sampler struct {
 	Book         AddedBook                  // the suggestions and added patterns GET /api/load shows
 	Project      func(thread string) string // a thread's project name, asked outside every lock
 	names        atomic.Pointer[map[string]string]
-	Trees        *TreeReader
+	Trees        *cgroup.TreeReader
 	CLIs         func() map[string]int
 	clis         atomic.Pointer[map[string]int]
 	// V0.176: the leftover tracker and the temp sweep; optional.
-	Leftovers *Leftovers
+	Leftovers *cgroup.Leftovers
 	Temps     *sweep.Temps
 	// V0.services-not-jobs: the threads' services and the host's patterns; optional.
-	Services    *Services
+	Services    *cgroup.Services
 	ServiceBook ServiceBook
 	// V0.thread-invariants: invariant view fallback when slots are off.
 	Invariants func() *resource.Invariants
@@ -359,7 +360,7 @@ func (s *Sampler) Tick() {
 	s.detect(l)
 	if s.Tree == nil && s.OnCritical != nil {
 		now := s.now()
-		if l.MemoryStall == StallWorst {
+		if l.MemoryStall == cgroup.StallWorst {
 			if !s.wasCrit || now.Sub(s.critNoted) >= resource.TriggerFresh {
 				s.wasCrit, s.critNoted = true, now
 				s.OnCritical()
@@ -396,18 +397,18 @@ func (s *Sampler) Tick() {
 		c.Tick(held)
 	}
 	rates := map[string]*float64{}
-	var trees map[string]reading
+	var trees map[string]cgroup.Reading
 	at := s.now()
 	if s.Tree == nil {
-		trees, at = map[string]reading{}, l.At // the readings are of that read
+		trees, at = map[string]cgroup.Reading{}, l.At // the readings are of that read
 	}
 	for _, t := range l.Threads {
 		rates[t.ID] = t.CPU
 		if trees != nil {
-			trees[t.ID] = reading{cpu: uint64(t.Used.Microseconds()), hasCPU: true, mem: t.Working}
+			trees[t.ID] = cgroup.Reading{CPU: uint64(t.Used.Microseconds()), HasCPU: true, Mem: t.Working}
 		}
 	}
-	s.Jobs.tick(s.Tree, trees, s.Slots.Snapshot(), rates, l.Slowdown, at)
+	s.Jobs.Tick(s.Tree, trees, s.Slots.Snapshot(), rates, l.Slowdown, at)
 }
 
 // readTrees fills the threads and the agents' sum from the process trees.
@@ -521,8 +522,8 @@ func (s *Sampler) Baseline(thread string) {
 		return
 	}
 	if s.Tree != nil {
-		dir := s.Tree.threadDir(unsafe.ReplaceAllString(thread, "_"))
-		s.Jobs.Mark(thread, readCgroup(dir), openPeak(dir), s.now())
+		dir := s.Tree.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(thread, "_"))
+		s.Jobs.Mark(thread, cgroup.ReadCgroup(dir), cgroup.OpenPeak(dir), s.now())
 		return
 	}
 	p := s.pub.Load()
@@ -531,14 +532,14 @@ func (s *Sampler) Baseline(thread string) {
 	}
 	for _, t := range p.Threads {
 		if t.ID == thread {
-			s.Jobs.Mark(thread, reading{cpu: uint64(t.Used.Microseconds()), hasCPU: true, mem: t.Working}, nil, p.At)
+			s.Jobs.Mark(thread, cgroup.Reading{CPU: uint64(t.Used.Microseconds()), HasCPU: true, Mem: t.Working}, nil, p.At)
 		}
 	}
 }
 
 // Run ticks until ctx ends.
 func (s *Sampler) Run(ctx context.Context) {
-	t := time.NewTicker(ProbeEvery)
+	t := time.NewTicker(cgroup.ProbeEvery)
 	defer t.Stop()
 	for {
 		select {
@@ -571,7 +572,7 @@ func (s *Sampler) get() Load {
 		for i := 0; i < 3 && i < len(f); i++ {
 			l.Load[i], _ = strconv.ParseFloat(f[i], 64)
 		}
-	} else if la, ok := hostLoadavg(); ok {
+	} else if la, ok := cgroup.HostLoadavg(); ok {
 		l.Load = la
 	}
 	if b, err := os.ReadFile(filepath.Join(proc, "pressure", "cpu")); err == nil {
@@ -597,10 +598,10 @@ func (s *Sampler) get() Load {
 	}
 	if s.Tree != nil {
 		l.Cgroups = true
-		l.CgroupLayout = s.Tree.layout
-		agents := s.Tree.agentsDir()
-		a := &Use{Memory: readBytes(filepath.Join(agents, "memory.current")), MemoryMax: readBytes(filepath.Join(agents, "memory.max"))}
-		if u, ok := readKey(filepath.Join(agents, "cpu.stat"), "usage_usec"); ok {
+		l.CgroupLayout = s.Tree.Layout()
+		agents := s.Tree.AgentsDir()
+		a := &Use{Memory: cgroup.ReadBytes(filepath.Join(agents, "memory.current")), MemoryMax: cgroup.ReadBytes(filepath.Join(agents, "memory.max"))}
+		if u, ok := cgroup.ReadKey(filepath.Join(agents, "cpu.stat"), "usage_usec"); ok {
 			a.CPU = cpu("", u)
 		}
 		if b, err := os.ReadFile(filepath.Join(agents, "cpu.max")); err == nil {
@@ -615,18 +616,18 @@ func (s *Sampler) get() Load {
 		}
 		l.Agents = a
 		seen := map[string]int{}
-		for _, c := range s.Tree.threadCgroups() {
+		for _, c := range s.Tree.ThreadCgroups() {
 			d := c.Dir
-			t := ThreadLoad{ID: c.Name, Memory: readBytes(filepath.Join(d, "memory.current")), Peak: readBytes(filepath.Join(d, "memory.peak"))}
+			t := ThreadLoad{ID: c.Name, Memory: cgroup.ReadBytes(filepath.Join(d, "memory.current")), Peak: cgroup.ReadBytes(filepath.Join(d, "memory.peak"))}
 			t.Working = t.Memory
-			if in, ok := readKey(filepath.Join(d, "memory.stat"), "inactive_file"); ok && in <= t.Memory {
+			if in, ok := cgroup.ReadKey(filepath.Join(d, "memory.stat"), "inactive_file"); ok && in <= t.Memory {
 				t.Working -= in
 			}
-			if u, ok := readKey(filepath.Join(d, "cpu.stat"), "usage_usec"); ok {
+			if u, ok := cgroup.ReadKey(filepath.Join(d, "cpu.stat"), "usage_usec"); ok {
 				t.CPU = cpu(filepath.Base(d), u)
 			}
-			if p, ok := readPSI(filepath.Join(d, "cpu.pressure")); ok {
-				v := p.some
+			if p, ok := cgroup.ReadPSI(filepath.Join(d, "cpu.pressure")); ok {
+				v := p.Some
 				t.CPUPressure = &v
 			}
 			// A thread with two cgroups (a handover, deploy commands, one
@@ -653,21 +654,8 @@ func (s *Sampler) get() Load {
 	return l
 }
 
-// Control is a host's job control as the sampler and the guard's wiring ask
-// it: whether a thread's work is paused, whether it holds a given pid, whether
-// its frozen job or undeclared work has no process left, and the tick that
-// follows the holders. *JobGroups (the cgroup tree) and *ProcStops (the
-// process table) are one each.
-type Control interface {
-	Frozen(thread string) bool
-	Holds(thread string, pid int) bool
-	JobEmpty(thread string) bool
-	UndeclaredEmpty(thread string) bool
-	Tick(held []string)
-}
-
 // control is Control, else Groups; nil when neither is set.
-func (s *Sampler) control() Control {
+func (s *Sampler) control() cgroup.Control {
 	if s.Control != nil {
 		return s.Control
 	}
@@ -675,4 +663,21 @@ func (s *Sampler) control() Control {
 		return s.Groups
 	}
 	return nil
+}
+
+// addThreadLoad is two cgroups of one thread as one reading.
+func addThreadLoad(a, b ThreadLoad) ThreadLoad {
+	a.Memory += b.Memory
+	a.Working += b.Working
+	a.Peak = max(a.Peak, b.Peak)
+	if a.CPU == nil {
+		a.CPU = b.CPU
+	} else if b.CPU != nil {
+		c := *a.CPU + *b.CPU
+		a.CPU = &c
+	}
+	if a.CPUPressure == nil || (b.CPUPressure != nil && *b.CPUPressure > *a.CPUPressure) {
+		a.CPUPressure = b.CPUPressure
+	}
+	return a
 }

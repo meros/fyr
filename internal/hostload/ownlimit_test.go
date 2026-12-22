@@ -2,7 +2,7 @@
 // memory.high (a job's limit, a thread's budget) is not the agents' stall;
 // the slice at its own memory.high, another cgroup's stall and the unit near
 // oomd's limit still are.
-package cgroup
+package hostload
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -20,7 +21,7 @@ import (
 func ownLimitHost(t *testing.T) (*Sampler, string, *time.Time) {
 	t.Helper()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
-	tr := Setup(o)
+	tr := cgroup.Setup(o)
 	agents := filepath.Join(o.FS, unit, "agents")
 	proc := t.TempDir()
 	write(t, filepath.Join(proc, "meminfo"), "MemTotal:       32000000 kB\nMemAvailable:   20000000 kB\n")

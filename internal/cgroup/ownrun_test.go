@@ -17,11 +17,11 @@ func TestIdleHoldIsTheSweeps(t *testing.T) {
 }
 
 // ownHost is a Jobs on a clock and a thread reading the test moves.
-func ownHost() (j *Jobs, now *time.Time, r *reading) {
+func ownHost() (j *Jobs, now *time.Time, r *Reading) {
 	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
-	now, r = &at, &reading{hasCPU: true, hasStall: true, mem: 400 << 20}
+	now, r = &at, &Reading{HasCPU: true, hasStall: true, Mem: 400 << 20}
 	j = &Jobs{Project: func(string) string { return "acme" }, Now: func() time.Time { return *now }}
-	j.Meter = func(string, bool) (reading, *os.File, bool) { return *r, nil, true }
+	j.Meter = func(string, bool) (Reading, *os.File, bool) { return *r, nil, true }
 	return j, now, r
 }
 
@@ -32,10 +32,10 @@ func TestACommandTeachesItsOwnRun(t *testing.T) {
 	j, now, r := ownHost()
 	j.SawCall("t_a", "tu1", "yarn fix", false)
 	*now = now.Add(4 * time.Minute) // it waited at the gate
-	r.cpu += 90e6
+	r.CPU += 90e6
 	j.CallStarted("t_a", "tu1")
 	*now = now.Add(10 * time.Second)
-	r.cpu, r.stall, r.mem = r.cpu+13e6, r.stall+5e6, r.mem+900<<20
+	r.CPU, r.stall, r.Mem = r.CPU+13e6, r.stall+5e6, r.Mem+900<<20
 	j.CallDone("t_a", "tu1")
 	l, ok := j.Learned("acme: yarn fix")
 	if !ok || l.Own != 1 || l.Walls[0] != 10 || l.Demand != 2.6 || l.Peak != 900<<20 {
@@ -57,12 +57,12 @@ func TestTheHoldDoesNotTeachAgain(t *testing.T) {
 	p := slots.New(1)
 	p.Now = func() time.Time { return *now }
 	p.Acquire("t_a", resource.Test)
-	tick := func() { j.tick(nil, map[string]reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
+	tick := func() { j.Tick(nil, map[string]Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
 	j.SawCall("t_a", "tu1", "tsc", false)
 	j.CallStarted("t_a", "tu1")
 	tick()
 	*now = now.Add(4 * time.Second)
-	r.cpu += 8e6
+	r.CPU += 8e6
 	j.CallDone("t_a", "tu1")
 	*now = now.Add(2 * time.Minute)
 	tick()
@@ -83,7 +83,7 @@ func TestAHelperBesideAJobIsShared(t *testing.T) {
 		j.SawCall("t_a", id, "post-status", false)
 		j.CallStarted("t_a", id)
 		*now = now.Add(2 * time.Second)
-		r.cpu += 2e5
+		r.CPU += 2e5
 		j.CallDone("t_a", id)
 	}
 	before, _ := j.Learned("acme: post-status")
@@ -92,19 +92,19 @@ func TestAHelperBesideAJobIsShared(t *testing.T) {
 	p.Acquire("t_a", resource.Test)
 	j.SawCall("t_a", "bg", "make test", true)
 	j.CallStarted("t_a", "bg")
-	tick := func() { j.tick(nil, map[string]reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
+	tick := func() { j.Tick(nil, map[string]Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
 	tick()
 	j.SawCall("t_a", "tu", "post-status", false)
 	j.CallStarted("t_a", "tu")
 	*now = now.Add(5 * time.Second)
-	r.cpu, r.mem = r.cpu+20e6, r.mem+2<<30
+	r.CPU, r.Mem = r.CPU+20e6, r.Mem+2<<30
 	j.CallDone("t_a", "tu")
 	after, _ := j.Learned("acme: post-status")
 	if after.Runs != before.Runs+1 || after.Walls[len(after.Walls)-1] != 5 || after.Demand > before.Demand || after.Peak > before.Peak {
 		t.Fatalf("the job's use taught the helper: %+v then %+v", before, after)
 	}
 	*now = now.Add(55 * time.Second)
-	r.cpu += 200e6
+	r.CPU += 200e6
 	tick()
 	// The job is over; the pool keeps its hold until the sweep.
 	*now = now.Add(2 * time.Minute)

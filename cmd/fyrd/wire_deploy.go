@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"github.com/meros/fyr/internal/gitwt"
 	"log"
 	"net/http"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/meros/fyr/internal/gitwt"
+
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/lockwatch"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/github"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/session"
@@ -141,7 +143,7 @@ func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *
 
 // wireBackground starts what runs for the life of the host: the poller, the
 // sampler, the watchers.
-func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler *cgroup.Sampler, dep *deploy.Deployer, gh *github.Client) {
+func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler *hostload.Sampler, dep *deploy.Deployer, gh *github.Client) {
 	// V0.116: each project from before gets one setup run, a minute after start and 30 s apart.
 	// Here and not in wireProjects: ctx is made only after wireGuard.
 	go func() {

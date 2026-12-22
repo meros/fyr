@@ -11,6 +11,7 @@ import (
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/heavy"
+	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/learn"
 	"github.com/meros/fyr/internal/slots"
 )
@@ -31,7 +32,7 @@ type heavyParts struct {
 	svcBook   *heavy.Services
 	services  *cgroup.Services
 	rerun     *learn.RerunClasses
-	sampler   *cgroup.Sampler
+	sampler   *hostload.Sampler
 }
 
 // wireHeavy makes the heavy-work machinery and hooks the agents' Bash calls
@@ -163,7 +164,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	// V0.subagent-admission: a subagent's admission reaches it, not its parent.
 	b.eng.SubagentLive = mgr.SubagentLive
 	mgr.SetSubagentHooks(b.eng.SubagentNote, b.eng.SubagentEnded)
-	sampler := &cgroup.Sampler{Tree: b.tree, Slots: pool, Probe: &cgroup.Slowdown{}, Jobs: jobs, Groups: groups, // V0.80, V0.86
+	sampler := &hostload.Sampler{Tree: b.tree, Slots: pool, Probe: &cgroup.Slowdown{}, Jobs: jobs, Groups: groups, // V0.80, V0.86
 		Detect: detector, DetectConfig: usettings.Get, Settings: usettings, Book: book, Project: b.eng.ThreadLabel, // V0.164
 		Services: services, ServiceBook: svcBook, // V0.services-not-jobs
 		Rerun: rerun} // V0.rerun-classes

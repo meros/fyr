@@ -25,13 +25,13 @@ func (l *Leftovers) ThreadPIDs(thread string) []int {
 	}
 	if l.Tree != nil {
 		var out []int
-		for _, c := range l.Tree.threadCgroups() {
+		for _, c := range l.Tree.ThreadCgroups() {
 			if c.Name != thread {
 				continue
 			}
 			filepath.WalkDir(c.Dir, func(p string, d os.DirEntry, err error) error {
 				if err == nil && !d.IsDir() && d.Name() == "cgroup.procs" {
-					out = append(out, pids(p)...)
+					out = append(out, Pids(p)...)
 				}
 				return nil
 			})

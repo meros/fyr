@@ -78,8 +78,8 @@ type Options struct {
 	OomdLimit func(unit string) float64
 	move      func(file, pid string) error // tests watch the moves
 	userBus   bool                         // tests: scopes of the user manager
-	scopeExec func(name string, args ...string) error
-	oomAdj    string // default /proc/self/oom_score_adj
+	ScopeExec func(name string, args ...string) error
+	OomAdj    string // default /proc/self/oom_score_adj
 }
 
 const (
@@ -178,8 +178,8 @@ func Setup(o Options) *Tree {
 	if o.ScopeProbe == nil {
 		o.ScopeProbe = probeScope
 	}
-	if o.oomAdj == "" {
-		o.oomAdj = "/proc/self/oom_score_adj"
+	if o.OomAdj == "" {
+		o.OomAdj = "/proc/self/oom_score_adj"
 	}
 	self, selfErr := selfPath(o)
 	t, err := setup(o, self, selfErr)
@@ -366,7 +366,7 @@ func (t *Tree) Root() string {
 	return t.root
 }
 
-var unsafe = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+var UnsafeChars = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 
 // CLIDir is the leaf of a thread's cgroup its agent CLI runs in
 // (V0.job-limits). The thread's cgroup enables cpu and memory for its
@@ -393,7 +393,7 @@ func (t *Tree) Launch(id string) (dir string, wrap []string) {
 	if t == nil {
 		return "", nil
 	}
-	name := unsafe.ReplaceAllString(id, "_")
+	name := UnsafeChars.ReplaceAllString(id, "_")
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.layout == LayoutScope {
@@ -427,7 +427,7 @@ func (t *Tree) Hold(id string) {
 	if t == nil {
 		return
 	}
-	name := unsafe.ReplaceAllString(id, "_")
+	name := UnsafeChars.ReplaceAllString(id, "_")
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.layout != LayoutScope {
@@ -457,7 +457,7 @@ func (t *Tree) split(name, d string) (string, bool) {
 	if b, _ := os.ReadFile(filepath.Join(d, "cgroup.subtree_control")); strings.Contains(string(b), "memory") {
 		return cli, true
 	}
-	for _, p := range pids(filepath.Join(d, "cgroup.procs")) {
+	for _, p := range Pids(filepath.Join(d, "cgroup.procs")) {
 		os.WriteFile(filepath.Join(cli, "cgroup.procs"), []byte(strconv.Itoa(p)), 0o644) // one that ended is gone
 	}
 	if err := put(d, "cgroup.subtree_control", controllers); err != nil {
@@ -482,7 +482,7 @@ func (t *Tree) SplitThreads() {
 	if t == nil {
 		return
 	}
-	for _, c := range t.threadCgroups() {
+	for _, c := range t.ThreadCgroups() {
 		if c.Name == DeployDir || c.Name == "probe" {
 			continue
 		}
@@ -500,7 +500,7 @@ func (t *Tree) splitDir(name, d string) {
 // threadPids are the processes of a thread's own cgroup td and of its cli/
 // leaf: where a job starts before fyrd moves it.
 func threadPids(td string) []int {
-	return append(pids(filepath.Join(td, "cgroup.procs")), pids(filepath.Join(td, CLIDir, "cgroup.procs"))...)
+	return append(Pids(filepath.Join(td, "cgroup.procs")), Pids(filepath.Join(td, CLIDir, "cgroup.procs"))...)
 }
 
 // CPUTime is the CPU a thread's cgroup and its children (job/, undeclared/)
@@ -509,7 +509,7 @@ func (t *Tree) CPUTime(id string) (time.Duration, bool) {
 	if t == nil {
 		return 0, false
 	}
-	u, ok := readKey(filepath.Join(t.threadDir(unsafe.ReplaceAllString(id, "_")), "cpu.stat"), "usage_usec")
+	u, ok := ReadKey(filepath.Join(t.ThreadDir(UnsafeChars.ReplaceAllString(id, "_")), "cpu.stat"), "usage_usec")
 	return time.Duration(u) * time.Microsecond, ok
 }
 
@@ -519,7 +519,7 @@ func (t *Tree) Release(id string) {
 	if t == nil {
 		return
 	}
-	name := unsafe.ReplaceAllString(id, "_")
+	name := UnsafeChars.ReplaceAllString(id, "_")
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.refs[name]--; t.refs[name] > 0 {
@@ -535,7 +535,7 @@ func (t *Tree) Release(id string) {
 		delete(t.cur, name)
 		t.curMu.Unlock()
 		for u := range t.pending {
-			if n, _, _ := scopeThread(u); n == name {
+			if n, _, _ := ScopeThread(u); n == name {
 				delete(t.pending, u)
 			}
 		}
@@ -552,7 +552,7 @@ func (t *Tree) Release(id string) {
 		// V0.job-limits: and its cli/ leaf. V0.thaw-at-start: and its
 		// undeclared/, its units first.
 		ud := filepath.Join(d, undeclaredDir)
-		for _, c := range append(append([]string{filepath.Join(d, jobDir)}, unitDirs(ud)...), ud, filepath.Join(d, CLIDir)) {
+		for _, c := range append(append([]string{filepath.Join(d, JobDir)}, unitDirs(ud)...), ud, filepath.Join(d, CLIDir)) {
 			for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max"} {
 				os.Remove(filepath.Join(c, f)) // only a plain directory (tests) holds these
 			}
@@ -609,7 +609,7 @@ func (t *Tree) Focus(device, thread string, now time.Time) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if name := unsafe.ReplaceAllString(thread, "_"); name == "" || name == DeployDir {
+	if name := UnsafeChars.ReplaceAllString(thread, "_"); name == "" || name == DeployDir {
 		delete(t.focus, device)
 	} else {
 		t.focus[device] = focusBeat{name, now}
@@ -624,7 +624,7 @@ func (t *Tree) Unfocus(device, thread string, now time.Time) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if b, ok := t.focus[device]; ok && b.name == unsafe.ReplaceAllString(thread, "_") {
+	if b, ok := t.focus[device]; ok && b.name == UnsafeChars.ReplaceAllString(thread, "_") {
 		delete(t.focus, device)
 	}
 	t.reweight(now)
@@ -690,7 +690,7 @@ func (t *Tree) reweight(now time.Time) {
 		if w == was {
 			continue
 		}
-		d := t.threadDir(name)
+		d := t.ThreadDir(name)
 		if _, err := os.Stat(d); err != nil {
 			continue
 		}
@@ -718,8 +718,8 @@ func (t *Tree) reweight(now time.Time) {
 	}
 }
 
-// readKey reads "key value" lines (cpu.stat) and returns key's value.
-func readKey(path, key string) (uint64, bool) {
+// ReadKey reads "key value" lines (cpu.stat) and returns key's value.
+func ReadKey(path, key string) (uint64, bool) {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, false
@@ -736,9 +736,9 @@ func readKey(path, key string) (uint64, bool) {
 	return 0, false
 }
 
-// readBytes reads a memory file: bytes, or a size with K/M/G/T as written
+// ReadBytes reads a memory file: bytes, or a size with K/M/G/T as written
 // (a fake cgroupfs keeps the text), or 0 for "max" and errors.
-func readBytes(path string) uint64 {
+func ReadBytes(path string) uint64 {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return 0

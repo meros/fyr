@@ -10,6 +10,7 @@ import (
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/heavy"
+	"github.com/meros/fyr/internal/hostload"
 )
 
 // wireGuard connects the memory guard: the heavy-work machinery to the
@@ -18,7 +19,7 @@ import (
 func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	hp.pool.Undeclared = hp.sampler.Undeclared
 	// V0.job-limits: the tools that ignore cgroups get shares of this host.
-	hints := cgroup.JobHints{Sampler: hp.sampler, Services: hp.services, Worker: heavy.WorkerHint}
+	hints := hostload.JobHints{Sampler: hp.sampler, Services: hp.services, Worker: heavy.WorkerHint}
 	mgr.SetJobHints(hints.Env, hints.Hint)
 	hp.pool.Guard = b.eng.GuardView             // decision 0032
 	hp.sampler.Invariants = b.eng.InvariantView // V0.thread-invariants: fallback when slots are off
@@ -41,14 +42,14 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 		hp.services.Trees, hp.services.CLIs = trees, mgr.CLIs
 		hp.stops.Trees, hp.stops.CLIs = trees, mgr.CLIs
 		hp.stops.ResumeStopped() // what the last fyrd left stopped
-		pm := &cgroup.ProcMechanism{Stops: hp.stops, Sampler: hp.sampler, Detector: hp.detector, Bashes: hp.groups.Bashes}
+		pm := &hostload.ProcMechanism{Stops: hp.stops, Sampler: hp.sampler, Detector: hp.detector, Bashes: hp.groups.Bashes}
 		mech, parts, ctl = pm, pm, hp.stops
 		b.eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: hp.stops} // V0.freeze-all
 		b.eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: hp.sampler.TreeCPUTime, ThreadFrozen: hp.stops.Frozen}
 	} else {
 		hp.sampler.CLIs = mgr.CLIs // V0.freeze-old-work: the roots never take the CLI
 		hp.groups.ThawLeftFrozen() // V0.thaw-at-start: what the last fyrd left frozen
-		cm := &cgroup.Mechanism{Groups: hp.groups, Sampler: hp.sampler, Detector: hp.detector}
+		cm := &hostload.Mechanism{Groups: hp.groups, Sampler: hp.sampler, Detector: hp.detector}
 		mech, parts, ctl = cm, cm, hp.groups
 		b.eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: hp.groups} // V0.freeze-all
 		b.eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: b.tree.CPUTime, ThreadFrozen: hp.groups.Frozen}
