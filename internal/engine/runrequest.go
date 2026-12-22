@@ -110,17 +110,18 @@ type pressRun struct {
 // runPress runs a script press: root through pkexec, its output streamed
 // into the run, stoppable by action.stop.
 func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) {
-	limit := time.Duration(ef.Script.TimeoutSec) * time.Second
+	sc := ef.AsScript().Script
+	limit := time.Duration(sc.TimeoutSec) * time.Second
 	if limit == 0 {
 		limit = defaultPressLimit
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	argv := ef.Script.Argv
-	if !ef.Script.Root && e.FolderEnv != nil { // V0.run-folder-env
-		argv = e.FolderEnv(ef.Script.Dir, argv)
+	argv := sc.Argv
+	if !sc.Root && e.FolderEnv != nil { // V0.run-folder-env
+		argv = e.FolderEnv(sc.Dir, argv)
 	}
-	if ef.Script.Root && ef.Script.Approval == nil {
+	if sc.Root && sc.Approval == nil {
 		env, err := exec.LookPath("env")
 		if err != nil {
 			env = "/usr/bin/env"
@@ -129,7 +130,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 		if e.RootWrap != nil {
 			wrap = e.RootWrap()
 		}
-		argv = rootArgv(ef.Script.Dir, argv, env, os.Getenv("PATH"), wrap)
+		argv = rootArgv(sc.Dir, argv, env, os.Getenv("PATH"), wrap)
 	}
 	var r *pressRun
 	if ef.Press != nil {
@@ -164,7 +165,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	var exit int
 	var err error
 	switch {
-	case ef.Script.Approval != nil:
+	case sc.Approval != nil:
 		// V0.root-run: approved with a passkey, through the root helper only.
 		var feed func(string)
 		if ef.Press != nil {
@@ -173,7 +174,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 					Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
 			}
 		}
-		if !ef.Script.Root {
+		if !sc.Root {
 			out, exit, err = "", -1, errors.New("a root approval on a script that is not root")
 			break
 		}
@@ -182,7 +183,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 			out += "\nstopped after the time limit"
 		}
 	case e.Scripts != nil:
-		out, exit, err = e.Scripts(ctx, ef.Script.Dir, argv)
+		out, exit, err = e.Scripts(ctx, sc.Dir, argv)
 	default:
 		live := e.LiveScripts
 		if live == nil {
@@ -195,7 +196,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 					Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
 			}
 		}
-		out, exit, err = live(ctx, ef.Script.Dir, argv, feed)
+		out, exit, err = live(ctx, sc.Dir, argv, feed)
 	}
 	if r != nil {
 		e.pressMu.Lock()

@@ -46,20 +46,25 @@ func (c *Change) InMerge() bool {
 func markMerging(t *Thread, effects []Effect, now time.Time) {
 	for i := range effects {
 		e := &effects[i]
-		if e.Kind != EffectRun || e.Request == nil || e.Request.Action != FyrMerge {
+		req := e.AsRun().Request
+		if e.Kind != EffectRun || req == nil || req.Action != FyrMerge {
 			continue
 		}
-		url, _ := e.Request.Args["pr"].(string)
+		url, _ := req.Args["pr"].(string)
 		if c := changeByPR(t, url); c != nil {
 			if c.OpenPR() {
-				head, _ := e.Request.Args["head"].(string)
+				head, _ := req.Args["head"].(string)
 				c.Merging = &Merging{Head: head, At: now}
 			}
+			var m MergeFx
 			if c.SettleOnLand != nil {
-				e.Settle = true
+				m.Settle = true
 			}
 			if c.ThenOnLand != nil {
-				e.Then = c.ThenOnLand.Stage
+				m.Then = c.ThenOnLand.Stage
+			}
+			if m != (MergeFx{}) {
+				e.MergeFx = &m
 			}
 		}
 	}

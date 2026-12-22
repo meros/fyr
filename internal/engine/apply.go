@@ -289,10 +289,11 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 		ef.ID = NewID("fx_")
 		// V0.33: the message id is known before the agent writes it, so the
 		// client can follow its delivery.
-		if ef.Kind == core.EffectSend && ef.MessageID == "" {
-			ef.MessageID = NewMessageID()
+		if msg := ef.AsSend(); ef.Kind == core.EffectSend && msg.MessageID == "" {
+			msg.MessageID = NewMessageID()
+			ef.SendFx = &msg
 			if res.Reply == nil {
-				s.reply.Result = map[string]any{"messageId": ef.MessageID}
+				s.reply.Result = map[string]any{"messageId": msg.MessageID}
 			}
 		}
 	}

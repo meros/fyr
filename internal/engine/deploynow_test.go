@@ -55,7 +55,7 @@ func (s *sends) Do(th string, ef core.Effect) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ef.Kind == core.EffectSend {
-		s.got = append(s.got, th+" "+ef.Text)
+		s.got = append(s.got, th+" "+ef.AsSend().Text)
 	}
 	return nil
 }

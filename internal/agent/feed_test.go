@@ -86,7 +86,7 @@ func TestToolHookSkipsSubagent(t *testing.T) {
 	t.Parallel()
 	h := &feedHost{cwd: t.TempDir(), queue: []core.Notice{{About: "thread", What: "Renamed."}}}
 	m := fakeManager(t, h)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "subtool"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "subtool"}}); err != nil {
 		t.Fatal(err)
 	}
 	var summary string

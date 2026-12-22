@@ -23,7 +23,7 @@ var inlineImage = map[string]bool{"image/png": true, "image/jpeg": true, "image/
 
 // withAttachments adds image blocks for small images and lists every
 // attachment with its path in the text (SPEC 0.5 V0.18).
-func (m *Manager) withAttachments(e core.Effect) (core.Effect, []map[string]any) {
+func (m *Manager) withAttachments(e core.SendFx) (core.SendFx, []map[string]any) {
 	var metas []map[string]any
 	if len(e.Attachments) == 0 || m.cfg.Attachments == nil {
 		return e, nil
@@ -61,7 +61,7 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-func content(e core.Effect) []cli.Msg {
+func content(e core.SendFx) []cli.Msg {
 	var out []cli.Msg
 	for _, im := range e.Images {
 		out = append(out, cli.Msg{"type": "image", "source": cli.Msg{"type": "base64", "media_type": im.MediaType, "data": im.Data}})
@@ -74,13 +74,13 @@ func content(e core.Effect) []cli.Msg {
 
 // send writes a user message; a non-nil result gets the result of the turn
 // that reads it.
-func (m *Manager) send(threadID string, e core.Effect, result chan cli.TurnEnded) error {
+func (m *Manager) send(threadID string, e core.SendFx, result chan cli.TurnEnded) error {
 	return m.sendAs(threadID, e, result, triggerOf(e))
 }
 
 // sendAs is send with what the message starts when it starts a turn
 // (V0.usage-ledger).
-func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnded, trig string) error {
+func (m *Manager) sendAs(threadID string, e core.SendFx, result chan cli.TurnEnded, trig string) error {
 	if e.MessageID == "" {
 		e.MessageID = newUUID()
 	}
@@ -113,7 +113,7 @@ func (m *Manager) sendAs(threadID string, e core.Effect, result chan cli.TurnEnd
 
 // resend delivers a message the conversation already shows: one the last
 // Fyr recorded but never handed to a process (V0.first-message-restart).
-func (m *Manager) resend(threadID string, e core.Effect) error {
+func (m *Manager) resend(threadID string, e core.SendFx) error {
 	e, _ = m.withAttachments(e)
 	trig := triggerOf(e)
 	if m.holdSend(threadID, heldSend{e: e, trig: trig}) {
@@ -139,7 +139,7 @@ func (m *Manager) observeStartInterrupted(threadID, cwd string) {
 
 // deliver starts the thread's process if needed and writes the message
 // sendAs recorded.
-func (m *Manager) deliver(threadID string, e core.Effect, result chan cli.TurnEnded, trig string) error {
+func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEnded, trig string) error {
 	s, err := m.ensure(threadID)
 	if err != nil {
 		if errors.Is(err, errStartInterrupted) {

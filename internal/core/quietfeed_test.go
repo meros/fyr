@@ -131,7 +131,7 @@ func TestWakeBudget(t *testing.T) {
 		th, _ = take(t, th, FeedTake{At: AtIdle}, ct0)
 	}
 	req := &EffectReq{Action: FyrMerge, Args: map[string]any{"pr": fprURL}}
-	th2, res := fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, Request: req}, OK: true}}, ct0)
+	th2, res := fstep(t, th, Input{Source: FromEffect("fx_1"), Kind: KindEffectResult, Args: EffectResult{Effect: Effect{ID: "fx_1", Kind: EffectRun, Allow: true, RunFx: &RunFx{Request: req}}, OK: true}}, ct0)
 	if !wakes(res) {
 		t.Fatal("a result was held by the budget")
 	}

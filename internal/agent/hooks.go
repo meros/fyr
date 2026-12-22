@@ -47,7 +47,7 @@ func (m *Manager) feed(threadID string) error {
 	if len(ns) == 0 {
 		return nil
 	}
-	return m.sendAs(threadID, core.Effect{Kind: core.EffectSend, Text: core.NoticeText(ns)}, nil, noticeTrigger(ns))
+	return m.sendAs(threadID, core.SendFx{Text: core.NoticeText(ns)}, nil, noticeTrigger(ns))
 }
 
 // handlers are the callbacks of s's process. The feed's notices are for

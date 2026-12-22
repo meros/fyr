@@ -74,9 +74,9 @@ func TestAutoMergeApprovesTheAskAndRunsTheBoundMerge(t *testing.T) {
 		t.Fatalf("effects %+v", res.Effects)
 	}
 	ef := res.Effects[0]
-	if ef.Kind != EffectRun || !ef.Allow || ef.ByOwner || ef.Request == nil || ef.Request.Action != FyrMerge ||
-		ef.Request.Args["head"] != "abc1234def5678" || ef.Request.Args["auto"] != "acme/app" {
-		t.Fatalf("effect %+v %+v", ef, ef.Request)
+	if ef.Kind != EffectRun || !ef.Allow || ef.ByOwner || ef.AsRun().Request == nil || ef.AsRun().Request.Action != FyrMerge ||
+		ef.AsRun().Request.Args["head"] != "abc1234def5678" || ef.AsRun().Request.Args["auto"] != "acme/app" {
+		t.Fatalf("effect %+v %+v", ef, ef.AsRun().Request)
 	}
 	c := th.Changes[0]
 	if c.AutoApproved == nil || c.AutoApproved.Repo != "acme/app" || c.AutoApproved.Head != "abc1234def5678" {

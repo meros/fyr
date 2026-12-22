@@ -170,14 +170,14 @@ func titleAutoAfter(before, t *Thread, in Input, now time.Time) []Effect {
 	switch {
 	case goal:
 		t.TitleAuto = TitleAutoDone
-		return []Effect{{Kind: EffectTitle, TitleAuto: TitleAutoGoal}}
+		return []Effect{{Kind: EffectTitle, TitleFx: &TitleFx{TitleAuto: TitleAutoGoal}}}
 	case t.TitleAuto == TitleAutoAgain && in.Kind == KindRunEnded && before.Running && !t.Running:
 		t.TitleAuto = TitleAutoDone // V0.press-thread-title (3)
-		return []Effect{{Kind: EffectTitle, TitleAuto: TitleAutoGoal}}
+		return []Effect{{Kind: EffectTitle, TitleFx: &TitleFx{TitleAuto: TitleAutoGoal}}}
 	case t.TitleAuto == TitleAutoFirst && in.Kind == KindRunEnded && before.Running && !t.Running,
 		t.TitleAuto == TitleAutoFirst && in.Kind == KindDigest && t.Running && t.RunStartedAt != nil && now.Sub(*t.RunStartedAt) >= StartTitleAfter:
 		t.TitleAuto = TitleAutoStart
-		return []Effect{{Kind: EffectTitle, TitleAuto: TitleAutoStart}}
+		return []Effect{{Kind: EffectTitle, TitleFx: &TitleFx{TitleAuto: TitleAutoStart}}}
 	}
 	return nil
 }

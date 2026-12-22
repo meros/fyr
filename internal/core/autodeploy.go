@@ -103,6 +103,6 @@ func reduceAutoDeploy(r Rec, in Input, now time.Time) (Result, error) {
 		Events: []Event{{"decision.closed", map[string]any{
 			"id": d.ID, "answer": answer, "auto": true, "action": req.Action, "args": req.Args,
 		}}},
-		Effects: []Effect{{Kind: EffectRun, Allow: true, Request: &req}},
+		Effects: []Effect{{Kind: EffectRun, Allow: true, RunFx: &RunFx{Request: &req}}},
 	}, nil
 }

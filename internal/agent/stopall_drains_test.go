@@ -38,7 +38,7 @@ func TestStopAllWaitsForTheReader(t *testing.T) {
 		Adapters: map[string]cli.Adapter{"stub": a},
 		Prompt:   "-",
 	})
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "hi"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "hi"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {

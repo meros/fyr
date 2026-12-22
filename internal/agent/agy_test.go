@@ -112,10 +112,10 @@ func TestQueuedMessageStartedOpensRun(t *testing.T) {
 	})
 	t.Cleanup(m.StopAll)
 
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "first"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "first"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m2", Text: "second"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m2", Text: "second"}}); err != nil {
 		t.Fatal(err)
 	}
 	m.mu.Lock()
@@ -289,7 +289,7 @@ func TestAttachPassesQueuedOutboxToReattach(t *testing.T) {
 		t.Fatalf("unexpected restored queued content: %+v", got.Queued[0].Content)
 	}
 
-	if err := m.Do("t1", core.Effect{Kind: core.EffectCancelMessage, MessageID: "m-queued"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectCancelMessage, SendFx: &core.SendFx{MessageID: "m-queued"}}); err != nil {
 		t.Fatalf("cancel restored queued message failed: %v", err)
 	}
 	var cancelled bool
@@ -542,7 +542,7 @@ func TestAgySubagentUpdatesThreadTasksAndWaitingState(t *testing.T) {
 	})
 	t.Cleanup(m.StopAll)
 
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "review"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "review"}}); err != nil {
 		t.Fatal(err)
 	}
 	m.mu.Lock()
@@ -657,7 +657,7 @@ func TestRunUnsolicitedTrackedAndPassedToReattach(t *testing.T) {
 	t.Cleanup(m.StopAll)
 
 	// 1. Prompted turn (EffectSend): RunUnsolicited must be false.
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, MessageID: "m1", Text: "start"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "start"}}); err != nil {
 		t.Fatal(err)
 	}
 	th, _ := host.snapshot()

@@ -35,7 +35,7 @@ func init() {
 			}
 			var fx []Effect
 			for _, m := range t.Outbox {
-				fx = append(fx, Effect{Kind: EffectCancelMessage, MessageID: m.ID})
+				fx = append(fx, Effect{Kind: EffectCancelMessage, SendFx: &SendFx{MessageID: m.ID}})
 			}
 			if t.Running || t.Starting != nil {
 				fx = append(fx, Effect{Kind: EffectInterrupt})

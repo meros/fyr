@@ -16,7 +16,7 @@ import (
 // with the dimensions it has now.
 
 // triggerOf names what a message starts when it starts a turn.
-func triggerOf(e core.Effect) string {
+func triggerOf(e core.SendFx) string {
 	switch e.From {
 	case "":
 		return usage.TriggerOwner

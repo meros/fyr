@@ -163,7 +163,7 @@ func TestConcurrentSendsStartOneProcess(t *testing.T) {
 	m := stubManager(t, a)
 	errs := make(chan error, 2)
 	send := func(text string) {
-		errs <- m.Do("t1", core.Effect{Kind: core.EffectSend, Text: text})
+		errs <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: text}})
 	}
 	go send("from the user")
 	if !waitFor(2*time.Second, func() bool { return a.starts.Load() == 1 }) {
@@ -190,7 +190,7 @@ func TestHandoverStartRacingSendLeavesOneProcess(t *testing.T) {
 	a := &stubAdapter{gate: make(chan struct{})}
 	m := stubManager(t, a)
 	errs := make(chan error, 2)
-	go func() { errs <- m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "hi"}) }()
+	go func() { errs <- m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "hi"}}) }()
 	if !waitFor(2*time.Second, func() bool { return a.starts.Load() == 1 }) {
 		t.Fatal("the send did not start a process")
 	}
@@ -241,7 +241,7 @@ func TestBriefWaitsForRunningTurn(t *testing.T) {
 		}
 	}
 	m := stubManager(t, a)
-	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, Text: "work"}); err != nil {
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "work"}}); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan string, 1)

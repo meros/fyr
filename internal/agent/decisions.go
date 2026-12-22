@@ -122,10 +122,10 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 	}
 	if d.Kind == core.DecisionAsk {
 		answers := map[string]any{}
-		for k, v := range ans.Answers {
+		for k, v := range ans.AsAnswer().Answers {
 			answers[k] = v
 		}
-		for _, q := range ans.Skipped { // V0.ask-cancel: a question the owner left without an answer
+		for _, q := range ans.AsAnswer().Skipped { // V0.ask-cancel: a question the owner left without an answer
 			answers[q] = core.SkippedAnswer
 		}
 		in := copyMap(input)
@@ -146,7 +146,7 @@ func (m *Manager) answer(threadID string, e core.Effect) error {
 	s := m.sessions[threadID]
 	var ch chan core.Effect
 	if s != nil {
-		ch = s.asks[e.DecisionID]
+		ch = s.asks[e.AsAnswer().DecisionID]
 	}
 	sent := false
 	if ch != nil {
@@ -164,12 +164,12 @@ func (m *Manager) answer(threadID string, e core.Effect) error {
 		return fmt.Errorf("the question was already answered")
 	}
 	text := ""
-	if e.Answers != nil || len(e.Skipped) > 0 {
+	if e.AsAnswer().Answers != nil || len(e.AsAnswer().Skipped) > 0 {
 		parts := []string{}
-		for q, a := range e.Answers {
+		for q, a := range e.AsAnswer().Answers {
 			parts = append(parts, q+" → "+a)
 		}
-		for _, q := range e.Skipped { // V0.ask-cancel
+		for _, q := range e.AsAnswer().Skipped { // V0.ask-cancel
 			parts = append(parts, q+" → "+core.SkippedAnswer)
 		}
 		text = strings.Join(parts, "\n")
@@ -178,7 +178,7 @@ func (m *Manager) answer(threadID string, e core.Effect) error {
 	} else {
 		text = "denied"
 	}
-	m.observe(threadID, core.KindRecord, []core.Event{{Type: "decision.closed", Data: map[string]any{"id": e.DecisionID, "answer": text}}})
+	m.observe(threadID, core.KindRecord, []core.Event{{Type: "decision.closed", Data: map[string]any{"id": e.AsAnswer().DecisionID, "answer": text}}})
 	return nil
 }
 

@@ -37,7 +37,7 @@ func init() {
 		if OutboxState(r.T, id) == "" {
 			return Result{}, reject(RejectConflict, "The agent has already read this message")
 		}
-		return Result{Effects: []Effect{{Kind: EffectCancelMessage, MessageID: id}}}, nil
+		return Result{Effects: []Effect{{Kind: EffectCancelMessage, SendFx: &SendFx{MessageID: id}}}}, nil
 	}})
 	adoptReduce := func(r Rec, in Input, _ time.Time) (Result, error) {
 		a, err := argsOf[Adopted](in)

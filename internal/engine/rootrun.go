@@ -129,7 +129,7 @@ func (e *Engine) takeRoot(tok string) *rootPending {
 // the output streams into feed; ctx's end (Stop, the time limit) closes the
 // connection, which stops the script.
 func (e *Engine) runRootApproved(done <-chan struct{}, threadID string, ef core.Effect, feed func(string)) (string, int, error) {
-	ap := ef.Script.Approval
+	ap := ef.AsScript().Script.Approval
 	rp := e.takeRoot(ap.Token)
 	if rp == nil {
 		return "The passkey's approval ended (two minutes, or Fyr restarted): press Approve again.", -1, errors.New("root approval expired")
