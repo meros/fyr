@@ -106,6 +106,42 @@ type Script struct {
 	TimeoutSec int      `json:"timeoutSec,omitempty"`
 	// Root runs argv as root through pkexec (V0.149).
 	Root bool `json:"root,omitempty"`
+	// Approval runs it through the root helper instead, with the passkey's
+	// answer to the challenge the helper gave (V0.root-run, decision 0051 2):
+	// never through pkexec, and never without root.
+	Approval *RootApproval `json:"approval,omitempty"`
+}
+
+// RootApproval is a passkey's answer to the root helper's challenge for one
+// Run as root press: the token names the request the host keeps open with
+// the helper (V0.root-run).
+type RootApproval struct {
+	Token     string        `json:"token"`
+	Assertion RootAssertion `json:"assertion"`
+}
+
+// RootAssertion is navigator.credentials.get's answer, base64url.
+type RootAssertion struct {
+	ID                string `json:"id"`
+	ClientDataJSON    string `json:"clientDataJSON"`
+	AuthenticatorData string `json:"authenticatorData"`
+	Signature         string `json:"signature"`
+}
+
+// RootApprovalOf reads a press's root approval from its args: rootToken and
+// assertion. ok is false when the press carries none.
+func RootApprovalOf(args map[string]any) (RootApproval, bool) {
+	tok, _ := args["rootToken"].(string)
+	m, _ := args["assertion"].(map[string]any)
+	if tok == "" || m == nil {
+		return RootApproval{}, false
+	}
+	str := func(k string) string { s, _ := m[k].(string); return s }
+	a := RootApproval{Token: tok, Assertion: RootAssertion{ID: str("id"), ClientDataJSON: str("clientDataJSON"), AuthenticatorData: str("authenticatorData"), Signature: str("signature")}}
+	if a.Assertion.ID == "" || a.Assertion.ClientDataJSON == "" || a.Assertion.AuthenticatorData == "" || a.Assertion.Signature == "" {
+		return RootApproval{}, false
+	}
+	return a, true
 }
 
 // Press is an action the owner pressed: where, and what it was.

@@ -138,4 +138,26 @@ func TestAPhoneMakesARootKeyThatTheMachineAdds(t *testing.T) {
 	if ks, _ := helper.List(); len(ks) != 0 {
 		t.Fatalf("still in the helper: %+v", ks)
 	}
+
+	// V0.root-run (0051 3): signing the phone out takes its keys out of the
+	// helper too, and the front forgets them.
+	code, m = send("POST", "/api/front/root/key/challenge", "{}")
+	if code != 200 {
+		t.Fatalf("challenge: %d %v", code, m)
+	}
+	ch, _ = base64.RawURLEncoding.DecodeString(m["publicKey"].(map[string]any)["challenge"].(string))
+	body, _ = json.Marshal(softkey.New().Create(ch, origin, rp))
+	if code, m = send("POST", "/api/front/root/key", string(body)); code != 200 {
+		t.Fatalf("make: %d %v", code, m)
+	}
+	made = m["key"].(map[string]any)
+	helper.Add(roothelper.Key{ID: made["id"].(string), Name: "phone again", PublicKey: made["publicKey"].(string), RPID: "phone.example.ts.net", Origins: []string{"https://phone.example.ts.net"}}, time.Now())
+	a.Revoke(phone.Client(), "owner.sock")
+	eventually(t, "the signed-out phone's key leaves the helper", func() bool {
+		ks, _ := helper.List()
+		return len(ks) == 0
+	})
+	if got := a.RootKeys(phone.Client()); len(got) != 0 {
+		t.Fatalf("the front kept %+v", got)
+	}
 }

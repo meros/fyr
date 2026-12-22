@@ -435,6 +435,9 @@ func (f *Front) watchAuth(ctx context.Context) {
 			f.streams.close(id)
 			f.dropSubs(id)
 		}
+		if len(g.RootKeys) > 0 { // V0.root-run: out of every root helper this front reaches (0051 3)
+			go f.forgetRootKeysEverywhere(g.RootKeys)
+		}
 	})
 	tick := func() {
 		defer f.authTicks.Add(1)

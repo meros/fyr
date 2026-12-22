@@ -124,3 +124,17 @@ func match(lm *lazyMux, table map[string]Class, method, path string) Class {
 }
 
 var hostMux, frontMux lazyMux
+
+// RootProof is the one write a locked read-only client may send (decision
+// 0051 2): a press of a Run as root card that carries the passkey's answer to
+// the root helper's challenge. The helper checks the passkey itself; the
+// host runs such a press through the helper only, and only for a root
+// script (internal/core reducePress), so a locked client gains nothing else.
+func RootProof(kind string, args map[string]any) bool {
+	if kind != "action.run" {
+		return false
+	}
+	tok, _ := args["rootToken"].(string)
+	a, _ := args["assertion"].(map[string]any)
+	return tok != "" && a != nil
+}

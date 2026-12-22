@@ -7,6 +7,7 @@ package front
 // No route here adds a key to the helper: there is no way to.
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"log"
@@ -190,4 +191,41 @@ func (f *Front) forgetRootKey(k session.RootKey, by string) {
 	f.rootView.mu.Lock()
 	f.rootView.at = time.Time{}
 	f.rootView.mu.Unlock()
+}
+
+// forgetRootKeysEverywhere takes a signed-out client's Run as root keys out
+// of this machine's helper and out of the helper of every host this front
+// follows that answers now (0051 3: signing the client out does it on every
+// host that can be reached). A host that is away keeps the key until the
+// owner removes it there with fyr root key remove.
+func (f *Front) forgetRootKeysEverywhere(ids []string) {
+	for _, id := range ids {
+		if c, err := roothelper.Dial(f.rootSocket()); err == nil {
+			_ = c.Remove(id)
+		}
+	}
+	f.rootView.mu.Lock()
+	f.rootView.at = time.Time{}
+	f.rootView.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, l := range f.all() {
+		wg.Add(1)
+		go func(l *link) {
+			defer wg.Done()
+			var out struct {
+				Removed int    `json:"removed"`
+				Error   string `json:"error"`
+			}
+			code, err := f.postHostJSON(context.Background(), l, principal.Principal{}, "", "/api/root/forget", map[string]any{"ids": ids}, 10*time.Second, &out)
+			switch {
+			case err != nil:
+				log.Printf("root: %s did not answer; a signed-out device's Run as root keys stay in its helper: %v", l.name(), err)
+			case code != 200:
+				log.Printf("root: %s kept a signed-out device's Run as root keys (%d): %s", l.name(), code, out.Error)
+			case out.Removed > 0:
+				log.Printf("root: %s took %d of a signed-out device's Run as root keys out of its helper", l.name(), out.Removed)
+			}
+		}(l)
+	}
+	wg.Wait()
 }

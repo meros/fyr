@@ -95,6 +95,10 @@ func rootArgv(dir string, argv []string, env, path string, wrap []string) []stri
 	return append(out, argv...)
 }
 
+// defaultPressLimit is a press's time limit when its action names none
+// (V0.60 (2)).
+const defaultPressLimit = 10 * time.Minute
+
 // pressKey names one running press.
 func pressKey(thread, on, action string) string { return thread + "\x00" + on + "\x00" + action }
 
@@ -108,7 +112,7 @@ type pressRun struct {
 func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) {
 	limit := time.Duration(ef.Script.TimeoutSec) * time.Second
 	if limit == 0 {
-		limit = 10 * time.Minute
+		limit = defaultPressLimit
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
@@ -116,7 +120,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	if !ef.Script.Root && e.FolderEnv != nil { // V0.run-folder-env
 		argv = e.FolderEnv(ef.Script.Dir, argv)
 	}
-	if ef.Script.Root {
+	if ef.Script.Root && ef.Script.Approval == nil {
 		env, err := exec.LookPath("env")
 		if err != nil {
 			env = "/usr/bin/env"
@@ -159,9 +163,27 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	var out string
 	var exit int
 	var err error
-	if e.Scripts != nil {
+	switch {
+	case ef.Script.Approval != nil:
+		// V0.root-run: approved with a passkey, through the root helper only.
+		var feed func(string)
+		if ef.Press != nil {
+			feed = func(s string) {
+				e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindActionOutput, Thread: threadID,
+					Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
+			}
+		}
+		if !ef.Script.Root {
+			out, exit, err = "", -1, errors.New("a root approval on a script that is not root")
+			break
+		}
+		out, exit, err = e.runRootApproved(ctx.Done(), threadID, ef, feed)
+		if ctx.Err() == context.DeadlineExceeded {
+			out += "\nstopped after the time limit"
+		}
+	case e.Scripts != nil:
 		out, exit, err = e.Scripts(ctx, ef.Script.Dir, argv)
-	} else {
+	default:
 		live := e.LiveScripts
 		if live == nil {
 			live = runScriptLive

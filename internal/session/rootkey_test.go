@@ -70,3 +70,31 @@ func TestARootKeyNeedsUserVerification(t *testing.T) {
 		t.Fatal("kept")
 	}
 }
+
+// V0.root-run (0051 3): signing a client out drops its Run as root keys
+// here, and tells who listens which ones went, so the front takes them out
+// of every root helper it reaches. Another client's keys stay.
+func TestSigningOutDropsTheClientsRootKeys(t *testing.T) {
+	s, kv, c := newTest(t)
+	d, _ := enrolled(t, s)
+	rk, err := makeRootKey(s, d, softkey.New(), PurposeRootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heard []string
+	s.OnRevoke(func(g Gone) { heard = append(heard, g.RootKeys...) })
+	s.Revoke(d.Client(), "owner.sock")
+	if len(heard) != 1 || heard[0] != rk.ID {
+		t.Fatalf("heard %v, want [%s]", heard, rk.ID)
+	}
+	if got := s.RootKeys(d.Client()); len(got) != 0 {
+		t.Fatalf("kept %+v", got)
+	}
+	s2, err := Open(kv, c.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s2.RootKeys(""); len(got) != 0 {
+		t.Fatalf("after a restart: %+v", got)
+	}
+}

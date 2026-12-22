@@ -73,6 +73,7 @@ func TestTheFrontRefusesAReadOnlyClientsWrites(t *testing.T) {
 	refused := map[string][2]string{
 		"a message":            {"POST", h + "/command|" + `{"commandId":"c1","action":"thread.send","threadId":"t_1","args":{"text":"x"}}`},
 		"a merge":              {"POST", h + "/command|" + `{"commandId":"c2","action":"pr.merge","threadId":"t_1"}`},
+		"a root press, bare":   {"POST", h + "/command|" + `{"commandId":"c7","action":"action.run","threadId":"t_1","args":{"on":"thread","action":"run-1","digest":"d"}}`},
 		"a command not in it":  {"POST", h + "/command|" + `{"commandId":"c3","action":"thread.someday"}`},
 		"a search":             {"POST", h + "/search|" + `{"q":"x"}`},
 		"an upload":            {"POST", h + "/attachments|x"},
@@ -110,11 +111,18 @@ func TestTheFrontRefusesAReadOnlyClientsWrites(t *testing.T) {
 		"a read mark": {"POST", h + "/command|" + `{"commandId":"c5","action":"thread.markSeen","threadId":"t_1"}`},
 		"presence":    {"POST", "/api/front/presence|" + `{"device":"d1"}`},
 		"a focus":     {"POST", h + "/threads/t_same/focus|{}"},
+		// V0.root-run (decision 0051 2): a root card's challenge, and its press
+		// with the passkey's answer, the one write a locked client may send.
+		"a root press, proven": {"POST", h + "/command|" + `{"commandId":"c6","action":"action.run","threadId":"t_1","args":{"on":"thread","action":"run-1","digest":"d","rootToken":"t","assertion":{"id":"a","clientDataJSON":"b","authenticatorData":"c","signature":"d"}}}`},
 	} {
 		path, body, _ := strings.Cut(c[1], "|")
 		if code, b := send(c[0], path, body); code >= 400 {
 			t.Errorf("%s: %d %s", what, code, b)
 		}
+	}
+	// The fake host has no root helper route; the front must not refuse it.
+	if code, b := send("POST", h+"/threads/t_1/root/begin", `{"on":"thread","action":"run-1","digest":"d"}`); code == http.StatusForbidden {
+		t.Errorf("a root challenge: %d %s", code, b)
 	}
 	mu.Lock()
 	for _, s := range seen {

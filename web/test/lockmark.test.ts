@@ -25,6 +25,7 @@ test("the front's lock reaches the store only for a read-only device, and the ca
   const f = decodeFront({ ...raw, readOnly: true, lock });
   assert.deepEqual(f.lock, { until: "2026-12-21T10:05:00Z", unlock: true });
   assert.equal(decodeFront({ ...raw, lock }).lock, undefined, "a full device has no lock");
+  assert.deepEqual(decodeFront({ ...raw, lock: { ...lock, rootKeys: ["k1"] } }).lock, { rootKeys: ["k1"] }, "V0.root-run: only its Run as root keys");
   const s = applySnapshot(initialStore(), snapshotOf(f, []), Date.now());
   assert.deepEqual(s.lock, { until: "2026-12-21T10:05:00Z", unlock: true });
   assert.deepEqual(applySnapshot(s, snapshotOf(decodeFront(raw), []), Date.now()).lock, {});

@@ -124,6 +124,8 @@ interface CardLook {
   runOff: string | null;
   /** a root request: where the password prompt shows, or why it cannot */
   rootLine: string | null;
+  /** V0.root-run: the passkey button of a root request on a device with a Run as root key, or null */
+  passkey: string | null;
   /** Not now before the first run, Close after */
   close: string;
   state: CardState;
@@ -132,20 +134,28 @@ interface CardLook {
   output: string;
 }
 
-/** What one card shows. `host` is the thread's host; `rootPrompt` the host's word on why root cannot ask (V0.149 (4)). */
-export function cardLook(o: Offer, runs: OfferRun[] | undefined, opts: { host?: string; rootPrompt?: string }): CardLook {
+/** What one card shows. `host` is the thread's host; `rootPrompt` the host's word on why root cannot ask (V0.149 (4));
+ *  `passkey` that this device can approve a root request with its passkey (V0.root-run: it has a Run as root key and the
+ *  browser can use it). The passkey is an extra way: Run as root and its password prompt stay as they were.
+ *  `passkeyHint`: this device could have one and has none, so the root line says where to make it (0051 4). */
+export function cardLook(o: Offer, runs: OfferRun[] | undefined, opts: { host?: string; rootPrompt?: string; passkey?: boolean; passkeyHint?: boolean }): CardLook {
   const r = lastRun(runs, o.id);
   const state: CardState = !r ? "fresh" : r.running ? "running" : r.ok ? "ok" : "failed";
   const host = opts.host || "";
   const folder = `${o.cwd ? shortFolder(o.cwd) : "the thread's folder"}${o.root ? " · as root" : ""}`;
   let rootLine: string | null = null;
   let runOff: string | null = state === "running" ? "It is running" : null;
+  const passkey = o.root && opts.passkey && state !== "running" ? (state === "fresh" ? "Approve with passkey" : "Run again with passkey") : null;
   if (o.root) {
-    const where = host || "the host";
+    const screen = host ? `${host}'s` : "the host's";
     if (opts.rootPrompt) {
-      rootLine = `No password prompt can show on ${where}: ${opts.rootPrompt}. Copy the command and run it in a terminal there.`;
-      runOff = runOff ?? rootLine;
-    } else rootLine = `The password prompt shows on ${host ? `${host}'s` : "the host's"} screen.`;
+      const off = `No password prompt can show on ${host || "the host"}: ${opts.rootPrompt}.`;
+      runOff = runOff ?? `${off} Copy the command and run it in a terminal there.`;
+      rootLine = passkey
+        ? `${off} Approve it with this device's passkey, or copy the command and run it in a terminal there.`
+        : `${off} Copy the command and run it in a terminal there.`;
+    } else rootLine = passkey ? `Approve it with this device's passkey, or Run as root for the password prompt on ${screen} screen.` : `The password prompt shows on ${screen} screen.`;
+    if (!passkey && opts.passkeyHint) rootLine += " A passkey on this device could approve it instead: make one in Settings → Sign-in → Run as root.";
   }
   return {
     title: host ? `Run on ${host}` : "Run",
@@ -154,6 +164,7 @@ export function cardLook(o: Offer, runs: OfferRun[] | undefined, opts: { host?: 
     run: state === "fresh" || state === "running" ? (o.root ? "Run as root" : "Run") : "Run again",
     runOff,
     rootLine,
+    passkey,
     close: state === "fresh" ? "Not now" : "Close",
     state,
     result: state === "ok" ? `Succeeded (exit ${r?.exit ?? 0})` : state === "failed" ? `Failed${r?.exit ? ` (exit ${r.exit})` : ""}` : null,
@@ -212,6 +223,27 @@ export async function pressRunCard(
   if (a && !(await ask(a))) return false;
   onRun("action.run", a ? { ...pressArgs("thread", o), again: true } : pressArgs("thread", o));
   return true;
+}
+
+/** V0.root-run: press a root card's passkey button. A succeeded card confirms first, as Run again does; then `approve`
+ *  gets the host's root helper's challenge over this script and signs it with the device's passkey (unlock.ts
+ *  approveRoot), and action.run carries the proof. Returns the error to show beside the button, or "" when sent or
+ *  when the owner cancelled. */
+export async function pressRootPasskey(
+  o: Offer,
+  state: CardState,
+  opts: { host?: string },
+  ask: (a: Ask) => Promise<boolean>,
+  approve: (press: { on: string; action: string; digest?: string }) => Promise<{ ok: true; proof: object } | { ok: false; error: string; cancelled?: boolean }>,
+  onRun: (action: string, args?: Record<string, unknown>) => unknown,
+): Promise<{ sent: boolean; error: string }> {
+  const a = rerunAsk(o, state, opts);
+  if (a && !(await ask(a))) return { sent: false, error: "" };
+  const press = pressArgs("thread", o);
+  const out = await approve(press);
+  if (!out.ok) return { sent: false, error: out.cancelled ? "" : out.error };
+  onRun("action.run", { ...press, ...out.proof, ...(a ? { again: true } : {}) });
+  return { sent: true, error: "" };
 }
 
 // V0.149 (8): the same blocks the host finds (internal/core/runrequest.go, ProseCommands).

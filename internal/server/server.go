@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
@@ -241,6 +242,8 @@ func (s *Server) routes(mcp bool) http.Handler {
 	mux.HandleFunc("POST /api/threads/{id}/focus", s.focus)
 	mux.HandleFunc("GET /api/commands", s.folderCommands)
 	mux.HandleFunc("POST /api/command", s.command)
+	mux.HandleFunc("POST /api/threads/{id}/root/begin", s.rootBegin) // V0.root-run
+	mux.HandleFunc("POST /api/root/forget", s.rootForget)            // V0.root-run: at a client's sign-out
 	mux.HandleFunc("GET /api/quota", s.quota)
 	mux.HandleFunc("GET /api/usage", s.usage)
 	mux.HandleFunc("GET /api/usage/overhead", s.usageOverhead)
@@ -709,7 +712,9 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	if !api.DecodeBody(w, r, &c, 64<<20) {
 		return
 	}
-	if !allowKind(w, r, c.Action) {
+	// V0.root-run: a press that carries a passkey's answer to the root helper
+	// is the one write a locked client may send (decision 0051 2).
+	if !access.RootProof(c.Action, c.Args) && !allowKind(w, r, c.Action) {
 		return
 	}
 	actor, front := "", ""
@@ -1278,4 +1283,53 @@ func freezeOrNil(f engine.FreezeAllState) any {
 		return nil
 	}
 	return f
+}
+
+// rootForget takes a signed-out client's Run as root keys out of this host's
+// root helper: POST /api/root/forget {ids}. The front sends it when it signs a
+// client out (0051 3).
+func (s *Server) rootForget(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		IDs []string `json:"ids"`
+	}
+	if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+		return
+	}
+	if len(b.IDs) > 64 {
+		api.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "too many keys"})
+		return
+	}
+	n, err := s.Engine.RootForget(b.IDs)
+	if err != nil {
+		api.WriteJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, map[string]any{"ok": true, "removed": n})
+}
+
+// rootBegin asks this host's root helper for a challenge over a Run as root
+// card's exact script (V0.root-run, decision 0051 2): POST
+// /api/threads/{id}/root/begin {on, action, digest}.
+func (s *Server) rootBegin(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		On     string `json:"on"`
+		Action string `json:"action"`
+		Digest string `json:"digest"`
+	}
+	if !api.DecodeBody(w, r, &b, httpguard.SmallBody) {
+		return
+	}
+	if b.On == "" {
+		b.On = core.OnThread
+	}
+	ch, err := s.Engine.RootBegin(r.PathValue("id"), b.On, b.Action, b.Digest)
+	if err != nil {
+		code := http.StatusConflict
+		if errors.Is(err, engine.ErrNoRootHelper) {
+			code = http.StatusServiceUnavailable
+		}
+		api.WriteJSON(w, code, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	api.WriteJSON(w, 200, map[string]any{"ok": true, "root": ch})
 }

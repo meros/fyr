@@ -495,6 +495,15 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 	if why := h.Available(*act); why != "" {
 		return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 	}
+	// V0.root-run: a passkey's approval is for a root script alone, and then
+	// it runs through the root helper only.
+	approval, approved := RootApprovalOf(args)
+	if _, has := args["rootToken"]; (has || args["assertion"] != nil) && !approved {
+		return Result{}, fmt.Errorf("%w: a root approval needs rootToken and a whole assertion", ErrBadArgs)
+	}
+	if approved && (act.Run != RunScript || !act.Root) {
+		return Result{}, reject(RejectUnavailable, "a passkey approves only a Run as root card")
+	}
 	if last := lastRunOf(h.Runs, act.ID, h.On); last != nil && now.Sub(last.At) < PressTwice {
 		// V0.71: a page or a double tap that sends one press twice
 		return Result{}, &Rejection{Code: RejectUnavailable, Reason: "It was just pressed"}
@@ -542,7 +551,11 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 		if dir == "" {
 			dir = t.Cwd
 		}
-		res.Effects = []Effect{{Kind: EffectScript, Press: press, Script: &Script{Argv: a.Argv, Dir: dir, TimeoutSec: a.TimeoutSec, Root: a.Root}}}
+		sc := &Script{Argv: a.Argv, Dir: dir, TimeoutSec: a.TimeoutSec, Root: a.Root}
+		if approved {
+			sc.Approval = &approval
+		}
+		res.Effects = []Effect{{Kind: EffectScript, Press: press, Script: sc}}
 	}
 	return res, nil
 }

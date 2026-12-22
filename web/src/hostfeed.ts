@@ -28,8 +28,17 @@ export interface FrontState {
   projectGroups?: ProjectGroup[];
   /** V0.readonly-client: this device is read-only (it reads and changes its own view) */
   readOnly?: boolean;
-  /** V0.passkey-unlock: this read-only device's unlock */
+  /** V0.passkey-unlock: this read-only device's unlock; V0.root-run: any device's Run as root keys */
   lock?: LockState;
+}
+
+/** The lock as the store keeps it: all of it for a read-only device; for a full one only its Run as root keys
+ *  (V0.root-run), since a full device has no unlock. */
+function lockOf(r: Record<string, unknown>): { lock?: LockState } {
+  if (!r.lock || typeof r.lock !== "object") return {};
+  const l = decodeLock(r.lock);
+  if (r.readOnly === true) return { lock: l };
+  return l.rootKeys?.length ? { lock: { rootKeys: l.rootKeys } } : {};
 }
 
 export function decodeFront(raw: unknown): FrontState {
@@ -46,7 +55,7 @@ export function decodeFront(raw: unknown): FrontState {
     ...(r.hostMarks && typeof r.hostMarks === "object" ? { hostMarks: r.hostMarks as StateDTO["hostMarks"] } : {}),
     ...(projectGroups ? { projectGroups } : {}),
     ...(r.readOnly === true ? { readOnly: true } : {}),
-    ...(r.readOnly === true && r.lock && typeof r.lock === "object" ? { lock: decodeLock(r.lock) } : {}),
+    ...lockOf(r),
   };
 }
 

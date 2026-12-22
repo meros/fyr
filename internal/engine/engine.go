@@ -183,6 +183,11 @@ type Engine struct {
 	// RootWrap is what starts pkexec in the owner's user scope, or nil;
 	// nil reads this host (readRootScope, V0.root-user-scope).
 	RootWrap func() []string
+	// RootSocket is the root helper's socket (V0.root-run); empty is
+	// roothelper.DefaultSocket.
+	RootSocket string
+	rootMu     sync.Mutex
+	rootOpen   map[string]*rootPending
 	// LongRunAfter is when a pressed run request that still runs tells the
 	// agent it started; 0 is core.LongRunAfter (V0.run-long-notice).
 	LongRunAfter time.Duration

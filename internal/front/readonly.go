@@ -88,15 +88,22 @@ func (f *Front) lockGate(next http.Handler) http.Handler {
 				return
 			}
 			var cmd struct {
-				Action string `json:"action"`
+				Action string         `json:"action"`
+				Args   map[string]any `json:"args"`
 			}
 			json.Unmarshal(body, &cmd)
 			c = access.Kind(cmd.Action)
-			if !allows(c) {
+			// V0.root-run: a Run as root press that carries the passkey's
+			// answer to the root helper is the one write a locked client
+			// may send; the helper checks the passkey (decision 0051 2).
+			if !allows(c) && !access.RootProof(cmd.Action, cmd.Args) {
 				refuse(c)
 				return
 			}
 			what = cmd.Action
+			if !allows(c) {
+				f.opt.Auth.AuditRootPress(p.ID, "a Run as root card, approved with a passkey")
+			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/front/auth/revoke" && f.revokesItself(w, r, p):
 		default:

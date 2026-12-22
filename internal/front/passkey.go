@@ -48,6 +48,9 @@ type LockState struct {
 	Unlock     bool       `json:"unlock,omitempty"`
 	SetupUntil *time.Time `json:"setupUntil,omitempty"`
 	Confirmed  *time.Time `json:"confirmed,omitempty"`
+	// RootKeys are this client's Run as root keys at this address (V0.root-run):
+	// a root card offers its passkey when there is one.
+	RootKeys []string `json:"rootKeys,omitempty"`
 }
 
 // lockState is the lock of the session that asks, for /api/front/state.
@@ -55,6 +58,11 @@ func (f *Front) lockState(r *http.Request, client string) LockState {
 	st := f.opt.Auth
 	var out LockState
 	out.Unlock = len(st.UnlockIDs(client, rpIDOf(r))) > 0
+	for _, k := range st.RootKeys(client) {
+		if k.RPID == rpIDOf(r) {
+			out.RootKeys = append(out.RootKeys, k.ID)
+		}
+	}
 	d := DeviceOf(r)
 	if d == nil {
 		return out

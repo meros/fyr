@@ -1,7 +1,8 @@
 // SPEC V0.149: the Run card: a command the agent wants the owner to run, wrapped, with the host, the folder and why.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLook, cardsKey, copyText, dismissArgs, foldOutput, placeCards, pressRunCard, requests, rerunAsk, shortStore, splitProse, stopArgs } from "../src/runcard.ts";
+import { cardLook, cardsKey, copyText, dismissArgs, foldOutput, placeCards, pressRootPasskey, pressRunCard, requests, rerunAsk, shortStore, splitProse, stopArgs } from "../src/runcard.ts";
+import { decodeLock, rootAllow } from "../src/unlock.ts";
 import { actionEventLine } from "../src/offers.ts";
 import { buildConversation, roles, type Item } from "../src/conversation.ts";
 import type { FyrEvent } from "../src/types/events.ts";
@@ -177,4 +178,74 @@ test("V0.run-card-rerun: a succeeded Run card asks before running again; fresh a
   // V0.run-card-keeps-run (2): only the confirmed press says again, so the host runs a succeeded card only after it.
   assert.deepEqual(sent[2], ["action.run", { on: "thread", action: "run-1", digest: "d1", again: true }]);
   assert.deepEqual(sent[0], ["action.run", { on: "thread", action: "run-1", digest: "d1" }]);
+});
+
+test("V0.root-run: a device that could have a passkey and has none is told where to make it", () => {
+  const l = cardLook(req({ root: true }), [], { host: "desk", passkeyHint: true });
+  assert.equal(l.passkey, null);
+  assert.equal(l.rootLine, "The password prompt shows on desk's screen. A passkey on this device could approve it instead: make one in Settings → Sign-in → Run as root.");
+  assert.equal(cardLook(req({}), [], { passkeyHint: true }).rootLine, null, "a plain card says nothing of root");
+});
+
+test("V0.root-run: a root card offers the passkey beside Run as root, which stays as it was", () => {
+  const without = cardLook(req({ root: true }), [], { host: "desk" });
+  assert.equal(without.passkey, null);
+  assert.equal(without.rootLine, "The password prompt shows on desk's screen.");
+
+  const l = cardLook(req({ root: true }), [], { host: "desk", passkey: true });
+  assert.equal(l.passkey, "Approve with passkey");
+  assert.equal(l.run, "Run as root");
+  assert.equal(l.runOff, null);
+  assert.equal(l.rootLine, "Approve it with this device's passkey, or Run as root for the password prompt on desk's screen.");
+
+  // No password prompt on the host: Run as root is off as before, the passkey still approves.
+  const no = cardLook(req({ root: true }), [], { host: "lab", rootPrompt: "no polkit authentication agent runs in your session", passkey: true });
+  assert.equal(no.passkey, "Approve with passkey");
+  assert.equal(no.runOff, "No password prompt can show on lab: no polkit authentication agent runs in your session. Copy the command and run it in a terminal there.");
+  assert.match(no.rootLine ?? "", /Approve it with this device's passkey/);
+
+  assert.equal(cardLook(req({}), [], { passkey: true }).passkey, null, "a plain card has no passkey");
+  assert.equal(cardLook(req({ root: true }), [run({ running: true })], { passkey: true }).passkey, null, "not while it runs");
+  assert.equal(cardLook(req({ root: true }), [run({ ok: true, endedAt: at })], { passkey: true }).passkey, "Run again with passkey");
+});
+
+test("V0.root-run: the passkey press sends action.run with the helper's token and the assertion, once approved", async () => {
+  const o = req({ root: true });
+  const sent: [string, Record<string, unknown> | undefined][] = [];
+  const onRun = (a: string, args?: Record<string, unknown>) => void sent.push([a, args]);
+  let asks = 0;
+  const yes = async () => (asks++, true);
+  const proof = { rootToken: "tok", assertion: { id: "k1", clientDataJSON: "c", authenticatorData: "a", signature: "s" } };
+  const pressed: unknown[] = [];
+  const approve = async (p: unknown) => (pressed.push(p), { ok: true as const, proof });
+
+  assert.deepEqual(await pressRootPasskey(o, "fresh", { host: "desk" }, yes, approve, onRun), { sent: true, error: "" });
+  assert.equal(asks, 0);
+  assert.deepEqual(pressed, [{ on: "thread", action: "run-1", digest: "d1" }], "the challenge is over this card's script");
+  assert.deepEqual(sent, [["action.run", { on: "thread", action: "run-1", digest: "d1", ...proof }]]);
+
+  // A succeeded card confirms first, and sends again: true.
+  assert.equal((await pressRootPasskey(o, "ok", {}, yes, approve, onRun)).sent, true);
+  assert.equal(asks, 1);
+  assert.equal(sent[1][1]?.again, true);
+
+  // A cancelled passkey sheet sends nothing and says nothing; a refusal says why.
+  const cancel = async () => ({ ok: false as const, error: "x", cancelled: true });
+  assert.deepEqual(await pressRootPasskey(o, "fresh", {}, yes, cancel, onRun), { sent: false, error: "" });
+  const refuse = async () => ({ ok: false as const, error: "this host has no root helper" });
+  assert.deepEqual(await pressRootPasskey(o, "fresh", {}, yes, refuse, onRun), { sent: false, error: "this host has no root helper" });
+  assert.equal(sent.length, 2);
+});
+
+test("V0.root-run: the passkey answers only with this device's own keys, for this address and origin", () => {
+  const keys = [
+    { id: "mine", rpId: "fyr.example.com", origins: ["https://fyr.example.com"] },
+    { id: "other", rpId: "fyr.example.com", origins: ["https://fyr.example.com"] },
+    { id: "mine2", rpId: "lab.example.com", origins: ["https://lab.example.com"] },
+    { id: "mine3", rpId: "fyr.example.com", origins: ["https://fyr.example.com:8443"] },
+  ];
+  assert.deepEqual(rootAllow(keys, ["mine", "mine2", "mine3"], "fyr.example.com", "https://fyr.example.com"), ["mine"]);
+  assert.deepEqual(rootAllow(keys, [], "fyr.example.com", "https://fyr.example.com"), []);
+  assert.deepEqual(decodeLock({ rootKeys: ["a", 3, "", "b"] }).rootKeys, ["a", "b"]);
+  assert.equal(decodeLock({}).rootKeys, undefined);
 });
