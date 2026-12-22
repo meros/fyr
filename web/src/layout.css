@@ -202,8 +202,8 @@
    The full prose lives in the rail's HoverCard and the Status footer; the rail marks a busy host with a compact
    ink pill instead (phone already hides .hmw with multiple hosts in phone.css). */
 .rail .hm .hmw{display:none}
-.rail .hm.busy{--lv:var(--ink);width:68px;gap:4px;padding:4px 6px 4px 4px;border-radius:var(--ui-radius-s);background:var(--raised);box-shadow:var(--lift-1)}
-.rail .hm.busy .hmr{grid-template-columns:14px minmax(8px,1fr) auto;column-gap:4px}
+.rail .hm.busy{--lv:var(--ink);width:68px;gap:4px;padding:4px;border-radius:var(--ui-radius-s);background:var(--raised);box-shadow:var(--lift-1)}
+.rail .hm.busy .hmr{grid-template-columns:14px minmax(8px,1fr) auto;column-gap:2px}
 .rail .hm.busy .hmv{color:var(--ink);font-weight:500}
 .hmr .hmk{color:var(--ink-muted);font-weight:400}
 
