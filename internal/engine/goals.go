@@ -1,10 +1,8 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"maps"
 	"slices"
@@ -13,7 +11,6 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/stream"
 )
@@ -248,61 +245,32 @@ func (e *Engine) sendGoals() {
 	e.Hub.Send(stream.FrameGoals, map[string]any{"goals": gs})
 }
 
-// goalTool is the agent's one tool for its goal.
-func (e *Engine) goalTool() mcp.Tool {
-	return mcp.Tool{Name: "goal",
-		Description: "The goal this thread is in: what must be true for it to be done (its points) and the threads that work on it. Call it with nothing to read it. points writes the list: a new point is {text}, an edit is {id, text}. Link the work to its point with point and a change (or a thread; with neither, this thread), because Fyr works out from merged changes when a point is done. The owner's words and their own checks are kept, only the owner ticks a check, and only they make or finish a goal.",
-		Schema: obj(map[string]any{
-			"points": map[string]any{"type": "array", "items": obj(map[string]any{
-				"id":     str("The point to change; leave it out for a new one."),
-				"text":   str("One short line in the owner's terms: what is true when it is done."),
-				"check":  map[string]any{"type": "boolean", "description": "Only the owner can judge it, for example how it feels on their phone."},
-				"remove": map[string]any{"type": "boolean"},
-			})},
-			"title":  str("A short title for the goal, when the owner gave none."),
-			"point":  str("The id of the point to link work to."),
-			"change": str("The change that serves the point: its id, key or PR URL."),
-			"thread": str("The thread the change or the work is in. Default: this thread."),
-		}),
-		Call: func(_ context.Context, self string, a map[string]any) (string, error) {
-			g := e.goalOf(self)
-			if g == nil {
-				return "", errors.New("this thread is in no goal; only the owner makes one or puts a thread in it")
-			}
-			do := func(kind string, args core.Args) error {
-				args["id"] = g.ID
-				if r := e.applyGoal(core.Input{Source: core.FromAgent, From: self, Kind: kind, Args: args}); !r.OK {
-					return errors.New(r.Error)
-				}
-				return nil
-			}
-			if a["points"] != nil {
-				if err := do(core.KindGoalPoints, core.Args{"points": a["points"]}); err != nil {
-					return "", err
-				}
-			}
-			if t := sArg(a, "title"); t != "" {
-				if err := do(core.KindGoalUpdate, core.Args{"title": t}); err != nil {
-					return "", err
-				}
-			}
-			th := sArg(a, "thread")
-			if p := sArg(a, "point"); p != "" {
-				if th == "" {
-					th = self
-				}
-				if err := do(core.KindGoalLink, core.Args{"point": p, "thread": th, "change": sArg(a, "change")}); err != nil {
-					return "", err
-				}
-			} else if th != "" || sArg(a, "change") != "" {
-				return "", errors.New("point says which point the work is for")
-			}
-			e.mu.Lock()
-			defer e.mu.Unlock()
-			cur := e.goals[g.ID]
-			if cur == nil {
-				return "", fmt.Errorf("the goal %q is gone", g.Title)
-			}
-			return core.GoalText(cur, self, e.goalEnvLocked(e.Now())), nil
-		}}
+// GoalOf is the id and title of the goal thread self is in (goal).
+func (e *Engine) GoalOf(self string) (id, title string, ok bool) {
+	g := e.goalOf(self)
+	if g == nil {
+		return "", "", false
+	}
+	return g.ID, g.Title, true
+}
+
+// ApplyGoal applies an agent's change of kind to its goal id (goal).
+func (e *Engine) ApplyGoal(self, id, kind string, args core.Args) error {
+	args["id"] = id
+	if r := e.applyGoal(core.Input{Source: core.FromAgent, From: self, Kind: kind, Args: args}); !r.OK {
+		return errors.New(r.Error)
+	}
+	return nil
+}
+
+// GoalText is the goal id as thread self reads it (goal), false when it is
+// gone.
+func (e *Engine) GoalText(self, id string) (string, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	cur := e.goals[id]
+	if cur == nil {
+		return "", false
+	}
+	return core.GoalText(cur, self, e.goalEnvLocked(e.Now())), true
 }

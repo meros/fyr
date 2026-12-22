@@ -11,6 +11,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/toolname"
 )
 
 // AttentionDetail is the meta word and the text of a push. They are the
@@ -194,9 +195,9 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 	case "Skill":
 		return join("Run skill", str("skill"))
 	}
-	if strings.HasPrefix(tool, "mcp__fyr__") {
-		switch strings.TrimPrefix(tool, "mcp__fyr__") {
-		case "offer_action":
+	if strings.HasPrefix(tool, toolname.Prefix) {
+		switch strings.TrimPrefix(tool, toolname.Prefix) {
+		case toolname.OfferAction:
 			if rm, _ := in["remove"].(bool); rm {
 				return join("Remove action", str("id"))
 			}
@@ -205,17 +206,17 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 				s = str("id")
 			}
 			return join("Offer action", s)
-		case "run_request":
+		case toolname.RunRequest:
 			s := str("why")
 			if s == "" {
 				s = firstLine(str("command"))
 			}
 			return join("Request command", s)
-		case "ask":
+		case toolname.Ask:
 			return "Ask owner"
-		case "settle_request":
+		case toolname.SettleRequest:
 			return join("Settle thread", str("why"))
-		case "watch":
+		case toolname.Watch:
 			if rm := str("remove"); rm != "" {
 				return join("Remove watch", rm)
 			}
@@ -223,7 +224,7 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 				return join("Watch to settle", str("note"))
 			}
 			return join("Set watch", str("note"))
-		case "change_open":
+		case toolname.ChangeOpen:
 			s := str("title")
 			if s == "" {
 				s = str("branch")
@@ -232,9 +233,9 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 				s = str("pr")
 			}
 			return join("Open change", s)
-		case "change_update":
+		case toolname.ChangeUpdate:
 			return join("Update change", str("change"))
-		case "change_request":
+		case toolname.ChangeRequest:
 			switch str("ask") {
 			case "merge":
 				return join("Ask to merge", str("reason"))
@@ -242,7 +243,7 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 				return join("Ask to update Fyr", str("reason"))
 			}
 			return join("Request change", str("reason"))
-		case "show":
+		case toolname.Show:
 			s := str("title")
 			if s == "" {
 				s = rel(str("path"))
@@ -251,32 +252,32 @@ func approvalDetail(tool string, in map[string]any, cwd string) string {
 				s = str("url")
 			}
 			return join("Show preview", s)
-		case "view_publish", "view_state", "view_unchanged":
+		case toolname.ViewPublish, toolname.ViewState, toolname.ViewUnchanged:
 			return join("Update live view", str("reason"))
-		case "thread_new":
+		case toolname.ThreadNew:
 			s := str("title")
 			if s == "" {
 				s = firstLine(str("text"))
 			}
 			return join("Start thread", s)
-		case "thread_send":
+		case toolname.ThreadSend:
 			return join("Message thread", firstLine(str("text")))
-		case "thread_rename":
+		case toolname.ThreadRename:
 			return join("Rename thread", str("title"))
-		case "issue_link":
+		case toolname.IssueLink:
 			if b, _ := in["unlink"].(bool); b {
 				return join("Unlink issue", str("issue"))
 			}
 			return join("Link issue", str("issue"))
-		case "keep_process":
+		case toolname.KeepProcess:
 			s := str("why")
 			if s == "" {
 				s = str("match")
 			}
 			return join("Keep process", s)
-		case "project_setup":
+		case toolname.ProjectSetup:
 			return join("Update project", str("name"))
-		case "host_setup":
+		case toolname.HostSetup:
 			return join("Update host", str("name"))
 		}
 	}

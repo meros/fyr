@@ -111,6 +111,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/meros/fyr/internal/toolname"
 )
 
 type msg = map[string]any
@@ -596,8 +598,8 @@ func turn(text string) (took []queued) {
 	case "merge":
 		url := strings.TrimSpace(strings.TrimPrefix(text, "merge"))
 		in := msg{"change": url, "ask": "merge", "args": msg{"method": "squash", "head": "abc1234def"}, "reason": "asked", "after": "verify follow-up"}
-		assistant(msg{"type": "tool_use", "id": "tu_m", "name": "mcp__fyr__change_request", "input": in})
-		out := callMCP("change_request", in)
+		assistant(msg{"type": "tool_use", "id": "tu_m", "name": toolname.Prefix + toolname.ChangeRequest, "input": in})
+		out := callMCP(toolname.ChangeRequest, in)
 		assistant(msg{"type": "text", "text": "tool said: " + out})
 		result(false, "success", "requested")
 	case "gate":
@@ -921,8 +923,8 @@ func postToolUse(id string, input msg) string {
 // publishView calls view_publish as a tool use and returns the tool's text.
 func publishView(headline, id string) string {
 	args := msg{"html": "<h1 data-text=\"headline\"></h1>", "state": msg{"headline": headline}}
-	assistant(msg{"type": "tool_use", "id": id, "name": "mcp__fyr__view_publish", "input": args})
-	out := callMCP("view_publish", args)
+	assistant(msg{"type": "tool_use", "id": id, "name": toolname.Prefix + toolname.ViewPublish, "input": args})
+	out := callMCP(toolname.ViewPublish, args)
 	write(msg{"type": "user", "session_id": session, "parent_tool_use_id": nil, "message": msg{"role": "user",
 		"content": []any{msg{"type": "tool_result", "tool_use_id": id, "content": out}}}})
 	return out

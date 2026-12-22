@@ -109,6 +109,7 @@
               ./internal/fsutil
               ./internal/kvstore
               ./internal/session
+              ./internal/toolname # core's texts name tools by constant (V0.typed-tools)
               ./internal/webauthn # the session store checks passkeys (V0.passkey-unlock)
               ./design/logo/lighthouse-512.png
             ];

@@ -1,9 +1,7 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -12,7 +10,6 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/hostkinds"
-	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/stream"
 )
 
@@ -144,61 +141,33 @@ func (e *Engine) SetupHostOnce() bool {
 	return r.OK
 }
 
-func (e *Engine) hostSetupTools(s *mcp.Server) {
-	s.Add(mcp.Tool{Name: "host_setup",
-		Description: "Set this host's mark in Fyr: its icon and colour. Fyr fills only the fields the owner has not set and says which it kept. " +
-			"icon is a glyph name or one emoji.",
-		Schema: obj(map[string]any{
-			"icon":  str("One of " + strings.Join(hostkinds.HostIcons, ", ") + ", or one emoji."),
-			"color": map[string]any{"type": "string", "enum": core.Palette, "description": "A palette colour."},
-		}),
-		Call: func(_ context.Context, _ string, a map[string]any) (string, error) {
-			icon, color := strings.TrimSpace(sArg(a, "icon")), strings.TrimSpace(sArg(a, "color"))
-			if icon == "" && color == "" {
-				return "", errors.New("give icon or color")
-			}
-			if icon != "" && !hostkinds.HostIconOK(icon) {
-				return "", fmt.Errorf("icon must be one of %s, or one emoji", strings.Join(hostkinds.HostIcons, ", "))
-			}
-			if color != "" && !core.ValidColor(color) {
-				return "", fmt.Errorf("color must be one of %v", core.Palette)
-			}
-			by := e.ownerMarkBy()
-			var set, kept []string
+// SetHostMark sets the icon and colour of this host's mark the owner has
+// not set (host_setup), and says which it set and which it kept.
+func (e *Engine) SetHostMark(icon, color string) (set, kept []string, err error) {
+	by := e.ownerMarkBy()
+	if icon != "" {
+		if core.CanWrite(core.FieldHostIcon, core.ByAgent, by.Icon, "it") != nil {
+			icon, kept = "", append(kept, "icon")
+		} else {
+			set = append(set, fmt.Sprintf("icon (%s)", icon))
+		}
+	}
+	if color != "" {
+		if core.CanWrite(core.FieldHostColor, core.ByAgent, by.Color, "it") != nil {
+			color, kept = "", append(kept, "colour")
+		} else {
+			set = append(set, fmt.Sprintf("colour (%s)", color))
+		}
+	}
+	if len(set) > 0 {
+		err = e.changeAgentMark(func(m *AgentMark) {
 			if icon != "" {
-				if core.CanWrite(core.FieldHostIcon, core.ByAgent, by.Icon, "it") != nil {
-					icon, kept = "", append(kept, "icon")
-				} else {
-					set = append(set, fmt.Sprintf("icon (%s)", icon))
-				}
+				m.Icon = icon
 			}
 			if color != "" {
-				if core.CanWrite(core.FieldHostColor, core.ByAgent, by.Color, "it") != nil {
-					color, kept = "", append(kept, "colour")
-				} else {
-					set = append(set, fmt.Sprintf("colour (%s)", color))
-				}
+				m.Color = color
 			}
-			if len(set) > 0 {
-				err := e.changeAgentMark(func(m *AgentMark) {
-					if icon != "" {
-						m.Icon = icon
-					}
-					if color != "" {
-						m.Color = color
-					}
-				})
-				if err != nil {
-					return "", err
-				}
-			}
-			out := ""
-			if len(set) > 0 {
-				out = "Set the " + strings.Join(set, ", ") + "."
-			}
-			if len(kept) > 0 {
-				out = strings.TrimSpace(out + " Kept the " + strings.Join(kept, ", ") + ": the owner set it.")
-			}
-			return out, nil
-		}})
+		})
+	}
+	return set, kept, err
 }

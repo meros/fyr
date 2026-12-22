@@ -14,7 +14,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/mcp"
+	"github.com/meros/fyr/internal/engine/tools"
 )
 
 // The project playbook on the host (V0.project-playbook): the tool an agent
@@ -115,116 +115,94 @@ func playbookText(p core.Project) string {
 	return b.String()
 }
 
-func (e *Engine) playbookTools(s *mcp.Server) {
-	s.Add(mcp.Tool{Name: "project_learn",
-		Description: "Read or write the playbook of a Fyr project: what the project does around and after a change lands (a PR merges, a branch is pushed), kept for every later thread. Without slot it returns the playbook. " +
-			"Slots: stage (an environment a merged change reaches; name it: dev, prod), verify (where and how a change is looked at, and who checks), promote (the manual step to the next stage), issue (where issues live and how one is filed), run (how the app is started locally), rollback (how a deploy is undone), lesson (what every later agent here should do differently, learned when the owner corrected you or a change failed after you said it was done; name it in a few words with dashes, at most 12 per project). " +
-			"A lesson you write is a suggestion: it reaches later agents only once the owner takes it, unless the owner's newest message asks you to remember it (ownerAsked). Make it a thing to do, not a warning (\"run make e2e before saying done: unit tests miss the web client\"), and do not repeat what CLAUDE.md says. " +
-			"Write an entry when the owner tells you how the project works or corrects you, or when you had to work it out; how is a sentence or two, evidence what it rests on. " +
-			"A stage may carry url (where to look at it), live: true (reaching it makes a change live) and probe: a shell command Fyr runs by itself after each merge, in the project's folder, where {sha} is the merge commit, {repo} the pull request's repository (owner/name, for a project of several repositories) and exit 0 means the stage holds that commit. A probe only reads, needs no input and answers at once: it never waits for a deploy, because Fyr runs it again each minute and stops it after 30 s. Fyr runs it only once the owner allowed it. " +
-			"A stage may also carry deployCmd (the command that puts a change there by hand: Fyr shows it to the owner on a Run card when the stage before holds the change) and ownerChecks (Fyr asks the owner to look at each change there). " +
-			"An entry the owner wrote is kept: what you write there is stored beside it as a suggestion the owner takes or dismisses. Pass ownerAsked when the owner's newest message asks for exactly this entry; it is then theirs, its probe allowed. A linked project's playbook is shared by all its hosts.",
-		Schema: obj(map[string]any{
-			"project":     str("The project's id or name; default this thread's project."),
-			"slot":        map[string]any{"type": "string", "enum": core.PlaybookSlots, "description": "The slot to write. Leave it out to read the playbook."},
-			"name":        str("A stage's environment in lower case: dev, staging, prod. A lesson's short name: e2e-before-done."),
-			"how":         str("The entry in a sentence or two. For a stage: how a merged change gets there and roughly how long it takes."),
-			"url":         str("A stage's address, where a change is looked at."),
-			"probe":       str("A stage's check: a shell command with {sha} (and {repo} if it needs the repository); exit 0 says the stage holds that commit. It answers at once and does not wait."),
-			"live":        map[string]any{"type": "boolean", "description": "A stage only: a change that reaches it is live (production)."},
-			"deployCmd":   str("A stage reached by hand only: the shell command that puts a merged change there ({sha} is the merge commit). Fyr puts it on a Run card for the owner when the stage before holds the change."),
-			"ownerChecks": map[string]any{"type": "boolean", "description": "A stage only: the owner looks at each change there. Fyr asks them on a question card when a change reaches it, and you hear the answer."},
-			"evidence":    str("What the entry rests on: a file, a workflow, what the owner said."),
-			"remove":      map[string]any{"type": "boolean", "description": "Remove the entry."},
-			"ownerAsked":  map[string]any{"type": "boolean", "description": "The owner's newest message in this thread asks for exactly this entry. It becomes theirs and its probe is allowed. Refused when the newest message is not the owner's own."},
-		}),
-		Call: func(_ context.Context, self string, a map[string]any) (string, error) {
-			th, inThread := e.Thread(self)
-			key := sArg(a, "project")
-			if key == "" && inThread {
-				key = th.ProjectID
+// LearnProject is project_learn (V0.project-playbook): it reads the
+// playbook of the thread's project, or of a.Project, or writes one entry.
+func (e *Engine) LearnProject(self string, a tools.ProjectLearnArgs) (string, error) {
+	th, inThread := e.Thread(self)
+	key := a.Project
+	if key == "" && inThread {
+		key = th.ProjectID
+	}
+	if key == "" {
+		return "", errors.New("this thread has no project; name one with project")
+	}
+	p, ok := e.findProject(key)
+	if !ok {
+		return "", fmt.Errorf("no project %q on this host", key)
+	}
+	slot := a.Slot
+	if slot == "" {
+		return playbookText(p), nil
+	}
+	asked := a.OwnerAsked
+	if asked && (!inThread || th.LastAsker == "") {
+		return "", errors.New("ownerAsked needs the newest message in this thread to be the owner's own; it is not, so ask the owner")
+	}
+	in := core.Input{Source: core.FromAgent, Kind: core.KindProjectLearn, CmdID: NewID("agent_")}
+	if asked {
+		in.Source, in.Actor = core.FromOwner, th.LastAsker
+	}
+	args := core.Args{"id": p.ID, "slot": slot, "thread": self}
+	if a.OwnerChecks {
+		args["ownerChecks"] = true
+	}
+	for _, kv := range [][2]string{{"name", a.Name}, {"how", a.How}, {"url", a.URL}, {"probe", a.Probe}, {"deployCmd", a.DeployCmd}, {"evidence", a.Evidence}} {
+		if kv[1] != "" {
+			args[kv[0]] = kv[1]
+		}
+	}
+	if a.Live {
+		args["live"] = true
+	}
+	if a.Remove {
+		args["remove"] = true
+	}
+	in.Args = args
+	r := e.applyProject(in)
+	if !r.OK {
+		return "", errors.New(r.Error)
+	}
+	res, _ := r.Result.(map[string]any)
+	what := "the " + slot + " entry"
+	switch slot {
+	case core.SlotStage:
+		what = "the " + strings.ToLower(a.Name) + " stage"
+	case core.SlotLesson:
+		what = "the lesson " + strings.ToLower(a.Name)
+	}
+	if _, rm := args["remove"]; rm {
+		if removed, _ := res["removed"].(bool); !removed {
+			return fmt.Sprintf("The playbook of %q has no such entry.", p.Name), nil
+		}
+		return fmt.Sprintf("Removed %s from the playbook of %q.", what, p.Name), nil
+	}
+	if s, _ := res["suggested"].(bool); s && slot == core.SlotLesson && !asked {
+		return fmt.Sprintf("Suggested %s for the project %q. It waits on the project's page for the owner to take or dismiss; later agents here are told it once the owner took it. Tell the owner in a sentence what you suggested and why.", what, p.Name), nil
+	}
+	if s, _ := res["suggested"].(bool); s {
+		return fmt.Sprintf("The owner wrote %s in the playbook of %q, so it stands. What you found is kept beside it as a suggestion on the project's page, for the owner to take or dismiss; tell them in a sentence what differs.", what, p.Name), nil
+	}
+	out := fmt.Sprintf("Recorded %s in the playbook of %q.", what, p.Name)
+	if needs, _ := res["needsAllow"].(bool); needs {
+		if asked { // the owner asked for this entry: its probe is theirs
+			k, _ := res["key"].(string)
+			slot, name, _ := strings.Cut(k, ":")
+			al := e.applyProject(core.Input{Source: core.FromOwner, Actor: th.LastAsker, Kind: core.KindProjectLearn, CmdID: NewID("agent_"),
+				Args: core.Args{"id": p.ID, "slot": slot, "name": name, "allow": true}})
+			if !al.OK {
+				return "", errors.New(al.Error)
 			}
-			if key == "" {
-				return "", errors.New("this thread has no project; name one with project")
-			}
-			p, ok := e.findProject(key)
-			if !ok {
-				return "", fmt.Errorf("no project %q on this host", key)
-			}
-			slot := sArg(a, "slot")
-			if slot == "" {
-				return playbookText(p), nil
-			}
-			asked, _ := a["ownerAsked"].(bool)
-			if asked && (!inThread || th.LastAsker == "") {
-				return "", errors.New("ownerAsked needs the newest message in this thread to be the owner's own; it is not, so ask the owner")
-			}
-			in := core.Input{Source: core.FromAgent, Kind: core.KindProjectLearn, CmdID: NewID("agent_")}
-			if asked {
-				in.Source, in.Actor = core.FromOwner, th.LastAsker
-			}
-			args := core.Args{"id": p.ID, "slot": slot, "thread": self}
-			if v, _ := a["ownerChecks"].(bool); v {
-				args["ownerChecks"] = true
-			}
-			for _, k := range []string{"name", "how", "url", "probe", "deployCmd", "evidence"} {
-				if v := sArg(a, k); v != "" {
-					args[k] = v
-				}
-			}
-			if v, _ := a["live"].(bool); v {
-				args["live"] = true
-			}
-			if v, _ := a["remove"].(bool); v {
-				args["remove"] = true
-			}
-			in.Args = args
-			r := e.applyProject(in)
-			if !r.OK {
-				return "", errors.New(r.Error)
-			}
-			res, _ := r.Result.(map[string]any)
-			what := "the " + slot + " entry"
-			switch slot {
-			case core.SlotStage:
-				what = "the " + strings.ToLower(sArg(a, "name")) + " stage"
-			case core.SlotLesson:
-				what = "the lesson " + strings.ToLower(sArg(a, "name"))
-			}
-			if _, rm := args["remove"]; rm {
-				if removed, _ := res["removed"].(bool); !removed {
-					return fmt.Sprintf("The playbook of %q has no such entry.", p.Name), nil
-				}
-				return fmt.Sprintf("Removed %s from the playbook of %q.", what, p.Name), nil
-			}
-			if s, _ := res["suggested"].(bool); s && slot == core.SlotLesson && !asked {
-				return fmt.Sprintf("Suggested %s for the project %q. It waits on the project's page for the owner to take or dismiss; later agents here are told it once the owner took it. Tell the owner in a sentence what you suggested and why.", what, p.Name), nil
-			}
-			if s, _ := res["suggested"].(bool); s {
-				return fmt.Sprintf("The owner wrote %s in the playbook of %q, so it stands. What you found is kept beside it as a suggestion on the project's page, for the owner to take or dismiss; tell them in a sentence what differs.", what, p.Name), nil
-			}
-			out := fmt.Sprintf("Recorded %s in the playbook of %q.", what, p.Name)
-			if needs, _ := res["needsAllow"].(bool); needs {
-				if asked { // the owner asked for this entry: its probe is theirs
-					k, _ := res["key"].(string)
-					slot, name, _ := strings.Cut(k, ":")
-					al := e.applyProject(core.Input{Source: core.FromOwner, Actor: th.LastAsker, Kind: core.KindProjectLearn, CmdID: NewID("agent_"),
-						Args: core.Args{"id": p.ID, "slot": slot, "name": name, "allow": true}})
-					if !al.OK {
-						return "", errors.New(al.Error)
-					}
-					out += " Fyr runs its probe after each merge."
-				} else {
-					out += fmt.Sprintf(" Fyr does not run its probe until the owner allows it: tell them the command and that they allow it in Settings → Projects → %s → Playbook, or by saying so here (then call project_learn again with the same values and ownerAsked: true).", p.Name)
-				}
-			} else if sArg(a, "probe") != "" {
-				out += " Fyr runs its probe after each merge."
-			}
-			if p.Link != "" {
-				out += " This project is linked across hosts: its other hosts get the playbook when Fyr's front next hears from them."
-			}
-			return out, nil
-		}})
+			out += " Fyr runs its probe after each merge."
+		} else {
+			out += fmt.Sprintf(" Fyr does not run its probe until the owner allows it: tell them the command and that they allow it in Settings → Projects → %s → Playbook, or by saying so here (then call project_learn again with the same values and ownerAsked: true).", p.Name)
+		}
+	} else if a.Probe != "" {
+		out += " Fyr runs its probe after each merge."
+	}
+	if p.Link != "" {
+		out += " This project is linked across hosts: its other hosts get the playbook when Fyr's front next hears from them."
+	}
+	return out, nil
 }
 
 // A stage probe (V0.project-playbook): after a merge Fyr runs the probes of
