@@ -24,6 +24,7 @@ import type { Project } from "./types/project.ts";
 import type { Thread } from "./types/thread.ts";
 import { Button, Input, NoticeBar, cx } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { Chevron, CloseIcon } from "./ui/Glyphs.tsx";
 
 export interface GoalPageProps {
   g: Goal;
@@ -376,7 +377,7 @@ export function GoalBody({ renaming, onRenamed, ...p }: GoalPageProps & { renami
         <div class="gl-c">
           <button type="button" class="gl-to" title="Open the lead thread" onClick={() => goals.openThread(g, g.lead)}>
             <span class="ell">To the lead, {lead.title || "Untitled"}</span>
-            <span aria-hidden="true">›</span>
+            <span aria-hidden="true"><Chevron /></span>
           </button>
           {phone ? <PhoneComposer key={lead.id} {...composer} onStop={() => cmd("thread.interrupt", { via: "phone" })} /> : <Composer key={lead.id} {...composer} answer={null} onInterrupt={(via) => cmd("thread.interrupt", { via })} />}
         </div>
@@ -394,7 +395,7 @@ export function GoalPane(p: Omit<GoalPageProps, "phone"> & { onClose(): void }) 
         <span class="glh-k">Goal</span>
         <GoalMenu g={p.g} onRename={() => setRenaming(true)} />
         <button type="button" class="x" onClick={p.onClose} aria-label="Close the goal" title="Close the goal (Esc)">
-          ×
+          <CloseIcon />
         </button>
       </header>
       <GoalBody {...p} renaming={renaming} onRenamed={() => setRenaming(false)} />

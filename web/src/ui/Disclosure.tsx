@@ -4,6 +4,7 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { cx } from "./cx.ts";
+import { Chevron } from "./Glyphs.tsx";
 
 export type DisclosureVariant = "inline" | "row" | "card";
 
@@ -78,7 +79,7 @@ export function Disclosure({
 
   const chevronEl = chevron && expandable && (
     <span class={cx("ui-disc-chev", isOpen && "open")} aria-hidden="true">
-      {isOpen ? "▾" : "▸"}
+      <Chevron open={isOpen} />
     </span>
   );
 

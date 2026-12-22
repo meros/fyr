@@ -77,6 +77,7 @@ import { mod } from "./modkey.ts";
 import type { AppRoute } from "./route.ts";
 import type { ModalEntry } from "./dialog-state.ts";
 import { DESKTOP, FrontContext, PHONE } from "./front.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 /** V0.status-home: the keys the status screen names at its foot. */
 const HOME_KEYS: [string, string][] = [
@@ -507,7 +508,7 @@ function App() {
             <header class="setph">
               <h1>Settings</h1>
               <button type="button" class="x" onClick={() => goHome()} aria-label="Close Settings" title="Close Settings (Esc)">
-                ×
+                <CloseIcon />
               </button>
             </header>
             {settingsFor(

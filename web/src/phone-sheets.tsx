@@ -33,6 +33,7 @@ import { liveTrain, trainMark } from "./train.ts";
 import { goalMenu, useGoals } from "./app-goals.tsx";
 import { goalDoneText } from "./goals.ts";
 import { GoalPicker } from "./goal-ui.tsx";
+import { LINE_ICONS } from "./lucide.ts";
 
 // ---- sheets ----
 
@@ -42,6 +43,11 @@ function MSheet({ onClose, children, label }: { onClose(): void; children: Compo
       {children}
     </BottomSheet>
   );
+}
+
+/** A sheet row's icon, from the set the projects use: every row of a sheet leads with one, so the words line up under a mark. */
+function LineIcon({ name }: { name: string }) {
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS[name] }} />;
 }
 
 function Item({ icon, label, sub, right, disabled, onClick }: { icon?: ComponentChildren; label: string; sub?: string; right?: string; disabled?: boolean; onClick?(): void }) {
@@ -61,7 +67,7 @@ function Item({ icon, label, sub, right, disabled, onClick }: { icon?: Component
  *  label the pages that hold it ("Sign-in 1 · Providers 1"), or what Settings holds while nothing waits. */
 function MSettingsItem({ onClick }: { onClick(): void }) {
   const e = useSettingsEntry();
-  return <Item label="Settings" sub={e.line} right={e.need || undefined} onClick={onClick} />;
+  return <Item label="Settings" icon={<LineIcon name="settings" />} sub={e.line} right={e.need || undefined} onClick={onClick} />;
 }
 
 /** V0.calm-chrome: the More sheet's way to the load sheet, for the time the header hides its strip (nothing is news):
@@ -70,7 +76,7 @@ function MLoadItem({ hosts, onClick }: { hosts: HostInfo[]; onClick(): void }) {
   const list = stripHosts(useLoad(), hosts);
   const several = list.length > 1;
   const news = list.flatMap((h) => (!h.load ? [`${h.name} offline`] : ((n) => (n ? [several ? `${h.name} ${n}` : n] : []))(loadNews(h.load))));
-  return <Item label="Host load" sub={news.length ? news.join(" · ") : "Nothing slows new jobs"} onClick={onClick} />;
+  return <Item label="Host load" icon={<LineIcon name="cpu" />} sub={news.length ? news.join(" · ") : "Nothing slows new jobs"} onClick={onClick} />;
 }
 
 /** V0.166, V0.host-tabs: the host load sheet: what the desktop rail's tooltips say, as text, and the host's provider quotas. */
@@ -121,8 +127,8 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     return (
       <MSheet onClose={close} label="More">
         <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => p.list.setSelecting(true))} />
-        <Item label="Status" sub="What needs you, what runs, what happened" onClick={goScreen({ screen: { name: "status" }, sheet: null })} />
-        <Item label="Changes" sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={((n) => (n ? `${n} need you` : undefined))(needsCount(p.store.threads))} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
+        <Item label="Status" icon={<LineIcon name="house" />} sub="What needs you, what runs, what happened" onClick={goScreen({ screen: { name: "status" }, sheet: null })} />
+        <Item label="Changes" icon={<LineIcon name="layout-dashboard" />} sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={((n) => (n ? `${n} need you` : undefined))(needsCount(p.store.threads))} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
         <MLoadItem hosts={p.store.hostList} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "load" } })} />
         <MSettingsItem onClick={goScreen({ screen: { name: "settings" }, sheet: null })} />
       </MSheet>
@@ -163,7 +169,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         <div class="m-shh">{ids.length} selected</div>
         <Item label={`Settle ${ids.length}`} icon={<StateIcon state="settled" size={16} />} onClick={after(() => (p.actions.settle(ids, true), done()))} />
         <Item label="Snooze…" icon={<StateIcon state="snoozed" size={16} />} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "snooze", ids } })} />
-        <Item label="Project…" onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "project", ids } })} />
+        <Item label="Project…" icon={<LineIcon name="folder" />} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "project", ids } })} />
         <div class="m-mig rule" role="group">
           <Item label={`Archive ${ids.length}`} icon={I.close} onClick={after(() => (p.actions.archive(ids), done()))} />
         </div>

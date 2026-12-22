@@ -10,6 +10,7 @@ import { projectIconUrl, enterAction, exactProject, colorVar, matchProjects, new
 import { rowProjectName } from "./rows.ts";
 import { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory } from "./thread-context.ts";
 import { ThreadText } from "./thread-links-ui.tsx";
+import { CheckIcon } from "./ui/Glyphs.tsx";
 
 export { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory };
 
@@ -217,7 +218,7 @@ export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus,
             <span class="plt">
               <span class="ell pln">{allLabel}</span>
             </span>
-            {!selectedId && <span class="plc">✓</span>}
+            {!selectedId && <span class="plc"><CheckIcon /></span>}
           </button>
         )}
         {list.map((p) => (
@@ -228,7 +229,7 @@ export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus,
               <span class="ell pls2">{projectSubtitle(p)}</span>
             </span>
             {/* the count says what it counts (a bare number beside a keyboard-driven list reads as a key) */}
-            {takes(p) ? <kbd class="plk">⏎</kbd> : selectedId && p.id === selectedId ? <span class="plc">✓</span> : p.threads ? <span class="plc">{p.threads} {p.threads === 1 ? "thread" : "threads"}</span> : null}
+            {takes(p) ? <kbd class="plk">⏎</kbd> : selectedId && p.id === selectedId ? <span class="plc"><CheckIcon /></span> : p.threads ? <span class="plc">{p.threads} {p.threads === 1 ? "thread" : "threads"}</span> : null}
           </button>
         ))}
         {typed && newItem}

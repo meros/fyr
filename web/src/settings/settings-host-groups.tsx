@@ -23,6 +23,7 @@ import { FREEZE_HOW, freezeLine } from "../freeze.ts";
 import { ConfirmButton, Empty, Group, Row, SaveField, Section, Skeleton, SubCaption, Switch, useSet } from "./settings-rows.tsx";
 import { type Data } from "./settings-load.ts";
 import { Button } from "../ui/index.ts";
+import { Chevron } from "../ui/Glyphs.tsx";
 
 /** V0.freeze-all, Decision 0049 (Pillar 5.1): the owner's freeze of all work on this host, now inside the host's
  *  Updates & Automation tab. Freeze asks once in place (ConfirmButton, no dialog); Unfreeze is one press. */
@@ -170,7 +171,7 @@ export function HostLoadSection({ h, reading, part, id, api, focus, jump }: { h:
     <Section title="Load" id="load">
       {guard && (
         <Group label="Memory now">
-          <Row class={`memnow${guard.short ? " bad" : ""}`} onClick={() => jump("diagnostics")} title="Memory now" desc={`${guardSummary(guard, und.now())}. What the guard did is in Diagnostics.`} end={<span class="chev">›</span>} />
+          <Row class={`memnow${guard.short ? " bad" : ""}`} onClick={() => jump("diagnostics")} title="Memory now" desc={`${guardSummary(guard, und.now())}. What the guard did is in Diagnostics.`} end={<span class="chev"><Chevron /></span>} />
         </Group>
       )}
       {(!!h.leftovers?.length || !!h.temps?.length || (rules && undeclaredRows(h, und.now(), und.lookup).length > 0)) && <SubCaption>Running now</SubCaption>}

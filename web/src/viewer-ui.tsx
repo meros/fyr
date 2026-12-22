@@ -5,6 +5,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { FIT, ZOOM_STEPS, clampView, frameSizeMatches, frameToStage, stepZoom, toggleView, wheelFactor, zoomAt, type Point, type Size, type View } from "./zoom.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 /** The zoom part of a viewer's bar. */
 export interface ZoomControl {
@@ -44,7 +45,7 @@ export function ViewerBar({ title, count, zoom, onClose, children }: { title: Co
       )}
       {children}
       <button class="pv-x fz-x" aria-label="Close" title="Close (Esc)" onClick={onClose}>
-        ×
+        <CloseIcon />
       </button>
     </div>
   );

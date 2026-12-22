@@ -7,6 +7,7 @@ import { HoverCard, usePopoverDismiss } from "../card-ui.tsx";
 import { BottomSheet, DialogScrim } from "../motion-ui.tsx";
 import type { Side } from "../popover.ts";
 import { useFront } from "../front.ts";
+import { CloseIcon } from "./Glyphs.tsx";
 
 export interface AnchoredOverlayProps {
   /** Whether the overlay is visible. */
@@ -118,7 +119,7 @@ export function AnchoredOverlay({
         <div class="dh">
           <b>{title}</b>
           <button type="button" class="x" data-close onClick={onClose} aria-label="Close" title="Close (Esc)">
-            ×
+            <CloseIcon />
           </button>
         </div>
       )}

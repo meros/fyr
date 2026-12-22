@@ -12,6 +12,7 @@ import { ProjectList, useDirectory } from "./project-ui.tsx";
 import { useBackLayer } from "./back-layer.ts";
 import { Button } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 /** A project's one folder (V0.55): the short path and what it does with "Change…" through the host folder picker, or
  *  that threads are filed by hand with "Choose folder…". × leaves the folder out where onClear is given.
@@ -36,7 +37,7 @@ function FolderField({ folder, title, host, onPick, onClear, none }: { folder: s
           </span>
           {onClear && (
             <button class="src-x" aria-label={`Leave out ${tildePath(folder)}`} title="Leave out" onClick={onClear}>
-              ×
+              <CloseIcon />
             </button>
           )}
         </div>

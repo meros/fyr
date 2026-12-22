@@ -7,6 +7,13 @@
  * and bridges cleanly into Fyr's existing app CSS variables.
  */
 
+/* The cut-out in a state mark that sits on a beam wash. A wash is translucent in the glass skins, so a mark cut out with
+   it vanished on its own disc; this is the same tone, mixed opaque from the skin's beam and raised surface. */
+:root,
+[data-skin] {
+  --ui-beam-knock: color-mix(in srgb, var(--ui-beam) 14%, var(--ui-raised));
+}
+
 /* ---- Default / Warm Paper (Light) ---- */
 :root,
 [data-skin="warm"] {
@@ -761,6 +768,10 @@
   color: #edf7f1;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
+/* --raised stays the light panel's colour here, so the busy meter takes the rail's own plane under its light ink */
+:root[data-skin="meadow"] .rail .hm.busy {
+  background: var(--ui-rail-active);
+}
 :root[data-skin="meadow"] .rail .umk:hover {
   background: var(--ui-rail-active);
 }
@@ -819,9 +830,7 @@
   box-shadow: var(--ui-shadow-well);
 }
 :root[data-skin="ceramic"] .sg-c,
-:root[data-skin="ceramic"] .m-bn,
-:root[data-skin="ceramic"] .m-ih,
-:root[data-skin="ceramic"] .m-tth {
+:root[data-skin="ceramic"] .m-bn {
   background: var(--ui-raised-bg);
   box-shadow: var(--ui-shadow-card);
 }

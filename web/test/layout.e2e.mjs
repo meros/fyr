@@ -2228,12 +2228,12 @@ try {
   const ch = await evaluate(`(() => {
     const c = [...document.querySelectorAll('.convo-in .nstep')];
     const last = document.querySelector('.convo-in .nsteps');
-    return { paint: last ? getComputedStyle(last).contentVisibility : null, labels: c.map((b) => b.textContent), minH: Math.min(...c.map((b) => b.getBoundingClientRect().height)),
+    return { paint: last ? getComputedStyle(last).contentVisibility : null, labels: c.map((b) => b.textContent.trim()), marks: c.map((b) => b.querySelectorAll('svg.ui-chev').length).join(), minH: Math.min(...c.map((b) => b.getBoundingClientRect().height)),
       clip: Math.max(...c.map((b) => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), x = b.getBoundingClientRect(); return Math.max(x.top - t.top, t.bottom - x.bottom, b.scrollHeight - b.clientHeight); })), cards: document.querySelectorAll('.convo-in .runc:not(.prose)').length,
       afterMsg: !!last && !!(document.querySelector('.runc-fold').compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING),
       outside: c.filter((b) => { const x = b.getBoundingClientRect(); return x.left < -0.5 || x.right > innerWidth + 0.5; }).length };
   })()`);
-  check(ch.labels.join("|") === "Fix the badge build|▸ Dry-run the minting against a copy of the badge database before the real run, and keep its log" && ch.afterMsg && ch.cards === 1 && ch.outside === 0, `V0.next-step-chips ${front}: the chips ${JSON.stringify(ch)}`);
+  check(ch.labels.join("|") === "Fix the badge build|Dry-run the minting against a copy of the badge database before the real run, and keep its log" && ch.marks === "0,1" && ch.afterMsg && ch.cards === 1 && ch.outside === 0, `V0.next-step-chips ${front}: the chips ${JSON.stringify(ch)}`);
   // V0.nstep-wrap: a long next step wraps inside its pill; the thread's one-line .chip rule cut its first and last lines
   check(ch.clip <= 1, `V0.nstep-wrap ${front}: a chip's text runs ${ch.clip} px outside its pill`);
   if (front === "phone") check(ch.minH >= 44, `V0.next-step-chips phone: a chip is ${ch.minH} px tall, under 44`);
@@ -5588,7 +5588,7 @@ section('V0.dialogs-review round 2', async (h) => {
     if (line) {
       check(/^Draft from today \d\d:\d\d · /.test(line.text), `round 2 draft desktop: the line does not say what it is and when: ${JSON.stringify(line.text)}`);
       check(line.above && line.inside, `round 2 draft desktop: the line is not above the prompt ${JSON.stringify(line)}`);
-      check(line.discard && JSON.stringify(line.lineButtons) === '["×"]', `round 3 draft desktop: Discard is not in the foot alone, with × as the line's one control ${JSON.stringify(line)}`);
+      check(line.discard && JSON.stringify(line.lineButtons) === '["Hide this line"]', `round 3 draft desktop: Discard is not in the foot alone, with × as the line's one control ${JSON.stringify(line)}`);
       check(line.value === "a prompt worth keeping", `round 2 draft desktop: the prompt did not come back: ${JSON.stringify(line.value)}`);
     }
 

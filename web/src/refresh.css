@@ -37,6 +37,8 @@
 :is(.ctxm,.tmenu-l,.lcpop,.toast){background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
 /* phone: the bottom bar floats over the list (inbox and search, the screens that have it) */
 .m-app>.m-bn{position:absolute;z-index:var(--z-bar);left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));height:60px;padding:0 4px;border-top:0;border-radius:var(--ui-radius-pill);background:var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:var(--edge-light),var(--lift-2)}
+/* the list fades out behind the bar: a row's words cut by the bar's edge, or read through its glass, are noise */
+.m-app.has-bar::after{content:"";position:absolute;z-index:calc(var(--z-bar) - 1);left:0;right:0;bottom:0;height:calc(92px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--raised) 58%);pointer-events:none}
 /* room for the bar at the foot of what scrolls under it: 60 + 8 below + 12 above */
 .m-app.has-bar .m-screen :is(.m-list,.m-nbody){padding-bottom:calc(80px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .m-app.has-bar .m-toast.over-bar{bottom:calc(80px + env(safe-area-inset-bottom))}

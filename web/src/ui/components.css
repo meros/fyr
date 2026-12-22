@@ -77,8 +77,8 @@ a.ui-btn { text-decoration: none; }
   box-shadow: none;
 }
 .ui-btn.primary:disabled {
-  opacity: 0.72;
-  background: var(--ui-sunken);
+  opacity: 1;
+  background: color-mix(in srgb, var(--ui-ink) 5%, var(--ui-raised)); /* a shallow well: --ui-sunken is a black hole in the dark */
   color: var(--ui-ink-muted);
   border-color: var(--ui-line);
   box-shadow: var(--ui-shadow-well);
@@ -815,7 +815,7 @@ a.ui-btn { text-decoration: none; }
 /* ---- ThemePicker (Desktop & Phone Settings + Workbench) ---- */
 .ui-tpick {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(140px, (100% - 16px) / 3), 1fr)); /* three beside each other at most: six skins fill two rows */
   gap: 8px;
   width: 100%;
 }
@@ -839,33 +839,39 @@ a.ui-btn { text-decoration: none; }
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 22%, transparent);
 }
 .ui-tcard:focus-visible { outline: 2px solid var(--harbour, var(--ui-accent)); outline-offset: 2px; }
+/* The skin in small: its rail with the lamp, a list, a page with the owner's bubble and a primary button. */
 .ui-tswatch {
   display: grid;
-  grid-template-columns: 18px 1fr;
-  height: 32px;
+  grid-template-columns: 14px 30% 1fr;
+  height: 64px;
   border-radius: calc(var(--ui-radius-s) - 1px);
   overflow: hidden;
   border: 1px solid rgba(128, 128, 128, 0.22);
 }
-.ui-tswatch-body {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 0 8px;
-}
-.ui-tswatch-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.14);
-}
+.ui-tswatch i { display: block; border-radius: 2px; }
+.ui-tswatch-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+.ui-tswatch-rail i { width: 6px; height: 6px; background: currentColor; opacity: 0.22; }
+.ui-tswatch-rail i:first-child { border-radius: 50%; opacity: 1; }
+.ui-tswatch-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-inline: 1px solid rgba(128, 128, 128, 0.16); }
+.ui-tswatch-list i { height: 4px; background: currentColor; opacity: 0.2; }
+.ui-tswatch-list i:nth-child(2) { width: 70%; }
+.ui-tswatch-list i:nth-child(3) { width: 85%; }
+.ui-tswatch-list i:nth-child(4) { width: 55%; }
+.ui-tswatch-page { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.ui-tswatch-page i { height: 4px; width: 78%; background: currentColor; opacity: 0.2; }
+.ui-tswatch-page i:first-child { width: 46%; height: 10px; margin-left: auto; border-radius: 5px 5px 2px 5px; opacity: 0.3; }
+.ui-tswatch-page i:last-child { width: 26px; height: 10px; margin: auto 0 0 auto; border-radius: 4px; opacity: 1; }
 .ui-tcard-head { display: flex; align-items: center; gap: 6px; }
 .ui-tcard-name { font: var(--t-strong); }
 .ui-tcard-check {
   margin-left: auto;
-  font: var(--t-mono-s); font-weight: 600; line-height: 1;
-  color: var(--ui-accent);
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
 }
 .ui-tcard-tag {
   font: var(--t-tiny);
@@ -937,7 +943,7 @@ a.ui-btn { text-decoration: none; }
   height: 48px;
   padding: 0 4px 0 16px;
   border-bottom: var(--ui-border-w) solid var(--ui-beam-border);
-  --knock: var(--ui-beam-wash);
+  --knock: var(--ui-beam-knock);
 }
 .m-app .ui-card.chiprun { border-radius: var(--ui-radius-m); border: var(--ui-border-w) solid var(--ui-beam-border); }
 
@@ -976,7 +982,7 @@ a.ui-btn { text-decoration: none; }
   font: var(--t-meta);
   color: var(--ui-ink-muted);
   flex: none;
-  --knock: var(--ui-beam-wash);
+  --knock: var(--ui-beam-knock);
 }
 .ui-card.ask > .ui-card-h.ah b,
 .ui-card.ask > .ui-card-h.ah .qn { color: var(--ui-beam-ink); font-weight: 600; flex: none; }
@@ -998,6 +1004,8 @@ a.ui-btn { text-decoration: none; }
   align-content: center;
   border-radius: var(--ui-radius-m);
 }
+/* beside options with a description, a lone word ("Other…") starts on their first line */
+.ui-opt-grid.grid4:has(.d:not(:empty)) .ui-opt.op { align-content: start; }
 .ui-opt.op .a { font: var(--t-strong); color: var(--ui-ink); }
 .ui-opt.op .d { grid-column: 1 / 3; font: var(--t-meta); color: var(--ui-ink-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ui-opt.op .d:empty { display: none; }
@@ -1047,7 +1055,7 @@ a.ui-btn { text-decoration: none; }
   height: 48px;
   padding: 0 4px 0 16px;
   border-bottom: var(--ui-border-w) solid var(--ui-beam-border);
-  --knock: var(--ui-beam-wash);
+  --knock: var(--ui-beam-knock);
 }
 .ui-opt.m-op {
   display: grid;
@@ -1216,10 +1224,15 @@ a.ui-btn { text-decoration: none; }
 }
 .ui-disc-chev {
   flex: none;
+  display: inline-grid;
+  place-items: center;
   color: var(--ui-ink-muted);
-  font-size: var(--fs-11);
-  line-height: 1;
 }
+/* The drawn marks (Glyphs.tsx): one chevron that turns when its fold opens, one ×, the same on every surface. */
+.ui-chev { display: inline-block; flex: none; vertical-align: -1px; transition: rotate 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+.ui-chev.open { rotate: 90deg; }
+.ui-chev.back { rotate: 180deg; }
+.ui-close { display: block; margin: auto; flex: none; }
 .ui-disc-body { min-width: 0; }
 .ui-disc.eff-det { font: var(--t-copy); color: var(--ui-ink-muted); }
 .ui-disc.eff-det > .ui-disc-btn { min-height: 28px; width: 100%; }

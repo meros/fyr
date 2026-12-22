@@ -1,7 +1,7 @@
 /* Phone layout (760 px or less). Values copied from design/mobile/mobile.html; every class is m-
    prefixed so nothing here reaches the desktop, and nothing of the desktop reaches the phone. */
 
-.m-app{position:fixed;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100dvh);display:flex;flex-direction:column;background:var(--surface);color:var(--ink);font-family:var(--ui);font-size:var(--fs-15);-webkit-font-smoothing:antialiased;
+.m-app{position:fixed;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100dvh);display:flex;flex-direction:column;background:linear-gradient(var(--raised) 0 env(safe-area-inset-top),transparent 0) var(--surface);color:var(--ink);font-family:var(--ui);font-size:var(--fs-15);-webkit-font-smoothing:antialiased;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);overflow:hidden;overflow:clip;-webkit-tap-highlight-color:transparent}
 .m-app .sp{flex:1}
 .m-screen{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--raised)}
@@ -82,7 +82,7 @@
 .m-list .rw .hd{--tlh:22px}
 .m-list .rw .age{line-height:22px}
 .m-list .rw .m{font:var(--tm-meta)}
-.m-list .one{min-height:48px;border-radius:var(--ui-radius-s);cursor:default}
+.m-list .one{min-height:48px;column-gap:12px;grid-template-columns:32px minmax(0,1fr) max-content;border-radius:var(--ui-radius-s);cursor:default}
 .m-list .one .t{font:var(--tm-label)}
 .m-list .one .hd{--tlh:20px}
 .m-list .one .age{line-height:20px}
@@ -97,7 +97,8 @@
 .m-lens{flex:none;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--line)}
 .m-lensb{flex:1;display:inline-flex;align-items:center;gap:6px;min-width:0;height:44px;padding:0 8px;border-radius:var(--ui-radius-s);font:var(--tm-label);color:var(--ink)}
 .m-lensb .lchev{flex:none;color:var(--ink-faint)}
-.m-lens .pfb{height:44px;min-height:44px;max-width:50%;font-size:var(--fs-13)}
+/* a word and its chevron, as the lens beside it: a framed 44 px button filled the strip to its line */
+.m-lens .pfb{height:44px;min-height:44px;max-width:50%;padding-inline:8px;font-size:var(--fs-13);background:none;border-color:transparent;box-shadow:none}
 .m-lens .pfb.quiet{max-width:65%}
 /* V0.169: the host switch at the phone's touch size (44 px segments, 13 px names). */
 .m-screen .hfrow{gap:8px;margin:8px 12px 0}
@@ -266,7 +267,7 @@
 /* new thread */
 .m-nbody{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--surface)}
 .m-capr{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
-.m-capb{display:flex;align-items:center;justify-content:center;gap:8px;height:64px;border:1.5px dashed var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);font:var(--tm-label);color:var(--ink)}
+.m-capb{display:flex;align-items:center;justify-content:center;gap:8px;height:64px;border:1px solid var(--line);border-radius:var(--ui-radius-m);background:var(--raised);box-shadow:var(--ui-shadow-control);font:var(--tm-label);color:var(--ink)}
 .m-capb svg{color:var(--ink-muted);flex:none}
 .m-ta{flex:none;min-height:96px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);color:var(--ink);font:var(--tm-input);resize:none;outline:0;overflow-wrap:anywhere}
 .m-ta::placeholder{color:var(--ink-muted);opacity:1}
@@ -285,7 +286,7 @@ input.m-dchip{font:var(--tm-input);font-family:var(--mono)}
 /* reused pieces on the phone */
 .m-app .agents{padding:0 6px}
 .m-app .pane-note{font-size:var(--fs-15)}
-.m-below{flex:none;height:44px;width:100%;text-align:center;font:var(--tm-meta-strong);line-height:44px;color:var(--ink-muted);background:linear-gradient(transparent,var(--raised) 40%);margin-top:-44px;position:relative;border-top:1px dashed var(--line)}
+.m-below{flex:none;height:44px;width:100%;text-align:center;font:var(--tm-meta-strong);line-height:44px;color:var(--ink-muted);background:linear-gradient(transparent,var(--raised) 50%);margin-top:-44px;position:relative}
 
 /* attachments on the phone */
 .m-cmp .att-b{border-radius:22px;width:44px} /* 44 x 44 inside the 4 px padding: the same margin on every side of the field */
@@ -540,7 +541,7 @@ html[data-nav=back]::view-transition-new(root){animation-name:m-in-l}
 /* V0.ask-cancel: Back and Skip under the options (button visuals live in ui/components.css .ui-btn.m-navb) */
 .m-asknav{display:flex;gap:8px;margin-top:2px}
 .m-navb svg{flex:none}
-.m-ahx{color:var(--ink-muted)}
+.m-ahx{margin-left:auto;color:var(--ink-muted)}
 /* V0.host-tabs: phone touch targets (44 px) and full-bleed tab strip in the load sheet */
 .m-app .htab{height:44px;min-height:44px;padding:0 12px;font-size:var(--fs-14)}
 .m-app .htab-n{font-size:var(--fs-14)}

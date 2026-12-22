@@ -10,6 +10,7 @@ import { reducedMotion } from "./motion-ui.tsx";
 import { useAsk } from "./confirm-ui.tsx";
 import { whenLabel } from "./format.ts";
 import { Button } from "./ui/index.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 /** A text that may run over several lines (a sentence or two, a command) and is read whole on a phone: as tall as its
  *  text. Save shows while it differs; Ctrl or ⌘ Enter saves, Esc puts the text back. A one-line field cut these off.
@@ -152,7 +153,7 @@ export function PlaybookGroup({ project, target, unfolded }: { project: Project;
         return (
           <div key={key} class={`sr col pbe${errs[key] ? " bad" : ""}${open ? " open" : ""}`} data-entry={key}>
             <button type="button" class="pbe-sum" aria-expanded={open} onClick={() => toggleE(key)}>
-              <span class="sg-chev" aria-hidden="true">{open ? "▾" : "▸"}</span>
+              <span class="sg-chev" aria-hidden="true"><Chevron open={open} /></span>
               <span class="pbe-t">
                 {title}
                 {e.by === "agent" && (

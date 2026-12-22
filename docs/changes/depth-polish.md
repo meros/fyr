@@ -1,5 +1,7 @@
 # V0.depth-polish: surfaces get an order and controls an edge, and the warm colours lose their yellow cast
 
+*Amended by V0.ui-marks: every segmented control is a well with a raised pill, and a disabled primary button is a shallow well.*
+
 → V0.warm-polish (1, 3, 7) and the colours in base.css. *Amends V0.warm-polish (1): the neutrals keep their warm hue with less yellow in it, and the lifts are a ring, a contact shadow and an ambient one.*
 
 Why: after V0.warm-polish the client was calm but read as one plane. Cards, panes and buttons differed by a hair of colour and a faint shadow, so nothing said which thing lies over which or what can be pressed. The sand neutrals and the brown amber also gave the light theme a yellow, slightly murky cast. Three rounds of design, each followed by a visual review of the mock screens (both fronts, light and dark), led to this finish. Sizes, positions and words do not change.

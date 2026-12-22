@@ -6,6 +6,7 @@ import type { Project, QuietHours } from "./types/project.ts";
 import { DEFAULT_QUIET, QUIET_HOLD_MS, QUIET_PRESETS, WEEK, endWords, hasWindow, isAllDay, liftUntil, manualUntil, nextClock, quietLiftChoices, quietLine, quietNote, quietNowChoices, quietNowLine, setAllDay, toggleDay } from "./quiet.ts";
 import { Group, Switch, useSet, type Fold } from "./settings/settings-rows.tsx";
 import { Button } from "./ui/index.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 /** V0.quiet-lift: one lift choice of the project page, a row of the list ("30 minutes", "15:30"). Holding it (finger
  *  or mouse button) for 30 s lifts the quiet; lifting, moving off or the row going away before then starts over. No
@@ -244,7 +245,7 @@ export function QuietGroup({ value, onChange, note, headerEnd, now, manual, onMa
                 <Switch on={all} label="All day" onChange={(on) => set(i, setAllDay(w, on))} />
               </label>
               <button type="button" class="xb qrm" aria-label="Remove these quiet hours" title="Remove" disabled={env.readOnly} onClick={() => onChange(value.filter((_, k) => k !== i))}>
-                ×
+                <CloseIcon />
               </button>
             </div>
             <div class="qd qdays" role="group" aria-label="Days">

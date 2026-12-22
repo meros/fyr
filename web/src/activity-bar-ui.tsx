@@ -11,6 +11,7 @@ import { SubTimeline } from "./tool-calls-ui.tsx";
 import type { FyrEvent } from "./types/events.ts";
 import type { PlanStepDTO, TaskDTO } from "./types/thread.ts";
 import { Disclosure } from "./ui/index.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 export const TASK_ICON: Record<string, "working" | "settled" | "failed" | "seen"> = {
   running: "working",
@@ -118,7 +119,7 @@ export function ActivityBar({ steps, tasks, running, now, events, cwd }: Activit
             </span>
           )}
           <span class="chev" aria-hidden="true">
-            {open ? "▾" : "▸"}
+            <Chevron open={open} />
           </span>
         </>
       }
@@ -142,7 +143,7 @@ export function ActivityBar({ steps, tasks, running, now, events, cwd }: Activit
           {g.running.map(renderTask)}
           {g.ended.length > 0 && (
             <button type="button" class="tkmore" onClick={() => setShowEnded(!showEnded)} aria-expanded={showEnded}>
-              {endedLabel(g.ended)} {showEnded ? "▾" : "▸"}
+              {endedLabel(g.ended)} <Chevron open={showEnded} />
             </button>
           )}
           {showEnded && g.ended.map(renderTask)}

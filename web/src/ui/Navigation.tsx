@@ -4,6 +4,7 @@ import { useRef } from "preact/hooks";
 import { SlideMark } from "../motion-ui.tsx";
 import { cx, type Tone } from "./cx.ts";
 import { Badge } from "./Badge.tsx";
+import { Chevron } from "./Glyphs.tsx";
 
 export interface TabItem<T extends string = string> {
   id: T;
@@ -110,7 +111,7 @@ export function SectionHeader({ title, count, attention, open = true, onToggle, 
     <div class={cx("ui-sec", attention && "attention", className)}>
       {onToggle ? (
         <button type="button" class="ui-sec-btn" aria-expanded={open} onClick={onToggle}>
-          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+          <span aria-hidden="true"><Chevron open={open} /></span>
           <span>{title}</span>
           {countBadge}
         </button>

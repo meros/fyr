@@ -8,6 +8,7 @@ import { isTextTarget } from "./app-util.tsx";
 import { NewThreadFormView, type NewThreadFormViewProps } from "./new-thread-view.tsx";
 import { Button } from "./ui/index.ts";
 import { useFront } from "./front.ts";
+import { CloseIcon } from "./ui/Glyphs.tsx";
 
 export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { title: string; onClose(): void; children: any; wide?: boolean; /** V0.119: "settings" keeps one size on every page */ cls?: string; /** the panel's own keys, before the app's */ onKeyDown?: (e: KeyboardEvent) => void }) {
   return (
@@ -16,7 +17,7 @@ export function Modal({ title, onClose, children, wide, cls, onKeyDown }: { titl
         <b>{title}</b>
         {/* data-close: the focus starts on the dialog's first control, not here (focus-trap.ts `firstFocus`) */}
         <button class="x" data-close onClick={onClose} aria-label="Close" title="Close (Esc)">
-          ×
+          <CloseIcon />
         </button>
       </div>
       {children}

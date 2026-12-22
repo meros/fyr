@@ -1,5 +1,7 @@
 # V0.small-surfaces-align: small surfaces take their radius and size from the design system
 
+*Amended by V0.ui-marks: the busy load meter in the rail has the small radius and a lift, not a hard frame.*
+
 → amends `V0.themeable-component-library`, `V0.ui-cards-migration`.
 
 An audit of the small surfaces on both fronts (buttons, chips, pills, badges, counts, fields, toasts, popovers) measured each one's height, radius and type in the mock screens the layout test uses. It found three kinds of drift:

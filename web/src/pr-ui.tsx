@@ -19,6 +19,7 @@ import { Button, cx } from "./ui/index.ts";
 import { useDirectory } from "./thread-context.ts";
 import { openThreadLink, useThreadLinks } from "./thread-links-ui.tsx";
 import { useFront } from "./front.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 
 interface PrViewProps {
@@ -420,7 +421,7 @@ function Checks({ groups, state, now, sendReason, asking, onAsk }: { groups: Ret
                 <StateIcon state="settled" size={14} />
               </span>
               <span>
-                {passedLabel(groups)} <span class={`prv-chev${showPassed ? " open" : ""}`} aria-hidden="true">▸</span>
+                {passedLabel(groups)} <span class={`prv-chev${showPassed ? " open" : ""}`} aria-hidden="true"><Chevron /></span>
               </span>
             </button>
           </li>
@@ -460,7 +461,7 @@ function Threads({ threads, error, now, sendReason, asking, onAsk }: { threads: 
             <button class="prv-fh" aria-expanded={open.has(f.path)} onClick={() => toggle(f.path)} title={f.path}>
               <span class="prv-fp ell">{f.path}</span>
               <span class="prv-fc">{f.threads.length}</span>
-              <span class={`prv-chev${open.has(f.path) ? " open" : ""}`} aria-hidden="true">▸</span>
+              <span class={`prv-chev${open.has(f.path) ? " open" : ""}`} aria-hidden="true"><Chevron /></span>
             </button>
             {open.has(f.path) &&
               f.threads.map((th, i) => (
@@ -524,7 +525,7 @@ function Description({ body }: { body: string }) {
           <div ref={ref} class={`md prose prv-desc${all ? "" : " cut"}`} onClick={onOpen} onKeyDown={onOpen} dangerouslySetInnerHTML={{ __html: html }} />
           {(long || all) && (
             <button class="prv-fold" onClick={() => setAll(!all)}>
-              {all ? "Show less ▴" : "Show all ▾"}
+              {all ? "Show less" : "Show all"} <Chevron open={!all} />
             </button>
           )}
         </>

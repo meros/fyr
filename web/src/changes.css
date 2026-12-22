@@ -160,8 +160,8 @@
 .bdfold,.chdone{border-top:1px solid var(--line);padding-top:8px;margin-top:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .bdfold summary,.chdone summary{cursor:pointer;font:var(--t-strong);display:flex;gap:6px;align-items:center;list-style:none}
 .board.phone .bdfold summary,.m-app .bdfold summary,.m-app .chdone summary{min-height:44px} /* touch */
-.bdfold summary::before,.chdone summary::before{content:"▸";color:var(--ink-muted)}
-.bdfold[open] summary::before,.chdone[open] summary::before{content:"▾"}
+.bdfold summary::before,.chdone summary::before{content:"";flex:none;width:12px;height:12px;background:var(--ink-muted);-webkit-mask:var(--chev) center/12px no-repeat;mask:var(--chev) center/12px no-repeat;transition:rotate .16s cubic-bezier(.22,1,.36,1)}
+.bdfold[open] summary::before,.chdone[open] summary::before{rotate:90deg}
 .bdrow,.chdrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto auto;gap:4px 12px;align-items:center;font:var(--t-copy);padding:4px 0;min-width:0}
 .chdrow{grid-template-columns:minmax(0,1fr) auto;color:var(--ink-muted)}
 .bdrow.done{grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;color:var(--ink-muted)}

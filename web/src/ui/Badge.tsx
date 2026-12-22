@@ -1,6 +1,7 @@
 // Themeable Badge, Chip, Kbd, StatusDot and Spinner primitives.
 import type { ComponentChildren, ComponentProps } from "preact";
 import { cx, type Tone } from "./cx.ts";
+import { CloseIcon } from "./Glyphs.tsx";
 
 export type BadgeVariant = "soft" | "outline" | "solid";
 
@@ -93,7 +94,7 @@ export function Badge({
             onRemove();
           }}
         >
-          ×
+          <CloseIcon size={10} />
         </button>
       )}
     </>

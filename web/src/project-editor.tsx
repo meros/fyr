@@ -30,6 +30,7 @@ import { QuietGroup } from "./quiet-ui.tsx";
 import { differWords, findGroup, inheritedProvidersSummary, overrideCount, resetTargets, resolveProjectPolicy, type SettingKey } from "./project-groups.ts";
 import { ProjectProvidersEditor } from "./provider-policy-ui.tsx";
 import { PlaybookGroup, SaveArea } from "./playbook-ui.tsx";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 const ICON_GRID = Object.keys(LINE_ICONS);
 
@@ -919,7 +920,7 @@ function ArchiveGroup({ a, linked, err, setErr }: { a: ProjectArchive; linked: b
       />
       {a.archived &&
         a.threads.map((t) => (
-          <Row key={t.id} class="parth" onClick={() => a.open(t.id)} data={{ thread: t.id }} title={t.title || "Untitled"} ell desc={t.shelvedAt ? "Put away with the project" : "Back in the inbox"} end={<span aria-hidden="true">›</span>} />
+          <Row key={t.id} class="parth" onClick={() => a.open(t.id)} data={{ thread: t.id }} title={t.title || "Untitled"} ell desc={t.shelvedAt ? "Put away with the project" : "Back in the inbox"} end={<span aria-hidden="true"><Chevron /></span>} />
         ))}
     </Group>
   );

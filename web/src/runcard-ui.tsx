@@ -18,6 +18,7 @@ import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosu
 import { reducedMotion } from "./motion-ui.tsx";
 import { ThreadText } from "./thread-links-ui.tsx";
 import { useFront } from "./front.ts";
+import { Chevron } from "./ui/Glyphs.tsx";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
 
@@ -557,7 +558,7 @@ export function NextSteps() {
             title={o.command}
             onClick={() => setOpen(open === o.id ? null : o.id)}
           >
-            <span class={`chev${open === o.id ? " open" : ""}`} aria-hidden="true">▸</span>{" "}
+            <span class={`chev${open === o.id ? " open" : ""}`} aria-hidden="true"><Chevron /></span>{" "}
             {o.why ?? o.label}
           </Chip>
         ))}

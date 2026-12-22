@@ -13,6 +13,10 @@
 .ri .n{font-weight:600}
 .search{border-radius:var(--ui-radius-s)}
 .rw{border-radius:var(--r-m);padding:8px 10px}
+/* one left and one right edge for every row: a compact row's title and age stand under a Your move row's; its chips, when
+   no words go before them, start under the title too, as a Your move row's do */
+.one{border-radius:var(--r-m);padding-inline:10px}
+.one .m>.cl:first-child{margin-left:0}
 .tile{border-radius:var(--ui-radius-s);background:color-mix(in srgb,var(--ink) 6%,var(--raised))} /* a soft wash: --sunken is a black hole in the dark */
 .rw.sel .tile{background:color-mix(in srgb,var(--ink) 6%,var(--select))}
 .pr{border-radius:var(--ui-radius-pill)}
