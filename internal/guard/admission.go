@@ -117,6 +117,68 @@ func (a *Admission) Instant(h resource.Holder) bool {
 	return ok && l.Instant(a.Host.Signals())
 }
 
+// Short says h's class is short (resource.Learned.Short, V0.short-class) and
+// its memory cheap, so it may use the short lane (shortFits). A priority hold
+// and a second run at once never are, nor is a class one of whose jobs in held
+// has run past ShortLost: it is turning out long now, before it can teach it.
+func (a *Admission) Short(h resource.Holder, held []resource.Holder) bool {
+	if h.Priority || h.Instances > 1 {
+		return false
+	}
+	class := a.Jobs.ClassOf(h.Owner, h.Kind)
+	l, ok := a.Jobs.Learned(class)
+	if !ok || !l.Short() || !Cheap(resource.Need{Mem: l.Peak}, a.Host.Signals()) {
+		return false
+	}
+	return !slices.ContainsFunc(held, func(o resource.Holder) bool {
+		return a.overlong(o) && !a.idle(o) && a.Jobs.ClassOf(o.Owner, o.Kind) == class
+	})
+}
+
+func (a *Admission) overlong(h resource.Holder) bool {
+	return a.now().Sub(h.Since) > time.Duration(resource.ShortLost*float64(time.Second))
+}
+
+// inLane says the holder o is a short job that still runs as one.
+func (a *Admission) inLane(o resource.Holder) bool {
+	return !a.overlong(o) && a.Short(o, nil)
+}
+
+// shortFits says whether a Short job may start beside held whatever the
+// budgets and the slowdown say (V0.short-class). It ends in seconds, so it
+// neither waits for a share nor keeps one from the head for long. What still
+// holds it: a critical stall, oomd's limit, memory that is not really free
+// now (above the reserve, less what the lane's jobs may still grow), and the
+// lane: its jobs together may ask for ShortLane of the CPU, or one job runs;
+// while the host thrashes, one job. The long jobs' growth to come is not
+// taken off: a short job has given its memory back before they reach it.
+func (a *Admission) shortFits(c resource.Holder, held []resource.Holder) bool {
+	sig := a.Host.Signals()
+	need, _ := a.Predict(c)
+	if sig.CPU <= 0 || sig.Memory == 0 {
+		return false // the fixed count holds
+	}
+	if ok, _, _ := a.instant(need); !ok {
+		return false
+	}
+	lane, grow, n := need.CPU, uint64(0), 0
+	for _, o := range held {
+		if a.inLane(o) {
+			u, g := a.cost(o)
+			lane, grow, n = lane+u.CPU, grow+g, n+1
+		}
+	}
+	if n > 0 {
+		if thrash, _ := Thrashing(sig, a.Policy); thrash || lane > ShortLane*sig.CPU+1e-9 {
+			return false
+		}
+	}
+	if sig.Headroom == nil {
+		return true
+	}
+	return float64(need.Mem+grow) <= (*sig.Headroom-sig.Reserve(a.Policy))*float64(sig.Memory)
+}
+
 // Live is what a holder uses now: its cores and how much its memory grew
 // since the grant; false without a reading.
 func (a *Admission) Live(h resource.Holder) (resource.Need, bool) {
@@ -236,7 +298,20 @@ func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, s
 	if head.Instances <= 1 && a.Instant(head) {
 		return a.instant(need)
 	}
+	if a.Short(head, held) && a.shortFits(head, held) {
+		return true, "", ""
+	}
 	needs, sig := a.heldNeeds(held)
+	// V0.short-class: a stream of short jobs beside the budget must not keep
+	// the queue's head out of it, so a head that has waited ShortYield does not
+	// count their CPU. Their memory always counts.
+	if a.now().Sub(head.Since) >= ShortYield {
+		for i, h := range held {
+			if a.inLane(h) {
+				needs[i].CPU = 0
+			}
+		}
+	}
 	// V0.freeze-controller: a grow for another run at once is decided for one
 	// more run beside the ones that go now. They are held need, so the pool's
 	// "one job always runs" does not wave through the thread that is the only
@@ -278,6 +353,9 @@ func (a *Admission) Backfill(head, c resource.Holder, held []resource.Holder) bo
 	if c.Instances <= 1 && a.Instant(c) {
 		ok, _, _ := a.instant(need)
 		return ok
+	}
+	if a.Short(c, held) && a.shortFits(c, held) {
+		return true
 	}
 	needs, sig := a.heldNeeds(held)
 	if ok, _, _ := DecideWith(a.Policy, sig, a.Pool.Budget(), a.N, needs, a.extras(held), c.Owner, need); !ok {

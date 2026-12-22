@@ -14,6 +14,45 @@ type Learned struct {
 	// proves tiny again by its own runs, without the owner's reset.
 	Streak     int    `json:"streak,omitempty"`
 	StreakPeak uint64 `json:"streakPeak,omitempty"`
+	// Own is how many runs were measured from the command's own start to its
+	// own end with no other heavy command beside it (V0.short-class). The
+	// first OwnRuns of them are kept in OwnDemand, OwnPeak and OwnWalls, and
+	// then replace Demand, Peak and Walls: what a class learned from its
+	// thread's hold (another job's wall and memory) goes without the owner's
+	// reset.
+	Own       int       `json:"own,omitempty"`
+	OwnDemand float64   `json:"ownDemand,omitempty"`
+	OwnPeak   uint64    `json:"ownPeak,omitempty"`
+	OwnWalls  []float64 `json:"ownWalls,omitempty"`
+}
+
+// OwnRuns is how many own runs a class needs before they replace what its
+// holds taught it, and before it can be Short (V0.short-class). It is more
+// than LearnRuns: a build that fails fast three times is still a build.
+const OwnRuns = 5
+
+// ShortWall is the median own run, in seconds, up to which a class is short,
+// and ShortLost the run that ends it at once (V0.short-class).
+const (
+	ShortWall = 30.0
+	ShortLost = 120.0
+)
+
+// Short says the class typically ends within seconds (V0.short-class): its own
+// runs are known, their median is at most ShortWall, and none of the newest
+// LearnRuns took longer than ShortLost. It says nothing of the memory.
+func (l Learned) Short() bool {
+	if l.Own < OwnRuns || len(l.Walls) < LearnRuns {
+		return false
+	}
+	for _, w := range l.Walls[len(l.Walls)-LearnRuns:] {
+		if w > ShortLost {
+			return false
+		}
+	}
+	w := slices.Clone(l.Walls)
+	slices.Sort(w)
+	return w[len(w)/2] <= ShortWall
 }
 
 // WallP90 is the 90th percentile of the last wall times, 0 without any.
