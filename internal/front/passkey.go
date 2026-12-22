@@ -298,9 +298,9 @@ func (f *Front) watchUnlock() {
 		if f.opt.Push == nil || f.opt.Store == nil {
 			return
 		}
-		f.subMu.Lock()
-		subs := f.loadSubs()
-		f.subMu.Unlock()
+		f.notes.subMu.Lock()
+		subs := f.notes.loadSubs()
+		f.notes.subMu.Unlock()
 		pl := push.Payload{Title: "Fyr", Body: c.Name + " failed to unlock five times. Its unlock is locked for 10 minutes; sign it out in Settings → Sign-in if it is not in your hand.", State: "auth"}
 		for owner, eps := range subs {
 			if owner == c.ID {
