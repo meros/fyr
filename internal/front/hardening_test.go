@@ -28,7 +28,7 @@ import (
 )
 
 // Regression test: catchUpGroupsLocked and projectGroupSave/Delete must never
-// share a mutable map across f.mu.Unlock() with saveProjectGroups.
+// share a mutable map across f.mu.Unlock() with groupStore.save.
 func TestProjectGroupsConcurrentSaveAndCatchUp(t *testing.T) {
 	t.Parallel()
 	kv := &memKV{}

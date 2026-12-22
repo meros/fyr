@@ -15,6 +15,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/hostkinds"
+	"github.com/meros/fyr/internal/kvstore"
 	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/stream"
 )
@@ -32,11 +33,20 @@ const (
 	projectGroupsKey       = "front.projectGroups"
 )
 
-func (f *Front) loadProjectGroups() {
-	if f.opt.Store == nil {
+// groupStore is the front's copy of the replicated project groups,
+// tombstones included, and its KV record. Front.mu guards it: every use
+// merges it with the hosts' copies, which that lock guards too.
+type groupStore struct {
+	store kvstore.Table
+	logf  func(format string, args ...any)
+	byID  map[string]core.ProjectGroup
+}
+
+func (s *groupStore) load() {
+	if s.store == nil {
 		return
 	}
-	raw, err := f.opt.Store.GetKV(projectGroupsKey)
+	raw, err := s.store.GetKV(projectGroupsKey)
 	if err != nil || raw == "" {
 		return
 	}
@@ -44,23 +54,29 @@ func (f *Front) loadProjectGroups() {
 	if err := json.Unmarshal([]byte(raw), &list); err != nil {
 		return
 	}
-	if f.groups == nil {
-		f.groups = map[string]core.ProjectGroup{}
-	}
 	for _, g := range list {
 		if core.ValidGroupID(g.ID) {
-			f.groups[g.ID] = *core.CloneProjectGroup(&g)
+			s.set(*core.CloneProjectGroup(&g))
 		}
 	}
 }
 
-func (f *Front) saveProjectGroups(list []core.ProjectGroup) {
-	if f.opt.Store == nil {
+// set stores one group, live or deleted.
+func (s *groupStore) set(g core.ProjectGroup) {
+	if s.byID == nil {
+		s.byID = map[string]core.ProjectGroup{}
+	}
+	s.byID[g.ID] = g
+}
+
+// save writes list, which the caller owns, to KV; it needs no lock.
+func (s *groupStore) save(list []core.ProjectGroup) {
+	if s.store == nil {
 		return
 	}
 	b, _ := json.Marshal(list)
-	if err := f.opt.Store.SetKV(projectGroupsKey, string(b)); err != nil {
-		f.opt.Logf("front: project groups: %v", err)
+	if err := s.store.SetKV(projectGroupsKey, string(b)); err != nil {
+		s.logf("front: project groups: %v", err)
 	}
 }
 
@@ -139,7 +155,7 @@ func sortedGroups(m map[string]core.ProjectGroup, includeDeleted bool) []core.Pr
 // The caller holds f.mu.
 func (f *Front) mergedGroupsLocked(now time.Time) map[string]core.ProjectGroup {
 	acc := map[string]*core.ProjectGroup{}
-	for id, g := range f.groups {
+	for id, g := range f.groups.byID {
 		cp := g
 		acc[id] = core.CloneProjectGroup(&cp)
 	}
@@ -235,12 +251,12 @@ func (f *Front) catchUpGroupsLocked(l *link) {
 		return
 	}
 	// Persist any newer groups learned from l into f.groups.
-	frontChanged := len(hostNeedsGroups(merged, f.groups)) > 0
+	frontChanged := len(hostNeedsGroups(merged, f.groups.byID)) > 0
 	if frontChanged {
-		f.groups = merged
+		f.groups.byID = merged
 		list := sortedGroups(merged, true)
 		f.goSync(func(context.Context) {
-			f.saveProjectGroups(list)
+			f.groups.save(list)
 		})
 	}
 	for _, target := range f.all() {
@@ -358,10 +374,7 @@ func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, r *http.Request, 
 		}
 
 		f.mu.Lock()
-		if f.groups == nil {
-			f.groups = map[string]core.ProjectGroup{}
-		}
-		f.groups[g.ID] = g
+		f.groups.set(g)
 		var on []*link
 		for _, l := range f.all() {
 			if l.online {
@@ -369,12 +382,12 @@ func (f *Front) projectGroupSaveCommand(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 		snapshot := f.mergedGroupsLocked(time.Now())
-		f.groups = snapshot
+		f.groups.byID = snapshot
 		list := sortedGroups(snapshot, true)
 		f.publishGroupsLocked()
 		f.mu.Unlock()
 
-		f.saveProjectGroups(list)
+		f.groups.save(list)
 
 		stored := []string{}
 		for _, l := range on {
@@ -417,10 +430,7 @@ func (f *Front) projectGroupDeleteCommand(w http.ResponseWriter, r *http.Request
 			cur.DeletedAt = &delAt
 			cur.UpdatedAt = delAt
 		}
-		if f.groups == nil {
-			f.groups = map[string]core.ProjectGroup{}
-		}
-		f.groups[id] = cur
+		f.groups.set(cur)
 		var on []*link
 		for _, l := range f.all() {
 			if l.online {
@@ -428,12 +438,12 @@ func (f *Front) projectGroupDeleteCommand(w http.ResponseWriter, r *http.Request
 			}
 		}
 		snapshot := f.mergedGroupsLocked(time.Now())
-		f.groups = snapshot
+		f.groups.byID = snapshot
 		list := sortedGroups(snapshot, true)
 		f.publishGroupsLocked()
 		f.mu.Unlock()
 
-		f.saveProjectGroups(list)
+		f.groups.save(list)
 
 		stored := []string{}
 		for _, l := range on {
