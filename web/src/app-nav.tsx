@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 import { type PageRef } from "./settings/settings-nav.ts";
 import { lookupThread } from "./host-load.ts";
 import { type UndNav } from "./undeclared-ctx.tsx";
-import { type PhoneActions } from "./phone.tsx";
+import type { LeavingActions } from "./shell-context.tsx";
 import { backTarget, listenPopState, phoneSettingsScreen, routeOfPhoneScreen } from "./nav.ts";
 import { seedPhoneHistory } from "./back-layer.ts";
 import { navTransition } from "./native.ts";
@@ -82,7 +82,7 @@ export function usePhoneNav(
   }, [phone, phoneThreadId, setTracker]);
 
   // V0.app-shell-tidy: settle, archive and snooze leave the open thread once the host took them, as on the desktop.
-  const phoneActions: PhoneActions = {
+  const phoneActions: LeavingActions = {
     settle: (ids, bulk, unreadKept, sweep) =>
       leaveAfterHost(bulk ? settleBulk(ids, { sweep, unreadKept }) : cmds.took("thread.settle", ids, undefined, ids.length === 1 ? settleRun(store.threads[ids[0]]) : undefined), leaveOpenThread),
     settleWhenDone,

@@ -173,6 +173,11 @@ test("the whole thread never reaches the store or the device's cache", () => {
   const call = /const (\w+) = useWholeThread\(/.exec(app);
   assert.ok(call, "App keeps the opened thread");
   assert.equal(app.match(/\buseWholeThread\(/g)?.length, 1);
-  assert.match(app, new RegExp(`\\bthread: ${call[1]},`), "the phone's thread screen draws it");
-  assert.match(app, new RegExp(`\\bthread=\\{${call[1]}\\}`), "the desktop's pane draws it");
+  // It is the open thread of the slices both fronts read (shell-context.tsx useOpen).
+  assert.match(app, new RegExp(`\\bshellSlices\\(s, ${call[1]}\\)`), "App gives it to the shared slices");
+  assert.match(declaration("shellSlices").code, /\bopen: \{\s+thread: opened,/, "the open thread's slice holds it");
+  assert.match(declaration("MThread").code, /\bconst open = useOpen\(\);/, "the phone's thread screen reads it");
+  const desk = declaration("DesktopApp").code;
+  assert.match(desk, /\{ thread: opened\b[^}]*\} = useOpen\(\);/, "the desktop reads it");
+  assert.match(desk, /\bthread=\{opened\}/, "the desktop's pane draws it");
 });

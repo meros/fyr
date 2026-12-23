@@ -1,14 +1,18 @@
-// A phone front to render in test/dom.ts: PhoneApp's props built from a real store (threads through the decoder, the
+// A phone front to render in test/dom.ts: the shell's slices (shell-context.tsx) and PhoneApp's slots built from a real store (threads through the decoder, the
 // sections the store computes) with callbacks that record what they were called with. A test names only what it
 // reads; every other callback answers with a resolved promise. One place, so a change of how the fronts get their
-// props (the front they are drawn on, FrontContext) is a change here.
+// slices (the front they are drawn on, FrontContext, the contexts they read) is a change here.
 import { h, type ComponentChild } from "preact";
 import { ApiContext } from "../src/api-context.ts";
 import { FrontContext, PHONE as PHONE_FRONT } from "../src/front.ts";
 import type { Api } from "../src/api/contract.ts";
 import type { HostInfo } from "../src/hosts.ts";
 import type { Nav } from "../src/nav.ts";
-import { PhoneApp, type PhoneProps } from "../src/phone.tsx";
+import { PhoneApp, type PhoneSlots } from "../src/phone.tsx";
+import { ShellProvider, type ShellSlices } from "../src/shell-context.tsx";
+
+/** What the phone reads: the shell's slices and the slots App fills for it. */
+export type PhoneProps = ShellSlices & PhoneSlots;
 import { applySnapshot, initialStore, viewOf } from "../src/store.ts";
 import { sections } from "../src/inbox-order.ts";
 import type { AttentionState, Section, ThreadDTO } from "../src/types/thread.ts";
@@ -86,9 +90,10 @@ export function phoneProps(o: PhoneFixture = {}, calls: Calls = []): { p: PhoneP
   return { p, calls };
 }
 
-/** PhoneApp for `p`, under the Api and the phone front (FrontContext) the app provides at its root. */
+/** PhoneApp for `p`, under the Api, the phone front (FrontContext) and the slices (ShellProvider) the app provides at its root. */
 export function phoneApp(p: PhoneProps, api: Api): ComponentChild {
-  return h(FrontContext.Provider, { value: PHONE_FRONT }, h(ApiContext.Provider, { value: api }, h(PhoneApp, p)));
+  const { settings, overlay, status } = p;
+  return h(FrontContext.Provider, { value: PHONE_FRONT }, h(ApiContext.Provider, { value: api }, h(ShellProvider, { value: p }, h(PhoneApp, { settings, overlay, status }))));
 }
 
 /** The phone for mount(): 390 px wide, touch, no hover, and the tree under the phone front. */

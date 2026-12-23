@@ -303,5 +303,5 @@ test("Pillar 3.4: the desktop Status drops the next-decision list and the meters
   assert.notEqual(hidden.meters, "Host info and keys");
   const phone = await look({ phone: true, listOn: true });
   assert.equal(phone.next, true, "the phone's Status keeps the next decision");
-  assert.match(declaration("App").code, /<HomeScreen\b[^>]*listOn=\{listOn\}/, "the desktop shell tells Status whether the list is open");
+  assert.match(declaration("DesktopApp").code, /<HomeScreen\b[^>]*listOn=\{listOn\}/, "the desktop shell tells Status whether the list is open");
 });

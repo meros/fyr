@@ -291,11 +291,11 @@ test("the setup card on both fronts counts every host and project, also those th
   const setups2: unknown[] = [];
   withMount(phoneApp(own.p, fakeApi([], { setup: async (id: unknown) => (setups2.push(id), { ok: false, error: "x" }) } as never)), () => undefined, PHONE);
   assert.deepEqual(setups2, ["TEST-H1"]);
-  // The desktop's card and the phone's props come from the unfiltered store (app.tsx, by symbol).
-  const app = declaration("App").code;
-  assert.match(app, /<SetupInboxCard hosts=\{fullStore\.hostList\} projectCount=\{fullStore\.projects\.length\}/);
-  assert.match(app, /allHosts=\{fullStore\.hostList\}/);
-  assert.match(app, /allProjects=\{fullStore\.projects\}/);
+  // The desktop's card and the phone's slices come from the unfiltered store (desktop.tsx, app-shell.tsx, by symbol).
+  assert.match(declaration("DesktopApp").code, /<SetupInboxCard hosts=\{fullStore\.hostList\} projectCount=\{fullStore\.projects\.length\}/);
+  const slices = declaration("shellSlices").code;
+  assert.match(slices, /allHosts: s\.fullStore\.hostList,/);
+  assert.match(slices, /allProjects: s\.fullStore\.projects,/);
 });
 
 test("on the phone a screen that fails to render fails alone, and the thread screen recovers on the next thread", () => {
@@ -331,25 +331,27 @@ test("on the phone a screen that fails to render fails alone, and the thread scr
 });
 
 test("both fronts draw inside the same providers: the desktop's shell, banners, menu and viewers sit in AppProviders", () => {
-  // app.tsx starts the app when it loads, so it is read by symbol: App returns the phone or the desktop, each inside
-  // one <AppProviders {...providers}> (the contexts every screen reads).
+  // app.tsx starts the app when it loads, so it is read by symbol: App draws the phone or the desktop inside one
+  // <AppProviders {...providers}> (the contexts every screen reads) and one ShellProvider (the slices both fronts read).
   const app = declaration("App").code;
-  assert.equal(app.match(/<AppProviders \{\.\.\.providers\}>/g)?.length, 2, "one for the phone, one for the desktop");
-  const desk = app.slice(app.lastIndexOf("<AppProviders {...providers}>"), app.lastIndexOf("</AppProviders>"));
-  for (const part of ['<div class="shell">', "<SystemBanner", "{ctxMenu}", "<PreviewViewer", "<CompareViewer", "<FileViewer"]) assert.ok(desk.includes(part), `the desktop's ${part} is inside AppProviders`);
-  const phone = app.slice(app.indexOf("<AppProviders {...providers}>"), app.indexOf("</AppProviders>"));
-  assert.ok(phone.includes("<PhoneApp"), "the phone's app is inside AppProviders");
+  assert.equal(app.match(/<AppProviders \{\.\.\.providers\}>/g)?.length, 1, "one for both fronts");
+  const inside = app.slice(app.indexOf("<AppProviders {...providers}>"), app.indexOf("</AppProviders>"));
+  assert.ok(inside.includes("<ShellProvider value={shellSlices(s, opened)}>"), "the slices are inside AppProviders");
+  for (const part of ["<PhoneApp", "<DesktopApp s={s} banner={banner} />", "status={banner}"]) assert.ok(inside.includes(part), `${part} is inside AppProviders`);
+  const desk = declaration("DesktopApp").code;
+  for (const part of ['<div class="shell">', "{banner}", "{ctxMenu}", "<PreviewViewer", "<CompareViewer", "<FileViewer"]) assert.ok(desk.includes(part), `the desktop's ${part} is in its shell`);
+  assert.match(declaration("AppBanner").code, /<SystemBanner\b/, "the banner both fronts draw");
 });
 
 // ---- the open thread's commands ----
 
 test("the phone's open thread runs settle, archive and snooze-until-wait through the same leaving actions as the desktop", () => {
-  // MThread's tab body hands its commands to PhoneActions (app-nav.tsx: they leave the open thread once the host took
+  // MThread's tab body hands its commands to LeavingActions (app-nav.tsx: they leave the open thread once the host took
   // them, U8); every other command goes to the shared thread commands. By symbol: the tab body's run is a closure.
   const screen = declaration("MThread").code;
-  assert.match(screen, /if \(a === "thread\.settle"\) return p\.actions\.settle\(\[t\.id\]\);/);
-  assert.match(screen, /if \(a === "thread\.archive"\) return p\.actions\.archive\(\[t\.id\]\);/);
-  assert.match(screen, /if \(a === "thread\.snoozeUntilWait"\) return p\.actions\.snooze\(\{ action: "thread\.snoozeUntilWait", ids: \[t\.id\]/);
+  assert.match(screen, /if \(a === "thread\.settle"\) return actions\.settle\(\[t\.id\]\);/);
+  assert.match(screen, /if \(a === "thread\.archive"\) return actions\.archive\(\[t\.id\]\);/);
+  assert.match(screen, /if \(a === "thread\.snoozeUntilWait"\) return actions\.snooze\(\{ action: "thread\.snoozeUntilWait", ids: \[t\.id\]/);
 });
 
 test("the phone's thread menu shows Mark unseen as busy while it is on its way, as the desktop's does", () => {
