@@ -1,7 +1,7 @@
 // The phone's bottom sheets (split from phone.tsx). The New thread screen is phone-new.tsx.
 
-import { type PhoneProps } from "./phone-header.tsx";
 import { I } from "./phone-icons.tsx";
+import { useCommands, useInbox, useNav, useView } from "./shell-context.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import { layers } from "./back-layer.ts";
 import { type ComponentChildren } from "preact";
@@ -90,10 +90,14 @@ function MLoadSheet({ hosts, profiles, onClose }: { hosts: HostInfo[]; profiles:
   );
 }
 
-export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined }) {
+export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
+  const { store, profiles } = useView();
+  const nav = useNav();
+  const { commands, actions, projectActions } = useCommands();
+  const { list } = useInbox();
   const busyKeys = useContext(BusyCommandsContext);
   const handoverNavRef = useRef<string | null>(null);
-  const close = p.nav.back;
+  const close = nav.back;
   const { sheet, t } = p;
   const ids = sheet.ids ?? [];
   const goals = useGoals();
@@ -111,25 +115,25 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
   const goScreen = (n: Nav) =>
     after(() => {
       document.querySelectorAll(".m-scrim[data-ghost]").forEach((g) => g.remove());
-      p.nav.go(n);
+      nav.go(n);
     });
   if (sheet.kind === "snooze") {
-    return <SnoozeSheet ids={ids} title={ids.length === 1 ? p.store.threads[ids[0]]?.title : undefined} onClose={close} threads={ids.flatMap((id) => p.store.threads[id] ?? [])} onPick={(pick) => after(() => {
-      p.actions.snooze(snoozeCommand(pick, ids));
-      p.list.setSelecting(false);
-      p.list.setPicked(new Set());
+    return <SnoozeSheet ids={ids} title={ids.length === 1 ? store.threads[ids[0]]?.title : undefined} onClose={close} threads={ids.flatMap((id) => store.threads[id] ?? [])} onPick={(pick) => after(() => {
+      actions.snooze(snoozeCommand(pick, ids));
+      list.setSelecting(false);
+      list.setPicked(new Set());
     })()} />;
   }
-  if (sheet.kind === "load") return <MLoadSheet hosts={p.store.hostList} profiles={p.profiles} onClose={close} />;
+  if (sheet.kind === "load") return <MLoadSheet hosts={store.hostList} profiles={profiles} onClose={close} />;
   if (sheet.kind === "menu") {
     // V0.119, Decision 0049 (Pillar 2.3): Theme and Show tool details live exclusively in Settings → This device;
     // Project filtering lives exclusively in ScopeFilterBar's ProjectFilter (with inline search at 9+ projects).
     return (
       <MSheet onClose={close} label="More">
-        <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => p.list.setSelecting(true))} />
+        <Item label="Select threads" icon={<i class="m-ck" />} onClick={after(() => list.setSelecting(true))} />
         <Item label="Status" icon={<LineIcon name="house" />} sub="What needs you, what runs, what happened" onClick={goScreen({ screen: { name: "status" }, sheet: null })} />
-        <Item label="Changes" icon={<LineIcon name="layout-dashboard" />} sub={((t) => (t ? trainMark(t, p.store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(p.store.trains))} right={((n) => (n ? `${n} need you` : undefined))(needsCount(p.store.threads))} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
-        <MLoadItem hosts={p.store.hostList} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "load" } })} />
+        <Item label="Changes" icon={<LineIcon name="layout-dashboard" />} sub={((t) => (t ? trainMark(t, store.hostList.length > 1) : "Every change across threads, by stage"))(liveTrain(store.trains))} right={((n) => (n ? `${n} need you` : undefined))(needsCount(store.threads))} onClick={goScreen({ screen: { name: "changes" }, sheet: null })} />
+        <MLoadItem hosts={store.hostList} onClick={() => nav.replace({ ...nav.at, sheet: { kind: "load" } })} />
         <MSettingsItem onClick={goScreen({ screen: { name: "settings" }, sheet: null })} />
       </MSheet>
     );
@@ -139,17 +143,17 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     return (
       <MSheet onClose={close} label="Project">
         <div class="m-shh">{ids.length > 1 ? `Project for ${ids.length} threads` : "Project"}</div>
-        {ids.length === 1 && p.store.threads[ids[0]]?.title && <div class="dsub ell">{p.store.threads[ids[0]].title}</div>}
+        {ids.length === 1 && store.threads[ids[0]]?.title && <div class="dsub ell">{store.threads[ids[0]].title}</div>}
         <div class="m-pform">
           <ProjectPicker
-            projects={p.store.projects}
-            threads={ids.map((id) => p.store.threads[id]).filter(Boolean)}
+            projects={store.projects}
+            threads={ids.map((id) => store.threads[id]).filter(Boolean)}
             onPick={async (pr) => {
-              const e = await p.projectActions.move(ids, pr?.id ?? null);
+              const e = await projectActions.move(ids, pr?.id ?? null);
               if (!e) close();
             }}
             onCreate={async (name, folder, groupId) => {
-              const r = await p.projectActions.create(name, folder, ids, undefined, groupId);
+              const r = await projectActions.create(name, folder, ids, undefined, groupId);
               if (!r.error) close();
               return r.error;
             }}
@@ -163,15 +167,15 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     // V0.dialogs-review (31): what the desktop's selection bar offers, for the phone's selection: settle, snooze,
     // file in a project, archive (last, apart, as in a thread's own sheet). Snooze and Project open their sheets
     // over this one, with the picked threads.
-    const done = () => (p.list.setSelecting(false), p.list.setPicked(new Set()));
+    const done = () => (list.setSelecting(false), list.setPicked(new Set()));
     return (
       <MSheet onClose={close} label="Selected threads">
         <div class="m-shh">{ids.length} selected</div>
-        <Item label={`Settle ${ids.length}`} icon={<StateIcon state="settled" size={16} />} onClick={after(() => (p.actions.settle(ids, true), done()))} />
-        <Item label="Snooze…" icon={<StateIcon state="snoozed" size={16} />} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "snooze", ids } })} />
-        <Item label="Project…" icon={<LineIcon name="folder" />} onClick={() => p.nav.replace({ ...p.nav.at, sheet: { kind: "project", ids } })} />
+        <Item label={`Settle ${ids.length}`} icon={<StateIcon state="settled" size={16} />} onClick={after(() => (actions.settle(ids, true), done()))} />
+        <Item label="Snooze…" icon={<StateIcon state="snoozed" size={16} />} onClick={() => nav.replace({ ...nav.at, sheet: { kind: "snooze", ids } })} />
+        <Item label="Project…" icon={<LineIcon name="folder" />} onClick={() => nav.replace({ ...nav.at, sheet: { kind: "project", ids } })} />
         <div class="m-mig rule" role="group">
-          <Item label={`Archive ${ids.length}`} icon={I.close} onClick={after(() => (p.actions.archive(ids), done()))} />
+          <Item label={`Archive ${ids.length}`} icon={I.close} onClick={after(() => (actions.archive(ids), done()))} />
         </div>
       </MSheet>
     );
@@ -199,7 +203,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     return (
       <MSheet onClose={close} label="Goal">
         <div class="m-shh">{((x) => (x && !x.finishedAt ? "Add threads" : "Make it a goal"))(goals.of.get(t.id))}</div>
-        <GoalPicker lead={t} threads={p.store.threads} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />
+        <GoalPicker lead={t} threads={store.threads} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />
       </MSheet>
     );
   }
@@ -209,16 +213,16 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
     // V0.one-action-list: the same actions as the desktop's row menu (peek) and its header ⋯ menu (thread sheet),
     // run by the same dispatch. A sheet opens over this one (replace); a command closes the sheet first.
     const handlers: ActionHandlers = {
-      command: (command, id, args) => void p.commands.run(command, [id], args),
-      sheet: (kind, id) => p.nav.replace({ ...p.nav.at, sheet: { kind, ids: [id] } }),
+      command: (command, id, args) => void commands.run(command, [id], args),
+      sheet: (kind, id) => nav.replace({ ...nav.at, sheet: { kind, ids: [id] } }),
       navigate: (id) => goScreen({ screen: { name: "thread", id }, sheet: null })(),
       copy: (text) =>
         void navigator.clipboard?.writeText(text).then(
-          () => p.commands.notify("Copied"),
-          () => p.commands.showError("Could not copy"),
+          () => commands.notify("Copied"),
+          () => commands.showError("Could not copy"),
         ),
-      select: (id) => (p.list.setSelecting(true), p.list.setPicked(new Set([id]))),
-      own: { settle: (id) => p.actions.settle([id]), settleWhenDone: p.actions.settleWhenDone, archive: (id) => p.actions.archive([id]), markUnseen: p.actions.markUnseen, regenTitle: (id) => void p.commands.regenerateTitle(id),
+      select: (id) => (list.setSelecting(true), list.setPicked(new Set([id]))),
+      own: { settle: (id) => actions.settle([id]), settleWhenDone: actions.settleWhenDone, archive: (id) => actions.archive([id]), markUnseen: actions.markUnseen, regenTitle: (id) => void commands.regenerateTitle(id),
         openGoal: (id) => goals.open(goals.of.get(id)?.id ?? ""),
         leaveGoal: (id) => {
           const at = goals.of.get(id);
@@ -254,7 +258,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         case "markUnseen":
           return { icon: <StateIcon state="done" size={16} /> };
         case "project":
-          return { icon: <ProjectIcon project={projectOf(t, p.store.projects)} name={projectName(t, p.store.projects)} size={18} />, right: projectName(t, p.store.projects) };
+          return { icon: <ProjectIcon project={projectOf(t, store.projects)} name={projectName(t, store.projects)} size={18} />, right: projectName(t, store.projects) };
         case "archive":
         case "unarchive":
           return { icon: I.close };
@@ -282,7 +286,7 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
             </div>
             {t.summary && (
               <div class="m-pkb prose">
-                {threadProvider(t, p.profiles).name}: {t.summary}
+                {threadProvider(t, profiles).name}: {t.summary}
               </div>
             )}
             {d && (
@@ -319,21 +323,21 @@ export function MSheets(p: PhoneProps & { sheet: Sheet; t: Thread | undefined })
         <div class="m-shh">Hand over</div>
         <HandoverForm
           t={t}
-          profiles={profilesOf(t, p.profiles)}
-          projects={p.store.projects}
+          profiles={profilesOf(t, profiles)}
+          projects={store.projects}
           onClose={() => {
             const next = handoverNavRef.current;
             handoverNavRef.current = null;
             if (next) goScreen({ screen: { name: "thread", id: next }, sheet: null })();
             else close();
           }}
-          onConfirm={(pr, m, e) => p.commands.handover(t.id, pr, m, e)}
-          also={quotaPeers(t, p.store.threads)}
+          onConfirm={(pr, m, e) => commands.handover(t.id, pr, m, e)}
+          also={quotaPeers(t, store.threads)}
           all={!!sheet.all}
-          onConfirmMany={(pr, moves) => p.commands.handoverMany(pr, moves)}
+          onConfirmMany={(pr, moves) => commands.handoverMany(pr, moves)}
           onConfirmHost={async (args) => {
             handoverNavRef.current = null;
-            const r = await p.commands.handoverHost(t.id, args);
+            const r = await commands.handoverHost(t.id, args);
             if (r.error) return r.error;
             if (r.threadId) handoverNavRef.current = r.threadId;
             return null;

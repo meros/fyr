@@ -43,8 +43,8 @@ test("the pane's motion stops under reduced motion", () => {
 
 test("the pane transition starts only from the list's click, the owner's own press (SPEC U26)", () => {
   const callers = filesMatching(/\bpaneTransition\(/).filter((f) => f !== declaration("paneTransition").path);
-  assert.deepEqual(callers, [declaration("App").path], "the shell is the one caller");
-  const app = declaration("App").code;
+  assert.deepEqual(callers, [declaration("DesktopApp").path], "the desktop shell is the one caller");
+  const app = declaration("DesktopApp").code;
   assert.equal(app.match(/\bpaneTransition\(/g)?.length, 1, "one call site");
   assert.match(app, /onClick=\{\(id\) => \(route\.kind === "thread" && id === route\.id \? openThread\(id\) : paneTransition\(/, "in the list's onClick");
 });

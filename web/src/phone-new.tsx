@@ -1,23 +1,26 @@
 // Decision 0049 (Pillar 5.2): Phone New thread screen backed by the shared flat NewThreadFormView.
 
-import { type PhoneProps } from "./phone-header.tsx";
+import { useCommands, useNav, useView } from "./shell-context.tsx";
 import { NewThreadFormView } from "./new-thread-view.tsx";
 
-export function MNew(p: PhoneProps) {
+export function MNew() {
+  const { store, profiles, filters } = useView();
+  const nav = useNav();
+  const { actions, projectActions } = useCommands();
   return (
     <NewThreadFormView
-      onAddProject={p.projectActions.add}
-      projects={p.store.projects}
-      projectGroups={p.store.projectGroups}
-      groupProviders={p.store.groupProvidersByHost}
-      profiles={p.profiles}
-      hosts={p.store.hostList}
-      threads={Object.values(p.store.threads)}
-      projectFilter={p.filters.sel.project}
-      clockOffset={p.store.clockOffset}
-      onClose={p.nav.back}
-      onCreate={p.actions.create}
-      onNewProject={(name, folder, host, groupId) => p.projectActions.create(name, folder, [], host, groupId)}
+      onAddProject={projectActions.add}
+      projects={store.projects}
+      projectGroups={store.projectGroups}
+      groupProviders={store.groupProvidersByHost}
+      profiles={profiles}
+      hosts={store.hostList}
+      threads={Object.values(store.threads)}
+      projectFilter={filters.sel.project}
+      clockOffset={store.clockOffset}
+      onClose={nav.back}
+      onCreate={actions.create}
+      onNewProject={(name, folder, host, groupId) => projectActions.create(name, folder, [], host, groupId)}
     />
   );
 }
