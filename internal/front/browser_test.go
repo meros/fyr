@@ -2,6 +2,7 @@ package front
 
 import (
 	"encoding/json"
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/httpguard"
 	"net/http"
 	"net/http/httptest"
@@ -67,7 +68,7 @@ func (f *endpointPush) NotifyOne(user, endpoint string, pl push.Payload) int {
 func TestPushEndpoints(t *testing.T) {
 	t.Parallel()
 	fp := &endpointPush{subs: map[string]string{}}
-	mux := http.NewServeMux()
+	mux := access.NewMux()
 	pushRoutes(mux, fp, nil)
 	hs := httptest.NewServer(httpguard.Browser("", mux))
 	defer hs.Close()

@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/meros/fyr/internal/access"
+	"github.com/meros/fyr/internal/front"
 	"github.com/meros/fyr/internal/identity"
+	"github.com/meros/fyr/internal/server"
 	"github.com/meros/fyr/internal/testkit/authtest"
 )
 
@@ -110,7 +112,8 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 	if n < 80 {
 		t.Fatalf("only %d write kinds walked", n)
 	}
-	for pat, c := range access.HostRoutes() {
+	for _, r := range server.Routes().Routes() {
+		pat, c := r.Pattern, r.Class
 		method, path := concrete(pat)
 		if !c.IsWrite() || method == "" {
 			continue
@@ -130,7 +133,8 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 			t.Errorf("%s: %d %.200s (want 403 trust)", what, code, body)
 		}
 	}
-	for pat, c := range access.FrontRoutes() {
+	for _, r := range front.Routes().Routes() {
+		pat, c := r.Pattern, r.Class
 		method, path := concrete(pat)
 		if !c.IsWrite() || method == "" {
 			continue

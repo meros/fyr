@@ -394,7 +394,7 @@ func TestForwardOpenRedirectsToTheForwardOrTheServerItself(t *testing.T) {
 	desk := testID("desk")
 	open := func(hostHeader, query string, via func(http.Handler) http.Handler) *http.Response {
 		r := httptest.NewRequest("GET", "http://"+hostHeader+"/forward/open?"+query, nil)
-		h := rig.f.mux().ServeMux
+		h := rig.f.mux()
 		if via != nil {
 			return serveOne(via(h), r)
 		}

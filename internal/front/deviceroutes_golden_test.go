@@ -14,6 +14,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/session"
 )
@@ -257,7 +258,7 @@ func TestDeviceRoutesGolden(t *testing.T) {
 		fx := newDeviceFixture(t, withPeer)
 		h := fx.f.Handler()
 		if bare { // the routes alone: their own guard, without the front's middleware
-			mux := http.NewServeMux()
+			mux := access.NewMux()
 			fx.f.authAPI(mux)
 			fx.f.peerAPI(mux)
 			h = mux

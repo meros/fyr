@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -12,13 +13,14 @@ import (
 
 	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/peer"
+	"github.com/meros/fyr/internal/server"
 	"github.com/meros/fyr/internal/session"
 )
 
-// V0.access-classes (decision 0042 rule 2): every route of the front, with
-// every optional part on, has a class in the one table, and the table names
-// no route the front does not have.
-func TestEveryFrontRouteHasAClass(t *testing.T) {
+// V0.access-classes (decision 0042 rule 2): the routes the lock gate reads
+// classes from (Routes) are the routes a front with every optional part
+// serves, with the same classes.
+func TestRoutesAreTheFullFrontsRoutes(t *testing.T) {
 	t.Parallel()
 	a, err := session.Open(&memKV{}, nil)
 	if err != nil {
@@ -27,16 +29,57 @@ func TestEveryFrontRouteHasAClass(t *testing.T) {
 	f := New(Options{ID: "FRNT-0000-0000-0000", Name: "front", Auth: a, Store: &memKV{}, Push: &fakePush{},
 		Peer: &peer.Env{}, WellKnown: func() peer.WellKnown { return peer.WellKnown{} },
 		Web: fstest.MapFS{"index.html": {Data: []byte("<title>Fyr</title>")}}}, nil)
-	table := access.FrontRoutes()
-	got := f.RoutePatterns()
-	for _, p := range got {
-		if _, ok := table[p]; !ok {
-			t.Errorf("the front's route %q has no class in internal/access: add it as read, view or write", p)
+	if got, want := f.mux().Routes(), Routes().Routes(); !slices.Equal(got, want) {
+		t.Errorf("a full front serves\n%v\nRoutes are\n%v", got, want)
+	}
+}
+
+// routes.golden (internal/access) lists the class of every route of the host
+// and of the front, as they are registered. It is what a security review
+// reads: a change of a route or of its class shows there.
+func TestRoutesGolden(t *testing.T) {
+	t.Parallel()
+	const golden = "../access/routes.golden"
+	got := access.Listing(server.Routes().Routes(), Routes().Routes())
+	if *updateGolden {
+		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	for p := range table {
-		if !slices.Contains(got, p) {
-			t.Errorf("internal/access names %q, which the front does not serve", p)
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(want) != got {
+		t.Errorf("internal/access/routes.golden differs from the routes the host and the front register. "+
+			"Review every changed class (a write or trust route a read-only client may now call is a hole), "+
+			"then run go test ./internal/front -run TestRoutesGolden -update and commit the file.\n%s", got)
+	}
+}
+
+// V0.access-classes (decision 0042 rule 2): a request no route serves is
+// write, and the method decides nothing: a POST can be a read.
+func TestWhatNoRouteServesIsWrite(t *testing.T) {
+	t.Parallel()
+	host := server.Routes()
+	f := &Front{opt: Options{HostRoutes: host}}
+	for _, c := range []struct {
+		got, want access.Class
+		what      string
+	}{
+		{host.Class("GET", "/api/state"), access.Read, "the state"},
+		{host.Class("POST", "/api/threads/t_1/files/stat"), access.Read, "a POST that reads"},
+		{host.Class("POST", "/api/board/visit"), access.View, "a POST that changes the view"},
+		{host.Class("POST", "/api/command"), access.ByKind, "a command"},
+		{host.Class("GET", "/api/command"), access.Write, "a method the route does not take"},
+		{host.Class("PUT", "/api/state"), access.Write, "another method on a read's path"},
+		{host.Class("GET", "/api/nothing/here"), access.Write, "a route nobody classified"},
+		{f.routeAccess("POST", "/api/front/push/prefs"), access.View, "this device's push prefs"},
+		{f.routeAccess("POST", "/api/front/peer/join"), access.Trust, "joining an install"},
+		{f.routeAccess("POST", "/api/front/auth/readonly"), access.Trust, "a read-only switch"},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: %s (want %s)", c.what, c.got, c.want)
 		}
 	}
 }
@@ -79,6 +122,7 @@ func TestEveryFrontCommandHasAClass(t *testing.T) {
 // route; a host's call through the front has the class of the host's route.
 func TestTheClassOfACall(t *testing.T) {
 	t.Parallel()
+	f := &Front{opt: Options{HostRoutes: server.Routes()}}
 	for _, c := range []struct {
 		method, path string
 		want         access.Class
@@ -97,7 +141,7 @@ func TestTheClassOfACall(t *testing.T) {
 		{"DELETE", "/api/h/HOST-0000-0000-0000/threads/t_1", access.Write},
 		{"GET", "/index.html", access.Read},
 	} {
-		if got := routeAccess(c.method, c.path); got != c.want {
+		if got := f.routeAccess(c.method, c.path); got != c.want {
 			t.Errorf("%s %s: %s (want %s)", c.method, c.path, got, c.want)
 		}
 	}

@@ -3,7 +3,7 @@ package front
 // V0.readonly-client (decision 0042, slice 1): a client the owner switched to
 // read-only reads everything and changes only its own view. The front that
 // holds its session refuses its writes before it forwards anything, by the
-// class of the call in the one table (internal/access), and names it
+// class of the call (routeAccess), and names it
 // access=read to every host, which refuses them too.
 
 import (
@@ -77,7 +77,7 @@ func (f *Front) lockGate(next http.Handler) http.Handler {
 			}
 			lockedRefusal(w)
 		}
-		c := routeAccess(r.Method, r.URL.Path)
+		c := f.routeAccess(r.Method, r.URL.Path)
 		what := r.Method + " " + r.URL.Path
 		switch {
 		case allows(c):

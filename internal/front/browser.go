@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/push"
@@ -81,11 +82,12 @@ func noCacheIndex(next http.Handler) http.Handler {
 
 // pushRoutes serves the Web Push endpoints (V0.15) for p: a host's before
 // decision 0016, a front's since V0.54 (the front holds the device data).
-func pushRoutes(mux muxer, p Pusher, onSub func(r *http.Request, endpoint string)) {
-	mux.HandleFunc("GET /api/front/push/key", func(w http.ResponseWriter, r *http.Request) {
+// They change only this device's subscription and what it is told (view).
+func pushRoutes(mux *access.Mux, p Pusher, onSub func(r *http.Request, endpoint string)) {
+	mux.HandleFunc("GET /api/front/push/key", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, map[string]string{"publicKey": p.PublicKey()})
 	})
-	mux.HandleFunc("POST /api/front/push/subscribe", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/push/subscribe", access.View, func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Subscription push.Subscription `json:"subscription"`
 			Device       string            `json:"device"`
@@ -102,7 +104,7 @@ func pushRoutes(mux muxer, p Pusher, onSub func(r *http.Request, endpoint string
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
-	mux.HandleFunc("POST /api/front/push/unsubscribe", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/push/unsubscribe", access.View, func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Endpoint string `json:"endpoint"`
 		}
@@ -116,7 +118,7 @@ func pushRoutes(mux muxer, p Pusher, onSub func(r *http.Request, endpoint string
 		p.Unsubscribe(b.Endpoint)
 		api.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
-	mux.HandleFunc("POST /api/front/push/status", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/push/status", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Endpoint string `json:"endpoint"`
 		}
@@ -126,7 +128,7 @@ func pushRoutes(mux muxer, p Pusher, onSub func(r *http.Request, endpoint string
 		api.WriteJSON(w, 200, map[string]bool{"known": b.Endpoint != "" && p.Known(b.Endpoint)})
 	})
 	// V0.207: what this device hides, so its pushes leave those out.
-	mux.HandleFunc("POST /api/front/push/hidden", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/push/hidden", access.View, func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Endpoint string `json:"endpoint"`
 			push.Hidden
@@ -146,7 +148,7 @@ func pushRoutes(mux muxer, p Pusher, onSub func(r *http.Request, endpoint string
 		api.WriteJSON(w, 200, map[string]any{"ok": known})
 	})
 	// V0.notification-polish: what this device wants to be told about.
-	mux.HandleFunc("POST /api/front/push/prefs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/push/prefs", access.View, func(w http.ResponseWriter, r *http.Request) {
 		b := struct {
 			Endpoint string `json:"endpoint"`
 			push.Prefs
@@ -167,7 +169,8 @@ func pushRoutes(mux muxer, p Pusher, onSub func(r *http.Request, endpoint string
 	})
 	// The test goes to the device that asked (V0.notification-polish); a
 	// client from before that names none and reaches every device.
-	mux.HandleFunc("POST /api/front/push/test", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/push/test", access.View, func( // goes to the device that asked
+		w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Endpoint string `json:"endpoint"`
 		}

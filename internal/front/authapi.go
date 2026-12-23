@@ -2,6 +2,7 @@ package front
 
 import (
 	"context"
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/httpguard"
 	"log"
 	"net/http"
@@ -258,7 +259,7 @@ type AuthState struct {
 // that need a signed-in device; trust-widening ones (approve, allow, add)
 // need the passkey step-up. The device operations are deviceOps, mounted
 // here with the browser's guard.
-func (f *Front) authAPI(mux muxer) {
+func (f *Front) authAPI(mux *access.Mux) {
 	st := f.opt.Auth
 	if st == nil {
 		return
@@ -270,7 +271,7 @@ func (f *Front) authAPI(mux muxer) {
 		}
 		return p, ok
 	}
-	mux.HandleFunc("GET /api/front/auth/state", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/front/auth/state", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := signedIn(r); !ok {
 			f.signedOut(w, r, false, nil)
 			return
@@ -290,12 +291,12 @@ func (f *Front) authAPI(mux muxer) {
 		}
 		return p, f.stepUp(w, r)
 	}
-	for _, op := range deviceOps {
+	for _, op := range deviceOps { // each changes who is trusted
 		if _, p := op.paths(); p != "" {
-			mux.HandleFunc("POST "+p, op.browserHandler(f, need, wide))
+			mux.HandleFunc("POST "+p, access.Trust, op.browserHandler(f, need, wide))
 		}
 	}
-	mux.HandleFunc("POST /api/front/auth/deny", guarded(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
+	mux.HandleFunc("POST /api/front/auth/deny", access.Trust, guarded(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
 		func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
 			p, _ := signedIn(r)
 			return map[string]any{"ok": st.Deny(b.ID, "device:"+p.ID)}, nil

@@ -21,6 +21,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/kvstore"
 	"io"
@@ -99,6 +100,10 @@ type Options struct {
 	// Push sends this front's notifications to its devices (V0.54); nil
 	// sends none.
 	Push Pusher
+	// HostRoutes are the host protocol's routes and their classes
+	// (server.Routes): the lock gate classes a read-only client's call to a
+	// host by them. Nil classes every host's call write.
+	HostRoutes *access.Mux
 	// NotifyDelay is how long done and blocked wait before they push;
 	// default notify.Delay.
 	NotifyDelay time.Duration
@@ -532,17 +537,17 @@ func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
 // mux is the browser API's routes: a host's calls by its install id in the
 // path, the front's own under /api/front/, and nothing else under /api/
 // (decision 0031 2.8, V0.old-routes-end): there is no default host.
-func (f *Front) mux() *routeMux {
-	mux := &routeMux{ServeMux: http.NewServeMux()}
-	mux.HandleFunc("GET /api/front/stream", f.serveStream(f.hub))
-	mux.HandleFunc("GET /api/front/state", f.frontState)
-	mux.HandleFunc("POST /api/front/command", f.frontCommandRoute)
+func (f *Front) mux() *access.Mux {
+	mux := access.NewMux()
+	mux.HandleFunc("GET /api/front/stream", access.Read, f.serveStream(f.hub))
+	mux.HandleFunc("GET /api/front/state", access.Read, f.frontState)
+	mux.HandleFunc("POST /api/front/command", access.ByKind, f.frontCommandRoute)
 	// V0.54, V0.85: device data lives on the front: presence (the shown
 	// thread's host raises its weight) and push.
-	mux.HandleFunc("POST /api/front/presence", f.presenceRoute2)
-	mux.HandleFunc("POST /api/front/forward", f.forwardGrant) // V0.forwarded-ports
-	mux.HandleFunc("GET /forward/open", f.forwardOpen)
-	mux.HandleFunc(hostPrefix+"{id}/{rest...}", f.hostRoute) // decision 0031: the one handler of a host's calls
+	mux.HandleFunc("POST /api/front/presence", access.View, f.presenceRoute2)
+	mux.HandleFunc("POST /api/front/forward", access.Write, f.forwardGrant) // V0.forwarded-ports; a write (0042 Amendment 1 (4))
+	mux.HandleFunc("GET /forward/open", access.Write, f.forwardOpen)
+	mux.HandleFunc(hostPrefix+"{id}/{rest...}", access.ByHost, f.hostRoute) // decision 0031: the one handler of a host's calls
 	if f.opt.Push != nil {
 		pushRoutes(mux, f.opt.Push, func(r *http.Request, endpoint string) {
 			if p, ok := signedIn(r); ok { // a revoke drops what this device's session subscribed
@@ -550,15 +555,15 @@ func (f *Front) mux() *routeMux {
 			}
 		})
 	}
-	f.authAPI(mux) // Settings → Devices (decision 0030 3.4)
-	f.peerAPI(mux) // Settings → Hosts: the roster, the invite (3.6)
-	mux.HandleFunc("/api/", notAHostRoute)
-	mux.HandleFunc("/mcp", http.NotFound) // agents talk to their host
-	if f.opt.WellKnown != nil {           // V0.123: who this install is, for the pairing
-		mux.Handle("GET /.well-known/fyr", peer.WellKnownHandler(f.opt.WellKnown))
+	f.authAPI(mux)                                      // Settings → Devices (decision 0030 3.4)
+	f.peerAPI(mux)                                      // Settings → Hosts: the roster, the invite (3.6)
+	mux.HandleFunc("/api/", access.Read, notAHostRoute) // answers that it is not a host's route
+	mux.HandleFunc("/mcp", access.Read, http.NotFound)  // agents talk to their host
+	if f.opt.WellKnown != nil {                         // V0.123: who this install is, for the pairing
+		mux.Handle("GET /.well-known/fyr", access.Read, peer.WellKnownHandler(f.opt.WellKnown))
 	}
 	if f.opt.Web != nil {
-		mux.Handle("/", f.webClient())
+		mux.Handle("/", access.Read, f.webClient()) // the web client's files
 	}
 	return mux
 }
