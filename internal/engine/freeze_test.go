@@ -188,6 +188,40 @@ func TestGuardNeverFreezesAService(t *testing.T) {
 	}
 }
 
+// V0.guard-nix-elsewhere: a job whose memory runs elsewhere (a nix client,
+// its builds under nix-daemon) is passed over; the next job is frozen.
+func TestGuardPassesOverAJobWhoseMemoryIsElsewhere(t *testing.T) {
+	t.Parallel()
+	e, _, now := bare(t)
+	p := slots.New(3)
+	p.Now = e.Now
+	e.UseSlots(p)
+	a, nix, c := bareThread(t, e), bareThread(t, e), bareThread(t, e)
+	for _, id := range []string{a, nix, c} {
+		running(e, id)
+	}
+	p.Acquire(a, resource.Test)
+	setClock(now, now.Add(time.Minute))
+	p.Acquire(c, resource.Test)
+	setClock(now, now.Add(time.Minute))
+	p.Acquire(nix, resource.Test) // the newest: it would be frozen first
+	free := 0.05
+	e.SlotPolicy = resource.DefaultPolicy
+	e.SlotSignals = func() resource.Signals {
+		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
+	}
+	e.SlotGrowth = func(string) uint64 { return 0 }
+	e.JobElsewhere = func(th string) bool { return th == nix }
+	frozen := map[string]bool{}
+	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
+	e.SlotThaw = func(o string) { delete(frozen, o) }
+	guardDeps(t, e)
+	e.Tick()
+	if frozen[nix] || !frozen[c] {
+		t.Fatalf("frozen %v: the nix client %s must run, %s is next", frozen, nix, c)
+	}
+}
+
 // an admission after a wait says how long the job waited.
 func TestAdmissionAfterAQueueLogsTheWait(t *testing.T) {
 	e, _, now := bare(t)

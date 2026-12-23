@@ -191,6 +191,10 @@ type SlotDeps struct {
 	// stack, `docker compose up`): the guard never freezes it (decision 0036
 	// (D), E4). Nil until the service class lands; then nothing is a service.
 	GuardService func(thread string) bool
+	// JobElsewhere says thread's job is a client whose heavy work runs outside
+	// the agents' slice (a nix build under nix-daemon): the guard does not
+	// freeze it. Nil: no job is.
+	JobElsewhere func(thread string) bool
 }
 
 // UndeclaredDeps are for heavy work nobody declared. Undeclared lists

@@ -32,3 +32,31 @@ func TestJobGroupsHoldsAServiceInTheJobOrUndeclaredWork(t *testing.T) {
 		}
 	}
 }
+
+// JobProcs reads each process of the job cgroup (and a cgroup under it), with
+// its command line and memory; the CLI's processes are not the job's.
+func TestJobGroupsJobProcs(t *testing.T) {
+	t.Parallel()
+	root, proc := t.TempDir(), t.TempDir()
+	g := &JobGroups{Tree: &Tree{root: root}, Proc: proc}
+	th := "t_1"
+	td := g.threadDir(th)
+	write := func(path, body string) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(td, "cli", "cgroup.procs"), "10\n")
+	write(filepath.Join(td, JobDir, "cgroup.procs"), "20\n")
+	write(filepath.Join(td, JobDir, "part", "cgroup.procs"), "21\n")
+	write(filepath.Join(proc, "20", "cmdline"), "nix\x00flake\x00check\x00-L\x00")
+	write(filepath.Join(proc, "20", "statm"), "1000 300 100 0 0 0 0\n")
+	write(filepath.Join(proc, "21", "cmdline"), "tail\x00-20\x00")
+	got := g.JobProcs(th)
+	if len(got) != 2 || got[0].PID != 20 || got[0].Cmdline != "nix flake check -L" || got[0].RSS != 200*uint64(PageSize()) || got[1].PID != 21 || got[1].RSS != 0 {
+		t.Fatalf("JobProcs = %+v", got)
+	}
+}

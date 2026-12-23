@@ -253,7 +253,8 @@ func (t *tick) cycled(thread string) bool {
 // most (freezing a job that uses none frees nothing and stops
 // nothing), the newest of equals. decision 0036 E4, Buck2's
 // "forward progress": never the keeper, which always runs, and never a
-// service. The keeper is the oldest hold of the highest rank, or "" when
+// service, nor a job whose memory lives elsewhere (View.Elsewhere: a nix
+// client, whose builds run on under nix-daemon). The keeper is the oldest hold of the highest rank, or "" when
 // undeclared work outranks every hold: then that work is what runs. A hold
 // thawed before may be frozen again, up to the thaw cap (cycled).
 func (t *tick) freezeVictim(held []resource.Holder, keep string) (resource.Holder, bool) {
@@ -263,6 +264,10 @@ func (t *tick) freezeVictim(held []resource.Holder, keep string) (resource.Holde
 	found := false
 	for _, h := range held {
 		if h.Priority || h.Owner == keep || t.cycled(h.Owner) || t.in.View.Service(h.Owner) {
+			continue
+		}
+		if t.in.View.Elsewhere(h.Owner) {
+			t.once("elsewhere:"+h.Owner, fmt.Sprintf("not freezing thread=%s: its job is a client whose builds run outside Fyr's slice (nix-daemon); a freeze frees little and stalls them", h.Owner))
 			continue
 		}
 		grew, r := t.in.View.Growth(h.Owner), t.rank(h.Owner)

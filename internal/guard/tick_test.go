@@ -23,6 +23,7 @@ type fakeView struct {
 	wall    time.Duration
 	unknown map[string]bool
 	rank    map[string]int
+	away    map[string]bool // the job's memory lives outside the agents' slice
 }
 
 func (v *fakeView) Growth(th string) uint64                { return v.growth[th] }
@@ -38,6 +39,7 @@ func (v *fakeView) Class(string) string                    { return "make test" 
 func (v *fakeView) Rerunnable(string, string) string       { return v.rerun }
 func (v *fakeView) Exists(th string) bool                  { return !v.unknown[th] }
 func (v *fakeView) Rank(th string) int                     { return v.rank[th] }
+func (v *fakeView) Elsewhere(th string) bool               { return v.away[th] }
 
 var t0 = time.Date(2026, 11, 20, 7, 0, 0, 0, time.UTC)
 
@@ -170,6 +172,34 @@ func TestTickNeverFreezesAServiceOrTheLastJob(t *testing.T) {
 	h = &host{ok: true, sig: critical()}
 	if st := Run(in, State{}, h.apply); len(st.Frozen) != 0 {
 		t.Fatalf("froze the only job: %+v", st.Frozen)
+	}
+}
+
+// A job whose memory lives outside the agents' slice (a nix client whose
+// builds run under nix-daemon) is passed over: freezing it frees little and
+// stalls its builds. On 23 Dec the guard froze a `nix flake check -L` client
+// for 4m38s, its newest and most grown hold, while the builds ran on.
+func TestTickPassesOverWorkWhoseMemoryIsElsewhere(t *testing.T) {
+	v := &fakeView{growth: map[string]uint64{"b": 9e8, "c": 3e8}, away: map[string]bool{"b": true}}
+	in := inputs(v, critical(), hold("a", time.Hour), hold("b", time.Minute), hold("c", 2*time.Minute))
+	h := &host{ok: true, sig: critical()}
+	if st := Run(in, State{}, h.apply); len(st.Frozen) != 1 || st.Frozen[0].Owner != "c" {
+		t.Fatalf("want c frozen, not the nix client b: %+v", st.Frozen)
+	}
+	// with only the keeper beside it, nothing is frozen, and the guard says why once
+	in = inputs(v, critical(), hold("a", time.Hour), hold("b", time.Minute))
+	h = &host{ok: true, sig: critical()}
+	if st := Run(in, State{}, h.apply); len(st.Frozen) != 0 || slices.Contains(h.kinds(), Freeze) {
+		t.Fatalf("froze the nix client: %+v", st.Frozen)
+	}
+	said := false
+	for _, d := range h.applied {
+		if d.Kind == Log && strings.Contains(d.Msg, "thread=b") && strings.Contains(d.Msg, "outside") {
+			said = true
+		}
+	}
+	if !said {
+		t.Fatalf("the guard did not say why it passed over b: %+v", h.applied)
 	}
 }
 
