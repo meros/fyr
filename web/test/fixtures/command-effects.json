@@ -584,7 +584,7 @@
         "attention": {
           "state": "snoozed",
           "section": "snoozed",
-          "reason": "until 1 Jan 01:00"
+          "reason": "until 1 Jan 00:00"
         },
         "view": {
           "user": "owner",
@@ -1494,7 +1494,7 @@
         "attention": {
           "state": "snoozed",
           "section": "snoozed",
-          "reason": "until 1 Jan 01:00"
+          "reason": "until 1 Jan 00:00"
         },
         "view": {
           "user": "owner",

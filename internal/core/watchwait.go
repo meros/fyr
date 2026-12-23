@@ -40,8 +40,9 @@ func namedWatch(r Rule) bool {
 
 // WatchWaitText is the Waiting reason of a thread with armed agent watches,
 // or "" when it has none: "Wakes 07:00: check the soak test", "Waiting for
-// PR #1009 to go live", with "+N more" for the rest. Times are the host's local time, as
-// UnresponsiveText's; the date shows when it is not today.
+// PR #1009 to go live", with "+N more" for the rest. Times are in now's
+// location (the host's local time when now is time.Now()); the date shows when
+// it is not today.
 func WatchWaitText(t *Thread, now time.Time) string {
 	return watchWait(t, now, func(Rule) bool { return true })
 }
@@ -101,11 +102,11 @@ func watchText(t *Thread, w When, now time.Time) string {
 	return "watching"
 }
 
-// wakeClock formats at in the host's local time, adding the date when it is
-// not today.
+// wakeClock formats t in now's location (the host's local time when now is
+// time.Now()), adding the date when it is not today.
 func wakeClock(t, now time.Time) string {
-	at, n := t.Local(), now.Local()
-	if at.Year() == n.Year() && at.YearDay() == n.YearDay() {
+	at := t.In(now.Location())
+	if at.Year() == now.Year() && at.YearDay() == now.YearDay() {
 		return at.Format("15:04")
 	}
 	return at.Format("2 Jan 15:04")
