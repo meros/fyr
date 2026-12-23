@@ -100,6 +100,10 @@ type Use struct {
 	CPUMax    float64  `json:"cpuMax"`        // cores, 0 without a cap
 	Memory    uint64   `json:"memory"`
 	MemoryMax uint64   `json:"memoryMax"` // 0 without a limit
+	// Working is the working set, memory.current less inactive_file: what
+	// the guard's wake rule reads, since the kernel drops inactive cache at
+	// no cost (V0.guard-wake-working-set). Memory stays the raw reading.
+	Working uint64 `json:"-"`
 }
 
 // ThreadLoad is one cgroup under agents/: a thread's id, or "self-deploy".
@@ -431,6 +435,7 @@ func (s *Sampler) readTrees(l *Load, now time.Time) {
 			sum, some = sum+c, true
 		}
 		a.Memory += rd.Work
+		a.Working += rd.Work
 		l.Threads = append(l.Threads, t)
 	}
 	if some {
@@ -483,7 +488,7 @@ func (s *Sampler) Signals() resource.Signals {
 		sig.CPU, sig.Memory = l.Capacity.CPU, l.Capacity.Memory
 	}
 	if l.Agents != nil {
-		sig.AgentsMem = l.Agents.Memory
+		sig.AgentsMem = l.Agents.Working
 	}
 	// a fresh trigger is a critical stall for
 	// admission's hold and the guard alike, whatever avg10 says yet.
@@ -502,9 +507,10 @@ func (s *Sampler) Triggered() {
 	s.trig.Store(s.now().UnixNano())
 }
 
-// ThreadMemory is thread's memory at the last read (its cgroup, or its
-// process tree); 0 when unknown. the guard keeps what a job
-// held when it froze it.
+// ThreadMemory is thread's working set at the last read (its cgroup less
+// its inactive page cache, or its process tree); 0 when unknown. The guard
+// keeps what a job held when it froze it, and measures it the way it
+// measures the agents (V0.guard-wake-working-set).
 func (s *Sampler) ThreadMemory(thread string) uint64 {
 	p := s.pub.Load()
 	if p == nil {
@@ -512,7 +518,7 @@ func (s *Sampler) ThreadMemory(thread string) uint64 {
 	}
 	for _, t := range p.Threads {
 		if t.ID == thread {
-			return t.Memory
+			return t.Working
 		}
 	}
 	return 0
@@ -605,6 +611,10 @@ func (s *Sampler) get() Load {
 		l.CgroupLayout = s.Tree.Layout()
 		agents := s.Tree.AgentsDir()
 		a := &Use{Memory: cgroup.ReadBytes(filepath.Join(agents, "memory.current")), MemoryMax: cgroup.ReadBytes(filepath.Join(agents, "memory.max"))}
+		a.Working = a.Memory
+		if in, ok := cgroup.ReadKey(filepath.Join(agents, "memory.stat"), "inactive_file"); ok && in <= a.Memory {
+			a.Working -= in
+		}
 		if u, ok := cgroup.ReadKey(filepath.Join(agents, "cpu.stat"), "usage_usec"); ok {
 			a.CPU = cpu("", u)
 		}
