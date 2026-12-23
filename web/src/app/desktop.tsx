@@ -13,7 +13,7 @@ import { GoalPane } from "../features/goals/goal-ui.tsx";
 import type { Thread } from "../state/types/thread.ts";
 import { MOCK_OK_HOLD } from "../api/index.ts";
 import { sectionOf, type SectionKey } from "../features/inbox/inbox-order.ts";
-import { bannerDeploy, type View } from "../state/store.ts";
+import { bannerDeploy, stillLoading, type View } from "../state/store.ts";
 import { setAtEnd } from "../state/seen.ts";
 import { keyHints } from "./keys.ts";
 import { SetupInboxCard } from "../features/hosts/setup-ui.tsx";
@@ -171,7 +171,7 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
       }
       return (
         <section class="th empty-th">
-          <div class="sys">{store.loaded ? "This thread is not here anymore." : store.connShown === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
+          <div class="sys">{store.loaded && stillLoading(store) ? "Loading the thread…" : store.loaded ? "This thread is not here anymore." : store.connShown === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
         </section>
       );
     }

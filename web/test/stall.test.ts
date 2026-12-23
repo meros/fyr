@@ -23,12 +23,14 @@ test("the stream replaces a host's stall, and the newest after the dismissed tim
   const other = { host: "lab", ...a, at: "2026-11-17T12:00:00Z" };
   assert.equal(viewOf(setStall(s, hid("L"), other)).stalls.length, 2, "each host keeps its own");
   const list = viewOf(setStall(s, hid("L"), other)).stalls;
-  assert.equal(shownStall(list, null)?.at, later.at);
-  assert.equal(shownStall(list, stallKey(list[0])), null, "× hides the older stall of the other host too");
-  assert.equal(shownStall(list, "2026-11-17T12:05:00Z")?.at, later.at, "a stall after the dismissed time shows");
-  assert.equal(shownStall(list, "desk@2026-11-17T12:10:00Z"), null, "a key stored before (host@time) is read by its time");
-  assert.equal(shownStall(list, "junk")?.at, later.at);
-  assert.equal(shownStall([], null), null);
+  const now = Date.parse("2026-11-17T12:15:00Z");
+  assert.equal(shownStall(list, null, now)?.at, later.at);
+  assert.equal(shownStall(list, null, now + 3600_000), null, "V0.owner-words: a stall that is over leaves the screen by itself");
+  assert.equal(shownStall(list, stallKey(list[0]), now), null, "× hides the older stall of the other host too");
+  assert.equal(shownStall(list, "2026-11-17T12:05:00Z", now)?.at, later.at, "a stall after the dismissed time shows");
+  assert.equal(shownStall(list, "desk@2026-11-17T12:10:00Z", now), null, "a key stored before (host@time) is read by its time");
+  assert.equal(shownStall(list, "junk", now)?.at, later.at);
+  assert.equal(shownStall([], null, now), null);
 });
 
 test("the line says what happened in words, the details where the dump is", () => {

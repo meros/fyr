@@ -14,6 +14,7 @@ import {
   resumeSeq,
   resumed,
   setConn,
+  stillLoading,
   showConn,
   CONN_GRACE_MS,
   stateForCache,
@@ -291,6 +292,8 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     };
   }, [api, setCanInstall, setPendingOpen, setPushSt, setStore, setTick]);
 
+  // V0.owner-words: the screen's thread may come after the first draw; then its bare id is resolved again.
+  const unknownScreen = nav.screen.name === "thread" && !store.threads[nav.screen.id] ? nav.screen.id : "";
   // A link names a record by the host's own id; once the records are here it names the ref (decision 0031 C12).
   /* eslint-disable react-hooks/exhaustive-deps -- re-resolves the screen's thread ref when the store loads or the screen's thread changes; nav, navReplace (new each render) and the store are read at that moment, so a store update alone replaces no history entry */
   useEffect(() => {
@@ -303,7 +306,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       const r = resolveRef(projectRecords(store.projects), s.sub);
       if (r !== s.sub) navReplace({ ...nav, screen: { ...s, sub: r } });
     }
-  }, [store.loaded, nav.screen.name, "id" in nav.screen ? nav.screen.id : nav.screen.name === "settings" ? (nav.screen.sub ?? "") : ""]);
+  }, [store.loaded, unknownScreen && resolveRef(Object.values(store.threads), unknownScreen), nav.screen.name, "id" in nav.screen ? nav.screen.id : nav.screen.name === "settings" ? (nav.screen.sub ?? "") : ""]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // The filters read again what a host's rotation moved.
@@ -339,10 +342,17 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
 
   // Initial selection, ?open= ref resolution, history seeding, and ?dialog= for screenshots.
   const didInit = useRef(false);
+  // V0.owner-words: a link to a thread this device has no copy of waits for it, instead of falling to Home. A move of the
+  // owner's meanwhile stands: the link then opens nothing over it.
+  const link = didInit.current ? null : params.get("open");
+  const linked = link && store.loaded ? resolveRef(Object.values(store.threads), link) : "";
+  const startRoute = useRef(route);
   /* eslint-disable react-hooks/exhaustive-deps -- the first open runs once, when the store first loads (didInit guards it); the threads are read at that moment and the setters are stable */
   useEffect(() => {
     if (!store.loaded || didInit.current) return;
+    if (link && !store.threads[linked] && stillLoading(store) && route === startRoute.current) return;
     didInit.current = true;
+    if (route !== startRoute.current) return;
     const isPhone = typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
     const want = params.get("open") ? resolveRef(Object.values(store.threads), params.get("open")!) : null;
     const first = want && store.threads[want] ? want : null;
@@ -366,7 +376,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     // V0.dialogs-review (32): the dialogs of the open thread have a link too (screenshots, the layout test).
     if (d === "handover" && first) modalStack.openHandover(first);
     if (d === "picker" && first) modalStack.openPicker([first]);
-  }, [store.loaded]);
+  }, [store.loaded, !!store.threads[linked], stillLoading(store), route]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // Threads whose timeline has older events on the host (API v0 paging).
@@ -391,6 +401,8 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       });
   };
 
+  const rawRef = useRef(rawStore);
+  rawRef.current = rawStore;
   // Load the open thread's events; after a reconnect fetch what was missed.
   const openId = openThreadId;
 
@@ -438,6 +450,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       const from = known ? after : stored?.length ? stored[stored.length - 1].seq : 0;
       const host = hostOfId(id);
       // A thread the store does not keep has no host to read it from.
+      if (!host && !stored?.length && stillLoading(rawRef.current)) return; // it may still come; then this runs again
       const r = host ? await api.events(host, id, from, PAGE) : null;
       if (cancelled) return;
       if (!r?.ok) {
@@ -456,7 +469,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     return () => {
       cancelled = true;
     };
-  }, [openId, store.loaded, store.conn === "live", store.resync]);
+  }, [openId, store.loaded, store.conn === "live", store.resync, !!openId && !!store.threads[openId], stillLoading(store) && !!openId && !store.threads[openId]]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // V0.38: keep the open thread's events and the state on the device, when the browser is idle.
@@ -471,8 +484,6 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   // costs the page about a second each time. So it is written 2 s after the load, then at most every few minutes
   // while the page shows (cacheSaveDelay), and at once when the page is hidden. A pending write is not pushed back by
   // a new change: on a busy host the changes never paused for 2 s, and when they did the whole copy was written again.
-  const rawRef = useRef(rawStore);
-  rawRef.current = rawStore;
   const save = useRef({ last: 0, dirty: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
   const saveState = () => {
     const sv = save.current;

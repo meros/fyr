@@ -642,6 +642,7 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                 h={h}
                 api={p.api}
                 now={p.now}
+                stall={p.stalls?.find((x) => x.host === h.name)}
                 part={d?.host ?? { name: h.name, label: h.name, online: h.online }}
                 d={readable ? d : undefined}
                 hasDeploy={!!p.api.autoDeploy}

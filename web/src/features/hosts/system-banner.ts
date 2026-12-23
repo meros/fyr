@@ -13,6 +13,7 @@ export interface SystemBannerInput {
   hosts: HostInfo[];
   stalls: StallInfo[];
   dismissedStall: string | null;
+  now: number;
   deployOnTop: boolean;
   deployLine: DeployLine | null;
 }
@@ -20,7 +21,7 @@ export interface SystemBannerInput {
 /** Pick the single highest-urgency global banner to display in the Global System Slot. */
 export function selectSystemBanner(input: SystemBannerInput): SystemBannerItem | null {
   const frozen = input.hosts.filter((h) => h.freeze?.on);
-  const stall = shownStall(input.stalls, input.dismissedStall);
+  const stall = shownStall(input.stalls, input.dismissedStall, input.now);
   const hasDeploy = input.deployOnTop && !!input.deployLine;
 
   const total = frozen.length + (stall ? 1 : 0) + (hasDeploy ? 1 : 0);

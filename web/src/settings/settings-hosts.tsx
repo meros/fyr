@@ -5,6 +5,7 @@ import { FreezeGroup, HostDiagnostics, HostLoadSection, HostUpdates, hasLoad, us
 import type { PageUi, SettingsProps } from "./settings-types.ts";
 import { type SetupReport } from "../features/hosts/setup.ts";
 import type { Data } from "./settings-load.ts";
+import type { StallInfo } from "../features/thread/stall.ts";
 import { readOnlyNote, type SettingsHost } from "../features/hosts/host-settings.ts";
 import { HostMark, useHostMarks } from "../features/hosts/host-mark-ui.tsx";
 import { HOST_ICON_NAMES, hostGlyph, ownerIcon } from "../features/hosts/host-mark.ts";
@@ -351,10 +352,11 @@ export interface HostPageProps {
   shown?: { on: boolean; locked: boolean; set(on: boolean): void };
   unpair?(): Promise<string | null>;
   onOpenThread?(id: string): void;
+  stall?: StallInfo;
 }
 
 /** Decision 0049 (Pillar 5.1): 4-tab Host detail view (Overview & Setup, Updates & Automation, Load & Diagnostics, About). */
-export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump, single, setupNeeds, shown, unpair, onOpenThread }: HostPageProps) {
+export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump, single, setupNeeds, shown, unpair, onOpenThread, stall }: HostPageProps) {
   const env = useSet();
   const ask = useAsk();
   const [busy, setBusy] = useState(false);
@@ -512,7 +514,7 @@ export function HostPage({ h, api, now, part: sh, d, hasDeploy, focus, go, jump,
                 scrollTo("diagnostics");
               }}
             />
-            <HostDiagnostics h={load} part={part} d={d} focus={focus} />
+            <HostDiagnostics h={load} part={part} d={d} focus={focus} stall={stall} />
           </HostOwn>
           {!hasLoad(load) && !reading && !d?.updates?.github && (
             <Group title="Load & Diagnostics" label="Load & Diagnostics">

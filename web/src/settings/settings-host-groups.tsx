@@ -22,6 +22,7 @@ import { changeLines, changesLabel, githubPause, githubRows, githubState, releas
 import { FREEZE_HOW, freezeLine } from "../features/hosts/freeze.ts";
 import { ConfirmButton, Empty, Group, Row, SaveField, Section, Skeleton, SubCaption, Switch, useSet } from "./settings-rows.tsx";
 import { type Data } from "./settings-load.ts";
+import { stallLine, type StallInfo } from "../features/thread/stall.ts";
 import { Button } from "../ui/index.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
@@ -201,15 +202,21 @@ export function diagnosticsLine(h: HostLoad | undefined, d: Data | undefined, no
  *  the memory guard, the invariants, the GitHub limit, the release source and its key. Folded to one line while all
  *  is well; while something is wrong the line is in the error colour and the section is open. Its groups show whole
  *  (no second fold). Absent when the host reports none of it. */
-export function HostDiagnostics({ h, part, d, focus }: { h: HostLoad | undefined; part: string; d: Data | undefined; focus?: string }) {
+export function HostDiagnostics({ h, part, d, focus, stall }: { h: HostLoad | undefined; part: string; d: Data | undefined; focus?: string; stall?: StallInfo }) {
   const und = useUnd();
   const s = diagnosticsLine(h, d, und.now());
-  if (!s.any) return null;
+  if (!s.any && !stall) return null;
+  const last = stall ? stallLine(stall, false) : null;
   const src = d?.updates ? releaseSource(d.updates) : null; // V0.release-without-gh
   return (
     <Section title="Diagnostics" id="diagnostics" fold={{ id: `${part}:diagnostics`, open: false, force: s.bad || focus === "diagnostics", bad: s.bad, summary: s.summary }}>
       {h && h.slots?.guard && <MemoryGuardGroup h={h} host={part} />}
       {h && <InvariantGroup h={h} host={part} />}
+      {last && (
+        <Group title="Last stall" label="Last stall">
+          <Row title={last.text} desc={last.more} />
+        </Group>
+      )}
       {d?.updates?.github && <GitHubGroup d={d} />}
       {src && (
         <Group title="Release source" label="Release source" foot="Where this host's updates come from, and the key they are verified with.">

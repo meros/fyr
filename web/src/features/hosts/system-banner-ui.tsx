@@ -47,6 +47,7 @@ export function SystemBanner({
     hosts,
     stalls,
     dismissedStall: stallDismissed.dismissed,
+    now,
     deployOnTop: deploy.onTop,
     deployLine: deploy.line,
   });

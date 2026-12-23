@@ -22,16 +22,19 @@ export function decodeStall(raw: unknown, host?: string): StallInfo | null {
   return { ...(h ? { host: h } : {}), at: r.at, what: typeof r.what === "string" ? r.what : "", file: typeof r.file === "string" ? r.file : "", exiting: r.exiting === true };
 }
 
+/** V0.owner-words: a stall is on every screen this long; after that it is over, and Settings keeps it. */
+const STALL_NEWS_MS = 30 * 60_000;
+
 /** The newest stall after the dismissed time, or null. Dismissing hides every stall up to the one it hid, on every
  *  host: remembering only that one stall let × show the next host's older stall, and dismissing that one brought the
  *  first back (V0.stall-dismiss-all). `dismissed` is the time the owner dismissed up to; a key from before
  *  (`host@time`) is read by its time. */
-export function shownStall(list: StallInfo[], dismissed: string | null): StallInfo | null {
+export function shownStall(list: StallInfo[], dismissed: string | null, now: number): StallInfo | null {
   const upTo = dismissedUpTo(dismissed);
   let best: StallInfo | null = null;
   for (const s of list) {
     const t = Date.parse(s.at);
-    if (upTo !== null && !(t > upTo)) continue;
+    if (now - t > STALL_NEWS_MS || (upTo !== null && !(t > upTo))) continue;
     if (!best || t > Date.parse(best.at)) best = s;
   }
   return best;
