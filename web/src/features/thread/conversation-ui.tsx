@@ -8,7 +8,7 @@ import { memo } from "preact/compat";
 import { reducedMotion, useEnterExit } from "../../ui/motion-ui.tsx";
 import type { FyrEvent } from "../../state/types/events.ts";
 import type { Reads, Thread } from "../../state/types/thread.ts";
-import { conversationCache, entryOf, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
+import { conversationCache, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "../../ui/icons.tsx";
 import { clockTime, duration } from "../../ui/format.ts";
@@ -27,8 +27,6 @@ import type { PreviewCard } from "./previews.ts";
 import { NextSteps, ProseCommand, RunCardAt, RunCards } from "./runcard-ui.tsx";
 import { liveWaitRunKey } from "./failure-words.ts";
 import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests } from "./runcard.ts";
-import { rowDetail, rowState } from "../inbox/rows.ts";
-import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchUpGone } from "../inbox/catch-up.ts";
 import { applyScrollLayout, captureBackfillAnchor, createScrollStick, resetScrollStick, syncStickOnScroll } from "./scroll-stick.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "../../app/jumps.ts";
 import { type SendArgs } from "./composer.tsx";
@@ -47,11 +45,6 @@ interface DeliveryActions {
   reads?: Reads;
 }
 const DeliveryCtx = createContext<DeliveryActions | null>(null);
-
-/** V0.catch-up: when this front last left each thread with its end in view, in ms. Held for the page's life only:
- *  across reloads and fronts the host's seen mark (view.seenAt) says when the owner looked. */
-const LEFT_AT = new Map<string, number>();
-
 
 /** LRU of incremental conversation builders keyed by threadId so switching back to a recent thread reuses its
  *  already-folded Items without re-parsing all 400 events from scratch. */
@@ -76,7 +69,7 @@ const TAIL_INITIAL = 24;
 const TAIL_BACKFILL_DELAY_MS = 120;
 const TAIL_STEP = 160;
 
-export const Conversation = memo(function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards, now }: { events: FyrEvent[] | undefined; outbox?: string[]; /** the server-adjusted clock, for "38 min ago" */ now?: number; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => unknown; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
+export const Conversation = memo(function Conversation({ events, onAtEnd, threadId, onEarlier, cwd, delivery, outbox, host, strip, cards }: { events: FyrEvent[] | undefined; outbox?: string[]; onAtEnd(b: boolean): void; threadId: string; onEarlier?: () => unknown; cwd?: string; delivery?: DeliveryActions; host?: HostId; strip?: ComponentChildren; cards?: { t: Thread; onRun(action: string, args?: Record<string, unknown>): unknown } }) {
   const details = useToolDetails();
   const api = useApi();
   const outKey = outbox ? outbox.join(",") : null;
@@ -156,31 +149,6 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
   const [hit, setHit] = useState<string | null>(null);
   const landed = useRef<string | null>(null);
   const [can, setCan] = useState({ prev: false, next: false, own: false, needs: 0 });
-  // V0.catch-up: the owner's last look, taken once when the thread opens (the seen mark moves while they read), and
-  // why the block went away. It goes by itself; nothing it does takes the focus.
-  const t = cards?.t;
-  const seenAt = t?.view?.seenAt;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the look is the one before this opening: a later seen mark is this visit's
-  const since = useMemo(() => lookedAt(seenAt, LEFT_AT.get(threadId)), [threadId]);
-  const [gone, setGone] = useState<CatchUpGone | null>(null);
-  const wasAway = useRef(false);
-  const docked = !!t && (t.decisions.length > 0 || waitingRequests(t).length > 0);
-  const cu = useMemo(
-    () => (t && !gone ? catchUp({ items, changes: t.changes, move: t.attention.section === "needs" ? moveOf(t) : null, docked, since }) : null),
-    [t, gone, items, docked, since],
-  );
-  const cuFrom = useRef<string | null>(null);
-  cuFrom.current = cu?.from ?? null;
-  // The block is decided when the conversation first loads: shown then, or not at all this visit. One that is empty later
-  // (the owner wrote, which is a look) is gone, so a message that arrives afterwards never makes it appear by itself.
-  const decided = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (events === undefined || gone) return;
-    const first = decided.current !== threadId;
-    decided.current = threadId;
-    if (!cu) setGone(first ? "none" : "sent");
-  }, [events, cu, threadId, gone]);
-
   /** The stops as drawn, in the content's coordinates, and the visible part of it. */
   const measure = (el: HTMLElement, box = el.getBoundingClientRect()) => {
     const placed: Placed[] = [...el.querySelectorAll<HTMLElement>("[data-stop]")].map((x) => {
@@ -202,20 +170,13 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     setAway(!atEnd);
     onAtEnd(atEnd);
     setMark((m) => (atEnd ? null : m ?? leftAt(itemsNow.current)));
-    // V0.catch-up: the block goes once the owner read through what arrived or scrolled past where it starts.
-    if (!atEnd) wasAway.current = true;
-    const f = cuFrom.current ? el.querySelector<HTMLElement>(`[data-ck="${CSS.escape(cuFrom.current)}"]`) : null;
-    const box = f || !atEnd ? el.getBoundingClientRect() : null;
-    const fromTop = f && box ? f.getBoundingClientRect().top - box.top + el.scrollTop : null;
-    const g = goneByScroll({ atEnd, wasAway: wasAway.current, viewTop: el.scrollTop, fromTop });
-    if (g) setGone((x) => x ?? g);
     if (atEnd) return;
     // If the user scrolls upward while older entries are still deferred, mount the full conversation immediately.
     if (startIdxRef.current > 0 && el.scrollTop < 600) {
       captureBackfillAnchor(scrollState.current, el);
       setTail({ id: threadIdRef.current, count: Infinity });
     }
-    const { placed, view } = measure(el, box!);
+    const { placed, view } = measure(el);
     const n = {
       prev: !!pickStop(placed, "own", -1, view, landed.current),
       next: !!pickStop(placed, "own", 1, view, landed.current),
@@ -248,15 +209,6 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     [],
   );
 
-  // The fold a jump opened, and what runs once it is drawn open.
-  const [opened, setOpened] = useState<string | null>(null);
-  const afterOpen = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => {
-    const fn = afterOpen.current;
-    afterOpen.current = null;
-    if (opened) fn?.();
-  }, [opened]);
-
   const pendingJumpRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (startIdx === 0 && pendingJumpRef.current) {
@@ -284,33 +236,8 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     setHit(s.key);
     check(); // a stop already in view moves nothing, so no scroll event says where the next jump goes
   };
-  /** V0.catch-up: Where you left off: the first message that arrived since the look, at the top of the view and marked. */
-  const toFrom = () => {
-    if (startIdx > 0) {
-      pendingJumpRef.current = () => toFromNow.current();
-      setTail({ id: threadId, count: Infinity });
-      return;
-    }
-    const el = ref.current;
-    const key = cu?.from;
-    // V0.runs-fold: the fold that holds it opens first, so the owner lands on the message, not on a line that hides it.
-    const holder = key ? entryOf(entries, key) : undefined;
-    if (holder?.kind === "fold" && opened !== holder.key) {
-      afterOpen.current = () => toFromNow.current();
-      setOpened(holder.key);
-      return;
-    }
-    const f = key ? el?.querySelector<HTMLElement>(`[data-ck="${CSS.escape(key)}"]`) : null;
-    if (!el || !f || !key) return;
-    scrollState.current.stick = false;
-    el.scrollTo({ top: Math.max(0, f.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - LAND), behavior: reducedMotion() ? "auto" : "smooth" });
-    setHit(key);
-    setGone("jumped");
-  };
   const jumpNow = useRef(jump);
   jumpNow.current = jump;
-  const toFromNow = useRef(toFrom);
-  toFromNow.current = toFrom;
 
   useEffect(() => {
     // The mark is brief: long enough to find it, gone before it is noise.
@@ -343,15 +270,8 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     setAway(false);
     setMark(null);
     setHit(null);
-    setGone(null);
-    setOpened(null);
     setLoadingEarlier(false);
-    wasAway.current = false;
     landed.current = null;
-    // V0.catch-up: leaving with the end in view is a look at everything there was.
-    return () => {
-      if (state.stick) LEFT_AT.set(threadId, Date.now());
-    };
   }, [threadId]);
 
   /* eslint-disable react-hooks/exhaustive-deps -- follows new content (all), a new thread, backfill growth or new cards; onAtEnd is the parent's callback, which only updates the seen-tracker through a setter */
@@ -401,11 +321,6 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     <HostContext.Provider value={host}>
     <RunCards.Provider value={cards ?? null}>
     <div class="convo" data-thread={threadId} ref={ref} onScroll={onScroll} onClick={onCodeCopy}>
-      {cu && (
-        <div class="cv-cu">
-          <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onClose={() => setGone("closed")} />
-        </div>
-      )}
       <div class="convo-in">
         {/* V0.75 (2), #64: the filmstrip scrolls with the conversation, so a thread without previews has no empty band */}
         {strip && <div class="cv-strip">{strip}</div>}
@@ -447,7 +362,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
           ))}
           {visibleEntries.map((en) => (
             <Boundary key={en.key} name="This message">
-              <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={inEntry(en, hit)} from={inEntry(en, cu?.from)} opened={opened === en.key} />
+              <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={hit === en.key} />
             </Boundary>
           ))}
           {/* V0.next-step-chips: the optional next steps, under the newest message */}
@@ -565,59 +480,10 @@ export function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; n
   );
 }
 
-/**
- * V0.catch-up: what changed since the owner last looked, at the top of the conversation: what the thread asks of them
- * (never over a card in the dock, which says it itself), what the agent last said, the news, and the jump to where they left off.
- * The same block on the desktop and the phone; the phone's controls are 44 px (phone.css, touch size).
- */
-export function CatchUpBlock({ cu, since, now, onFrom, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onClose(): void }) {
-  const ref = useRef<HTMLElement>(null);
-  useEnterExit(ref, "drop");
-  return (
-    <section ref={ref} class="cu" aria-label="Since you last looked">
-      <div class="cu-h">
-        <span class="cu-t">Since you looked</span>
-        <span class="cu-at">{lookedLabel(since, now)}</span>
-        <button type="button" class="cu-x" aria-label="Hide what changed since you looked" title="Hide" onClick={onClose}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
-      </div>
-      {cu.asks && (
-        <p class="cu-r cu-ask">
-          <span class="cu-k">Your move</span>
-          <span class="cu-v">{cu.asks}</span>
-        </p>
-      )}
-      {cu.last && (
-        <p class="cu-r">
-          <span class="cu-k">Last said</span>
-          <span class="cu-v cu-one"><HumanizedThreads text={cu.last} unknown="another thread" /></span>
-        </p>
-      )}
-      <p class="cu-r">
-        <span class="cu-k">Changed</span>
-        <span class="cu-v">{cu.changed.join(" · ")}</span>
-      </p>
-      {cu.from && (
-        <button type="button" class="cu-b" onClick={onFrom}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
-          Where you left off
-        </button>
-      )}
-    </section>
-  );
-}
-
 /** V0.conversation-jumps: a stop's wrapper names its kind and key, so a jump finds it where it is drawn. */
 function stopAttrs(key: string, kind: StopKind | undefined) {
   return kind ? { "data-stop": kind, "data-jk": key } : {};
 }
-
-/** What the row says of a thread that needs the owner: "Run · Make the old cluster read-only". */
-const moveOf = (t: Thread) => [rowState(t), rowDetail(t)].filter(Boolean).join(" · ");
-
-/** The key, when the entry shows that item or holds it in its fold. */
-const inEntry = (en: Entry, key: string | null | undefined): string | undefined => (key && entryOf([en], key) ? key : undefined);
 
 function sameEntry(a: Entry, b: Entry): boolean {
   if (a === b) return true;
@@ -633,12 +499,12 @@ function sameEntry(a: Entry, b: Entry): boolean {
 
 /** V0.41: one paced entry. Memoized over immutable Item/ToolCall identity so streaming updates only render the changed entry. */
 const EntryView = memo(
-  function EntryView({ en, previews, stop, hit, from, opened }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; /** the item a jump just marked, here or in this fold */ hit?: string; from?: string; opened?: boolean }) {
-    if (en.kind === "fold") return <Fold en={en} previews={previews} hit={hit} from={from} opened={opened} />;
+  function EntryView({ en, previews, stop, hit }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; hit?: boolean }) {
+    if (en.kind === "fold") return <Fold en={en} previews={previews} />;
     const cls = en.role === "outcome" ? (en.item.kind === "user" ? "out own" : "out") : en.role === "end" ? "end" : "proc";
     const hasCp = en.item.kind === "assistant" && !en.item.quiet;
     return (
-      <div class={`cv ${cls}${hasCp ? " has-cp" : ""}${hit ? " cv-hit" : ""}`} {...stopAttrs(en.key, stop)} {...(from ? { "data-ck": en.key } : {})}>
+      <div class={`cv ${cls}${hasCp ? " has-cp" : ""}${hit ? " cv-hit" : ""}`} {...stopAttrs(en.key, stop)}>
         <ItemView it={en.item} previews={previews} process={en.role === "process"} />
       </div>
     );
@@ -647,27 +513,22 @@ const EntryView = memo(
     sameEntry(a.en, b.en) &&
     a.stop === b.stop &&
     a.hit === b.hit &&
-    a.from === b.from &&
-    a.opened === b.opened &&
     (a.en.kind !== "item" || a.en.item.kind !== "preview" || a.previews === b.previews),
 );
 
 
 /** V0.41: the agent's steps between two outcomes as one quiet line; a tap shows every step in order. */
-function Fold({ en, previews, hit, from, opened }: { en: Extract<Entry, { kind: "fold" }>; previews: PreviewCard[]; hit?: string; from?: string; opened?: boolean }) {
-  // The owner's own press wins over the jump that opened it.
-  const [pressed, setOpen] = useState<boolean | null>(null);
-  const open = pressed ?? !!opened;
+function Fold({ en, previews }: { en: Extract<Entry, { kind: "fold" }>; previews: PreviewCard[] }) {
+  const [open, setOpen] = useState(false);
   const time = en.durationMs !== null ? duration(en.durationMs) : "";
-  // Closed, the line stands for the first new message in it (V0.catch-up); open, that message does.
   return (
-    <div class="cv proc" {...(from && !open ? { "data-ck": from } : {})}>
+    <div class="cv proc">
       <Disclosure
         variant="row"
         chevron={false}
         open={open}
         onToggle={setOpen}
-        class={`foldw${open ? " open" : ""}${hit && !open ? " cv-hit" : ""}`}
+        class={`foldw${open ? " open" : ""}`}
         triggerClass={`tl fold${en.tone === "recovered" ? " rec" : ""}`}
         bodyClass="foldb"
         data-keys="self"
@@ -689,7 +550,7 @@ function Fold({ en, previews, hit, from, opened }: { en: Extract<Entry, { kind: 
         }
       >
         {en.items.map((it) => (
-          <div class={`cv proc${hit === it.key ? " cv-hit" : ""}`} key={it.key} {...(from === it.key ? { "data-ck": it.key } : {})}>
+          <div class="cv proc" key={it.key}>
             <ItemView it={it} previews={previews} process />
           </div>
         ))}

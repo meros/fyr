@@ -80,7 +80,7 @@ const NEEDS_YOU = [
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,
   ".gbar i.yours" /* V0.goals-client: a goal's point that waits for the owner */,
   ".rd-prog i.on" /* V0.round: the step of the card in view, which waits for you */,
-  ".st-cnt", ".st-cs b.s-ask,.st-nls.s-ask" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */, ".cu-ask .cu-k" /* the catch-up line of what a thread asks */,
+  ".st-cnt", ".st-cs b.s-ask,.st-nls.s-ask" /* the status screen's next decision */, ".pfd", ".lc.att" /* a project or lens that waits for you */,
   '.lamp-halo[data-lit="on"]' /* the logo's lamp while Your move is above zero */,
   // the memory guard froze or held a job: Run now or Cancel is the owner's (guard-ui.tsx, heavy-queue-ui.tsx)
   ".g-hatch-bg", ".g-hatch", ".g-frozen", ".g-n", ".g-dot.live", ".hqc.hq-held,.hqc.hq-killed,.hqc.hq-paused",

@@ -7,7 +7,6 @@ import { ApiContext } from "../src/api/api-context.ts";
 import { Conversation } from "../src/features/thread/conversation-ui.tsx";
 import type { FyrEvent } from "../src/state/types/events.ts";
 import { withMount } from "./dom.ts";
-import { goneByScroll } from "../src/features/inbox/catch-up.ts";
 import {
   applyScrollLayout,
   captureBackfillAnchor,
@@ -18,11 +17,10 @@ import {
   type ScrollMetrics,
 } from "../src/features/thread/scroll-stick.ts";
 
-test("V0.catch-up-scroll-race: scroll up before an already-queued backfill rAF preserves offset and dismisses catch-up", () => {
+test("V0.catch-up-scroll-race: scroll up before an already-queued backfill rAF preserves offset", () => {
   const state = createScrollStick();
   // Thread opens pinned to the bottom of the initial 24-entry tail.
   const el: ScrollMetrics = { scrollHeight: 2000, clientHeight: 445, scrollTop: 1555 };
-  let fromTop = 1400; // first new message sits near the bottom of the initial tail
   assert.equal(isAtEnd(el), true);
 
   // Frame queue: backfill step (rAF #1) is queued by the 120 ms timer before the scroll event.
@@ -32,28 +30,21 @@ test("V0.catch-up-scroll-race: scroll up before an already-queued backfill rAF p
     // Prepend 18 older entries (+1800 px) and commit layout effect.
     const added = 1800;
     el.scrollHeight += added;
-    fromTop += added;
     applyScrollLayout(state, el);
   });
 
-  // User (or V0.catch-up) scrolls to the top; onScroll updates stick synchronously and queues check (rAF #2).
+  // The owner scrolls to the top; onScroll updates stick synchronously and queues check (rAF #2).
   el.scrollTop = 0;
   syncStickOnScroll(state, el);
   assert.equal(state.stick, false, "onScroll clears stick before any rAF runs");
 
-  let gone: ReturnType<typeof goneByScroll> = null;
-  rafs.push(() => {
-    const atEnd = syncStickOnScroll(state, el);
-    const wasAway = !atEnd;
-    gone = goneByScroll({ atEnd, wasAway, viewTop: el.scrollTop, fromTop });
-  });
+  rafs.push(() => void syncStickOnScroll(state, el));
 
   // Drain rAF #1 (backfill) then rAF #2 (check) in registration order.
   for (const fn of rafs) fn();
 
   assert.equal(el.scrollTop, 1800, "backfill preserves visual position instead of snapping to 1e9");
   assert.equal(isAtEnd(el), false);
-  assert.equal(gone, "passed", "catch-up block dismisses after scrolling past where news starts");
 });
 
 test("V0.catch-up-scroll-race: ResizeObserver firing before deferred check() sees updated stick=false", () => {

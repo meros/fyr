@@ -29,7 +29,7 @@ Every change that adds or alters something the owner reads (a row, a card, a hea
 | Approve a command | What will it do? | Why, the exact command, where it runs | Earlier output |
 | Is it moving? | On what, and does it need me later? | What the agent says it does, or what it waits for | Each command, each helper |
 | Is it done? | What was delivered, what is left? | The delivery and where it landed, or that it stopped without one | The run |
-| Back after hours | What changed, and where was I? | What the agent last said, what landed, what is still coming | The messages, from where the owner left |
+| Back after hours | What changed? | What the agent last said, what landed, what is still coming | The messages before it, the run |
 | Something is wrong | Is it wrong now, and what can I do? | What fails, on which host, the one action | The log, the time, past trouble |
 
 ## What models say

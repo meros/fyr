@@ -1,6 +1,6 @@
 # V0.catch-up: a thread that changed since you last looked opens with one block that says what it asks, the agent's last step, what changed and where you left off
 
-*Amended by V0.owner-words: the last thing said instead of the last step, and no block over a card in the dock.*
+*Amended by V0.owner-words: the last thing said instead of the last step, and no block over a card in the dock. Amended by V0.remove-catch-up: the block is gone; a thread opens at its end with nothing over it.*
 
 → SPEC 13.5 (the Conversation tab), 6.4 (the seen mark it reads), V0.conversation-jumps (the end arrow's count and the jump it reuses), V0.next-step-dock (the card it points at). Part of the attention-centric redesign (move 6, resumption).
 
