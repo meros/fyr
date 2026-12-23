@@ -16,17 +16,18 @@ export interface ActivityBarModel {
 /** Build the single compact ActivityBar summary merging PlanStrip and AgentsStrip. */
 export function activityBarModel(steps: PlanStepDTO[] | undefined, tasks: TaskDTO[], running: boolean): ActivityBarModel | null {
   const hasPlan = planShows(steps, running);
-  const hasTasks = tasks.length > 0;
+  // V0.owner-words: helpers show while one runs. Once they ended, each is a line in the conversation, and the count is in
+  // the thread's details; a strip about them, red for one that failed long ago, says nothing of now.
+  const hasTasks = tasks.some((t) => t.status === "running");
   if (!hasPlan && !hasTasks) return null;
 
   if (hasPlan && hasTasks) {
     const pv = planView(steps!);
     const runningTasks = tasks.filter((t) => t.status === "running").length;
-    const count = runningTasks > 0 ? runningTasks : tasks.length;
-    const subLabel = `${count} ${count === 1 ? "subagent" : "subagents"}`;
+    const subLabel = `${runningTasks} ${runningTasks === 1 ? "subagent" : "subagents"}`;
     const summary = `Plan · ${pv.done}/${pv.total} · ${subLabel}`;
     const title = `${planLine(steps!)} · ${agentsSummary(tasks)}`;
-    const icon = pv.current || runningTasks > 0 ? "working" : agentsIcon(tasks);
+    const icon = "working" as const;
     return {
       hasPlan: true,
       hasTasks: true,

@@ -1,5 +1,7 @@
 # V0.catch-up: a thread that changed since you last looked opens with one block that says what it asks, the agent's last step, what changed and where you left off
 
+*Amended by V0.owner-words: the last thing said instead of the last step, and no block over a card in the dock.*
+
 → SPEC 13.5 (the Conversation tab), 6.4 (the seen mark it reads), V0.conversation-jumps (the end arrow's count and the jump it reuses), V0.next-step-dock (the card it points at). Part of the attention-centric redesign (move 6, resumption).
 
 **Why.** Coming back to a thread, the owner had the end of the conversation and nothing else: no word of what changed while they were away, and no way back to where they stopped but scrolling. A suspended task is picked up again through a cue tied to it (Altmann and Trafton 2002), and the time to resume is about twice the normal gap between actions without one; interrupted people work faster but under more stress (Mark, Gudith and Klocke 2008). The block is that cue.

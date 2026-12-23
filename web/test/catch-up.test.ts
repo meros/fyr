@@ -3,7 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { catchUp, changeNews, goneByScroll, lastStep, lookedAt, lookedLabel, newMessages, type CatchUpInput } from "../src/features/inbox/catch-up.ts";
 import type { Item } from "../src/features/thread/conversation.ts";
-import type { Attention } from "../src/state/types/thread.ts";
 import type { Change } from "../src/state/types/change.ts";
 
 const T = Date.parse("2026-12-08T10:00:00Z");
@@ -24,9 +23,8 @@ const effect = (key: string, at: number): Item => ({ kind: "effect", key, action
 const change = (over: Partial<Change> & { pr?: Change["pr"] }): Change => ({ id: "c", key: "c", kind: "code", title: "A change", phase: "review", phaseBy: "observed", createdAt: iso(min(-60)), ...over }) as Change;
 const pr = (number: number, state: string, checks: string, extra: Record<string, unknown> = {}) => ({ url: `https://github.com/acme/web/pull/${number}`, number, state, checks, ...extra });
 
-const calm: Attention = { state: "done", section: "seen" } as Attention;
-const asking: Attention = { state: "blocked", section: "needs", reason: "Run: Make the old cluster read-only" } as Attention;
-const input = (over: Partial<CatchUpInput>): CatchUpInput => ({ items: [], changes: [], attention: calm, docked: false, waitingCard: false, since: min(0), ...over });
+const asking = "Run · Make the old cluster read-only";
+const input = (over: Partial<CatchUpInput>): CatchUpInput => ({ items: [], changes: [], move: null, docked: false, since: min(0), ...over });
 
 test("V0.catch-up: the last look is the later of the host's seen mark and this front's leaving at the end", () => {
   assert.equal(lookedAt(iso(min(5)), min(3)), min(5));
@@ -62,11 +60,12 @@ test("V0.catch-up: a merge, a new PR and CI that turned are news; a PR whose fac
   assert.deepEqual(changeNews([change({ touchedAt: iso(min(2)) })], since), [], "no PR");
 });
 
-test("V0.catch-up: the last step is the agent's last text as one plain line, or its last tool call when that came after", () => {
+test("V0.catch-up: the last line is what the agent last said, plain, never a tool call", () => {
   assert.equal(lastStep([says("a", 1, "## Plan\n\nMore"), own("b", 2)]), "Plan");
   assert.equal(lastStep([says("a", 1, "**Pushed** the `fix` to #851.")]), "Pushed the fix to #851.");
   assert.equal(lastStep([says("a", 1, "```\ncode\n```")]), "code");
-  assert.equal(lastStep([says("a", 1, "Checking."), tools("b", 2, "Ran the tests")]), "Ran the tests");
+  assert.equal(lastStep([says("a", 1, "Checking."), tools("b", 2, "Ran the tests")]), "Checking.");
+  assert.equal(lastStep([tools("b", 2, "Ran the tests")]), null);
   assert.equal(lastStep([says("a", 1, "Checking."), says("b", 2, "hmm", true)]), "Checking.");
   assert.equal(lastStep([own("a", 1)]), null);
   assert.equal(lastStep([says("a", 1, "x".repeat(300))])?.length, 120);
@@ -77,25 +76,21 @@ test("V0.catch-up: no block without a look to compare with, or when nothing chan
   assert.equal(catchUp(input({ items, since: 0 })), null);
   assert.equal(catchUp(input({ items: [says("a", min(-5))] })), null);
   // What it asks alone is not news: it is in the thread whenever the owner opens it.
-  assert.equal(catchUp(input({ items: [says("a", min(-5))], attention: asking, docked: true })), null);
+  assert.equal(catchUp(input({ items: [says("a", min(-5))], move: asking })), null);
 });
 
-test("V0.catch-up: the block says what it asks and where, the last step, the news, and where you left off", () => {
+test("V0.catch-up: the block says what it asks, what was last said, the news, and where you left off", () => {
   const items = [says("a", min(-5)), says("b", min(2), "Opened #851."), card("c", min(3)), says("d", min(4), "Waiting for CI.")];
   const changes = [change({ pr: pr(848, "MERGED", "pass", { mergedAt: iso(min(1)) }) })];
-  assert.deepEqual(catchUp(input({ items, changes, attention: asking, docked: true })), {
-    asks: "Run: Make the old cluster read-only",
-    where: "dock",
+  assert.deepEqual(catchUp(input({ items, changes, move: asking })), {
+    asks: "Run · Make the old cluster read-only",
     last: "Waiting for CI.",
     changed: ["3 new messages", "PR #848 merged"],
     from: "b",
   });
-  const inConv = catchUp(input({ items, attention: asking, waitingCard: true }));
-  assert.equal(inConv?.where, "conversation");
-  assert.equal(catchUp(input({ items, attention: { ...asking, reason: "" } }))?.asks, "Your move");
+  assert.equal(catchUp(input({ items, changes, move: asking, docked: true })), null, "V0.owner-words: never over the card in the dock");
   const quiet = catchUp(input({ items }));
   assert.equal(quiet?.asks, null);
-  assert.equal(quiet?.where, null);
   // Only a change moved: no jump, the news alone.
   const onlyCi = catchUp(input({ items: [says("a", min(-5))], changes: [change({ pr: pr(9, "OPEN", "fail"), touchedAt: iso(min(1)) })] }));
   assert.deepEqual(onlyCi?.changed, ["CI failing on #9"]);

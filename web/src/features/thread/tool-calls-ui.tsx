@@ -99,7 +99,7 @@ export function RunMark({ it }: { it: Extract<Item, { kind: "run" }> }) {
   const icon = wait ? "seen" : it.failure ? "failed" : it.interrupted ? "seen" : "settled";
   const raw = it.failure ? failureDetails(it.failure) : "";
   if (!it.compact) {
-    const word = it.failure ? failureLine(it.failure) : it.interrupted ? "Interrupted" : "Finished";
+    const word = it.failure ? failureLine(it.failure) : it.interrupted ? "Interrupted" : facts ? "Worked" : "Turn ended";
     return (
       <div class={`sys prose fwrap${fail ? " fail" : ""}`}>
         <StateIcon state={icon} size={14} />
@@ -179,7 +179,7 @@ function FoldGroup({ calls }: { calls: ToolCall[] }) {
           <>
             <StateIcon state={TONE_ICON[groupTone(st)]} size={14} />
             <span class="tlt ell">
-              {text}
+              <HumanizedThreads text={text} unknown="another thread" />
               {st.failed > 0 && <b class="tlerr"> · {st.failed} failed</b>}
             </span>
             <span class="d">
@@ -247,7 +247,7 @@ function CallRow({ c }: { c: ToolCall }) {
         <>
           <StateIcon state={callIcon(c)} size={14} />
           <span class={`tlt ell${c.isError ? " err" : ""}`}>
-            <HumanizedThreads text={c.label} />
+            <HumanizedThreads text={c.label} unknown="another thread" />
           </span>
           <span class="d">{c.done ? duration(c.durationMs) : "running"}</span>
         </>

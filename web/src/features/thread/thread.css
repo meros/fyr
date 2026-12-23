@@ -238,11 +238,9 @@
 .cu-v{flex:1;min-width:0;font:var(--t-copy);color:var(--ink);overflow-wrap:anywhere}
 .cu-one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cu-ask .cu-k{color:var(--beam-ink)}
-.cu-w{color:var(--ink-muted)}
-.cu-l{flex:none;font:var(--t-meta-strong);color:var(--harbour);background:none;border:0;padding:0 4px;cursor:pointer}
 .cu-b{align-self:flex-start;margin-top:4px;height:28px;padding:0 10px;display:flex;align-items:center;gap:4px;font:var(--t-label);color:var(--ink);background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);cursor:pointer}
-.cu-x:hover,.cu-b:hover,.cu-l:hover{background:var(--select)}
-.cu-x:focus-visible,.cu-b:focus-visible,.cu-l:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
+.cu-x:hover,.cu-b:hover{background:var(--select)}
+.cu-x:focus-visible,.cu-b:focus-visible{outline:2px solid var(--harbour);outline-offset:2px}
 .cv-hit{border-radius:var(--ui-radius-m);animation:cvhit 1.6s ease-out}
 @keyframes cvhit{0%,40%{box-shadow:0 0 0 3px var(--harbour-wash),0 0 0 4px var(--harbour)}100%{box-shadow:0 0 0 3px transparent,0 0 0 4px transparent}}
 @media (prefers-reduced-motion: reduce){.cv-hit{animation:none;box-shadow:0 0 0 3px var(--harbour-wash),0 0 0 4px var(--harbour)}}

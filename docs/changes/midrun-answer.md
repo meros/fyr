@@ -1,5 +1,7 @@
 # V0.midrun-answer: an answer that the owner's mid-run message closed stays at full weight, a folded line names the messages it holds, and thread_read orders a message where the agent read it
 
+*Amended by V0.runs-fold: a run's earlier messages fold again; the answer to a mid-run message still stays out.*
+
 → V0.41 and decision 0011 (Consequences), V0.33, V0.22, V0.45.
 
 (1) **The cause.** V0.41 makes only the agent's last message of a run an outcome; every earlier one is a step and folds. Decision 0011 rejected folding by user message so that a steering message mid-run does not end the turn. It did not consider a text that fully answered the owner's request before the owner's next mid-run message was read. In one run the agent wrote a complete answer (a priced table) and made one tool call; the owner's next message was read with that call's result; the agent then wrote a status line, made five more calls and wrote a second answer. The first answer folded into a line that read "Ran N commands · N steps", which names only tools, so the owner could not find it.

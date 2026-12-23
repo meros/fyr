@@ -20,6 +20,7 @@ import { ActionCard, ActionRow, Badge, Button, Callout, Chip, CodeWell, Disclosu
 import { reducedMotion } from "../../ui/motion-ui.tsx";
 import { ThreadText } from "./thread-links-ui.tsx";
 import { useFront } from "../../app/front.ts";
+import { StateIcon } from "../../ui/icons.tsx";
 import { Chevron } from "../../ui/Glyphs.tsx";
 
 type Run = (action: string, args?: Record<string, unknown>) => unknown;
@@ -133,6 +134,7 @@ function DockCommand({ text }: { text: string }) {
 function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: CardThread; host?: string; onRun: Run; docked?: boolean }) {
   const pk = useRootPasskey(o, t, host, onRun);
   const l = pk.l;
+  const [open, setOpen] = useState(l.state !== "ok");
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState<null | "run" | "stop" | "dismiss" | "password">(null);
   const out = all ? { text: l.output.replace(/\n$/, ""), hidden: 0 } : foldOutput(l.output);
@@ -151,6 +153,18 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: CardThread; host?
   // V0.one-decision: while the card waits in the dock, the conversation holds one line that points at it, not a second
   // copy of the command; the full card (with its output) stands here once the owner runs it.
   if (docked) return <RunAnchor id={o.id} title={l.title} why={l.why} />;
+  // V0.owner-words: a command that succeeded is one line with its result; a press opens the card. One that finishes while
+  // it is in view stays open, so nothing shrinks under the owner. A failed one stays whole.
+  if (l.state === "ok" && !open)
+    return (
+      <button type="button" id={cardDomId(o.id)} class="runc-anchor done" aria-expanded={false} title="Show the command and its output" onClick={() => setOpen(true)}>
+        <StateIcon state="settled" size={14} />
+        <span class="ell">{l.why}</span>
+        <span class="runc-anchor-go">
+          Succeeded{host ? ` on ${host}` : ""} <Chevron />
+        </span>
+      </button>
+    );
 
   const copyItem: ActionItem = { id: "copy", kind: "copy", text: copyText(o) };
   // V0.root-any-host: one run button, by the passkey where it works; the password is beside it, and Set up passkey
@@ -248,6 +262,12 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: CardThread; host?
       <Command text={o.command ?? ""} status={prog} />
       <div class="runc-dir">in {l.folder}</div>
       <RootNotes t={t} host={host} pk={pk} />
+      {/* V0.owner-words: the result before the output, which can be long */}
+      {l.result && (
+        <Badge tone={l.state === "ok" ? "ok" : l.state === "failed" ? "err" : "neutral"} class={cx("runc-res", l.state)}>
+          {l.result}
+        </Badge>
+      )}
       {(l.output || l.state === "running") && (
         <div class="runc-o">
           {out.hidden > 0 && (
@@ -259,11 +279,6 @@ function RunCard({ o, t, host, onRun, docked }: { o: Offer; t: CardThread; host?
             {out.text || "…"}
           </CodeWell>
         </div>
-      )}
-      {l.result && (
-        <Badge tone={l.state === "ok" ? "ok" : l.state === "failed" ? "err" : "neutral"} class={cx("runc-res", l.state)}>
-          {l.result}
-        </Badge>
       )}
     </ActionCard>
   );

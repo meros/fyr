@@ -126,9 +126,9 @@ test("machine lines are quiet by default and full with tool details", () => {
 // found a lone check mark under the last message odd).
 test("run end label", () => {
   const run = (o: Partial<Extract<Item, { kind: "run" }>>) => ({ kind: "run", key: "k", failure: null, interrupted: false, compact: true, ...o }) as Extract<Item, { kind: "run" }>;
-  assert.deepEqual(runLabel(run({ durationMs: 840000 })), { text: "Finished in 14 min", more: "" });
+  assert.deepEqual(runLabel(run({ durationMs: 840000 })), { text: "Worked 14 min", more: "" });
   assert.deepEqual(runLabel(run({ interrupted: true, durationMs: 120000 })), { text: "Stopped after 2 min", more: "" });
-  assert.deepEqual(runLabel(run({})), { text: "Finished", more: "" });
+  assert.deepEqual(runLabel(run({})), { text: "Turn ended", more: "" });
   assert.equal(runLabel(run({ failure: { class: "api", message: "overloaded" } as never })).text, "The provider returned an error · Retry to go on");
 });
 

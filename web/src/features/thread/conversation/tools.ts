@@ -164,13 +164,36 @@ const KINDS: Record<string, Kind> = {
 };
 const KIND_OF: Record<string, string> = { Read: "read", NotebookRead: "read", Edit: "edit", MultiEdit: "edit", Write: "edit", NotebookEdit: "edit", Bash: "bash", BashOutput: "bash", Grep: "search", Glob: "search", LS: "search", WebSearch: "web", WebFetch: "fetch", Task: "agent", Agent: "agent" };
 
+/** V0.owner-words: what the agent did with one of Fyr's own tools, for a line that says what a fold holds. A tool without
+ *  words here reads "used Thread rename". */
+const FYR_DID: Record<string, string> = {
+  change_list: "read the changes",
+  change_open: "opened a change",
+  change_request: "asked for a merge",
+  change_update: "updated a change",
+  fyr_state: "read the thread's state",
+  goal: "worked on the goal",
+  issue_link: "linked an issue",
+  offer_action: "offered a next step",
+  pr_create: "opened a PR",
+  project_learn: "updated the playbook",
+  settle_request: "asked to settle",
+  thread_hold: "changed what is on hold",
+  thread_new: "started a thread",
+  thread_read: "read another thread",
+  thread_send: "messaged another thread",
+  threads: "looked at the threads",
+  watch: "set a wait",
+};
+const fyrDid = (name: string): string | undefined => (name.startsWith("mcp__fyr__") ? FYR_DID[name.slice("mcp__fyr__".length)] : undefined);
+
 /** "Read 3 files · ran 2 commands · searched the web · edited 1 file", in order of first use. */
 export function groupSummary(calls: (Pick<ToolCall, "name"> & { description?: string })[]): string {
-  const counts = new Map<string, { kind?: Kind; label?: string; described?: string; n: number }>();
+  const counts = new Map<string, { kind?: Kind; label?: string; described?: string; did?: string; n: number }>();
   for (const c of calls) {
     const k = KIND_OF[c.name];
     const id = k ?? `other:${c.name}`;
-    const cur = counts.get(id) ?? (k ? { kind: KINDS[k], n: 0 } : { label: friendlyName(c.name), n: 0 });
+    const cur = counts.get(id) ?? (k ? { kind: KINDS[k], n: 0 } : { label: friendlyName(c.name), did: fyrDid(c.name), n: 0 });
     // Commands are named by the agent's first description: "Ran the Go tests and 2 more".
     if (k === "bash" && !cur.described && c.description) cur.described = pastTense(c.description);
     cur.n++;
@@ -178,6 +201,7 @@ export function groupSummary(calls: (Pick<ToolCall, "name"> & { description?: st
   }
   const parts = [...counts.values()].map((v) => {
     if (v.described) return lowerFirst(v.n === 1 ? v.described : `${v.described} and ${v.n - 1} more`);
+    if (v.did) return v.n === 1 ? v.did : `${v.did} ${v.n} times`;
     return v.kind ? (v.n === 1 ? v.kind.one : v.kind.many(v.n)) : v.n === 1 ? `used ${v.label}` : `used ${v.label} ${v.n} times`;
   });
   const text = parts.join(" · ");
@@ -322,7 +346,7 @@ export function callLabel(name: string, input: unknown, cwd: string): string {
     case "Agent":
       return "Started a subagent";
     case "mcp__fyr__thread_send":
-      return str(i.id) ? `Messaged ${str(i.id)}` : "Messaged a thread";
+      return str(i.id) ? `Messaged ${str(i.id)}` : "Messaged a thread"; // the id is drawn as the thread's title (HumanizedThreads)
     case "mcp__fyr__thread_hold": {
       const n = i.goal === true ? "the goal's threads" : Array.isArray(i.threads) && i.threads.length ? `${i.threads.length} ${i.threads.length === 1 ? "thread" : "threads"}` : "this thread";
       return i.resume === true ? `Resumed ${n}` : `Put ${n} on hold`;

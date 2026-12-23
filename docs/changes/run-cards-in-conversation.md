@@ -1,5 +1,7 @@
 # V0.run-cards-in-conversation: a Run card stands in the conversation, where the agent asked
 
+*Amended by V0.owner-words: a card that succeeded is one line until it is pressed.*
+
 → V0.149. *Amends V0.149 (2) (the card was under the conversation, under the newest message).* 
 
 (1) **The place.** `run_request` logs a `run.requested` event `{on, action}`. The card stands at that place among the messages and scrolls with them, on the desktop and the phone (the same component). It is never folded into the agent's steps. The same id asked again moves the card to the newest place.

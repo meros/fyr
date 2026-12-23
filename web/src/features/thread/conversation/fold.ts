@@ -52,7 +52,7 @@ export type Item = (
   /** V0.thread-milestones: what happened to the work (merged, a merge asked, the owner's choice, a stage reached); always in sight */
   | ({ kind: "milestone"; key: string } & Milestone)
   | { kind: "preview"; key: string; card: PreviewCard }
-  | { kind: "task"; key: string; text: string; status: string; started: boolean }
+  | { kind: "task"; key: string; text: string; /** the task's own words, one press away */ full?: string; status: string; started: boolean }
   /** V0.45, V0.trans-host-handover: the thread moved to another profile or host */
   | {
       kind: "handover";
@@ -412,7 +412,7 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
         case "task": {
           // The Agents strip carries starts and finishes; only a failed agent gets a line by default, and V0.195's quiet wait.
           const failed = e.data?.kind === "ended" && e.data?.status === "failed";
-          if (details || failed || e.data?.kind === "quiet") pushItem({ kind: "task", key, text: taskEventText(e.data ?? {}), status: str(e.data?.status), started: e.data?.kind === "started" });
+          if (details || failed || e.data?.kind === "quiet") pushItem({ kind: "task", key, text: taskEventText(e.data ?? {}), ...(failed && str(e.data?.summary) ? { full: str(e.data?.summary) } : {}), status: str(e.data?.status), started: e.data?.kind === "started" });
           break;
         }
         case "effect.result": {
@@ -538,7 +538,8 @@ export function conversationBuilder(opts: Omit<BuildOptions, "outbox"> = {}): { 
           else if (d.auto === true) {
             const head = str(d.args?.head);
             if (head) autoHeads.add(head);
-            pushItem({ kind: "milestone", key, line: firstLine(answer, 100), tone: "ok" });
+            // V0.owner-words: the commit is one press away, not on the line.
+            pushItem({ kind: "milestone", key, line: firstLine(answer.replace(/ \(head [0-9a-f]+\)/, ""), 100), tone: "ok", full: answer });
           }
           // Fyr's own closes are not answers: a merge ask held back (V0.136), one that no longer applies.
           else if (d.gate === true) pushItem({ kind: "note", key, text: answer, line: `merge ask not shown yet: ${firstLine(str(d.reason), 90)}` });
@@ -676,11 +677,12 @@ export function failureWait(cls: string | undefined): boolean {
 /** SPEC 0.5 V0.21: the words for the end of a run, and what one tap adds (a failure's duration).
  *  V0.quota-in-thread: no cost. The providers are subscriptions; the CLI's dollar figure is what the API would charge.
  *  V0.quota-wait: a run the provider's quota stopped waits for the reset; it did not break.
+ *  V0.runs-fold: "Worked", not "Finished": the line is about the turn, and the thread's state says if it is done.
  *  V0.error-voice: a failure reads by its class, never the provider's words. */
 export function runLabel(it: Extract<Item, { kind: "run" }>): { text: string; more: string } {
   const d = it.durationMs !== undefined ? span(it.durationMs) : "";
   // V0.error-voice: one line in Fyr's voice; the provider's text is behind Details (failureDetails).
   if (it.failure) return { text: failureLine(it.failure), more: d };
-  const text = it.interrupted ? (d ? `Stopped after ${d}` : "Stopped") : d ? `Finished in ${d}` : "Finished";
+  const text = it.interrupted ? (d ? `Stopped after ${d}` : "Stopped") : d ? `Worked ${d}` : "Turn ended";
   return { text, more: "" };
 }

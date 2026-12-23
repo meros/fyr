@@ -10,7 +10,8 @@ import { projectIconUrl, enterAction, exactProject, colorVar, matchProjects, new
 import { rowProjectName } from "../inbox/rows.ts";
 import { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory } from "../thread/thread-context.ts";
 import { ThreadText } from "../thread/thread-links-ui.tsx";
-import { CheckIcon } from "../../ui/Glyphs.tsx";
+import { CheckIcon, Chevron } from "../../ui/Glyphs.tsx";
+import { firstLine } from "../../ui/format.ts";
 
 export { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory };
 
@@ -123,21 +124,36 @@ export function StartedBy({ parentId, link = true, mark = false }: { parentId?: 
   );
 }
 
-/** A message another thread's agent sent (V0.22): from that thread, not the user's bubble. */
+/** A message another thread's agent sent (V0.22): from that thread, not the user's bubble. V0.owner-words: one line with
+ *  who wrote and how it starts, since it is said to the agent; a press shows all of it. */
 export function FromThreadMessage({ fromId, text, children }: { fromId: string; text: string; children?: preact.ComponentChildren }) {
   const dir = useDirectory();
   const t = useContext(ThreadsContext)[fromId];
   const p = t ? projectOf(t, dir.projects) : undefined;
+  const [open, setOpen] = useState(false);
+  const who = t?.title || "Another thread";
+  const start = firstLine(text);
   return (
-    <div class="fromthread">
-      <button class="fth" onClick={() => dir.openThread(fromId)} title="Open the thread that sent this">
-        <ProjectIcon project={p} name={t?.project ?? "?"} size={16} />
-        <span class="ell">{t?.title || "Another thread"}</span>
+    <div class={`fromthread${open ? " open" : ""}`}>
+      <button type="button" class="fth" data-keys="self" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Show one line" : "Show the whole message"}>
+        {t && <ProjectIcon project={p} name={t.project} size={16} />}
+        <span class="ell ftn">{who}</span>
         <span class="ftw">wrote</span>
+        {!open && <span class="ell fts">{start}</span>}
+        <Chevron open={open} />
       </button>
-      <div class="ftb prose">
-        <ThreadText text={text} host={t?.hostId} />
-      </div>
+      {open && (
+        <>
+          <div class="ftb prose">
+            <ThreadText text={text} host={t?.hostId} />
+          </div>
+          {t && (
+            <button type="button" class="fto" onClick={() => dir.openThread(fromId)}>
+              Open that thread
+            </button>
+          )}
+        </>
+      )}
       {children}
     </div>
   );
