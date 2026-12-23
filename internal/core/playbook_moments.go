@@ -144,7 +144,7 @@ func reduceStageMoment(r Rec, in Input, now time.Time) (Result, error) {
 			return Result{}, nil
 		}
 		res, err := openRunRequest(t, RunRequestArgs{ID: PlaybookDeployPrefix + a.Stage, Command: a.Command, Cwd: a.Cwd,
-			Why: clipWhy(fmt.Sprintf("Deploy %s to %s (the project's playbook)", name, a.Stage))}, now)
+			Why: clipWhy(fmt.Sprintf("Deploy %s to %s (the project's playbook)", name, a.Stage))}, now, nil)
 		if err != nil {
 			return Result{}, err
 		}
