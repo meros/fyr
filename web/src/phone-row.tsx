@@ -13,7 +13,7 @@ import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeE
 import { ThreadRow, rowClockEqual, type RowDensity } from "./row-ui.tsx";
 import type { Api } from "./api/contract.ts";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
-import { type PhoneProps } from "./phone-header.tsx";
+import type { CommandsSlice, InboxSlice, ListState, ShellNav } from "./shell-context.tsx";
 import { goalDoneText } from "./goals.ts";
 
 /** V0.54, V0.170: an offline host says so on a row, in words (it is state). Which host a row is on is its mark at the
@@ -32,15 +32,18 @@ type MRowProps = {
   picked: boolean;
   /** V0.192: why the row is drawn although the filters hide it */
   guest?: GuestWhy;
-  /** the phone's props as they are now: the handlers read them when they run, so a row that did not re-render acts on
+  /** the shell's slices as they are now: the handlers read them when they run, so a row that did not re-render acts on
    *  the current screen, picks and actions */
-  live: { readonly current: PhoneProps };
+  live: { readonly current: RowLive };
   api?: Pick<Api, "load">;
 };
 
-/** What a row of the list draws from the phone's props. V0.app-state-renders: only these, so a row re-renders when its
+/** What a row's handlers read when they run (useLive in the screen that draws the list). */
+export type RowLive = { nav: ShellNav; list: ListState } & Pick<CommandsSlice, "commands" | "actions">;
+
+/** What a row of the list draws from the shell's slices. V0.app-state-renders: only these, so a row re-renders when its
  *  thread, the clock, selection mode, its pick or its guest note changes, not on every update of the app. */
-export function mrowProps(p: PhoneProps, live: { readonly current: PhoneProps }, t: Thread, api?: Pick<Api, "load">): Omit<MRowProps, "t" | "density" | "lead"> {
+export function mrowProps(p: { now: number; list: ListState; inbox: Pick<InboxSlice["inbox"], "guest"> }, live: { readonly current: RowLive }, t: Thread, api?: Pick<Api, "load">): Omit<MRowProps, "t" | "density" | "lead"> {
   // V0.109: no row is marked here. The phone shows the inbox or one thread, never both, so there is no open thread
   // beside the list for a mark to follow; the desktop marks the open thread's row (app.tsx, selection.ts).
   return { now: p.now, selecting: p.list.selecting, picked: p.list.picked.has(t.id), guest: p.inbox.guest?.id === t.id ? p.inbox.guest.why : undefined, live, api };

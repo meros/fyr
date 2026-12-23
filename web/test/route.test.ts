@@ -143,7 +143,7 @@ test("Pillar 2 invariants: one modal stack, no peek, Settings in the main pane, 
   assert.deepEqual(filesMatching(/mode === "peek"|openThread\([^)]*"peek"|closePeek/, code), []);
 
   // Desktop Settings is the main pane (not a Modal); the rail's lighthouse BrandMark is a button that goes home.
-  assert.match(declaration("App").code, /class="th setpane"/);
+  assert.match(declaration("DesktopApp").code, /class="th setpane"/);
   assert.deepEqual(filesMatching(/Modal title="Settings"/, code), []);
   assert.match(declaration("Rail").code, /<button type="button" class=\{`brand[^>]*onClick=\{p\.onHome\}/);
 
