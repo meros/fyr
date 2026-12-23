@@ -394,7 +394,10 @@ function LeadWords({ g, lead, now }: { g: Goal; lead: Thread | undefined; now: n
   if (!lead || !says) return null;
   return (
     <button type="button" class={cx("gl-say", lead.running && "live")} title="Open the lead thread" onClick={() => goals.openThread(g, g.lead)}>
-      <span class="gl-say-k">The lead says · {lead.running ? "working now" : whenLabel(lead.runEndedAt ?? lead.activityAt ?? lead.updatedAt, now)}</span>
+      <span class="gl-say-k">
+        <span>The lead says · {lead.running ? "working now" : whenLabel(lead.runEndedAt ?? lead.activityAt ?? lead.updatedAt, now)}</span>
+        <Chevron />
+      </span>
       <span class="gl-say-t">{says}</span>
     </button>
   );
