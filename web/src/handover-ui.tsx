@@ -18,7 +18,7 @@ import { handoverPick, mappingLine, modelName } from "./model-choice.ts";
 import { EffortSelect, ModelSelect } from "./model-choice-ui.tsx";
 import { effortsFor } from "./providers.ts";
 import { Button, NoticeBar } from "./ui/index.ts";
-import { Modal } from "./dialogs.tsx";
+import { Overlay } from "./ui/Overlay.tsx";
 import { useApi } from "./api-context.ts";
 import { HostField, ProfilesContext, useHosts } from "./host-pick-ui.tsx";
 import { hostChoices, hostOfflineNote, profilesOf } from "./hosts.ts";
@@ -373,11 +373,13 @@ export function HandoverForm(p: HandoverProps) {
   );
 }
 
-export function HandoverDialog(p: HandoverProps) {
+/** Hand over, in one overlay on both fronts. `onDismiss` is the overlay's own close (scrim, drag, Back, Esc) when it is
+ *  not the form's: the phone's form goes on to the new thread after a handover to another host, its sheet only back. */
+export function HandoverOverlay({ onDismiss, ...p }: HandoverProps & { onDismiss?: () => void }) {
   return (
-    <Modal title="Hand over" onClose={p.onClose} wide>
+    <Overlay title="Hand over" onClose={onDismiss ?? p.onClose} wide>
       <HandoverForm {...p} />
-    </Modal>
+    </Overlay>
   );
 }
 
