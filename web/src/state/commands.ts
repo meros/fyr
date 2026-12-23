@@ -106,6 +106,9 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
 
   useEffect(() => {
     if (!toast) return;
+    // window.__fyrHoldToast (set only by the layout test, V0.toast-spot-hold): the toast stays until the next one, so a
+    // check of where it stands does not race its wall-clock lifetime on a loaded host.
+    if ((globalThis as { __fyrHoldToast?: boolean }).__fyrHoldToast) return;
     const ms = toast.undo ? opts.current.undoMs : 4000;
     const id = setTimeout(() => setToast((t) => (t === toast ? null : t)), ms);
     return () => clearTimeout(id);
