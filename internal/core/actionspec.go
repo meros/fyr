@@ -25,9 +25,14 @@ import (
 )
 
 const (
-	maxOffers    = 12
-	maxRuns      = 10
-	maxScriptSec = 3600
+	// maxOffers bounds the open actions of a holder: a Run card that ran
+	// and ended does not count (V0.run-card-slots).
+	maxOffers = 12
+	// maxEndedCards is how many ended Run cards a holder keeps; a new card
+	// drops the oldest beyond it. Their runs stay in the log.
+	maxEndedCards = 20
+	maxRuns       = 10
+	maxScriptSec  = 3600
 )
 
 // ActionSpec is something the owner can do with one press.
@@ -139,11 +144,12 @@ func HolderOf(t *Thread, on string) (Holder, error) {
 // needs argv; an agent action a prompt; ids starting with "fyr." are Fyr's.
 // The digest covers every field, so an action changed after the owner looked
 // does not run on the old press.
-func (h Holder) Declare(a ActionSpec) error { return h.declare(a, false) }
+func (h Holder) Declare(a ActionSpec) error { return h.declare(a, false, nil) }
 
 // declare is Declare; request: run_request declares it (V0.149), and only
-// it may.
-func (h Holder) declare(a ActionSpec, request bool) error {
+// it may. skip names actions that go once it is declared (the waiting cards
+// a new Run card replaces): they hold no slot for it.
+func (h Holder) declare(a ActionSpec, request bool, skip map[string]bool) error {
 	if a.Request != request {
 		return errors.New("a run request is declared with run_request")
 	}
@@ -217,11 +223,64 @@ func (h Holder) declare(a ActionSpec, request bool) error {
 			return nil
 		}
 	}
-	if len(h.Offers) >= maxOffers {
-		return fmt.Errorf("at most %d actions here; remove one first", maxOffers)
+	if h.openCount(skip) >= maxOffers {
+		if a.Request {
+			return fmt.Errorf("at most %d open actions here (Run cards that wait or run, and chips). Ask without alongside: true, and the new card replaces the cards that wait on the owner; or remove one with offer_action {on: %q, id, remove: true}", maxOffers, h.On)
+		}
+		return fmt.Errorf("at most %d open actions here; remove one with offer_action {on, id, remove: true}", maxOffers)
 	}
 	h.Offers = append(h.Offers, a)
+	if a.Request {
+		h.dropOldEnded()
+	}
 	return nil
+}
+
+// ended reports whether o is a Run card that ran and no longer runs: it
+// keeps its place and result in the conversation but holds no slot
+// (V0.run-card-slots).
+func (h Holder) ended(o ActionSpec) bool {
+	if !o.Request {
+		return false
+	}
+	r := lastRunOf(h.Runs, o.ID, h.On)
+	return r != nil && !r.Running
+}
+
+// openCount is how many of the holder's actions count toward maxOffers:
+// all but ended Run cards and those in skip.
+func (h Holder) openCount(skip map[string]bool) int {
+	n := 0
+	for _, o := range h.Offers {
+		if !h.ended(o) && !skip[o.ID] {
+			n++
+		}
+	}
+	return n
+}
+
+// dropOldEnded keeps the newest maxEndedCards ended Run cards and drops the
+// older ones; what they ran stays in the thread's log.
+func (h Holder) dropOldEnded() {
+	n := 0
+	for _, o := range h.Offers {
+		if h.ended(o) {
+			n++
+		}
+	}
+	if n <= maxEndedCards {
+		return
+	}
+	drop := n - maxEndedCards
+	keep := h.Offers[:0:0]
+	for _, o := range h.Offers {
+		if drop > 0 && h.ended(o) {
+			drop--
+			continue
+		}
+		keep = append(keep, o)
+	}
+	h.Offers = keep
 }
 
 // Remove drops an action the agent declared, and on a change its

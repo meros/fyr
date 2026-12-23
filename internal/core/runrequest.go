@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -109,7 +110,14 @@ func reduceRunRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res, err := openRunRequest(r.T, a, now)
+	// V0.run-card-slots: the cards this one replaces hold no slot for it.
+	skip := map[string]bool{}
+	for _, o := range r.T.Offers {
+		if replaces(a, o, "", r.T) {
+			skip[o.ID] = true
+		}
+	}
+	res, err := openRunRequest(r.T, a, now, skip)
 	if err != nil {
 		return Result{}, err
 	}
@@ -151,7 +159,7 @@ func replaceWaiting(t *Thread, a RunRequestArgs, newID string) []ActionSpec {
 	var out []ActionSpec
 	keep := t.Offers[:0:0]
 	for _, o := range t.Offers {
-		if o.ID != newID && o.Request && !o.Optional && !strings.HasPrefix(o.ID, PlaybookDeployPrefix) && lastRunOf(t.Runs, o.ID, OnThread) == nil {
+		if replaces(a, o, newID, t) {
 			out = append(out, o)
 			continue
 		}
@@ -163,12 +171,18 @@ func replaceWaiting(t *Thread, a RunRequestArgs, newID string) []ActionSpec {
 	return out
 }
 
+// replaces reports whether the run request a replaces the card o: one of
+// the agent's that waits on the owner and never ran.
+func replaces(a RunRequestArgs, o ActionSpec, newID string, t *Thread) bool {
+	return !a.Optional && !a.Alongside && o.ID != newID && o.Request && !o.Optional && !strings.HasPrefix(o.ID, PlaybookDeployPrefix) && lastRunOf(t.Runs, o.ID, OnThread) == nil
+}
+
 // PlaybookDeployPrefix starts the id of the playbook's own deploy card.
 const PlaybookDeployPrefix = "deploy-"
 
 // openRunRequest puts a's Run card on the thread: the agent's run_request,
 // or Fyr's own for a stage's deploy command (V0.playbook-moments).
-func openRunRequest(t *Thread, a RunRequestArgs, now time.Time) (Result, error) {
+func openRunRequest(t *Thread, a RunRequestArgs, now time.Time, skip map[string]bool) (Result, error) {
 	if err := checkRequest(a); err != nil {
 		return Result{}, err
 	}
@@ -181,15 +195,19 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time) (Result, error) 
 	}
 	id := base
 	if a.ID == "" || h.Find(id) != nil || lastRunOf(h.Runs, id, OnThread) != nil {
-		for n := 1; ; n++ {
-			id = fmt.Sprintf("%s-%d", base, n)
-			if a.ID != "" {
-				id = fmt.Sprintf("%s-%d", base, n+1)
-			}
-			if h.Find(id) == nil && lastRunOf(h.Runs, id, OnThread) == nil {
-				break
+		// V0.run-card-slots: one above the highest number in use, never a
+		// gap a dropped or replaced card left: a card stands at the first
+		// place its id was asked in the log.
+		n := 0
+		if a.ID != "" {
+			n = 1
+		}
+		for _, used := range usedIDs(h) {
+			if k, err := strconv.Atoi(strings.TrimPrefix(used, base+"-")); err == nil && strings.HasPrefix(used, base+"-") && k > n {
+				n = k
 			}
 		}
+		id = fmt.Sprintf("%s-%d", base, n+1)
 	}
 	cwd := a.Cwd
 	if cwd == "" {
@@ -202,7 +220,7 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time) (Result, error) 
 	spec := ActionSpec{ID: id, Label: label, Run: RunScript, Argv: RunArgv(a.Command), Cwd: cwd, TimeoutSec: a.TimeoutSec,
 		Request: true, Command: a.Command, Why: strings.TrimSpace(a.Why), Root: a.Root, Optional: a.Optional,
 		Settle: a.Settle, SettleAuto: a.Settle && a.SettleAuto}
-	if err := h.declare(spec, true); err != nil {
+	if err := h.declare(spec, true, skip); err != nil {
 		return Result{}, err
 	}
 	t.ActivityAt = now
@@ -210,6 +228,20 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time) (Result, error) 
 	// card stands at that place in the conversation.
 	return Result{Reply: OfferReply{Label: label, Where: OnThread},
 		Events: []Event{{EventRunRequested, map[string]any{"on": OnThread, "action": id}}}}, nil
+}
+
+// usedIDs are the ids of the holder's actions and of its kept runs.
+func usedIDs(h Holder) []string {
+	out := make([]string, 0, len(h.Offers)+len(h.Runs))
+	for _, o := range h.Offers {
+		out = append(out, o.ID)
+	}
+	for _, r := range h.Runs {
+		if r.On == h.On {
+			out = append(out, r.Action)
+		}
+	}
+	return out
 }
 
 // PendingRequest is the thread's oldest run request that never ran, or
