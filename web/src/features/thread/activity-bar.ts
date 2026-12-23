@@ -1,6 +1,6 @@
 // Pure summary & icon helpers for the merged ActivityBar (Plan + Subagents, Decision 0049 Pillar 1.2).
 import { planLine, planShows, planView } from "./plan.ts";
-import { agentsIcon, agentsSummary } from "./tasks.ts";
+import { agentsIcon, agentsSummary, helpers } from "./tasks.ts";
 import type { PlanStepDTO, TaskDTO } from "../../state/types/thread.ts";
 
 export interface ActivityBarModel {
@@ -14,7 +14,8 @@ export interface ActivityBarModel {
 }
 
 /** Build the single compact ActivityBar summary merging PlanStrip and AgentsStrip. */
-export function activityBarModel(steps: PlanStepDTO[] | undefined, tasks: TaskDTO[], running: boolean): ActivityBarModel | null {
+export function activityBarModel(steps: PlanStepDTO[] | undefined, all: TaskDTO[], running: boolean): ActivityBarModel | null {
+  const tasks = helpers(all);
   const hasPlan = planShows(steps, running);
   // V0.owner-words: helpers show while one runs. Once they ended, each is a line in the conversation, and the count is in
   // the thread's details; a strip about them, red for one that failed long ago, says nothing of now.

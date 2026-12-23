@@ -39,6 +39,12 @@ function isCommand(t: TaskDTO): boolean {
   return t.status === "running" && !!t.background && t.type === "local_bash";
 }
 
+/** V0.owner-words-rest: a command the run itself waits for is what the working line already says, not a helper of the
+ *  agent; the CLI reports it as a task too (V0.195). */
+export function helpers(tasks: TaskDTO[] | null | undefined): TaskDTO[] {
+  return (tasks ?? []).filter((t) => t.type !== "local_bash" || !!t.background);
+}
+
 /** What the running tasks are called: agents, or background commands when any is one. */
 function runningLabel(running: TaskDTO[]): string {
   const commands = running.filter(isCommand).length;
@@ -109,9 +115,9 @@ export function agentsIcon(tasks: TaskDTO[] | null | undefined): "waiting" | "se
 
 /** "2 agents · Running build": the running count and the newest running task's activity. */
 export function agentsSummary(tasks: TaskDTO[] | null | undefined): string {
-  const { running, ended } = groupTasks(tasks);
+  const { running, ended } = groupTasks(helpers(tasks));
   if (!running.length) {
-    const n = (tasks ?? []).length;
+    const n = ended.length;
     if (!n) return "";
     // V0.stop-ends-background: agents a Stop ended never read as finished.
     return ended.every((t) => t.status === "completed") ? `${agentsLabel(n)} finished` : `${agentsLabel(n)}: ${endedLabel(ended)}`;
@@ -123,7 +129,7 @@ export function agentsSummary(tasks: TaskDTO[] | null | undefined): string {
 
 /** The second part of a Working-section row: waiting reads the reason and the newest activity; working adds "· N agents". */
 export function workingLine(t: Thread, now?: number): string {
-  const running = groupTasks(t.tasks).running;
+  const running = groupTasks(helpers(t.tasks)).running;
   if (onHold(t)) return holdWhy(t); // V0.hold-and-stopped: the line above the group says who holds it
   if (t.attention.state === "waiting") {
     const stall = stallLine(running, now);
@@ -167,7 +173,7 @@ export function liveLine(t: Thread, now: number): string {
   if (t.unresponsive) return `Not responding since ${clockTime(t.unresponsive.since)} · ${t.unresponsive.reason}`;
   // V0.153: slow because the host thrashes; Fyr waits, nothing failed.
   if (t.machineWait) return `Waiting for the machine (${t.machineWait.why}) · since ${clockTime(t.machineWait.since)}`;
-  const running = groupTasks(t.tasks).running;
+  const running = groupTasks(helpers(t.tasks)).running;
   return [t.activity || "Working", running.length ? runningLabel(running) : "", relTime(t.runStartedAt, now)].filter(Boolean).join(" · ");
 }
 

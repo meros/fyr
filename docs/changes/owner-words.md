@@ -1,6 +1,6 @@
 # V0.owner-words: the owner reads what goes on, never the machine's text for it
 
-*Amended by V0.remove-catch-up: the block of (8) is gone.*
+*Amended by V0.remove-catch-up: the block of (8) is gone.* *Amended by V0.owner-words-rest: a wait names no commit, and a command the run waits for is no agent.*
 
 → V0.21 (the activity line), V0.watch-waits, V0.wakeups-via-watch, V0.195, V0.merge-brief, V0.notification-polish, V0.catch-up, V0.stall-dismiss-all, V0.run-cards-in-conversation, V0.merge-label, V0.home-next-decision, [`INFORMATION.md`](../INFORMATION.md). SPEC 6.2a, 13.1 (U17, U27), 13.5.
 
