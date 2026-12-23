@@ -105,7 +105,7 @@ func TestSendAndCancelDuringExitNoPanic(t *testing.T) {
 }
 
 // TestSteerWriteErrorRollsBack verifies that a failed steer write does not
-// leave stale message IDs in turnIDs or accepted.
+// leave stale message IDs in the turn's messages or its unread steers.
 func TestSteerWriteErrorRollsBack(t *testing.T) {
 	t.Parallel()
 	p := newPiTestPipe()
@@ -123,10 +123,10 @@ func TestSteerWriteErrorRollsBack(t *testing.T) {
 		t.Fatal("expected SendUser write error")
 	}
 	s.mu.Lock()
-	turnIDs := append([]string(nil), s.turnIDs...)
-	accepted := append([]string(nil), s.accepted...)
+	accepted := s.turns.Accepted()
+	turnIDs := s.turns.End()
 	s.mu.Unlock()
-	if len(turnIDs) != 0 || len(accepted) != 0 {
+	if len(turnIDs) != 0 || accepted {
 		t.Fatalf("failed steer left turnIDs=%v accepted=%v, want empty", turnIDs, accepted)
 	}
 }

@@ -104,7 +104,7 @@ func TestPendingConcurrentResolveAndClose(t *testing.T) {
 
 func TestTurnQueueAndHelpers(t *testing.T) {
 	t.Parallel()
-	var q TurnQueue
+	var q turnQueue
 	q.Push(cli.QueuedMessage{ID: "a"})
 	q.Push(cli.QueuedMessage{ID: "b"})
 	q.PushFront(cli.QueuedMessage{ID: "front"})

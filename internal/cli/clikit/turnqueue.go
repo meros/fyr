@@ -8,16 +8,13 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// TurnQueue is an ordered queue of pending user messages for adapters that
-// manage turn queueing on Fyr's side (agycli, picli). Callers synchronize
-// access with their own session mutex so queue checks stay atomic with turn
-// state.
-type TurnQueue struct {
+// turnQueue is Fyr's ordered queue of pending user messages, kept by Turns.
+type turnQueue struct {
 	items []cli.QueuedMessage
 }
 
 // Load replaces the queue with a copy of msgs (used when reattaching).
-func (q *TurnQueue) Load(msgs []cli.QueuedMessage) {
+func (q *turnQueue) Load(msgs []cli.QueuedMessage) {
 	if len(msgs) == 0 {
 		q.items = nil
 		return
@@ -26,21 +23,21 @@ func (q *TurnQueue) Load(msgs []cli.QueuedMessage) {
 }
 
 // Len returns the number of queued messages.
-func (q *TurnQueue) Len() int { return len(q.items) }
+func (q *turnQueue) Len() int { return len(q.items) }
 
 // Push appends msg to the back of the queue.
-func (q *TurnQueue) Push(msg cli.QueuedMessage) {
+func (q *turnQueue) Push(msg cli.QueuedMessage) {
 	q.items = append(q.items, msg)
 }
 
-// PushFront prepends msg to the front of the queue (used when a steer is
-// rejected because a run ended in flight).
-func (q *TurnQueue) PushFront(msg cli.QueuedMessage) {
+// PushFront prepends msg to the front of the queue (a steer the CLI
+// refused because a run ended in flight).
+func (q *turnQueue) PushFront(msg cli.QueuedMessage) {
 	q.items = append([]cli.QueuedMessage{msg}, q.items...)
 }
 
 // Pop removes and returns the front message, or false if empty.
-func (q *TurnQueue) Pop() (cli.QueuedMessage, bool) {
+func (q *turnQueue) Pop() (cli.QueuedMessage, bool) {
 	if len(q.items) == 0 {
 		return cli.QueuedMessage{}, false
 	}
@@ -51,7 +48,7 @@ func (q *TurnQueue) Pop() (cli.QueuedMessage, bool) {
 
 // Cancel removes the first queued message with the given ID, returning true if
 // found.
-func (q *TurnQueue) Cancel(id string) bool {
+func (q *turnQueue) Cancel(id string) bool {
 	for i, m := range q.items {
 		if m.ID == id {
 			q.items = append(q.items[:i], q.items[i+1:]...)
@@ -62,7 +59,7 @@ func (q *TurnQueue) Cancel(id string) bool {
 }
 
 // Drain empties the queue and returns its previous items.
-func (q *TurnQueue) Drain() []cli.QueuedMessage {
+func (q *turnQueue) Drain() []cli.QueuedMessage {
 	items := q.items
 	q.items = nil
 	return items

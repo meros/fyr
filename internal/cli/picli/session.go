@@ -66,20 +66,17 @@ type session struct {
 	sid    string
 	model  string
 	told   bool // SessionStarted went out
-	// running: a run is under way, from the prompt that starts it to its
-	// agent_settled; echo: the run's own prompt has not come back yet as its
-	// user message.
-	running    bool
+	// turns: a run is under way from the prompt that starts it (or pi's
+	// agent_start) to its agent_settled; echo: the run's own prompt has not
+	// come back yet as its user message.
+	turns      clikit.Turns
 	echo       bool
-	queue      clikit.TurnQueue
-	turnIDs    []string // the messages the turn took
-	accepted   []string // steers the agent has not read yet
-	closed     bool     // input closed: end after the turn
-	exited     bool     // process output ended
+	closed     bool // input closed: end after the turn
+	exited     bool // process output ended
 	killed     bool
 	openAsks   map[string]bool
 	turnStart  time.Time
-	turns      int
+	steps      int
 	lastText   string
 	errText    string
 	usage      map[string]tokens.Count
@@ -107,13 +104,12 @@ func open(p runner.Pipe, s spec, h cli.Handlers, reattached bool) *session {
 	}
 	if reattached {
 		c.pending.SetCounter(1_000_000)
-		c.running = s.Running
-		c.queue.Load(s.Queued)
-		if c.running {
+		c.turns.Reattach(s.Running, false, s.Queued)
+		if s.Running {
 			c.turnStart = time.Now()
 		}
 	}
-	if reattached && !c.running && c.queue.Len() > 0 {
+	if reattached && !c.turns.Active() && c.turns.Queued() > 0 {
 		c.bg.Add(1)
 		go func() {
 			defer c.bg.Done()
@@ -237,11 +233,9 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 		c.mu.Unlock()
 		return errors.New("session input is closed")
 	}
-	if c.running && c.queue.Len() == 0 && !clikit.IsSlashCommand(content) {
-		if uuid != "" {
-			c.turnIDs = append(c.turnIDs, uuid)
-			c.accepted = append(c.accepted, uuid)
-		}
+	switch c.turns.Route(content, true) {
+	case clikit.RouteSteer:
+		c.turns.Steer(uuid)
 		c.mu.Unlock()
 		msg := prompt(content)
 		msg["streamingBehavior"] = "steer"
@@ -249,8 +243,7 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 		if err != nil {
 			if uuid != "" {
 				c.mu.Lock()
-				c.turnIDs = remove(c.turnIDs, uuid)
-				c.accepted = remove(c.accepted, uuid)
+				c.turns.Unsteer(uuid)
 				c.mu.Unlock()
 			}
 			return err
@@ -270,18 +263,16 @@ func (c *session) SendUser(content []cli.Msg, uuid string) error {
 					c.emitMu.Unlock()
 					return
 				}
-				c.accepted = remove(c.accepted, uuid)
-				c.turnIDs = remove(c.turnIDs, uuid)
-				c.queue.PushFront(cli.QueuedMessage{ID: uuid, Content: content})
+				c.turns.Unsteer(uuid)
+				c.turns.Requeue(cli.QueuedMessage{ID: uuid, Content: content})
 				c.mu.Unlock()
 				c.emitMu.Unlock()
 				c.next()
 			}
 		}()
 		return nil
-	}
-	if c.running || c.queue.Len() > 0 {
-		c.queue.Push(cli.QueuedMessage{ID: uuid, Content: content})
+	case clikit.RouteQueue:
+		c.turns.Enqueue(cli.QueuedMessage{ID: uuid, Content: content})
 		c.mu.Unlock()
 		if uuid != "" {
 			c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Queued})
@@ -299,11 +290,8 @@ func (c *session) startLocked(q cli.QueuedMessage) error {
 		c.mu.Unlock()
 		return errors.New("session input is closed")
 	}
-	c.running, c.echo, c.turnClosed = true, true, false
-	c.turnIDs = nil
-	if q.ID != "" {
-		c.turnIDs = []string{q.ID}
-	}
+	c.turns.Begin(q.ID)
+	c.echo, c.turnClosed = true, false
 	c.resetTurnLocked()
 	first := !c.told
 	c.told = true
@@ -312,9 +300,8 @@ func (c *session) startLocked(q cli.QueuedMessage) error {
 	wait, err := c.send(prompt(q.Content))
 	if err != nil {
 		c.mu.Lock()
-		c.running = false
+		c.turns.End()
 		c.echo = false
-		c.turnIDs = nil
 		c.mu.Unlock()
 		return err
 	}
@@ -343,7 +330,7 @@ func (c *session) startLocked(q cli.QueuedMessage) error {
 }
 
 func (c *session) resetTurnLocked() {
-	c.accepted, c.turns, c.lastText, c.errText = nil, 0, "", ""
+	c.steps, c.lastText, c.errText = 0, "", ""
 	c.usage = map[string]tokens.Count{}
 	c.turnStart = time.Now()
 }
@@ -353,15 +340,20 @@ func (c *session) next() {
 	c.emitMu.Lock()
 	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	if c.running || c.queue.Len() == 0 || c.exited || clikit.IsClosed(c.readDone) {
-		closeNow := !c.running && c.queue.Len() == 0 && c.closed
+	gone := c.exited || clikit.IsClosed(c.readDone)
+	var q cli.QueuedMessage
+	ok := false
+	if !gone {
+		q, ok = c.turns.Next()
+	}
+	if !ok {
+		closeNow := !c.turns.Busy() && c.closed
 		c.mu.Unlock()
 		if closeNow {
 			c.Pipe().CloseInput()
 		}
 		return
 	}
-	q, _ := c.queue.Pop()
 	c.mu.Unlock()
 	if err := c.startLocked(q); err != nil && q.ID != "" {
 		c.emit(0, cli.Delivery{MessageID: q.ID, State: cli.Cancelled})
@@ -374,7 +366,7 @@ func (c *session) next() {
 func (c *session) endTurn(seq int64, aborted bool, fail string) {
 	c.emitMu.Lock()
 	c.mu.Lock()
-	if !c.running || c.turnClosed {
+	if !c.turns.Active() || c.turnClosed {
 		c.mu.Unlock()
 		c.emitMu.Unlock()
 		if seq > 0 {
@@ -383,10 +375,9 @@ func (c *session) endTurn(seq int64, aborted bool, fail string) {
 		}
 		return
 	}
-	c.running, c.echo, c.turnClosed = false, false, true
-	ids := c.turnIDs
-	c.turnIDs, c.accepted = nil, nil
-	res := cli.TurnEnded{Text: c.lastText, Reason: "success", Duration: time.Since(c.turnStart), Turns: c.turns}
+	c.echo, c.turnClosed = false, true
+	ids := c.turns.End()
+	res := cli.TurnEnded{Text: c.lastText, Reason: "success", Duration: time.Since(c.turnStart), Turns: c.steps}
 	switch {
 	case fail != "":
 		res.IsError, res.Reason, res.Text = true, "error", fail
@@ -413,7 +404,7 @@ func (c *session) CancelMessage(_ context.Context, uuid string) (bool, error) {
 	c.emitMu.Lock()
 	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	if c.queue.Cancel(uuid) {
+	if c.turns.Cancel(uuid) {
 		c.mu.Unlock()
 		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
 		return true, nil
@@ -448,7 +439,7 @@ func (c *session) SetModel(ctx context.Context, model string) error {
 func (c *session) Close() error {
 	c.mu.Lock()
 	c.closed = true
-	now := !c.running && c.queue.Len() == 0
+	now := !c.turns.Busy()
 	c.mu.Unlock()
 	if now {
 		return c.Pipe().CloseInput()
@@ -496,7 +487,7 @@ func (c *session) read() {
 		asks = c.openAsks
 	}
 	c.openAsks = map[string]bool{}
-	_ = c.queue.Drain() // the engine reads unread messages as lost when the process ends (V0.33)
+	_ = c.turns.Drain() // the engine reads unread messages as lost when the process ends (V0.33)
 	c.mu.Unlock()
 	c.emitMu.Unlock()
 	if !detached && c.h.Cancel != nil {
@@ -536,11 +527,10 @@ func (c *session) handle(m cli.Msg, seq int64) bool {
 	case "agent_start":
 		c.emitMu.Lock()
 		c.mu.Lock()
-		unsolicited := !c.running
+		unsolicited := c.turns.SelfStart()
 		if unsolicited {
 			// A run pi started by itself: a turn of its own.
-			c.running, c.echo, c.turnClosed = true, false, false
-			c.turnIDs = nil
+			c.echo, c.turnClosed = false, false
 			c.resetTurnLocked()
 		}
 		c.mu.Unlock()
@@ -553,7 +543,7 @@ func (c *session) handle(m cli.Msg, seq int64) bool {
 		return false
 	case "turn_start":
 		c.mu.Lock()
-		c.turns++
+		c.steps++
 		c.mu.Unlock()
 		return false
 	case "agent_settled":
@@ -654,11 +644,7 @@ func (c *session) message(msg cli.Msg, seq int64) bool {
 			c.emitMu.Unlock()
 			return false
 		}
-		var id string
-		if len(c.accepted) > 0 {
-			id = c.accepted[0]
-			c.accepted = c.accepted[1:]
-		}
+		id := c.turns.ReadSteer()
 		c.mu.Unlock()
 		if id == "" {
 			c.emitMu.Unlock()
@@ -860,13 +846,3 @@ func prompt(content []cli.Msg) cli.Msg {
 }
 
 func str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
-
-func remove(xs []string, x string) []string {
-	out := xs[:0:0]
-	for _, v := range xs {
-		if v != x {
-			out = append(out, v)
-		}
-	}
-	return out
-}

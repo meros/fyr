@@ -42,13 +42,11 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 		c.emitMu.Unlock()
 		return fmt.Errorf("session input is closed")
 	}
-	if c.canSteerLocked(content) {
-		if !c.turnRunning {
+	route := c.turns.Route(content, c.steers && c.sessionID != "")
+	if route == clikit.RouteSteer {
+		if c.turns.Steer(uuid) {
 			// A turn the agent started by itself, or one begun before a
 			// restart: the steer becomes its prompt, and its answer ends it.
-			c.turnRunning = true
-			c.reattachActive = false
-			c.unsolicitedActive = false
 			c.unsolicitedInterrupted = false
 			c.cancelSettleLocked()
 			c.turnStart = time.Now()
@@ -68,10 +66,11 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 		c.signalWorker()
 		return nil
 	}
-	busy := c.turnRunning || c.reattachActive || c.unsolicitedActive || c.queue.Len() > 0
-	c.queue.Push(cli.QueuedMessage{ID: uuid, Content: content})
+	// Started or queued, the message goes through the queue: the worker
+	// begins its turn.
+	c.turns.Enqueue(cli.QueuedMessage{ID: uuid, Content: content})
 	c.mu.Unlock()
-	if busy && uuid != "" {
+	if route == clikit.RouteQueue && uuid != "" {
 		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Queued})
 	}
 	c.emitMu.Unlock()
@@ -79,29 +78,18 @@ func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
 	return nil
 }
 
-// canSteerLocked: the message goes to the agent now, as a steer of the turn
-// it runs (V0.agy-prompt-steer). Not behind a queued message (order), and
-// not a /command, which the agent runs as a turn of its own.
-func (c *acpSession) canSteerLocked(content []cli.Msg) bool {
-	return c.steers && c.sessionID != "" && c.queue.Len() == 0 && !clikit.IsSlashCommand(content) &&
-		(c.turnRunning || c.unsolicitedActive || c.reattachActive)
-}
-
 // beginPromptLocked numbers a prompt of the turn and makes it the newest,
-// the one whose answer ends the turn. A steer's message is accepted until
-// the agent's next step.
+// the one whose answer ends the turn. The turn driver already holds its
+// message (Begin, Steer); a steer's message is accepted until the agent's
+// next step.
 func (c *acpSession) beginPromptLocked(uuid string, steer bool) uint64 {
 	c.promptGen++
 	c.newest = c.promptGen
-	if uuid != "" {
-		c.turnCommands = append(c.turnCommands, uuid)
-		if steer {
-			c.accepted = append(c.accepted, uuid)
-			// V0.agy-steer-read-idle: a model that waits on its tools
-			// reads the steer at once, so its next output is the step
-			// that read it; one writing a reply reads it after that step.
-			c.stepEnded = c.betweenSteps
-		}
+	if uuid != "" && steer {
+		// V0.agy-steer-read-idle: a model that waits on its tools
+		// reads the steer at once, so its next output is the step
+		// that read it; one writing a reply reads it after that step.
+		c.stepEnded = c.betweenSteps
 	}
 	return c.promptGen
 }
@@ -135,12 +123,11 @@ func (c *acpSession) writePrompt(gen uint64, sid string, content []cli.Msg, onWr
 // read the steers it was given (V0.agy-prompt-steer).
 func (c *acpSession) releaseAccepted() {
 	c.mu.Lock()
-	if !c.stepEnded || len(c.accepted) == 0 {
+	if !c.stepEnded || !c.turns.Accepted() {
 		c.mu.Unlock()
 		return
 	}
-	ids := c.accepted
-	c.accepted = nil
+	ids := c.turns.TakeAccepted()
 	c.stepEnded = false
 	c.mu.Unlock()
 	c.emitMu.Lock()
@@ -155,7 +142,7 @@ func (c *acpSession) CancelMessage(ctx context.Context, uuid string) (bool, erro
 	c.emitMu.Lock()
 	defer c.emitMu.Unlock()
 	c.mu.Lock()
-	if c.queue.Cancel(uuid) {
+	if c.turns.Cancel(uuid) {
 		c.mu.Unlock()
 		c.emit(0, cli.Delivery{MessageID: uuid, State: cli.Cancelled})
 		return true, nil
@@ -169,7 +156,7 @@ func (c *acpSession) Interrupt(ctx context.Context) error {
 	c.mu.Lock()
 	sid := c.sessionID
 	wake := false
-	if !c.turnRunning && (c.unsolicitedActive || c.reattachActive) {
+	if c.turns.Active() && !c.turns.Prompted() {
 		c.unsolicitedInterrupted = true
 		c.armSettleLocked(c.settleDelay)
 		wake = true
@@ -272,7 +259,7 @@ func (c *acpSession) promptWorker() {
 
 	for {
 		c.mu.Lock()
-		if c.turnRunning {
+		if c.turns.Prompted() {
 			// A turn runs: wait for the newest prompt's answer. An older
 			// prompt's answer (a steer superseded it) ends nothing.
 			c.mu.Unlock()
@@ -288,7 +275,7 @@ func (c *acpSession) promptWorker() {
 				// result here would be a made-up one, and read() waits for this
 				// worker before it closes Out (V0.review-hangs (9)).
 				c.mu.Lock()
-				c.turnRunning = false
+				c.turns.End()
 				c.mu.Unlock()
 				return
 			}
@@ -326,7 +313,9 @@ func (c *acpSession) promptWorker() {
 				return
 			}
 		}
-		if c.reattachActive || c.unsolicitedActive {
+		if c.turns.Active() {
+			// A turn the agent began by itself, or one begun before a
+			// restart: it ends by settling or by its answer.
 			c.mu.Unlock()
 			stopTimer()
 			select {
@@ -336,7 +325,7 @@ func (c *acpSession) promptWorker() {
 				return
 			}
 		}
-		if c.queue.Len() == 0 {
+		if c.turns.Queued() == 0 {
 			closed := c.inputClosed
 			killed := c.killed
 			sid := c.sessionID
@@ -369,15 +358,13 @@ func (c *acpSession) promptWorker() {
 		c.mu.Unlock()
 		c.promptMu.Lock()
 		c.mu.Lock()
-		if c.queue.Len() == 0 || c.turnRunning || c.reattachActive || c.unsolicitedActive {
+		item, ok := c.turns.Next()
+		if !ok {
 			c.mu.Unlock()
 			c.promptMu.Unlock()
 			continue
 		}
-		item, _ := c.queue.Pop()
-		c.turnRunning = true
-		c.reattachActive = false
-		c.unsolicitedActive = false
+		c.turns.Begin(item.ID)
 		c.unsolicitedInterrupted = false
 		c.cancelSettleLocked()
 		c.textBuf.Reset()
@@ -431,13 +418,10 @@ func (c *acpSession) endTurn(a promptAnswer) bool {
 	}
 	c.emitMu.Lock()
 	c.mu.Lock()
-	end.commands = c.turnCommands
-	c.turnCommands = nil
-	c.accepted = nil
+	end.commands = c.turns.End()
 	c.stepEnded = false
 	c.takeTurnLocked(&end)
-	c.turnRunning = false
-	shouldClose := c.inputClosed && c.queue.Len() == 0
+	shouldClose := c.inputClosed && c.turns.Queued() == 0
 	c.mu.Unlock()
 	c.closeTurn(end)
 	c.emitMu.Unlock()
@@ -502,7 +486,7 @@ func (c *acpSession) flushAssistantText(seq int64) {
 func (c *acpSession) finishUnsolicitedTurn(gen uint64) {
 	c.emitMu.Lock()
 	c.mu.Lock()
-	if c.turnRunning || !c.settleArmed || c.settleGen != gen || len(c.openPerms) > 0 {
+	if c.turns.Prompted() || !c.settleArmed || c.settleGen != gen || len(c.openPerms) > 0 {
 		c.mu.Unlock()
 		c.emitMu.Unlock()
 		return
@@ -513,9 +497,8 @@ func (c *acpSession) finishUnsolicitedTurn(gen uint64) {
 	if c.unsolicitedInterrupted {
 		end.stopReason = "cancelled"
 	}
-	c.unsolicitedActive = false
+	c.turns.End() // a turn Fyr did not prompt took no messages
 	c.unsolicitedInterrupted = false
-	c.reattachActive = false
 	c.takeTurnLocked(&end)
 	c.resetTurnMapsLocked()
 	c.mu.Unlock()
@@ -531,7 +514,7 @@ func (c *acpSession) finishReattachedTurn(resp rpcResp, seq int64) bool {
 	stopReason, hasStop := resp.result["stopReason"].(string)
 	c.emitMu.Lock()
 	c.mu.Lock()
-	active := (c.reattachActive || c.unsolicitedActive) && !c.turnRunning
+	active := c.turns.Active() && !c.turns.Prompted()
 	if !active || (!hasStop && resp.err == nil) {
 		c.mu.Unlock()
 		c.emitMu.Unlock()
@@ -545,14 +528,14 @@ func (c *acpSession) finishReattachedTurn(resp rpcResp, seq int64) bool {
 	end.usage, _ = resp.result["usage"].(map[string]any)
 	c.takeTurnLocked(&end)
 	c.resetTurnMapsLocked()
-	c.unsolicitedActive = false
+	c.turns.Release(clikit.SelfStarted)
 	c.unsolicitedInterrupted = false
 	c.mu.Unlock()
 	c.closeTurn(end)
 	// Release promptWorker only after the result is on c.out, so any queued
 	// follow-up turn starts strictly after it (V0.agy-reattach-queue).
 	c.mu.Lock()
-	c.reattachActive = false
+	c.turns.Release(clikit.Reattached)
 	c.mu.Unlock()
 	c.emitMu.Unlock()
 	c.signalWorker()
