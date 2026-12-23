@@ -77,8 +77,8 @@ const (
 
 // ComputeWith returns the attention of t for the user who owns v at time now.
 //
-// Order: archived, settled, then the snooze (which a new question or failure
-// breaks), then the thread's first claim (ClaimOrder), else done or seen.
+// Order: archived, settled, then the snooze (which a new question, Run card
+// or failure breaks), then the thread's first claim (ClaimOrder), else done or seen.
 //
 // on is the auto-merge setting: it says whether a repo merges with
 // no press, so a merge ask Fyr will do by itself does not count as an ask of
@@ -101,6 +101,8 @@ func ComputeWith(t *Thread, v *View, now time.Time, on func(repo string) bool) A
 				woke = true
 			}
 		}
+		// a Run card is an ask too: only the owner can press it.
+		woke = woke || requestSince(t, *since)
 		// a quota wait is not a failure
 		// that needs the owner until its reset passes, so it breaks no snooze.
 		if t.Failure != nil && quotaWait == "" && t.Failure.At.After(*since) {

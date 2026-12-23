@@ -2,6 +2,8 @@
 
 *Amended by V0.hold-and-stopped: a thread with no claim left is finished only when its agent reported a delivery, else stopped; `hold` is a claim.*
 
+*Amended by V0.run-card-surfaces: `run-request` comes right after `ask`, above all work that goes on.*
+
 → SPEC 6.2a (new). Amends V0.101, V0.143, V0.185, V0.203, V0.watch-waits, V0.gate-hold-visible, V0.waiting-for-command, V0.189.
 
 The cause: where a thread stands (Your move, Moving without you, Finished) was decided in three places that had grown apart. The attention was one chain of conditions; the snooze until work is done and "settle when done" asked two other functions whether the thread needs the owner and whether its work goes on; the placement invariant was a copy of the chain, so it agreed with it whatever it did. Each new wait was added to one of them. And each surface had its own word for a state: the row said "Merge", the header chip "Blocked", the push "Done", the section "Finished".

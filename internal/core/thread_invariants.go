@@ -861,6 +861,9 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 				probs = append(probs, fmt.Sprintf("new ask %s hidden by snooze", d.ID))
 			}
 		}
+		if requestSince(t, *since) && a.State == Snoozed {
+			probs = append(probs, "new Run card hidden by snooze")
+		}
 		// a quota wait is not a failure until its reset passes.
 		if t.Failure != nil && quotaWait == "" && t.Failure.At.After(*since) && a.State == Snoozed {
 			probs = append(probs, "new failure hidden by snooze")
@@ -880,6 +883,10 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 		}
 		if want := askGroup(asks); a.Group != want {
 			probs = append(probs, fmt.Sprintf("Asking group=%q want %q", a.Group, want))
+		}
+	} else if PendingRequest(t) != nil {
+		if a.Kind != ClaimRunRequest || a.Section != NeedsYou {
+			probs = append(probs, fmt.Sprintf("a waiting Run card hidden as %s/%s", a.State, a.Section))
 		}
 	} else if t.Failure != nil && quotaWait == "" && t.Handover == nil && (a.State != Failed || a.Section != NeedsYou) {
 		probs = append(probs, fmt.Sprintf("failure (%s) hidden as %s/%s", t.Failure.Class, a.State, a.Section))

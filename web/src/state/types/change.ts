@@ -109,6 +109,8 @@ export interface Offer {
   root?: boolean;
   /** V0.next-step-chips: a run request nothing waits on: a chip under the newest message, never in the dock */
   optional?: boolean;
+  /** V0.run-card-surfaces: when a run request was asked; one newer than a snooze ends it (the host reads it) */
+  askedAt?: string;
   by: "agent" | "observed";
   digest: string;
 }

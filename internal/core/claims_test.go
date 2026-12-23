@@ -11,8 +11,8 @@ import (
 // change of where threads stand, so it is made here too.
 func TestClaimOrderIsPinned(t *testing.T) {
 	t.Parallel()
-	want := []string{"ask", "handover", "quota", "failure", "unresponsive", "no-progress", "run", "starting", "machine",
-		"delivering", "gate", "frozen", "tasks", "report", "slot", "need", "run-request", "command", "merging", "hold", "settle-offer", "ci", "watch", "waking", "rule"}
+	want := []string{"ask", "run-request", "handover", "quota", "failure", "unresponsive", "no-progress", "run", "starting", "machine",
+		"delivering", "gate", "frozen", "tasks", "report", "slot", "need", "command", "merging", "hold", "settle-offer", "ci", "watch", "waking", "rule"}
 	if !slices.Equal(ClaimOrder, want) {
 		t.Fatalf("ClaimOrder = %v", ClaimOrder)
 	}
