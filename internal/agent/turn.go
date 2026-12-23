@@ -120,7 +120,7 @@ func (m *Manager) read(s *session) {
 			tasks = runningTasks(t)
 		}
 		m.observe(s.thread, core.KindRestarted, core.RestartedArgs{Why: "its process ended with its input closed, so it never read the messages that wait", Tasks: tasks})
-		go m.redeliver(s.thread, "", nil)
+		go m.redeliver(s.thread, "", nil, "")
 		return
 	}
 	// the CLI's queue died with the process.
