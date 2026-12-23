@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cli/claudecli/fake"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/testkit/fakeclaude"
 )
 
 func TestMain(m *testing.M) {
 	if os.Getenv("FYR_FAKE_CLAUDE") == "1" {
-		fake.Main()
+		fakeclaude.Main()
 		return
 	}
 	os.Exit(m.Run())
