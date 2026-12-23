@@ -46,7 +46,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	h.e.mu.Lock()
 	h.e.projects["p_train"] = &core.Project{ID: "p_train", Name: "app", Folder: dir}
 	h.e.mu.Unlock()
-	h.e.train.repos = map[string]string{dir: repo}
+	h.e.trainRepos = map[string]string{dir: repo}
 
 	var mu sync.Mutex
 	var runs [][]int
@@ -210,7 +210,7 @@ func TestAutoMergeNeedsFreshCI(t *testing.T) {
 	h.e.mu.Lock()
 	h.e.projects["p_train"] = &core.Project{ID: "p_train", Name: "app", Folder: dir}
 	h.e.mu.Unlock()
-	h.e.train.repos = map[string]string{dir: repo}
+	h.e.trainRepos = map[string]string{dir: repo}
 	var mu sync.Mutex
 	var runs [][]int
 	gateMain := mainM(0)
@@ -308,7 +308,7 @@ func TestMergeTrainGateRedOnMainBlamesNoPR(t *testing.T) {
 			h.e.mu.Lock()
 			h.e.projects["p_train"] = &core.Project{ID: "p_train", Name: "app", Folder: dir}
 			h.e.mu.Unlock()
-			h.e.train.repos = map[string]string{dir: repo}
+			h.e.trainRepos = map[string]string{dir: repo}
 
 			var runs [][]int
 			h.e.TrainGate = func(_ context.Context, _ string, prs []int) mergetrain.Result {
@@ -350,8 +350,8 @@ func TestMergeTrainGateRedOnMainBlamesNoPR(t *testing.T) {
 					t.Fatalf("#%d blamed: %+v", n, k)
 				}
 			}
-			if len(h.e.train.seen) != 0 {
-				t.Fatalf("marked seen: %v", h.e.train.seen)
+			if len(h.e.trainSeen) != 0 {
+				t.Fatalf("marked seen: %v", h.e.trainSeen)
 			}
 			if ts[0].State != TrainError || ts[0].Culprit != 0 || !strings.Contains(ts[0].Note, "fails on main") || !strings.Contains(ts[0].Note, "awk: command not found") {
 				t.Fatalf("state %+v", ts[0])

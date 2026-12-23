@@ -81,12 +81,12 @@ func TestTrainRunsTheScriptOnOriginMain(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(bare, "scripts", "merge-queue.sh")); err == nil {
 		t.Fatal("setup: the working tree has the script")
 	}
-	e := &Engine{}
-	if got := e.trainRepoOf(bare); got != "acme/app" {
+	m := &MergeTrain{}
+	if got := m.trainRepoOf(bare); got != "acme/app" {
 		t.Fatalf("trainRepoOf = %q, want acme/app (origin/main has the script)", got)
 	}
 	git(bare, "remote", "set-url", "origin", origin)
-	if got := (&Engine{}).trainRepoOf(seed); got != "" {
+	if got := (&MergeTrain{}).trainRepoOf(seed); got != "" {
 		t.Fatalf("trainRepoOf(no origin) = %q, want none", got)
 	}
 }

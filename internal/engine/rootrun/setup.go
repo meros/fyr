@@ -1,4 +1,4 @@
-package engine
+package rootrun
 
 // V0.root-any-host (decision 0051 3): what this host can do for a Run as root
 // press, and adding a client's key to its root helper. A front sends the key
@@ -25,14 +25,14 @@ import (
 )
 
 const (
-	// rootInfoTTL: each read of the helper starts a root process.
-	rootInfoTTL = 2 * time.Second
-	// rootAskLimit is how long the password prompt may stand.
-	rootAskLimit = 2 * time.Minute
+	// infoTTL: each read of the helper starts a root process.
+	infoTTL = 2 * time.Second
+	// askLimit is how long the password prompt may stand.
+	askLimit = 2 * time.Minute
 )
 
-// RootInfo is this host's side of Run as root, for a card and for Settings.
-type RootInfo struct {
+// Info is this host's side of Run as root, for a card and for Settings.
+type Info struct {
 	// Helper: fyr-root answers here, so a passkey can approve a script.
 	Helper bool `json:"helper"`
 	// Install is how the helper is installed here: "nixos", "script", or ""
@@ -43,44 +43,45 @@ type RootInfo struct {
 	// Keys may approve Run as root here.
 	Keys []roothelper.KeyInfo `json:"keys"`
 	// Ask is the last password prompt that asked to add a key.
-	Ask *RootAsk `json:"ask,omitempty"`
+	Ask *Ask `json:"ask,omitempty"`
 }
 
-// RootAsk is a password prompt that adds a key.
-type RootAsk struct {
+// Ask is a password prompt that adds a key.
+type Ask struct {
 	ID    string `json:"id"` // the key's credential id
 	State string `json:"state"`
 	Error string `json:"error,omitempty"`
 }
 
-// The states of a RootAsk.
+// The states of an Ask.
 const (
-	RootAsking   = "asking"
-	RootAdded    = "added"
-	RootNotAdded = "failed"
+	Asking   = "asking"
+	Added    = "added"
+	NotAdded = "failed"
 )
 
-// rootSetup is the engine's state of the above.
-type rootSetup struct {
+// setupState holds the cached helper state, active password prompt, and offers
+// file lock.
+type setupState struct {
 	mu     sync.Mutex
 	at     time.Time
 	helper bool
 	keys   []roothelper.KeyInfo
-	ask    *RootAsk
+	ask    *Ask
 
 	offerMu sync.Mutex // the offers file
 }
 
-// ErrRootOffer: the key is not one this host was offered.
-var ErrRootOffer = errors.New("that key does not wait to be added on this host: set it up again")
+// ErrOffer: the key is not one this host was offered.
+var ErrOffer = errors.New("that key does not wait to be added on this host: set it up again")
 
 // RootInfo reads the helper (at most every 2 s) and the root prompt.
-func (e *Engine) RootInfo() RootInfo {
-	s := &e.rootSet
+func (r *Root) RootInfo() Info {
+	s := &r.setup
 	s.mu.Lock()
-	if s.at.IsZero() || time.Since(s.at) >= rootInfoTTL {
+	if s.at.IsZero() || time.Since(s.at) >= infoTTL {
 		s.at, s.helper, s.keys = time.Now(), false, nil
-		if c, err := roothelper.Dial(e.rootSocket()); err == nil {
+		if c, err := roothelper.Dial(r.rootSocket()); err == nil {
 			if ks, err := c.Keys(); err == nil {
 				s.helper, s.keys = true, ks
 			} else {
@@ -88,20 +89,20 @@ func (e *Engine) RootInfo() RootInfo {
 			}
 		}
 	}
-	out := RootInfo{Helper: s.helper, Install: rootInstall(), Keys: append([]roothelper.KeyInfo{}, s.keys...)}
+	out := Info{Helper: s.helper, Install: rootInstall(), Keys: append([]roothelper.KeyInfo{}, s.keys...)}
 	if s.ask != nil {
 		a := *s.ask
 		out.Ask = &a
 	}
 	s.mu.Unlock()
-	out.Prompt = e.rootPrompt()
+	out.Prompt = r.prompt()
 	return out
 }
 
-func (e *Engine) rootInfoStale() {
-	e.rootSet.mu.Lock()
-	e.rootSet.at = time.Time{}
-	e.rootSet.mu.Unlock()
+func (r *Root) infoStale() {
+	r.setup.mu.Lock()
+	r.setup.at = time.Time{}
+	r.setup.mu.Unlock()
 }
 
 func rootInstall() string {
@@ -116,22 +117,22 @@ func rootInstall() string {
 
 // RootOffer keeps a client's key until the owner adds it here. It approves
 // nothing. The same key again starts its 24 hours anew.
-func (e *Engine) RootOffer(k roothelper.Key) error {
+func (r *Root) RootOffer(k roothelper.Key) error {
 	if err := k.Check(); err != nil {
 		return err
 	}
-	if e.RootOffers == "" {
+	if r.RootOffers == "" {
 		return errors.New("this host keeps no root keys to add")
 	}
-	e.rootSet.offerMu.Lock()
-	defer e.rootSet.offerMu.Unlock()
+	r.setup.offerMu.Lock()
+	defer r.setup.offerMu.Unlock()
 	now := time.Now()
-	have, err := roothelper.ReadOffers(e.RootOffers, now)
+	have, err := roothelper.ReadOffers(r.RootOffers, now)
 	if err != nil { // a broken file is not worth keeping: an offer can be made again
 		log.Printf("root: offers: %v", err)
 		have = nil
 	}
-	return roothelper.WriteOffers(e.RootOffers, append(dropOffers(have, []string{k.ID}), roothelper.Offer{Key: k, At: now.UTC()}))
+	return roothelper.WriteOffers(r.RootOffers, append(dropOffers(have, []string{k.ID}), roothelper.Offer{Key: k, At: now.UTC()}))
 }
 
 func dropOffers(l []roothelper.Offer, ids []string) []roothelper.Offer {
@@ -148,19 +149,19 @@ next:
 	return out
 }
 
-// forgetOffers drops offers by key id; it answers how many.
-func (e *Engine) forgetOffers(ids []string) {
-	if e.RootOffers == "" {
+// forgetOffers drops offers by key id.
+func (r *Root) forgetOffers(ids []string) {
+	if r.RootOffers == "" {
 		return
 	}
-	e.rootSet.offerMu.Lock()
-	defer e.rootSet.offerMu.Unlock()
-	have, err := roothelper.ReadOffers(e.RootOffers, time.Now())
+	r.setup.offerMu.Lock()
+	defer r.setup.offerMu.Unlock()
+	have, err := roothelper.ReadOffers(r.RootOffers, time.Now())
 	if err != nil || len(have) == 0 {
 		return
 	}
 	if keep := dropOffers(have, ids); len(keep) != len(have) {
-		if err := roothelper.WriteOffers(e.RootOffers, keep); err != nil {
+		if err := roothelper.WriteOffers(r.RootOffers, keep); err != nil {
 			log.Printf("root: offers: %v", err)
 		}
 	}
@@ -169,20 +170,20 @@ func (e *Engine) forgetOffers(ids []string) {
 // RootAskAdd shows the password prompt on this host's screen that adds the
 // offered key id, and returns at once; RootInfo says how it went. One prompt
 // at a time.
-func (e *Engine) RootAskAdd(id string) error {
-	if why := e.rootPrompt(); why != "" {
+func (r *Root) RootAskAdd(id string) error {
+	if why := r.prompt(); why != "" {
 		return fmt.Errorf("no password prompt can show on this host: %s", why)
 	}
 	bin := roothelper.Bin()
-	if e.RootBin != "" {
-		bin = e.RootBin
+	if r.RootBin != "" {
+		bin = r.RootBin
 	}
 	if bin == "" {
-		return ErrNoRootHelper
+		return ErrNoHelper
 	}
-	e.rootSet.offerMu.Lock()
-	offers, err := roothelper.ReadOffers(e.RootOffers, time.Now())
-	e.rootSet.offerMu.Unlock()
+	r.setup.offerMu.Lock()
+	offers, err := roothelper.ReadOffers(r.RootOffers, time.Now())
+	r.setup.offerMu.Unlock()
 	if err != nil {
 		return err
 	}
@@ -193,11 +194,11 @@ func (e *Engine) RootAskAdd(id string) error {
 		}
 	}
 	if k == nil {
-		return ErrRootOffer
+		return ErrOffer
 	}
-	s := &e.rootSet
+	s := &r.setup
 	s.mu.Lock()
-	if s.ask != nil && s.ask.State == RootAsking {
+	if s.ask != nil && s.ask.State == Asking {
 		same := s.ask.ID == id
 		s.mu.Unlock()
 		if same {
@@ -205,17 +206,17 @@ func (e *Engine) RootAskAdd(id string) error {
 		}
 		return errors.New("this host is already asking for the password for another key")
 	}
-	s.ask = &RootAsk{ID: id, State: RootAsking}
+	s.ask = &Ask{ID: id, State: Asking}
 	s.mu.Unlock()
 	go func() {
-		err := e.addRootKey(bin, *k)
-		a := &RootAsk{ID: id, State: RootAdded}
+		err := r.addKey(bin, *k)
+		a := &Ask{ID: id, State: Added}
 		if err != nil {
-			a.State, a.Error = RootNotAdded, err.Error()
+			a.State, a.Error = NotAdded, err.Error()
 			log.Printf("root: %s was not added: %v", k.Name, err)
 		} else {
 			log.Printf("root: %s was added with the password on this host's screen", k.Name)
-			e.forgetOffers([]string{id})
+			r.forgetOffers([]string{id})
 		}
 		s.mu.Lock()
 		s.ask, s.at = a, time.Time{}
@@ -224,28 +225,28 @@ func (e *Engine) RootAskAdd(id string) error {
 	return nil
 }
 
-// addRootKey runs fyr-root key add through pkexec with the key on stdin. The
+// addKey runs fyr-root key add through pkexec with the key on stdin. The
 // fingerprint is an argument, so polkit's dialog shows it and fyr-root
 // refuses any other key; a helper from before that takes no argument.
-func (e *Engine) addRootKey(bin string, k roothelper.Key) error {
+func (r *Root) addKey(bin string, k roothelper.Key) error {
 	raw, err := json.Marshal(k)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), rootAskLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), askLimit)
 	defer cancel()
 	add := []string{bin, "key", "add"}
 	if v, err := exec.CommandContext(ctx, bin, "--version").Output(); err == nil && strings.Contains(string(v), roothelper.ChecksFingerprint) {
 		add = append(add, roothelper.AddArg(roothelper.Fingerprint(k.PublicKey)))
 	}
-	pkexec := e.RootPkexec
+	pkexec := r.RootPkexec
 	if pkexec == "" {
 		pkexec = "pkexec"
 	}
 	argv := append([]string{pkexec}, add...)
-	wrap := readRootScope().Wrap
-	if e.RootWrap != nil {
-		wrap = e.RootWrap()
+	wrap := ReadScope().Wrap
+	if r.RootWrap != nil {
+		wrap = r.RootWrap()
 	}
 	if len(wrap) > 0 { // V0.root-user-scope
 		env, err := exec.LookPath("env")

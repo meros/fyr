@@ -20,6 +20,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/engine/rootrun"
 	"github.com/meros/fyr/internal/lockwatch"
 	"github.com/meros/fyr/internal/projicon"
 	"github.com/meros/fyr/internal/provider"
@@ -45,7 +46,10 @@ type Engine struct {
 	deploy  *deployState     // V0.39
 	stallMu sync.Mutex       // V0.stall-mu: guards stall only, never with e.mu
 	stall   *lockwatch.Stall // V0.147, under stallMu
-	train   trainHost        // V0.merge-train: its own lock, never taken under mu
+	// MergeTrain owns the host's merge-train state and loop (forge_train.go):
+	// embedded so wiring and callers set e.TrainGate and call e.TrainLoop,
+	// e.TrainOnce and e.TrainState directly; its lock never nests with mu.
+	*MergeTrain
 	// mu is the core lock (V0.147: watched; held past lockwatch.ExitAfter,
 	// fyrd dumps and exits). Under it the engine calls no other package's
 	// locking method and no callback field: read them before or after.
@@ -173,35 +177,17 @@ type Engine struct {
 	// folder's environment. Probes run several at a time.
 	RunProbe func(ctx context.Context, dir, script string) (string, int, error)
 	probes   probes
-	// RootPrompt is why a root run request cannot ask for a password here,
-	// or ""; nil reads this host's processes (V0.149 (4)).
-	RootPrompt func() string
-	// RootWrap is what starts pkexec in the owner's user scope, or nil;
-	// nil reads this host (readRootScope, V0.root-user-scope).
-	RootWrap func() []string
-	// RootSocket is the root helper's socket (V0.root-run); empty is
-	// roothelper.DefaultSocket.
-	RootSocket string
-	// RootOffers is the file of the keys that wait to be added to the
-	// helper (V0.root-any-host); RootBin and RootPkexec replace fyr-root and
-	// pkexec in tests.
-	RootOffers string
-	RootBin    string
-	RootPkexec string
-	rootSet    rootSetup
-	rootMu     sync.Mutex
-	rootOpen   map[string]*rootPending
+	// Root owns the host's Run as root state (rootrun.Root): passkey helper
+	// challenges, key offers/enrollment, user-scope wrap, and polkit prompt
+	// detection. Embedded so wiring and callers set e.RootSocket, e.RootOffers
+	// and call e.RootBegin / e.RootInfo directly; its locks never nest with mu.
+	*rootrun.Root
 	// LongRunAfter is when a pressed run request that still runs tells the
 	// agent it started; 0 is core.LongRunAfter (V0.run-long-notice).
 	LongRunAfter time.Duration
 	pressMu      sync.Mutex
 	presses      map[string]*pressRun
-	rootWhy      string
-	rootAt       time.Time
-	// rootShown is the last rootPrompt read (V0.root-prompt-off-lock), what
-	// a thread's DTO shows: build runs under e.mu and reads only this.
-	rootShown atomic.Pointer[string]
-	Hub       *stream.Hub
+	Hub          *stream.Hub
 	// clock is what Now reads; SetNow swaps it. Effects read the clock on
 	// their own goroutines, so a swap is atomic (V0.engine-tests-race-free).
 	clock atomic.Pointer[func() time.Time]
@@ -214,10 +200,6 @@ type Engine struct {
 	shotLimit window
 	newLimit  window
 	sendLimit window
-	// TrainGate runs a merge train's gate (V0.merge-train); nil runs the
-	// repo's scripts/merge-queue.sh. The train reads a head's statuses and
-	// cancels its redundant runner jobs through Forge.
-	TrainGate TrainGateFunc
 	// Kept: the threads whose processes the launcher's runner kept across
 	// the restart (V0.90); set before Load.
 	Kept map[string]bool
@@ -287,6 +269,8 @@ func New(st *store.Store) *Engine {
 		newLimit:  window{max: 12, span: time.Hour, st: st, key: "engine.newLimit"},
 		sendLimit: window{max: 30, span: time.Hour, st: st, key: "engine.sendLimit"}}
 	e.Guard = newGuard(e)
+	e.MergeTrain = newMergeTrain(e)
+	e.Root = rootrun.New(e.Thread, defaultPressLimit)
 	return e
 }
 
@@ -639,8 +623,7 @@ func (e *Engine) Tick() {
 	// goes out with the threads that show it.
 	rootChanged := false
 	if rootOffer {
-		old := e.rootShown.Load()
-		rootChanged = old == nil || *old != e.rootPrompt()
+		rootChanged = e.RefreshRootPrompt()
 	}
 	// The one timer of the Rules and quota auto-continue (#46, V0.quota-auto-continue):
 	// apply KindClock before computing time-driven attention diffs so due transitions

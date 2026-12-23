@@ -1,4 +1,4 @@
-package engine
+package rootrun
 
 // V0.root-user-scope: a root press reaches the owner's polkit agent when
 // fyrd runs as a system service.
@@ -28,9 +28,8 @@ import (
 	"strings"
 )
 
-// rootScope is how this host starts pkexec so polkit finds the owner's
-// session.
-type rootScope struct {
+// Scope is how this host starts pkexec so polkit finds the owner's session.
+type Scope struct {
 	// Wrap is what env runs before pkexec to start it in a scope of the
 	// owner's user manager; nil when pkexec runs directly.
 	Wrap []string
@@ -39,8 +38,8 @@ type rootScope struct {
 	Session bool
 }
 
-// readRootScope reads fyrd's cgroup, systemd-run and the user manager's bus.
-func readRootScope() rootScope {
+// ReadScope reads fyrd's cgroup, systemd-run and the user manager's bus.
+func ReadScope() Scope {
 	cg, _ := os.ReadFile("/proc/self/cgroup")
 	uid := os.Getuid()
 	runtime := "/run/user/" + strconv.Itoa(uid)
@@ -53,14 +52,14 @@ func readRootScope() rootScope {
 		sh = "/bin/sh"
 	}
 	_, busErr := os.Stat(runtime + "/bus")
-	return rootScopeFrom(string(cg), uid, runtime, busErr == nil, run, sh)
+	return scopeFrom(string(cg), uid, runtime, busErr == nil, run, sh)
 }
 
-// rootScopeFrom decides from /proc/self/cgroup's text, this uid, the user's
+// scopeFrom decides from /proc/self/cgroup's text, this uid, the user's
 // runtime folder, whether its user bus exists and systemd-run's path ("" when
 // it is not installed). A host without cgroup v2 (not Linux) runs pkexec
 // directly, as before.
-func rootScopeFrom(cgroup string, uid int, runtime string, bus bool, systemdRun, sh string) rootScope {
+func scopeFrom(cgroup string, uid int, runtime string, bus bool, systemdRun, sh string) Scope {
 	path, ok := "", false
 	for _, line := range strings.Split(cgroup, "\n") {
 		if p, found := strings.CutPrefix(line, "0::"); found {
@@ -68,12 +67,12 @@ func rootScopeFrom(cgroup string, uid int, runtime string, bus bool, systemdRun,
 		}
 	}
 	if !ok || cgroupOwner(path) == uid {
-		return rootScope{Session: true}
+		return Scope{Session: true}
 	}
 	if systemdRun == "" || !bus {
-		return rootScope{}
+		return Scope{}
 	}
-	return rootScope{Session: true, Wrap: []string{
+	return Scope{Session: true, Wrap: []string{
 		"XDG_RUNTIME_DIR=" + runtime, "DBUS_SESSION_BUS_ADDRESS=unix:path=" + runtime + "/bus",
 		systemdRun, "--user", "--scope", "--quiet", "--collect", "--",
 		sh, "-c", `"$@"; exit $?`, "sh",
@@ -100,4 +99,31 @@ func cgroupOwner(path string) int {
 		return -1
 	}
 	return uid
+}
+
+// Argv builds the command line that runs argv as root through pkexec, in dir,
+// with this host's PATH (pkexec starts from a minimal environment and its own
+// folder). A wrap (Scope.Wrap) starts pkexec in the owner's user scope first
+// (V0.root-user-scope).
+func Argv(dir string, argv []string, env, path string, wrap []string) []string {
+	var out []string
+	if len(wrap) > 0 {
+		out = append([]string{env}, wrap...)
+	}
+	out = append(out, "pkexec", env, "--chdir="+dir, "PATH="+path)
+	return append(out, argv...)
+}
+
+// RootArgv wraps argv to run as root through pkexec in dir using this host's
+// env, PATH, and user scope wrap (or RootWrap when set).
+func (r *Root) RootArgv(dir string, argv []string) []string {
+	env, err := exec.LookPath("env")
+	if err != nil {
+		env = "/usr/bin/env"
+	}
+	wrap := ReadScope().Wrap
+	if r.RootWrap != nil {
+		wrap = r.RootWrap()
+	}
+	return Argv(dir, argv, env, os.Getenv("PATH"), wrap)
 }

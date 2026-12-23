@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/base64"
 	"net"
 	"os"
 	"path/filepath"
@@ -189,26 +190,6 @@ func lastRun(rs []core.ActionRun, action string) *core.ActionRun {
 	return nil
 }
 
-func b64dec(s string) ([]byte, error) { return base64RawURL.DecodeString(s) }
+func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
-// V0.root-run (0051 3): the front's sign-out takes a client's keys out of a
-// host's helper; a key it does not hold, or no helper at all, is no error.
-func TestRootForgetTakesKeysOutOfTheHelper(t *testing.T) {
-	t.Parallel()
-	sock, k := rootHelper(t)
-	e := &Engine{RootSocket: sock}
-	if n, err := e.RootForget([]string{"unknown", b64url(k.ID)}); err != nil || n != 1 {
-		t.Fatalf("removed %d, %v", n, err)
-	}
-	c, err := roothelper.Dial(sock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if keys, err := c.Keys(); err != nil || len(keys) != 0 {
-		t.Fatalf("keys left %+v, %v", keys, err)
-	}
-	none := &Engine{RootSocket: filepath.Join(t.TempDir(), "none")}
-	if n, err := none.RootForget([]string{"x"}); err != nil || n != 0 {
-		t.Fatalf("no helper: %d, %v", n, err)
-	}
-}
+func b64dec(s string) ([]byte, error) { return base64.RawURLEncoding.DecodeString(s) }

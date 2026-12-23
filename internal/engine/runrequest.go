@@ -8,16 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/proc"
-	"github.com/meros/fyr/internal/procfs"
 )
 
 // LiveScriptRunner runs a script and calls out with its output so far as
@@ -82,19 +79,6 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 	return w.b.Write(p)
 }
 
-// rootArgv runs argv as root through pkexec, in dir, with this host's PATH
-// (pkexec starts from a minimal environment and its own folder). A wrap
-// (rootScope.Wrap) starts pkexec in the owner's user scope first
-// (V0.root-user-scope).
-func rootArgv(dir string, argv []string, env, path string, wrap []string) []string {
-	var out []string
-	if len(wrap) > 0 {
-		out = append([]string{env}, wrap...)
-	}
-	out = append(out, "pkexec", env, "--chdir="+dir, "PATH="+path)
-	return append(out, argv...)
-}
-
 // defaultPressLimit is a press's time limit when its action names none
 // (V0.60 (2)).
 const defaultPressLimit = 10 * time.Minute
@@ -122,15 +106,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 		argv = e.FolderEnv(sc.Dir, argv)
 	}
 	if sc.Root && sc.Approval == nil {
-		env, err := exec.LookPath("env")
-		if err != nil {
-			env = "/usr/bin/env"
-		}
-		wrap := readRootScope().Wrap
-		if e.RootWrap != nil {
-			wrap = e.RootWrap()
-		}
-		argv = rootArgv(sc.Dir, argv, env, os.Getenv("PATH"), wrap)
+		argv = e.RootArgv(sc.Dir, argv)
 	}
 	var r *pressRun
 	if ef.Press != nil {
@@ -178,7 +154,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 			out, exit, err = "", -1, errors.New("a root approval on a script that is not root")
 			break
 		}
-		out, exit, err = e.runRootApproved(ctx.Done(), threadID, ef, feed)
+		out, exit, err = e.RunRootApproved(ctx.Done(), threadID, ef, feed)
 		if ctx.Err() == context.DeadlineExceeded {
 			out += "\nstopped after the time limit"
 		}
@@ -220,77 +196,4 @@ func (e *Engine) stopPress(threadID string, p *core.Press) {
 		r.stopped = true
 		r.cancel()
 	}
-}
-
-// rootPrompt is why a root request cannot ask for the owner's password on
-// this host, or "" when it can (V0.149 (4)). Read at most every 30 s. It
-// reads /proc and calls the RootPrompt hook, so it is never called under
-// e.mu (V0.root-prompt-off-lock); it keeps what it read for the DTOs.
-func (e *Engine) rootPrompt() string {
-	why := e.readRootPrompt()
-	e.rootShown.Store(&why)
-	return why
-}
-
-func (e *Engine) readRootPrompt() string {
-	if e.RootPrompt != nil {
-		return e.RootPrompt()
-	}
-	e.pressMu.Lock()
-	defer e.pressMu.Unlock()
-	if time.Since(e.rootAt) < 30*time.Second && !e.rootAt.IsZero() {
-		return e.rootWhy
-	}
-	e.rootWhy, e.rootAt = rootPromptFrom(myProcessNames(), proc.PkexecInstalled(), readRootScope().Session), time.Now()
-	return e.rootWhy
-}
-
-// rootPromptFrom decides from the command lines of the owner's processes
-// (the program's base name, then its arguments) and whether pkexec is
-// installed. An agent is a process whose command line names polkit and an
-// agent ("polkit-gnome-authentication-agent-1", "swaypplet polkit-agent"),
-// or lxpolkit; polkitd and the helper that runs during a prompt are not.
-// session is false when pkexec could not reach any login session from fyrd
-// (rootScope), so an agent that runs is never asked (V0.root-user-scope).
-func rootPromptFrom(cmdlines []string, pkexec, session bool) string {
-	if !pkexec {
-		return "pkexec is not installed"
-	}
-	if !session {
-		return "Fyr runs outside your login session and cannot start pkexec in your user manager (systemd-run --user), so polkit has no agent to ask"
-	}
-	for _, c := range cmdlines {
-		c = strings.ToLower(c)
-		prog, _, _ := strings.Cut(c, " ")
-		if strings.HasPrefix(prog, "polkit-agent-helper") || prog == "polkitd" {
-			continue
-		}
-		if (strings.Contains(c, "polkit") && (strings.Contains(c, "agent") || strings.Contains(c, "auth"))) || prog == "lxpolkit" {
-			return ""
-		}
-	}
-	return "no polkit authentication agent runs in your session"
-}
-
-// myProcessNames are the command lines of this user's processes, from
-// /proc (Linux), the program as its base name; none elsewhere.
-func myProcessNames() []string { return processNames(procfs.Default, os.Getuid()) }
-
-// processNames are the command lines of uid's processes under the proc root,
-// the program as its base name. A zombie runs nothing and is left out.
-func processNames(root string, uid int) []string {
-	var out []string
-	procfs.EachPID(root, func(pid int) {
-		st, err := os.Stat(procfs.Path(root, pid, ""))
-		if err != nil || !ownedBy(st, uid) {
-			return
-		}
-		args := procfs.Argv(root, pid)
-		if len(args) == 0 {
-			return
-		}
-		args[0] = filepath.Base(args[0])
-		out = append(out, strings.Join(args, " "))
-	})
-	return out
 }
