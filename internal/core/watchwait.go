@@ -180,14 +180,25 @@ func conditionWords(typ CondType, status CondStatus, change string) string {
 // noteLineMax keeps a wake-up's reason to about one line of a row.
 const noteLineMax = 90
 
+// namesCommit reports a word that can only be a commit's hash: 7 to 40 hex
+// digits, with both a digit and a letter, so never a number or a word.
+func namesCommit(s string) bool {
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if len(w) >= 7 && len(w) <= 40 && strings.Trim(w, "0123456789abcdef") == "" && strings.ContainsAny(w, "0123456789") && strings.ContainsAny(w, "abcdef") {
+			return true
+		}
+	}
+	return false
+}
+
 // noteLine is the first sentence of a note, one short line; "" when that
-// sentence is written for a machine (a path, a link, code, a tool).
+// sentence is written for a machine (a path, a link, code, a tool, a commit).
 func noteLine(note string) string {
 	note, _, _ = strings.Cut(strings.TrimSpace(note), "\n")
 	if i := strings.Index(note, ". "); i > 0 {
 		note = note[:i]
 	}
-	if strings.ContainsAny(note, "`{}<>$_") || strings.Contains(note, " /") || strings.Contains(note, "://") || strings.HasPrefix(note, "/") {
+	if strings.ContainsAny(note, "`{}<>$_") || strings.Contains(note, " /") || strings.Contains(note, "://") || strings.HasPrefix(note, "/") || namesCommit(note) {
 		return ""
 	}
 	return TruncHeadRunes(strings.TrimRight(strings.TrimSpace(note), ".:"), noteLineMax)

@@ -48,7 +48,7 @@ func TestWakeUpSaysWhy(t *testing.T) {
 	if s := WatchWaitText(th, now); s != "Wakes 06:00: Check the soak test" {
 		t.Fatalf("%q", s)
 	}
-	for _, note := range []string{"", "Read /tmp/x/plan.md and go on", "Run `make test`", "Call mcp__fyr__change_list"} {
+	for _, note := range []string{"", "Read /tmp/x/plan.md and go on", "Run `make test`", "Call mcp__fyr__change_list", "Read the build: main 226b118f"} {
 		th.Rules[0].Then.Args["note"] = note
 		if s := WatchWaitText(th, now); s != "Wakes 06:00" {
 			t.Errorf("note %q: %q", note, s)

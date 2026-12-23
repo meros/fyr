@@ -6,7 +6,7 @@ import { describeEffect } from "../src/app/effects.ts";
 import { rowDetail, rowState, stateChip } from "../src/features/inbox/rows.ts";
 import { runningLine } from "../src/features/inbox/home.ts";
 import { activityBarModel } from "../src/features/thread/activity-bar.ts";
-import { workingLine } from "../src/features/thread/tasks.ts";
+import { agentsSummary, liveLine, workingLine } from "../src/features/thread/tasks.ts";
 import { groupSummary } from "../src/features/thread/conversation.ts";
 import { decodeGoals, goalLine } from "../src/features/goals/goals.ts";
 import { FromThreadMessage } from "../src/features/projects/project-ui.tsx";
@@ -90,4 +90,17 @@ test("principle 12: a row asks before it explains", () => {
 
 test("principle 3: a fold says what the agent did with Fyr's own tools, not the tools' names", () => {
   assert.equal(groupSummary([{ name: "mcp__fyr__pr_create" }, { name: "mcp__fyr__change_request" }, { name: "mcp__fyr__thread_send" }, { name: "mcp__fyr__thread_send" }]), "Opened a PR · asked for a merge · messaged another thread 2 times");
+});
+
+test("principle 3: Fyr's asks and shows have words too", () => {
+  assert.equal(groupSummary([{ name: "mcp__fyr__run_request" }, { name: "mcp__fyr__show" }]), "Asked you to run a command · showed you something");
+});
+
+test("principle 8: the command a run waits for is not an agent, nor said twice", () => {
+  const cmd = { id: "c1", type: "local_bash", description: "Running a script", status: "running", startedAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z" } as TaskDTO;
+  const t = thread("t_1", "working", "working", { running: true, runStartedAt: "2026-12-01T10:00:00Z", activity: "Running a script", tasks: [cmd] });
+  assert.equal(workingLine(t), "Running a script");
+  assert.doesNotMatch(liveLine(t, Date.parse("2026-12-01T10:01:00Z")), /agent/);
+  assert.equal(activityBarModel(undefined, [cmd], true), null);
+  assert.equal(agentsSummary([{ ...cmd, background: true }]), "1 background command", "one left in the background is still named");
 });
