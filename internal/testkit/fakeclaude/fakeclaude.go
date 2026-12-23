@@ -1,4 +1,4 @@
-// Package fake is a scripted stand-in for the `claude` CLI that speaks the
+// Package fakeclaude is a scripted stand-in for the `claude` CLI that speaks the
 // same stream-json control protocol. Test binaries run it when the
 // environment has FYR_FAKE_CLAUDE=1, so tests drive the real client code
 // against a real child process.
@@ -94,7 +94,7 @@
 // As the real CLI does, a user message with a uuid waits in a queue and is
 // reported as command_lifecycle queued, started (taken in), completed (its
 // turn ended) or cancelled (control request cancel_async_message).
-package fake
+package fakeclaude
 
 import (
 	"bufio"

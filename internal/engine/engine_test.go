@@ -16,18 +16,18 @@ import (
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
-	"github.com/meros/fyr/internal/cli/claudecli/fake"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/provider"
 	rnr "github.com/meros/fyr/internal/runner"
 	"github.com/meros/fyr/internal/store"
+	"github.com/meros/fyr/internal/testkit/fakeclaude"
 )
 
 func TestMain(m *testing.M) {
 	if os.Getenv("FYR_FAKE_CLAUDE") == "1" {
-		fake.Main()
+		fakeclaude.Main()
 		os.Exit(0)
 	}
 	SerialCheckEveryApply = true
