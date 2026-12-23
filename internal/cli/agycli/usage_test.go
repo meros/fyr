@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.usage-jobs: the usage of agy's answer to session/prompt, as the TurnEnded
+// the usage of agy's answer to session/prompt, as the TurnEnded
 // carries it (the numbers are made up).
 func TestUsageReadsResult(t *testing.T) {
 	t.Parallel()

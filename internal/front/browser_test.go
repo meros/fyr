@@ -64,7 +64,7 @@ func (f *endpointPush) NotifyOne(user, endpoint string, pl push.Payload) int {
 	return 0
 }
 
-// SPEC 0.5 V0.15: key, subscribe, test and unsubscribe.
+// key, subscribe, test and unsubscribe.
 func TestPushEndpoints(t *testing.T) {
 	t.Parallel()
 	fp := &endpointPush{subs: map[string]string{}}
@@ -86,7 +86,7 @@ func TestPushEndpoints(t *testing.T) {
 	if r := do(t, "POST", hs.URL+"/api/front/push/subscribe", "", h, body); r.StatusCode != 200 || fp.subs["https://push/e1"] != "owner/phone" {
 		t.Fatalf("subscribe: %d %v", r.StatusCode, fp.subs)
 	}
-	// V0.207: what the device hides reaches the pusher.
+	// what the device hides reaches the pusher.
 	hide := `{"endpoint":"https://push/e1","hosts":["lab"],"projects":[{"host":"desk","id":"p1"}]}`
 	if r := do(t, "POST", hs.URL+"/api/front/push/hidden", "", h, hide); r.StatusCode != 200 {
 		t.Fatalf("hidden: %d", r.StatusCode)
@@ -100,7 +100,7 @@ func TestPushEndpoints(t *testing.T) {
 	if res["delivered"] != 1 {
 		t.Fatalf("test: %v", res)
 	}
-	// V0.notification-polish: the test goes to the device that asked, and a
+	// the test goes to the device that asked, and a
 	// device says whether it wants finished threads (on when it says nothing).
 	r = do(t, "POST", hs.URL+"/api/front/push/test", "", h, `{"endpoint":"https://push/e1"}`)
 	res = nil
@@ -132,7 +132,7 @@ func TestPushEndpoints(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.15: the manifest has its media type; the service worker is
+// the manifest has its media type; the service worker is
 // never cached, so a new build's worker is picked up.
 func TestPWAFiles(t *testing.T) {
 	t.Parallel()

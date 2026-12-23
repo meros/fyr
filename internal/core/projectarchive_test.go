@@ -19,7 +19,7 @@ func archiveProject(t *testing.T, ps map[string]*Project, kind, id string) (befo
 	return before, after, res
 }
 
-// V0.project-archive: archive stamps the project and shelves each of its
+// archive stamps the project and shelves each of its
 // threads that is not archived already; unarchive clears the stamp and
 // brings the shelved ones back. Another project's threads are left alone.
 func TestProjectArchiveShelvesItsThreads(t *testing.T) {
@@ -73,7 +73,7 @@ func TestProjectArchiveShelvesItsThreads(t *testing.T) {
 	}
 }
 
-// V0.project-archive: a thread that works or asks cannot be shelved, and the
+// a thread that works or asks cannot be shelved, and the
 // reason names it; that refusal is what keeps the project from archiving.
 func TestShelveRefusesLiveWork(t *testing.T) {
 	t.Parallel()
@@ -99,7 +99,7 @@ func TestShelveRefusesLiveWork(t *testing.T) {
 	}
 }
 
-// V0.project-archive: new work in a shelved thread brings that thread back:
+// new work in a shelved thread brings that thread back:
 // the owner's message, a run another thread starts, the agent's question. The
 // project stays archived (nothing here touches it).
 func TestShelvedThreadReturnsOnNewWork(t *testing.T) {

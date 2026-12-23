@@ -192,7 +192,7 @@ func TestH174HoldActivity(t *testing.T) {
 	}
 }
 
-// Hotfix (V0.146 (2)): page cache is not used memory. agents/memory.current fills to memory.high with cache the
+// Hotfix: page cache is not used memory. agents/memory.current fills to memory.high with cache the
 // kernel drops first (inactive_file); the headroom counts the working set (current − inactive_file), as Kubernetes
 // does. Live on 17 Nov: 9215 of 9216 MiB "used", 5456 MiB of it inactive_file, and every heavy job held.
 func TestHeadroomCountsTheWorkingSetNotTheCache(t *testing.T) {

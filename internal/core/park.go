@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Not now (SPEC 0.5 V0.84, #93; V0.101): the owner parks a change that
+// Not now (#93): the owner parks a change that
 // waits on them. It leaves Needs you until its head changes (the PR's head,
 // else its newest revision) or a new failure type appears (decision 0024
 // section 5). Not now on an ask declines the ask instead.
@@ -31,7 +31,7 @@ func (c *Change) ParkHolds() bool {
 }
 
 // unparkStale clears the park of every change that moved since the owner
-// parked it, so the agent and the clients see it is back (V0.84 (3)).
+// parked it, so the agent and the clients see it is back.
 func unparkStale(t *Thread) {
 	for i := range t.Changes {
 		if c := &t.Changes[i]; c.Parked != nil && !c.ParkHolds() {
@@ -117,6 +117,6 @@ func init() {
 }
 
 const (
-	KindChangePark   = "change.park"   // the owner's Not now (V0.84)
-	KindChangeUnpark = "change.unpark" // its Undo (V0.84)
+	KindChangePark   = "change.park"   // the owner's Not now
+	KindChangeUnpark = "change.unpark" // its Undo
 )

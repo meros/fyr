@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.run-card-slots: a Run card that ran and ended holds no slot, so a
+// a Run card that ran and ended holds no slot, so a
 // long-lived thread can always post a new one.
 
 // endedCards is a thread whose agent posted n Run cards that all ran and

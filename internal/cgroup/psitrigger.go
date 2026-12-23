@@ -9,20 +9,20 @@ import (
 	"time"
 )
 
-// V0.guard-wake (decision 0036 E5): the agents' cgroup is agents/ or the
-// agents' slice (V0.agents-unit). The guard ticks every 10 s and reads
+// decision 0036 E5: the agents' cgroup is agents/ or the
+// agents' slice. The guard ticks every 10 s and reads
 // avg10, and oomd adds its own 20 s on top. A PSI trigger on the agents'
 // memory.pressure tells fyrd within one window that the agents stall, so the
 // guard acts at once; the 10 s tick stays as the fallback.
 
 // PressureTrigger is the trigger fyrd writes: 200 ms of full stall in a 2 s
 // window, 10 %, the critical level (StallCriticalPct), so a trigger and
-// "critical" mean the same (V0.freeze-fast-class-name; it was 150 ms). An
+// "critical" mean the same (it was 150 ms). An
 // unprivileged trigger needs a window that is a multiple of 2 s.
 const PressureTrigger = "full 200000 2000000"
 
 // PressureRetry is how often fyrd tries the trigger again after the open was
-// refused (V0.psi-trigger-slice): the slice's memory.pressure is root's until
+// refused: the slice's memory.pressure is root's until
 // the module hands it to the service user, and the slice may appear after
 // fyrd. One open a minute costs nothing.
 var PressureRetry = time.Minute
@@ -39,7 +39,7 @@ func PressureRetrying(err error) bool {
 // WatchAgentsPressure calls wake each time the agents' memory stall crosses
 // PressureTrigger, until ctx ends. It returns at once with an error where
 // there is no tree or the kernel takes no trigger (not Linux, no PSI, an old
-// kernel); the caller then relies on the tick. V0.psi-trigger-slice: where
+// kernel); the caller then relies on the tick. where
 // the open is refused or the file is missing (PressureRetrying), it also
 // tries again every PressureRetry in the background and calls armed once the
 // trigger is set.
@@ -81,7 +81,7 @@ func retryPressure(ctx context.Context, file string, wake, armed func()) {
 	}
 }
 
-// V0.psi-stale-fire: on 20 Nov each of fyrd's 9 starts saw the new trigger
+// on 20 Nov each of fyrd's 9 starts saw the new trigger
 // fire 0 to 9 s after it was set, with the agents at 59-85 % headroom, and
 // each made memory short and cut the memory budget ("kept across a restart:
 // memory is short"). A kernel trigger starts its window from the cgroup's

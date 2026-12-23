@@ -15,7 +15,7 @@ const SeqKey = "_fyrSeq"
 
 // Link is fyrd's end of the pipe to one agent process, whatever protocol
 // the CLI speaks (the claude control protocol, ACP): it writes and logs
-// JSON lines and keeps the ack state the runner needs (V0.90). An ack covers
+// JSON lines and keeps the ack state the runner needs. An ack covers
 // every line up to it, so it stops before the oldest message the consumer
 // has not handled, and it keeps the CLI's requests that wait for an answer:
 // the runner knows nothing of the protocol, so the next fyrd gets them only
@@ -64,7 +64,7 @@ func (l *Link) Write(v any) error {
 }
 
 // Handled says that the consumer of the client's output is done with m: a
-// later fyrd does not get it again from the runner (V0.90).
+// later fyrd does not get it again from the runner.
 func (l *Link) Handled(m map[string]any) {
 	seq, ok := m[SeqKey].(int64)
 	if !ok {

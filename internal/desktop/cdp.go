@@ -11,8 +11,8 @@ import (
 	"github.com/meros/fyr/internal/cdp"
 )
 
-// V0.desktop-chromium: the app drives its Chromium window over the DevTools
-// protocol on --remote-debugging-pipe (internal/cdp, V0.cdp-client). This
+// the app drives its Chromium window over the DevTools
+// protocol on --remote-debugging-pipe (internal/cdp). This
 // file is the window's way of calling it: every call waits 10 s at most, and
 // a pipe that ended means the owner closed the window.
 

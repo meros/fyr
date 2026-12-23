@@ -1,6 +1,6 @@
 package leftovers
 
-// V0.176: leftover processes. These tests start real processes (a fake CLI
+// leftover processes. These tests start real processes (a fake CLI
 // with a child, orphans whose parent exited, a `timeout` orphan) and list
 // their pids in a scratch cgroupfs in a temp dir; the live tree is never read
 // or written. /proc is the real one, so ppid, start time and argv are real.
@@ -174,7 +174,7 @@ func TestV176BLiveThreadKeepsLeftoversUntilIdleLimitUnlessKeptOrTimed(t *testing
 	// What the tracker signalled, not whether they still run: the processes are
 	// real and live in this host's cgroups, where something outside the test
 	// (fyrd's guard, another test binary) may end one; that once failed this
-	// test 1 in 600 beside other packages (V0.fix-flakes).
+	// test 1 in 600 beside other packages.
 	for _, p := range []int{kept, timed, cli, child} {
 		smu.Lock()
 		sig, ok := signalled[p]

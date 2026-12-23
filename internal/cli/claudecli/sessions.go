@@ -139,7 +139,7 @@ func exportSession(src, fromDir, sid string, maxBytes int64) ([]byte, error) {
 
 // importSession unpacks an ExportSession archive into toDir under the target
 // cwd's project folder so `claude --resume <sid>` finds it on the target host
-// (decision 0039, V0.trans-host-handover).
+// (decision 0039).
 func importSession(archive []byte, toDir, targetCwd, sid string, maxBytes int64) error {
 	if sid == "" || strings.ContainsAny(sid, "/\\*?[") {
 		return errors.New("invalid session id")

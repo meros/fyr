@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.settle-merge-fixes (1): the prompt names the call that asks for a merge
+// the prompt names the call that asks for a merge
 // and says a word in text asks for nothing.
 func TestPromptMergeNamesTheCall(t *testing.T) {
 	t.Parallel()

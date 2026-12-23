@@ -1,4 +1,4 @@
-// V0.freeze-charge: the guard's move gives undeclared work of an unknown class
+// the guard's move gives undeclared work of an unknown class
 // no memory.high, a job of an unknown class is never limited below the prior,
 // and a freeze reclaims the frozen work's memory where the kernel charged it.
 package cgroup

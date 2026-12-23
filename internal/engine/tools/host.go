@@ -1,5 +1,5 @@
-// Package tools declares the agent MCP tools of SPEC 0.5 V0.12, each with
-// mcp.Typed and its toolname, grouped by domain (V0.typed-tools). A tool
+// Package tools declares the agent MCP tools, each with
+// mcp.Typed and its toolname, grouped by domain. A tool
 // reads and acts on the engine only through Host: Apply, a few reads, and
 // each domain's small interface declared beside its tools. The engine
 // implements Host and registers the tools from Engine.Tools; this package
@@ -42,56 +42,55 @@ type Host interface {
 	// Snapshot is every thread as the inbox shows it.
 	Snapshot() []api.Thread
 	// SnapshotWhere is Snapshot of the threads keep takes; keep runs under
-	// the engine's lock and only reads (V0.settled-lock-cost).
+	// the engine's lock and only reads.
 	SnapshotWhere(keep func(*core.Thread) bool) []api.Thread
 	// Clock is the engine's now.
 	Clock() time.Time
 	// ReadMessages is the last messages of a thread as plain text for
-	// thread_read, and whether older events were left unread
-	// (V0.thread-read-messages).
+	// thread_read, and whether older events were left unread.
 	ReadMessages(id string, last int) (text string, more bool, err error)
 	// RootPromptWhy is why a root request cannot ask for the owner's
-	// password on this host, or "" (V0.149 (4)). Never called under the
+	// password on this host, or "". Never called under the
 	// engine's lock.
 	RootPromptWhy() string
 	// PinNote is the line that tells the agent its settle waits for the
-	// owner's unpin (V0.106), or "".
+	// owner's unpin, or "".
 	PinNote(thread string) string
 	// SettlesOnRequest reports that the thread's project settles on the
-	// agent's request (V0.settle-request).
+	// agent's request.
 	SettlesOnRequest(thread string) bool
 	// CheckDelivery checks a delivery Fyr can only check on the host (a
 	// push, a file, a handoff) and returns the ref as Fyr names it and what
-	// it found (V0.delivered). Never called under the engine's lock.
+	// it found. Never called under the engine's lock.
 	CheckDelivery(ctx context.Context, thread string, kind core.DeliveryKind, ref string) (string, string, error)
 	// ResolveQuotaWhen fills every quota node of w from the host's quota
-	// service, or refuses with the reason (V0.quota-reset-wake).
+	// service, or refuses with the reason.
 	ResolveQuotaWhen(ctx context.Context, thread string, w *core.When) error
 }
 
 // Register adds this package's tools to s.
 func Register(s *mcp.Server, h Host) {
 	for _, t := range []mcp.Tool{
-		askTool(h),        // V0.ask-tool
-		changeListTool(h), // V0.59
-		goalTool(h),       // V0.goals-record
-		hostSetupTool(h),  // V0.208
+		askTool(h),
+		changeListTool(h),
+		goalTool(h),
+		hostSetupTool(h),
 		issueLinkTool(h),
-		keepProcessTool(h),   // V0.176
-		offerTool(h),         // V0.60
-		projectLearnTool(h),  // V0.project-playbook
-		projectSetupTool(h),  // V0.116
-		runRequestTool(h),    // V0.149
-		settleRequestTool(h), // V0.settle-request
-		showTool(h),          // V0.19
-		stateTool(h),         // fyr_state, #47
-		threadHoldTool(h),    // V0.hold-and-stopped
-		threadNewTool(h),     // V0.22
+		keepProcessTool(h),
+		offerTool(h),
+		projectLearnTool(h),
+		projectSetupTool(h),
+		runRequestTool(h),
+		settleRequestTool(h),
+		showTool(h),
+		stateTool(h), // fyr_state, #47
+		threadHoldTool(h),
+		threadNewTool(h),
 		threadReadTool(h),
 		threadRenameTool(h),
 		threadSendTool(h),
 		threadsTool(h),
-		viewPublishTool(h), // V0.37
+		viewPublishTool(h),
 		viewStateTool(h),
 		viewUnchangedTool(h),
 		watchTool(h), // SPEC 7

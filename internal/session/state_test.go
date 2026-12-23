@@ -1,6 +1,6 @@
 package session
 
-// SPEC V0.157, decision 0030 slice 2, on a fake clock.
+// decision 0030 slice 2, on a fake clock.
 
 import (
 	"encoding/json"
@@ -141,7 +141,7 @@ func TestRevokeCascadeAndNodeBlock(t *testing.T) {
 	}
 }
 
-// A V0.130 record (no node, no by, no pending) is read as it is, and its
+// A legacy session record (no node, no by, no pending) is read as it is, and its
 // session works.
 func TestV130RecordsAreUsedAsTheyAre(t *testing.T) {
 	kv := &memKV{m: map[string]string{}}
@@ -161,7 +161,7 @@ func TestV130RecordsAreUsedAsTheyAre(t *testing.T) {
 	}
 }
 
-// V0.devices-empty-audit: an install whose trail is empty sends [], not null;
+// an install whose trail is empty sends [], not null;
 // Settings -> Devices failed with "e is not iterable" on null.
 func TestAnEmptyAuditIsAnEmptyList(t *testing.T) {
 	s, _, _ := newTest(t)
@@ -171,7 +171,7 @@ func TestAnEmptyAuditIsAnEmptyList(t *testing.T) {
 	}
 }
 
-// V0.one-device-per-browser (2): the requests a page sends together, none with
+// the requests a page sends together, none with
 // the cookie, get one session and one device; so does a client that never keeps
 // the cookie, however long it goes on. Once a browser has used the session, a
 // later arrival without it is another browser and gets its own.
@@ -219,7 +219,7 @@ func TestTailnetEnrolReusesTheUnusedSession(t *testing.T) {
 	}
 }
 
-// V0.one-device-per-browser (3): a tailnet session that no request ever came
+// a tailnet session that no request ever came
 // back with is removed after an hour, at the start and on the tick; a used one,
 // one made another way and one that waits for approval stay. The first use is
 // written at once, so a restart does not make a used session look unused.

@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// V0.forwarded-ports: the TCP ports a thread's own processes listen on. Only
+// the TCP ports a thread's own processes listen on. Only
 // those are forwarded to the owner's browser, so a link in a thread reaches
 // the thread's servers and nothing else on the host.
 

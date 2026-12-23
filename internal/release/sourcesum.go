@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// SPEC 0.5 V0.81: a deploy whose fyrd sources equal the running daemon's
+// a deploy whose fyrd sources equal the running daemon's
 // switches the web client only. SourceSum lives here, beside the manifest's
 // ServerSum, so the release tool needs no part of internal/deploy.
 

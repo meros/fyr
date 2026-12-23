@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.merge-settle: a merge ask can carry the agent's "nothing is left after
+// a merge ask can carry the agent's "nothing is left after
 // this lands". The landing then does what settle_request would, by the
 // project's setting the engine read at the ask, and the merge's success does
 // not wake the agent. A merge that does not happen drops the word and wakes.
@@ -227,7 +227,7 @@ func mergeResultNotice(th *Thread) *Notice {
 	return nil
 }
 
-// V0.merge-settle-land-race (V0.merge-settle, SPEC 5.12): if GitHub reports
+// SPEC 5.12: if GitHub reports
 // the PR merged before effect.result lands (consuming c.SettleOnLand first),
 // a succeeded merge with settle: true still stays Next and never wakes the
 // agent; a merge without settle or a failed merge still wakes.
@@ -341,7 +341,7 @@ func settleClearedNotice(th *Thread, cid string) *Notice {
 	return nil
 }
 
-// V0.merge-settle (4), V0.merge-settle-send, SPEC 7.6: another thread's
+// SPEC 7.6: another thread's
 // thread_send (from != "") must keep SettleOnLand intact on a held merge ask
 // or an in-flight merge, while still clearing t.SettleAsk on a new run.
 func TestThreadSendKeepsSettleOnLand(t *testing.T) {
@@ -460,7 +460,7 @@ func TestThreadSendKeepsSettleOnLand(t *testing.T) {
 	})
 }
 
-// V0.merge-settle (4), V0.merge-settle-send, SPEC 7.6: an owner message
+// SPEC 7.6: an owner message
 // (from == "") drops SettleOnLand and enqueues a Next notice (delivered with
 // that turn) when the change's merge ask is still alive or in flight.
 func TestOwnerMessageDropsSettleOnLandWithNextNotice(t *testing.T) {
@@ -551,7 +551,7 @@ func TestOwnerMessageDropsSettleOnLandWithNextNotice(t *testing.T) {
 	})
 }
 
-// V0.merge-settle-send, SPEC 7.6: an owner message enqueues no cleared notice
+// SPEC 7.6: an owner message enqueues no cleared notice
 // when SettleOnLand was nil or when no merge ask is alive or in flight.
 func TestOwnerMessageWithoutAliveMergeAskNoNotice(t *testing.T) {
 	t.Parallel()

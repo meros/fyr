@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.delivered: a thread is done when its purpose is delivered, wherever the
+// a thread is done when its purpose is delivered, wherever the
 // work landed. On a project that settles, every kind of delivery settles the
 // thread by itself once nothing waits; on a project that asks, every kind
 // offers the chip; a word with no kind (open-ended work never calls) only

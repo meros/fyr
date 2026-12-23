@@ -11,9 +11,9 @@ import (
 	"github.com/meros/fyr/internal/kvstore"
 )
 
-// V0.push-summary-batch: a push that may not go out now is held, not dropped.
+// a push that may not go out now is held, not dropped.
 //
-//   - Quiet hours (V0.46): a push for a thread whose project is quiet is held
+//   - Quiet hours: a push for a thread whose project is quiet is held
 //     until the window ends. Then one push says what still needs the owner
 //     ("Acme: 3 done, 1 asking"), or nothing when all of it was seen or
 //     settled meanwhile. The held pushes are kept in the KV table, so a
@@ -76,8 +76,7 @@ type Held struct {
 	Until time.Time `json:"until,omitzero"`
 }
 
-// The states of a held push that is not about its thread's own state
-// (V0.goal-rules): it keeps its own place beside the thread's.
+// The states of a held push that is not about its thread's own state: it keeps its own place beside the thread's.
 const (
 	HeldGoal   = "goal"          // the goal stands still
 	HeldDeploy = "deploy-failed" // the thread's production deploy failed

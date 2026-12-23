@@ -37,7 +37,7 @@ func unlock(s *Store, d *Device, k *softkey.Key) (time.Time, error) {
 	return s.Unlock(d, pkOrigin, pkRP, cred(k.Get(ch, pkOrigin, pkRP)))
 }
 
-// V0.passkey-unlock (0042 4, 5): a passkey is set up only inside the window a
+// 0042 4, 5: a passkey is set up only inside the window a
 // full client or the owner socket opened, by a read-only client, once per
 // allow, with a challenge made for it.
 func TestAnUnlockIsSetUpOnlyInsideItsWindow(t *testing.T) {
@@ -209,7 +209,7 @@ func TestAPasskeyBelongsToAnAddress(t *testing.T) {
 	}
 }
 
-// V0.readonly-reopens-setup: a press of read-only on a client that is
+// a press of read-only on a client that is
 // read-only already opens its window again, as Allow unlock setup does. The
 // roster's repeat of a switch opens nothing: it is no press.
 func TestReadOnlyAgainOpensTheWindowAgain(t *testing.T) {

@@ -14,10 +14,9 @@ import (
 
 // freezeGuard freezes undeclared work, else the slotted job that grew most
 // (freezeVictim), while memory is short: one at first, one more each
-// AddFreezeAfter that memory stays short, at most MaxFrozen (V0.guard-wake:
-// the running threads less one), never the oldest running job or a service.
+// AddFreezeAfter that memory stays short, at most MaxFrozen (the running threads less one), never the oldest running job or a service.
 // Each freeze thaws when its work or hold ended, after FreezeMax unless the
-// stall is critical (V0.oomd-guard), or by the wake rule (wakeable).
+// stall is critical, or by the wake rule (wakeable).
 //
 // The steps run in this order, and each emits its decisions in turn: the
 // order of the decisions is part of the tick's contract (Tick replays it).
@@ -25,12 +24,12 @@ func (t *tick) freezeGuard() {
 	if !t.in.Can.Guard {
 		return
 	}
-	// V0.freeze-fast-class-name: a fresh trigger is a critical stall (the
+	// a fresh trigger is a critical stall (the
 	// sampler says so too; this holds whatever the signals are).
 	sig := t.in.Signals.Fresh(t.in.Trig, t.in.Now)
-	// V0.oomd-guard (decision 0036 E2): no timed thaw into a critical stall,
-	// the host's or the agents'. V0.guard-agents-stall (decision 0036 B, act
-	// before oomd): either makes memory short, and so does the unit's stall
+	// decision 0036 E2: no timed thaw into a critical stall,
+	// the host's or the agents'. decision 0036 B, act
+	// before oomd: either makes memory short, and so does the unit's stall
 	// near oomd's limit; the host's alone used to.
 	mem := memoryState(sig, t.in.Policy)
 	frozen := slices.Clone(t.st.Frozen)
@@ -53,7 +52,7 @@ func (t *tick) freezeGuard() {
 
 // wakeClock is what the wake rule reads of this tick's memory episode.
 type wakeClock struct {
-	capNow   uint64    // the wake cap (V0.guard-wake E3), 0 for none
+	capNow   uint64    // the wake cap (decision 0036 E3), 0 for none
 	fine     bool      // memory is fine enough for the wake clock to run
 	okSince  time.Time // since when memory is fine (zero: it is not)
 	lastWake time.Time // the last wake before this tick
@@ -69,7 +68,7 @@ func (t *tick) trackEpisode(sig resource.Signals, mem guardMemory, frozen []Froz
 	if mem.short && !wasShort {
 		st.ShortSince = now
 	}
-	// V0.guard-wake (decision 0036 E3): the cap is what the agents held when
+	// decision 0036 E3: the cap is what the agents held when
 	// the stall first went critical in this episode; the episode ends when
 	// memory is not short and nothing is frozen.
 	newCap := false
@@ -117,14 +116,14 @@ func (t *tick) freezeMore(sig resource.Signals, mem guardMemory, keep []Frozen, 
 	}
 	// With one thread running (n is 0) the freezes below say themselves why
 	// they skip it.
-	// V0.guard-agents-stall: near oomd's limit the next freeze does not wait
+	// near oomd's limit the next freeze does not wait
 	// AddFreezeAfter; oomd kills after its duration (20 s), sooner than that.
 	n := MaxFrozen(t.in.Held, t.flags)
 	var lastFrozen time.Time
 	if len(keep) > 0 {
 		lastFrozen = keep[len(keep)-1].At
 	}
-	// V0.freeze-cap-holds-memory: only a freeze that holds memory fills a slot.
+	// only a freeze that holds memory fills a slot.
 	// A frozen esbuild of 0.0 GB, or work taking turns (a part runs), frees
 	// nothing, yet it used to stop the freeze of the thread that held 7 GB.
 	if block, say := freezeRoom(len(keep), HoldingFreezes(keep), n, lastFrozen, t.in.Now, mem.nearOomd); block {
@@ -134,7 +133,7 @@ func (t *tick) freezeMore(sig resource.Signals, mem guardMemory, keep []Frozen, 
 		return
 	}
 	admitted := len(t.in.Held) > 0
-	// V0.guard-priority: undeclared work goes first, as before, unless the
+	// undeclared work goes first, as before, unless the
 	// job to freeze is of a lower project rank.
 	above := maxRank
 	if r, ok := t.jobRank(); ok {
@@ -143,7 +142,7 @@ func (t *tick) freezeMore(sig resource.Signals, mem guardMemory, keep []Frozen, 
 	if t.freezeUndeclared(sig, admitted, RunningHeavy(t.in.Held, t.flags, t.st.Frozen), above) {
 		return
 	}
-	// V0.freeze-fast-class-name: the trigger fired within TriggerFresh.
+	// the trigger fired within TriggerFresh.
 	if sig.Triggered && t.in.Can.FlagNow && t.flagNow(sig, admitted) {
 		return
 	}
@@ -151,7 +150,9 @@ func (t *tick) freezeMore(sig resource.Signals, mem guardMemory, keep []Frozen, 
 }
 
 // flagNow flags the work that grew most without waiting for the window
-// (V0.freeze-fast-class-name) and freezes it as undeclared work; it reports
+//
+//	and freezes it as undeclared work; it reports
+//
 // whether it froze any. On 20 Nov the PSI trigger fired at 07:32:12 and the
 // work was frozen at 07:33:01, as the desktop froze. Within TriggerFresh of
 // the trigger the work that grew most is flagged now, not a window (45 s)
@@ -168,7 +169,7 @@ func (t *tick) flagNow(sig resource.Signals, admitted bool) bool {
 		why = "memory stalled critically"
 	}
 	t.log("guard: flagged thread=%s without the window: %s %s ago %s", a.Thread, why, t.in.Now.Sub(t.in.Trig).Round(time.Second), SignalsLine(sig))
-	// V0.sim-fixes (3): the early flag is heavy work too, and the only heavy
+	// the early flag is heavy work too, and the only heavy
 	// work that runs is still never frozen whole.
 	return t.freezeUndeclared(sig, admitted, RunningHeavy(t.in.Held, t.flags, t.st.Frozen), maxRank)
 }
@@ -201,7 +202,7 @@ func (t *tick) freezeJob(sig resource.Signals) {
 	}
 	fh.N++
 	st.FrozeHolds[victim.Owner] = fh
-	// V0.rerun-classes: a short rerunnable job is killed instead: running it
+	// a short rerunnable job is killed instead: running it
 	// again later costs less than holding its memory frozen.
 	if entry := t.rerunEntry(fj); entry != "" {
 		if wall, short := t.shortJob(victim.Owner); short && t.rerunKill(fj, entry, fmt.Sprintf("would be frozen; it runs %s", wall.Round(time.Second)), sig) {
@@ -209,9 +210,9 @@ func (t *tick) freezeJob(sig resource.Signals) {
 		}
 	}
 	st.Frozen = append(st.Frozen, fj)
-	// V0.guard-tidy: the fields of `froze undeclared work` (decision 0032
+	// the fields of `froze undeclared work` (decision 0032
 	// "What the log gives for tuning"). freeze=n/max is this hold's n-th
-	// freeze, of at most MaxThawsPerHour in the hour (V0.guard-refreeze: the
+	// freeze, of at most MaxThawsPerHour in the hour (the
 	// thaw cap bounds it); its episode is the hold, its command its class.
 	cmd, cores := fj.Class, 0.0
 	if cmd == "" {
@@ -226,9 +227,8 @@ func (t *tick) freezeJob(sig resource.Signals) {
 	t.notify(victim.Owner, map[string]any{"paused": why})
 }
 
-// cycled says thread was thawed MaxThawsPerHour times within ThawWindow
-// (V0.freeze-cycle-cap): it is let run, not frozen a fourth time.
-// V0.thaw-cap-oomd: not near oomd's limit. There oomd kills a whole thread,
+// cycled says thread was thawed MaxThawsPerHour times within ThawWindow: it is let run, not frozen a fourth time.
+// not near oomd's limit. There oomd kills a whole thread,
 // its agent with it, within its duration (20 s), and a fourth freeze costs a
 // swap-in at most; the cap then yields, and the guard says so once.
 func (t *tick) cycled(thread string) bool {
@@ -249,16 +249,13 @@ func (t *tick) cycled(thread string) bool {
 }
 
 // freezeVictim is the job to freeze: of the holds not frozen now, the one of
-// the lowest project rank (V0.guard-priority), then the one whose memory grew
-// most (V0.load-tuning; freezing a job that uses none frees nothing and stops
-// nothing), the newest of equals. V0.guard-wake (decision 0036 E4, Buck2's
-// "forward progress"): never the keeper, which always runs, and never a
-// service. The keeper is the oldest hold of the highest rank (V0.guard-priority:
-// it was the oldest hold), or "" when undeclared work outranks every hold:
-// then that work is what runs. V0.guard-refreeze: a hold thawed before may be
-// frozen again (V0.151 froze each hold once; then a job the wake rule thawed
-// ran unfrozen through every later stall of its hold), up to the thaw cap
-// (cycled).
+// the lowest project rank, then the one whose memory grew
+// most (freezing a job that uses none frees nothing and stops
+// nothing), the newest of equals. decision 0036 E4, Buck2's
+// "forward progress": never the keeper, which always runs, and never a
+// service. The keeper is the oldest hold of the highest rank, or "" when
+// undeclared work outranks every hold: then that work is what runs. A hold
+// thawed before may be frozen again, up to the thaw cap (cycled).
 func (t *tick) freezeVictim(held []resource.Holder, keep string) (resource.Holder, bool) {
 	var best resource.Holder
 	var bestGrew uint64
@@ -280,7 +277,7 @@ func (t *tick) freezeVictim(held []resource.Holder, keep string) (resource.Holde
 
 // jobKeeper is the hold freezeJob never freezes, among the holds that run
 // (running), and whether a job may be frozen at all: two or more holds run,
-// or (V0.guard-priority) undeclared work that runs outranks every hold, and
+// or undeclared work that runs outranks every hold, and
 // then no hold is the keeper.
 func (t *tick) jobKeeper(running []resource.Holder) (string, bool) {
 	keep := holdKeeper(running, t.rank)
@@ -305,7 +302,7 @@ func (t *tick) runningHolds() []resource.Holder {
 }
 
 // jobRank is the rank of the job freezeJob would freeze now, and whether
-// there is one (V0.guard-priority): undeclared work of a higher rank waits
+// there is one: undeclared work of a higher rank waits
 // until it is frozen.
 func (t *tick) jobRank() (int, bool) {
 	running := t.runningHolds()

@@ -25,11 +25,11 @@ import (
 )
 
 const (
-	// Runner is the runner's socket (V0.90).
+	// Runner is the runner's socket.
 	Runner = "FYR_RUNNER"
 	// Launcher is "1" under the launcher: a deploy can switch builds.
 	Launcher = "FYR_LAUNCHER"
-	// ReadyFile is where fyrd says it serves (V0.13, #148).
+	// ReadyFile is where fyrd says it serves (#148).
 	ReadyFile = "FYR_READY_FILE"
 	// LauncherPid is the launcher's pid (#167). A launcher from before
 	// #167 does not set it.
@@ -64,8 +64,7 @@ func Scrub(env []string) []string {
 
 // AgentEnv is the environment of an agent process: this process's own,
 // without the launcher's variables (#167) and without the adapter's
-// credential and endpoint variables (V0.agent-env, V0.review-hangs (1):
-// cli.Caps.CredentialVars; the adapter sets those it needs, in extra), then
+// credential and endpoint variables (cli.Caps.CredentialVars; the adapter sets those it needs, in extra), then
 // extra without the launcher's variables.
 func AgentEnv(credentials []string, extra ...string) []string {
 	drop := append(append([]string{}, Names...), credentials...)

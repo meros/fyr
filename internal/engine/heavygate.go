@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/heavy"
 )
 
-// HeavyGate answers the gate hook for a Bash command (V0.209): it admits a
+// HeavyGate answers the gate hook for a Bash command: it admits a
 // heavy command by itself, so neither the agent nor the owner manages anything.
 // "" lets the command run; else the host has no room, the thread now waits in
 // the queue, and the reason says so. A learned command never waits: its pattern
@@ -23,14 +23,14 @@ func (g *Guard) HeavyGate(c HeavyCall) string {
 }
 
 // heavyGate is HeavyGate, and why it refused in a few words, for the line the
-// agent gets when the command runs after a wait (V0.heavy-hold-in-call).
+// agent gets when the command runs after a wait.
 func (g *Guard) heavyGate(c HeavyCall) (string, string) {
 	return g.heavyGateTry(c, 2)
 }
 
 // heavyGateTry is heavyGate; again is how many more times it may ask once
 // more when the pool granted the thread between its refusal and the look at
-// the queue (V0.heavy-hold-flake).
+// the queue.
 func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 	if c.Class == "" || g.Slots == nil || g.Slots.Off() {
 		return "", ""
@@ -39,7 +39,7 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 	g.heavyMu.Lock()
 	g.heavyClass[c.Thread] = c.Class
 	g.heavyMu.Unlock()
-	// V0.rerun-classes: a job Fyr killed to free memory is admitted again,
+	// a job Fyr killed to free memory is admitted again,
 	// never just run, so its rerun waits until memory is fine and it fits.
 	g.engineMu.Lock()
 	entry, rerun := g.rerunWait[c.Thread]
@@ -54,21 +54,21 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 	_, stillGateHeld := g.gateHeld[c.Thread]
 	g.engineMu.Unlock()
 	if !stillGateHeld {
-		g.setGateHold(c.Thread, "") // V0.gate-hold-visible: not held now
+		g.setGateHold(c.Thread, "") // not held now
 	}
 	kind := heavy.KindOf(c.Class)
 	// The admission is taken outside heavyMu (a grant calls into the engine)
 	// and then checked under it: the thread's last call may just have ended.
-	waitsToGrow := false // V0.freeze-controller: a concurrent run that found no room waits, learned or not
-	queued := false      // Acquire put the thread in the pool's queue (V0.heavy-gate-queued-race)
+	waitsToGrow := false // a concurrent run that found no room waits, learned or not
+	queued := false      // Acquire put the thread in the pool's queue
 	for range 3 {
 		held, fresh := false, false
 		if h, ok := g.Slots.Holding(c.Thread); ok {
 			held = true
-			// V0.admission-tidy: a heavier command than the hold was admitted
+			// a heavier command than the hold was admitted
 			// for is admitted again for the difference (a learned one never
 			// waits); a cheaper one runs.
-			// V0.freeze-controller: another heavy command beside one that runs
+			// another heavy command beside one that runs
 			// asks for room for both, as a heavier one does. A learned
 			// command asks too: it never waits when the thread holds nothing,
 			// but a second one at once, with the first still running, is
@@ -78,7 +78,7 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 				held, _ = g.Slots.GrowFor(c.Thread, kind, g.HeavyOpenCalls(c.Thread)+1)
 				waitsToGrow = waitsToGrow || (!held && more)
 				g.syncSlotQueue()
-				g.host.checkSlotQueueInvariant() // V0.thread-invariants
+				g.host.checkSlotQueueInvariant()
 				if held {
 					g.heavyMu.Lock()
 					g.heavyGranted[c.Thread] = grantedClass{c.Class, h.Since}
@@ -93,7 +93,7 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 			fresh = held
 			queued = !held
 			g.syncSlotQueue()
-			g.host.checkSlotQueueInvariant() // V0.thread-invariants
+			g.host.checkSlotQueueInvariant()
 			if queued && g.afterQueued != nil {
 				g.afterQueued(c.Thread)
 			}
@@ -105,7 +105,7 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 			g.noteGrant(c)
 		}
 		if g.trackHeavy(c) {
-			g.noteAdmitted(c) // V0.subagent-admission
+			g.noteAdmitted(c)
 			if rerun {
 				g.engineMu.Lock()
 				if _, ok := g.rerunWait[c.Thread]; ok {
@@ -132,18 +132,17 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 				waiting = " Waiting: " + s.Why + "."
 			}
 			head := fmt.Sprintf("Heavy job (%s): %s has no room for it yet, so it is queued (%d ahead; it needs %s).%s Do not work around this.", c.Class, g.host.hostName(), i, strings.TrimPrefix(jobShare(s, w.Owner), "≈ "), waiting)
-			g.noteRefused(c) // V0.subagent-admission
+			g.noteRefused(c)
 			why := queuedWhy(rerun)
 			if c.Subagent {
 				// A subagent cannot wait for a message: on 2026-11-19 one
-				// sent the same queued check four times. V0.subagent-admission:
-				// the admission reaches it at its next tool call while it runs.
+				// sent the same queued check four times. the admission reaches it at its next tool call while it runs.
 				return head + subagentWait("it is admitted", "queued"), why
 			}
 			return head + " Fyr tells you in a [Fyr] message when it is admitted; run the command again then. Do other work meanwhile or end your turn.", why
 		}
 	}
-	// V0.heavy-hold-flake: the pool granted the thread between the refusal
+	// the pool granted the thread between the refusal
 	// and the look at the queue (another call's end filled the slot). The
 	// grant is this call's: note it and admit the command through the
 	// tracked path, so its end gives the share back. Without this the
@@ -154,24 +153,24 @@ func (g *Guard) heavyGateTry(c HeavyCall, again int) (string, string) {
 		r, why := g.heavyGateTry(c, again-1)
 		if r == "" && queued {
 			// It waited in the queue, however briefly: a held call's answer
-			// says why (V0.heavy-gate-queued-race).
+			// says why.
 			why = queuedWhy(rerun)
 		}
 		return r, why
 	}
 	if queued && !holds {
-		// V0.heavy-gate-queued-race: Acquire queued the thread, and before
+		// Acquire queued the thread, and before
 		// the look at the queue the owner's cancel (HeavyCancel) or the
 		// process's end (leaveQueue) took it out again. The command must not
 		// run. A held call then gets that cancel's own deny from its wait.
-		g.noteRefused(c) // V0.subagent-admission
+		g.noteRefused(c)
 		return fmt.Sprintf("Heavy job (%s): it left Fyr's heavy-job queue before it was admitted (cancelled, or its process ended); it did not run. Run it again when you need it.", c.Class), queuedWhy(rerun)
 	}
 	return "", "" // neither held nor queued: the pool changed under us, let it run
 }
 
 // queuedWhy is why a command waited in the pool's queue, for the line the
-// agent gets when it runs after the wait (V0.heavy-hold-in-call).
+// agent gets when it runs after the wait.
 func queuedWhy(rerun bool) string {
 	if rerun {
 		return "it reruns a job Fyr killed for memory"
@@ -180,9 +179,8 @@ func queuedWhy(rerun bool) string {
 }
 
 // cheaperThanHold says c is another command whose class needs no more than the
-// class h was admitted for, in both resources: it runs free beside it
-// (V0.admission-tidy). The same class is not cheaper: a second run of it at
-// once is another need (V0.freeze-controller).
+// class h was admitted for, in both resources: it runs free beside it. The same class is not cheaper: a second run of it at
+// once is another need.
 func (g *Guard) cheaperThanHold(c HeavyCall, h resource.Holder) bool {
 	g.heavyMu.Lock()
 	gr, ok := g.heavyGranted[c.Thread]
@@ -212,7 +210,7 @@ type grantedClass struct {
 }
 
 // heavier says c's class needs more of the host, in either resource, than the
-// class h was admitted for (V0.admission-tidy). A hold the gate did not grant
+// class h was admitted for. A hold the gate did not grant
 // (a queued grant, slot_acquire) is taken as granted for c's class.
 func (g *Guard) heavier(c HeavyCall, h resource.Holder) bool {
 	g.heavyMu.Lock()
@@ -234,7 +232,7 @@ func (g *Guard) heavier(c HeavyCall, h resource.Holder) bool {
 }
 
 // noteGrant notes the class a new hold was admitted for and takes the job's
-// baseline before the command runs (V0.admission-tidy).
+// baseline before the command runs.
 func (g *Guard) noteGrant(c HeavyCall) {
 	if h, ok := g.Slots.Holding(c.Thread); ok {
 		g.heavyMu.Lock()
@@ -251,19 +249,19 @@ func (g *Guard) noteGrant(c HeavyCall) {
 }
 
 // gateHold holds a newly matched heavy command while the memory guard says
-// memory is short (V0.guard-wake, decision 0036 E1): a command that has not
+// memory is short (decision 0036 E1): a command that has not
 // started has no timer running, so holding it costs less than freezing a job
 // that runs. The pool already queues a thread that holds no admission (memory
 // short holds every job); this holds the rest: a thread that already holds
 // one, and a learned command, which never queues. The thread is told when
 // memory has recovered. "" lets the gate go on.
 //
-// V0.gate-release-paced: after memory recovers the guard releases the held
+// after memory recovers the guard releases the held
 // threads one at a time. Until the gate's hold is empty a new command of such
 // a thread waits its turn behind them, and a released thread's next command
 // runs (it is marked as run, which paces the next release).
 func (g *Guard) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
-	entry := g.rerunEntry(c.Class) // V0.killed-wake-held-call: outside g.mu
+	entry := g.rerunEntry(c.Class) // outside g.mu
 	g.engineMu.Lock()
 	short := g.gs.Short
 	trig := g.guardTrig
@@ -287,10 +285,10 @@ func (g *Guard) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
 		extreme = guard.InstantBlocked(g.SlotSignals().Fresh(trig, g.host.Now()), g.SlotPolicy)
 	}
 	if !guard.GateHolds(guard.GateIn{Short: short, Draining: draining, Holds: holds, Priority: h.Priority, Soft: soft, Tiny: tiny, Extreme: extreme}) {
-		// V0.killed-job-wake: the rerun of a killed job goes on to the pool,
+		// the rerun of a killed job goes on to the pool,
 		// which queues it and says when it is admitted, or runs it; the
 		// gate's hold no longer owes it a wake-up.
-		// V0.killed-wake-held-call: only the killed job's own rerun; another
+		// only the killed job's own rerun; another
 		// heavy command leaves the wake owed.
 		g.engineMu.Lock()
 		if t, ok := g.gateHeld[c.Thread]; ok && t.killed != "" && rerunOf(t.killed, c.Class, entry) {
@@ -304,10 +302,10 @@ func (g *Guard) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
 		g.gateHeld = map[string]gateTurn{}
 	}
 	if t, ok := g.gateHeld[c.Thread]; ok && t.killed != "" {
-		// V0.killed-job-wake: the gate holds a command of a killed job's
+		// the gate holds a command of a killed job's
 		// thread now. Its release names the held command; when that is the
 		// killed job's rerun, it is owed no other wake. Another command
-		// (V0.killed-wake-held-call) leaves the killed job's wake owed: on
+		//  leaves the killed job's wake owed: on
 		// 3 Dec the release ran the other command and the wake was lost.
 		t.class = c.Class
 		if rerunOf(t.killed, c.Class, entry) {
@@ -335,7 +333,7 @@ func (g *Guard) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
 		g.guardOnce(g.host.Now(), "gate:"+c.Thread, fmt.Sprintf("held at the gate thread=%s class=%q admitted=%t learned=%t: memory recovered, and the held commands run one at a time (%d ahead)", c.Thread, c.Class, holds, soft, ahead))
 		g.setGateHold(c.Thread, fmt.Sprintf("memory recovered on %s; the held heavy commands run one at a time, and the %s command waits its turn", g.host.hostName(), c.Class))
 		head := fmt.Sprintf("Heavy job (%s): memory has just recovered on %s, and Fyr lets the heavy commands it held run one at a time, so they do not fill it again (%d ahead). It did not run. Do not work around this.", c.Class, g.host.hostName(), ahead)
-		g.noteRefused(c) // V0.subagent-admission
+		g.noteRefused(c)
 		why := "memory had just recovered, and the held commands start one at a time"
 		if c.Subagent {
 			return head + subagentWait("its turn comes", "held"), why
@@ -345,7 +343,7 @@ func (g *Guard) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
 	g.guardOnce(g.host.Now(), "gate:"+c.Thread, fmt.Sprintf("held at the gate thread=%s class=%q admitted=%t learned=%t: memory is short; a new heavy command waits before a running one is frozen", c.Thread, c.Class, holds, soft))
 	g.setGateHold(c.Thread, fmt.Sprintf("memory is short on %s; the %s command runs when it recovers", g.host.hostName(), c.Class))
 	head := fmt.Sprintf("Heavy job (%s): memory is short on %s, so Fyr holds new heavy commands until it recovers instead of pausing ones that run. It did not run. Do not work around this.", c.Class, g.host.hostName())
-	g.noteRefused(c) // V0.subagent-admission
+	g.noteRefused(c)
 	why := "memory was short"
 	if c.Subagent {
 		return head + subagentWait("memory has recovered", "held"), why
@@ -363,8 +361,7 @@ func (g *Guard) rerunEntry(class string) string {
 }
 
 // rerunOf says whether a heavy command of class, whose rerunnable entry is
-// entry (rerunEntry), is the rerun of killed, the job Fyr killed
-// (V0.killed-wake-held-call): the same class, the rerunnable class it
+// entry (rerunEntry), is the rerun of killed, the job Fyr killed: the same class, the rerunnable class it
 // matches, or a killed command line that runs it ("cd x && yarn check" is
 // the rerun of class "yarn check"; a class with no space, such as "d=", is
 // too short to tell).
@@ -378,7 +375,7 @@ func rerunOf(killed, class, entry string) bool {
 	return strings.Contains(class, " ") && strings.Contains(killed, class)
 }
 
-// subagentWait is the end of a subagent's refusal (V0.subagent-admission):
+// subagentWait is the end of a subagent's refusal:
 // when the command may run, Fyr says so in the result of the subagent's next
 // tool call, and if it ends first, the main session is told, naming it.
 func subagentWait(when, state string) string {
@@ -421,7 +418,7 @@ func (g *Guard) publishOpenLocked() {
 }
 
 // HeavyOpen says thread has a heavy foreground call open. It takes no lock:
-// admission asks it under the pool's lock (V0.admission-tidy).
+// admission asks it under the pool's lock.
 func (g *Guard) HeavyOpen(thread string) bool {
 	m := g.heavyOpen.Load()
 	return m != nil && (*m)[thread]
@@ -437,7 +434,7 @@ func (g *Guard) HeavyOpenCalls(thread string) int {
 	return (*m)[thread]
 }
 
-// HeavyDone hears that a tool call ended (V0.209). When it was the last heavy
+// HeavyDone hears that a tool call ended. When it was the last heavy
 // command carrying the thread's admission, the share goes back at once.
 func (g *Guard) HeavyDone(thread, toolUse string) {
 	if g.Slots == nil {
@@ -451,7 +448,7 @@ func (g *Guard) HeavyDone(thread, toolUse string) {
 	}
 	delete(calls, toolUse)
 	gave := false
-	g.publishOpenLocked() // V0.freeze-controller: the count changes with every call that ends, not only the last
+	g.publishOpenLocked() // the count changes with every call that ends, not only the last
 	if len(calls) == 0 {
 		delete(g.heavyCalls, thread)
 		g.publishOpenLocked()
@@ -479,12 +476,11 @@ func (g *Guard) HeavyDone(thread, toolUse string) {
 	}
 	g.Slots.Fill()
 	g.syncSlotQueue()
-	g.host.checkSlotQueueInvariant() // V0.thread-invariants
+	g.host.checkSlotQueueInvariant()
 }
 
 // setGateHold records on the thread that the gate holds its heavy command
-// back ("" ends it), so the list shows it as waiting and why
-// (V0.gate-hold-visible). The pool's queue does not hold such a thread.
+// back ("" ends it), so the list shows it as waiting and why. The pool's queue does not hold such a thread.
 func (g *Guard) setGateHold(thread, why string) {
 	if _, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindGateHold, Thread: thread, Args: core.GateHoldArgs{Why: why}}); err != nil {
 		log.Printf("gate hold %s: %v", thread, err)

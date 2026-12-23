@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.no-progress (#448): a live run that makes no progress for
+// a live run that makes no progress for
 // NoProgressAfter (no tool call, no output, no turn event) is blocked in
 // Your move: a stuck tool or an endless wait looked like work forever.
 // Waits Fyr knows to be long are not silence: an open Bash call (a build,

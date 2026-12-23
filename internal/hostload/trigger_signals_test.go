@@ -1,4 +1,4 @@
-// V0.freeze-fast-class-name: a fresh PSI trigger is a critical agents' stall
+// a fresh PSI trigger is a critical agents' stall
 // for everything that reads the sampler's signals (admission's hold, the
 // guard), whatever avg10 says; the trigger is set at the critical level.
 package hostload

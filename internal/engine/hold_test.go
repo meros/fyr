@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.hold-and-stopped: the lead holds its goal in one call: idle threads get
+// the lead holds its goal in one call: idle threads get
 // no turn, a settled one is left alone, a thread outside is refused, and a
 // resume wakes the one it names.
 func TestThreadHoldTool(t *testing.T) {

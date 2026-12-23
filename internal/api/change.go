@@ -11,19 +11,19 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// ChangeView is a change as a thread shows it (V0.change-view): the stored
+// ChangeView is a change as a thread shows it: the stored
 // record and what the engine derives for the owner when it builds the DTO.
 // The derived fields are never stored, so no reducer or invariant can read
 // a stale one. Its JSON is the record's with the derived keys at the places
 // they had when they were fields of core.Change, so the wire is unchanged.
 type ChangeView struct {
 	core.Change
-	// Ready is core.Ready of its PR (V0.97), after "after".
+	// Ready is core.Ready of its PR, after "after".
 	Ready string `json:"ready,omitempty"`
-	// Need is why it waits on the owner (core.ChangeNeed, V0.101); the
+	// Need is why it waits on the owner (core.ChangeNeed); the
 	// client only reads it. After "ready".
 	Need *core.Need `json:"need,omitempty"`
-	// CIStale is core.CIStale (V0.fresh-ci), for the merge card. After
+	// CIStale is core.CIStale, for the merge card. After
 	// "trainFresh".
 	CIStale string `json:"ciStale,omitempty"`
 	// Threads are the threads that reference a host record (#35), set only

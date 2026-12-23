@@ -1,5 +1,5 @@
-// SPEC 0.5 V0.183: the request guards a host and a front share, moved out of
-// internal/server, mark and check requests as before (V0.14, V0.130, decision
+// the request guards a host and a front share, moved out of
+// internal/server, mark and check requests as before (decision
 // 0030 3.5).
 package httpguard
 
@@ -46,7 +46,7 @@ func TestV183BrowserGuardsLoopbackAndTheOwner(t *testing.T) {
 		{"evil.example:7777", "", "GET", "", 403},
 		{"127.0.0.1:7777", "", "POST", "", 403},
 		{"127.0.0.1:7777", "", "POST", "1", 200},
-		// V0.observe-gone: over TCP a Tailscale identity header proves nothing,
+		// over TCP a Tailscale identity header proves nothing,
 		// whatever the Host; only Serve's socket takes it (TestServeSocketTakesTheOwner).
 		{"desk.tail1.ts.net", "me@example.com", "GET", "", 400},
 		{"desk.tail1.ts.net", "other@example.com", "GET", "", 400},

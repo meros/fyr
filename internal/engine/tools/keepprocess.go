@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// keep_process (V0.176): the agent declares a process it started that must
+// keep_process: the agent declares a process it started that must
 // outlive its run (a dev server the owner asked for, a tunnel).
 
 // keepProcessHost is what keep_process does on the engine.

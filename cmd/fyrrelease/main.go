@@ -2,10 +2,10 @@
 // an install.
 //
 //	fyrrelease keygen                      print a new private and public key
-//	fyrrelease pack -commit SHA -dir DIR   write manifest.json, SHA256SUMS and
+//	fyrrelease pack -commit SHA -dir DIR write manifest.json, SHA256SUMS and
 //	                                       SHA256SUMS.sig (key in $FYR_RELEASE_KEY)
 //	                                       for the files already in DIR; -version vX.Y.Z
-//	                                       names a version release (V0.versioned-releases)
+//	                                       names a version release
 package main
 
 import (
@@ -58,7 +58,7 @@ func main() {
 		}
 	case "verify":
 		// verify DIR [KEY]: check a downloaded release against the built-in
-		// key, or a fork's (V0.release-without-gh).
+		// key, or a fork's.
 		if len(os.Args) < 3 {
 			log.Fatal("usage: fyrrelease verify DIR [KEY]")
 		}

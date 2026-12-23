@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.typed-events-tokens: the counts keep the JSON they had as
+// the counts keep the JSON they had as
 // cli.TokenCount, so what the ledger and the API wrote before the move reads
 // the same after it, and the other way round.
 func TestCountJSONIsUnchanged(t *testing.T) {

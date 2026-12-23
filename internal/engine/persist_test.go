@@ -46,8 +46,8 @@ func openEngine(t *testing.T) (*Engine, *store.Store, string) {
 	return e, st, dir
 }
 
-// V0.persist-runtime-state: the runaway limits of thread_new and
-// thread_send (V0.22) are not reset by a restart.
+// the runaway limits of thread_new and
+// thread_send are not reset by a restart.
 func TestThreadToolLimitsSurviveRestart(t *testing.T) {
 	t.Parallel()
 	e, st, dir := openEngine(t)
@@ -72,9 +72,9 @@ func TestThreadToolLimitsSurviveRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-runtime-state: an exhausted quota window's reset time and the
+// an exhausted quota window's reset time and the
 // resets already announced survive a restart, so the wake at the reset is
-// neither lost nor sent twice (V0.quota-reset-wake).
+// neither lost nor sent twice.
 func TestQuotaResetsSurviveRestart(t *testing.T) {
 	t.Parallel()
 	e, st, dir := openEngine(t)
@@ -103,7 +103,7 @@ func TestQuotaResetsSurviveRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-runtime-state: the rerun cap (decision 0036 (F)) counts kills
+// the rerun cap (decision 0036 (F)) counts kills
 // from before a restart.
 func TestRerunKillsSurviveRestart(t *testing.T) {
 	t.Parallel()
@@ -114,7 +114,7 @@ func TestRerunKillsSurviveRestart(t *testing.T) {
 	e.keepRerunKills(e.Guard.gs.RerunKills)
 	e.mu.Unlock()
 	e2, st2 := restartEngine(t, dir, st)
-	e2.UseSlots(slots.Open(2, st2)) // as fyrd wires it, after Load (V0.survive-update)
+	e2.UseSlots(slots.Open(2, st2)) // as fyrd wires it, after Load
 	if got := e2.Guard.gs.RerunKills["make test"]; len(got) != 2 {
 		t.Fatalf("kills after restart %v", got)
 	}
@@ -123,7 +123,7 @@ func TestRerunKillsSurviveRestart(t *testing.T) {
 	}
 }
 
-// V0.survive-update: a hold told once that its job is heavier than predicted
+// a hold told once that its job is heavier than predicted
 // (decision 0029 S3) is not told again after a restart; a new hold is.
 func TestSlotOverToldSurvivesRestart(t *testing.T) {
 	t.Parallel()
@@ -151,7 +151,7 @@ func TestSlotOverToldSurvivesRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-rerun-state: a killed job's rerun wait survives a fyrd restart
+// a killed job's rerun wait survives a fyrd restart
 // (including UseSlots after Load), keeps the rerun on the full admission path
 // instead of bypassing as a learned soft class, and is cleared from KV once
 // the rerun is admitted, cancelled, or its thread settles.

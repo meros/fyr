@@ -1,4 +1,4 @@
-// V0.rerun-classes (decision 0036 (F)): the owner's rerunnable classes, kept per host; the kill of a job's cgroup; the
+// decision 0036 (F): the owner's rerunnable classes, kept per host; the kill of a job's cgroup; the
 // learned peak raised after a kill.
 package jobs
 

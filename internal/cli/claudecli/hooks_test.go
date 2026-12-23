@@ -10,7 +10,7 @@ import (
 
 func js(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-// V0.typed-events-callbacks: checkpoints become the hooks Fyr always
+// checkpoints become the hooks Fyr always
 // registered, and typed replies the JSON Claude Code reads.
 func TestHookConfig(t *testing.T) {
 	if HookConfig(cli.Checkpoints{}) != nil {

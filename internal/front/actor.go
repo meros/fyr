@@ -21,7 +21,7 @@ import (
 
 // principalOf is the principal withAuth made for a request. A request that
 // has none is anonymous: a host serves it a preview's files and nothing else
-// (0030 Amendment 2, V0.observe-gone). A front built without a session store
+// (0030 Amendment 2). A front built without a session store
 // (Options.Auth nil: tests only, fyrd always gives one) has no sign-in at all
 // and names every request noSignIn.
 func (f *Front) principalOf(r *http.Request) principal.Principal {
@@ -37,7 +37,7 @@ func (f *Front) principalOf(r *http.Request) principal.Principal {
 // noSignIn is who acts through a front that has no session store (tests).
 var noSignIn = principal.Principal{Kind: principal.KindDevice, ID: "no-sign-in", How: principal.HowLocal}
 
-// originOf is the origin the browser used, for a preview's CSP (V0.47): the
+// originOf is the origin the browser used, for a preview's CSP: the
 // scheme Serve's socket or TLS says, and the Host the listener checked or
 // set (ServeSocket sets the public ts.net name).
 func originOf(r *http.Request) string {
@@ -132,7 +132,7 @@ func refuseActor(next http.Handler) http.Handler {
 // decision 0030 4.2 requests each).
 func (f *Front) RoutePatterns() []string { return f.mux().Patterns() }
 
-// PeerEndpoint is a host's peer link (decision 0030 3.6, V0.158): TLS 1.3 pinned
+// PeerEndpoint is a host's peer link (decision 0030 3.6): TLS 1.3 pinned
 // to the host's install id, on its peer port.
 type PeerEndpoint struct {
 	ID   string
@@ -152,8 +152,8 @@ type peerRoute struct {
 
 // linkTransport is how a front reaches one host: over the peer link, or, for a
 // host that has none, at its own URL (in fyrd only this process's host, over
-// the in-process pipe). A host with a peer link is never reached another way:
-// the V0.51 whois link and its fallback are gone (0030 Amendment 2, V0.observe-gone).
+// the in-process pipe). A host with a peer link is never reached another way
+// (decision 0030 Amendment 2).
 type linkTransport struct {
 	direct     http.RoundTripper
 	directBase *url.URL // nil: the host has a peer link
@@ -245,8 +245,7 @@ func (f *Front) UsePeerLink(id, name string, ep PeerEndpoint) {
 }
 
 // followKey moves the pinned id of a host that rotated its key to the new one,
-// so Settings → Hosts does not say another install answers under its name
-// (V0.124): the roster proved the new key came from the old one.
+// so Settings → Hosts does not say another install answers under its name: the roster proved the new key came from the old one.
 func (f *Front) followKey(name, oldID, newID string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

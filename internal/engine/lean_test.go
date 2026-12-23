@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.38: what the host sends cuts large tool output (4 KB inside a
+// what the host sends cuts large tool output (4 KB inside a
 // subagent, 16 KB in the main thread) and says so; the store keeps it whole.
 func TestLeanEventCutsToolOutput(t *testing.T) {
 	t.Parallel()
@@ -51,7 +51,7 @@ func TestLeanEventCutsToolOutput(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.38: base64 images in messages (screenshots in tool results) are left out
+// base64 images in messages (screenshots in tool results) are left out
 // on the wire; the conversation does not draw them and the full event still has them.
 func TestLeanEventDropsImages(t *testing.T) {
 	t.Parallel()

@@ -1,15 +1,15 @@
 package guard
 
-// V0.job-limits (decision 0036 (C)), V0.guard-finish: a job sizes itself, and
+// decision 0036 (C), a job sizes itself, and
 // the policy says how. A job moved into job/ or undeclared/ gets a
 // memory.high from its class's learned peak and a cpu.max from its learned
 // demand; internal/cgroup reads the inputs and writes what JobLimit decides.
 // There is no memory.max, so the limit never kills. memory.high with no swap
 // room livelocks, so every job limit lifts while the agents' swap is nearly
-// full (the valve of decision 0032 slice 3). V0.thread-share keeps the valve:
-// the job sits inside its thread's cgroup, and a thread over its share is
-// capped while the swap is full, so lifting the job's own limit moves the
-// bound up to the thread instead of removing it.
+// full (the valve of decision 0032 slice 3). With thread shares active, the
+// job sits inside its thread's cgroup, and a thread over its share is capped
+// while the swap is full, so lifting the job's own limit moves the bound up
+// to the thread instead of removing it.
 
 import (
 	"fmt"
@@ -25,7 +25,7 @@ const cpuPeriod = 100000
 // SizeFor is z as a job is sized from it: under resource.LearnRuns runs a
 // class's peak and demand are never below the prior's (1/n of budget and
 // cores), as admission counts them (resource.NeedOf; decision 0029 section 2).
-// V0.admission-memory: a first run its memory.high held back taught a low
+// a first run its memory.high held back taught a low
 // peak, and the next limit, sized from it, held the next run lower still.
 // Without n (the host's slots setting) z is as learned.
 func SizeFor(z resource.JobSize, n int, budget uint64, cores float64) resource.JobSize {
@@ -74,8 +74,7 @@ func JobLimits(z resource.JobSize, budget, used uint64, cores float64, lifted bo
 }
 
 // unknownHigh is the memory.high kept for a job of a class not learned yet,
-// given high, the agents' free memory at the move (JobLimits). V0.freeze-charge:
-// on 19 Nov at 20:48 the guard moved work into undeclared/ while 73 MB were
+// given high, the agents' free memory at the move (JobLimits). on 19 Nov at 20:48 the guard moved work into undeclared/ while 73 MB were
 // free, and that became its memory.high: after the thaw every allocation was
 // throttled. Undeclared work is moved only by the guard, to freeze it, so
 // always when memory is short and the free memory least: it gets no limit
@@ -101,8 +100,7 @@ func unknownHigh(high string, n int, budget uint64, cores float64, undeclared bo
 	return strconv.FormatUint(max(p/page*page, page), 10), "prior"
 }
 
-// grown is memory.high as the job's hits and its own stall leave it
-// (V0.sim-fixes (2)). The load simulation (V0.load-sim) ran a class learned at
+// grown is memory.high as the job's hits and its own stall leave it. The load simulation ran a class learned at
 // 1.5 GB whose jobs grew to 7 GB: one ×1.2 on the class left each job a third
 // of its memory, about 30× slower, holding the agents' stall critical.
 //   - A hit raises the limit to the job's use × HoldMargin (the mechanism
@@ -124,18 +122,18 @@ func grown(a resource.LimitAsk, high, why string, raised uint64) (string, string
 	return strconv.FormatUint(max(raised/a.Page*a.Page, a.Page), 10), "raised", raised
 }
 
-// JobLimit decides one job's limits on a tick (V0.job-limits). A class not
+// JobLimit decides one job's limits on a tick. A class not
 // learned yet is sized once, at the job's first ask, from the agents' free
-// memory (V0.joblimit-slice: used counts the job itself, so sizing it again
+// memory (used counts the job itself, so sizing it again
 // each tick would shrink its limit as it grows), and the answer's Keep is
 // what later asks pass back as Kept; only the swap valve changes it after.
 // The job's hits and stalls raise it (grown), and a job whose parts take
-// turns has no memory.high (V0.guard-tidy).
+// turns has no memory.high.
 func JobLimit(a resource.LimitAsk) resource.LimitAnswer {
 	if a.Page == 0 {
 		a.Page = 4096
 	}
-	z := SizeFor(a.Size, a.N, a.Budget, a.Cores) // V0.admission-memory: the 3-run prior
+	z := SizeFor(a.Size, a.N, a.Budget, a.Cores) // the 3-run prior
 	var out resource.LimitAnswer
 	kept := a.Kept
 	if a.First {
@@ -158,7 +156,7 @@ func JobLimit(a resource.LimitAsk) resource.LimitAnswer {
 		l.High, l.Why, out.Raised = grown(a, l.High, l.Why, a.Raised)
 	}
 	if a.Turns && l.High != "max" {
-		l.High, l.Why = "max", "turns" // V0.guard-tidy (liftForTurns)
+		l.High, l.Why = "max", "turns" // liftForTurns
 	}
 	out.Limit = l
 	return out

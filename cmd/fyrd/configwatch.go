@@ -1,6 +1,6 @@
 package main
 
-// V0.180 (#264): fyrd reads its config once, at start. A NixOS switch that changes
+// fyrd reads its config once, at start. A NixOS switch that changes
 // the file does not restart it (restartIfChanged is off: a restart of the unit ends
 // the agents), so fyrd remembers what it loaded and says when the file changed
 // under it: daemon.log, /healthz and Settings → Hosts. `systemctl reload fyr`

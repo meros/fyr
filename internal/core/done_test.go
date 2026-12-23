@@ -1,4 +1,4 @@
-// SPEC V0.98: a finished change is done (decision 0024 (3), slice 4).
+// a finished change is done (decision 0024 (3), slice 4).
 package core
 
 import (
@@ -15,7 +15,7 @@ func dstep(t *testing.T, th *Thread, src Source, kind string, args any, now time
 	return th
 }
 
-// SPEC V0.98 (1): done by kind and phase; Ended keeps its meaning.
+// done by kind and phase; Ended keeps its meaning.
 func TestIsDoneByKindAndPhase(t *testing.T) {
 	t.Parallel()
 	merged := &PR{URL: "https://github.com/o/r/pull/1", Repo: "o/r", Number: 1, State: "MERGED", Checks: ChecksPass}
@@ -30,7 +30,7 @@ func TestIsDoneByKindAndPhase(t *testing.T) {
 		{"code review", Change{Kind: KindCode, Phase: PhaseReview}, false, false, ""},
 		{"code landed, no PR", Change{Kind: KindCode, Phase: PhaseLanded}, false, true, "landed"},
 		{"code merged", Change{Kind: KindCode, Phase: PhaseLanded, PR: merged}, false, true, "merged"},
-		// V0.105: merged is done in every repo; a deploy watch only adds live as a fact.
+		// merged is done in every repo; a deploy watch only adds live as a fact.
 		{"code merged, deploy watch armed", Change{Kind: KindCode, Phase: PhaseLanded, PR: merged}, true, true, "merged"},
 		{"infra merged, deploy watch armed", Change{Kind: KindInfra, Phase: PhaseLanded, PR: merged}, true, true, "merged"},
 		{"code live, deploy watch armed", Change{Kind: KindCode, Phase: PhaseLive, PR: merged}, true, true, "live"},
@@ -63,7 +63,7 @@ func TestIsDoneByKindAndPhase(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (1): a PR merged into a branch that is not the default one is
+// a PR merged into a branch that is not the default one is
 // not done until its merge commit is in the default branch; until then the
 // poller keeps reading it. When that read failed, the base change decides.
 func TestStackedPRNotDoneUntilInDefault(t *testing.T) {
@@ -103,7 +103,7 @@ func TestStackedPRNotDoneUntilInDefault(t *testing.T) {
 	}
 }
 
-// SPEC V0.105 (1), amends V0.98 (1): a merged change is done at once, also
+// a merged change is done at once, also
 // with its deploy watch armed; the watch still moves it to live, as a fact on
 // the done card.
 func TestDeployWatchAddsLiveToDoneChange(t *testing.T) {
@@ -129,7 +129,7 @@ func TestDeployWatchAddsLiveToDoneChange(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (4): touchedAt moves with the change's facts, not with a poll
+// touchedAt moves with the change's facts, not with a poll
 // that reads the same PR; the owner's Done finishes an open change.
 func TestUntouchedAndOwnerDoneOnThreadChange(t *testing.T) {
 	t.Parallel()
@@ -169,7 +169,7 @@ func TestUntouchedAndOwnerDoneOnThreadChange(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (4): the owner's Done on a host record, the one owner Input a
+// the owner's Done on a host record, the one owner Input a
 // record takes; an observed record is touched when its facts move.
 func TestOwnerDoneOnHostRecord(t *testing.T) {
 	t.Parallel()
@@ -206,7 +206,7 @@ func TestOwnerDoneOnHostRecord(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (5): the PR of `gh pr create` arrives without a branch; the
+// the PR of `gh pr create` arrives without a branch; the
 // first poll reads its head and joins the agent's open change on that branch
 // in the same repo: one card.
 func TestGhPRCreateJoinsBranchChange(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// V0.train-script-from-main: the train runs the gate script as it is on
+// the train runs the gate script as it is on
 // origin/main, not the copy in a project checkout that is on an older commit.
 func TestTrainRunsTheScriptOnOriginMain(t *testing.T) {
 	tmp := t.TempDir()
@@ -54,7 +54,7 @@ func TestTrainRunsTheScriptOnOriginMain(t *testing.T) {
 	if r.Err != nil || !r.OK {
 		t.Fatalf("ran the checkout's stale script, not origin/main's: %+v", r)
 	}
-	// V0.train-script-etxtbsy: the temp script is never exec'd itself (a
+	// the temp script is never exec'd itself (a
 	// fork holding its write fd made that fail with "text file busy"); bash
 	// reads it, so it carries no exec bit and the gate above still passed.
 	script, err := mainScript(context.Background(), proj)

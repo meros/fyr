@@ -47,7 +47,7 @@ func created(h *harness, text string) string {
 
 func (f *fakeTitler) n() int { f.mu.Lock(); defer f.mu.Unlock(); return f.calls }
 
-// V0.108 (1): the owner's Regenerate title names the thread from its
+// the owner's Regenerate title names the thread from its
 // conversation, also when the owner named it before.
 func TestOwnerRegeneratesTheTitle(t *testing.T) {
 	t.Parallel()
@@ -74,7 +74,7 @@ func TestOwnerRegeneratesTheTitle(t *testing.T) {
 	}
 }
 
-// V0.108 (3): a failed call keeps the title and says why in the thread.
+// a failed call keeps the title and says why in the thread.
 func TestFailedRegenerateKeepsTheTitle(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -97,7 +97,7 @@ func TestFailedRegenerateKeepsTheTitle(t *testing.T) {
 	}
 }
 
-// V0.108 (2): thread_rename {regenerate: true} names the thread from its
+// thread_rename {regenerate: true} names the thread from its
 // conversation, and never replaces a name the owner typed (no call is made).
 func TestAgentRegeneratesTheTitle(t *testing.T) {
 	t.Parallel()
@@ -106,7 +106,7 @@ func TestAgentRegeneratesTheTitle(t *testing.T) {
 	h.e.Titler = ft.make
 	guardDeps(t, h.e)
 	id := created(h, "fix the login page")
-	// Fyr's own start title (V0.auto-title) runs in a goroutine when the
+	// Fyr's own start title runs in a goroutine when the
 	// harness's agent ends its first run. Wait for it to land, so no title
 	// call of Fyr's is still on its way when the test counts the calls below.
 	h.wait(id, "the start title", func(th core.Thread, _ core.Attention) bool {
@@ -152,7 +152,7 @@ func TestAgentRegeneratesTheTitle(t *testing.T) {
 	}
 }
 
-// V0.108 (2): the conversation the call reads keeps the first message and
+// the conversation the call reads keeps the first message and
 // the newest turns, at most titleChars characters.
 func TestTitleConversationKeepsTheStartAndTheEnd(t *testing.T) {
 	t.Parallel()
@@ -166,7 +166,7 @@ func TestTitleConversationKeepsTheStartAndTheEnd(t *testing.T) {
 	}
 }
 
-// V0.auto-title (1), (3): when the first run of a thread named from a vague
+// when the first run of a thread named from a vague
 // first message ends, Fyr titles it from the conversation by itself, and
 // the title stays Fyr's.
 func TestAutoTitleAtTheFirstRunsEnd(t *testing.T) {
@@ -186,7 +186,7 @@ func TestAutoTitleAtTheFirstRunsEnd(t *testing.T) {
 	}
 }
 
-// V0.auto-title (5): the title call reads an attachment as one, and leaves
+// the title call reads an attachment as one, and leaves
 // out Fyr's own notices.
 func TestTitleTextNamesImages(t *testing.T) {
 	t.Parallel()
@@ -202,7 +202,7 @@ func TestTitleTextNamesImages(t *testing.T) {
 	}
 }
 
-// V0.auto-title (2): when the thread's first change appears, the goal call
+// when the thread's first change appears, the goal call
 // reads the current title, to keep unless the goal moved, and the change's.
 func TestAutoTitleAtTheGoalKeepsOrMoves(t *testing.T) {
 	t.Parallel()
@@ -233,7 +233,7 @@ func TestAutoTitleAtTheGoalKeepsOrMoves(t *testing.T) {
 	}
 }
 
-// V0.auto-title-timely (2): the goal call does not keep a title that is
+// the goal call does not keep a title that is
 // still the first message's line: no model made it.
 func TestGoalTitleDoesNotKeepThePlaceholder(t *testing.T) {
 	t.Parallel()
@@ -256,7 +256,7 @@ func TestGoalTitleDoesNotKeepThePlaceholder(t *testing.T) {
 	}
 }
 
-// V0.press-thread-title (1): the press notice that starts a thread is read
+// the press notice that starts a thread is read
 // as its brief, without Fyr's frame; later [Fyr] notices, a press on the
 // thread among them, are still left out.
 func TestTitleTextReadsTheStartingPress(t *testing.T) {

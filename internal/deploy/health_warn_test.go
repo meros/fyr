@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.180: a Warning is said on /healthz and keeps it green; a real failure
+// a Warning is said on /healthz and keeps it green; a real failure
 // after it still turns it red.
 func TestHealthWarningStaysGreen(t *testing.T) {
 	t.Parallel()

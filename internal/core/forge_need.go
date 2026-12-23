@@ -1,6 +1,6 @@
 package core
 
-// Needs you is computed (SPEC V0.101, decision 0024 section 5, slice 5):
+// Needs you is computed (decision 0024 section 5, slice 5):
 // the host decides why a change waits on the owner and sends it as
 // `need {cause, head}`; the client only reads it. The causes are an open
 // ask, Ready ("Merge", "Review and merge") and Stopped on a failure. A
@@ -12,7 +12,7 @@ import (
 )
 
 // StopAfter is how long after the last run a failure waits before it is
-// the owner's: the agent may still pick it up (V0.101).
+// the owner's: the agent may still pick it up.
 const StopAfter = 5 * time.Minute
 
 // The causes of a Need.
@@ -23,12 +23,12 @@ const (
 	// CauseFixing is a failure while the agent runs: shown muted, never in
 	// Needs you.
 	CauseFixing = "fixing"
-	// CauseAutoMerge is a merge ask Fyr will do by itself (V0.205): shown
+	// CauseAutoMerge is a merge ask Fyr will do by itself: shown
 	// muted, never in Needs you.
 	CauseAutoMerge = "automerge"
 )
 
-// SelfMergeText is the muted line of a merge Fyr will do by itself (V0.205).
+// SelfMergeText is the muted line of a merge Fyr will do by itself.
 const SelfMergeText = "Merges by itself when this turn ends"
 
 // FixingCI is the muted line of a CI failure while the agent runs.
@@ -56,7 +56,7 @@ type Need struct {
 // the failing types change; an ask is declined instead.
 func ChangeNeed(t *Thread, c *Change) *Need { return ChangeNeedWith(t, c, nil) }
 
-// ChangeNeedWith is ChangeNeed with the auto-merge setting (V0.205, see
+// ChangeNeedWith is ChangeNeed with the auto-merge setting (see
 // ComputeWith).
 func ChangeNeedWith(t *Thread, c *Change, on func(repo string) bool) *Need {
 	if c == nil || c.IsDone() || c.Phase.Ended() || t.ArchivedAt != nil {
@@ -76,11 +76,11 @@ func ChangeNeedWith(t *Thread, c *Change, on func(repo string) bool) *Need {
 		}
 	}
 	if c.InMerge() {
-		// V0.merge-in-flight: the merge was started; nothing here is the
+		// the merge was started; nothing here is the
 		// owner's until GitHub answers.
 		return &Need{Cause: CauseMerging, Text: MergingText, Head: c.PR.Head, Muted: true}
 	}
-	if n := heldNeed(t, c); n != nil { // V0.136: a merge ask waits for CI
+	if n := heldNeed(t, c); n != nil { // a merge ask waits for CI
 		return n
 	}
 	running := t.Running || t.RunningTasks() > 0
@@ -102,7 +102,7 @@ func ChangeNeedWith(t *Thread, c *Change, on func(repo string) bool) *Need {
 		return &Need{Cause: CauseFixing, Text: text, Head: changeHead(c), Muted: true}
 	}
 	if c.OpenPR() && c.PR.CIRunning() {
-		// V0.ci-failed-still-running: a red check with others still running
+		// a red check with others still running
 		// is not settled; the thread waits (muted), it is not Stopped.
 		return &Need{Cause: CauseWaiting, Text: "Waiting for CI: " + why, Head: changeHead(c), Muted: true}
 	}

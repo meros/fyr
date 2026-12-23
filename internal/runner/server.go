@@ -19,7 +19,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// The runner knows nothing of what its processes say (SPEC 0.5 V0.90 (2)):
+// The runner knows nothing of what its processes say:
 // it stores their output lines by number until fyrd acks them, and it has
 // exactly three rules of its own. (1) One live process per key. (2) A
 // process that no fyrd has linked to for Abandon ends: stdin closes, and a
@@ -37,7 +37,7 @@ const (
 )
 
 // ErrListening says another live runner holds the socket: a launcher already
-// runs on this data folder (V0.193).
+// runs on this data folder.
 var ErrListening = errors.New("a runner already listens")
 
 // Server holds the processes. The launcher runs one for its whole life.
@@ -75,7 +75,7 @@ type rproc struct {
 	cmd     *exec.Cmd
 	in      io.WriteCloser
 	out     io.ReadCloser
-	// V0.147: fyrd's writes wait in inq for one writer goroutine, so a CLI
+	// fyrd's writes wait in inq for one writer goroutine, so a CLI
 	// that reads nothing (a full pipe) never stops the link's reader: its
 	// close, kill and ack frames still arrive.
 	inq     []string
@@ -93,7 +93,7 @@ type rproc struct {
 	// alone: when the last link ended (rule 2 and 3 count from it).
 	alone   time.Time
 	closing time.Time // rule 2: when stdin was closed
-	// inClosed: the CLI's stdin is closed (V0.143); a write after it
+	// inClosed: the CLI's stdin is closed; a write after it
 	// reaches nothing, and fyrd learns it from the process's info.
 	inClosed bool
 	exited   bool
@@ -322,7 +322,7 @@ func (p *rproc) info() Proc {
 	return Proc{ID: p.id, Key: p.key, Pid: p.cmd.Process.Pid, Meta: p.meta, Started: p.started, Exited: p.exited, Linked: p.linked, InputClosed: p.inClosed}
 }
 
-// closeInput closes the CLI's stdin once and remembers it (V0.143).
+// closeInput closes the CLI's stdin once and remembers it.
 func (p *rproc) closeInput() {
 	p.mu.Lock()
 	if p.inClosed {
@@ -362,7 +362,7 @@ func (p *rproc) enqueue(s *Server, text string) {
 				n := len(p.inq)
 				p.inq = nil // the input is gone: the rest is lost too
 				p.mu.Unlock()
-				s.logf("runner: %s: %d writes to its input were lost: %v", p.id, n+1, err) // V0.143
+				s.logf("runner: %s: %d writes to its input were lost: %v", p.id, n+1, err)
 			}
 		}
 	}()
@@ -392,7 +392,7 @@ func (s *Server) spawn(sp Spawn) (*rproc, error) {
 			}
 		}
 	}
-	cmd := command(sp.Binary, sp.Args, sp.Env) // the agent's PATH, not the launcher's (V0.runner-lookpath)
+	cmd := command(sp.Binary, sp.Args, sp.Env) // the agent's PATH, not the launcher's
 	cmd.Dir, cmd.Env = sp.Dir, sp.Env
 	proc.Group(cmd) // kill stops the CLI and what it started (#39)
 	closeCg, err := proc.IntoCgroup(cmd, sp.Cgroup)
@@ -480,8 +480,7 @@ func (s *Server) link(p *rproc, r *bufio.Reader, enc *encoder) {
 	}
 	// A write fails once the fyrd hung up, but the frames it sent before
 	// (a close, then a detach) still wait in the socket: the reader must
-	// get them before conn closes the connection under it
-	// (V0.close-then-detach). A link a newer one replaced does not wait:
+	// get them before conn closes the connection under it. A link a newer one replaced does not wait:
 	// its fyrd may still hold it open, and the close is what ends the read.
 	read := make(chan struct{})
 	go func() {

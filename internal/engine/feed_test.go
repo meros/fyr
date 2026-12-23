@@ -43,7 +43,7 @@ func TestFeedRunningAtToolCall(t *testing.T) {
 }
 
 // #47: a settled thread's notices queue without waking the agent. Reviving
-// it is a next notice (V0.95 (1)): it wakes nobody, and the notices go out
+// it is a next notice: it wakes nobody, and the notices go out
 // together with the owner's next message.
 func TestFeedSettledQueuesUntilRevived(t *testing.T) {
 	t.Parallel()

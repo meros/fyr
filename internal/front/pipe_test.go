@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC V0.129 (3), decision 0028 slice 0: in the both role the front reaches
+// decision 0028 slice 0: in the both role the front reaches
 // its own host in-process. The link's URL names no listening port; the
 // front dials the pipe, and commands and state go through it as over TCP.
 func TestV129FrontFollowsAHostOverAPipe(t *testing.T) {

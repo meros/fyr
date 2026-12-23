@@ -1,5 +1,5 @@
-// Decision 0029 slice S5 (#189), V0.load-tuning: under the memory guard the slotted job that grew most is frozen (the
-// newest without a reading, and then never the oldest: one job always runs), one at a time; it thaws when memory has recovered for 30 s, after 10 min unless memory stalls critically (V0.oomd-guard), or when its slot
+// Decision 0029 slice S5 (#189), under the memory guard the slotted job that grew most is frozen (the
+// newest without a reading, and then never the oldest: one job always runs), one at a time; it thaws when memory has recovered for 30 s, after 10 min unless memory stalls critically, or when its slot
 // goes back; its thread is told both times.
 package engine
 
@@ -94,8 +94,8 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 	if !frozen[b] {
 		t.Fatal("the newest of two was not frozen")
 	}
-	// V0.oomd-guard (decision 0036 E2): not while memory stalls critically;
-	// V0.guard-tidy: the agents' memory.
+	// decision 0036 E2: not while memory stalls critically;
+	// the agents' memory.
 	stall := resource.StallCritical
 	e.SlotSignals = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, AgentsStall: stall}
@@ -112,7 +112,7 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 	}
 }
 
-// V0.load-tuning: the job whose memory grew most is frozen. V0.guard-wake (decision 0036 E4): never the oldest, which
+// the job whose memory grew most is frozen. decision 0036 E4: never the oldest, which
 // always runs, even when it grew most.
 func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
 	t.Parallel()
@@ -155,7 +155,7 @@ func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
 	}
 }
 
-// V0.guard-wake (decision 0036 (D), E4): a service is never frozen.
+// decision 0036 (D), E4: a service is never frozen.
 func TestGuardNeverFreezesAService(t *testing.T) {
 	t.Parallel()
 	e, _, now := bare(t)
@@ -188,7 +188,7 @@ func TestGuardNeverFreezesAService(t *testing.T) {
 	}
 }
 
-// V0.load-tuning: an admission after a wait says how long the job waited.
+// an admission after a wait says how long the job waited.
 func TestAdmissionAfterAQueueLogsTheWait(t *testing.T) {
 	e, _, now := bare(t)
 	p := slots.New(1)

@@ -19,8 +19,8 @@ import (
 // straight from observe mode (decision 0030 Part 5.2, Amendment 2): a laptop
 // with an install key and two browser sessions in its database (one made by
 // fyr open, one by the tailnet, neither bound to a node), both ways in stored
-// as observe, a config that still names a static host and a host listener
-// (V0.51's old link, ignored since V0.observe-gone), serve.sock, and a phone
+// as observe, a config that still names a static host and an ignored host
+// listener, serve.sock, and a phone
 // that reaches it through Tailscale Serve. TestMigrationKeepsTheOwnerSignedIn
 // applies the later state changes to it in order.
 type Live struct {
@@ -89,7 +89,7 @@ func NewLiveWith(extra map[string]any) (l *Live, err error) {
 		l.TS.AddNode(n)
 	}
 
-	// The laptop's data folder as an install that ran V0.130 and observe left it.
+	// The laptop's data folder as a legacy install with observe mode left it.
 	data, rm2, err := NewDataDir()
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func NewLiveWith(extra map[string]any) (l *Live, err error) {
 	l.Tailnet, d2 = a.Mint(session.HowTailnet, "Chrome on Android")
 	l.LocalID, l.TailnetID = d1.ID, d2.ID
 	// Both ways in as an older build stored them: observe, three clean days not
-	// yet reached (V0.157). This build clears them.
+	// yet reached. This build clears them.
 	if err := st.SetKV("auth.modes", `{"browser":{"mode":"observe","since":"2026-12-01T00:00:00Z","refused":12,"at":"2026-12-01T00:00:00Z"},"peer":{"mode":"observe","since":"2026-12-01T00:00:00Z","refused":3,"at":"2026-12-01T00:00:00Z"}}`); err != nil {
 		st.Close()
 		return nil, err
@@ -266,8 +266,8 @@ func (l *Live) EnablePeers() (*Mac, error) {
 		return p
 	}
 	// A real install's peer port is fixed, so the address in everyone's roster stays
-	// right across a restart: a reserved port, which no listen on :0 is handed while
-	// the install is down (V0.port-race).
+	// right across a restart: a reserved port, which no listen on:0 is handed while
+	// the install is down.
 	peerCfg := func(resolve string) (map[string]any, error) {
 		port, err := l.reservePort()
 		if err != nil {

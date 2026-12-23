@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.usage-ledger: the meter's total for a thread reaches the thread's DTO,
+// the meter's total for a thread reaches the thread's DTO,
 // and a thread without one has none.
 func TestThreadUsageInTheDTO(t *testing.T) {
 	t.Parallel()
@@ -36,7 +36,7 @@ func TestThreadUsageInTheDTO(t *testing.T) {
 	}
 }
 
-// V0.usage-jobs: a project's setup thread is Fyr's job in the ledger.
+// a project's setup thread is Fyr's job in the ledger.
 func TestThreadSourceOfASetupRun(t *testing.T) {
 	t.Parallel()
 	e, _, _ := bare(t)

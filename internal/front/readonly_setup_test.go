@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// V0.readonly-reopens-setup: the owner socket's read-only switch, pressed on a
+// the owner socket's read-only switch, pressed on a
 // client the roster made read-only already, opens the unlock setup window
 // again, says when it ends, and the device list shows it.
 func TestOwnerReadOnlyAgainOpensTheSetupWindow(t *testing.T) {

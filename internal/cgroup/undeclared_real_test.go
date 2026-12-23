@@ -1,4 +1,4 @@
-// V0.191 against the kernel. It needs a delegated cgroup, so it runs only when asked:
+// Undeclared refreeze against the kernel. It needs a delegated cgroup, so it runs only when asked:
 //
 //	go test -c -o /tmp/cg.test ./internal/cgroup
 //	systemd-run --user --scope -p Delegate=yes env FYR_REAL_CGROUP=1 /tmp/cg.test -test.run TestRealRefreeze -test.v
@@ -24,7 +24,7 @@ func TestRealRefreeze(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join("/sys/fs/cgroup", strings.TrimPrefix(strings.TrimSpace(string(raw)), "0::"))
-	g := &JobGroups{Tree: &Tree{root: root, Logf: t.Logf}} // V0.job-limits: split logs a refusal
+	g := &JobGroups{Tree: &Tree{root: root, Logf: t.Logf}} // split logs a refusal
 	td := g.threadDir("t_a")
 	if err := os.MkdirAll(td, 0o755); err != nil {
 		t.Fatal(err)

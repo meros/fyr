@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.ci-wait-moves: a thread whose run ended while CI runs is in Moving
+// a thread whose run ended while CI runs is in Moving
 // without you, with why, not in Finished; when CI is over it leaves Moving.
 func TestCIWaitMoves(t *testing.T) {
 	t.Parallel()
@@ -34,7 +34,7 @@ func TestCIWaitMoves(t *testing.T) {
 	}
 }
 
-// V0.ci-failed-still-running: a red check while others still run (a fix job,
+// a red check while others still run (a fix job,
 // a slower check) is Waiting for CI in Moving, not Stopped on a failure; once
 // every check is done the failure is the owner's.
 func TestCIFailedStillRunning(t *testing.T) {

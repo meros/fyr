@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// V0.fyrd-pprof: the profiler answers on a socket only its owner can open.
+// the profiler answers on a socket only its owner can open.
 func TestPprofSocketServesHeapToOwnerOnly(t *testing.T) {
 	dir := t.TempDir()
 	l := listenPprof(dir)

@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/httpguard"
 )
 
-// CheckEvery is how often the host checks each provider by itself (V0.120).
+// CheckEvery is how often the host checks each provider by itself.
 const CheckEvery = 24 * time.Hour
 
 // cliTimeout bounds a CLI login's check: the CLI may need a second start
@@ -149,7 +149,7 @@ func (r *Registry) refreshAsync(id string) {
 }
 
 // CheckDaily checks each provider that can run and has not been checked in
-// CheckEvery (V0.120). The host calls it every hour.
+// CheckEvery. The host calls it every hour.
 func (r *Registry) CheckDaily(now time.Time) {
 	ran := false
 	for _, p := range r.Providers() {

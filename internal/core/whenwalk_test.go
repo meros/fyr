@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.one-predicate (2): every reader of a Condition's structure looks
+// every reader of a Condition's structure looks
 // through All, Any and Not alike.
 func TestWhenWalkSeesEveryBranch(t *testing.T) {
 	t.Parallel()
@@ -41,7 +41,7 @@ func TestWhenWalkSeesEveryBranch(t *testing.T) {
 	}
 }
 
-// V0.one-predicate (2): due skips every thread Rule that reads workDone,
+// due skips every thread Rule that reads workDone,
 // so the end of Reduce fires each one, not only the owner's "settle when
 // done" (settleDoneRule): another settle Rule on workDone fires too.
 func TestEveryWorkDoneRuleFires(t *testing.T) {

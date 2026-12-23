@@ -29,7 +29,7 @@ type feedHost struct {
 	queue   []core.Notice
 	takes   []core.Point
 	summary string
-	// summaries: every summary, in order (V0.heavy-hold-in-call).
+	// summaries: every summary, in order.
 	summaries []string
 }
 
@@ -110,7 +110,7 @@ func TestToolHookSkipsSubagent(t *testing.T) {
 
 // #49: a hook input that names a subagent takes nothing, at a tool call or
 // at a stop. The CLI sends a subagent's stop as SubagentStop, which Fyr
-// registers for V0.subagent-admission (TestSubagentHooksCarryItsAdmission).
+// registers for subagent admission (TestSubagentHooksCarryItsAdmission).
 func TestSubagentHooksTakeNothing(t *testing.T) {
 	t.Parallel()
 	h := &feedHost{cwd: t.TempDir(), queue: []core.Notice{{About: "thread", What: "Renamed."}}}
@@ -129,7 +129,7 @@ func TestSubagentHooksTakeNothing(t *testing.T) {
 	}
 }
 
-// V0.subagent-admission: a subagent a hook names runs until its SubagentStop;
+// a subagent a hook names runs until its SubagentStop;
 // its tool call's result carries what waits for it (its heavy job's
 // admission), and its stop hands what is left to the engine.
 func TestSubagentHooksCarryItsAdmission(t *testing.T) {

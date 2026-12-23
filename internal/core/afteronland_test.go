@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.merge-post-intent, SPEC 5.12, 7.6: every merge ask requires exactly one
+// SPEC 5.12, 7.6: every merge ask requires exactly one
 // post-merge intent (settle, then, or after). after is stored trimmed and
 // bounded on the change, included in fyr_state and ChangeLine, wakes on merge
 // success, and clears when the change lands, ends, is dismissed, or no longer

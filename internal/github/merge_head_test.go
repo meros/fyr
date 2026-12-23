@@ -14,7 +14,7 @@ import (
 
 const headA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 
-// SPEC V0.97: a merge bound to a head the PR no longer has is refused, and gh is never asked to merge.
+// a merge bound to a head the PR no longer has is refused, and gh is never asked to merge.
 func TestMergeCheckedRefusesStaleHead(t *testing.T) {
 	gc := testClient()
 	s := &scripted{out: map[string]string{"pr view": `{"state":"OPEN","mergeStateStatus":"CLEAN","mergeable":"MERGEABLE","headRefOid":"ffff0000ffff0000ffff0000ffff0000ffff0000"}`, "pr merge": "merged"}}
@@ -30,7 +30,7 @@ func TestMergeCheckedRefusesStaleHead(t *testing.T) {
 	}
 }
 
-// SPEC V0.97: a merge bound to the current head passes it to gh as --match-head-commit, so GitHub refuses a head that moves in between.
+// a merge bound to the current head passes it to gh as --match-head-commit, so GitHub refuses a head that moves in between.
 func TestMergeCheckedMatchesHead(t *testing.T) {
 	gc := testClient()
 	s := &scripted{out: map[string]string{"pr view": `{"state":"OPEN","mergeStateStatus":"CLEAN","mergeable":"MERGEABLE","headRefOid":"` + headA + `",` + greenRollup + `}`, "pr merge": "Squashed and merged"}}
@@ -43,12 +43,12 @@ func TestMergeCheckedMatchesHead(t *testing.T) {
 	}
 }
 
-// SPEC V0.97: the poller reads draft, merge state and auto-merge.
+// the poller reads draft, merge state and auto-merge.
 func TestFetchReadsReadyFields(t *testing.T) {
 	gc := testClient()
 	var asked string
 	gh := func(_ context.Context, args ...string) ([]byte, error) {
-		if args[0] == "pr" { // V0.112: an empty check list also reads the repo's CI
+		if args[0] == "pr" { // an empty check list also reads the repo's CI
 			asked = strings.Join(args, " ")
 		}
 		return []byte(`{"state":"OPEN","isDraft":true,"mergeStateStatus":"BLOCKED","autoMergeRequest":{"enabledAt":"2026-11-16T10:00:00Z"},"labels":[{"name":"sensitive"}],"statusCheckRollup":[]}`), nil
@@ -62,7 +62,7 @@ func TestFetchReadsReadyFields(t *testing.T) {
 			t.Errorf("gh pr view does not ask for %s: %s", f, asked)
 		}
 	}
-	if !p.Draft || p.MergeState != "BLOCKED" || !p.AutoMerge || !p.Sensitive { // V0.sensitive-pr
+	if !p.Draft || p.MergeState != "BLOCKED" || !p.AutoMerge || !p.Sensitive {
 		t.Fatalf("PR %+v", p)
 	}
 	p, _ = gc.fetchPR(context.Background(), fakeGh(`{"state":"OPEN","autoMergeRequest":null}`), "https://github.com/a/b/pull/1")
@@ -90,7 +90,7 @@ func baseMoved(fails int, msg string) (*int, ghclient.Runner) {
 	}
 }
 
-// SPEC V0.205 (3): "Base branch was modified" is tried again, at most 3 tries
+// "Base branch was modified" is tried again, at most 3 tries
 // in all, on the same head; any other refusal is not.
 func TestMergeCheckedRetriesAMovedBase(t *testing.T) {
 	gc := testClient()

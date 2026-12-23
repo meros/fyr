@@ -97,7 +97,7 @@ func (h *recordHost) snapshot() []core.Input {
 	return append([]core.Input(nil), h.inputs...)
 }
 
-// V0.agy-reattach-queue: when a queued message begins a follow-up turn after
+// when a queued message begins a follow-up turn after
 // the previous turn's result, command_lifecycle "started" must open the new run
 // (KindRunStarted) before marking the message read, even before the model emits
 // any assistant text or tool call.
@@ -212,7 +212,7 @@ func (s *reattachStubSession) CancelMessage(_ context.Context, uuid string) (boo
 	return false, nil
 }
 
-// V0.agy-reattach-queue: Adopt passes the thread's running flag and queued
+// Adopt passes the thread's running flag and queued
 // outbox messages into Adapter.Reattach, so a restored queued message can be
 // cancelled after a fyrd restart.
 func TestAttachPassesQueuedOutboxToReattach(t *testing.T) {
@@ -305,7 +305,7 @@ func TestAttachPassesQueuedOutboxToReattach(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-allowlist: the adapter answers Fyr's own MCP tools from the
+// the adapter answers Fyr's own MCP tools from the
 // launch's allowlist, which is not part of the ACP handshake. A process that
 // ran with Fyr's MCP server is adopted with the same allowlist, its server
 // name, and its timer policy; one that ran without it is not given Fyr's
@@ -373,7 +373,7 @@ func TestAttachPassesTheMCPAllowlistToReattach(t *testing.T) {
 	}
 }
 
-// V0.agy-reactive-wakeup: KindDigest updates Thread.Activity only while a run
+// KindDigest updates Thread.Activity only while a run
 // is active, so a late tool_result between runs never leaves stale Activity.
 func TestKindDigestActivityRequiresRunning(t *testing.T) {
 	t.Parallel()
@@ -404,7 +404,7 @@ func TestKindDigestActivityRequiresRunning(t *testing.T) {
 	}
 }
 
-// V0.adapter-registry (2): an unknown CLI id is an error, never claude.
+// an unknown CLI id is an error, never claude.
 func TestUnknownCLIAdapter(t *testing.T) {
 	t.Parallel()
 	m := New(fakeHost{}, Config{Profile: func(string) provider.Profile { return provider.Profile{} }})
@@ -419,7 +419,7 @@ func TestUnknownCLIAdapter(t *testing.T) {
 	}
 }
 
-// V0.agy-subagents: Adopt forwards the profile's ConfigDir and the thread's
+// Adopt forwards the profile's ConfigDir and the thread's
 // running tasks into Adapter.Reattach so agy can resume subagent transcript
 // tailing after a fyrd restart.
 func TestAttachPassesConfigDirAndRunningTasksToReattach(t *testing.T) {
@@ -524,7 +524,7 @@ func (h *reducingHost) snapshot() (core.Thread, []core.Event) {
 	return *h.th, append([]core.Event(nil), h.events...)
 }
 
-// V0.agy-subagents: verifies that subagent events emitted by agycli put the
+// verifies that subagent events emitted by agycli put the
 // thread into Waiting ("1 subagent running") after the parent turn ends, log
 // child messages with parent_tool_use_id, update task progress/completion, and
 // restore background counting when a completed subagent is resumed.
@@ -639,7 +639,7 @@ func TestAgySubagentUpdatesThreadTasksAndWaitingState(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-settle: Thread.RunUnsolicited distinguishes CLI-initiated
+// Thread.RunUnsolicited distinguishes CLI-initiated
 // reactive wakeups from prompted turns (both first messages and queued prompts)
 // and Adopt forwards it into ReattachState.Unsolicited.
 func TestRunUnsolicitedTrackedAndPassedToReattach(t *testing.T) {

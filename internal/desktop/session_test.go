@@ -69,7 +69,7 @@ func newFakeFyrd(t *testing.T) *fakeFyrd {
 	return f
 }
 
-// V0.app-session-at-start: a cookie that works is kept and no link is asked
+// a cookie that works is kept and no link is asked
 // for; none, or one fyrd does not know, gets a new session, made as the app.
 func TestOwnerSessionMintsOnlyWhenThereIsNone(t *testing.T) {
 	t.Parallel()
@@ -111,7 +111,7 @@ func TestOwnerSessionLeavesWhatItCannotTell(t *testing.T) {
 	}
 }
 
-// V0.app-session-at-start: the window gets its session before its first page,
+// the window gets its session before its first page,
 // and that page is the one the owner asked for, not a sign-in page.
 func TestChromeWindowHasASessionBeforeThePage(t *testing.T) {
 	for _, c := range []struct {

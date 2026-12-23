@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.one-predicate (1): "a PR that counts as open" and "a PR that waits on
+// "a PR that counts as open" and "a PR that waits on
 // CI" are one predicate each, and every reader agrees: the open-PR checks
 // of settle, the merge in text and the next main PR (OpenPR), the main PR
 // that "Settle when merged" is offered on (OpenMain), and the work that
@@ -60,7 +60,7 @@ func TestOnePRPredicate(t *testing.T) {
 	}
 }
 
-// V0.one-predicate (1): "Settle when merged" is not offered on a main PR the
+// "Settle when merged" is not offered on a main PR the
 // owner marked done, which OpenPR does not count as open.
 func TestSettleWhenMergedNotOnADoneMainPR(t *testing.T) {
 	t.Parallel()
@@ -75,7 +75,7 @@ func TestSettleWhenMergedNotOnADoneMainPR(t *testing.T) {
 	}
 }
 
-// V0.one-predicate (3): every Fyr effect a change_request asks for is found
+// every Fyr effect a change_request asks for is found
 // by its ask, and no ask finds another.
 func TestFyrEffectForEveryAsk(t *testing.T) {
 	t.Parallel()

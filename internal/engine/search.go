@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// AI search (V0.ai-search): the owner describes a thread in their own words
+// AI search: the owner describes a thread in their own words
 // and a small model picks the threads that fit, from each thread's title,
 // project, branch and the start and end of its conversation.
 
@@ -59,7 +59,7 @@ type searchEntry struct {
 
 // SearchThreads asks the model which of the given threads fit the query, best
 // first. Only the ids given are read, so what the owner's client may not show
-// (a quiet project, V0.114) never reaches the model; an id this host does not
+// (a quiet project) never reaches the model; an id this host does not
 // have is skipped.
 func (e *Engine) SearchThreads(ctx context.Context, query string, ids []string) ([]SearchHit, error) {
 	query = strings.TrimSpace(query)
@@ -103,7 +103,7 @@ func (e *Engine) searchEntries(ids []string) []searchEntry {
 	var out []searchEntry
 	for _, id := range ids {
 		t := e.threads[id]
-		if r := e.cold[id]; t == nil && r != nil { // V0.cold-threads-engine: the row keeps these
+		if r := e.cold[id]; t == nil && r != nil { // the row keeps these
 			t = r.t
 		}
 		if t == nil || seen[id] {

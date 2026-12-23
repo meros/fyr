@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.runner-lookpath: a bare binary name is found on the PATH the process is
+// a bare binary name is found on the PATH the process is
 // given, not only on the runner's own (the launcher keeps the unit's PATH).
 func TestCommandFindsTheBinaryOnTheGivenPATH(t *testing.T) {
 	dir := t.TempDir()

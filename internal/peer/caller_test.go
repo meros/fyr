@@ -1,6 +1,6 @@
 package peer
 
-// SPEC V0.160: a certificate's rotation chain is merged into the roster only when it
+// a certificate's rotation chain is merged into the roster only when it
 // leads from a key the roster holds to the key on the connection; a stranger's junk
 // chain writes nothing.
 

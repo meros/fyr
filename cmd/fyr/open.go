@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// open signs this machine's browser in to Fyr (SPEC V0.130 (1), decision
+// open signs this machine's browser in to Fyr (decision
 // 0028): it asks fyrd's owner socket for a one-time link and opens it, in a
 // Chrome app window with --app.
 func open(data string, app bool) error {

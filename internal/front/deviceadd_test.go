@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/httpguard"
 )
 
-// V0.device-add-origin: fyr device add links a phone to an HTTPS origin it can
+// fyr device add links a phone to an HTTPS origin it can
 // reach (the LAN one, else Tailscale Serve's), and says so when there is none
 // instead of handing out a loopback link as if a phone could open it.
 func TestDeviceAddLinksWhereAPhoneReaches(t *testing.T) {

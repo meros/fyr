@@ -1,5 +1,5 @@
 // Package roster is the set of installs that know each other and the devices
-// they have signed in (decision 0030 3.6, V0.158). It is a grow-only set of
+// they have signed in (decision 0030 3.6). It is a grow-only set of
 // statements, each signed by a member install with its Ed25519 install key:
 // `install-add`, `device-add`, `device-revoke`. Merge is union. An install
 // is a member when it is this install, or when a member signed its add; a
@@ -42,7 +42,7 @@ const (
 	// by the old one, so a peer that was offline follows it.
 	KindInstallRemove = "install-remove"
 	KindKeyRotate     = "key-rotate"
-	// V0.one-client-per-device. client-add and client-end say that a client
+	// client-add and client-end say that a client
 	// (session.Client: a tailnet node, or a session) is, or is no longer, signed
 	// in at the install that signs it. client-block and client-allow are the
 	// owner's word on a client: the latest counts on every install. An older
@@ -52,7 +52,7 @@ const (
 	KindClientEnd   = "client-end"
 	KindClientBlock = "client-block"
 	KindClientAllow = "client-allow"
-	// V0.readonly-client (decision 0042 1): client-readonly and client-full are
+	// decision 0042 1: client-readonly and client-full are
 	// the owner's read-only switch on a client; the latest counts on every
 	// install, as with a block. An older build drops them.
 	KindClientReadOnly = "client-readonly"
@@ -657,7 +657,7 @@ func (r *Roster) Merge(list []Statement) bool {
 			continue
 		}
 		// one already held would add nothing: skip its signature check, which was
-		// most of a sync's CPU, as every sync sends the whole roster (V0.fyrd-idle-cpu)
+		// most of a sync's CPU, as every sync sends the whole roster
 		id := s.ID()
 		if _, held := r.stmts[id]; held {
 			continue
@@ -757,7 +757,7 @@ func (r *Roster) Remove(id string) error {
 	}
 	ownerBefore := r.owner
 	blocked := map[string]string{}  // a client's block holds whoever said it, and an allow of the removed install does not
-	readOnly := map[string]string{} // so does its read-only switch (V0.readonly-client)
+	readOnly := map[string]string{} // so does its read-only switch
 	for k, c := range r.clients {
 		if c.Blocked {
 			blocked[k] = c.Name
@@ -780,7 +780,7 @@ func (r *Roster) Remove(id string) error {
 		}
 	}
 	r.recomputeLocked()
-	// V0.owner-without-tailnet: the owner's login the removed install alone said
+	// the owner's login the removed install alone said
 	// is said again by this one, so the owner keeps it (no install takes it from
 	// tailnet.Self any more, so nothing else would say it again).
 	if ownerBefore != "" && r.owner != ownerBefore {

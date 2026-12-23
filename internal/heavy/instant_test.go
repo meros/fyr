@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.admission-blips: on 9 Dec `chmod +x` and `docker ps` were learned heavy
+// on 9 Dec `chmod +x` and `docker ps` were learned heavy
 // classes and held agents at the gate for the 10-minute cap. An instant or
 // read-only command is never learned, never named as a late class, and a
 // learned one is dropped at load.

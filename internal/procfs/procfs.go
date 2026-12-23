@@ -1,5 +1,5 @@
 // Package procfs reads Linux /proc: one process's stat line and command line,
-// and the pids present (V0.procfs-reader). Every reader in Fyr that decides
+// and the pids present. Every reader in Fyr that decides
 // what is frozen, moved or killed goes through it, so they agree on the edge
 // cases:
 //

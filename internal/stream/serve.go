@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// PingEvery is how often a stream sends a ping (V0.stream-liveness). It is a
+// PingEvery is how often a stream sends a ping. It is a
 // named event, not an SSE comment, so a browser's EventSource sees it: the web
 // client counts a stream silent for three pings as dead (a laptop that slept,
 // a network switch, a NAT that forgot it) and opens a new one.
@@ -17,9 +17,8 @@ const PingEvery = 15 * time.Second
 // tests may shorten it.
 var coalesceEvery = 100 * time.Millisecond
 
-// Serve writes a hub subscription as the SSE stream of the API (V0.2,
-// V0.38): hello, then the frames, threads as merge patches against what this
-// connection already has. The host and the front (V0.51) both use it.
+// Serve writes a hub subscription as the SSE stream of the API: hello, then the frames, threads as merge patches against what this
+// connection already has. The host and the front both use it.
 func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID string) {
 	fl, ok := w.(http.Flusher)
 	if !ok {
@@ -35,7 +34,7 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 	fl.Flush()
 	ping := time.NewTicker(PingEvery)
 	defer ping.Stop()
-	// V0.38: after the first whole thread, this connection gets merge patches
+	// after the first whole thread, this connection gets merge patches
 	// against what it already has; a thread goes out at most every 100 ms,
 	// the newest version winning. The coalesce timer is armed lazily only
 	// while pending is non-empty so idle streams do not wake 10x/s.

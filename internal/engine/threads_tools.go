@@ -16,8 +16,8 @@ import (
 )
 
 // window allows max calls per key in a sliding span: the runaway limits of
-// agent tools (V0.22 threads, V0.19 screenshots). When st and key are set,
-// timestamps survive fyrd restarts (V0.persist-runtime-state).
+// agent tools (threads, screenshots). When st and key are set,
+// timestamps survive fyrd restarts.
 type window struct {
 	mu   sync.Mutex
 	st   *store.Store
@@ -105,7 +105,7 @@ func (w *window) allow(key string, now time.Time) bool {
 
 // lastMessages reads a thread's log back from its end until it holds want
 // messages (user turns and agent text blocks), so a run of tool calls cannot
-// push the words out of the window (V0.thread-read-messages). It reads at most
+// push the words out of the window. It reads at most
 // readScanCap events; more reports that older events were left unread.
 func (e *Engine) lastMessages(id string, want int) (evs []store.Event, more bool, err error) {
 	const page = 500
@@ -193,7 +193,7 @@ func threadText(evs []store.Event) string {
 
 // SendToThread delivers an agent's message from thread self to thread id
 // (thread_send, #48): at once, or kept until the owner answers the thread's
-// open question or approval (V0.kept-sends). It returns the receiver's title.
+// open question or approval. It returns the receiver's title.
 func (e *Engine) SendToThread(self, id, text string) (title string, kept bool, err error) {
 	if id == self {
 		return "", false, errors.New("that is this thread")
@@ -203,18 +203,18 @@ func (e *Engine) SendToThread(self, id, text string) (title string, kept bool, e
 		return "", false, fmt.Errorf("no thread %q", id)
 	}
 	if w := core.QuotaWaitText(&t, e.Now()); w != "" {
-		// V0.quota-held-wakes: the provider would refuse the turn again.
+		// the provider would refuse the turn again.
 		return "", false, fmt.Errorf("that thread is stopped by the provider's quota (%s); it continues by itself at the reset, so do not message it now", strings.ToLower(w))
 	}
 	if core.AccountOut(&t, e.Now()) && !t.Running {
-		// V0.quota-account-out: its account is out; a turn now meets the limit.
+		// its account is out; a turn now meets the limit.
 		return "", false, errors.New("that thread's provider account is out of quota until its reset, so do not message it now")
 	}
 	if !e.sendLimit.allow(self, e.Now()) {
 		return "", false, errors.New("send limit: 30 messages an hour per thread")
 	}
 	if len(t.Decisions) > 0 {
-		// V0.kept-sends: the owner's card comes first; the message waits
+		// the owner's card comes first; the message waits
 		// on the thread and goes after the answer, marked as having waited.
 		r := e.submit(core.Input{Source: core.FromAgent, From: self, Kind: core.KindThreadKeep, Thread: id, Args: core.Args{"text": text}, CmdID: NewID("agent_")})
 		if !r.OK {
@@ -254,7 +254,7 @@ func (e *Engine) StartThread(self string, args core.Args, joinGoal bool, point s
 	return r.ThreadID, nil
 }
 
-// HoldThreads is thread_hold (V0.hold-and-stopped). A thread the agent may
+// HoldThreads is thread_hold. A thread the agent may
 // not hold, or that is so already, is left alone and says why.
 func (e *Engine) HoldThreads(self string, ids []string, goal bool, why string, resume bool) ([]tools.HoldOutcome, error) {
 	me, ok := e.Thread(self)

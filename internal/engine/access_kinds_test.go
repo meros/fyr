@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// V0.access-classes (decision 0042 rule 2): every kind an owner can send has a
+// decision 0042 rule 2: every kind an owner can send has a
 // class in the one table, and the table names no kind that is gone. This
 // package sees every kind there is: core's, and the host commands it declares.
 func TestEveryOwnerKindHasAClass(t *testing.T) {

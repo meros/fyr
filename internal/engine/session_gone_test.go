@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// V0.session-gone: the CLI deletes a session's transcript after its
+// the CLI deletes a session's transcript after its
 // cleanupPeriodDays, and --resume of it exits during initialize with "No
 // conversation found". Fyr called that machine pressure and tried again
 // forever (26 threads at once in one incident). A gone session is no
@@ -152,7 +152,7 @@ func TestStartErrorNotAboutResourcesIsNotRetried(t *testing.T) {
 	}
 }
 
-// V0.session-gone-test-flake: when an unresponsive process is restarted and
+// when an unresponsive process is restarted and
 // its old session is gone, redeliver must take AtTurn notices (carrying the
 // conversation export path) and must not claim the same session resumed.
 func TestRestartedGoneSessionGetsExportNotice(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.host-updates (#154): each host's update state as the fronts show it in
+// each host's update state as the fronts show it in
 // Settings → Hosts: what it runs, the release it wants, how far behind it
 // is, how its last update ended, and a release it holds back.
 
@@ -32,11 +32,11 @@ type HostUpdate struct {
 	Paused bool `json:"paused,omitempty"`
 	// Version is the running build's version (vX.Y.Z), empty for a build of
 	// main; Channel is the update channel the host follows: main, stable or
-	// a pinned version (V0.versioned-releases).
+	// a pinned version.
 	Version string `json:"version,omitempty"`
 	Channel string `json:"channel,omitempty"`
 	// Due is when the release that waits out its quiet period installs by
-	// itself (V0.update-now-fresh); zero when none waits.
+	// itself; zero when none waits.
 	Due time.Time `json:"due,omitzero"`
 }
 
@@ -128,7 +128,7 @@ type behind struct {
 	N    int    `json:"n"`
 }
 
-// Summary is this host's update state (V0.host-updates).
+// Summary is this host's update state.
 func (d *Deployer) Summary() HostUpdate {
 	s := HostUpdate{Running: d.running(), Build: d.live(), Behind: -1}
 	s.Wanted, _ = d.DB.GetKV(seenKey)

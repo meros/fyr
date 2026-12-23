@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// V0.stop-ends-background: the CLI's interrupt (the owner's Stop) kills
+// the CLI's interrupt (the owner's Stop) kills
 // every background task of the session, subagents included, and tells the
 // model nothing. A task the Stop ended is named to the agent with the next
 // message, so it knows the work is gone and can start it again.
@@ -45,12 +45,12 @@ func findTask(t *Thread, id string) *Task {
 	return nil
 }
 
-// V0.lost-process-names-tasks: the agent process died (killed while idle,
+// the agent process died (killed while idle,
 // or with a run) and its background tasks ended with it. The next process
 // does not report them, so the thread sat on its last promise ("its exit
 // will wake this thread"). One wake per loss names them all. A task the
 // owner's Stop already ended is stopped before the loss and is not named
-// again; a restart (V0.143) names its tasks in its own note. A settled or
+// again; a restart names its tasks in its own note. A settled or
 // archived thread is not told: nothing waits for its work any more.
 func taskLostNotices(r Reduced) []Notice {
 	if r.In.Kind != KindProcessLost || r.Before == nil || r.After == nil || r.After.Asleep() {

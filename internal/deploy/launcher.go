@@ -1,5 +1,4 @@
-// Package deploy lets Fyr replace itself with a build of its own repo
-// (SPEC 0.5 V0.13): the Deployer in the daemon builds, tests, drains and
+// Package deploy lets Fyr replace itself with a build of its own repo: the Deployer in the daemon builds, tests, drains and
 // asks to switch; the Launcher outside it switches and rolls back.
 package deploy
 
@@ -98,7 +97,7 @@ func (l *Launcher) Signal(sig os.Signal) {
 	}
 }
 
-// Reload forwards a signal to the daemon and keeps running (V0.180, #264): fyrd
+// Reload forwards a signal to the daemon and keeps running (#264): fyrd
 // exits 75 on SIGHUP and is started again, reading its config anew, while the
 // runner keeps the agents (decision 0023). A next build that waits is switched to,
 // as on any exit 75.
@@ -165,7 +164,7 @@ func (l *Launcher) Run() error {
 		cmd.Env = append(append(launchenv.Scrub(os.Environ()), launchenv.Launcher+"=1", launchenv.ReadyFile+"="+ready,
 			launchenv.LauncherPid+"="+strconv.Itoa(os.Getpid())), l.Env...)
 		cmd.Stdout, cmd.Stderr = logf, logf
-		// V0.launcher-child-race: hold mu across Start and publishing child so
+		// hold mu across Start and publishing child so
 		// Reload, Signal and ChildPid never see nil or the previous child once
 		// the new process is running, and Signal before Start returns without
 		// spawning another child.
@@ -261,7 +260,7 @@ func (l *Launcher) Run() error {
 		}
 		// The probation ends while the build runs: say so, so the daemon
 		// reports the deploy's success (#148). A start that is not a switch
-		// says so too (V0.survive-update): a launcher restarted during a
+		// says so too: a launcher restarted during a
 		// switch's probation starts the new current without promoting it,
 		// and without this line that deploy's report waited forever.
 		if !exited && build != "seed" {
@@ -377,7 +376,7 @@ func (l *Launcher) ChildPid() int {
 }
 
 // ServeRunner starts the runner that holds the agent processes for as long
-// as the launcher lives (V0.90) on the data folder's socket, and names it
+// as the launcher lives on the data folder's socket, and names it
 // to fyrd. Only the fyrd this launcher started may use it (#167): a fyrd
 // that an agent or a test starts cannot list, take over or end the
 // processes of the live one.

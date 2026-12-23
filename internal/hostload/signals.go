@@ -12,7 +12,7 @@ import (
 // refaulting is how much of the agents' page cache is read back within
 // RefaultWindow at the rate since the last read (memory.stat's
 // workingset_refault_file, in pages), in bytes; 0 on the first read, after a
-// gap of over a minute, or without the key. V0.admission-tidy: on 19 Nov 16:02
+// gap of over a minute, or without the key. on 19 Nov 16:02
 // the headroom read 48 % while the agents sat at memory.high with a critical
 // full stall, because the inactive_file it took off was refaulted as fast as
 // the kernel dropped it. Call it with s.mu held.
@@ -89,7 +89,7 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 		}
 		if p, ok := cgroup.ReadPSI(filepath.Join(s.Tree.AgentsDir(), "memory.pressure")); ok && p.HasFull {
 			l.AgentsMemoryStall = cgroup.StallLevel(p.Full)
-			// V0.guard-own-limits: a stall made by cgroups held at their
+			// a stall made by cgroups held at their
 			// own memory.high is read from the others, while there is room
 			// to lift their limits into.
 			if o := s.ownLimits(s.Tree.AgentsDir(), p.Full); o != nil && l.Headroom != nil && *l.Headroom >= OwnLimitRoom {
@@ -99,7 +99,7 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 				}
 			}
 		}
-		// V0.oomd-guard: what oomd reads on the unit, and a warning near its
+		// what oomd reads on the unit, and a warning near its
 		// limit.
 		if st, ok := s.Tree.UnitStall(); ok {
 			l.UnitMemoryStall = &st

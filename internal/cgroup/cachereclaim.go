@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.cache-reclaim: the agents fill their memory.high with page cache (git,
+// the agents fill their memory.high with page cache (git,
 // go and node builds read a lot), and the kernel then reclaims that cache in
 // the context of whichever task charges the next page, throttling it. PSI
 // counts that throttle as the agents' full memory stall, so on 20 Nov 48 of

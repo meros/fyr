@@ -29,7 +29,7 @@ func TestFieldRightsRejectTheAgent(t *testing.T) {
 			t.Fatalf("%s: got %v, want a rights rejection", what, err)
 		}
 	}
-	// V0.101: a value for an observed field is ignored, not refused; the
+	// a value for an observed field is ignored, not refused; the
 	// reply names what Fyr reads (need_test.go).
 	for what, u := range map[string]ChangeUpdate{"checks ok": {Conditions: []Condition{{Type: CondChecks, Status: CondOK}}}, "phase": {Phase: PhaseLanded}} {
 		nt, _, res, err := Reduce(th, nil, Input{Source: FromAgent, Kind: KindChangeUpdate, Thread: "t", Args: ChangeUpdateArgs{Change: c.ID, Update: u}}, now)

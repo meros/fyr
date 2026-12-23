@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// changeByPRRef is the change whose PR a reference names (V0.101): a PR
+// changeByPRRef is the change whose PR a reference names: a PR
 // URL, owner/repo#N, or #N when one change of the thread has PR number N.
 func changeByPRRef(t *Thread, ref string) *Change {
 	ref = strings.TrimSpace(ref)
@@ -46,7 +46,7 @@ func changeByPRRef(t *Thread, ref string) *Change {
 }
 
 // StillOpenText is the reply to the agent's abandoned on a PR GitHub shows
-// open (V0.101): the card leaves, the PR stays.
+// open: the card leaves, the PR stays.
 const StillOpenText = "Still open on GitHub. Close it with gh pr close if it is dead."
 
 // observedNote is what Fyr reads of a change's phase, for an agent that
@@ -78,8 +78,8 @@ func observedCondNote(c *Change, k *Condition) string {
 }
 
 // ChangePRObserved writes a PR snapshot into the thread's code change for
-// that PR (V0.59 (4), #32): found by the PR URL, else by its head branch, else
-// made. Open is review, merged landed, closed abandoned, and missing (V0.72)
+// that PR (#32): found by the PR URL, else by its head branch, else
+// made. Open is review, merged landed, closed abandoned, and missing
 // abandoned with MissingPRLabel. A change the owner ended stays. It moves ActivityAt
 // when the PR starts to block, merges or closes, so polling alone never marks
 // a thread done.
@@ -90,22 +90,22 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	if p.Repo == "" || p.Number == 0 {
 		p.Repo, p.Number = parsePRURL(p.URL)
 	}
-	c := onePRChange(t, p.URL, now) // V0.87 (2): two changes that hold the PR fold into one
+	c := onePRChange(t, p.URL, now) // two changes that hold the PR fold into one
 	if p.State == PRMissing && c == nil {
-		return nil // V0.72: no change is made for a PR that does not exist
+		return nil // no change is made for a PR that does not exist
 	}
 	if c != nil && madeForPR(c) && p.Branch != "" {
-		// V0.98 (5): the PR of gh pr create came without a branch; now that
+		// the PR of gh pr create came without a branch; now that
 		// its head is read, it joins the open change on that branch.
 		if x := changeOnPRBranch(t, p.Branch, p.Repo, c.ID); x != nil {
 			c = joinInto(t, x.ID, c.ID, now)
 		}
 	}
 	if c != nil && CanWrite(FieldChangePhase, ByObserved, c.PhaseBy, "") != nil {
-		return c // V0.72: the owner ended it; a fact does not move it again
+		return c // the owner ended it; a fact does not move it again
 	}
 	if c != nil && c.Phase == PhaseAbandoned && c.PhaseBy == ByAgent && p.Open() {
-		return c // V0.101: the agent abandoned it; the PR still open does not bring it back
+		return c // the agent abandoned it; the PR still open does not bring it back
 	}
 	if c == nil && p.Branch != "" {
 		c = changeOnPRBranch(t, p.Branch, p.Repo, "")
@@ -131,24 +131,22 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	}()
 	headChanged := c.PR != nil && c.PR.Head != "" && p.Head != "" && !samePRHead(c.PR.Head, p.Head)
 	if headChanged {
-		// V0.136: a refused merge was about the old head; V0.review-correctness (1):
-		// so were its checks and its review, read again below.
-		dropConditions(c, CondMerge, CondTrain) // V0.merge-train: a push leaves the train
+		// a refused merge was about the old head; so were its checks and its review, read again below.
+		dropConditions(c, CondMerge, CondTrain) // a push leaves the train
 		dropObserved(c, CondChecks, CondReview)
 	}
 	snap := p
 	snap.Annotations = nil
-	snap.Closes = nil // V0.thread-issues: they live on the thread
+	snap.Closes = nil // they live on the thread
 	if snap.UnresolvedThreads < 0 && c.PR != nil {
-		// V0.review-thread-notice: a read that could not see the threads
+		// a read that could not see the threads
 		// (gh pr view) keeps the count the last read saw; threads outlive a push.
 		snap.UnresolvedThreads = c.PR.UnresolvedThreads
 	}
 	if snap.MergeUnknown && c.PR != nil && !headChanged {
-		// V0.mergeable-unknown: GitHub is recomputing mergeable on the same head;
+		// GitHub is recomputing mergeable on the same head;
 		// the last known answer stays, so UNKNOWN between two CONFLICTING reads
-		// is no "resolved" and no "resolved → conflicting". V0.mergeable-unknown-head:
-		// a new head does not inherit the old head's conflict while UNKNOWN.
+		// is no "resolved" and no "resolved → conflicting". a new head does not inherit the old head's conflict while UNKNOWN.
 		snap.Conflict = c.PR.Conflict
 	}
 	if p.State == PRMissing && c.PR != nil {
@@ -182,13 +180,13 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		setPhase(t, c, phase, ByObserved, now)
 	}
 	if !p.Open() {
-		// A train's word is about an open PR's place in it (V0.train-home):
+		// A train's word is about an open PR's place in it:
 		// a merged, closed or missing PR no longer shows "train failed".
 		dropObserved(c, CondTrain)
 	}
 	armBuiltins(t, c, now)
 	if oldState != PRMerged {
-		// V0.82: a merged PR is read again while its checks settle; a
+		// a merged PR is read again while its checks settle; a
 		// watch a repo without deployments ended is not armed again.
 		watchMerge(t, c, p, now)
 	}
@@ -212,11 +210,11 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	case ChecksPending:
 		setCondition(c, CondChecks, CondPending, "", ByObserved, now)
 	default:
-		// V0.review-correctness (1): no checks on this head (none yet, or a repo
+		// no checks on this head (none yet, or a repo
 		// without CI); what the last head's checks said no longer holds.
 		dropObserved(c, CondChecks)
 	}
-	// V0.review-thread-notice: unresolved review threads fail the review
+	// unresolved review threads fail the review
 	// too, whoever left them and whatever the review decision (a bot's
 	// COMMENTED review leaves it empty); a requested change names itself first.
 	switch {
@@ -229,14 +227,14 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 	case p.Review == "REVIEW_REQUIRED":
 		setCondition(c, CondReview, CondPending, "", ByObserved, now)
 	default:
-		// V0.review-correctness (1): no decision (dismissed, or none required).
+		// no decision (dismissed, or none required).
 		dropObserved(c, CondReview)
 	}
 	switch {
 	case p.MergeUnknown:
-		// V0.mergeable-unknown: not known; on the same head the condition stays
-		// as it was. V0.mergeable-unknown-head: on a new head, a prior observed
-		// conflict is pending until GitHub answers, so Blocking() clears without
+		// not known; on the same head the condition stays
+		// as it was. on a new head, a prior observed
+		// conflict is pending until GitHub answers, so Blocking clears without
 		// a premature notice and a later MERGEABLE/CONFLICTING transitions cleanly.
 		if headChanged {
 			if k := condition(c, CondConflict); k != nil && k.Source == ByObserved && k.Status == CondFail {
@@ -258,9 +256,8 @@ func samePRHead(a, b string) bool {
 	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) || SameHead(a, b) || SameHead(b, a)
 }
 
-// changeOnPRBranch is the change a PR found by its head branch attaches to
-// (V0.59 (4), V0.87 (2)): a change of any kind on that branch in the PR's
-// repo (V0.98 (5)) that is open and has no PR, other than skip, the one that
+// changeOnPRBranch is the change a PR found by its head branch attaches to: a change of any kind on that branch in the PR's
+// repo that is open and has no PR, other than skip, the one that
 // follows a host record first.
 func changeOnPRBranch(t *Thread, branch, repo, skip string) *Change {
 	var first *Change
@@ -313,12 +310,12 @@ func parsePRURL(url string) (string, int) {
 }
 
 // settleAfterMerge is how long after the merge a PR whose snapshot is not
-// final is still read (V0.82).
+// final is still read.
 const settleAfterMerge = 24 * time.Hour
 
 // PRURLs are the PR URLs to poll: the thread's changes in flight that are
-// not done, (V0.82) a landed or live change whose PR snapshot is not final,
-// within settleAfterMerge of the merge, and (V0.98 (1)) a merged stacked PR
+// not done, a landed or live change whose PR snapshot is not final,
+// within settleAfterMerge of the merge, and a merged stacked PR
 // until its merge commit is in the default branch.
 func PRURLs(t *Thread, now time.Time) []string {
 	var out []string
@@ -350,9 +347,8 @@ func settling(c *Change, now time.Time) bool {
 }
 
 // DropEndedTrain drops the train condition Fyr read from a change that is
-// not in flight (V0.train-home (4)): a train's word is about an open PR's
-// place in it. It is run by store migrations 3 (V0.train-home-store) and 4
-// (V0.train-late-observed). It reports whether c changed.
+// not in flight: a train's word is about an open PR's
+// place in it. It is run by store migrations 3 and 4. It reports whether c changed.
 func DropEndedTrain(c *Change) bool {
 	if c.Phase.InFlight() {
 		return false
@@ -388,7 +384,7 @@ func forgeEvidence(c *Change, ev Evidence) {
 }
 
 // MergedPRCovers reports a merged PR that ends rec: the PR's head is rec's
-// newest revision, or either is unknown (V0.88 (2)).
+// newest revision, or either is unknown.
 func MergedPRCovers(p *PR, rec *Change) bool {
 	if !p.Merged() {
 		return false

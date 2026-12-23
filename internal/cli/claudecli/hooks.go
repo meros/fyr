@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 )
 
-// Decision 0045 (2), V0.typed-events-callbacks: Fyr's typed callbacks on
+// Decision 0045 (2), Fyr's typed callbacks on
 // Claude Code's control protocol. A checkpoint is a hook with a callback id;
 // the answer is the hook's JSON. Nothing outside this package names a hook.
 

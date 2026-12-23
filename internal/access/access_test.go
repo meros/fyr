@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.access-classes (decision 0042 rule 2): what the table does not name is
+// decision 0042 rule 2: what the table does not name is
 // write. The routes' cases are TestWhatNoRouteServesIsWrite (front), where
 // the real muxes are.
 func TestWhatIsNotInTheTableIsWrite(t *testing.T) {
@@ -25,7 +25,7 @@ func TestWhatIsNotInTheTableIsWrite(t *testing.T) {
 	if Read.Allows() != true || View.Allows() != true || Write.Allows() || Trust.Allows() || ByKind.Allows() || ByHost.Allows() {
 		t.Error("only read and view are allowed to a caller who may not write")
 	}
-	// V0.passkey-unlock (rule 5): an unlocked read-only client writes, and
+	// an unlocked read-only client writes, and
 	// never changes who is trusted.
 	if !Read.AllowsUnlocked() || !View.AllowsUnlocked() || !Write.AllowsUnlocked() || Trust.AllowsUnlocked() || ByKind.AllowsUnlocked() || ByHost.AllowsUnlocked() {
 		t.Error("an unlocked client is allowed read, view and write, never trust")

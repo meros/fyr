@@ -1,4 +1,4 @@
-// V0.209: heavy jobs run themselves. The gate admits a heavy command when it starts, its end gives the share back, and
+// heavy jobs run themselves. The gate admits a heavy command when it starts, its end gives the share back, and
 // an admission nothing uses goes back; nobody calls anything.
 package engine
 
@@ -14,7 +14,7 @@ import (
 
 // poolEngine is the base of the load tests' engines (heavyEngine,
 // undEngine, slotEngine, and the ones built on them): a bare engine with a
-// pool of n slots on the engine's clock (V0.engine-loadrt).
+// pool of n slots on the engine's clock.
 func poolEngine(t *testing.T, n int) (*Engine, *slots.Pool, *time.Time) {
 	t.Helper()
 	e, _, now := bare(t)
@@ -91,7 +91,7 @@ func TestV209AFullHostQueuesThenTheThreadIsToldToRunItAgain(t *testing.T) {
 
 // A subagent cannot be woken by a message, so its refusal says not to retry
 // or wait (on 2026-11-19 one sent the same queued check four times), that the
-// admission comes with its next tool call (V0.subagent-admission), and to
+// admission comes with its next tool call, and to
 // report the job as queued if it ends first.
 func TestASubagentIsToldNotToRetryAQueuedJob(t *testing.T) {
 	t.Parallel()
@@ -194,7 +194,7 @@ func TestV209SlotsOffAdmitsNothing(t *testing.T) {
 	e.HeavyDone(a, "tu")
 }
 
-// V0.guard-wake (decision 0036 E1): while the memory guard says memory is short, a new heavy command is held at the
+// decision 0036 E1: while the memory guard says memory is short, a new heavy command is held at the
 // gate before anything that runs is frozen: also one from a thread that already holds an admission, and a learned
 // one, which never queues. When memory recovers the thread is told to run it again.
 func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
@@ -221,15 +221,14 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 	if r := e.HeavyGate(HeavyCall{Thread: b, Class: "gradle assemble", ToolUse: "tu4", Subagent: true, Agent: "a1"}); !strings.Contains(r, "You are a subagent") {
 		t.Fatalf("subagent: %q", r)
 	}
-	// The thread's own agent is refused last, so the recovery is its own
-	// (V0.subagent-admission).
+	// The thread's own agent is refused last, so the recovery is its own.
 	if r := e.HeavyGate(HeavyCall{Thread: b, Class: "gradle assemble", ToolUse: "tu3"}); !strings.Contains(r, "holds new heavy commands") {
 		t.Fatalf("a learned command ran: %q", r)
 	}
 	free = 0.5
 	setClock(now, now.Add(10*time.Second))
 	e.Tick() // recovered
-	// V0.gate-release-paced (#736): one thread at a time, the one held
+	// one thread at a time, the one held
 	// first; the other's command waits its turn.
 	recovered := "Memory has recovered on this host: run the heavy command Fyr held again."
 	if told(e, b, recovered) {
@@ -243,7 +242,7 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 			th, _ := e.Thread(id)
 			t.Fatalf("%s not told: %+v", id, th.Feed.Queue)
 		}
-		// V0.guard-retry-wake: the agent ended its turn on the hold, so the
+		// the agent ended its turn on the hold, so the
 		// notice must wake it, not wait for the owner's next message.
 		th, _ := e.Thread(id)
 		woke := false
@@ -273,7 +272,7 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 	}
 }
 
-// V0.gate-order-arrival: two threads held at the same timestamp keep
+// two threads held at the same timestamp keep
 // their arrival order instead of breaking ties by thread id; a released thread
 // held again keeps its earlier place, and ahead counts by the same order.
 func TestGateReleaseBreaksTiedTimestampsByArrivalOrder(t *testing.T) {

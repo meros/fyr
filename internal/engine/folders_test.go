@@ -21,7 +21,7 @@ func projectDTO(e *Engine, id string) api.Project {
 	return api.Project{}
 }
 
-// SPEC 0.5 V0.55: a project has one folder; a new thread in the project
+// a project has one folder; a new thread in the project
 // without a cwd starts there and is filed by hand; project.update changes
 // the folder; the commands of several folders are gone.
 func TestProjectFolderAndNewThread(t *testing.T) {
@@ -74,7 +74,7 @@ func TestProjectFolderAndNewThread(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.42: no project and no folder: a fresh scratch folder named
+// no project and no folder: a fresh scratch folder named
 // after the date and the first words; it offers no new project. A project
 // with no folder also gets a scratch folder and keeps the project.
 func TestScratchThread(t *testing.T) {
@@ -119,7 +119,7 @@ func TestScratchThread(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.55: no repo matching: a clone of the project's repository in
+// no repo matching: a clone of the project's repository in
 // another folder does not land in the project.
 func TestNoRepoMatching(t *testing.T) {
 	t.Parallel()

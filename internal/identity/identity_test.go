@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.124: the key is made once and kept; its id is stable.
+// the key is made once and kept; its id is stable.
 func TestLoadMakesOnceAndKeeps(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	a, err := Load(dir)

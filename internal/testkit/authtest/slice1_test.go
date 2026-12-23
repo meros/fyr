@@ -1,6 +1,6 @@
 package authtest_test
 
-// Decision 0030 slice 1 (V0.156): the principal on every hop, as the live
+// Decision 0030 slice 1: the principal on every hop, as the live
 // process shows it. The walk over every route of the front's mux is in
 // internal/front (it needs the mux).
 
@@ -92,7 +92,7 @@ func TestCommandEventNamesTheDevice(t *testing.T) {
 	t.Fatalf("no command event for the audit command in %s", ev.Body)
 }
 
-// V0.observe-gone: a browser with no session gets nothing; the front sends no
+// a browser with no session gets nothing; the front sends no
 // call of it to a host (the legacy principal is gone).
 func TestNoSessionIsRefusedAtTheFront(t *testing.T) {
 	l := live(t)

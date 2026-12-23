@@ -1,4 +1,4 @@
-// V0.164 sections 7 and 12.5 (F), 12.2 (C9): the freeze takes undeclared work before a job that was admitted and only
+// the freeze takes undeclared work before a job that was admitted and only
 // under memory pressure, and the owner's commands.
 package engine
 
@@ -56,11 +56,11 @@ func endRun(e *Engine, id string, now time.Time) {
 
 type fz struct {
 	free    float64
-	stall   resource.Stall // "": elevated while the headroom is under 10 %, else ok (V0.sim-fixes: a freeze needs a stall)
-	agents  resource.Stall // the agents' own stall (V0.oomd-guard)
-	mem     uint64         // the agents' memory (V0.guard-wake)
+	stall   resource.Stall // "": elevated while the headroom is under 10 %, else ok (a freeze needs a stall)
+	agents  resource.Stall // the agents' own stall
+	mem     uint64         // the agents' memory
 	slow    *float64
-	unit    *float64        // the unit's full memory stall, oomd's reading (V0.guard-agents-stall)
+	unit    *float64        // the unit's full memory stall, oomd's reading
 	oomd    float64         // oomd's limit on the unit; 0 for none
 	frozen  map[string]bool // undeclared
 	slotted map[string]bool // admitted jobs
@@ -120,7 +120,7 @@ func TestF3UnderPressureTheUndeclaredWorkIsFrozenNotTheJobThatAsked(t *testing.T
 		t.Fatalf("frozen %v %v", z.frozen, z.slotted)
 	}
 	ns := notices(e, a, "slot.pause")
-	if len(ns) != 1 || !strings.Contains(ns[0].What, "Fyr paused your undeclared heavy work (`node test/layout.e2e.mjs`): memory is short on this host (memory: 6 % free). Its processes are frozen, not killed, and resume when memory has recovered for 30 s, or after 10 min unless memory still stalls critically then. A timeout inside the job may fire after it resumes; check its result.") || strings.Contains(ns[0].What, "slot_acquire") { // V0.admission-tidy: V0.209 admits by itself
+	if len(ns) != 1 || !strings.Contains(ns[0].What, "Fyr paused your undeclared heavy work (`node test/layout.e2e.mjs`): memory is short on this host (memory: 6 % free). Its processes are frozen, not killed, and resume when memory has recovered for 30 s, or after 10 min unless memory still stalls critically then. A timeout inside the job may fire after it resumes; check its result.") || strings.Contains(ns[0].What, "slot_acquire") { // the gate admits by itself
 		t.Fatalf("%+v", ns)
 	}
 }
@@ -157,10 +157,9 @@ func TestF5CPUOnlyIsNotFrozenTheJobsRuleApplies(t *testing.T) {
 	}
 }
 
-// Decision 0032 slice 1 (amends V0.164 7) froze the only heavy work when
-// another thread ran. V0.sim-fixes (3): not for an agent that runs no heavy
-// work (nothing would run; the frozen memory stays charged), only beside
-// other heavy work.
+// Undeclared heavy work is never frozen when it is the only heavy work
+// (nothing would run; the frozen memory stays charged), only beside other
+// heavy work.
 func TestF6TheOnlyHeavyWorkIsFrozenOnlyBesideOtherHeavyWork(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
@@ -202,7 +201,7 @@ func TestF7F8ThawByTheRuleAndNotFrozenAgainInTheEpisode(t *testing.T) {
 	if z.frozen[a] || !told(e, a, "Your heavy work runs again: Fyr thawed it.") {
 		t.Fatalf("not thawed %v", z.frozen)
 	}
-	// Decision 0032 slice 1 (amends V0.164 7): short again in the same
+	// Decision 0032 slice 1: when memory is short again in the same
 	// episode it is frozen again, but only once the work has run guard.RefreezeAfter.
 	z.free = 0.03
 	e.Tick()
@@ -217,7 +216,7 @@ func TestF7F8ThawByTheRuleAndNotFrozenAgainInTheEpisode(t *testing.T) {
 }
 
 // Decision 0032 slice 1: at most guard.MaxFreezes freezes of one episode; then the
-// work runs and the guard says so once. V0.freeze-cycle-cap: the loop below
+// work runs and the guard says so once. the loop below
 // thaws within the hour, so the hourly cap of guard.MaxThawsPerHour is the
 // one that ends it.
 func TestF14AnEpisodeIsFrozenAtMostMaxFreezesTimes(t *testing.T) {
@@ -226,7 +225,7 @@ func TestF14AnEpisodeIsFrozenAtMostMaxFreezesTimes(t *testing.T) {
 	defer log.SetOutput(os.Stderr)
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	froze := 0
 	for range guard.MaxFreezes + 2 {
@@ -256,7 +255,7 @@ func TestF13AFreezeThatHoldsNothingIsReleased(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free = 0.04
 	e.Tick()
@@ -295,7 +294,7 @@ func TestF15TheGuardLogsWhatItDidAndWhy(t *testing.T) {
 	e.Tick()
 	e.Tick() // the same skip on the next tick is not logged twice
 	running(e, th[1])
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): heavy work beside it
+	e.Slots.Acquire(th[1], resource.Test) // heavy work beside it
 	e.Tick()
 	z.free, z.stall = 0.5, resource.StallOK
 	setClock(now, now.Add(time.Second))
@@ -341,7 +340,7 @@ func TestF8TenMinutesAtMost(t *testing.T) {
 	}
 }
 
-// V0.oomd-guard (decision 0036 E2): the 10 min limit does not thaw into a critical stall (V0.guard-tidy: the agents';
+// decision 0036 E2: the 10 min limit does not thaw into a critical stall (the agents';
 // the host's alone no longer holds it, TestGuardTidyPastTheLimitTheAgentsStallHoldsUntilTheCeiling); the thread is
 // told once that its work waits, and it thaws at the limit once the stall is below critical.
 func TestF8NoTimedThawIntoACriticalStall(t *testing.T) {
@@ -445,7 +444,7 @@ func TestC9TheCommandsAreTheOwnersOnly(t *testing.T) {
 	}
 }
 
-// V0.209: flagged work asks nothing of the agent: no notice, however long it runs.
+// flagged work asks nothing of the agent: no notice, however long it runs.
 func TestV209AFlagTellsTheAgentNothing(t *testing.T) {
 	t.Parallel()
 	e, u, now, a := undEngine(t)
@@ -456,7 +455,7 @@ func TestV209AFlagTellsTheAgentNothing(t *testing.T) {
 	}
 }
 
-// V0.190: a host whose guard has done nothing sends an empty list, not null; the
+// a host whose guard has done nothing sends an empty list, not null; the
 // front spreads it.
 func TestF16ACalmGuardSendsAnEmptyEventList(t *testing.T) {
 	t.Parallel()
@@ -481,7 +480,7 @@ func TestF16TheGuardViewShowsTheHistoryAndEachThreadsFreezes(t *testing.T) {
 	if e.GuardView() != nil && len(e.GuardView().Events) != 0 {
 		t.Fatal("events before any tick")
 	}
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free = 0.04
 	e.Tick()
@@ -531,7 +530,7 @@ func TestF17TheGuardHistoryIsBounded(t *testing.T) {
 	}
 }
 
-// V0.freeze-visible: while the guard holds a thread's work frozen, the
+// while the guard holds a thread's work frozen, the
 // thread's record says so, and a thaw the agent is not told about (the
 // episode ended) clears it.
 func TestFreezeVisibleWhileFrozenAndClearedOnAnyThaw(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 )
 
 // The session transcript the fake keeps under CLAUDE_CONFIG_DIR, as the CLI
-// does (V0.45).
+// does.
 
 var nonAlnum = regexp.MustCompile(`[^A-Za-z0-9]`)
 

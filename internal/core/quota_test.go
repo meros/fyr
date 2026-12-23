@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.quota-wait: the providers' out-of-quota notices are read, and only the
+// the providers' out-of-quota notices are read, and only the
 // line that opens with one counts.
 func TestQuotaNotice(t *testing.T) {
 	t.Parallel()
@@ -39,7 +39,7 @@ func TestQuotaNotice(t *testing.T) {
 	}
 }
 
-// V0.quota-wait: the reset time comes from the notice, never invented.
+// the reset time comes from the notice, never invented.
 func TestQuotaReset(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -75,7 +75,7 @@ func TestQuotaReset(t *testing.T) {
 	}
 }
 
-// V0.quota-wait, V0.quota-auto-continue: a run the provider's quota stopped is
+// a run the provider's quota stopped is
 // Waiting in Working, not Failed in Needs you, until the reset + buffer; then
 // KindClock automatically continues the thread rather than flipping to Failed.
 func TestQuotaStopIsWaiting(t *testing.T) {
@@ -129,7 +129,7 @@ func TestQuotaStopWithoutATime(t *testing.T) {
 	}
 }
 
-// The owner's wake (V0.quota-reset-wake) ends a quota wait, as Retry does.
+// The owner's wake ends a quota wait, as Retry does.
 func TestOwnerMovesEndAQuotaWait(t *testing.T) {
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.Local)
 	reset := at.Add(2 * time.Hour)
@@ -170,7 +170,7 @@ func TestOtherFailuresStillFail(t *testing.T) {
 	}
 }
 
-// V0.quota-wait-midturn, V0.quota-auto-continue: a quota wait and its
+// a quota wait and its
 // automatic continue break neither a timed snooze nor a "snooze until work is
 // done", and preserve "Settle when done" across the reset until work finishes
 // or loop protection stops auto-continuing.
@@ -240,7 +240,7 @@ func TestQuotaWaitSnoozeAndSettleWhenDone(t *testing.T) {
 	_ = resetAt
 }
 
-// V0.quota-auto-continue: reaching QuotaReset + buffer on KindClock clears the
+// reaching QuotaReset + buffer on KindClock clears the
 // quota failure, sets Starting, queues a waking continue notice, and emits EffectFeed.
 func TestQuotaAutoContinueAtReset(t *testing.T) {
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.Local)
@@ -283,7 +283,7 @@ func TestQuotaAutoContinueAtReset(t *testing.T) {
 	}
 }
 
-// V0.quota-auto-continue: loop protection backs off immediate quota rejections,
+// loop protection backs off immediate quota rejections,
 // stops after the bounded number of consecutive auto-resumes, surfaces a clean
 // non-stale failure reason, and resets when a run succeeds or the owner acts.
 func TestQuotaAutoContinueLoopProtection(t *testing.T) {
@@ -348,7 +348,7 @@ func TestQuotaAutoContinueLoopProtection(t *testing.T) {
 	}
 }
 
-// V0.quota-auto-continue: settled, archived, running, open-decision, handover,
+// settled, archived, running, open-decision, handover,
 // threads never auto-continue; an unread outbox message does not stop one.
 func TestQuotaAutoContinueRespectsLifecycle(t *testing.T) {
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.Local)
@@ -365,7 +365,7 @@ func TestQuotaAutoContinueRespectsLifecycle(t *testing.T) {
 	}{
 		{"settled", func(th *Thread) { s := at.Add(time.Minute); th.Settle.At = &s }},
 		{"archived", func(th *Thread) { a := at.Add(time.Minute); th.ArchivedAt = &a }},
-		{"running", func(th *Thread) { th.Running = true; th.RunStartedAt = &at; th.OpenBash = 1 }}, // V0.no-progress: in a command, so no silence clock
+		{"running", func(th *Thread) { th.Running = true; th.RunStartedAt = &at; th.OpenBash = 1 }}, // in a command, so no silence clock
 		{"open-decision", func(th *Thread) { th.Decisions = []Decision{{ID: "d1", Kind: DecisionAsk, Assignee: Owner}} }},
 		{"handover", func(th *Thread) { th.Handover = &Handover{To: "claude", At: at} }},
 	}
@@ -405,7 +405,7 @@ func TestQuotaAutoContinueRespectsLifecycle(t *testing.T) {
 	}
 }
 
-// V0.quota-auto-continue: StateText and Attention never display a stale
+// StateText and Attention never display a stale
 // relative "Resets in …" countdown when a quota failure surfaces as Failed.
 func TestQuotaStaleFailureReason(t *testing.T) {
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.Local)
@@ -430,7 +430,7 @@ func TestQuotaStaleFailureReason(t *testing.T) {
 	}
 }
 
-// V0.quota-held-wakes: a notice does not wake a thread the provider's quota
+// a notice does not wake a thread the provider's quota
 // stopped while it waits for the reset; the auto-continue delivers it.
 func TestQuotaWaitHoldsFeedWakes(t *testing.T) {
 	at := time.Date(2026, 11, 21, 12, 0, 0, 0, time.Local)

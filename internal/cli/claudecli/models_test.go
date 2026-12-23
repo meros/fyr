@@ -22,7 +22,7 @@ const initAnswer = `{"type":"control_response","response":{"subtype":"success","
 {"value":"claude-opus-4-6","resolvedModel":"claude-opus-4-6","displayName":"Opus 4.6","supportedEffortLevels":["low","medium","high","max"]},
 {"value":"claude-haiku-4-5-20251001","displayName":"Haiku 4.5"}]}}}`
 
-// V0.120 (1): a Claude login's catalog is what its CLI reports, each full
+// a Claude login's catalog is what its CLI reports, each full
 // id once, named by its own entry rather than the "default" alias.
 func TestParseInitModels(t *testing.T) {
 	ms, ok := parseInitModels([]byte(strings.ReplaceAll(initAnswer, "\n", "")))
@@ -124,7 +124,7 @@ func quickPolls(t *testing.T) {
 	t.Cleanup(func() { listPoll, listWait = p, w })
 }
 
-// V0.120, found live: a cold answer (aliases only) is not the list. ListModels
+// found live: a cold answer (aliases only) is not the list. ListModels
 // keeps the CLI running and asks again while its own fetch lands.
 func TestListModelsWaitsForTheFullList(t *testing.T) {
 	quickPolls(t)

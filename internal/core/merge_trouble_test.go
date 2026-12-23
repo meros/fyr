@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.merge-github-trouble (3): a merge GitHub's own trouble stopped tells
+// a merge GitHub's own trouble stopped tells
 // the agent to wait and ask again, not to fix the PR, whatever GitHub's words
 // say beside it.
 func TestMergeGitHubTroubleNextIsWait(t *testing.T) {

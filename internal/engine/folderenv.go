@@ -1,10 +1,9 @@
 package engine
 
-// V0.run-folder-env (#355) & V0.agent-folder-env: a Run card, playbook probe,
+// a Run card, playbook probe,
 // or agent process runs in its folder's environment when the folder or a
-// folder above it has an .envrc that direnv allows, so what the workspace's
-// .envrc and shell.nix give (gcloud on PATH, CLOUDSDK_CONFIG, git identity)
-// is there. Without direnv, an .envrc, or the owner's allow, commands run as
+// folder above it has an.envrc that direnv allows, so what the workspace's.envrc and shell.nix give (gcloud on PATH, CLOUDSDK_CONFIG, git identity)
+// is there. Without direnv, an.envrc, or the owner's allow, commands run as
 // before. A root run keeps its own PATH (rootArgv).
 
 import (
@@ -174,8 +173,8 @@ func folderVars(dir, direnv string, status, export func(direnv, dir string) ([]b
 	return parseDirenvJSON(raw)
 }
 
-// FolderVars reads the variables an allowed .envrc in or above dir sets and
-// unsets (V0.agent-folder-env): what fyrd gives agent.Config.FolderEnv.
+// FolderVars reads the variables an allowed.envrc in or above dir sets and
+// unsets: what fyrd gives agent.Config.FolderEnv.
 func FolderVars(dir string) (set, unset []string) {
 	return folderVars(dir, findDirenv(), direnvStatusJSON, direnvExportJSON)
 }

@@ -16,7 +16,7 @@ import (
 )
 
 // resolveQuotaReset resolves a provider's quota window reset time without
-// holding e.mu (V0.quota-reset-wake, V0.quota-auto-continue): first via
+// holding e.mu: first via
 // e.QuotaReset (quota.Service.ResetOf), and when that is unavailable or
 // returns an error and no specific window was requested, falling back to the
 // thread's own fresh future core.QuotaReset(t.Failure) on the same provider.
@@ -58,7 +58,7 @@ type quotaResetFrame struct {
 
 // SyncQuotaResets updates armed WhenQuota rules when a fresh provider reading
 // reports a moved ResetsAt, and remembers exhausted windows for Tick's reset
-// notices (V0.quota-reset-wake). Call it without e.mu.
+// notices. Call it without e.mu.
 func (e *Engine) SyncQuotaResets(statuses []quota.Status) {
 	if len(statuses) == 0 {
 		return

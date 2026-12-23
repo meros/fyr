@@ -592,7 +592,7 @@ func openedBy(l *Link, self string) string {
 	return "them"
 }
 
-// drainAndClose ends a link that lost (V0.peerlink-replace-drain). The two sides
+// drainAndClose ends a link that lost. The two sides
 // move to the new link each when it registers it, so the peer may still send on
 // the old one after this side has moved: closing when this side's own requests end
 // cut the peer's off ("unexpected EOF"). This side sends nothing new on it

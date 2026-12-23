@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.80: a thread's CLI starts in the thread's cgroup, and the
+// a thread's CLI starts in the thread's cgroup, and the
 // cgroup is given back when the process ends.
 package agent
 

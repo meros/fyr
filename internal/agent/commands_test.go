@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.79 (1): the composer's list leaves out the CLI's internal
+// the composer's list leaves out the CLI's internal
 // commands (a "__" name) and the ones that drive its terminal screen or a
 // setting Fyr has its own control for. Names from a live list, 16 Nov.
 func TestCommandsLeaveOutInternalAndTerminalOnes(t *testing.T) {
@@ -36,7 +36,7 @@ func TestCommandsLeaveOutInternalAndTerminalOnes(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.79 (1), V0.agy-skills-discovery: a cli.Commands event arriving
+// a cli.Commands event arriving
 // during a session filters internal and terminal-only commands and forwards the
 // list to OnCommands with the session's thread, profile and folder.
 func TestCommandsEventUpdatesOnCommands(t *testing.T) {

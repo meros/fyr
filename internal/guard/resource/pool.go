@@ -18,12 +18,12 @@ type Holder struct {
 	Kind     string    `json:"kind"`
 	Since    time.Time `json:"since"`
 	Priority bool      `json:"priority,omitempty"`
-	// Instances (V0.freeze-controller): how many heavy commands the hold asks
+	// Instances: how many heavy commands the hold asks
 	// to run at once, set by a grow when a thread starts another beside one
 	// that runs; 0 is one. The need of the holders that run is counted from
 	// the open calls (Admission.OpenCalls), not from this.
 	Instances int `json:"instances,omitempty"`
-	// V0.163, in a snapshot: the job's need (learned or live: cores and
+	// in a snapshot: the job's need (learned or live: cores and
 	// bytes) as percentages of the host, CPU and memory, and Pct the larger
 	// of the two; for a waiter, what it will need. Need is nil without
 	// Pool.Cost. Cost is the old one-number form (Pct of N), kept one
@@ -35,7 +35,7 @@ type Holder struct {
 	Cost   float64 `json:"cost,omitempty"`
 }
 
-// Undeclared is a thread that runs heavy work Fyr did not admit (V0.164): its
+// Undeclared is a thread that runs heavy work Fyr did not admit: its
 // use above its idle level, counted in the budget beside the admitted jobs.
 // The host's detector makes the list (Pool.Undeclared); the pool adds the
 // shares of the host.
@@ -57,8 +57,7 @@ type Undeclared struct {
 	// MemOver: the memory itself is over its threshold (the freeze takes these).
 	MemOver bool `json:"-"`
 	Matched bool `json:"matched,omitempty"`
-	// Class is the heavy class of the command that started the work
-	// (V0.late-admission): the gate's patterns, a script or target that runs
+	// Class is the heavy class of the command that started the work: the gate's patterns, a script or target that runs
 	// heavy work, else the class Suggest would learn; "" when none is known.
 	// The engine admits the work late under it when the pool has room.
 	Class string `json:"class,omitempty"`
@@ -82,7 +81,7 @@ type Snapshot struct {
 	// Decision 0029 S4: the budget now (nil while it is N) and why.
 	Budget    *float64 `json:"budget,omitempty"`
 	BudgetWhy string   `json:"budgetWhy,omitempty"`
-	// V0.163, in percent of what the host gives its agents, per resource:
+	// in percent of what the host gives its agents, per resource:
 	// the jobs in use, the budget (AIMD moves it), and what is free in it.
 	// UsedPct is the tighter resource's use of its budget (the rail's bar)
 	// and Tight names it; Binding names what holds the head back; NeedPct
@@ -98,7 +97,7 @@ type Snapshot struct {
 	Tight        string   `json:"tight,omitempty"`
 	Binding      string   `json:"binding,omitempty"`
 	NeedPct      *float64 `json:"needPct,omitempty"`
-	// V0.164: the threads that run heavy work Fyr did not admit, and their
+	// the threads that run heavy work Fyr did not admit, and their
 	// share of the host; the used percentages above include them.
 	Undeclared       []Undeclared `json:"undeclared,omitempty"`
 	UndeclaredCPUPct *float64     `json:"undeclaredCpuPct,omitempty"`
@@ -107,6 +106,6 @@ type Snapshot struct {
 	Guard *Guard `json:"guard,omitempty"`
 	// Bound is the resource that holds the head back as the AIMD controller
 	// reads it: Binding, with the headroom told apart where the host's real
-	// headroom binds and not the memory budget (V0.admission-memory).
+	// headroom binds and not the memory budget.
 	Bound string `json:"-"`
 }

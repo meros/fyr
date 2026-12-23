@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.limit-raised-settled: a limit raised on a class learned from LearnRuns
+// a limit raised on a class learned from LearnRuns
 // runs is as settled as the learned one; the raise follows a learned limit,
 // so it is no sizing below the prior (limit-under-prior).
 func TestLimitSettled(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 // TestMergeQueueFromMainCheckout runs merge-queue.sh -n from a plain clone
 // (not a worktree), as Fyr's engine does: there --git-common-dir is the
 // relative ".git", which named a file once the script was in the train's
-// worktree (V0.merge-queue-abs-paths). gh and nix are fakes.
+// worktree. gh and nix are fakes.
 func TestMergeQueueFromMainCheckout(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")

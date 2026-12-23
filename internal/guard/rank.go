@@ -6,14 +6,13 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.guard-priority: the memory guard follows the project priority
-// (V0.project-priority), as the queue, the gate's release and the CPU weights
+// the memory guard follows the project priority, as the queue, the gate's release and the CPU weights
 // already do. Work of a lower project rank is frozen, and ended before oomd,
 // before work of a higher one; the one heavy work that always runs is the
 // oldest of the highest rank present, not simply the oldest; and a freeze of
 // a higher rank wakes first. Within one rank the rules are as before.
 
-// keeper is the heavy work that always runs (V0.guard-wake E4, Buck2's
+// keeper is the heavy work that always runs (decision 0036 E4, Buck2's
 // "forward progress"): of since's threads, the oldest of the highest project
 // rank; "" when since is empty. Equal times go to the smaller id, so the
 // answer does not depend on the map's order.

@@ -18,7 +18,7 @@ import (
 )
 
 // effectAttention is what a row shows of a thread's attention: the part the
-// web mock sets by hand for each command (V0.mock-contract).
+// web mock sets by hand for each command.
 type effectAttention struct {
 	State   core.State   `json:"state"`
 	Section core.Section `json:"section"`
@@ -90,7 +90,7 @@ func stableEffects(b []byte, dir string) []byte {
 	return []byte(s)
 }
 
-// SPEC 0.5 V0.mock-contract (#457): the web mock is a second fyrd for the
+// the web mock is a second fyrd for the
 // layout test, and it sets each command's attention by hand. This test runs
 // the owner's commands on a real engine with the fake agent and writes, for
 // each, the thread as the host sent it before, its attention then, what the
@@ -262,6 +262,6 @@ func TestCommandEffectsFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// V0.dto-contract-fixtures: a fixture that changed fails the test until it is committed.
+	// a fixture that changed fails the test until it is committed.
 	dtofixture.Check(t, filepath.Join("..", "..", "web", "test", "fixtures", "command-effects.json"), append(stableEffects(b, h.dir), '\n'))
 }

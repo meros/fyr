@@ -24,18 +24,18 @@ import (
 // wireQuota reads the quota profiles of the registry and makes the quota
 // service. quotaList is the profiles it reads quota for.
 func wireQuota(b hostBase) (quotas *quota.Service, quotaList func() []quota.Profile) {
-	// V0.44: provider quota, read with the logins on this host.
+	// provider quota, read with the logins on this host.
 	quotaList = b.reg.QuotaProfiles
 	quotas = quota.New(nil, home())
 	quotas.Client = &http.Client{Timeout: quotaHTTPTimeout}
 	quotas.Logf = log.Printf
 	quotas.Credentials = claudecli.Credentials // the file, or macOS's Keychain
 	quotas.Readers = adapters.QuotaReaders()   // the kinds a CLI reads itself (agy's /usage)
-	// V0.agy-quota-background: the read runs at background weight in the agents' slice.
+	// the read runs at background weight in the agents' slice.
 	if wrap := b.tree.BackgroundWrap("quota"); wrap != nil {
 		quotas.Place = func(ctx context.Context) context.Context { return proc.WithWrap(ctx, wrap) }
 	}
-	// V0.122: the data and the rate-limit wait survive a restart, so frequent deploys never mean frequent reads.
+	// the data and the rate-limit wait survive a restart, so frequent deploys never mean frequent reads.
 	quotas.StatePath = filepath.Join(b.data, "quota-state.json")
 	quotas.OnUpdate = b.eng.SyncQuotaResets
 	quotas.SetProfiles(quotaList())
@@ -43,8 +43,7 @@ func wireQuota(b hostBase) (quotas *quota.Service, quotaList func() []quota.Prof
 	return quotas, quotaList
 }
 
-// wireUsage makes the token meter on the host's store (V0.usage-ledger,
-// decision 0041) and records each quota update into it.
+// wireUsage makes the token meter on the host's store (decision 0041) and records each quota update into it.
 func wireUsage(b hostBase, quotas *quota.Service, accountOf accountFunc) *usage.Meter {
 	m := usage.New(b.h.st, BuildID(), nil)
 	if err := m.Load(); err != nil {
@@ -108,21 +107,21 @@ func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf
 		IdleStop: time.Duration(b.cfg.IdleStopMinutes) * time.Minute, MCPURL: "http://" + b.ln.Addr().String() + "/mcp",
 		LogDir: filepath.Join(b.data, "logs"), RunDir: filepath.Join(b.data, "run"), Attachments: b.att.Get, OnRateLimit: quotas.Observe, OnCommands: b.eng.SetCommands, HandoverDir: filepath.Join(b.data, "handover"),
 		Cgroups: b.tree, Runner: b.rn.client(),
-		// V0.115: the system agents run on this host, on the owner's setting.
+		// the system agents run on this host, on the owner's setting.
 		HostName: b.hostName, ProfileExists: func(id string) bool { _, ok := b.h.profile(id); return ok }, SystemAgents: b.eng.SystemAgents,
-		// V0.tool-approval-judge: project/thread/owner context for auto-judging tool approvals.
+		// project/thread/owner context for auto-judging tool approvals.
 		ApprovalContext: b.eng.ApprovalContext,
-		ThreadSource:    b.eng.ThreadSource,  // V0.usage-jobs
-		ProjectPrompt:   b.eng.ProjectPrompt, // V0.project-playbook
-		FolderEnv:       engine.FolderVars,   // V0.agent-folder-env: load the folder's allowed direnv
-		// V0.tool-reload: a process from an older build that has not read
+		ThreadSource:    b.eng.ThreadSource,
+		ProjectPrompt:   b.eng.ProjectPrompt,
+		FolderEnv:       engine.FolderVars, // load the folder's allowed direnv
+		// a process from an older build that has not read
 		// this build's tools ends at its next idle point.
 		Tools: mcpSrv.Hash, ToolsCurrent: mcpSrv.Current, Build: BuildID(),
-		Meter: meter, Account: accountOf, // V0.usage-ledger
+		Meter: meter, Account: accountOf,
 	})
 	b.eng.AgentDeps = engine.AgentDeps{
 		Agents: mgr,
-		AgentInspect: func() map[string]engine.AgentState { // V0.thread-invariants
+		AgentInspect: func() map[string]engine.AgentState {
 			raw := mgr.Inspect()
 			out := make(map[string]engine.AgentState, len(raw))
 			for id, s := range raw {
@@ -130,15 +129,15 @@ func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf
 			}
 			return out
 		},
-		Titler:           mgr.Title,         // V0.108
-		Searcher:         mgr.SearchThreads, // V0.ai-search
-		Providers:        b.h.reg,           // #48: provider commands go down the engine's path
+		Titler:           mgr.Title,
+		Searcher:         mgr.SearchThreads,
+		Providers:        b.h.reg, // #48: provider commands go down the engine's path
 		AttachmentExists: func(id string) bool { _, err := b.att.Get(id); return err == nil },
 		ProfileExists:    func(id string) bool { _, ok := b.h.profile(id); return ok },
 		ProfileList:      b.h.profiles,
-		HandoverIn:       mgr.HandoverIn,                                             // V0.engine-handin
-		AccountOf:        func(id string) string { a, _ := accountOf(id); return a }, // V0.quota-account-out
-		SystemAgentResolve: func(job string) (string, string, error) { // V0.115: Settings shows what each job runs
+		HandoverIn:       mgr.HandoverIn,
+		AccountOf:        func(id string) string { a, _ := accountOf(id); return a },
+		SystemAgentResolve: func(job string) (string, string, error) { // Settings shows what each job runs
 			a, err := mgr.SystemAgent(job)
 			return a.Profile.ID, a.Model, err
 		},
@@ -158,18 +157,18 @@ func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf
 // wireProjects sets up project icons and setup runs, and adopts the runner's
 // processes. The delayed setup runs start in wireBackground, which has ctx.
 func wireProjects(b hostBase, mgr *agent.Manager) {
-	// V0.116: project setup. The icons live with the host's data; a new
+	// project setup. The icons live with the host's data; a new
 	// project with a folder gets a setup run, and each project from before
 	// gets one once, a minute after start and 30 s apart. The run's provider
 	// and model are the owner's System agents setting (SystemAgentResolve).
 	b.eng.Icons = &projicon.Store{Dir: filepath.Join(b.data, "project-icons")}
 	b.eng.AutoSetup = true
 	if b.rn != nil {
-		mgr.Adopt(b.rn.procs) // V0.90: before anything sends to a thread
+		mgr.Adopt(b.rn.procs) // before anything sends to a thread
 	}
 }
 
-// apiUsage is a thread's total as its DTO carries it (V0.usage-ledger).
+// apiUsage is a thread's total as its DTO carries it.
 func apiUsage(c tokens.Count) api.Usage {
 	return api.Usage{Input: c.Input, Output: c.Output, CacheRead: c.CacheRead, CacheWrite5m: c.CacheWrite5m,
 		CacheWrite1h: c.CacheWrite1h, Thinking: c.Thinking, Total: usage.Total(c)}

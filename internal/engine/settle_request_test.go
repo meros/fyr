@@ -12,9 +12,9 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.settle-request: settle_request shows the owner a Settle chip on a
+// settle_request shows the owner a Settle chip on a
 // project that asks (the default), and settles the thread once it is idle on
-// a project set to auto when its work is delivered (V0.delivered): merged
+// a project set to auto when its work is delivered: merged
 // work at once, an answer once the owner has read it. A new run clears the
 // chip.
 func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
@@ -51,7 +51,7 @@ func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
 	if up := h.e.Command(api.Cmd{CommandID: "u2", Action: "project.update", Args: core.Args{"id": p.ID, "agentSettle": "sometimes"}}); up.OK {
 		t.Fatal("a bad agentSettle was taken")
 	}
-	// V0.delivered: an answer settles by itself too, once the owner has
+	// an answer settles by itself too, once the owner has
 	// read it; a word that names no delivery still gets the chip.
 	q := h.cmd("thread.create", "", core.Args{"cwd": ws, "text": "q"}).ThreadID
 	h.wait(q, "done", state(core.Done))
@@ -66,7 +66,7 @@ func TestSettleRequestAsksOrSettlesByProject(t *testing.T) {
 		t.Fatalf("seen: %+v", r)
 	}
 	h.wait(q, "settled once read", func(th core.Thread, _ core.Attention) bool { return th.Settle.At != nil })
-	// V0.delivery-row: the thread's JSON carries what it delivered, for
+	// the thread's JSON carries what it delivered, for
 	// its settled row.
 	if ds := h.e.ThreadsByID([]string{q}, true); len(ds) != 1 || ds[0].Settle == nil || ds[0].Settle.Delivery == nil || ds[0].Settle.Delivery.Kind != core.DeliveredAnswered || ds[0].Settle.Why != "question answered" {
 		t.Fatalf("settled DTO: %+v", ds)

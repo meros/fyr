@@ -14,10 +14,9 @@ import (
 // merge or a re-run of failed checks through the forge, and a deploy. fyrd
 // sets it as the engine's EffectRunner.
 type Outside struct {
-	// Forge merges and re-runs; it forgets the PR tab's detail of the PR
-	// (V0.43).
+	// Forge merges and re-runs; it forgets the PR tab's detail of the PR.
 	Forge Forge
-	// Deploy runs fyr.deploy in dir (V0.13).
+	// Deploy runs fyr.deploy in dir.
 	Deploy func(ctx context.Context, threadID string, req core.EffectReq, dir string) (string, error)
 }
 
@@ -33,8 +32,8 @@ func (x Outside) Run(ctx context.Context, threadID string, req core.EffectReq) (
 		}
 		method, _ := req.Args["method"].(string)
 		head, _ := req.Args["head"].(string)
-		// V0.43: read the PR again and refuse what GitHub would refuse;
-		// V0.97: merge only the head the owner saw.
+		// read the PR again and refuse what GitHub would refuse;
+		// merge only the head the owner saw.
 		return x.Forge.MergeChecked(ctx, url, method, head)
 	case core.FyrDeploy:
 		if x.Deploy == nil {
@@ -46,18 +45,18 @@ func (x Outside) Run(ctx context.Context, threadID string, req core.EffectReq) (
 	return "", fmt.Errorf("unknown effect %q", req.Action)
 }
 
-// PRWatch is what the GitHub poller reads and reports (V0.43, V0.66): the
+// PRWatch is what the GitHub poller reads and reports: the
 // PRs of the threads' code changes and the merge commits whose deployments
 // to read, and the observations, as Inputs from the observers.
 type PRWatch struct{ E *Engine }
 
 // Snapshot is the PR of every code change in flight, and of a merged one
-// whose checks have not settled (V0.82), the main one among
-// them (V0.59 (4), #32), of the threads that are not archived.
+// whose checks have not settled, the main one among
+// them (#32), of the threads that are not archived.
 func (w PRWatch) Snapshot() []github.PRThread {
 	var out []github.PRThread
 	now := w.E.Now()
-	for _, t := range w.E.liveThreads() { // V0.settled-lock-cost: no DTO
+	for _, t := range w.E.liveThreads() { // no DTO
 		if t.ArchivedAt != nil {
 			continue
 		}
@@ -75,7 +74,7 @@ func (w PRWatch) Observe(id string, pr core.PR) {
 	w.E.Apply(core.Input{Source: core.Observer(core.ObsGitHub), Kind: core.KindPRObserved, Thread: id, Args: pr})
 }
 
-// Issues are the linked issues the poller reads (V0.thread-issues): the
+// Issues are the linked issues the poller reads: the
 // open ones of the threads that are not archived or settled.
 func (w PRWatch) Issues() []github.IssueThread {
 	var out []github.IssueThread
@@ -94,7 +93,7 @@ func (w PRWatch) ObserveIssue(id string, is core.Issue) {
 	w.E.Apply(core.Input{Source: core.Observer(core.ObsGitHub), Kind: core.KindIssueObserved, Thread: id, Args: is})
 }
 
-// Deploys are the merge commits whose deployments the poller reads (V0.66).
+// Deploys are the merge commits whose deployments the poller reads.
 func (w PRWatch) Deploys() []github.DeployThread {
 	var out []github.DeployThread
 	now := w.E.Now()
@@ -114,13 +113,13 @@ func (w PRWatch) ObserveDeploy(id, change string, d core.DeployObs) {
 }
 
 // SelfDeployed makes live, in every thread, the landed code changes of repo
-// whose merge commit the deployed build holds (V0.82): contains asks git,
+// whose merge commit the deployed build holds: contains asks git,
 // outside the engine's lock, and each thread's changes go down the Input
 // path as one observation of the deploy observer. It returns how many
 // changes it sent.
 func (e *Engine) SelfDeployed(repo, build string, contains func(sha string) bool) int {
 	n := 0
-	// V0.cold-threads-engine: a cold row keeps what SelfDeployCandidates
+	// a cold row keeps what SelfDeployCandidates
 	// reads; Apply brings a matched one back whole.
 	for _, t := range append(e.liveThreads(), e.coldRows()...) {
 		var ids []string
@@ -143,7 +142,7 @@ func (e *Engine) SelfDeployed(repo, build string, contains func(sha string) bool
 }
 
 // ThreadsOn counts the threads on a profile that are not archived; a
-// provider in use is not deleted (V0.50).
+// provider in use is not deleted.
 func (e *Engine) ThreadsOn(profile string) int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -153,7 +152,7 @@ func (e *Engine) ThreadsOn(profile string) int {
 			n++
 		}
 	}
-	for _, r := range e.cold { // V0.cold-threads-engine
+	for _, r := range e.cold {
 		if r.t.Profile == profile && r.t.ArchivedAt == nil {
 			n++
 		}
@@ -163,7 +162,7 @@ func (e *Engine) ThreadsOn(profile string) int {
 
 // openPRWithHead is the number of an open PR in repo whose head branch is
 // branch, other than skip, that a change in flight of a thread that is not
-// archived tracks, or 0 (V0.stacked-merge-ask).
+// archived tracks, or 0.
 func (e *Engine) openPRWithHead(repo, branch, skip string) int {
 	key := core.RepoKey(repo)
 	if key == "" || branch == "" {

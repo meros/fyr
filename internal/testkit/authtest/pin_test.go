@@ -38,7 +38,7 @@ func approvedPhone(t *testing.T, l *authtest.Live) {
 	}
 }
 
-// V0.130 (3), #225: tailscaled reaches serve.sock with Host: localhost and
+// #225: tailscaled reaches serve.sock with Host: localhost and
 // the owner's login. The owner's approved node is let in and gets a session.
 func TestServeSocketTakesTheOwnerWithHostLocalhost(t *testing.T) {
 	l := live(t)
@@ -99,7 +99,7 @@ func TestServeSocketMintsNothingForATaggedNode(t *testing.T) {
 	}
 }
 
-// V0.130, #226: an upload, its read-back and a preview go through Serve to the
+// #226: an upload, its read-back and a preview go through Serve to the
 // front and on to its host. The preview's CSP names the public ts.net name.
 func TestUploadAndPreviewThroughServe(t *testing.T) {
 	l := live(t)
@@ -122,7 +122,7 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 	if id == "" {
 		t.Fatalf("no id in %s", up.Body)
 	}
-	// V0.viewer-zoom: shown inline an HTML page carries the viewer's zoom script; a download is the file's own bytes.
+	// shown inline an HTML page carries the viewer's zoom script; a download is the file's own bytes.
 	got, err := authtest.Do(l.Phones.URL, authtest.Request{Path: "/api/h/" + l.ID + "/attachments/" + id + "?download=1", Cookie: token})
 	if err != nil || got.Status != 200 || string(got.Body) != page {
 		t.Fatalf("read back through Serve: %v %d %q", err, got.Status, got.Body)
@@ -137,7 +137,7 @@ func TestUploadAndPreviewThroughServe(t *testing.T) {
 	}
 }
 
-// V0.130, #226: the live view (SSE) goes through Serve and the front, and its
+// #226: the live view (SSE) goes through Serve and the front, and its
 // first frame arrives.
 func TestLiveViewThroughServe(t *testing.T) {
 	l := live(t)

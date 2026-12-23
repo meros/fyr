@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// V0.prompt-fits-setup: the prompt leaves out what does not apply to the
+// the prompt leaves out what does not apply to the
 // setup the agent starts in.
 func TestPromptFitsSetup(t *testing.T) {
 	t.Parallel()
@@ -58,7 +58,7 @@ func TestPromptFitsSetup(t *testing.T) {
 	}
 }
 
-// V0.prompt-fits-setup: gh's answer is the reason, and a timeout says
+// gh's answer is the reason, and a timeout says
 // nothing.
 func TestGHWhy(t *testing.T) {
 	t.Parallel()
@@ -76,7 +76,7 @@ func TestGHWhy(t *testing.T) {
 	}
 }
 
-// V0.prompt-fits-setup: git and a GitHub remote are read from the folder.
+// git and a GitHub remote are read from the folder.
 func TestGitRemotes(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -127,7 +127,7 @@ func (h *setupHost) said() []string {
 	return append([]string(nil), h.lines...)
 }
 
-// V0.prompt-fits-setup: an agent in a GitHub repository on a host where gh
+// an agent in a GitHub repository on a host where gh
 // is not signed in is told once, in its feed; elsewhere it is not.
 func TestStartTellsGHNotSignedIn(t *testing.T) {
 	t.Parallel()

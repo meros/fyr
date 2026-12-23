@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.140: with several hosts a push says which host the thread runs on,
+// with several hosts a push says which host the thread runs on,
 // first in its body; with one host it says nothing more.
 func TestFrontPushNamesTheHost(t *testing.T) {
 	t.Parallel()
@@ -19,11 +19,11 @@ func TestFrontPushNamesTheHost(t *testing.T) {
 	if got := p.payloads()[0].Body; got != "b · 1 question · Which colour?" {
 		t.Fatalf("body %q", got)
 	}
-	// V0.207: the push names its host, so a device that hides it is left out.
+	// the push names its host, so a device that hides it is left out.
 	if o := p.payloads()[0].Origin; o == nil || o.Host != "b" {
 		t.Fatalf("origin %+v", o)
 	}
-	// V0.client-refs: and its install id, so the tap opens b's thread, not
+	// and its install id, so the tap opens b's thread, not
 	// another host's thread with the same id.
 	if pl := p.payloads()[0]; pl.Host != "IDBB-0000-0000-0000" || pl.ThreadID != id {
 		t.Fatalf("payload host %q thread %q", pl.Host, pl.ThreadID)

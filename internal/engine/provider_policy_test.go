@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// Decision 0046, V0.provider-policy: server-side isolation in submit.go for
+// Decision 0046, server-side isolation in submit.go for
 // thread.create, thread.handover, threads.handover, and agent thread_new.
 func TestProviderIsolationServerSide(t *testing.T) {
 	t.Parallel()

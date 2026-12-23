@@ -67,7 +67,7 @@ func TestAnswerRacesProcessExit(t *testing.T) {
 	}
 }
 
-// V0.ask-cancel: cancelling a question a run waits on puts a cancel on its
+// cancelling a question a run waits on puts a cancel on its
 // channel, so the tool call hears a deny and the run goes on.
 func TestCancelAskWithdrawsTheWaitingQuestion(t *testing.T) {
 	t.Parallel()

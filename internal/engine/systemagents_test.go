@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
-// SPEC V0.115 (1)-(3): the owner sets the system agents' provider and model on
+// the owner sets the system agents' provider and model on
 // the host, for all jobs and per job; a provider the host does not have is
 // refused; clearing an override goes back to the default; the setting
 // outlives a restart; GET /api/systemAgents shows what each job runs.

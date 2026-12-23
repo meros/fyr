@@ -13,7 +13,7 @@ const (
 	pcRP     = "laptop.example.ts.net"
 )
 
-// V0.passkey-step-up (0030 Amendment 2 (4)): a session's age no longer lets
+// 0030 Amendment 2 (4): a session's age no longer lets
 // it change who is trusted; a passkey's confirmation does, for the step-up
 // time, and only for that session.
 func TestOnlyAPasskeyLetsASessionChangeWhoIsTrusted(t *testing.T) {

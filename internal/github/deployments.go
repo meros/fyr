@@ -1,6 +1,6 @@
 package github
 
-// Merged to live (SPEC 0.5 V0.66): GitHub Deployments of a merge commit, and
+// Merged to live: GitHub Deployments of a merge commit, and
 // the annotations of a failing PR's check runs.
 
 import (
@@ -34,7 +34,7 @@ type DeploySource interface {
 type DeployThread struct {
 	ID, Change, Repo, SHA string
 	First                 bool
-	Since                 time.Time // the merge (V0.173)
+	Since                 time.Time // the merge
 }
 
 type noteCache struct {
@@ -151,7 +151,7 @@ func (p *Poller) annotations(ctx context.Context, url string, pr core.PR, failed
 }
 
 // DeployEvery is how often the poller reads a deploy watch, by the watch's
-// age (V0.173): each poll in the first hour, every 10 minutes in its first
+// age: each poll in the first hour, every 10 minutes in its first
 // day, then every 30 minutes.
 func DeployEvery(age time.Duration) time.Duration {
 	switch {
@@ -250,7 +250,7 @@ func (c *Client) fetchAnnotations(ctx context.Context, gh ghclient.Runner, repo,
 }
 
 // RepoDeploysRecheck is how long Fyr trusts that a repo has no GitHub
-// deployments (V0.173): a merge in it then arms no read at all.
+// deployments: a merge in it then arms no read at all.
 const RepoDeploysRecheck = 24 * time.Hour
 
 type deploysFact struct {
@@ -287,20 +287,18 @@ func (c *Client) markDeploys(repo string, has bool) {
 }
 
 // finalStates are the deployment states that end a deployment's story for
-// Fyr; their statuses are not read again (V0.173).
+// Fyr; their statuses are not read again.
 var finalStates = map[string]bool{"success": true, "inactive": true, "failure": true, "error": true}
 
 type statusRead struct {
 	State, EnvURL, LogURL string
-	// Checked: a failure or error's run was read for a cancel
-	// (V0.deploy-cancelled-not-failed).
+	// Checked: a failure or error's run was read for a cancel.
 	Checked bool
 	at      time.Time
 }
 
 // stateCancelled is a failure or error whose Actions run GitHub cancelled,
-// most often because a newer run took the environment's concurrency group
-// (V0.deploy-cancelled-not-failed). Core keeps the change pending.
+// most often because a newer run took the environment's concurrency group. Core keeps the change pending.
 const stateCancelled = "cancelled"
 
 // deploymentStatus is the newest status of a deployment, read once it is
@@ -450,7 +448,7 @@ func (c *Client) laterDeploy(ctx context.Context, gh ghclient.Runner, repo, env 
 // fetchDeployments reads the deployments of a merge commit: the newest per
 // environment and its newest status. First reads the repo's newest
 // deployments instead, so a repo without any ends the watch in one call;
-// V0.173: and in none once Fyr knows it has none. The reads send ETags, and
+// and in none once Fyr knows it has none. The reads send ETags, and
 // a deployment whose status is final is not read again.
 func (c *Client) fetchDeployments(ctx context.Context, gh ghclient.Runner, repo, sha string, first bool) (core.DeployObs, error) {
 	if first {

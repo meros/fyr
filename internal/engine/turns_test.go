@@ -41,7 +41,7 @@ func order(ts []turn) string {
 	return strings.Join(out, " ")
 }
 
-// V0.midrun-answer: a message with an id is placed where the agent read it, as the web places it.
+// a message with an id is placed where the agent read it, as the web places it.
 func TestReadTurnsPlacesMessageWhereRead(t *testing.T) {
 	t.Parallel()
 	evs := turnEvents(

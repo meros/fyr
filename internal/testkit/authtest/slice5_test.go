@@ -1,6 +1,6 @@
 package authtest_test
 
-// Decision 0030 slice 5 (V0.160): removal, rotation, and the old link ends.
+// Decision 0030 slice 5: removal, rotation, and the old link ends.
 
 import (
 	"bufio"
@@ -186,7 +186,7 @@ func loadOldKey(t *testing.T, dir string) *identity.Key {
 	return &identity.Key{Private: priv, Public: priv.Public().(ed25519.PublicKey)}
 }
 
-// 0030 Amendment 2, V0.observe-gone: over the link an install is served, and
+// 0030 Amendment 2, over the link an install is served, and
 // a device no member signed in, the legacy principal of an older front and the
 // anonymous one (outside a preview) are refused. There is no mode to change it.
 func TestTheLinkServesOnlyKnownDevices(t *testing.T) {

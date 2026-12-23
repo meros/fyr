@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.101 (4): the system prompt carries the changes paragraph of
+// the system prompt carries the changes paragraph of
 // decision 0024 section 7 and no upkeep of the changes.
 func TestPromptChangesParagraph(t *testing.T) {
 	t.Parallel()

@@ -4,7 +4,7 @@
 // behind Pause and Resume, the window's remembered size, which links leave
 // for the browser, and when a signed-out window asks for a new link.
 //
-// The app is a push device as Fyr.app is (V0.mac-notify): fyrd decides
+// The app is a push device as Fyr.app is: fyrd decides
 // what to push to it, by the same rules and settings as a phone, and the
 // app only shows it.
 package desktop
@@ -24,7 +24,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// Owner talks to fyrd's owner socket (V0.130, decision 0028): only this
+// Owner talks to fyrd's owner socket (decision 0028): only this
 // user reaches it.
 type Owner struct {
 	Socket string
@@ -63,8 +63,7 @@ func unwrapOwnerErr(err error) error {
 // the app stores itself again.
 var ErrUnknown = errors.New("fyrd does not know this device")
 
-// Register stores this app as a native push device (POST /push/native,
-// V0.mac-notify) and returns its endpoint: the one it holds while fyrd
+// Register stores this app as a native push device (POST /push/native) and returns its endpoint: the one it holds while fyrd
 // still knows it, so the device's settings survive restarts.
 func (o Owner) Register(endpoint, device string) (string, error) {
 	body, _ := json.Marshal(map[string]string{"endpoint": endpoint, "device": device})
@@ -86,7 +85,7 @@ func (o Owner) Register(endpoint, device string) (string, error) {
 }
 
 // Confirm asks the owner socket to confirm the window's session (POST
-// /session/confirm, V0.passkey-step-up): the page may then change who is
+// /session/confirm): the page may then change who is
 // trusted (approve or add a device, pair a host) for 5 minutes. The window has
 // no passkey to use; the socket stands for it, as fyr device does.
 func (o Owner) Confirm(cookie string) (string, error) {

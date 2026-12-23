@@ -106,7 +106,7 @@ func (a Adapter) ListModels(ctx context.Context, l cli.Launch) (cli.Listing, err
 		only = providerOf(l)
 	}
 	ms := parseModels(raw, only)
-	// V0.pi-account-plans: an account that signs in to one plan lists that
+	// an account that signs in to one plan lists that
 	// plan's models, or all of its folder's when the plan lists none yet.
 	if p := l.Endpoint.ModelEnv[ProviderVar]; only == "" && p != "" {
 		if mine := parseModels(raw, p); len(mine) > 0 {

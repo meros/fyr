@@ -1,6 +1,6 @@
 package session
 
-// V0.readonly-client (decision 0042 1, Amendment 1 (1)): the owner's
+// decision 0042 1, Amendment 1 (1): the owner's
 // read-only switch on a client. It is kept by the client's id, so all of a
 // phone's sessions, and a session the node makes later, are read-only alike;
 // the roster carries it to every install (peerwire), and what it says comes
@@ -45,7 +45,7 @@ func (s *Store) SetReadOnly(id string, on bool, by string) (ClientRef, error) {
 	}
 	changed := s.switchLocked(c, on, by)
 	if !changed && on {
-		// V0.readonly-reopens-setup: pressing read-only on a client that is
+		// pressing read-only on a client that is
 		// read-only already is still a full client's or the owner socket's
 		// allow (0042 rule 4), so it opens the window again. Only this press
 		// does: the roster's repeat of a switch (SyncReadOnly) opens nothing.
@@ -134,8 +134,7 @@ func (s *Store) ReadOnlyClients() []string {
 	return out
 }
 
-// switchedLocked is what a change of the switch does to the unlock
-// (V0.passkey-unlock): every unlock of the client ends, and a client switched
+// switchedLocked is what a change of the switch does to the unlock: every unlock of the client ends, and a client switched
 // to read-only may set up its unlock for EnrolFor. The press that switched it
 // was a full client's or the owner socket's, which is the allow rule 4 asks
 // for.

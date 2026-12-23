@@ -1,4 +1,4 @@
-// V0.instant-gate-hold: a short finished foreground CLI helper is not blamed
+// a short finished foreground CLI helper is not blamed
 // for a peer process's memory spike, a tiny-memory learned class is not
 // hardened on a misattributed spike, and unwarranted Hard flags are demoted on
 // load and when measured runs update.

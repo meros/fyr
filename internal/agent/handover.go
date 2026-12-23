@@ -19,7 +19,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// Handover (SPEC 0.5 V0.45, decision 0013): the owner moves a thread to
+// Handover (decision 0013): the owner moves a thread to
 // another profile. The context goes over by the first rung that works.
 const (
 	RungResume = "resume" // the target resumes the same session
@@ -34,8 +34,7 @@ type Conversations interface {
 }
 
 // Plan is the rung a handover would use now, and why rung 1 does not apply.
-// CLI and Git are populated for cross-host handover inspection (decision 0039,
-// V0.trans-host-handover).
+// CLI and Git are populated for cross-host handover inspection (decision 0039).
 type Plan struct {
 	Rung string            `json:"rung"`
 	Note string            `json:"note,omitempty"`
@@ -149,7 +148,7 @@ func (m *Manager) handover(threadID string, mc core.ModelFx, e core.HandoverFx) 
 	if model == "" {
 		model = to.DefaultModel
 	}
-	// V0.model-choice: the effort picked for the target, else the thread's; every rung starts with it.
+	// the effort picked for the target, else the thread's; every rung starts with it.
 	asked := t.Effort
 	if mc.Effort != nil {
 		asked = *mc.Effort
@@ -184,7 +183,7 @@ func (m *Manager) handover(threadID string, mc core.ModelFx, e core.HandoverFx) 
 		if !ok || cur.Asleep() {
 			first = ""
 		} else if first != "" {
-			// SPEC V0.96 (4): the new session learns the open changes' ids.
+			// the new session learns the open changes' ids.
 			if lines := core.OpenChangesText(&cur); lines != "" {
 				first += "\n\n" + lines
 			}

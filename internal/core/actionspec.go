@@ -1,6 +1,6 @@
 package core
 
-// One action model (#31; SPEC 5.1, 0.5 V0.60, decision 0018).
+// One action model (#31; SPEC 5.1, decision 0018).
 //
 // ActionSpec is one thing the owner does with one press: id, label, how it
 // runs (fyr: one of FyrEffects; script: an exact argv; agent: a prompt), and
@@ -12,8 +12,8 @@ package core
 // every way to start it: the owner's command (the registry's Available), the
 // press of a built-in offer, and the owner's yes to an agent's
 // change_request. A PR effect asks the change that has the PR (#32).
-// The registry stays the list of owner commands, each with Available (V0.5).
-// The agent hears the result of every fyr and script action (V0.60 (4)).
+// The registry stays the list of owner commands, each with Available.
+// The agent hears the result of every fyr and script action.
 
 import (
 	"errors"
@@ -26,7 +26,7 @@ import (
 
 const (
 	// maxOffers bounds the open actions of a holder: a Run card that ran
-	// and ended does not count (V0.run-card-slots).
+	// and ended does not count.
 	maxOffers = 12
 	// maxEndedCards is how many ended Run cards a holder keeps; a new card
 	// drops the oldest beyond it. Their runs stay in the log.
@@ -50,8 +50,7 @@ type ActionSpec struct {
 	Prompt     string `json:"prompt,omitempty"` // agent
 	In         string `json:"in,omitempty"`     // agent: "this" or "new"
 	// Settle is the agent's word on an in: "new" chip of the thread, or on a
-	// Run card, that it is its last step (V0.offer-new-settle,
-	// V0.delivered): a successful start or an exit 0 does what
+	// Run card, that it is its last step: a successful start or an exit 0 does what
 	// settle_request would, and SettleAuto is the project's setting for
 	// that, read at the offer as for a merge ask's settle: true.
 	Settle     bool `json:"settle,omitempty"`
@@ -63,14 +62,14 @@ type ActionSpec struct {
 	Revision string  `json:"revision,omitempty"`
 	OnOK     Phase   `json:"onOk,omitempty"`
 	Primary  bool    `json:"primary,omitempty"`
-	// Request, Command, Why and Root are a run request's (V0.149): the
+	// Request, Command, Why and Root are a run request's: the
 	// shell text the owner sees and runs (argv is bash -c it), one line
 	// why, and whether it runs as root through pkexec.
 	Request bool   `json:"request,omitempty"`
 	Command string `json:"command,omitempty"`
 	Why     string `json:"why,omitempty"`
 	Root    bool   `json:"root,omitempty"`
-	// Optional is a run request nothing waits on (V0.next-step-chips): a
+	// Optional is a run request nothing waits on: a
 	// chip under the newest message, never in Your move or the dock.
 	Optional bool   `json:"optional,omitempty"`
 	By       string `json:"by"` // agent or observed
@@ -86,7 +85,7 @@ type ActionRun struct {
 	By      string    `json:"by"`
 	At      time.Time `json:"at"`
 	Running bool      `json:"running,omitempty"`
-	// Request marks a run of a Run card (V0.delivered: ran).
+	// Request marks a run of a Run card (ran).
 	Request bool       `json:"request,omitempty"`
 	OK      bool       `json:"ok"`
 	Exit    int        `json:"exit,omitempty"`
@@ -104,9 +103,9 @@ type Actions struct {
 func (a ActionSpec) digest() string {
 	h := fnv.New64a()
 	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%s\x00%q\x00%s\x00%d\x00%s\x00%s\x00%q\x00%s\x00%s", a.On, a.Label, a.Run, a.Effect, a.Argv, a.Cwd, a.TimeoutSec, a.Prompt, a.In, a.When, a.Revision, a.OnOK)
-	if a.Request { // V0.149: what the card shows; older digests stay as they were
+	if a.Request { // what the card shows; older digests stay as they were
 		fmt.Fprintf(h, "\x00%q\x00%q\x00%t", a.Command, a.Why, a.Root)
-		if a.Optional { // V0.next-step-chips: older digests stay as they were
+		if a.Optional { // older digests stay as they were
 			fmt.Fprint(h, "\x00optional")
 		}
 	}
@@ -140,13 +139,13 @@ func HolderOf(t *Thread, on string) (Holder, error) {
 	return Holder{}, fmt.Errorf("no change %q in this thread; on is \"thread\", \"view\" or a change's id or key", on)
 }
 
-// Declare adds or replaces an action the agent declared (V0.60). A script
+// Declare adds or replaces an action the agent declared. A script
 // needs argv; an agent action a prompt; ids starting with "fyr." are Fyr's.
 // The digest covers every field, so an action changed after the owner looked
 // does not run on the old press.
 func (h Holder) Declare(a ActionSpec) error { return h.declare(a, false, nil) }
 
-// declare is Declare; request: run_request declares it (V0.149), and only
+// declare is Declare; request: run_request declares it, and only
 // it may. skip names actions that go once it is declared (the waiting cards
 // a new Run card replaces): they hold no slot for it.
 func (h Holder) declare(a ActionSpec, request bool, skip map[string]bool) error {
@@ -172,7 +171,7 @@ func (h Holder) declare(a ActionSpec, request bool, skip map[string]bool) error 
 			return fmt.Errorf("timeoutSec must be 0 to %d", maxScriptSec)
 		}
 		a.Prompt, a.In = "", ""
-		if !a.Request || !a.Settle { // V0.delivered: a Run card's settle: true
+		if !a.Request || !a.Settle { // a Run card's settle: true
 			a.Settle, a.SettleAuto = false, false
 		}
 	case RunAgent:
@@ -185,7 +184,7 @@ func (h Holder) declare(a ActionSpec, request bool, skip map[string]bool) error 
 		if a.In != "this" && a.In != "new" {
 			return errors.New(`in must be "this" or "new"`)
 		}
-		if a.Settle && (a.In != "new" || h.On != OnThread) { // V0.offer-new-settle
+		if a.Settle && (a.In != "new" || h.On != OnThread) {
 			return errors.New(`settle is only for a chip on: "thread" with in: "new"`)
 		}
 		if !a.Settle {
@@ -237,8 +236,7 @@ func (h Holder) declare(a ActionSpec, request bool, skip map[string]bool) error 
 }
 
 // ended reports whether o is a Run card that ran and no longer runs: it
-// keeps its place and result in the conversation but holds no slot
-// (V0.run-card-slots).
+// keeps its place and result in the conversation but holds no slot.
 func (h Holder) ended(o ActionSpec) bool {
 	if !o.Request {
 		return false
@@ -329,7 +327,7 @@ func (h Holder) Available(a ActionSpec) string {
 		}
 	}
 	if c := h.Change; c != nil && a.Run == RunFyr && a.Effect == FyrMerge && c.InMerge() {
-		return "It is merging" // V0.merge-in-flight: however the merge was started
+		return "It is merging" // however the merge was started
 	}
 	if a.Run == RunFyr {
 		fx := FyrEffects[a.Effect]
@@ -405,7 +403,7 @@ type FyrEffect struct {
 	Guard func(t *Thread, args map[string]any) string
 	// Gate is why the owner's yes or press, or Fyr's own approval, cannot
 	// run it now, or "": what must also hold when it runs, but not when the
-	// agent asks for it. A merge waits for CI (V0.112).
+	// agent asks for it. A merge waits for CI.
 	Gate func(t *Thread, args map[string]any) string
 	// Check validates and completes the args.
 	Check   func(args map[string]any) error
@@ -413,7 +411,7 @@ type FyrEffect struct {
 }
 
 // Blocked is why the effect cannot run now with these args: its Guard, then
-// its Gate (V0.112).
+// its Gate.
 func (fx *FyrEffect) Blocked(t *Thread, args map[string]any) string {
 	if why := fx.Guard(t, args); why != "" {
 		return why
@@ -431,10 +429,10 @@ var FyrEffects = map[string]*FyrEffect{
 			if err := needPR(a); err != nil {
 				return err
 			}
-			if err := needHead(a); err != nil { // V0.97: a merge is bound to a head
+			if err := needHead(a); err != nil { // a merge is bound to a head
 				return err
 			}
-			if err := checkSensitive(a); err != nil { // V0.sensitive-pr
+			if err := checkSensitive(a); err != nil {
 				return err
 			}
 			switch m, _ := a["method"].(string); m {
@@ -448,9 +446,8 @@ var FyrEffects = map[string]*FyrEffect{
 		}},
 	FyrRerun: {ID: FyrRerun, Label: "Re-run failed checks", OnPR: true, Guard: prGuard(false), Check: needPR, Timeout: 10 * time.Minute},
 	// A deploy installs a release, or builds a checkout, then drains for up
-	// to 30 minutes (V0.13, decision 0027).
-	// Only a thread on Fyr's own repo may ask for it (V0.one-tool-vocabulary,
-	// reduceChangeRequest); the owner's own deploy is host.deploy.
+	// to 30 minutes (decision 0027).
+	// Only a thread on Fyr's own repo may ask for it (reduceChangeRequest); the owner's own deploy is host.deploy.
 	FyrDeploy: {ID: FyrDeploy, Label: "Deploy Fyr", Ask: AskFyrDeploy, Timeout: 60 * time.Minute,
 		Guard: func(*Thread, map[string]any) string { return "" },
 		Check: func(a map[string]any) error {
@@ -464,7 +461,7 @@ var FyrEffects = map[string]*FyrEffect{
 }
 
 // fyrEffectByAsk is FyrEffects by their change_request ask; two effects
-// with one ask stop the build's first run (V0.one-predicate (3)).
+// with one ask stop the build's first run.
 var fyrEffectByAsk = func() map[ChangeAsk]*FyrEffect {
 	m := map[ChangeAsk]*FyrEffect{}
 	for _, fx := range FyrEffects {
@@ -530,7 +527,7 @@ func reduceOffer(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // reducePress is the owner's press (command action.run {on, action,
-// digest}, V0.60): the digest must be the one the owner saw, and the
+// digest}): the digest must be the one the owner saw, and the
 // action must be available. The press starts the run; its effect does the
 // work and its result ends it.
 func reducePress(r Rec, in Input, now time.Time) (Result, error) {
@@ -554,7 +551,7 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 	if why := h.Available(*act); why != "" {
 		return Result{}, &Rejection{Code: RejectUnavailable, Reason: why}
 	}
-	// V0.root-run: a passkey's approval is for a root script alone, and then
+	// a passkey's approval is for a root script alone, and then
 	// it runs through the root helper only.
 	approval, approved := RootApprovalOf(args)
 	if _, has := args["rootToken"]; (has || args["assertion"] != nil) && !approved {
@@ -564,12 +561,12 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, reject(RejectUnavailable, "a passkey approves only a Run as root card")
 	}
 	if last := lastRunOf(h.Runs, act.ID, h.On); last != nil && now.Sub(last.At) < PressTwice {
-		// V0.71: a page or a double tap that sends one press twice
+		// a page or a double tap that sends one press twice
 		return Result{}, &Rejection{Code: RejectUnavailable, Reason: "It was just pressed"}
 	}
 	if last := lastRunOf(h.Runs, act.ID, h.On); act.Request && last != nil && !last.Running && last.OK && args["again"] != true {
-		// V0.run-card-keeps-run (2): a succeeded card runs again only after Fyr's
-		// confirmation, which sends again: true (V0.run-card-rerun).
+		// a succeeded card runs again only after Fyr's
+		// confirmation, which sends again: true.
 		return Result{}, &Rejection{Code: RejectUnavailable, Reason: "It already succeeded; press Run again on its card and confirm"}
 	}
 	a, title := *act, "this thread"
@@ -579,7 +576,7 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 		title = "the live view"
 	}
 	req := h.EffectArgs(a)
-	if a.Run == RunFyr && a.Effect == FyrMerge { // V0.97: bound to the head the owner saw
+	if a.Run == RunFyr && a.Effect == FyrMerge { // bound to the head the owner saw
 		req["head"] = args.Str("head")
 		if err := needHead(req); err != nil {
 			return Result{}, fmt.Errorf("%w: %v", ErrBadArgs, err)
@@ -597,13 +594,13 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 		res.Effects = []Effect{{Kind: EffectRun, Allow: true, Press: press, RunFx: &RunFx{Request: &EffectReq{Action: a.Effect, Args: req}}}}
 	case RunAgent:
 		msg := PressNotice(a.Label, title, a.Prompt)
-		// V0.71: every press runs until its result lands, so a second
+		// every press runs until its result lands, so a second
 		// press is "It is running"; a new thread follows this one.
 		if a.In == "new" {
 			res.Effects = []Effect{{Kind: EffectThread, Press: press, SendFx: &SendFx{Text: msg}, ThreadFx: &ThreadFx{Cwd: t.Cwd, Project: t.ProjectID}}}
 		} else {
 			res.Effects = []Effect{{Kind: EffectSend, Press: press, SendFx: &SendFx{Text: msg}}}
-			markStarting(t, now) // V0.thread-claims: the press starts a turn
+			markStarting(t, now) // the press starts a turn
 		}
 	case RunScript:
 		dir := a.Cwd
@@ -620,11 +617,11 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // PressTwice is how close a second press of one action counts as the same
-// press (V0.71).
+// press.
 const PressTwice = 2 * time.Second
 
 // trimRuns keeps a holder's newest maxRuns runs, and the newest run of every
-// action it still offers (V0.run-card-keeps-run): a standing card whose run is
+// action it still offers: a standing card whose run is
 // dropped looks as if it never ran, so it would wait in the dock again with a
 // plain Run, and a running one could be started a second time.
 func trimRuns(runs []ActionRun, offers []ActionSpec) []ActionRun {
@@ -676,8 +673,7 @@ type (
 	OfferReply struct {
 		Label, Where string
 		Removed      bool
-		// Replaced: the whys of the earlier cards this run request replaced
-		// (V0.run-card-replaces).
+		// Replaced: the whys of the earlier cards this run request replaced.
 		Replaced []string
 	}
 )

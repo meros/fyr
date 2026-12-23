@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Settling (SPEC 13.1 `e` and `m`, V0.59 (7), #33, #46, V0.203). Settle
+// Settling (SPEC 13.1 `e` and `m`, #33, #46). Settle
 // settles now. A thread settles later only when a settle Rule was armed for
 // it: its work is done, or a change reached a phase ("when merged" is the main change reaching landed). The owner and
 // the agent may arm several; the first that fires settles the thread, and
@@ -20,7 +20,7 @@ import (
 type Settle struct {
 	At *time.Time `json:"at,omitempty"`
 	// Delivery and Why are what the agent delivered when Fyr settled the
-	// thread on its word (V0.delivered); the settled row says so.
+	// thread on its word; the settled row says so.
 	Delivery *Delivery `json:"delivery,omitempty"`
 	Why      string    `json:"why,omitempty"`
 }
@@ -38,18 +38,18 @@ func settleRule(id, about string, w When, by string, also ...When) Rule {
 // left to wait for: Settle does it now.
 const SettleDoneIdle = "Nothing to wait for"
 
-// SettleWhenDone arms "settle when the work is done" (V0.203, WorkDone).
+// SettleWhenDone arms "settle when the work is done" (WorkDone).
 func SettleWhenDone(t *Thread, by string, now time.Time) {
 	ArmRule(t, settleRule(settleDoneRule, "", When{Kind: WhenWorkDone}, by), now)
 }
 
-// WorkDoneAt reports that nothing is left on the thread at now (V0.203): no
+// WorkDoneAt reports that nothing is left on the thread at now: no
 // work goes on, nothing waits for the owner, and nothing is open on any
 // adapter (NothingOpen, decision 0053). The thread's
 // own settle Rules do not count as work: they are what waits for this
-// (V0.quota-wait: a quota wait ends at its reset).
+// (a quota wait ends at its reset).
 func WorkDoneAt(t *Thread, now time.Time) bool {
-	// V0.settle-keeps-wake: a wake-up SettleWakeAhead or more ahead is not
+	// a wake-up SettleWakeAhead or more ahead is not
 	// work going on either: it stays armed while the thread is settled.
 	counts := func(r Rule) bool { return r.Purpose != PurposeSettle && !farWake(r, now) }
 	if NeedsOwnerNowAt(t, now) || workGoing(t, counts, now) {
@@ -60,7 +60,7 @@ func WorkDoneAt(t *Thread, now time.Time) bool {
 
 // settleWhenWorkDone fires the thread's Rules that read workDone (the
 // owner's "settle when done" among them) when they hold: due skips every
-// such Rule, so this takes each one (V0.one-predicate (2)). It runs last in
+// such Rule, so this takes each one. It runs last in
 // Reduce, as wakeWhenDone does: what ends the work is read only after the
 // merge asks are gated and the agent's notices are queued. A feed.take is
 // skipped: the notice has left the queue and its turn has not begun.
@@ -97,8 +97,7 @@ func SettleWhenReached(t *Thread, changeID string, phase Phase, by string, now t
 
 // SettleWhenMerged arms "settle when merged" (SPEC 13.1 `m`, #32): the
 // thread settles when its main change lands, no other PR of the thread
-// is open, and nothing else of its work is (V0.settle-merge-fixes (2),
-// V0.open-work). It reports false when the thread has
+// is open, and nothing else of its work is. It reports false when the thread has
 // no open main PR.
 func SettleWhenMerged(t *Thread, by string, now time.Time) bool {
 	c := OpenMain(t)
@@ -109,11 +108,10 @@ func SettleWhenMerged(t *Thread, by string, now time.Time) bool {
 	return true
 }
 
-// settleNow settles the thread and clears every settle Rule and the pin
-// (V0.104).
+// settleNow settles the thread and clears every settle Rule and the pin.
 func settleNow(t *Thread, now time.Time) {
 	t.Settle = Settle{At: &now}
-	if a := t.SettleAsk; a != nil { // V0.delivered: the settled row keeps what was delivered
+	if a := t.SettleAsk; a != nil { // the settled row keeps what was delivered
 		t.Settle.Delivery, t.Settle.Why = a.Delivery, a.Why
 	}
 	t.Starting = nil
@@ -123,7 +121,7 @@ func settleNow(t *Thread, now time.Time) {
 	t.PinnedAt = nil
 	t.SettleAsk = nil
 	t.Hold = nil
-	t.Plan = nil // V0.agent-plan: the work it listed is done
+	t.Plan = nil // the work it listed is done
 	DropSettleRules(t)
 }
 
@@ -140,13 +138,13 @@ func dropSettleDone(t *Thread) {
 
 // autoSettle is a settle Rule that the owner did not arm: the agent's
 // watch (once also settle_when), or Fyr's own. It never fires while the thread is
-// pinned, and unpin drops it (V0.106). The owner's Settle, now or deferred
+// pinned, and unpin drops it. The owner's Settle, now or deferred
 // (when done, when merged), is the owner's press and still fires.
 func autoSettle(r Rule) bool { return r.Purpose == PurposeSettle && r.CreatedBy != ByOwner }
 
-// DropAutoSettle disarms the settle Rules the owner did not arm (V0.106).
+// DropAutoSettle disarms the settle Rules the owner did not arm.
 // The agent's auto delivery waited for the pin too: it becomes the
-// owner's Settle chip (V0.delivered), so the word is not lost.
+// owner's Settle chip, so the word is not lost.
 func DropAutoSettle(t *Thread) {
 	DropRules(t, autoSettle)
 	if t.SettleAsk != nil {
@@ -155,7 +153,7 @@ func DropAutoSettle(t *Thread) {
 }
 
 // settlesWhenDoneByOwner reports a "settle when done" that will fire: the
-// owner's, or anyone's on a thread that is not pinned (V0.106).
+// owner's, or anyone's on a thread that is not pinned.
 func settlesWhenDoneByOwner(t *Thread) bool {
 	r := FindRule(t, settleDoneRule)
 	return r != nil && (t.PinnedAt == nil || !autoSettle(*r))
@@ -165,7 +163,7 @@ func settlesWhenDoneByOwner(t *Thread) bool {
 func Settling(t *Thread) bool { return len(RulesOf(t, PurposeSettle)) > 0 }
 
 // SettlesWhenDone reports an armed "settle when done", or the agent's
-// delivery that Fyr settles once nothing waits (V0.delivered).
+// delivery that Fyr settles once nothing waits.
 func SettlesWhenDone(t *Thread) bool {
 	return FindRule(t, settleDoneRule) != nil || (t.SettleAsk != nil && t.SettleAsk.Auto)
 }
@@ -214,13 +212,13 @@ func SettleWhenChange(t *Thread) *SettleOn {
 	return first
 }
 
-// SettleAsk is the agent's word that its work is done (V0.settle-request):
-// when it said so, why, and what it delivered (V0.delivered).
+// SettleAsk is the agent's word that its work is done:
+// when it said so, why, and what it delivered.
 type SettleAsk struct {
 	At  time.Time `json:"at"`
 	Why string    `json:"why,omitempty"`
 	// Goal is the goal whose settle rule covered the thread when the agent
-	// asked (V0.goal-rules, goalSettle).
+	// asked (goalSettle).
 	Goal string `json:"goal,omitempty"`
 	// Delivery is what the agent delivered and where; nil for a word that
 	// names none (an older agent): that one only ever offers the chip.
@@ -237,8 +235,7 @@ const (
 	SettleAskShown = "shown"
 )
 
-// reduceSettleRequest is the agent's settle_request (V0.settle-request,
-// V0.delivered): its work is delivered and nothing it asked waits. args.kind
+// reduceSettleRequest is the agent's settle_request: its work is delivered and nothing it asked waits. args.kind
 // and args.ref say what and where; core checks what it can read (a landed
 // change, a Run card's exit) and the engine passes the host's proof for the
 // rest. On a project that settles on request (args.auto, which the engine
@@ -254,7 +251,7 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if t.Settle.At != nil {
 		return Result{}, errors.New("the thread is already settled")
 	}
-	if t.Hold != nil { // V0.hold-and-stopped
+	if t.Hold != nil {
 		return Result{}, reject(RejectConflict, "this thread is on hold, so it cannot settle: Fyr wakes you when the hold is over")
 	}
 	var d *Delivery
@@ -280,7 +277,7 @@ func reduceSettleRequest(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // keepsSettled reports a wake-up that settling does not suspend
-// (V0.settle-keeps-wake, SPEC 7.4): the agent's or the owner's watch on a
+// (SPEC 7.4): the agent's or the owner's watch on a
 // time or a quota reset that notifies. It has a time, so the owner sees on
 // the settled row when the thread comes back and can cancel it there; a
 // watch on a change or a run has none and still waits while settled.
@@ -290,18 +287,17 @@ func keepsSettled(r Rule) bool {
 }
 
 // farWake reports an armed wake-up SettleWakeAhead or more after now: the
-// thread may settle with it (V0.settle-keeps-wake).
+// thread may settle with it.
 func farWake(r Rule, now time.Time) bool {
 	return keepsSettled(r) && r.Status == RuleArmed && !r.When.At.Before(now.Add(SettleWakeAhead))
 }
 
 // SettleWakeAhead is how far ahead a wake-up must be for the thread to
-// settle with it armed (V0.settle-keeps-wake): a nearer one is work still
+// settle with it armed: a nearer one is work still
 // going on.
 const SettleWakeAhead = 4 * time.Hour
 
-// SettledWakeLate is how late a wake-up may fire on a settled thread
-// (V0.settled-overdue-wake): one whose time passed longer ago (the host was
+// SettledWakeLate is how late a wake-up may fire on a settled thread: one whose time passed longer ago (the host was
 // down, or it was suspended by an older rule) is dropped, not fired, so it
 // never brings back a thread the owner settled.
 const SettledWakeLate = time.Hour
@@ -310,10 +306,10 @@ const SettledWakeLate = time.Hour
 const EventRuleDropped = "rule.dropped"
 
 // dropOverdueWakes removes the wake-ups of a settled thread whose time passed
-// more than SettledWakeLate ago (V0.settled-overdue-wake), before any Rule is
+// more than SettledWakeLate ago, before any Rule is
 // resumed or evaluated: they would fire at once and unsettle the thread. That
-// covers a host that was down when one came due and a wake suspended by
-// settle under the rule before V0.settle-keeps-wake. Each drop is an event
+// covers a host that was down when one came due and a legacy wake suspended by
+// settle. Each drop is an event
 // the agent reads at its next run (notice watch.dropped); it wakes nothing.
 func dropOverdueWakes(t *Thread, now time.Time) []Event {
 	if t.Settle.At == nil {

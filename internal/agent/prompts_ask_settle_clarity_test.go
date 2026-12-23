@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/engine/tools"
 )
 
-// V0.ask-settle-clarity: an ask states what is live or tried and shows a
+// an ask states what is live or tried and shows a
 // visual choice's alternatives; work left to another thread or person does
 // not keep this thread open, while the agent's own waits still do.
 func TestAskAndSettleGuidanceClarity(t *testing.T) {

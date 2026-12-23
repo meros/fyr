@@ -1,7 +1,7 @@
-// V0.project-priority: a new waiter goes ahead of the waiters of a lower
+// a new waiter goes ahead of the waiters of a lower
 // project priority, never ahead of an equal or higher one, a priority wait,
 // or a waiter that has waited RankAfter; the queued keep their order.
-// V0.guard-priority: high goes ahead of low however long low waited.
+// high goes ahead of low however long low waited.
 package slots
 
 import (
@@ -49,7 +49,7 @@ func TestVProjectPriorityKeepsTheOwnersOrderAndPriorityWaits(t *testing.T) {
 	p.Acquire("holder", resource.Test)
 	p.Acquire("lo", resource.Test)
 	p.Acquire("n", resource.Test)
-	// The owner puts lo first (V0.137); it keeps its place ahead of n. A
+	// The owner puts lo first; it keeps its place ahead of n. A
 	// later high one goes ahead of both, behind the deploy's priority wait;
 	// a later normal one goes after n, the last waiter of its rank.
 	p.Reorder([]string{"lo", "n"})
@@ -91,7 +91,7 @@ func TestVProjectPriorityStarvesNoOne(t *testing.T) {
 	}
 }
 
-// V0.guard-priority: a new high waiter goes ahead of every low waiter however
+// a new high waiter goes ahead of every low waiter however
 // long they waited (a busy day queued a dozen low jobs for over an hour, and
 // each new high job went behind all of them), and behind a priority wait and
 // the high ones before it. Where an old normal waiter stands behind a low
@@ -115,7 +115,7 @@ func TestGuardPriorityHighGoesAheadOfLowAlways(t *testing.T) {
 	}
 }
 
-// V0.guard-priority: a low job does not backfill past a high head, even under
+// a low job does not backfill past a high head, even under
 // the cap; an instant one still does, and a normal one as before.
 func TestGuardPriorityLowNeverPassesAHighHead(t *testing.T) {
 	now := time.Unix(1000, 0)

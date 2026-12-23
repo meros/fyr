@@ -9,7 +9,7 @@ import (
 )
 
 // fakeForge is a Forge whose methods a test sets; a method left nil fails.
-// With e and t set, a call under e.mu fails the test (V0.147), as guardDeps
+// With e and t set, a call under e.mu fails the test, as guardDeps
 // checks the func dependencies.
 type fakeForge struct {
 	e *Engine

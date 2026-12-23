@@ -45,7 +45,7 @@ func (f *fakeAPI) run(_ context.Context, args ...string) ([]byte, error) {
 	return []byte(http(200, tag, b)), nil
 }
 
-// V0.173: a 304 costs nothing: the second read of an unchanged path sends
+// a 304 costs nothing: the second read of an unchanged path sends
 // the ETag and gets the stored body back.
 func TestETagSecondReadIsFree(t *testing.T) {
 	var etags ETags
@@ -65,7 +65,7 @@ func TestETagSecondReadIsFree(t *testing.T) {
 	}
 }
 
-// V0.173: the meter counts a 304 as free.
+// the meter counts a 304 as free.
 func TestMeterCounts304AsFree(t *testing.T) {
 	var etags ETags
 	f := &fakeAPI{body: map[string]string{"repos/o/r/deployments?sha=m&per_page=30": `[]`}}
@@ -100,7 +100,7 @@ func TestKind(t *testing.T) {
 	}
 }
 
-// V0.173: the hourly line names the top kinds and the account's rate.
+// the hourly line names the top kinds and the account's rate.
 func TestMeterRollSummary(t *testing.T) {
 	at := time.Date(2026, 11, 17, 19, 0, 0, 0, time.Local)
 	m := &Meter{Now: func() time.Time { return at }}

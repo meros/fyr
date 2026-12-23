@@ -1,5 +1,4 @@
-// Package runner holds the agent CLI processes outside fyrd (SPEC 0.5
-// V0.90, decision 0023). The launcher runs a Server, which never restarts
+// Package runner holds the agent CLI processes outside fyrd (decision 0023). The launcher runs a Server, which never restarts
 // with fyrd: it starts each CLI, keeps its stdin and stdout, and buffers
 // what the CLI writes while no fyrd listens. A new fyrd (a deploy, a crash)
 // lists the processes, attaches to each, and reads on from what the last
@@ -33,7 +32,7 @@ import (
 )
 
 // Version is the protocol version. A fyrd that gets another one from list
-// starts its processes as its own children, as before V0.90.
+// falls back to starting processes as its own children.
 const Version = 1
 
 // Spawn is how to start one process.
@@ -48,7 +47,7 @@ type Spawn struct {
 	Dir    string   `json:"dir,omitempty"`
 	// Env is the whole environment: the runner adds nothing of its own.
 	Env []string `json:"env,omitempty"`
-	// Cgroup is the directory the process starts in (V0.80); "" is the
+	// Cgroup is the directory the process starts in; "" is the
 	// runner's.
 	Cgroup string `json:"cgroup,omitempty"`
 	// Meta is fyrd's data about the process; list gives it back.
@@ -65,7 +64,7 @@ type Proc struct {
 	Exited  bool            `json:"exited,omitempty"`
 	// Linked: a fyrd holds a link to it now.
 	Linked bool `json:"linked,omitempty"`
-	// InputClosed: its stdin is closed (V0.143). The CLI reads nothing
+	// InputClosed: its stdin is closed. The CLI reads nothing
 	// more; it lives on only for its background work.
 	InputClosed bool `json:"inputClosed,omitempty"`
 }

@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.thread-change-pr-twins: two changes never hold one PR, whoever made them.
+// two changes never hold one PR, whoever made them.
 
 func twinThread() *Thread {
 	at := ct0

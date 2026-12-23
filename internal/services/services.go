@@ -1,6 +1,6 @@
 package services
 
-// V0.services-not-jobs (decision 0036 (D)): services are not jobs. A process
+// decision 0036 (D): services are not jobs. A process
 // whose command matches a service pattern (a dev stack, a dev server, `docker
 // compose up`) and the containers of a compose project a thread started are
 // the thread's services. Their memory is reserved from their learned peak (a
@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	// serviceComposeKey: each thread's started compose projects (V0.compose-persist).
+	// serviceComposeKey: each thread's started compose projects.
 	serviceComposeKey = "service-compose"
 	// serviceNoticedKey: when each thread was last told about its containers.
 	serviceNoticedKey = "service-noticed"
@@ -75,7 +75,7 @@ type Services struct {
 	mu      sync.Mutex
 	loaded  bool
 	compose map[string]map[string]time.Time // thread → compose project → when it was started
-	peaks   learn.ServicePeaks              // class → decaying max (V0.cgroup-learn)
+	peaks   learn.ServicePeaks              // class → decaying max
 	saved   time.Time
 	noticed map[string]time.Time
 	pub     atomic.Pointer[map[string][]Service]
@@ -266,8 +266,7 @@ func (s *Services) loadLocked() {
 	}
 }
 
-// saveComposeLocked keeps each thread's started compose projects
-// (V0.compose-persist), so detached containers outlive a fyrd restart. Holds s.mu.
+// saveComposeLocked keeps each thread's started compose projects, so detached containers outlive a fyrd restart. Holds s.mu.
 func (s *Services) saveComposeLocked() {
 	for th, ps := range s.compose {
 		if len(ps) == 0 {
@@ -287,7 +286,7 @@ func (s *Services) saveComposeLocked() {
 }
 
 // saveNoticedLocked keeps when each thread was last told about its
-// containers (V0.survive-update), so a restart does not tell it again within
+// containers, so a restart does not tell it again within
 // serviceNoticeEvery; an entry older than that is dropped. Holds s.mu.
 func (s *Services) saveNoticedLocked(now time.Time) {
 	for th, at := range s.noticed {
@@ -465,7 +464,7 @@ func (s *Services) Tick(tr *cgroup.Tree, threads []string) {
 
 // read finds thread's service processes from its cgroup.
 func (s *Services) read(tr *cgroup.Tree, thread string) []Service {
-	td := tr.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(thread, "_")) // its scope, or agents/<thread> (V0.agents-unit)
+	td := tr.ThreadDir(cgroup.UnsafeChars.ReplaceAllString(thread, "_")) // its scope, or agents/<thread>
 	proc := s.proc()
 	table := map[int]procEntry{}
 	for _, p := range cgroup.UndeclaredPids(td) {

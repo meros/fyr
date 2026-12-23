@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.quiet-void-notyet: a void ask on a done change and the owner's Not yet
+// a void ask on a done change and the owner's Not yet
 // wait for the agent's next step; the other results still wake it.
 
 // queuedWith is the agent's queued notice whose text has want, or nil.
@@ -29,7 +29,7 @@ func hasEffectKind(res Result, k EffectKind) bool {
 	return false
 }
 
-// V0.external-merge-void-wake (amends V0.quiet-void-notyet (1)): when a PR with
+// when a PR with
 // an open or held pr.merge ask merges outside Fyr and neither settle nor then
 // was given, the void notice wakes the agent with clear next-step text.
 func TestVoidAskOnExternalMergeWakesWithoutSettleOrThen(t *testing.T) {
@@ -101,7 +101,7 @@ func TestVoidAskOnExternalMergeWakesWithoutSettleOrThen(t *testing.T) {
 	})
 }
 
-// V0.external-merge-void-wake (amends V0.quiet-void-notyet (1)): when settle or
+// when settle or
 // then is set on an open or held pr.merge ask, an external merge keeps the void
 // notice Next and lets settleOnLand / armThenOnLand handle the landing.
 func TestVoidAskOnExternalMergeStaysNextWithSettleOrThen(t *testing.T) {
@@ -164,7 +164,7 @@ func TestVoidAskOnExternalMergeStaysNextWithSettleOrThen(t *testing.T) {
 	}
 }
 
-// V0.quiet-void-notyet (1), V0.external-merge-void-wake: voiding a merge ask
+// voiding a merge ask
 // because the change is marked done, abandoned, or reverted stays Next.
 func TestVoidAskOnEndedOrDoneChangeIsNext(t *testing.T) {
 	t.Parallel()
@@ -257,7 +257,7 @@ func TestVoidAskOnEndedOrDoneChangeIsNext(t *testing.T) {
 	})
 }
 
-// V0.quiet-void-notyet (1), (3): the void notice of an archived thread is
+// the void notice of an archived thread is
 // not about a done change and keeps its wake.
 func TestVoidAskForOtherReasonWakes(t *testing.T) {
 	t.Parallel()
@@ -297,7 +297,7 @@ func declined(t *testing.T, extra Args) (*Thread, Result, time.Time) {
 	return th, res, green
 }
 
-// V0.quiet-void-notyet (2): Not yet is queued Next, and a new merge ask on
+// Not yet is queued Next, and a new merge ask on
 // the same head is refused with the reason, so the agent hears it even if
 // it asks before the notice reached it.
 func TestNotYetIsNextAndHoldsTheHead(t *testing.T) {
@@ -328,7 +328,7 @@ func TestNotYetIsNextAndHoldsTheHead(t *testing.T) {
 	}
 }
 
-// V0.quiet-void-notyet (3): Change… and a plain decline still wake.
+// Change… and a plain decline still wake.
 func TestChangeDeclineStillWakes(t *testing.T) {
 	t.Parallel()
 	for _, extra := range []Args{{"reason": DeclineChange, "text": "split it"}, nil} {
@@ -345,7 +345,7 @@ func TestChangeDeclineStillWakes(t *testing.T) {
 	}
 }
 
-// V0.quiet-void-notyet (2): the owner's message lifts Not yet; another
+// the owner's message lifts Not yet; another
 // thread's message does not.
 func TestNotYetLiftsOnTheOwnersMessage(t *testing.T) {
 	t.Parallel()

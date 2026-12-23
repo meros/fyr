@@ -1,4 +1,4 @@
-// V0.undeclared-hard-learn: a learned class ran anyway when the host had no
+// a learned class ran anyway when the host had no
 // room, so `yarn smoke` grew to 9.9 GB of a 12 GB budget in a thread's
 // undeclared cgroup. Work that grows past HardMemory unadmitted makes its
 // class hard: its next run waits for admission.
@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// V0.heavy-detection: `yarn smoke` is a default now; a repo tool stands in for it.
+// `yarn smoke` is a default now; a repo tool stands in for it.
 const smoke = "tools/qa smoke > /tmp/s/smoke.log 2>&1; echo exit=$?; tail -15 /tmp/s/smoke.log"
 
 func TestHardLearnALearnedClassThatGrewBigWaits(t *testing.T) {

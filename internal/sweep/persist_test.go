@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.persist-runtime-state: a repository's hourly PR-head fetch is not
+// a repository's hourly PR-head fetch is not
 // repeated because fyrd restarted.
 func TestPullFetchTimesSurviveRestart(t *testing.T) {
 	t.Parallel()

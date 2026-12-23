@@ -1,6 +1,6 @@
 package github
 
-// The CI runs and statuses of a head, for the merge train (V0.merge-train):
+// The CI runs and statuses of a head, for the merge train:
 // a head's commit status by name, its pull_request runs still going, and
 // the cancel of one run.
 

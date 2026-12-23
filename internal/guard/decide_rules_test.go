@@ -10,7 +10,7 @@ import (
 )
 
 func TestS2DecideByTheRules(t *testing.T) {
-	// V0.163: a host of 4 cores and 8 GiB; the prior (1/N of N 2) is 2 cores and 4 GiB.
+	// a host of 4 cores and 8 GiB; the prior (1/N of N 2) is 2 cores and 4 GiB.
 	p := resource.Policy{SlowdownMax: 1.5, MemoryReserve: 0.10}
 	host := func(slow, free float64, st resource.Stall) resource.Signals {
 		return resource.Signals{Provider: "cgroups", Slowdown: f(slow), Headroom: f(free), Stall: st, CPU: 4, Memory: 8 * gb}
@@ -35,7 +35,7 @@ func TestS2DecideByTheRules(t *testing.T) {
 		{"memory short holds even with nothing running", host(1, 0.06, resource.StallOK), nil, job, false, "memory: 6 % free"},
 		{"an elevated stall alone holds nothing (cache reclaim at memory.high)", host(1, 0.6, resource.StallElevated), nil, job, true, ""},
 		{"a critical stall holds", host(1, 0.6, resource.StallCritical), nil, job, false, "memory stalls (critical)"},
-		// V0.guard-agents-stall: the agents' own stall, with the host's fine.
+		// the agents' own stall, with the host's fine.
 		{"the agents' critical stall holds", resource.Signals{Provider: "cgroups", Slowdown: f(1), Headroom: f(0.6), Stall: resource.StallOK, AgentsStall: resource.StallCritical, CPU: 4, Memory: 8 * gb}, nil, job, false, "the agents' memory stalls (critical)"},
 		{"near oomd's limit holds", resource.Signals{Provider: "cgroups", Slowdown: f(1), Headroom: f(0.6), Stall: resource.StallOK, UnitStall: f(55), OomdLimit: 60, CPU: 4, Memory: 8 * gb}, nil, job, false, "memory stalls near oomd's limit (55 % of 60 %)"},
 		{"no provider: the fixed count", resource.Signals{}, []resource.Need{job}, job, true, ""},

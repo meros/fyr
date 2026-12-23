@@ -51,7 +51,7 @@ func byID(fs []Found) map[string]Found {
 	return m
 }
 
-// SPEC 0.5 V0.50 (3): detection on a fixture home reads, runs nothing and
+// detection on a fixture home reads, runs nothing and
 // keeps no secret value.
 func TestDetect(t *testing.T) {
 	t.Parallel()
@@ -182,7 +182,7 @@ func TestUpdateDeleteAndQuotaIdentity(t *testing.T) {
 	if len(svc.Snapshot()) != 3 {
 		t.Fatal("one status per profile")
 	}
-	// V0.120: turning the default off needs another star in the same update.
+	// turning the default off needs another star in the same update.
 	if rep := r.Run(cmd("provider.update", map[string]any{"id": "claudeAcme", "models": []any{"claude-sonnet-5-5", "my-custom"}, "defaultModel": "claude-sonnet-5-5", "defaultEffort": "high"})); !rep.OK {
 		t.Fatal(rep.Error)
 	}
@@ -202,7 +202,7 @@ func TestUpdateDeleteAndQuotaIdentity(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.50 (found live 14 Nov): an account that logs in with a token
+// found live 14 Nov: an account that logs in with a token
 // never shares the quota of the login folder it points at, and it is not
 // offered for new threads or Hand over until its token is set.
 func TestTokenLoginOwnIdentityAndUnavailable(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Device is this app as a native push device (V0.mac-notify, as Fyr.app):
+// Device is this app as a native push device (as Fyr.app):
 // it stores itself on the owner socket, follows its stream across fyrd's
 // restarts and updates, and answers the page's fyrPush bridge (web/src/pwa.ts)
 // so Settings → Notifications works in the window as on a phone: the bell,

@@ -11,13 +11,13 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// The agent's work with other threads (V0.22): thread_send, thread_rename
+// The agent's work with other threads: thread_send, thread_rename
 // and thread_new.
 
 // threadWorkHost is what those tools do on the engine.
 type threadWorkHost interface {
 	// SendToThread delivers a message from self to thread id, or keeps it
-	// until the owner answers id's open card (V0.kept-sends), and returns
+	// until the owner answers id's open card, and returns
 	// id's title.
 	SendToThread(self, id, text string) (title string, kept bool, err error)
 	// MakeTitle writes a thread's title from its conversation with a small
@@ -67,7 +67,7 @@ func threadRenameTool(h Host) mcp.Tool {
 			}
 			title := a.Title
 			if a.Regenerate {
-				// V0.108: no call for a name the owner keeps.
+				// no call for a name the owner keeps.
 				if err := core.CanWrite(core.FieldThreadTitle, core.ByAgent, t.TitleBy, "this thread"); err != nil {
 					return "", err
 				}
@@ -96,7 +96,7 @@ func threadNewTool(h Host) mcp.Tool {
 	}
 	return mcp.Typed(toolname.ThreadNew, "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
 		func(_ context.Context, self string, a args) (string, error) {
-			if strings.TrimSpace(a.Text) == "" { // V0.empty-thread-start is the owner's: an agent's thread carries its brief
+			if strings.TrimSpace(a.Text) == "" { // empty-thread start is the owner's only; an agent's thread carries its brief
 				return "", errors.New("text is required: the new thread's first message, a full brief")
 			}
 			args := core.Args{}

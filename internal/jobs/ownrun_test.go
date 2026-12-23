@@ -27,7 +27,7 @@ func ownHost() (j *Jobs, now *time.Time, r *cgroup.Reading) {
 	return j, now, r
 }
 
-// V0.short-class: a command teaches its class from its own start to its own
+// a command teaches its class from its own start to its own
 // end: neither the wait at the gate, nor the hold's tail, nor a tick is in it.
 // A run that no tick saw teaches too.
 func TestACommandTeachesItsOwnRun(t *testing.T) {
@@ -52,7 +52,7 @@ func TestACommandTeachesItsOwnRun(t *testing.T) {
 	}
 }
 
-// V0.short-class: the hold of a command that taught its own run adds nothing,
+// the hold of a command that taught its own run adds nothing,
 // however long the pool kept it.
 func TestTheHoldDoesNotTeachAgain(t *testing.T) {
 	j, now, r := ownHost()
@@ -75,7 +75,7 @@ func TestTheHoldDoesNotTeachAgain(t *testing.T) {
 	}
 }
 
-// V0.short-class: a helper beside a background job learns its own wall, and
+// a helper beside a background job learns its own wall, and
 // the job's CPU and memory are no more than a bound; the job's hold does not
 // count as its own clean run either.
 func TestAHelperBesideAJobIsShared(t *testing.T) {
@@ -119,7 +119,7 @@ func TestAHelperBesideAJobIsShared(t *testing.T) {
 	}
 }
 
-// V0.short-class: a denied command never started, so it teaches nothing.
+// a denied command never started, so it teaches nothing.
 func TestADeniedCommandTeachesNothing(t *testing.T) {
 	j, now, _ := ownHost()
 	j.SawCall("t_a", "tu1", "make test", false)
@@ -141,7 +141,7 @@ func tickOf(j *Jobs, p *slots.Pool, now *time.Time, r *cgroup.Reading) func() {
 	return func() { j.Tick(nil, map[string]cgroup.Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
 }
 
-// V0.own-run-peak: a command that waits at the gate runs nothing: the hold it
+// a command that waits at the gate runs nothing: the hold it
 // waits beside is not its, and it is measured by itself once it starts, also
 // when that hold ended meanwhile.
 func TestAQueuedCommandIsNotTheHoldsAndIsMeasuredLater(t *testing.T) {
@@ -182,7 +182,7 @@ func TestAQueuedCommandIsNotTheHoldsAndIsMeasuredLater(t *testing.T) {
 	}
 }
 
-// V0.own-run-peak: a grow's grant replaces the hold under a running command;
+// a grow's grant replaces the hold under a running command;
 // the command is still measured whole, once.
 func TestACommandOutlivesAReplacedHold(t *testing.T) {
 	j, now, r := ownHost()
@@ -209,7 +209,7 @@ func TestACommandOutlivesAReplacedHold(t *testing.T) {
 	}
 }
 
-// V0.own-run-peak: without a peak a run is no own run: what it held at its end
+// without a peak a run is no own run: what it held at its end
 // says nothing of its highest.
 func TestARunWithoutAPeakIsNotItsOwn(t *testing.T) {
 	j, now, r := ownHost()
@@ -224,7 +224,7 @@ func TestARunWithoutAPeakIsNotItsOwn(t *testing.T) {
 	}
 }
 
-// V0.own-run-peak: the peak is read from the leaves Fyr owns, cli/ from its
+// the peak is read from the leaves Fyr owns, cli/ from its
 // use at the start and a job/ made for the run in full; a thread without a
 // cli/ has no peak.
 func TestThePeakIsTheLeaves(t *testing.T) {

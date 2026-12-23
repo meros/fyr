@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.143 (5): the agent is told not to hold a background Bash for
+// the agent is told not to hold a background Bash for
 // hours and how to run a long-lived process instead.
 func TestFyrPromptSaysNoHoursLongBackgroundBash(t *testing.T) {
 	t.Parallel()
@@ -16,7 +16,7 @@ func TestFyrPromptSaysNoHoursLongBackgroundBash(t *testing.T) {
 	}
 }
 
-// V0.195: how to wait for background work.
+// how to wait for background work.
 func TestFyrPromptSaysHowToWait(t *testing.T) {
 	t.Parallel()
 	for _, want := range []string{"run the job itself with Bash run_in_background", "Never detach a job and then poll", "loop under timeout", "exits when it cannot tell"} {

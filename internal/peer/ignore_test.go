@@ -1,6 +1,6 @@
 package peer
 
-// #259 (V0.lan-candidates): a found install is one row with every address it was
+// #259: a found install is one row with every address it was
 // heard at; one that claims a member's address or name says so; Ignore hides it, is
 // kept across a restart, and is undone from the ignored list.
 

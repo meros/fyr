@@ -9,8 +9,7 @@ import (
 )
 
 // Conversation writes a thread's conversation from Fyr's log as Markdown,
-// for a handover whose new agent reads the old conversation (SPEC 0.5
-// V0.45, rung 2). Subagent messages and tool output are left out; tool
+// for a handover whose new agent reads the old conversation (rung 2). Subagent messages and tool output are left out; tool
 // calls are one line each.
 func (e *Engine) Conversation(id string) (string, error) {
 	t, ok := e.Thread(id)

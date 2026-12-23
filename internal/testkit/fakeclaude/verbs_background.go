@@ -9,7 +9,7 @@ import (
 // The verbs that leave work running after their turn: background agents
 // and commands, and the turns the CLI begins by itself when they end.
 
-// agentBG: V0.agentbg-test-flake: emit progress deterministically and hold
+// agentBG: emit progress deterministically and hold
 // completion on an optional gate file instead of wall-clock sleeps.
 func (f *fake) agentBG(text string) {
 	first, _, _ := strings.Cut(text, "\n")
@@ -70,7 +70,7 @@ func (f *fake) bgWait(text string) {
 	f.write(msg{"type": "system", "subtype": "task_started", "task_id": "bw1", "description": "Wait for the build", "task_type": "local_bash", "is_backgrounded": true})
 	f.assistant(msg{"type": "text", "text": "waiting for the build"})
 	// The task counts before the result: a reader that closes stdin on
-	// the result must find the exit waiting for it (V0.fix-flakes).
+	// the result must find the exit waiting for it.
 	f.bgwg.Add(1)
 	f.result(false, "success", "turn 1")
 	go func() {
@@ -99,10 +99,10 @@ func (f *fake) bgWait(text string) {
 	}()
 }
 
-// bgStuck: V0.195: a background command that never ends, as a wait whose
+// bgStuck: a background command that never ends, as a wait whose
 // condition can no longer turn true does. bgremote is a wait on a remote
-// system (V0.quiet-remote-wait); bgnix delegates compilation to nix-daemon
-// in another cgroup (V0.quiet-nix-daemon).
+// system; bgnix delegates compilation to nix-daemon
+// in another cgroup.
 func (f *fake) bgStuck(word string) {
 	tool, desc, cmd := "Bash", "Wait for both experiments to finish", "until false; do sleep 15; done"
 	switch word {
@@ -120,7 +120,7 @@ func (f *fake) bgStuck(word string) {
 	f.result(false, "success", "turn 1")
 }
 
-// deafVerb is deaf N (V0.143).
+// deafVerb is deaf N.
 func (f *fake) deafVerb(text string) {
 	ms := num(text, 3000)
 	task := msg{"task_id": "bd1", "task_type": "local_bash", "description": "Run the proxy"}

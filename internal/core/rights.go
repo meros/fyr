@@ -25,24 +25,24 @@ const (
 	FieldApprovalOK = FieldChangeCondition + "." + Field(CondApproval) + "=" + Field(CondOK)
 )
 
-// V0.116: a project's name, colour and image icon; the owner's is kept.
+// a project's name, colour and image icon; the owner's is kept.
 const (
 	FieldProjectName  Field = "project.name"
 	FieldProjectColor Field = "project.color"
 	FieldProjectImage Field = "project.image"
 )
 
-// V0.208: a host's icon and colour; the owner's is kept.
+// a host's icon and colour; the owner's is kept.
 const (
 	FieldHostIcon  Field = "host.icon"
 	FieldHostColor Field = "host.color"
 )
 
-// V0.goals-record: a goal's title and its points; the owner's are kept.
+// a goal's title and its points; the owner's are kept.
 const (
 	FieldGoalTitle Field = "goal.title"
 	FieldGoalPoint Field = "goal.point"
-	FieldGoalRule  Field = "goal.rule" // V0.goal-rules
+	FieldGoalRule  Field = "goal.rule"
 )
 
 // Right is one row of the table.
@@ -72,7 +72,7 @@ var Rights = []Right{
 	{Field: FieldThreadView, By: ownerOnly, Refuse: "only the owner turns the live view of %s on or off"},
 	{Field: FieldViewSeen, By: ownerOnly, Refuse: "only the owner sees %s"},
 	{Field: FieldChangePhase, By: anyone, Kept: observed, Over: agentOnly, Refuse: "Fyr observes %s; a report cannot change it"},
-	// V0.72: the owner's end of a change is kept against the agent and the facts.
+	// the owner's end of a change is kept against the agent and the facts.
 	{Field: FieldChangePhase, By: anyone, Kept: ownerOnly, Over: []string{ByAgent, ByObserved}, Refuse: "the owner ended %s; open a new change with another key"},
 	{Field: FieldChangeCondition, By: anyone, Kept: observed, Over: agentOnly, Refuse: "Fyr observes %s; a report cannot change it"},
 	{Field: FieldReviewOK, By: []string{ByOwner, ByObserved}, Refuse: "an agent cannot mark %s ok; ask the owner with change_request"},

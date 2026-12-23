@@ -1,4 +1,4 @@
-// SPEC V0.129 (1), decision 0028 slice 0: a thread's MCP token reaches the
+// decision 0028 slice 0: a thread's MCP token reaches the
 // CLI in a 0600 file, never on its command line, where /proc shows it to
 // every local user; the file is gone once the CLI has started.
 package agent

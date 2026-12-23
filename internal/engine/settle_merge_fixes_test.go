@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.settle-merge-fixes (4): another agent's message to a settled thread
+// another agent's message to a settled thread
 // unsettles it for the answer, and the thread settles again once that run
 // is over and nothing is left; the settle Rule that settled it had fired.
 func TestAgentMessageToSettledThreadSettlesAgain(t *testing.T) {
@@ -37,7 +37,7 @@ func TestAgentMessageToSettledThreadSettlesAgain(t *testing.T) {
 	}
 }
 
-// V0.settle-merge-fixes (1): a run that wrote "merge" at the start of a text
+// a run that wrote "merge" at the start of a text
 // on a thread with an open PR and no merge ask wakes the agent with the call
 // it should have made. Prose ("Merged.") does not.
 func TestMergeInTextIsNudged(t *testing.T) {

@@ -1,6 +1,6 @@
 package peer
 
-// The owner's invite (decision 0030 3.6 condition 3, V0.159): the way a tagged
+// The owner's invite (decision 0030 3.6 condition 3): the way a tagged
 // install, or a host on a LAN with no tailnet, joins. `fyr pair` (or Settings →
 // Hosts → Pair) on a member shows `fyr1-<install id>-<10 characters>` as text, a
 // QR code and a link; 10 minutes, single use, five wrong tries end it. The other
@@ -163,9 +163,9 @@ func (e *Env) joinInvite(w http.ResponseWriter, r *http.Request) {
 	if !httpguard.DecodeJSON(w, r, &req, 4096, "the join request is not JSON") {
 		return
 	}
-	// V0.180 (#261): port 0 is a joiner with no peer port. Since V0.174 the link is
-	// two-way and either side opens it, so it is paired as one that dials out only
-	// (decision 0030 Amendment 1, 4).
+	// port 0 is a joiner with no peer port. The link is two-way and either side
+	// opens it, so it is paired as one that dials out only (decision 0030
+	// Amendment 1, 4).
 	if req.Port < 0 || req.Port > 65535 {
 		http.Error(w, fmt.Sprintf("port: %d is not a port (1 to 65535, or 0 for an install that dials out only)", req.Port), http.StatusBadRequest)
 		return
@@ -264,8 +264,8 @@ type JoinRefused struct {
 
 func (j *JoinRefused) Error() string { return j.Msg }
 
-// refused words the inviter's no from the joiner's side. An inviter older than
-// V0.180 answers a join without a peer port (selfPort 0) with a bare "bad request".
+// refused words the inviter's no from the joiner's side. An older inviter
+// answers a join without a peer port (selfPort 0) with a bare "bad request".
 func refused(status int, body string, selfPort int) *JoinRefused {
 	body = strings.TrimSpace(body)
 	if body == "" {
@@ -455,7 +455,7 @@ func spoofOf(c Candidate, ms []roster.Member) string {
 // Candidates lists the nodes of the tailnet and the installs of the LAN that are not
 // members.
 func (e *Env) Candidates(ctx context.Context) []Candidate {
-	out := append([]Candidate{}, e.tailnetCandidates(ctx)...) // never nil: the client reads a list (V0.forget-front)
+	out := append([]Candidate{}, e.tailnetCandidates(ctx)...) // never nil: the client reads a list
 	return append(out, e.lanCandidates(ctx)...)
 }
 

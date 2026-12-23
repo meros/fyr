@@ -1,6 +1,6 @@
 package heavy
 
-// V0.heavy-nix-and-pre-push: inspect git pre-push hooks and local shell scripts
+// inspect git pre-push hooks and local shell scripts
 // for heavy work without executing them, cached by file mtime and size like
 // package.json and Makefile in scripts.go.
 

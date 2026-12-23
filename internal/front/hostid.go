@@ -10,15 +10,14 @@ import (
 	"github.com/meros/fyr/internal/identity"
 )
 
-// V0.124 (decision 0026, slice 1): every install has a key, and a host
+// decision 0026, slice 1: every install has a key, and a host
 // reports its id in its state. The front pins the id it first sees for each
 // host, by name, and says so when the host later reports another: a new
 // install under an old name (a reinstall, a second machine with the same
 // name). Nothing is refused yet; trust by key comes with the roster (slice 2).
 
 const (
-	// KindHostID trusts the id a host reports now in place of the pinned one
-	// (V0.124). It is the front's own command, as front.projectOrder is.
+	// KindHostID trusts the id a host reports now in place of the pinned one. It is the front's own command, as front.projectOrder is.
 	KindHostID = "front.hostId"
 	hostIDsKey = "front.hostIds"
 )
@@ -47,8 +46,8 @@ func (f *Front) savePinsLocked() error {
 	return f.opt.Store.SetKV(hostIDsKey, string(b))
 }
 
-// reportedID is the id the host sent in its state, or "" (a host older
-// than V0.124); the caller holds f.mu.
+// reportedID is the id the host sent in its state, or "" for an older host
+// that reports none; the caller holds f.mu.
 func (l *link) reportedID() string {
 	s, _ := l.env["hostId"].(string)
 	return s
@@ -105,27 +104,27 @@ func (f *Front) hostLocked(l *link) api.Host {
 	if d := l.env["deploy"]; d != nil {
 		h.Deploy = d
 	}
-	if u := l.env["update"]; u != nil { // V0.host-updates
+	if u := l.env["update"]; u != nil {
 		h.Update = u
 	}
-	if z := l.env["freeze"]; z != nil { // V0.freeze-all
+	if z := l.env["freeze"]; z != nil {
 		h.Freeze = z
 	}
 	if gp := groupProvidersOf(l.env["groupProviders"]); len(gp) > 0 { // decision 0047
 		h.GroupProviders = gp
 	}
-	// V0.170: what it runs on, for its mark.
+	// what it runs on, for its mark.
 	h.Machine, _ = l.env["machine"].(string)
 	h.OS, _ = l.env["os"].(string)
 	return h
 }
 
-// publishHostsLocked sends hosts[] as the stream event "hosts" (V0.124), so
+// publishHostsLocked sends hosts[] as the stream event "hosts", so
 // Settings → Hosts follows a host's state and id without a reload; the
 // caller holds f.mu.
 func (f *Front) publishHostsLocked() {
 	hs := []api.Host{}
-	for _, l := range f.orderedLocked() { // V0.132: the owner's order
+	for _, l := range f.orderedLocked() { // the owner's order
 		hs = append(hs, f.hostLocked(l))
 	}
 	b, err := json.Marshal(map[string]any{"hosts": hs})

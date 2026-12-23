@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: internal/access is the route access-class table;
+// internal/access is the route access-class table;
 // it imports only the standard library (never testing or other fyr packages).
 func TestAccessImports(t *testing.T) {
 	t.Parallel()

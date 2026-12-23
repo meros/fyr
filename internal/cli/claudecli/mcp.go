@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/launchenv"
 )
 
-// V0.provider-mcp: the MCP servers of a provider, through `claude mcp`
+// the MCP servers of a provider, through `claude mcp`
 // (2.1.327, checked 26 Nov 2026). The CLI has no JSON output for them:
 // `claude mcp list` prints one line per server after its health check,
 //

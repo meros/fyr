@@ -16,8 +16,7 @@ import (
 // callBudget bounds one git call of Facts and End.
 var callBudget = 3 * time.Second
 
-// runner runs git in dir for Facts and End. Each call has its own budget
-// (V0.gitfacts-budget-flake): one budget for all ten calls of Facts ran out
+// runner runs git in dir for Facts and End. Each call has its own budget: one budget for all ten calls of Facts ran out
 // on a busy host, where each start of git is slow, and left Head and Base
 // empty in a checkout that has both (End then read a live branch as gone).
 // A call that runs out means git hangs (a lock, a dead mount): every call
@@ -43,8 +42,7 @@ func runner(dir string) (run func(args ...string) (string, bool), hung func() bo
 	return run, hung
 }
 
-// Facts reads the branch facts of a checkout after a run (SPEC 0.5 V0.2,
-// V0.59 (3)): branch, base, commits ahead of the base, unpushed commits and
+// Facts reads the branch facts of a checkout after a run: branch, base, commits ahead of the base, unpushed commits and
 // changed files. Outside git, or on a timeout, only what was read is set.
 func Facts(dir string) core.GitFacts {
 	git, _ := runner(dir)
@@ -58,7 +56,7 @@ func Facts(dir string) core.GitFacts {
 	if u, ok := git("remote", "get-url", "origin"); ok {
 		g.Repo, origin = NormalizeRemote(u), true
 	} else {
-		// V0.local-repo-landed: a repo with no remote is named by its main
+		// a repo with no remote is named by its main
 		// checkout, the same in each of its worktrees (MakeWorktree names it
 		// so too), not by the worktree the run is in.
 		g.Repo = mainCheckout(git, g.Path)
@@ -75,7 +73,7 @@ func Facts(dir string) core.GitFacts {
 			}
 			g.BaseHead, _ = git("rev-parse", "--short", b)
 			if !origin {
-				g.Default = b // V0.local-repo-landed: its local main is the default branch
+				g.Default = b // its local main is the default branch
 			}
 			break
 		}
@@ -84,7 +82,7 @@ func Facts(dir string) core.GitFacts {
 		g.Unpushed, _ = strconv.Atoi(n)
 	} else if origin {
 		g.Unpushed = g.Ahead // no upstream: nothing of the branch is pushed
-	} // V0.local-repo-landed: with no remote there is nowhere to push
+	} // with no remote there is nowhere to push
 	if st, ok := git("status", "--porcelain"); ok && st != "" {
 		g.Dirty = len(strings.Split(st, "\n"))
 	}
@@ -116,10 +114,10 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 		return false, false, false // a timeout is no answer: the branch is not known to be gone
 	}
 	gone = tip == ""
-	// #51, V0.76 (1): a branch behind its base has nothing of its own to
+	// #51, a branch behind its base has nothing of its own to
 	// merge, so its tip's ancestor test answers true for every base that
 	// moved on. The test is on the head Fyr saw ahead of the base instead.
-	// V0.branch-landed-no-head (1): when Fyr never saw one (the work was
+	// when Fyr never saw one (the work was
 	// committed and merged within one run), the branch's reflog stands in
 	// for it: the newest commit made on the branch.
 	if lastHead == "" && !gone {
@@ -128,12 +126,12 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	if lastHead == "" {
 		return gone, false, true
 	}
-	// V0.local-merge-landed (1): a branch merged without a PR and left in
+	// a branch merged without a PR and left in
 	// place is level with its base, or behind it. Commits on it that are not
 	// on the base are work of its own still to land.
 	bases := []string{base}
 	if base == "" || base == "HEAD" {
-		// V0.local-repo-landed: a repo with no remote lands on its local
+		// a repo with no remote lands on its local
 		// main; "HEAD" is the base change_open stores there.
 		_, origin := git("remote", "get-url", "origin")
 		bases = baseCandidates(origin)
@@ -154,8 +152,7 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	return gone, false, true
 }
 
-// ownHead is the newest commit made on branch, read from its reflog
-// (V0.branch-landed-no-head (1)), or "" when git shows none. Only a commit
+// ownHead is the newest commit made on branch, read from its reflog, or "" when git shows none. Only a commit
 // made on the branch (commit, amend, cherry-pick, revert, am) proves work
 // of its own; a branch made at the base, fast-forwarded, reset or rebased
 // with no such commit has none, so it never reads as merged. A rebase
@@ -187,8 +184,7 @@ func ownHead(git func(args ...string) (string, bool), branch string) string {
 }
 
 // baseCandidates are the bases a branch is read against: origin's default
-// branch, and in a repo with no remote its local main or master
-// (V0.local-repo-landed).
+// branch, and in a repo with no remote its local main or master.
 func baseCandidates(origin bool) []string {
 	if origin {
 		return []string{"origin/HEAD", "origin/main", "origin/master"}

@@ -1,5 +1,4 @@
-// Package agent runs one `claude` process per thread (SPEC 0.5 V0.3,
-// V0.7, V0.12). It turns the stream into observations on the host and
+// Package agent runs one `claude` process per thread. It turns the stream into observations on the host and
 // turns permission requests into Decisions.
 package agent
 
@@ -75,85 +74,81 @@ type Host interface {
 
 type Config struct {
 	Profile  func(id string) provider.Profile
-	IdleStop time.Duration // V0.7, default 10 min
+	IdleStop time.Duration // default 10 min
 	MCPURL   string        // Fyr's MCP endpoint; empty disables the binding
 	LogDir   string        // raw protocol logs, optional
-	// RunDir holds each starting CLI's MCP config (V0.129 (1)): a 0600 file,
+	// RunDir holds each starting CLI's MCP config: a 0600 file,
 	// removed once the CLI has started. Empty is the system's temp folder.
 	RunDir string
 	// Prompt is the appended system prompt: "" builds the Fyr block from the
-	// setup the agent starts in (V0.prompt-fits-setup), "-" is none.
+	// setup the agent starts in, "-" is none.
 	Prompt string
 	// Setup reads that setup for a folder; nil is HostSetup.
 	Setup func(dir string) Setup
-	// ProjectPrompt is what the prompt says about a thread's project
-	// (V0.project-playbook): one or more lines, "" for none; optional.
+	// ProjectPrompt is what the prompt says about a thread's project: one or more lines, "" for none; optional.
 	ProjectPrompt func(thread string) string
-	// Attachments resolves stored files by id (SPEC 0.5 V0.18).
+	// Attachments resolves stored files by id.
 	Attachments func(id string) (attach.Meta, error)
-	// Meter records each result's token usage (V0.usage-ledger); nil keeps
+	// Meter records each result's token usage; nil keeps
 	// none. Account names a provider's account (the quota identity, hashed)
 	// and its billing: subscription, api-key, endpoint or none.
 	Meter   *usage.Meter
 	Account func(profile string) (account, billing string)
 	// ThreadSource names a thread whose turns are Fyr's own job (a
-	// project's setup run: "job:setup"), "" for an ordinary thread
-	// (V0.usage-jobs); optional.
+	// project's setup run: "job:setup"), "" for an ordinary thread; optional.
 	ThreadSource func(thread string) string
-	// OnRateLimit gets a session's rate-limit report with its profile id (V0.44); optional.
+	// OnRateLimit gets a session's rate-limit report with its profile id; optional.
 	OnRateLimit func(profile string, r cli.RateLimit)
 	// OnCommands gets the commands of a session's initialize answer with
-	// its thread, profile id and folder (V0.79); optional.
+	// its thread, profile id and folder; optional.
 	OnCommands func(thread, profile, cwd string, cmds []core.Command)
-	// HandoverDir holds the files a handover starts from (V0.45); empty
+	// HandoverDir holds the files a handover starts from; empty
 	// means a folder in the system temp dir.
 	HandoverDir string
-	// Adapters by id (V0.50); claude is built in.
+	// Adapters by id; claude is built in.
 	Adapters map[string]cli.Adapter
-	// Cgroups gives each thread's process a cgroup (V0.80); optional.
+	// Cgroups gives each thread's process a cgroup; optional.
 	Cgroups Cgroups
 	// OnBash hears each Bash command a thread's agent (or its subagent)
 	// runs, at the gate hook (decision 0029 S1, #185); Deny refuses it
-	// (V0.209: a heavy job the host has no room for), else it runs, with
-	// Note as context. It may block until the command is admitted
-	// (V0.heavy-hold-in-call): the hook answers on its own goroutine, and
+	// (a heavy job the host has no room for), else it runs, with
+	// Note as context. It may block until the command is admitted: the hook answers on its own goroutine, and
 	// BashCall.Ctx ends the wait. Optional.
 	OnBash func(BashCall) BashAnswer
-	// OnToolDone hears that a thread's tool call ended (V0.209). Optional.
+	// OnToolDone hears that a thread's tool call ended. Optional.
 	OnToolDone func(thread, toolUse string)
 	// SubagentNote is the line for a tool call of a thread's subagent: what
 	// waits for it, such as its heavy job's admission; "" for none.
-	// OnSubagentEnd hears that a subagent stopped (V0.subagent-admission).
+	// OnSubagentEnd hears that a subagent stopped.
 	// Optional.
 	SubagentNote  func(thread, agent string) string
 	OnSubagentEnd func(thread, agent string)
 	// JobEnv is what a CLI's environment gets so the tools its jobs run size
-	// themselves (V0.job-limits); JobHint is the gate hook's notice for a Bash
+	// themselves; JobHint is the gate hook's notice for a Bash
 	// command of a thread: a runner that ignores its cgroup, the containers it
-	// started (V0.services-not-jobs); "" for none. Optional.
+	// started; "" for none. Optional.
 	JobEnv  func() []string
 	JobHint func(thread, command string) string
-	// FolderEnv reads the thread folder's allowed direnv environment
-	// (V0.agent-folder-env): set is KEY=VALUE entries to add, unset is names
+	// FolderEnv reads the thread folder's allowed direnv environment: set is KEY=VALUE entries to add, unset is names
 	// to drop from fyrd's environment before the folder, job and profile
 	// variables are applied. Optional.
 	FolderEnv func(dir string) (set, unset []string)
 	// Runner starts the processes in the launcher's runner, so they outlive
-	// fyrd (V0.90); nil starts them as fyrd's children.
+	// fyrd; nil starts them as fyrd's children.
 	Runner *runner.Client
-	// V0.115: the system agents. HostName names this host; ProfileExists
+	// the system agents. HostName names this host; ProfileExists
 	// tells a provider of the host from Profile's fallback; SystemAgents
 	// reads the owner's setting (nil: the default, Haiku on the host's
 	// default provider).
 	HostName      string
 	ProfileExists func(id string) bool
 	SystemAgents  func() core.SystemAgents
-	// V0.tool-approval-judge: ApprovalContext reads the project/thread/owner
+	// ApprovalContext reads the project/thread/owner
 	// context for a tool approval request; ApprovalTimeout bounds one judge
 	// call (default 15 s).
 	ApprovalContext func(threadID string) approval.Context
 	ApprovalTimeout time.Duration
-	// V0.143, the watchdog. AckTimeout: how long a written message may
+	// the watchdog. AckTimeout: how long a written message may
 	// wait for the CLI's command_lifecycle report (default 60 s);
 	// ControlTimeout: the same for a control request, a Stop (default
 	// 20 s); RestartAfter: how long Fyr leaves a process unresponsive
@@ -161,17 +156,17 @@ type Config struct {
 	AckTimeout     time.Duration
 	ControlTimeout time.Duration
 	RestartAfter   time.Duration
-	// V0.silent-turn-watchdog. SilentAfter: how long a live turn with no
+	// SilentAfter: how long a live turn with no
 	// open tool, task, ask or judge may say nothing before the process is
 	// called unresponsive (default 10 min, below the 15 min of the
 	// thread-run-silent-stuck invariant).
 	SilentAfter time.Duration
-	// V0.silent-watchdog-pressure. SilentPressureWait: how much longer the
+	// SilentPressureWait: how much longer the
 	// silence may last while the host thrashes before the turn is marked
 	// anyway (default 4 min, so SilentAfter plus it stays below the
 	// invariant's 15 min). The restart it arms is still held under pressure.
 	SilentPressureWait time.Duration
-	// V0.153, the machine. InitTimeout: the initialize deadline on a calm
+	// the machine. InitTimeout: the initialize deadline on a calm
 	// host (default 60 s). Pressure says whether the host thrashes (memory
 	// stall critical, or new jobs run far slower) and why; while it does,
 	// Fyr stretches InitTimeout and the watchdog's limits by up to
@@ -180,7 +175,7 @@ type Config struct {
 	InitTimeout     time.Duration
 	PressureMaxWait time.Duration
 	Pressure        func() (bool, string)
-	// V0.tool-reload: Tools is this build's MCP tool hash and ToolsCurrent
+	// Tools is this build's MCP tool hash and ToolsCurrent
 	// whether the process with a token has read this build's tools
 	// (mcp.Server). Build names the build in the thread's line. An adopted
 	// process that started with other tools and has not read the new ones
@@ -193,16 +188,16 @@ type Config struct {
 	Build        string
 	// BackgroundAfter: how long a foreground command runs before the
 	// owner's message moves it to the background (default
-	// DefaultBackgroundAfter; V0.background-on-message).
+	// DefaultBackgroundAfter).
 	BackgroundAfter time.Duration
 	// TaskEndGrace: how long a task_updated terminal status waits for a
 	// following task_notification before logging a summary-less ended event
-	// (default DefaultTaskEndGrace; V0.task-end-once).
+	// (default DefaultTaskEndGrace).
 	TaskEndGrace time.Duration
 }
 
 // DefaultTaskEndGrace is how long task_updated waits for task_notification
-// before falling back to a summary-less ended timeline event (V0.task-end-once).
+// before falling back to a summary-less ended timeline event.
 const DefaultTaskEndGrace = 2 * time.Second
 
 type pendingTaskEnd struct {
@@ -212,8 +207,7 @@ type pendingTaskEnd struct {
 
 // Cgroups is what the agent needs from the cgroup tree (*cgroup.Tree):
 // Launch returns the directory a thread's process starts in ("" for the
-// daemon's), or the command line that starts it in a scope of its own
-// (V0.agents-unit); Hold takes the hold of a process a previous fyrd started.
+// daemon's), or the command line that starts it in a scope of its own; Hold takes the hold of a process a previous fyrd started.
 // Each Launch or Hold is matched by one Release.
 type Cgroups interface {
 	Launch(id string) (dir string, wrap []string)
@@ -240,14 +234,14 @@ type Manager struct {
 	sessions map[string]*session
 	starting map[string]*starting // thread id → its start in flight (#40)
 	tokens   map[string]string    // MCP token → thread id
-	// loops are the threads the owner ran /loop in (V0.wakeups-via-watch):
+	// loops are the threads the owner ran /loop in:
 	// their processes keep the CLI's own timers.
 	loops map[string]bool
-	// restoreDir makes again a worktree Fyr removed (V0.worktree-sweep).
+	// restoreDir makes again a worktree Fyr removed.
 	restoreDir atomic.Pointer[func(dir string) (bool, error)]
 	// approvalSlots bounds concurrent approval judge calls on this host.
 	approvalSlots chan struct{}
-	// fz is the owner's freeze of all work (V0.freeze-all, freeze.go).
+	// fz is the owner's freeze of all work (freeze.go).
 	fz freezeState
 }
 
@@ -256,25 +250,25 @@ func (m *Manager) SetRestoreDir(f func(dir string) (bool, error)) { m.restoreDir
 
 type session struct {
 	thread string
-	// proc names the process (its id in the runner, V0.90); Decision ids
+	// proc names the process (its id in the runner); Decision ids
 	// derive from it.
 	proc    string
 	profile string
 	cwd     string
 	token   string
 	c       cli.Session
-	effort  string // the --effort it started with (V0.50)
-	// V0.usage-ledger: model is the main agent's model as the CLI's init
+	effort  string // the --effort it started with
+	// model is the main agent's model as the CLI's init
 	// names it; trigger is what started the current turn, and trigs what
 	// each queued message starts when the CLI starts it.
 	model   string
 	trigger string
 	trigs   map[string]string
-	// V0.usage-overhead: the tracker of Fyr's overhead in this process's
+	// the tracker of Fyr's overhead in this process's
 	// context, and the CLI tools its launch took away.
 	ov         *overhead
 	disallowed []string
-	// sendMu keeps the owner's messages in order (V0.fix-flakes): send holds
+	// sendMu keeps the owner's messages in order: send holds
 	// it from the turn's first-message decision to the write, so a second
 	// message sent while the first is between its record and its write
 	// cannot reach the CLI before it.
@@ -285,42 +279,40 @@ type session struct {
 	// once the session has started at least one turn (or was adopted), so a
 	// late Stop on an already-idle session does not poison a future turn,
 	// while a Stop arriving right after ensureAs inserts a brand-new session
-	// still aborts its first send (V0.stop-while-starting).
+	// still aborts its first send.
 	live      bool
 	everLive  bool
 	interrupt bool
 	// stopAt: when Fyr last sent the CLI an interrupt (the owner's Stop).
 	// The CLI's interrupt also kills every background task; a task that
-	// ends as stopped within stopWindow of it was ended by that Stop
-	// (V0.stop-ends-background).
+	// ends as stopped within stopWindow of it was ended by that Stop.
 	stopAt time.Time
 	asks   map[string]chan core.Effect // decision id → answer
-	// adopted: Decisions an adopted process had open (V0.90), whose
+	// adopted: Decisions an adopted process had open, whose
 	// request the runner has not asked again yet.
 	adopted map[string]bool
 	reqs    map[string]string // control request id → decision id
-	// subs: the subagents seen in a hook that have not stopped
-	// (V0.subagent-admission), by agent id; under Manager.mu.
+	// subs: the subagents seen in a hook that have not stopped, by agent id; under Manager.mu.
 	subs map[string]bool
-	// V0.tool-approval-judge: in-flight approval judge calls by control
+	// in-flight approval judge calls by control
 	// request id (so cancelRequest / exit aborts them), and exact-match
 	// per-session auto-approval cache (canonical tool+input hash → reason).
 	judging  map[string]context.CancelFunc
 	approved map[string]string
-	// out holds unread messages: id → "sent", "queued" or "accepted" (V0.33, decision 0048);
+	// out holds unread messages: id → "sent", "queued" or "accepted" (decision 0048);
 	// cancelling marks the ones a cancel request is out for.
 	out        map[string]string
 	cancelling map[string]bool
 	// lifecycle is true once the CLI reported command_lifecycle; without
 	// it a message counts as read when its turn ends.
 	lifecycle bool
-	// viewTools: the process has the view tools (V0.37). Since V0.107
-	// every process with Fyr's MCP tools has them, so a view the owner turns
-	// on during a run gets the feed's upkeep in that run; the view's prompt
-	// still comes only with a process started with the view on.
+	// viewTools: the process has the view tools. Every process with Fyr's MCP
+	// tools has them, so a view the owner turns on during a run gets the
+	// feed's upkeep in that run; the view's prompt still comes only with a
+	// process started with the view on.
 	viewTools bool
 	// changeTools: this process has Fyr's MCP tools, the change tools
-	// among them (V0.62), and the feed's hooks.
+	// among them, and the feed's hooks.
 	changeTools bool
 	// stopBlocked: the Stop hook blocked once this run with the feed's stop
 	// notices; summary is the thread's summary before that forced turn, and
@@ -332,41 +324,38 @@ type session struct {
 	stopBlocked bool
 	summary     string
 	// lastText is the main agent's latest assistant text after the last tool
-	// call in the current turn (V0.quota-wait-midturn), so a mid-turn provider
+	// call in the current turn, so a mid-turn provider
 	// quota notice is recognized even when the CLI's result concatenates
 	// earlier prose from the same turn.
 	lastText string
 	// answered: the main agent's last output in this turn is its reply
-	// text, after its last tool call and after the owner's last message
-	// (V0.agy-steer-reply-stored). The silence watchdog does not read the
+	// text, after its last tool call and after the owner's last message. The silence watchdog does not read the
 	// quiet that follows as a deaf process: agy holds a prompt open after
 	// it answered while a command it started runs.
 	answered   bool
 	inForced   bool
 	forcedWork bool
 	// refresh: end the process after this run, so the next one starts
-	// with the current flag. reloadWhy: the refresh loads the new tools
-	// (V0.tool-reload); the thread gets this line when the process ends.
+	// with the current flag. reloadWhy: the refresh loads the new tools; the thread gets this line when the process ends.
 	refresh   bool
 	reloadWhy string
 	// toolsHash: the MCP tool list of the build that started the process.
 	toolsHash string
 	// timers: the process has the CLI's own timers (CronCreate, CronDelete,
-	// ScheduleWakeup): it runs without Fyr's tools, or the owner ran /loop
-	// (V0.wakeups-via-watch).
+	// ScheduleWakeup): it runs without Fyr's tools, or the owner ran /loop.
 	timers bool
 	// bg: the background tasks (Bash, Monitor, agents) the CLI reports
-	// running (background_tasks_changed). V0.133: Fyr never closes the
+	// running (background_tasks_changed). Fyr never closes the
 	// input while bg > 0; the CLI would live on for them and refuse every
 	// tool call of the turn it then starts by itself.
 	bg int
 	// bgIDs: the ids behind bg; a task that ends leaves it before the CLI
-	// says so (V0.bg-count-follows-ended).
+	// says so.
 	bgIDs map[string]bool
 	// bgEnded: ids whose end was seen; a later list that still names one
-	// does not count it (V0.bg-list-after-ended).
+	// does not count it.
 	bgEnded map[string]bool
-	// V0.task-end-once: pendingTaskEnd holds a task_updated terminal log event
+	// pendingTaskEnd holds a task_updated terminal log event
 	// until task_notification arrives (or TaskEndGrace / stream EOF), and
 	// taskEndLogged records ids whose ended event was already emitted for the
 	// current run of that task.
@@ -374,23 +363,22 @@ type session struct {
 	taskEndLogged  map[string]bool
 	// inputClosed: Fyr closed the process's stdin (closeInput).
 	inputClosed bool
-	// tools: tool_use id → tool name, until its result (V0.133).
+	// tools: tool_use id → tool name, until its result.
 	tools map[string]string
 	// calls: the open top-level tool calls of the turn, the main agent's
-	// only (V0.background-on-message).
+	// only.
 	calls map[string]openCall
 	// openTools: count of currently open top-level tool calls in the active turn
-	// (mirrored from digest.openTools under m.mu for Inspect, V0.thread-invariants).
+	// (mirrored from digest.openTools under m.mu for Inspect).
 	openTools int
-	// holds: the gate hooks that hold a heavy command until it is admitted
-	// (V0.heavy-hold-in-call); holdsGone: the process ended, so a later one
+	// holds: the gate hooks that hold a heavy command until it is admitted; holdsGone: the process ended, so a later one
 	// ends at once.
 	holds     map[*context.CancelCauseFunc]bool
 	holdsGone bool
 	// heldTools: the tool_use ids the gate holds, or denied, until their
 	// result: none runs a command to move to the background.
 	heldTools map[string]bool
-	// V0.143, the watchdog. lastOut: the process's last output;
+	// the watchdog. lastOut: the process's last output;
 	// unresponsive: Fyr reported it unresponsive; restartAt restarts it;
 	// sentAt: when each unread message was written; held: messages Fyr
 	// kept back because the input is closed; restarting: why Fyr ends it
@@ -403,7 +391,7 @@ type session struct {
 	restarting   string
 	gone         chan struct{}
 	// results wait for turn results (a handover waits on the source's
-	// turn, V0.45).
+	// turn).
 	results      []waiter
 	digest       *digest
 	idle         *time.Timer
@@ -416,7 +404,7 @@ type session struct {
 	cancel      context.CancelFunc
 	afterTimers map[*time.Timer]struct{}
 	log         io.Closer
-	// cgroup: the process took its thread's cgroup (V0.80); released when
+	// cgroup: the process took its thread's cgroup; released when
 	// it ends.
 	cgroup bool
 }
@@ -550,7 +538,7 @@ func New(host Host, cfg Config) *Manager {
 	if cfg.Setup == nil {
 		cfg.Setup = HostSetup
 	}
-	// V0.129 (1): a config left by a start that a crash cut short holds a
+	// a config left by a start that a crash cut short holds a
 	// dead token; nothing is starting yet, so every one goes.
 	if cfg.RunDir != "" {
 		old, _ := filepath.Glob(filepath.Join(cfg.RunDir, "mcp-*.json"))
@@ -590,12 +578,11 @@ func writeMCPConfig(dir string, cfg []byte) (string, error) {
 // Subagent: a subagent of the thread's agent made it (the hook input names an
 // agent_id), and no [Fyr] message reaches a subagent.
 type BashCall struct {
-	// Ctx ends a held call's wait; its cause is a HoldEnded
-	// (V0.heavy-hold-in-call).
+	// Ctx ends a held call's wait; its cause is a HoldEnded.
 	Ctx                      context.Context
 	Thread, Command, ToolUse string
 	Background, Subagent     bool
-	// Agent and AgentType name the subagent (V0.subagent-admission).
+	// Agent and AgentType name the subagent.
 	Agent, AgentType string
 }
 
@@ -608,7 +595,7 @@ func (m *Manager) SetOnBash(f func(BashCall) BashAnswer, done func(thread, toolU
 }
 
 // SetSubagentHooks sets Config.SubagentNote and Config.OnSubagentEnd after
-// New (V0.subagent-admission).
+// New.
 func (m *Manager) SetSubagentHooks(note func(thread, agent string) string, end func(thread, agent string)) {
 	m.mu.Lock()
 	m.cfg.SubagentNote, m.cfg.OnSubagentEnd = note, end
@@ -616,8 +603,7 @@ func (m *Manager) SetSubagentHooks(note func(thread, agent string) string, end f
 }
 
 // SubagentLive says whether a subagent of the thread's process still runs:
-// a hook named it and its stop has not come, and the process lives
-// (V0.subagent-admission).
+// a hook named it and its stop has not come, and the process lives.
 func (m *Manager) SubagentLive(thread, agent string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -625,7 +611,7 @@ func (m *Manager) SubagentLive(thread, agent string) bool {
 	return s != nil && s.subs[agent]
 }
 
-// SetJobHints sets Config.JobEnv and Config.JobHint after New (V0.job-limits).
+// SetJobHints sets Config.JobEnv and Config.JobHint after New.
 func (m *Manager) SetJobHints(env func() []string, hint func(thread, command string) string) {
 	m.mu.Lock()
 	m.cfg.JobEnv, m.cfg.JobHint = env, hint
@@ -657,7 +643,7 @@ func (m *Manager) Live(thread string) bool {
 }
 
 // SessionState is a snapshot of one thread's agent process state for
-// thread-state invariant checking (V0.thread-invariants).
+// thread-state invariant checking.
 type SessionState struct {
 	Live      bool
 	Starting  bool
@@ -668,13 +654,12 @@ type SessionState struct {
 	LastOut   time.Time
 	OpenTools int
 	Judging   int
-	// Answered: the turn's last output is the agent's reply
-	// (V0.agy-steer-reply-stored).
+	// Answered: the turn's last output is the agent's reply.
 	Answered bool
 }
 
 // Inspect returns a lock-free-to-use snapshot of every thread with a live
-// session or a start in flight (V0.thread-invariants). No I/O.
+// session or a start in flight. No I/O.
 func (m *Manager) Inspect() map[string]SessionState {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -735,7 +720,7 @@ func (m *Manager) Do(threadID string, e core.Effect) error {
 		return m.feed(threadID)
 	case core.EffectAnswer:
 		return m.answer(threadID, e)
-	case core.EffectCancel: // V0.ask-cancel: the owner closed a question a run waits on
+	case core.EffectCancel: // the owner closed a question a run waits on
 		return m.cancelAsk(threadID, e.AsAnswer().DecisionID)
 	case core.EffectInterrupt:
 		return m.doInterrupt(threadID)
@@ -757,7 +742,7 @@ func (m *Manager) Do(threadID string, e core.Effect) error {
 		s := m.sessions[threadID]
 		m.mu.Unlock()
 		if s != nil {
-			// V0.50: the CLI takes effort only at start; the process ends
+			// the CLI takes effort only at start; the process ends
 			// when idle (or after its run) and the next message resumes
 			// with the new effort.
 			mc := e.AsModel()
@@ -791,7 +776,7 @@ func (m *Manager) ensure(threadID string) (*session, error) {
 }
 
 // as starts a thread's process on another profile than its own: a
-// handover starts its target before the thread moves (V0.45).
+// handover starts its target before the thread moves.
 type as struct {
 	profile provider.Profile
 	model   string
@@ -802,7 +787,7 @@ type as struct {
 }
 
 // errStartInterrupted is returned by ensureAs when the owner presses Stop
-// while a session is still starting (V0.stop-while-starting). It is not a
+// while a session is still starting. It is not a
 // failure.
 var errStartInterrupted = errors.New("start interrupted by owner")
 
@@ -981,7 +966,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		s.token = randHex(24)
 		cfg, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{fyrMCPName: map[string]any{
 			"type": "http", "url": m.cfg.MCPURL, "headers": map[string]string{"Authorization": "Bearer " + s.token}}}})
-		// V0.129 (1), decision 0028: the token goes in a 0600 file, never on
+		// decision 0028: the token goes in a 0600 file, never on
 		// the command line, where /proc shows it to every local user. The CLI
 		// reads it while it starts, so it is removed when start returns.
 		path, err := writeMCPConfig(m.cfg.RunDir, cfg)
@@ -990,7 +975,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		}
 		defer os.Remove(path)
 		l.MCPConfigFile, l.AllowedTools = path, []string{fyrMCPTools}
-		// V0.wakeups-via-watch: the CLI's timers live in its process, which
+		// the CLI's timers live in its process, which
 		// Fyr ends when idle, so a wake-up set hours ahead was lost. Fyr's
 		// timed watch outlives it; only /loop keeps the CLI's own.
 		if !m.loopOn(threadID) {
@@ -1009,7 +994,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		}
 	}
 	if _, err := os.Stat(t.Cwd); err != nil {
-		// V0.worktree-sweep: a worktree Fyr removed comes back first.
+		// a worktree Fyr removed comes back first.
 		if f := m.restoreDir.Load(); f != nil {
 			if ok, rerr := (*f)(t.Cwd); rerr != nil {
 				err = fmt.Errorf("%w (%v)", err, rerr)
@@ -1026,7 +1011,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 	case "-":
 		prompt = ""
 	case "":
-		// V0.prompt-fits-setup: the block fits this host and this folder,
+		// the block fits this host and this folder,
 		// read once the folder is back.
 		st := m.cfg.Setup(t.Cwd)
 		prompt = Prompt(st)
@@ -1039,13 +1024,13 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 			}
 		}
 	}
-	s.changeTools = m.cfg.MCPURL != "" // V0.62
-	s.viewTools = m.cfg.MCPURL != ""   // V0.107
+	s.changeTools = m.cfg.MCPURL != ""
+	s.viewTools = m.cfg.MCPURL != ""
 	if t.ViewOn() && m.cfg.MCPURL != "" {
 		prompt = strings.TrimSpace(prompt + "\n\n" + ViewPrompt)
 	}
 	l.SystemPrompt = prompt
-	// V0.usage-overhead: what Fyr adds to each request of this process.
+	// what Fyr adds to each request of this process.
 	s.ov, s.disallowed = newOverhead(), l.DisallowedTools
 	if ad, err := m.adapter(p); err == nil {
 		s.ov.staticKey = staticKey(ad.ID(), prompt, s.toolsHash, l.DisallowedTools)
@@ -1063,7 +1048,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		delete(m.tokens, s.token)
 		m.mu.Unlock()
 	}
-	// V0.agent-folder-env, V0.job-limits: precedence from lowest to highest is
+	// precedence from lowest to highest is
 	// fyrd's env (minus launcher, credential and folder-unset vars), then the
 	// folder's allowed direnv (minus launcher and provider credential vars so
 	// Fyr's profile config still wins), then host job limits, then the
@@ -1087,13 +1072,13 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		closeLog()
 		return nil, err
 	}
-	// V0.80: the CLI and everything it starts run in the thread's cgroup.
+	// the CLI and everything it starts run in the thread's cgroup.
 	if m.cfg.Cgroups != nil {
 		l.Cgroup, l.Wrap = m.cfg.Cgroups.Launch(threadID)
 		s.cgroup = l.Cgroup != "" || len(l.Wrap) > 0
 	}
 	if m.cfg.Runner != nil {
-		// V0.90: the runner holds the process; the note lets the next fyrd
+		// the runner holds the process; the note lets the next fyrd
 		// adopt it.
 		l.Runner, l.ProcID, l.RunnerKey = m.cfg.Runner, s.proc, threadID
 		l.Meta, _ = json.Marshal(procMeta{Thread: threadID, CLI: ad.ID(), Token: s.token, Effort: l.Effort,
@@ -1105,7 +1090,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		dropToken()
 		m.releaseCgroup(s)
 		closeLog()
-		// V0.90 (1): the runner holds a live process for this thread; link
+		// the runner holds a live process for this thread; link
 		// to it instead of a second one. A handover needs its own process.
 		var ex *runner.ExistsError
 		if errors.As(err, &ex) && !handover {
@@ -1125,17 +1110,17 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		m.releaseCgroup(s)
 		closeLog()
 		if perr := c.Err(); perr != nil {
-			// The CLI's own words, e.g. "No conversation found" (V0.45).
+			// The CLI's own words, e.g. "No conversation found".
 			return nil, fmt.Errorf("initialize: %w (%s)", err, strings.TrimSpace(perr.Error()))
 		}
 		return nil, fmt.Errorf("initialize: %w", err)
 	}
-	// V0.79: the commands and skills the composer offers.
+	// the commands and skills the composer offers.
 	if cmds := commandsOf(answer); cmds != nil && m.cfg.OnCommands != nil {
 		m.cfg.OnCommands(threadID, p.ID, t.Cwd, cmds)
 	}
 	if ghNotice != "" && m.host != nil {
-		// V0.prompt-fits-setup: one [Fyr] line, said once while it holds;
+		// one [Fyr] line, said once while it holds;
 		// not under the caller's locks.
 		go m.host.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindSetup, Thread: threadID, Args: ghNotice})
 	}
@@ -1148,7 +1133,7 @@ func (m *Manager) Stop(threadID string) {
 	m.mu.Lock()
 	s := m.sessions[threadID]
 	if s != nil {
-		// V0.session-gone-test-flake: remove the session before closing its
+		// remove the session before closing its
 		// input so a following send never attaches to the closing/exited
 		// process while its reader goroutine is still draining.
 		delete(m.sessions, threadID)
@@ -1160,7 +1145,7 @@ func (m *Manager) Stop(threadID string) {
 }
 
 func (m *Manager) stopSession(s *session) {
-	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call: a settle or archive drops its wait
+	m.endHolds(s, holdProcessGone) // a settle or archive drops its wait
 	m.closeInput(s)
 	select {
 	case <-s.c.Done():
@@ -1169,7 +1154,7 @@ func (m *Manager) stopSession(s *session) {
 	}
 }
 
-// Closing says that fyrd began to stop (V0.goal-rules). A process that dies
+// Closing says that fyrd began to stop. A process that dies
 // from here on is the shutdown's (at a reboot the system ends fyrd and the
 // agents together), and no notice starts an agent: it waits for the next fyrd.
 func (m *Manager) Closing() {
@@ -1178,10 +1163,9 @@ func (m *Manager) Closing() {
 	m.mu.Unlock()
 }
 
-// StopAll ends every process, for shutdown. With a runner it ends none
-// (V0.90): it lets go of each, and the next fyrd adopts them.
+// StopAll ends every process, for shutdown. With a runner it ends none: it lets go of each, and the next fyrd adopts them.
 //
-// V0.stopall-drains: it returns once the reader of each process it ended
+// it returns once the reader of each process it ended
 // is done too, so every observation of that process (the run's end, a lost
 // message) has landed and been sent to the clients. Stop waits only for the
 // process: its reader may still be applying what the process said last.
@@ -1246,7 +1230,7 @@ func (m *Manager) StopAll() {
 }
 
 // LeftoverCLIs are the CLIs the leftover tracker must never take for
-// leftovers (V0.176): each live session's pid, and 0 for a session whose pid
+// leftovers: each live session's pid, and 0 for a session whose pid
 // is unknown or a CLI that is starting (the tracker then leaves that thread's
 // cgroup alone).
 func (m *Manager) LeftoverCLIs() map[string]int {
@@ -1266,7 +1250,7 @@ func (m *Manager) LeftoverCLIs() map[string]int {
 }
 
 // CLIs are the pids of the live agent CLIs by thread, for a host without the
-// cgroup tree to read each thread's process tree (V0.164 section 10); a
+// cgroup tree to read each thread's process tree; a
 // session that does not know its pid is left out.
 func (m *Manager) CLIs() map[string]int {
 	m.mu.Lock()

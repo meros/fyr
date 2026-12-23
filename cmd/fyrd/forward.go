@@ -18,7 +18,7 @@ import (
 	"errors"
 )
 
-// V0.forwarded-ports: each forward port of a front is reached the three ways
+// each forward port of a front is reached the three ways
 // the front itself is: on loopback, through Tailscale Serve's own socket, and
 // on the owner's LAN listener. A port that cannot be opened is logged and
 // left out; the front serves on.

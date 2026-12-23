@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// V0.merge-settle: change_request's settle: true stores the intent on the
+// change_request's settle: true stores the intent on the
 // change with the project's "Agent says done" as the engine reads it; without
 // it nothing is stored.
 func TestChangeRequestSettleReadsTheProject(t *testing.T) {
@@ -66,8 +66,7 @@ func (f effectFunc) Run(ctx context.Context, threadID string, req core.EffectReq
 	return f(ctx, threadID, req)
 }
 
-// V0.merge-settle-land-race (V0.merge-settle, V0.merge-then-stage, SPEC 5.10):
-// e.OnPR runs after e.land applies effect.result, never inside runFyr before
+// SPEC 5.10: e.OnPR runs after e.land applies effect.result, never inside runFyr before
 // land, so an immediate PR poll observing MERGED cannot race ahead of
 // effect.result and wake an agent that passed settle: true or then: "<stage>".
 func TestMergeOnPRRunsAfterEffectResultLands(t *testing.T) {
@@ -163,8 +162,7 @@ func TestMergeOnPRRunsAfterEffectResultLands(t *testing.T) {
 	}
 }
 
-// V0.merge-settle-land-race (V0.merge-settle, V0.merge-then-stage, SPEC 5.12):
-// even if a concurrent periodic GitHub poll observes MERGED while gh pr merge
+// SPEC 5.12: even if a concurrent periodic GitHub poll observes MERGED while gh pr merge
 // is still returning (before e.land runs), effect.result still carries settles
 // or then and never wakes the agent.
 func TestMergeConcurrentPollBeforeEffectResultDoesNotWake(t *testing.T) {

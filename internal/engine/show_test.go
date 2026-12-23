@@ -68,7 +68,7 @@ func previews(t *testing.T, e *Engine, id string) []map[string]any {
 	return out
 }
 
-// SPEC 0.5 V0.19: show {path} copies an image and appends one preview event;
+// show {path} copies an image and appends one preview event;
 // the reply is short text with the path, never the pixels.
 func TestShowImage(t *testing.T) {
 	t.Parallel()
@@ -96,7 +96,7 @@ func TestShowImage(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.19: an HTML fragment is wrapped with the theme; identical
+// an HTML fragment is wrapped with the theme; identical
 // HTML is stored once.
 func TestShowHTML(t *testing.T) {
 	t.Parallel()
@@ -121,7 +121,7 @@ func TestShowHTML(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.47: show {path} takes a folder or an HTML page with its
+// show {path} takes a folder or an HTML page with its
 // files: stored once, entry inside the folder, links out of it named.
 func TestShowFolder(t *testing.T) {
 	t.Parallel()
@@ -184,7 +184,7 @@ func TestShowFolder(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.19: show {url} takes a screenshot at a named size; a rate limit
+// show {url} takes a screenshot at a named size; a rate limit
 // of 10 a minute per thread.
 func TestShowURL(t *testing.T) {
 	t.Parallel()
@@ -208,7 +208,7 @@ func TestShowURL(t *testing.T) {
 }
 
 // SPEC 16.2: every tool schema is valid JSON Schema; one invalid schema
-// made the CLI drop all Fyr tools (found live after the V0.19 deploy).
+// causes the CLI to drop all Fyr tools.
 func TestToolSchemasValid(t *testing.T) {
 	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))

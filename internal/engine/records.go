@@ -38,7 +38,7 @@ func (e *Engine) git() GitReader {
 
 // loadRecords reads the host records and drops records that ended over 30
 // days ago with the threads' references to them. It stores what changed.
-// The load passes ran once, at store.Open (V0.versioned-store). Call it with
+// The load passes ran once, at store.Open. Call it with
 // e.mu held, after the threads are loaded.
 func (e *Engine) loadRecords() error {
 	rs, err := e.st.Changes()
@@ -86,7 +86,7 @@ func (e *Engine) loadRecords() error {
 
 // applyRecord is the path of a host record's Input (#35): the record's
 // reduce, then a change.observed Input to every thread that shows it, all
-// stored in one transaction with the command's receipt (V0.review-correctness (3)):
+// stored in one transaction with the command's receipt:
 // the receipt is checked and written under e.mu, so a command sent twice
 // runs once and a crash leaves neither. reply is the command's reply, the
 // stored one on a replay.
@@ -98,7 +98,7 @@ func (e *Engine) applyRecord(in core.Input) ([]*applied, api.Reply, error) {
 	ps, reply, ss, err := e.applyRecordLocked(in)
 	check := e.threadChecks(ss...)
 	e.mu.Unlock()
-	check() // V0.thread-invariants
+	check()
 	return ps, reply, err
 }
 
@@ -160,7 +160,7 @@ func (e *Engine) applyRecordLocked(in core.Input) (ps []*applied, reply api.Repl
 			src = core.Observer(core.ObsHost)
 		}
 		for _, id := range e.showing(after, in.Thread) {
-			if _, err := e.warmLocked(id); err != nil { // V0.cold-threads-engine: it references the record
+			if _, err := e.warmLocked(id); err != nil { // it references the record
 				log.Printf("thread %s: %s: %v", id, core.KindChangeObserved, err)
 				continue
 			}
@@ -217,7 +217,7 @@ func (e *Engine) applyRecordLocked(in core.Input) (ps []*applied, reply api.Repl
 // showing are the threads that show a record: those that reference it,
 // and, while it is in flight, the thread that observed it and every thread
 // not archived in its folder. A cold thread shows it only when it references
-// it (V0.cold-threads-engine): a new branch in its folder does not wake a
+// it: a new branch in its folder does not wake a
 // thread that slept that long. Call it with e.mu held.
 func (e *Engine) showing(rec *core.Change, observer string) []string {
 	root := ""
@@ -253,7 +253,7 @@ func (e *Engine) shown(t *core.Thread) []api.ChangeView {
 	out := make([]api.ChangeView, len(cs))
 	for i, c := range cs {
 		out[i].Change = c
-		if i >= len(t.Changes) { // a record (V0.change-view)
+		if i >= len(t.Changes) { // a record
 			out[i].Threads = e.referencing(c.ID)
 		}
 	}
@@ -262,7 +262,7 @@ func (e *Engine) shown(t *core.Thread) []api.ChangeView {
 
 // referencing are the live threads that reference the record id, sorted,
 // or nil. Call it with e.mu held. It reads refIdx, which it builds once
-// for every record (V0.settled-lock-cost): a scan of every thread for each
+// for every record: a scan of every thread for each
 // record a DTO shows made a Snapshot cost threads times records.
 func (e *Engine) referencing(id string) []string {
 	if e.refIdx == nil {
@@ -280,7 +280,7 @@ func (e *Engine) referencing(id string) []string {
 		for tid, x := range e.threads {
 			add(tid, x)
 		}
-		for tid, r := range e.cold { // V0.cold-threads-engine: a row keeps its refs
+		for tid, r := range e.cold { // a row keeps its refs
 			add(tid, r.t)
 		}
 		for _, ids := range idx {
@@ -318,8 +318,7 @@ func refsMoved(a, b *core.Thread) bool {
 // the host records it references (change_list, fyr_state), and those
 // changes as views, in the same order.
 //
-// A cold thread is read whole from the store and not kept
-// (V0.cold-threads-engine).
+// A cold thread is read whole from the store and not kept.
 func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
 	st, _, live, ok := e.whole(id)
 	if !ok {
@@ -365,19 +364,19 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 	merged := map[string]bool{}
 	for _, ref := range t.Refs {
 		rec := e.records[ref.ID]
-		if rec != nil && core.LateFollows(t, rec) { // V0.local-repo-landed (3)
+		if rec != nil && core.LateFollows(t, rec) {
 			late = append(late, rec)
 		}
 		if ref.Ended || rec == nil || !rec.Phase.InFlight() || rec.Workspace == nil || rec.Workspace.Path == "" {
 			continue
 		}
 		k := check{id: rec.ID, path: rec.Workspace.Path, branch: rec.Branch, base: rec.Workspace.Base}
-		// V0.local-merge-landed (1): the head Fyr saw ahead of the base, not
+		// the head Fyr saw ahead of the base, not
 		// the checkout's head: a branch never ahead has nothing to merge.
 		if n := len(rec.Revisions); n > 0 {
 			k.head = rec.Revisions[n-1].ID
 		}
-		// V0.local-merge-landed (3): Fyr removes a worktree once it is
+		// Fyr removes a worktree once it is
 		// pushed; its branch stays in the repo, so the thread's folder, a
 		// checkout of the same repo, can still read it.
 		k.repo = core.RecordRepo(rec)
@@ -467,7 +466,7 @@ func (e *Engine) prMerged(rec *core.Change) bool {
 			return true
 		}
 	}
-	for _, r := range e.cold { // V0.cold-threads-engine: a row keeps its changes' PRs
+	for _, r := range e.cold { // a row keeps its changes' PRs
 		if covers(r.t) {
 			return true
 		}
@@ -482,10 +481,10 @@ func sameJSON(a, b any) bool {
 }
 
 // GoalGitEvery is how often the goal pass reads git again for the members of
-// the goals that are not finished (V0.goal-git-pass).
+// the goals that are not finished.
 var GoalGitEvery = 5 * time.Minute
 
-// sweepGoalGit is the goal pass (V0.goal-git-pass): a member of a
+// sweepGoalGit is the goal pass: a member of a
 // goal that is not finished may have settled before its branch merged (by
 // the lead, or a Run card), and git is read only after a thread's run. At
 // most every GoalGitEvery it reads git for each whole member that

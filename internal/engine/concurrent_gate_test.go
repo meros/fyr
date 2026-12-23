@@ -1,6 +1,6 @@
-// V0.freeze-controller: a thread that runs a heavy command and starts another
+// a thread that runs a heavy command and starts another
 // of the same class beside it asks the pool for room for both, learned or not.
-// A cheaper different command still runs free (V0.admission-tidy).
+// A cheaper different command still runs free.
 package engine
 
 import (

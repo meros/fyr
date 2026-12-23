@@ -29,7 +29,7 @@ func (f *fake) request(id string, req msg) msg {
 		return nil
 	case <-f.eof:
 		// Nobody can answer once stdin is closed: the CLI cancels the
-		// request and refuses the call (V0.133).
+		// request and refuses the call.
 		return nil
 	}
 }
@@ -152,7 +152,7 @@ func (f *fake) bgResult(text string) {
 }
 
 // rejectText is what claude 2.1.322 writes for a tool call it cancels when
-// its input stream is closed (V0.133).
+// its input stream is closed.
 const rejectText = "The user doesn't want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed."
 
 func (f *fake) refuse(id string) {

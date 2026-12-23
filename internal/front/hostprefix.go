@@ -5,7 +5,7 @@ package front
 //	/api/h/<hostId>/<the host protocol's path after /api/>   one host's call
 //	/api/front/…                                              what belongs to no host
 //
-// Slice 5 (V0.old-routes-end): every other /api/ path is 404; there is no
+// Slice 5: every other /api/ path is 404; there is no
 // default host.
 
 import (
@@ -29,8 +29,7 @@ const (
 )
 
 // hostPreviewPath: a call for a preview's page or file under a host's prefix.
-// A sandboxed page has no cookie, and the 80-bit id in its URL is its key
-// (V0.19).
+// A sandboxed page has no cookie, and the 80-bit id in its URL is its key.
 func hostPreviewPath(p string) bool {
 	rest, ok := strings.CutPrefix(p, hostPrefix)
 	if !ok {
@@ -50,8 +49,8 @@ func (f *Front) idOfLocked(l *link) string {
 }
 
 // byID is the host with that install id; nil for an id the front does not
-// follow (never another host, decision 0031 2.2). V0.client-refs (0031 2.1,
-// test 6): while a host is listed with idWas, its old id still names it, so
+// follow (never another host, decision 0031 2.2). 0031 2.1,
+// test 6: while a host is listed with idWas, its old id still names it, so
 // a call the client made before it saw the new id reaches the same host.
 func (f *Front) byID(id string) *link {
 	if id == "" {
@@ -104,7 +103,7 @@ func (f *Front) linkOf(l *link) *api.Link {
 		case strings.Contains(e, "refused"):
 			kind = "refused"
 		}
-		if stalledErr(l.err) { // V0.181: the host is up but stuck
+		if stalledErr(l.err) { // the host is up but stuck
 			kind = "stalled"
 		}
 		k.Error = &api.LinkError{Kind: kind, Text: l.err}
@@ -156,7 +155,7 @@ func stripHostPrefix(r *http.Request) *http.Request {
 	} else {
 		u.Path = u.RawPath
 	}
-	// V0.preview-host-prefix: the hop tells the host what was taken off.
+	// the hop tells the host what was taken off.
 	id, _, _ := strings.Cut(after, "/")
 	r2 := r.Clone(principal.WithPrefix(r.Context(), hostPrefix+id))
 	r2.URL = &u
@@ -215,7 +214,7 @@ func (f *Front) cachedState(w http.ResponseWriter, r *http.Request, l *link) {
 		since, _ = strconv.ParseInt(v, 10, 64)
 	}
 	q := r.URL.Query()
-	asIndex := q.Get("index") == "1" // V0.state-index
+	asIndex := q.Get("index") == "1"
 	var wantIDs map[string]bool
 	if q.Has("ids") {
 		wantIDs = map[string]bool{}
@@ -325,17 +324,17 @@ func (f *Front) frontState(w http.ResponseWriter, r *http.Request) {
 	}
 	out := map[string]any{"now": time.Now().UTC(), "user": core.Owner, "buildId": f.client.Load().build,
 		"front": map[string]any{"id": f.opt.ID, "name": f.opt.Name}, "hosts": hosts, "projectOrder": order}
-	if ms := f.shownMarksLocked(); len(ms) > 0 { // V0.171: by host install id
+	if ms := f.shownMarksLocked(); len(ms) > 0 { // by host install id
 		out["hostMarks"] = ms
 	}
 	if gs := f.shownGroupsLocked(); len(gs) > 0 { // decision 0047: live replicated project groups
 		out["projectGroups"] = gs
 	}
 	if p, ok := signedIn(r); ok && f.opt.Auth != nil {
-		if p.Access == principal.AccessRead || p.Access == principal.AccessUnlocked { // V0.readonly-client: the lock mark
+		if p.Access == principal.AccessRead || p.Access == principal.AccessUnlocked { // the lock mark
 			out["readOnly"] = true
 		}
-		out["lock"] = f.lockState(r, p.ID) // V0.passkey-unlock; a full client's passkey too (V0.passkey-step-up)
+		out["lock"] = f.lockState(r, p.ID) // a full client's passkey too
 	}
 	f.mu.Unlock()
 	b, err := json.Marshal(out)
@@ -368,7 +367,7 @@ func (f *Front) frontCommandRoute(w http.ResponseWriter, r *http.Request) {
 	switch c.Action {
 	case KindProjectOrder:
 		f.orderCommand(w, r, c.CommandID, c.Args)
-	case KindHostMark: // V0.171: keyed by install id already
+	case KindHostMark: // keyed by install id already
 		f.hostMarkCommand(w, r, c.CommandID, c.Args)
 	case KindProjectGroupSave: // decision 0047: replicated project groups
 		f.projectGroupSaveCommand(w, r, c.CommandID, c.Args)
@@ -382,9 +381,9 @@ func (f *Front) frontCommandRoute(w http.ResponseWriter, r *http.Request) {
 		f.projectSharedCommand(w, r, c.CommandID, c.Args)
 	case KindProjectAdd:
 		f.projectAddCommand(w, r, c.CommandID, c.Args)
-	case KindThreadHandover: // decision 0039, V0.trans-host-handover
+	case KindThreadHandover: // decision 0039
 		f.threadHandoverCommand(w, r, c.CommandID, c.Args)
-	case KindHostOrder: // V0.host-ids: the order is kept by id
+	case KindHostOrder: // the order is kept by id
 		ids, ok := c.Args["ids"].([]any)
 		if !ok {
 			api.WriteJSON(w, 400, api.Reply{Error: "ids must be a list of host ids", Status: 400})
@@ -456,8 +455,7 @@ func (f *Front) presenceRoute2(w http.ResponseWriter, r *http.Request) {
 }
 
 // notAHostRoute answers an /api/ path outside /api/h/<id>/ and /api/front/:
-// 404, and it reaches no host (decision 0031 2.8 and test 2,
-// V0.old-routes-end). A call that names no host has no host to go to.
+// 404, and it reaches no host (decision 0031 2.8 and test 2). A call that names no host has no host to go to.
 func notAHostRoute(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "code": "no-route",
 		"error": "no such route: a host's calls are /api/h/<host id>/…, the front's /api/front/…"})

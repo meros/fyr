@@ -33,7 +33,7 @@ func briefHarness(t *testing.T) (*harness, string, *core.Change) {
 	return h, id, changeOf(h, id, "pr:acme/app#9")
 }
 
-// V0.merge-brief: a merge ask carries the agent's brief and what Fyr read of
+// a merge ask carries the agent's brief and what Fyr read of
 // the PR; a UI diff without a picture gets a hint, never a refusal; asking
 // again with a newer brief updates the open card.
 func TestMergeAskCarriesTheBrief(t *testing.T) {
@@ -51,7 +51,7 @@ func TestMergeAskCarriesTheBrief(t *testing.T) {
 		}
 		return f, briefDiff, nil
 	}}
-	guardDeps(t, h.e) // V0.182: Fyr reads the PR outside the engine's lock
+	guardDeps(t, h.e) // Fyr reads the PR outside the engine's lock
 	brief := map[string]any{"what": "The card says more", "risk": "LOW", "riskWhy": "one component",
 		"lookAt":   []any{map[string]any{"file": "web/src/card.tsx", "lines": "11", "why": "the new line"}},
 		"verified": []any{"make test"}}

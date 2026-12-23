@@ -2,7 +2,7 @@ package heavy
 
 import "testing"
 
-// V0.freeze-controller: a shell keyword or a bare interpreter is no heavy
+// a shell keyword or a bare interpreter is no heavy
 // command to learn.
 func TestSuggestSkipsKeywordsAndBareInterpreters(t *testing.T) {
 	for _, cmd := range []string{
@@ -26,7 +26,7 @@ func TestSuggestSkipsKeywordsAndBareInterpreters(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"yarn lint", "go test", "node scripts/x\\.mjs", "make check", "nix build"} {
-		// V0.undeclared-hard-learn: a bare `nix develop` is a wrapper whose command was not seen.
+		// a bare `nix develop` is a wrapper whose command was not seen.
 		if Trivial(p) {
 			t.Errorf("Trivial(%q) = true", p)
 		}

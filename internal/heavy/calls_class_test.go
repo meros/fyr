@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.late-admission: the class of flagged work comes from the agent's command
+// the class of flagged work comes from the agent's command
 // behind it as the gate matches it (a script that runs heavy work included),
 // else from the process command, else from what Suggest would learn.
 func TestCallsClassOfFlaggedWork(t *testing.T) {

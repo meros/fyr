@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/tailnet"
 )
 
-// openAuth loads a front's browser sessions (V0.130).
+// openAuth loads a front's browser sessions.
 func openAuth(st *store.Store, stepUp time.Duration) *session.Store {
 	a, err := session.Open(st, nil)
 	if err != nil {
@@ -24,7 +24,7 @@ func openAuth(st *store.Store, stepUp time.Duration) *session.Store {
 	return a
 }
 
-// serveAuthSockets serves a front's two Unix sockets (V0.130, decision
+// serveAuthSockets serves a front's two Unix sockets (decision
 // 0028): the owner socket, where fyr open gets a one-time link into
 // http://fyr.localhost:PORT, and the socket Tailscale Serve proxies to, the
 // only place the tailnet login header counts. A socket that cannot be made
@@ -46,7 +46,7 @@ func serveAuthSockets(fr *front.Front, data, listen, public string, serveUsers [
 		// closed (serveSocketUsers lists the users a test or a setup adds).
 		serve(session.PeerListener{Listener: ln, Name: "serve socket", Allow: func(uid int) bool { return uid == 0 || slices.Contains(serveUsers, uid) }},
 			httpguard.ServeSocket(public, fr.Handler()))
-		if public != "" { // fyr device add links a phone there (V0.device-add-origin)
+		if public != "" { // fyr device add links a phone there
 			fr.SetServeOrigin("https://" + public)
 		}
 		log.Printf("auth: Tailscale Serve socket at %s", ln.Addr())
@@ -54,8 +54,7 @@ func serveAuthSockets(fr *front.Front, data, listen, public string, serveUsers [
 }
 
 // tailnetNodes is the whois the front asks which node a Serve request came
-// from (decision 0030 3.4); nil without tailscaled, which enrols by login as
-// V0.130 did.
+// from (decision 0030 3.4); nil without tailscaled, which enrols by login.
 func tailnetNodes(cfg config) front.NodeAuth {
 	if !tailnet.Available(cfg.tsSocket()) {
 		return nil

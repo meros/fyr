@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// SPEC V0.200: a thread the host marks as an auto-merge at work sends no
+// a thread the host marks as an auto-merge at work sends no
 // push; the same move on an unmarked thread does.
 func TestFrontSendsNoPushForAnAutoMerge(t *testing.T) {
 	t.Parallel()

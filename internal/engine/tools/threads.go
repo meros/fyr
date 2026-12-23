@@ -15,7 +15,7 @@ import (
 )
 
 // threadsTool, threadReadTool and issueLinkTool are the reads of the
-// owner's other threads (V0.22) and issue_link.
+// owner's other threads and issue_link.
 func threadsTool(h Host) mcp.Tool {
 	type args struct {
 		Query string `json:"query" desc:"Filter on title, project or PR."`
@@ -30,11 +30,11 @@ func threadsTool(h Host) mcp.Tool {
 				if d.ArchivedAt != nil || n >= 30 {
 					continue
 				}
-				pr := "" // V0.threads-row-pr: the PR the inbox row shows, not the first one the thread got
+				pr := "" // the PR the inbox row shows, not the first one the thread got
 				if l := rowpr.Text(api.Records(d.Changes), d.PR); l != "" {
 					pr = " · " + l
 				}
-				pin := "" // V0.104: the owner's pin; agents read it, never set it
+				pin := "" // the owner's pin; agents read it, never set it
 				if d.PinnedAt != nil {
 					pin = "pinned · "
 				}
@@ -80,7 +80,7 @@ func threadReadTool(h Host) mcp.Tool {
 			}
 			head := fmt.Sprintf("Thread %s · %s · %s\n", t.ID, t.Title, t.Cwd)
 			if more {
-				// V0.thread-read-messages: say that older events were left out.
+				// say that older events were left out.
 				head += fmt.Sprintf("(older events not read; this is the last %d messages, ask for more with last)\n", last)
 			}
 			return head + text, nil

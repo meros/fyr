@@ -7,7 +7,7 @@ import (
 )
 
 // MergePatchDiff returns the JSON Merge Patch (RFC 7396) that turns old into
-// neu (SPEC 0.5 V0.38): changed and new keys with their value, removed keys
+// neu: changed and new keys with their value, removed keys
 // as null, objects field by field, arrays whole. Both are decoded JSON.
 func MergePatchDiff(old, neu map[string]any) map[string]any {
 	p := map[string]any{}

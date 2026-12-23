@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.job-class-restart (#543), V0.persist-runtime-state: a job holding a slot
+// a job holding a slot
 // across a fyrd restart keeps its heavy-command class, its SizeOf memory limit
 // and its cost attribution, even past seenFor while held; expired non-held
 // entries are pruned past seenFor.

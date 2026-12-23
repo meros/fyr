@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.guard-component: Engine embeds *Guard, so the host's wiring sets
+// Engine embeds *Guard, so the host's wiring sets
 // e.SlotDeps and e.Slots on the engine. A field of Engine with the name of
 // one of the Guard's would win over it without a word, and the wiring would
 // set a value the guard never reads.

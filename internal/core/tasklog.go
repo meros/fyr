@@ -2,8 +2,7 @@ package core
 
 import "maps"
 
-// taskLog is what the timeline keeps of a task's events
-// (V0.foreground-command-quiet, V0.task-end-once). The CLI reports every
+// taskLog is what the timeline keeps of a task's events. The CLI reports every
 // foreground Bash as a local_bash task, and a command that exits non-zero ends
 // "failed": that exit is the tool's result, which the agent reads and the
 // timeline already shows, not a failed agent. So a foreground command's events
@@ -12,8 +11,8 @@ import "maps"
 // A foreground Bash the agent moved to the background is background by the time
 // it ends, so its end is kept. Duplicate blank or identical "ended" events are
 // dropped once an "ended" event has been logged for the task's current run; an
-// "ended" event with a new non-empty summary (such as a V0.stall-on-row
-// hand-back) is kept.
+// "ended" event with a new non-empty summary (such as a stall hand-back) is
+// kept.
 func taskLog(t *Thread, id, prevSummary string, log []Event) []Event {
 	k := findTask(t, id)
 	if k == nil || len(log) == 0 {

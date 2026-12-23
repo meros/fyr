@@ -1,4 +1,4 @@
-// V0.agent-folder-env: an agent process starts with its folder's allowed direnv
+// an agent process starts with its folder's allowed direnv
 // environment, with launcher and provider credential vars stripped so Fyr's
 // profile configuration still wins.
 package agent
@@ -119,9 +119,9 @@ func TestAgentFolderEnvPrecedenceAndIsolation(t *testing.T) {
 	}
 }
 
-// V0.agent-folder-env: verify both real adapters (claudecli and agycli) deliver
+// verify both real adapters (claudecli and agycli) deliver
 // folder direnv exports to the spawned OS process, drop folder-unset ambient
-// variables, and block .envrc from overriding provider credential variables.
+// variables, and block.envrc from overriding provider credential variables.
 func TestAgentFolderEnvReachesSubprocess(t *testing.T) {
 	t.Setenv("FYR_AMBIENT_UNSET", "stale-from-fyrd")
 	t.Setenv("FYR_AMBIENT_KEEP", "kept-from-fyrd")

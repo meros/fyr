@@ -1,6 +1,6 @@
 package github
 
-// V0.thread-issues: the poller reads the title and state of the issues the
+// the poller reads the title and state of the issues the
 // threads link, the issues of one repo in one GraphQL query, each at most
 // every core.IssueWatchEvery, and reports only what changed.
 

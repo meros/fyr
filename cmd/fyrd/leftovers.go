@@ -22,11 +22,11 @@ const leftoverStart = 2 * time.Minute
 // worktreesEvery: the worktree sweep runs on every 10th leftover tick.
 const worktreesEvery = 10
 
-// runLeftovers starts V0.176: the leftover tracker (every LeftoverTick, at a
+// runLeftovers starts the leftover tracker (every LeftoverTick, at a
 // run's end and at a settle) and the temp sweep (scratch and layout profiles
 // every 10 min with the worktree list).
 //
-// V0.worktree-sweep: the sweep also removes the worktrees that may go (unless
+// the sweep also removes the worktrees that may go (unless
 // worktrees is "list"), and a thread that starts in one makes it again.
 func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *hostload.Sampler, eng *engine.Engine, mgr *agent.Manager, h *host, worktrees string) {
 	lt := &leftovers.Leftovers{Tree: tree, CLIs: mgr.LeftoverCLIs, KV: h.st, Logf: log.Printf,

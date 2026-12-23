@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.merge-in-flight: a merge that was started is not the owner's move any
+// a merge that was started is not the owner's move any
 // more. Until now the thread kept reading "Merge" in Your move from the press
 // until the poller read the PR as merged, as if the press had done nothing.
 
@@ -39,8 +39,7 @@ func (c *Change) InMerge() bool {
 }
 
 // markMerging sets the marker on the change of every merge effect this reduce
-// starts, and snapshots the change's settle / then intent on the effect
-// (V0.merge-settle-land-race). One place for the four ways a merge starts (the
+// starts, and snapshots the change's settle / then intent on the effect. One place for the four ways a merge starts (the
 // Merge button, the owner's yes to a merge ask, the owner's merge command,
 // auto-merge): each ends as an EffectRun of FyrMerge with the PR in its args.
 func markMerging(t *Thread, effects []Effect, now time.Time) {

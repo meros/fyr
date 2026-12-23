@@ -85,7 +85,7 @@ func BenchmarkThreadTick(b *testing.B) {
 	}
 }
 
-// V0.structure-cost (4): the bytes an apply compares and writes are the records
+// the bytes an apply compares and writes are the records
 // in memory: after applies that change the thread, only its feed, only its
 // view, or nothing, the store holds what e.threads and e.views hold, and
 // the kept bytes are theirs.

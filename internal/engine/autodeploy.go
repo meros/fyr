@@ -11,10 +11,10 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// autoDeployKey is the host kv key of the auto-deploy setting (V0.111):
+// autoDeployKey is the host kv key of the auto-deploy setting:
 // "off", or "on"; empty is on, the owner's default.
 // deploySeenKey keeps open deploy asks already held or waiting across fyrd
-// restarts (V0.deploy-seen-persist, #539), so startup AutoDeploySweep does not
+// restarts (#539), so startup AutoDeploySweep does not
 // append duplicate "Not auto-approved" or wait lines.
 const (
 	autoDeployKey = "autoDeploy"
@@ -26,7 +26,7 @@ type AutoDeploySetting struct {
 	On bool `json:"on"`
 }
 
-// Where an open deploy ask stands for the auto-deploy pass (V0.111).
+// Where an open deploy ask stands for the auto-deploy pass.
 const (
 	deployHeld      = "held"      // the gate refused: it waits for the owner
 	deployWaiting   = "wait"      // another deploy ran; the line was shown
@@ -169,9 +169,9 @@ func (e *Engine) deployAsks(id string) []core.AutoDeployAsk {
 	return out
 }
 
-// autoDeploy starts the pass for the thread's open deploy asks (V0.111).
+// autoDeploy starts the pass for the thread's open deploy asks.
 // publish calls it after every Input; the gate reads git, so the pass runs
-// in the background. It is a tracked goroutine (V0.deploy-seen-restart-flake):
+// in the background. It is a tracked goroutine:
 // Close waits for a pass in flight and starts none, so a stopped engine
 // never approves a deploy or writes deploySeen after the next one loaded it.
 func (e *Engine) autoDeploy(id string) {

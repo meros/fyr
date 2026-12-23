@@ -64,9 +64,9 @@ func (s *servers) close() {
 	}
 }
 
-// frontParts are what a front takes from its install (V0.51): role both
+// frontParts are what a front takes from its install: role both
 // gives it this host over the pipe; every other host comes from the roster
-// over its peer link (V0.observe-gone).
+// over its peer link.
 type frontParts struct {
 	cfg   config
 	webFS fs.FS
@@ -78,7 +78,7 @@ type frontParts struct {
 	hosts []front.HostConfig
 	// local names this host among hosts (role both); "" for a front only.
 	local string
-	// busy tells what runs on this host (V0.owner-host-busy); nil for a
+	// busy tells what runs on this host; nil for a
 	// front only.
 	busy func() front.HostBusy
 }
@@ -100,7 +100,7 @@ type frontRun struct {
 	host peerwire.Host
 	// mcp is the host's /mcp on the main port (role both); nil for a front only.
 	mcp http.Handler
-	// dep swaps the client a client-only deploy brings (V0.81); nil for a
+	// dep swaps the client a client-only deploy brings; nil for a
 	// front only.
 	dep    *deploy.Deployer
 	ln     net.Listener
@@ -109,8 +109,7 @@ type frontRun struct {
 	main, sockets *servers
 }
 
-// runFront is the one way a front starts, in role front and in role both
-// (V0.51): it makes and runs the front with its peer side, then serves it on
+// runFront is the one way a front starts, in role front and in role both: it makes and runs the front with its peer side, then serves it on
 // the main listener and its sockets. Role both adds the host's /mcp beside the
 // client and the well-known answer for Tailscale Serve.
 func runFront(ctx context.Context, f frontRun) *runningFront {
@@ -118,7 +117,7 @@ func runFront(ctx context.Context, f frontRun) *runningFront {
 	fe := startFront(ctx, p, f.side, f.host)
 	fr := fe.fr
 	if f.dep != nil {
-		// V0.81: a client-only deploy swaps the client this front serves.
+		// a client-only deploy swaps the client this front serves.
 		f.dep.SwitchClient = func(build, dir string) error { return fr.SetClient(build, os.DirFS(dir)) }
 	}
 	handler := fr.Handler()
@@ -129,7 +128,7 @@ func runFront(ctx context.Context, f frontRun) *runningFront {
 		handler = mux
 	}
 	f.main.serve(f.ln, deploy.Health(handler, f.health...))
-	serveFrontSockets(p.cfg, fr, p.data, f.ln.Addr().String(), f.sockets) // V0.130
+	serveFrontSockets(p.cfg, fr, p.data, f.ln.Addr().String(), f.sockets)
 	if f.mcp != nil && p.cfg.WellKnownListen != "" {
 		// The macOS Serve's way to this answer: it names the peer port too, or condition 1 cannot pair this install.
 		f.sockets.serve(listenLoopback(p.cfg.WellKnownListen), peer.OnlyWellKnown(p.cfg.OwnerLogin, fe.wellKnown))
@@ -143,7 +142,7 @@ func runFront(ctx context.Context, f frontRun) *runningFront {
 // serves no listener.
 func startFront(ctx context.Context, p frontParts, ps *peerwire.Side, host peerwire.Host) *runningFront {
 	id := p.key.ID()
-	// V0.123 (decision 0025): the well-known answer, which the pairing reads.
+	// decision 0025: the well-known answer, which the pairing reads.
 	wk := wellKnown(p.cfg, p.name, id)
 	wellKnownNow := func() peer.WellKnown {
 		w := wk
@@ -153,8 +152,8 @@ func startFront(ctx context.Context, p frontParts, ps *peerwire.Side, host peerw
 		}
 		return w
 	}
-	// The front's device data (push keys and subscriptions) stays in this
-	// machine's database, where the host kept it before V0.54.
+	// The front's device data (push keys and subscriptions) lives in this
+	// machine's database.
 	fr := front.New(front.Options{ID: id, ForwardPorts: p.cfg.forwardPorts(), Name: p.name, BuildID: BuildID(), OwnerLogin: p.cfg.OwnerLogin, OwnerFn: ps.OwnerLogin, Peer: ps.Env(), ConfigNote: p.cfg.watch.Note, Web: p.webFS,
 		Push: newPusher(p.st), HostRoutes: server.Routes(), CacheDir: filepath.Join(p.data, "front"), Store: p.st, Auth: p.auth, Tailnet: tailnetNodes(p.cfg),
 		OwnerRoutes: ps.OwnerRoutes,
@@ -167,7 +166,7 @@ func startFront(ctx context.Context, p frontParts, ps *peerwire.Side, host peerw
 }
 
 // serveFrontSockets serves a front's ways in beside its main listener: the
-// owner and Serve sockets (V0.130) and the LAN over HTTPS (decision 0030
+// owner and Serve sockets and the LAN over HTTPS (decision 0030
 // 3.5).
 func serveFrontSockets(cfg config, fr *front.Front, data, listen string, s *servers) {
 	serveAuthSockets(fr, data, listen, servePublic(cfg), cfg.ServeSocketUsers, s.serve)

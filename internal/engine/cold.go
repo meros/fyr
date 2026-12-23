@@ -1,6 +1,6 @@
 package engine
 
-// Cold threads (V0.cold-threads-engine): a thread that has slept long
+// Cold threads: a thread that has slept long
 // enough, with nothing armed, waiting or in flight (core.Cold), is kept as
 // its row only. Its full record and view stay in the store, unchanged, and
 // come back (warm) when an Input is about to reduce it.

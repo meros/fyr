@@ -1,4 +1,4 @@
-// V0.oomd-guard (decision 0036 slice 0): fyrd marks server/ for oomd to skip, reads oomd's limit on its unit, shows
+// decision 0036 slice 0: fyrd marks server/ for oomd to skip, reads oomd's limit on its unit, shows
 // the unit's own stall in /api/load and logs when the stall comes near the limit.
 package hostload
 
@@ -73,7 +73,7 @@ func TestOomdGuardWithoutARule(t *testing.T) {
 	}
 }
 
-// In the scope layout (V0.agents-unit) fyrd's unit is root-owned with ManagedOOMPreference=omit and oomd's rule is on
+// In the scope layout fyrd's unit is root-owned with ManagedOOMPreference=omit and oomd's rule is on
 // the agents' slice: the guard reads that slice's limit and stall, and does not mark server/.
 func TestOomdGuardReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
 	t.Parallel()

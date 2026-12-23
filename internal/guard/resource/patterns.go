@@ -2,11 +2,10 @@ package resource
 
 import "time"
 
-// The heavy commands and the service patterns as GET /api/load shows them
-// (V0.164, V0.services-not-jobs); internal/heavy keeps them.
+// The heavy commands and the service patterns as GET /api/load shows them; internal/heavy keeps them.
 
-// Added is a heavy command beyond the built-in ones: learned by Fyr, or added
-// by the owner before V0.209.
+// Added is a heavy command beyond the built-in ones: learned by Fyr, or
+// explicitly added by the owner.
 type Added struct {
 	Pattern string    `json:"pattern"`
 	Kind    string    `json:"kind"`
@@ -15,7 +14,7 @@ type Added struct {
 	Refused int       `json:"refused"`
 	Learned bool      `json:"learned,omitempty"`
 	// Hard is a learned pattern whose work grew past heavy.HardMemory while it
-	// ran unadmitted: it queues like a built-in one (V0.undeclared-hard-learn).
+	// ran unadmitted: it queues like a built-in one.
 	Hard bool `json:"hard,omitempty"`
 }
 

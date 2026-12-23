@@ -7,7 +7,7 @@ import (
 )
 
 // The tool result of an `agy` session is the tool's own output wrapped in
-// agy's envelope (V0.agy-result-envelope): two timestamps, the exit code,
+// agy's envelope: two timestamps, the exit code,
 // and a header before the output. Fyr keeps the output, because its readers
 // were written against the CLI's own result text: PR detection matches the
 // lines `gh pr create` printed, the activity summary reads the first line,

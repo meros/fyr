@@ -1,6 +1,6 @@
 package core
 
-// V0.thread-invariants: pure state and transition invariants of a thread,
+// pure state and transition invariants of a thread,
 // checked after every Reduce / Engine.apply, on Engine.Load, on Engine.Tick,
 // and in randomized state-machine tests. Each invariant has a stable kebab-case
 // id, a one-sentence description, and returns structured Violation evidence
@@ -375,8 +375,7 @@ func transRuleLoop(s *reduceStep) string {
 	return ""
 }
 
-// transVoidAskGated: a void merge ask closes as void, not as a gate
-// (V0.void-held-ask-and-prompts); each one found before a rule loop is
+// transVoidAskGated: a void merge ask closes as void, not as a gate; each one found before a rule loop is
 // reported under thread-decision-invalid.
 func transVoidAskGated(s *reduceStep, add func(detail string)) {
 	for _, ev := range s.res.Events {
@@ -409,7 +408,7 @@ func transOnce(check func(s *reduceStep) string) func(s *reduceStep, add func(de
 
 // CheckSerialization verifies that a JSON save-and-load round trip of (t, v)
 // preserves computed attention, every change's changeDigest, overdue-rule
-// status, and NextCheck (V0.rule-digest-stable, V0.thread-invariants-recent-bugs).
+// status, and NextCheck.
 func CheckSerialization(t *Thread, v *View, now time.Time, on func(repo string) bool) []Violation {
 	if t == nil {
 		return nil
@@ -533,7 +532,7 @@ func checkSettledContradiction(t *Thread, v *View) string {
 		if r.Purpose == PurposeSettle {
 			probs = append(probs, fmt.Sprintf("settle rule %s still present", r.ID))
 		}
-		if r.Purpose == PurposeWatch && r.Status == RuleArmed && !keepsSettled(r) { // V0.settle-keeps-wake
+		if r.Purpose == PurposeWatch && r.Status == RuleArmed && !keepsSettled(r) {
 			probs = append(probs, fmt.Sprintf("watch rule %s still armed", r.ID))
 		}
 	}
@@ -820,7 +819,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 		probs = append(probs, fmt.Sprintf("state=%q in section=%q (want %q)", a.State, a.Section, want))
 	}
 
-	// 2. Group validity (V0.row-group-code, V0.settle-subgroup).
+	// 2. Group validity.
 	validGroup := a.Group == GroupAnswer || a.Group == GroupApprove || a.Group == GroupUnblock || a.Group == GroupSettle
 	if a.Section == NeedsYou && !validGroup {
 		probs = append(probs, fmt.Sprintf("NeedsYou state=%s has invalid group=%q", a.State, a.Group))
@@ -862,7 +861,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 				probs = append(probs, fmt.Sprintf("new ask %s hidden by snooze", d.ID))
 			}
 		}
-		// V0.quota-wait-midturn: a quota wait is not a failure until its reset passes.
+		// a quota wait is not a failure until its reset passes.
 		if t.Failure != nil && quotaWait == "" && t.Failure.At.After(*since) && a.State == Snoozed {
 			probs = append(probs, "new failure hidden by snooze")
 		}
@@ -871,7 +870,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 		}
 	}
 
-	// 5. V0.thread-claims: the placement against the raw fields, written
+	// 5. the placement against the raw fields, written
 	// without the claims list the attention reads (a copy of its chain would
 	// agree with it by construction), and against the two families the Rules
 	// read, so the row and the snooze or settle Rules cannot disagree.
@@ -902,7 +901,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 			slices.Sort(live)
 			probs = append(probs, fmt.Sprintf("finished (%s) with %s", a.State, strings.Join(live, ",")))
 		}
-		if (a.Group == GroupStopped) == (t.SettleAsk != nil) { // V0.hold-and-stopped
+		if (a.Group == GroupStopped) == (t.SettleAsk != nil) {
 			probs = append(probs, fmt.Sprintf("group=%q with a delivery=%t", a.Group, t.SettleAsk != nil))
 		}
 		want := Seen
@@ -917,7 +916,7 @@ func checkAttentionPlacement(t *Thread, v *View, now time.Time, on func(repo str
 			probs = append(probs, fmt.Sprintf("%s (%q) in Moving, but no work is going on", a.State, a.Reason))
 		}
 	case NeedsYou:
-		if !NeedsOwnerAt(t, now) && (t.SettleAsk == nil || t.SettleAsk.Auto) { // V0.delivered: an auto delivery asks nothing
+		if !NeedsOwnerAt(t, now) && (t.SettleAsk == nil || t.SettleAsk.Auto) { // an auto delivery asks nothing
 			probs = append(probs, fmt.Sprintf("%s (%q) in Your move, but nothing needs the owner", a.State, a.Reason))
 		}
 	}
@@ -1036,7 +1035,7 @@ func checkQuotaMisclassified(t *Thread, v *View, now time.Time) string {
 		probs = append(probs, fmt.Sprintf("quota notice classified as %q instead of %q", t.Failure.Class, ClassQuota))
 	}
 	if t.Failure.Class == ClassQuota {
-		if at := quotaUntil(t); at != nil { // V0.quota-account-out: the account's reset when later
+		if at := quotaUntil(t); at != nil { // the account's reset when later
 			wt := QuotaWaitText(t, now)
 			if resume := QuotaResumeAt(t); resume != nil && QuotaCanAutoContinue(t) {
 				if wt == "" {

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// V0.review-robust (2): Latest reads a dump's head: its first line says
+// Latest reads a dump's head: its first line says
 // whether fyrd exited, its fourth what held the lock. A half-written dump
 // (WriteAtomic's temporary file) is not a dump.
 func TestLatestReadsTheHead(t *testing.T) {

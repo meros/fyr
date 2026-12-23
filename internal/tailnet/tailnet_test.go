@@ -21,7 +21,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// SPEC 0.5 V0.14: the owner is the Tailscale user of this machine.
+// the owner is the Tailscale user of this machine.
 func TestOwnerLoginFromLocalAPI(t *testing.T) {
 	sock := sockPath(t)
 	ln, err := net.Listen("unix", sock)
@@ -45,7 +45,7 @@ func TestOwnerLoginFromLocalAPI(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.51: whois names the owner of a peer connection; a tagged node
+// whois names the owner of a peer connection; a tagged node
 // has none.
 func TestPeersWhois(t *testing.T) {
 	sock := sockPath(t)
@@ -91,7 +91,7 @@ func sockPath(t *testing.T) string {
 	return filepath.Join(dir, "ts.sock")
 }
 
-// SPEC V0.129 (4), decision 0028 slice 0: a tagged node has no owner. Its
+// decision 0028 slice 0: a tagged node has no owner. Its
 // tailscaled names a user for it whose login is the node itself; Self must
 // not hand that out as the owner.
 func TestSelfOfATaggedNodeNamesNoOwner(t *testing.T) {
@@ -149,7 +149,7 @@ func TestMacLocalAPIPortAndToken(t *testing.T) {
 	}
 }
 
-// V0.review-hangs (2): a server asks tailscaled on every request, so every
+// a server asks tailscaled on every request, so every
 // call shares one client per socket and its kept-alive connection; a
 // transport per call left its idle connection and goroutines behind each
 // time.

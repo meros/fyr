@@ -18,7 +18,7 @@ import (
 
 func (m *Manager) read(s *session) {
 	for b := range s.c.Events() {
-		// V0.silent-stuck-result-order: the batch is output from now, before
+		// the batch is output from now, before
 		// its events are read. A tool result closes the open tool as it is
 		// read; stamped only after, a check in between saw a live turn with
 		// no open tool and the whole command's silence.
@@ -28,14 +28,14 @@ func (m *Manager) read(s *session) {
 		for _, e := range b.Events {
 			m.on(s, e, b.Seq)
 		}
-		handled(s, b.Seq) // V0.90: a later fyrd does not get it again
-		m.heard(s)        // V0.143
+		handled(s, b.Seq) // a later fyrd does not get it again
+		m.heard(s)
 	}
 	<-s.c.Done()
-	m.endHolds(s, holdProcessGone) // V0.heavy-hold-in-call
+	m.endHolds(s, holdProcessGone)
 	defer close(s.gone)
 	if errors.Is(s.c.Err(), runner.ErrDetached) {
-		// V0.90: detached during shutdown; the process lives on in the runner
+		// detached during shutdown; the process lives on in the runner
 		// for the next fyrd, so do not Forget, release its cgroup, or report exit.
 		m.mu.Lock()
 		m.closeSessionLocked(s)
@@ -61,11 +61,11 @@ func (m *Manager) read(s *session) {
 		}
 		return
 	}
-	m.flushPendingTaskEnds(s) // V0.task-end-once
+	m.flushPendingTaskEnds(s)
 	if p := pipeOf(s); p != nil {
-		p.Forget() // V0.90: this fyrd saw the exit; the runner drops it
+		p.Forget() // this fyrd saw the exit; the runner drops it
 	}
-	m.releaseCgroup(s) // V0.80
+	m.releaseCgroup(s)
 	m.mu.Lock()
 	unresponsive := s.unresponsive
 	m.closeSessionLocked(s)
@@ -94,11 +94,11 @@ func (m *Manager) read(s *session) {
 		s.log.Close()
 	}
 	if restarting != "" {
-		return // V0.143: restart observes it and delivers the unread messages
+		return // restart observes it and delivers the unread messages
 	}
-	// V0.143: the messages Fyr held back because the input was closed were
+	// the messages Fyr held back because the input was closed were
 	// never written: the next process of the session gets them. What was
-	// written dies with the process (V0.33), as after a Stop.
+	// written dies with the process, as after a Stop.
 	m.mu.Lock()
 	var held []string
 	isHeld := map[string]bool{}
@@ -123,7 +123,7 @@ func (m *Manager) read(s *session) {
 		go m.redeliver(s.thread, "", nil)
 		return
 	}
-	// V0.33: the CLI's queue died with the process.
+	// the CLI's queue died with the process.
 	for _, id := range m.unread(s) {
 		m.delivered(s, id, "lost")
 	}
@@ -144,14 +144,14 @@ func (m *Manager) read(s *session) {
 func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 	switch e := ev.(type) {
 	case cli.TurnStarted:
-		// V0.stop-ends-background: only the main agent starts a turn. A
+		// only the main agent starts a turn. A
 		// background subagent writes between turns too; read as a run, it put
 		// the thread in Running and offered Stop, and the CLI's interrupt kills
 		// every background task. The translator sends none for a subagent.
 		m.turnStarted(s, false)
 	case cli.RateLimit:
-		m.observe(s.thread, core.KindProgress, nil) // V0.no-progress: the provider holds the run
-		// V0.44: a free quota update between the host's reads.
+		m.observe(s.thread, core.KindProgress, nil) // the provider holds the run
+		// a free quota update between the host's reads.
 		if len(e.Windows) > 0 && m.cfg.OnRateLimit != nil {
 			if t, ok := m.host.Thread(s.thread); ok {
 				m.cfg.OnRateLimit(m.cfg.Profile(t.Profile).ID, e)
@@ -165,7 +165,7 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		case cli.Queued:
 			m.delivered(s, e.MessageID, "queued")
 		case cli.Accepted:
-			// V0.agy-steer-reply-stored: a reply before this message is not
+			// a reply before this message is not
 			// its answer; silence after it counts again.
 			m.mu.Lock()
 			s.answered = false
@@ -173,10 +173,10 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 			m.delivered(s, e.MessageID, "accepted") // decision 0048
 		case cli.Started:
 			m.mu.Lock()
-			s.answered = false            // V0.agy-steer-reply-stored
-			queuedStarted(s, e.MessageID) // V0.usage-ledger
+			s.answered = false
+			queuedStarted(s, e.MessageID)
 			m.mu.Unlock()
-			// V0.agy-reattach-queue: a queued message that begins a new turn
+			// a queued message that begins a new turn
 			// after a previous result starts the run before the agent emits
 			// its first tool call or text, so the thread never looks idle
 			// while the model thinks.
@@ -188,10 +188,10 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 			m.delivered(s, e.MessageID, "cancelled")
 		}
 	case cli.Retry:
-		// V0.no-progress: the CLI waits on the provider and says so.
+		// the CLI waits on the provider and says so.
 		m.observe(s.thread, core.KindProgress, nil)
 	case cli.Commands:
-		// V0.agy-skills-discovery: late available_commands_update notifications
+		// late available_commands_update notifications
 		// reach the thread and folder command lists after Initialize.
 		if m.cfg.OnCommands != nil {
 			if cmds := filterCommands(e.Commands); len(cmds) > 0 {
@@ -212,7 +212,7 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		ids := make(map[string]bool, len(ks))
 		m.mu.Lock()
 		for _, k := range ks {
-			if !s.bgEnded[k.ID] { // V0.bg-list-after-ended
+			if !s.bgEnded[k.ID] {
 				ids[k.ID] = true
 			}
 		}
@@ -222,11 +222,11 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 		m.taskChanged(s, e)
 	case cli.SessionStarted:
 		m.mu.Lock()
-		s.model = e.Model // V0.usage-ledger
+		s.model = e.Model
 		m.mu.Unlock()
 		m.observe(s.thread, core.KindSession, core.SessionArgs{SessionID: e.SessionID, Model: e.Model, Reads: string(e.Reads)})
 	case cli.Plan:
-		// V0.agent-plan: the main agent's own steps, whatever CLI keeps them.
+		// the main agent's own steps, whatever CLI keeps them.
 		a := core.PlanArgs{}
 		for _, st := range e.Steps {
 			a.Steps = append(a.Steps, core.PlanStep{Text: st.Text, Status: core.StepStatus(st.Status)})
@@ -239,14 +239,14 @@ func (m *Manager) on(s *session, ev cli.Event, seq int64) {
 	}
 }
 
-// taskChanged reads a task's event (SPEC 0.5 V0.16, V0.task-end-once).
+// taskChanged reads a task's event.
 func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 	k, ev, ok := taskFrom(e)
 	if !ok {
 		return
 	}
 	k.Tool = s.digest.taskTool(e.Task.ToolUseID)
-	k.RemoteWait = k.Tool == "Bash" && core.RemoteWait(s.digest.taskCommand(e.Task.ToolUseID)) // V0.quiet-remote-wait
+	k.RemoteWait = k.Tool == "Bash" && core.RemoteWait(s.digest.taskCommand(e.Task.ToolUseID))
 	byStop := false
 	if ev == "ended" && k.Status == core.TaskStopped {
 		m.mu.Lock()
@@ -262,7 +262,7 @@ func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 		m.clearTaskEnd(s, k.ID)
 		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, Log: evs, ByStop: byStop})
 	case e.Phase == cli.TaskUpdated && ev == "ended":
-		// V0.task-end-once: update Thread.Tasks and ByStop immediately, but
+		// update Thread.Tasks and ByStop immediately, but
 		// wait briefly for task_notification's real summary before writing a
 		// summary-less "ended" line to the timeline.
 		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, ByStop: byStop})
@@ -274,7 +274,7 @@ func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 		m.observe(s.thread, core.KindTask, core.TaskArgs{Task: k, Log: evs, ByStop: byStop})
 	}
 	if ev == "ended" {
-		// V0.bg-count-follows-ended: the CLI may send no
+		// the CLI may send no
 		// background_tasks_changed after the last one ends.
 		m.mu.Lock()
 		if s.bgEnded == nil {
@@ -296,7 +296,7 @@ func (m *Manager) taskChanged(s *session, e cli.TaskChanged) {
 }
 
 // clearTaskEnd resets pending/logged end state when a task starts (or resumes
-// under the same id; V0.task-end-once).
+// under the same id).
 func (m *Manager) clearTaskEnd(s *session, id string) {
 	m.mu.Lock()
 	if p := s.pendingTaskEnd[id]; p != nil {
@@ -304,12 +304,12 @@ func (m *Manager) clearTaskEnd(s *session, id string) {
 		delete(s.pendingTaskEnd, id)
 	}
 	delete(s.taskEndLogged, id)
-	delete(s.bgEnded, id) // V0.agy-subagents: allow a resumed subagent to be counted again
+	delete(s.bgEnded, id) // allow a resumed subagent to be counted again
 	m.mu.Unlock()
 }
 
 // markTaskEndLogged cancels any deferred task_updated line for id and marks its
-// ended event as emitted by task_notification (V0.task-end-once).
+// ended event as emitted by task_notification.
 func (m *Manager) markTaskEndLogged(s *session, id string) {
 	m.mu.Lock()
 	if p := s.pendingTaskEnd[id]; p != nil {
@@ -324,7 +324,7 @@ func (m *Manager) markTaskEndLogged(s *session, id string) {
 }
 
 // deferTaskEnd schedules a task_updated ended timeline event to flush after
-// TaskEndGrace unless task_notification arrives first (V0.task-end-once).
+// TaskEndGrace unless task_notification arrives first.
 func (m *Manager) deferTaskEnd(s *session, id string, ev core.Event) {
 	m.mu.Lock()
 	if s.taskEndLogged[id] {
@@ -364,7 +364,7 @@ func (m *Manager) flushPendingTaskEnd(s *session, id string, p *pendingTaskEnd) 
 }
 
 // flushPendingTaskEnds emits any deferred task_updated ended events when the
-// process stream ends so a task_updated-only end is never lost (V0.task-end-once).
+// process stream ends so a task_updated-only end is never lost.
 func (m *Manager) flushPendingTaskEnds(s *session) {
 	type item struct {
 		id string
@@ -390,22 +390,22 @@ func (m *Manager) flushPendingTaskEnds(s *session) {
 // message reads one message of the conversation.
 func (m *Manager) message(s *session, msg cli.Message) {
 	if msg.Role == cli.User && msg.Synthetic {
-		// The Stop hook's reason, echoed by the CLI (V0.37): never
+		// The Stop hook's reason, echoed by the CLI: never
 		// logged; the forced turn starts here.
 		m.mu.Lock()
 		s.inForced = s.stopBlocked
 		forced := s.inForced
 		m.mu.Unlock()
 		n := len(msg.PlainText())
-		m.ovInject(s, n, n) // V0.usage-overhead: the Stop hook's reason
+		m.ovInject(s, n, n) // the Stop hook's reason
 		if forced {
 			// In stream order, so the client can show the forced turn's
-			// text as one quiet line (V0.37).
+			// text as one quiet line.
 			m.observe(s.thread, core.KindRecord, []core.Event{{Type: "view.forced", Data: map[string]any{}}})
 		}
 		return
 	}
-	m.noteCalls(s, msg) // V0.background-on-message
+	m.noteCalls(s, msg)
 	if msg.Role == cli.Assistant {
 		m.noteForced(s, msg)
 	} else {
@@ -414,7 +414,7 @@ func (m *Manager) message(s *session, msg cli.Message) {
 	if !msg.FromSubagent() {
 		m.noteLastText(s, msg)
 	}
-	m.ovMessage(s, msg) // V0.usage-overhead
+	m.ovMessage(s, msg)
 	o := s.digest.feed(msg)
 	m.mu.Lock()
 	s.openTools = s.digest.open()
@@ -427,9 +427,9 @@ func (m *Manager) message(s *session, msg cli.Message) {
 		p := pr
 		d.PR = &p
 	}
-	d.Issues = o.IssueURLs // V0.thread-issues
+	d.Issues = o.IssueURLs
 	m.observe(s.thread, core.KindDigest, d)
-	m.noteRefusals(s, msg) // V0.133: after the message it explains
+	m.noteRefusals(s, msg) // after the message it explains
 }
 
 // logCut is where the log cuts a long tool result (images are kept: the
@@ -438,7 +438,7 @@ const logCut = 20000
 
 // turnEnded ends the run of a turn the CLI ended.
 func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
-	m.meterResult(s, res, seq) // V0.usage-ledger: before anything else, a stray result too
+	m.meterResult(s, res, seq) // before anything else, a stray result too
 	m.mu.Lock()
 	ended := s.live
 	interrupted := s.interrupt
@@ -454,7 +454,7 @@ func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
 	restore := s.stopBlocked && !s.forcedWork
 	summary := s.summary
 	s.stopBlocked, s.inForced, s.forcedWork, s.summary = false, false, false, ""
-	refresh := s.refresh && len(s.out) == 0 && s.bg == 0 // V0.133: after the background work
+	refresh := s.refresh && len(s.out) == 0 && s.bg == 0 // after the background work
 	m.mu.Unlock()
 	if noReports {
 		// An older CLI reports no delivery: its turn read every message.
@@ -462,7 +462,7 @@ func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
 			m.delivered(s, id, "read")
 		}
 	}
-	m.dropAdopted(s) // V0.90
+	m.dropAdopted(s)
 	if !ended {
 		return // a stray result outside a turn
 	}
@@ -475,7 +475,7 @@ func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
 		f = &core.Failure{Class: classify(text), Message: core.TruncHead(firstLine(text), 300)}
 	}
 	if f == nil && !interrupted {
-		// V0.quota-wait, V0.quota-wait-midturn: a provider can end the run
+		// a provider can end the run
 		// cleanly and write its out-of-quota notice as the turn's last
 		// words (agy does). Check result first, then the final assistant
 		// message after the last tool call so a mid-turn quota halt after
@@ -508,9 +508,9 @@ func (m *Manager) turnEnded(s *session, res cli.TurnEnded, seq int64) {
 		dur = float64(res.Duration.Milliseconds())
 	}
 	data := map[string]any{"interrupted": interrupted, "durationMs": dur, "failure": f}
-	end := core.RunEndedArgs{Failure: f, Git: gitwt.Facts(s.cwd), Data: data} // V0.59 (3): the git facts
+	end := core.RunEndedArgs{Failure: f, Git: gitwt.Facts(s.cwd), Data: data} // the git facts
 	if restore {
-		// V0.37: a forced turn that only updated the view keeps the
+		// a forced turn that only updated the view keeps the
 		// run's own last words as the summary.
 		end.Summary = &summary
 	}
@@ -549,7 +549,7 @@ func (m *Manager) noteForced(s *session, msg cli.Message) {
 	}
 }
 
-// upkeepTool is a change tool that keeps records current (V0.62): a forced
+// upkeepTool is a change tool that keeps records current: a forced
 // turn that only called these did no new work.
 func upkeepTool(name string) bool {
 	switch strings.TrimPrefix(name, "mcp__fyr__") {
@@ -568,7 +568,7 @@ func (m *Manager) refreshView(threadID string) {
 		m.mu.Unlock()
 		return
 	}
-	idle := !s.live && len(s.asks) == 0 && len(s.out) == 0 && s.bg == 0 // V0.133
+	idle := !s.live && len(s.asks) == 0 && len(s.out) == 0 && s.bg == 0
 	if idle {
 		delete(m.sessions, threadID) // the next send starts a new process
 	} else {
@@ -582,7 +582,7 @@ func (m *Manager) refreshView(threadID string) {
 }
 
 // noteLastText records the main agent's latest assistant text after the last
-// tool call in the current turn (V0.quota-wait-midturn).
+// tool call in the current turn.
 func (m *Manager) noteLastText(s *session, msg cli.Message) {
 	if len(msg.Blocks) == 0 {
 		return
@@ -636,7 +636,7 @@ func (m *Manager) turnStarted(s *session, prompted bool) {
 	s.lastText = ""
 	s.answered = false
 	if s.trigger == "" {
-		s.trigger = usage.TriggerBackground // V0.usage-ledger: the CLI went on by itself
+		s.trigger = usage.TriggerBackground // the CLI went on by itself
 	}
 	if s.idle != nil {
 		s.idle.Stop()
@@ -655,9 +655,9 @@ func (m *Manager) armIdle(s *session) {
 	m.stopSessionTimerLocked(s, s.idle)
 	s.idle = m.afterSessionLocked(s, m.cfg.IdleStop, func() {
 		m.mu.Lock()
-		// V0.133: not while the CLI has background work; the idle stop
+		// not while the CLI has background work; the idle stop
 		// is armed again when it ends (backgroundChanged).
-		// V0.session-gone-test-flake: remove the session before closing its
+		// remove the session before closing its
 		// input (as refreshView and refreshAfterBackground do), so a send
 		// arriving right at idle stop starts a fresh process instead of
 		// holding on the dying one.
@@ -667,19 +667,18 @@ func (m *Manager) armIdle(s *session) {
 		}
 		m.mu.Unlock()
 		if quiet {
-			m.closeInput(s) // V0.7: the next message resumes the session
+			m.closeInput(s) // the next message resumes the session
 		}
 	})
 }
 
-// classify maps a result text to a failure class (SPEC 3.3). V0.quota-wait:
-// the provider's out-of-quota notice is its own class, the one failure that
+// classify maps a result text to a failure class (SPEC 3.3). the provider's out-of-quota notice is its own class, the one failure that
 // is a wait rather than the owner's move.
 func classify(text string) string {
 	if core.QuotaNotice(text) != "" {
 		return core.ClassQuota
 	}
-	// V0.overload-retry: the provider's own passing trouble is a wait too.
+	// the provider's own passing trouble is a wait too.
 	if core.OverloadNotice(text) != "" {
 		return core.ClassOverloaded
 	}
@@ -695,7 +694,7 @@ func classify(text string) string {
 	return "error"
 }
 
-// toolResults reports the tool calls msg ends (V0.209). The stream carries
+// toolResults reports the tool calls msg ends. The stream carries
 // every result, a failed or cancelled call's and a subagent's too.
 func (m *Manager) toolResults(s *session, msg cli.Message) {
 	for _, b := range msg.Blocks {
@@ -714,7 +713,7 @@ func copyMap(m map[string]any) map[string]any {
 }
 
 // closeInput closes the process's stdin: the CLI ends its session and exits
-// once it has no background work left (V0.7, V0.133).
+// once it has no background work left.
 func (m *Manager) closeInput(s *session) {
 	m.mu.Lock()
 	s.inputClosed = true
@@ -723,14 +722,13 @@ func (m *Manager) closeInput(s *session) {
 }
 
 // RefreshGrace is how long a refresh that waited for background work waits
-// after the last task ends before it closes the input (V0.133). The CLI
+// after the last task ends before it closes the input. The CLI
 // reports its tasks gone and then at once starts a turn on its own to read
 // their output; closing the input in between refuses that turn's tool
 // calls. A turn that starts in the grace ends with the refresh instead.
 var RefreshGrace = 2 * time.Second
 
-// backgroundChanged takes the CLI's count of running background tasks
-// (V0.133). When the last one ends between turns, the refresh (after
+// backgroundChanged takes the CLI's count of running background tasks. When the last one ends between turns, the refresh (after
 // RefreshGrace) or the idle stop that waited for it goes ahead.
 func (m *Manager) backgroundChanged(s *session, ids map[string]bool) {
 	m.mu.Lock()
@@ -767,7 +765,7 @@ func (m *Manager) refreshAfterBackground(s *session) {
 // RejectText starts the text claude 2.1.322 writes for a tool call it
 // cancels without asking Fyr, for one when its input is closed. Fyr's own
 // denials say something else (decisions.go), so this text is never the
-// owner (V0.133).
+// owner.
 const RejectText = "The user doesn't want to take this action right now"
 
 // noteRefusals records each tool call the CLI refused with RejectText as a

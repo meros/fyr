@@ -19,7 +19,7 @@ func fakeClaude(t *testing.T, out string) string {
 	return p
 }
 
-// V0.usage-jobs: a system job's print run reaches the ledger as Fyr's own
+// a system job's print run reaches the ledger as Fyr's own
 // call, filed under the thread it served.
 func TestSystemJobUsageReachesTheLedger(t *testing.T) {
 	t.Parallel()

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// V0.fresh-ubuntu-run: a host with no gh login fails every read of the rate
+// a host with no gh login fails every read of the rate
 // the same way; the log says it once, again when it changes, and says when a
 // read works again.
 func TestMeterLogsARateFailureOnce(t *testing.T) {

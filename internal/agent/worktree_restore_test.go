@@ -1,4 +1,4 @@
-// V0.worktree-sweep: a thread that starts in a worktree Fyr removed gets it
+// a thread that starts in a worktree Fyr removed gets it
 // back before its CLI starts; one Fyr cannot make again fails as before.
 package agent
 

@@ -1,5 +1,4 @@
-// Package rootrun owns a host's Run as root state (V0.root-run, V0.root-any-host,
-// V0.root-user-scope, V0.root-prompt-off-lock): passkey approvals against the
+// Package rootrun owns a host's Run as root state: passkey approvals against the
 // root helper (fyr-root), client key offers and pkexec enrollment, systemd user
 // scope wrapping, and polkit agent detection.
 //
@@ -55,16 +54,16 @@ type Root struct {
 	defaultLimit time.Duration
 
 	// RootPrompt is why a root run request cannot ask for a password here,
-	// or ""; nil reads this host's processes (V0.149 (4)).
+	// or ""; nil reads this host's processes.
 	RootPrompt func() string
 	// RootWrap is what starts pkexec in the owner's user scope, or nil;
-	// nil reads this host (ReadScope, V0.root-user-scope).
+	// nil reads this host (ReadScope).
 	RootWrap func() []string
-	// RootSocket is the root helper's socket (V0.root-run); empty is
+	// RootSocket is the root helper's socket; empty is
 	// roothelper.DefaultSocket.
 	RootSocket string
 	// RootOffers is the file of the keys that wait to be added to the
-	// helper (V0.root-any-host); RootBin and RootPkexec replace fyr-root and
+	// helper; RootBin and RootPkexec replace fyr-root and
 	// pkexec in tests.
 	RootOffers string
 	RootBin    string
@@ -78,7 +77,7 @@ type Root struct {
 	promptMu  sync.Mutex
 	promptWhy string
 	promptAt  time.Time
-	// shown is the last prompt read (V0.root-prompt-off-lock), what a
+	// shown is the last prompt read, what a
 	// thread's DTO shows: build runs under Engine.mu and reads only this.
 	shown atomic.Pointer[string]
 }
@@ -205,7 +204,7 @@ func (r *Root) RunRootApproved(done <-chan struct{}, threadID string, ef core.Ef
 	exit, err := rp.p.Approve(roothelper.Assertion{ID: ap.Assertion.ID, ClientDataJSON: ap.Assertion.ClientDataJSON,
 		AuthenticatorData: ap.Assertion.AuthenticatorData, Signature: ap.Assertion.Signature}, func(s string) {
 		b.WriteString(s)
-		if feed != nil && time.Since(last) >= time.Second { // the output so far, at most once a second (V0.149 (3))
+		if feed != nil && time.Since(last) >= time.Second { // the output so far, at most once a second
 			last = time.Now()
 			feed(b.String())
 		}

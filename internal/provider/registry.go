@@ -35,7 +35,7 @@ type Registry struct {
 	InUse func(id string) int
 	// OnChange runs after a provider changed (quota, clients).
 	OnChange func()
-	// V0.53 login through Fyr. LoginBinary is the CLI ("" is claude on
+	// Provider login through Fyr. LoginBinary is the CLI ("" is claude on
 	// PATH), LoginEnv its base environment (nil: fyrd's), LoginTemp where a
 	// token login's throwaway folder goes ("" is the system's), and
 	// LoginTimeout ends an unfinished login (0: LoginTimeout).
@@ -43,7 +43,7 @@ type Registry struct {
 	LoginEnv     []string
 	LoginTemp    string
 	LoginTimeout time.Duration
-	// V0.120: ListModels asks a provider for its models (nil: its endpoint's
+	// ListModels asks a provider for its models (nil: its endpoint's
 	// /v1/models, or its CLI); Client makes the endpoint requests (nil: a
 	// plain client); AutoCheck checks a provider the owner just added.
 	ListModels func(ctx context.Context, p Provider, key string) (cli.Listing, error)
@@ -58,7 +58,7 @@ type Registry struct {
 	lmu    sync.Mutex
 	logins map[string]*loginRun
 
-	// V0.provider-mcp: MCPDir is where the MCP commands run ("": a folder
+	// MCPDir is where the MCP commands run ("": a folder
 	// in the user's cache), MCPListTimeout ends a list (0: mcpListTimeout).
 	MCPDir         string
 	MCPListTimeout time.Duration
@@ -85,7 +85,7 @@ func (r *Registry) Load() error {
 		}
 		r.list = append(r.list, p)
 	}
-	// V0.agy-quota: earlier imports of Antigravity stored quotaKind "none"
+	// earlier imports of Antigravity stored quotaKind "none"
 	// before the adapter supported quota reads. Clear that once so existing
 	// default-dir logins start reporting quota automatically.
 	if v, _ := r.DB.GetKV(agyQuotaMigratedKey); v == "" {
@@ -348,18 +348,18 @@ type DTO struct {
 	Projects      []string          `json:"projects,omitempty"`
 	Groups        []string          `json:"groups,omitempty"`
 	Threads       int               `json:"threads"`
-	// V0.53: the account can log in through Fyr; Login is its current or
+	// the account can log in through Fyr; Login is its current or
 	// recent login (the link and state only).
 	CanLogin bool      `json:"canLogin,omitempty"`
 	Login    *LoginDTO `json:"login,omitempty"`
-	// V0.120: what the provider reports, when it was last checked (nil:
+	// what the provider reports, when it was last checked (nil:
 	// never), why the last check failed, and whether one runs now.
 	Catalog    []CatalogDTO `json:"catalog"`
 	CheckedAt  *time.Time   `json:"checkedAt,omitempty"`
 	CheckError string       `json:"checkError,omitempty"`
 	CheckNote  string       `json:"checkNote,omitempty"`
 	Checking   bool         `json:"checking,omitempty"`
-	// V0.provider-mcp: the MCP servers its CLI keeps; nil when its adapter
+	// the MCP servers its CLI keeps; nil when its adapter
 	// has none.
 	MCP *MCPDTO `json:"mcp,omitempty"`
 }
@@ -473,7 +473,7 @@ func (r *Registry) run(c api.Cmd) api.Reply {
 			}
 		}
 		if r.AutoCheck {
-			go r.refreshAsync(p.ID) // V0.120: Fyr checks a new provider at once
+			go r.refreshAsync(p.ID) // Fyr checks a new provider at once
 		}
 		return api.Reply{Result: map[string]string{"id": p.ID}}
 	case "provider.update":
@@ -647,7 +647,7 @@ func (r *Registry) fromArgs(p Provider, a map[string]any, create bool) (Provider
 			}
 		}
 		next := modelsFor(p.CLI, ids, p.Auth.Kind == cli.APIKey, p.Catalog...)
-		// V0.120: the default is always on; the owner stars another first.
+		// the default is always on; the owner stars another first.
 		if !create && !setsDefault && p.DefaultModel != "" && hasModel(p.Models, p.DefaultModel) && !hasModel(next, p.DefaultModel) {
 			return p, errors.New("Star another model first.")
 		}

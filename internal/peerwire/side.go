@@ -24,8 +24,7 @@ type SideConfig struct {
 	ConfigNote  func() string // fyrd's config-changed note; nil: ""
 }
 
-// Side is an install's peer port, roster and pairing (decision 0030 3.6,
-// V0.158). A nil *Side is an install whose roster did not open: every method
+// Side is an install's peer port, roster and pairing (decision 0030 3.6). A nil *Side is an install whose roster did not open: every method
 // answers as if it had no peers.
 type Side struct {
 	env  *peer.Env

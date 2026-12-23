@@ -5,15 +5,14 @@ import (
 	"strings"
 )
 
-// The prompts Fyr gives an agent (V0.12, V0.37) and the marks of the
-// messages Fyr sends for the owner (V0.37, V0.45).
+// The prompts Fyr gives an agent and the marks of the
+// messages Fyr sends for the owner.
 
-// ChangesPrompt is the changes paragraph of decision 0024 section 7
-// (V0.101); a change is code since V0.changes-code-only (6).
+// ChangesPrompt is the changes paragraph of decision 0024 section 7 (code changes only).
 const ChangesPrompt = "Fyr tracks your pushes and PRs itself: a change is code. Report with change_update only when you learn what Fyr cannot read about one. A write the owner must approve (an apply, a deploy, a migration, a change on another machine) is a Run card: call mcp__fyr__run_request with the command and the why. A [Fyr] line that names a next step is work for you."
 
 // Setup is what Fyr knows of this host and of the thread's folder when the
-// agent starts (V0.prompt-fits-setup): the prompt leaves out what does not
+// agent starts: the prompt leaves out what does not
 // apply there.
 type Setup struct {
 	Git    bool   // the folder is in a git repository
@@ -28,7 +27,7 @@ type Setup struct {
 // repository: every line of the prompt applies.
 var FullSetup = Setup{Git: true, GitHub: true, OS: "linux", Pkexec: true}
 
-// FyrPrompt is the block that steers agents to Fyr tools (V0.12), in full.
+// FyrPrompt is the block that steers agents to Fyr tools, in full.
 var FyrPrompt = Prompt(FullSetup)
 
 // The prompt's parts; Prompt puts them together.
@@ -43,7 +42,7 @@ const (
 	promptStartChange = `To start a code change, call mcp__fyr__change_open {title, branch, workspace: true, repo?, after?} and work in the worktree it returns, so other threads and subagents in the same folder never share your working tree; a subagent on that change works there too. One change per worktree; after starts the branch from the change it builds on. Do not run git worktree remove on Fyr-managed worktrees: Fyr removes them itself once nothing in them is uncommitted or unpushed.`
 	promptSettle      = `When the user says the thread is finished once something happens, arm mcp__fyr__watch with then "settle" (a PR merges: {kind: "changeReached", change, phase: "landed"}; the work is done: {kind: "workDone"}). A thread is done when its purpose is delivered, wherever the work landed: when it is and nothing is left behind (every ask answered, nothing waits on the user, no PR still needs you), call mcp__fyr__settle_request {why, kind, ref?} before you end the turn, with kind where it landed (merged, pushed, ran, wrote, handoff, sent, answered, cancelled; work left to another thread or person is a handoff) and why the reason in a few words ("PR merged", "question answered", "pushed to main"), not the task again. When your last act is a merge, a Run card or a handoff chip, put settle: true on that call instead. Fyr checks what it can and, on a project set to settle, settles the thread itself (an answer once the user has read it); otherwise the user settles it from a chip. Do not call it when the work is open-ended or paused (you explored, proposed options, or the user will likely reply): the thread then shows as Stopped and waits for the user, with no Settle offer. When you end a turn to wait for something, say it to Fyr (watch, ask, thread_hold), not only in your text: Fyr reads as finished only what you delivered.`
 	promptFeed        = `Fyr tells you what happened on your records in lines that start with [Fyr], one sentence each (a result you asked for, CI failed or passed, a merge, the owner's changes). Read the details and the current state with mcp__fyr__fyr_state instead of polling.`
-	// V0.runs-fold: the agent has to know what folds, or a finding stays in a message nobody opens.
+	// the agent has to know what folds, or a finding stays in a message nobody opens.
 	promptReport   = `When your run ends, the user sees your last message in full. Everything you wrote before it folds, with the tool calls, into one line ("Worked 6 min · 4 messages, 12 commands") that they can open but often do not. So the last message must stand on its own: put in it every finding, warning, decision and link that matters, also one you already wrote earlier in the run, then what is delivered, what is left and whose move it is. Never write "as I said above". Messages during the run are for someone who watches it live: one line on what you do and why. Give every Bash call a description in plain words: the user reads it as what you are doing now.`
 	promptWatch    = `To act once when something in Fyr becomes true (CI on a change passes, a change lands, a time passes), arm mcp__fyr__watch instead of polling; it can also settle the thread.`
 	promptWakeUp   = `A wake-up, a reminder or "check back at T" is mcp__fyr__watch {when: {kind: "at", at: <RFC 3339 time>}, then: "notify", note: <the prompt to run then>}, or {kind: "quota", provider?, window?} to wake when a provider's quota window resets: Fyr keeps it while this process is stopped, wakes you at T with the note, and shows it to the user on the thread. A wake-up 4 h or more ahead does not keep the thread open: when it is all that is left, call settle_request; it stays armed while the thread is settled and brings the thread back when it fires. Put what you will need into the note (the PR, branch and check): a session woken days later may have lost its transcript. CronCreate, CronDelete and ScheduleWakeup are off here: their timers die when Fyr stops an idle session.`
@@ -53,10 +52,10 @@ const (
 	promptWait     = `To wait for your own job, run the job itself with Bash run_in_background: its exit is the notification that wakes you. Never detach a job and then poll for it. If you must wait for something you did not start, use Monitor or a loop under timeout, with a condition that exits when it cannot tell. Fyr wakes you once when a background command sits while this thread uses almost no CPU: then check the real state, stop the command if what it waits for is over, and go on.`
 	promptCleanUp  = `Clean up what you start: stop servers, browsers and port-forwards when you are done with them, and prefer a timeout. Fyr ends what your thread leaves running (anything that is not your CLI or its children) 30 min after your run ends, and all of it when the thread settles; a process under timeout keeps its timeout. For one that must stay (a dev server or a tunnel the owner asked for), call mcp__fyr__keep_process {pid or match, hours, why}.`
 	promptThreads  = `To see or coordinate the user's other sessions, use mcp__fyr__threads, mcp__fyr__thread_read, mcp__fyr__thread_send and mcp__fyr__thread_new (start a separate session for work that should run on its own). When the user says to pause, call mcp__fyr__thread_hold {why, goal: true or threads} instead of sending messages: Fyr shows the threads as On hold, stops their agents and settles none; resume: true lets them go on. Told to wait for a go yourself: thread_hold {why}.`
-	// V0.thread-focus: one thread is one topic.
+	// one thread is one topic.
 	promptFocus = `One thread is one topic and about one PR (or one app change and its hosting change). Changes that belong together are one piece of work: a stack (change_open with after) or a group. When the work branches into a separate topic (another bug you found, a pivot, a follow-up feature, another repo's unrelated fix), do not do it in place: start it with mcp__fyr__thread_new and a full brief (the goal, what you found, the repo and branch, links, what is done and what is left), tell the user, and go on with this thread's topic. A spec, review or audit thread hands its implementation to new threads, one per topic, and does not build it itself. Fyr tells you once when a thread grows past one topic.`
 	promptShow  = `To show the user something (a screenshot after UI work, a chart, a mockup, a page, a 3D model or scene), call mcp__fyr__show with a path, html or url; it appears in the thread on desktop and phone. Pages run real HTML in a sandbox: WebGL, WASM, ES modules, three.js or model-viewer from cdn.jsdelivr.net, unpkg.com, esm.sh, cdnjs.cloudflare.com or ajax.googleapis.com, and their own files: give path a folder (index.html plus models, textures, scripts) or an HTML file next to its files.`
-	// V0.message-links-files, V0.message-links-threads: what the client can turn into a link.
+	// what the client can turn into a link.
 	promptLinks = "The user may read this on a phone or another machine, so write what Fyr can open. A file: its path as inline code, absolute or relative to the working folder, with :line when a line matters (`internal/core/change.go:42`), never a bare file name that exists in several folders; Fyr links the paths inside this thread's folder, its worktrees and the temp folder, and opens the file from this host. Another Fyr thread: its thread id (for example `t_…`); Fyr renders it as the thread's title and links to it. A web page: the full URL with its scheme, in the text and not only inside a code block. A picture or a page you made: mcp__fyr__show, not its path. A server you started in this thread (a dev server on localhost): write its address as http://localhost:<port>/<path>; Fyr opens it from the user's device through a forward, for the ports that processes of this thread listen on, so keep the server running while the user looks (mcp__fyr__keep_process) and say so. A screenshot (mcp__fyr__show {url}) is still the quickest way to show how a page looks."
 
 	promptZone = "The user's time zone is %s. Use local time in everything the user reads (messages, reminders, schedules, times in a watch note) and when you read a time they gave you, unless there is a reason not to: a protocol or an API that wants UTC or an explicit offset (RFC 3339 with its offset is fine), or a log or file that is already in UTC. Say which zone when a time could be read two ways."
@@ -68,8 +67,7 @@ const (
 	promptDarwin       = "This host runs macOS: its shell tools are BSD's, not GNU's (sed -i '' to edit in place, date -v, stat -f), and it has no /proc and no systemd."
 )
 
-// Prompt is the Fyr block for an agent on setup s (V0.12,
-// V0.prompt-fits-setup): the GitHub lines only where GitHub applies (a
+// Prompt is the Fyr block for an agent on setup s: the GitHub lines only where GitHub applies (a
 // GitHub repository, or a folder outside git while gh is signed in), the
 // root line by whether pkexec is here, and a line for a host that is not
 // Linux.

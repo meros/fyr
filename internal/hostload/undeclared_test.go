@@ -1,4 +1,4 @@
-// V0.164 section 12.1: the sampler feeds the detector each thread's working set (not its page cache), and never
+// the sampler feeds the detector each thread's working set (not its page cache), and never
 // the probe's or the deploy's cgroup. The detector's own rules are tested in internal/learn.
 package hostload
 

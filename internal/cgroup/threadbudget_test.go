@@ -1,4 +1,4 @@
-// Decision 0032 slice 3 as V0.thread-share enforces it: each thread's
+// Decision 0032 slice 3: each thread's
 // memory.high is a share of the agents' budget that floats with the active
 // threads, a slot adds its job's limit, and while the agents' swap is full a
 // thread over its share is capped where it stands.
@@ -79,7 +79,7 @@ func withWord(lines []string, word string) []string {
 	return out
 }
 
-// V0.share-shadow, V0.thread-share: a config that still names
+// a config that still names
 // threadMemoryHighPercent starts fyrd, with one line that it is ignored.
 func TestShareShadowTheRemovedSettingIsIgnoredWithOneLine(t *testing.T) {
 	t.Parallel()
@@ -108,7 +108,7 @@ func TestThreadShareFloatsWithTheActiveThreadsAndKeepsAFloor(t *testing.T) {
 	}
 }
 
-// V0.thread-share (1): two active threads get half the budget each; an idle
+// two active threads get half the budget each; an idle
 // one does not count, and is limited the same. Alone, a thread has no limit.
 func TestThreadShareLimitsEachThreadToItsShare(t *testing.T) {
 	t.Parallel()
@@ -163,7 +163,7 @@ func TestThreadShareLimitsEachThreadToItsShare(t *testing.T) {
 	}
 }
 
-// V0.thread-share (2): a slot holder gets its job's own limit on top of the
+// a slot holder gets its job's own limit on top of the
 // share; a job with no limit, or none moved yet, leaves the thread none.
 func TestThreadShareASlotAddsItsJobsLimit(t *testing.T) {
 	t.Parallel()
@@ -189,7 +189,7 @@ func TestThreadShareASlotAddsItsJobsLimit(t *testing.T) {
 	}
 }
 
-// V0.thread-share (3): while the agents' swap is full a thread over its share
+// while the agents' swap is full a thread over its share
 // trades memory.high for a memory.max where it stands; a thread under its
 // share keeps its limit; the cap goes once the swap is below 80 %.
 func TestThreadShareCapsAThreadOverItsShareWhileSwapIsFull(t *testing.T) {
@@ -243,7 +243,7 @@ func TestThreadShareCapsAThreadOverItsShareWhileSwapIsFull(t *testing.T) {
 	}
 }
 
-// V0.thread-share: a cap from before fyrd restarted is taken over, and goes
+// a cap from before fyrd restarted is taken over, and goes
 // when the swap has room.
 func TestThreadShareTakesOverACapAfterARestart(t *testing.T) {
 	t.Parallel()
@@ -292,7 +292,7 @@ func TestThreadShareTheDeployAndTheProbeAreLeftAlone(t *testing.T) {
 	}
 }
 
-// V0.thread-share: in the scope layout the limit and the cap go through
+// in the scope layout the limit and the cap go through
 // systemctl set-property on the thread's scope.
 func TestThreadShareSetsAScopesLimitThroughSystemd(t *testing.T) {
 	t.Parallel()
@@ -325,7 +325,7 @@ func TestThreadShareSetsAScopesLimitThroughSystemd(t *testing.T) {
 	}
 }
 
-// V0.no-budget-bounds: with the agents' memory.high and memory.max lifted to
+// with the agents' memory.high and memory.max lifted to
 // max (a runtime set-property on the slice), the thread share and the cap
 // while the swap is full still hold, sized from MemoryShare of the RAM as the
 // guard's capacity is: before, a budget of 0 left every thread unlimited, the
@@ -355,7 +355,7 @@ func TestNoBudgetBoundsAThreadIsCappedWithTheSlicesLimitLifted(t *testing.T) {
 	}
 }
 
-// V0.no-budget-bounds: the start line says that the agents have no memory
+// the start line says that the agents have no memory
 // limit and what fyrd sizes their bounds from instead.
 func TestNoBudgetBoundsTheStartLineNamesTheFallback(t *testing.T) {
 	t.Parallel()

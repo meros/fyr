@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// V0.usage-ledger (decision 0041). Proved against recorded protocol logs:
+// Decision 0041. Proved against recorded protocol logs:
 // result.modelUsage counts every model of the session (the main agent, its
 // subagents and the CLI's own small-model calls) and keeps counting across a
 // process that resumes the session; result.usage is the main agent's
@@ -49,7 +49,7 @@ func usage(m cli.Msg) (tokens.Report, bool) {
 	return r, true
 }
 
-// probeArgs are a calibration run's flags (V0.usage-overhead): a print run
+// probeArgs are a calibration run's flags: a print run
 // with the CLI's own tools and system prompt, no settings files and no MCP
 // server but the launch's, plus what Fyr adds to a thread (the appended
 // prompt, its MCP config and allowed tools, the CLI tools it takes away).

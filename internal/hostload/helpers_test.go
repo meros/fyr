@@ -95,7 +95,7 @@ func scopeFS(t *testing.T, delegated bool) (cgroup.Options, *logs, *[]string) {
 const slice = "fyr.slice/fyr-agents.slice"
 
 // threadOf is a thread's own cgroup: the parent of the cli/ leaf Thread
-// returns (V0.job-limits).
+// returns.
 func threadOf(tr *cgroup.Tree, id string) string {
 	d := tr.Thread(id)
 	if d == "" {

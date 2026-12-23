@@ -44,7 +44,7 @@ func (g *Guard) logf(format string, args ...any) {
 
 // guardRecord adds a decision to the history the front shows (decision 0032).
 func (g *Guard) guardRecord(ev resource.GuardEvent, sig resource.Signals) {
-	g.host.invEvent(ev, sig) // V0.load-invariants
+	g.host.invEvent(ev, sig)
 	if sig.Headroom != nil {
 		h := *sig.Headroom
 		ev.Headroom = &h
@@ -86,7 +86,7 @@ func (g *Guard) publishGuard(now time.Time) {
 		view.Threads = append(view.Threads, t)
 	}
 	g.engineMu.Unlock()
-	view.Invariants = g.host.invariantView() // V0.load-invariants
+	view.Invariants = g.host.invariantView()
 	slices.SortFunc(view.Threads, func(a, b resource.GuardThread) int { return strings.Compare(a.Thread, b.Thread) })
 	g.guardPub.Store(view)
 }

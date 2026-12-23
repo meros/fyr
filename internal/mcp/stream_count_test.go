@@ -25,7 +25,7 @@ func (w *firstWrite) Write(b []byte) (int, error) {
 	return w.ResponseRecorder.Write(b)
 }
 
-// V0.mcp-stream-count: the stream counts as open before its first event goes
+// the stream counts as open before its first event goes
 // out. Found as a flake on home-server: TestMCPStreamThroughTheMainPort read
 // the event, then saw Current false because the count came after the flush.
 func TestStreamCountsBeforeItsFirstEvent(t *testing.T) {

@@ -15,14 +15,14 @@ import (
 	"github.com/meros/fyr/internal/usage"
 )
 
-// The outbox (SPEC 0.5 V0.33): a message to the agent, its attachments, and
+// The outbox: a message to the agent, its attachments, and
 // its delivery state until the CLI reads it.
 
 // inlineImage is the set of image types Claude takes as image blocks.
 var inlineImage = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
 // withAttachments adds image blocks for small images and lists every
-// attachment with its path in the text (SPEC 0.5 V0.18).
+// attachment with its path in the text.
 func (m *Manager) withAttachments(e core.SendFx) (core.SendFx, []map[string]any) {
 	var metas []map[string]any
 	if len(e.Attachments) == 0 || m.cfg.Attachments == nil {
@@ -78,17 +78,16 @@ func (m *Manager) send(threadID string, e core.SendFx, result chan cli.TurnEnded
 	return m.sendAs(threadID, e, result, triggerOf(e))
 }
 
-// sendAs is send with what the message starts when it starts a turn
-// (V0.usage-ledger).
+// sendAs is send with what the message starts when it starts a turn.
 func (m *Manager) sendAs(threadID string, e core.SendFx, result chan cli.TurnEnded, trig string) error {
 	if e.MessageID == "" {
 		e.MessageID = newUUID()
 	}
 	userText := e.Text
 	e, metas := m.withAttachments(e)
-	// V0.message-before-start: the owner's message is in the conversation
+	// the owner's message is in the conversation
 	// (Sent) before the process starts, so a start that waits for the
-	// machine (V0.153, up to PressureMaxWait) shows it with the wait line.
+	// machine (up to PressureMaxWait) shows it with the wait line.
 	ud := map[string]any{"id": e.MessageID, "text": userText, "images": len(e.Images)}
 	if metas != nil {
 		ud["attachments"] = metas
@@ -96,14 +95,14 @@ func (m *Manager) sendAs(threadID string, e core.SendFx, result chan cli.TurnEnd
 	if e.From != "" {
 		ud["from"] = e.From
 	}
-	// V0.first-message-restart: pending until deliver hands it to a process,
+	// pending until deliver hands it to a process,
 	// with the sender's words, so a Fyr restart in between delivers it again.
 	m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: e.MessageID, Attachments: e.Attachments, Log: []core.Event{{Type: "user", Data: ud}},
 		Pending: true, Text: userText, From: e.From})
 	if e.From == "" && isLoop(userText) {
-		m.noteLoop(threadID) // V0.wakeups-via-watch: /loop keeps the CLI's timers
+		m.noteLoop(threadID) // /loop keeps the CLI's timers
 	}
-	// V0.freeze-all: while the owner's freeze holds, the message waits in
+	// while the owner's freeze holds, the message waits in
 	// the conversation and goes to the agent at the thaw.
 	if m.holdSend(threadID, heldSend{e: e, result: result, trig: trig}) {
 		return nil
@@ -112,7 +111,7 @@ func (m *Manager) sendAs(threadID string, e core.SendFx, result chan cli.TurnEnd
 }
 
 // resend delivers a message the conversation already shows: one the last
-// Fyr recorded but never handed to a process (V0.first-message-restart).
+// Fyr recorded but never handed to a process.
 func (m *Manager) resend(threadID string, e core.SendFx) error {
 	e, _ = m.withAttachments(e)
 	trig := triggerOf(e)
@@ -122,8 +121,7 @@ func (m *Manager) resend(threadID string, e core.SendFx) error {
 	return m.deliver(threadID, e, nil, trig)
 }
 
-// observeStartInterrupted ends a thread's start cleanly as an owner Stop
-// (V0.stop-while-starting), never as a failure.
+// observeStartInterrupted ends a thread's start cleanly as an owner Stop, never as a failure.
 func (m *Manager) observeStartInterrupted(threadID, cwd string) {
 	if cwd == "" {
 		if t, ok := m.host.Thread(threadID); ok {
@@ -143,7 +141,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 	s, err := m.ensure(threadID)
 	if err != nil {
 		if errors.Is(err, errStartInterrupted) {
-			// V0.stop-while-starting: owner pressed Stop while the session was
+			// owner pressed Stop while the session was
 			// still starting. Withdraw the pending message and end cleanly as an
 			// owner Stop (not a failure).
 			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: e.MessageID, State: "cancelled"})
@@ -158,7 +156,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 			}
 			return nil
 		}
-		// V0.33: the message stays in the log, marked lost.
+		// the message stays in the log, marked lost.
 		m.observe(threadID, core.KindSendFailed, core.SendFailedArgs{Message: "Could not start the agent: " + err.Error(),
 			Log: []core.Event{{Type: "message.state", Data: map[string]any{"id": e.MessageID, "state": "lost"}}, {Type: "run.ended", Data: map[string]any{"failure": map[string]any{"class": "process", "message": err.Error()}}}}})
 		return err
@@ -168,7 +166,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 	m.mu.Lock()
 	first := !s.live
 	if first && s.interrupt {
-		// V0.stop-while-starting: Stop arrived right after ensureAs installed
+		// Stop arrived right after ensureAs installed
 		// the fresh session and before deliver started the turn.
 		s.interrupt = false
 		m.mu.Unlock()
@@ -187,7 +185,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 		s.idle.Stop()
 	}
 	s.out[e.MessageID] = "sent"
-	// V0.143: a closed input reads nothing; the message waits for the
+	// a closed input reads nothing; the message waits for the
 	// next process.
 	hold := s.inputClosed
 	if hold {
@@ -201,26 +199,26 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 	}
 	m.mu.Unlock()
 	if e.From == core.FromHandover {
-		// V0.45: Fyr's own words, no prefix.
+		// Fyr's own words, no prefix.
 	} else if e.From == core.FromView {
-		// V0.37: a press in the live view; the user pressed it.
+		// a press in the live view; the user pressed it.
 		e.Text = "[From the live view] " + e.Text
 	} else if e.From != "" {
-		// V0.22: tell the receiving agent which thread wrote this.
+		// tell the receiving agent which thread wrote this.
 		label := e.From
 		if ft, ok := m.host.Thread(e.From); ok && ft.Title != "" {
 			label = fmt.Sprintf("%q (%s)", ft.Title, e.From)
 		}
 		e.Text = "[From thread " + label + "] " + e.Text
 	}
-	// V0.slash-first-turn: the CLI runs a command or a skill only when the
+	// the CLI runs a command or a skill only when the
 	// message's text starts with "/", so a notice in front of it turned
 	// the owner's /command into plain text. Its notices stay pending: the
 	// run's hooks take them, or the feed after the run.
 	command := e.From == "" && strings.HasPrefix(strings.TrimSpace(e.Text), "/")
 	noticeBytes := 0
 	if first && !command {
-		// V0.95 (1): the turn this message starts carries the pending
+		// the turn this message starts carries the pending
 		// notices, before its words; they are taken, so no tool call
 		// repeats them.
 		if ns := m.take(s, threadID, core.AtTurn); len(ns) > 0 {
@@ -229,7 +227,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 			noticeBytes = len(nt)
 		}
 	}
-	// V0.usage-overhead: Fyr's words in the message (its notices, a notice
+	// Fyr's words in the message (its notices, a notice
 	// turn, a handover's ask) are Fyr's in the context.
 	if trig == usage.TriggerNotice || trig == usage.TriggerWake || trig == usage.TriggerHandover {
 		noticeBytes = len(e.Text)
@@ -246,14 +244,14 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 		}
 		return nil
 	}
-	// V0.background-on-message: the owner's message during a long
+	// the owner's message during a long
 	// foreground command moves it to the background. Only the owner's own
 	// words (not a notice, a view press or another thread), and not a
 	// /command, whose text must start with "/". The line goes only to the
 	// agent: the outbox keeps the owner's text (above) for a resend.
 	var move func()
 	if e.From == "" && !first && !command {
-		// V0.heavy-hold-in-call: the owner's message ends a held heavy
+		// the owner's message ends a held heavy
 		// command's wait, so the agent reads it at once.
 		m.endHolds(s, holdOwnerMessage)
 		var line string
@@ -262,7 +260,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 		}
 	}
 	if first {
-		// V0.stop-while-starting: if Stop arrived in the handoff window between
+		// if Stop arrived in the handoff window between
 		// KindMessageSent(First: true) and SendUser, abort before writing so no
 		// turn burns on the CLI.
 		m.mu.Lock()
@@ -324,7 +322,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 	return nil
 }
 
-// delivered moves a message to a new state (V0.33) and records it once.
+// delivered moves a message to a new state and records it once.
 // It ignores a message that is no longer unread, and a "cancelled" report
 // for a message whose cancel request is still out (cancelMessage records it).
 func (m *Manager) delivered(s *session, id, state string) {
@@ -355,7 +353,7 @@ func (m *Manager) unread(s *session) []string {
 	return ids
 }
 
-// cancelMessage withdraws a message from the CLI's queue (V0.33).
+// cancelMessage withdraws a message from the CLI's queue.
 func (m *Manager) cancelMessage(threadID, id string) error {
 	m.mu.Lock()
 	s := m.sessions[threadID]

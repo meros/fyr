@@ -166,7 +166,7 @@ func TestCanonicalApprovalKeyAndSummary(t *testing.T) {
 	}
 }
 
-// V0.approval-rules: the owner's rules and the thread's changes are trusted
+// the owner's rules and the thread's changes are trusted
 // sections above the untrusted tool call.
 func TestFormatPromptRulesAndChanges(t *testing.T) {
 	prompt := FormatPrompt(PromptInput{
@@ -211,7 +211,7 @@ func TestFormatPromptRulesAndChanges(t *testing.T) {
 	}
 }
 
-// V0.approval-rules: the judge honors the owner's rules and the thread's
+// the judge honors the owner's rules and the thread's
 // changes, allows a leased force-push and routine PR review replies, and
 // still asks on a bare force-push or a push to a protected branch.
 func TestJudgeSystemRulesGuidance(t *testing.T) {

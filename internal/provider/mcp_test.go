@@ -15,8 +15,8 @@ import (
 	"github.com/meros/fyr/internal/cli/agycli"
 )
 
-// V0.provider-mcp: the fake `claude mcp` (FYR_FAKE_LOGIN=mcp). It keeps
-// user servers in the .claude.json the real CLI reads (CLAUDE_CONFIG_DIR's,
+// the fake `claude mcp` (FYR_FAKE_LOGIN=mcp). It keeps
+// user servers in the.claude.json the real CLI reads (CLAUDE_CONFIG_DIR's,
 // else the home folder's), lists them with a connector of the account its
 // token names and a plugin's server, and signs in like `mcp login
 // --no-browser`. Each run appends its arguments and environment to
@@ -157,7 +157,7 @@ func listed(m *MCPDTO, name string, status cli.MCPStatus) bool {
 	return !m.Listing && ok && s.Status == status
 }
 
-// V0.provider-mcp: a Claude provider's MCP section. Each command runs the
+// a Claude provider's MCP section. Each command runs the
 // provider's CLI with its sessions' environment; providers on one config
 // share its servers (and say so) but list their own account's connectors;
 // a server is added with its header on stdin only, signed in to with the

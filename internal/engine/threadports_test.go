@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.forwarded-ports: a thread's ports come from the host's process table,
+// a thread's ports come from the host's process table,
 // outside the engine's lock; a host that cannot tell has none.
 func TestThreadPortsAsksTheHostOutsideTheLock(t *testing.T) {
 	t.Parallel()

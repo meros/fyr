@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.empty-thread-start: thread.create with no message makes the thread
+// thread.create with no message makes the thread
 // idle (no run, no agent session); its first send starts the agent and
 // names it.
 func TestEmptyThreadStart(t *testing.T) {

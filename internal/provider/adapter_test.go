@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.adapter-registry (2): a provider whose CLI this Fyr does not know is
+// a provider whose CLI this Fyr does not know is
 // not run as claude; the list says why and offers it to no thread.
 func TestUnknownCLIIsNotClaude(t *testing.T) {
 	t.Parallel()
@@ -40,7 +40,7 @@ func TestUnknownCLIIsNotClaude(t *testing.T) {
 	}
 }
 
-// V0.cli-caps: the kinds the web knows come from the adapters, unchanged.
+// the kinds the web knows come from the adapters, unchanged.
 func TestLoginKindsStay(t *testing.T) {
 	t.Parallel()
 	if got := strings.Join(loginKinds(), ","); got != "claude-account,agy-account,pi-account" {

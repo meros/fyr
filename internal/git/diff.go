@@ -1,6 +1,6 @@
 package git
 
-// A thread's branch diff against its base (SPEC 0.5 V0.25): from the merge
+// A thread's branch diff against its base: from the merge
 // base with the upstream default branch to the working tree, untracked files
 // included. Read-only; git runs without a shell, with a timeout, and without
 // external diff or textconv drivers.
@@ -38,7 +38,7 @@ type File struct {
 	Deletions int    `json:"deletions"`
 	Binary    bool   `json:"binary"`
 	// Blob is the git blob id of the file's content now, "" when it is
-	// deleted or not a file (V0.65).
+	// deleted or not a file.
 	Blob string `json:"blob,omitempty"`
 	// Viewed is the owner's Viewed mark for this content; the server sets it.
 	Viewed bool `json:"viewed,omitempty"`
@@ -52,11 +52,11 @@ type Changes struct {
 	Base      string `json:"base"`
 	MergeBase string `json:"mergeBase"`
 	Commits   int    `json:"commits"`
-	// Head is the commit checked out, "" without commits (V0.65).
+	// Head is the commit checked out, "" without commits.
 	Head      string `json:"head"`
 	Files     []File `json:"files"`
 	Truncated bool   `json:"truncated"`
-	// Since is what changed since the owner's last look (V0.65).
+	// Since is what changed since the owner's last look.
 	Since *Since `json:"since,omitempty"`
 }
 

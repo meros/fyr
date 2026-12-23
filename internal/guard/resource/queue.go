@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// The host's one queue of heavy jobs (V0.heavy-queue): every thread whose
+// The host's one queue of heavy jobs: every thread whose
 // heavy job waits for, runs under or was stopped by Fyr's heavy-job management
 // is one entry with one state, in one order. The engine builds it from the
 // pool, the gate's hold, the killed jobs and the guard's frozen work each time
@@ -67,7 +67,7 @@ type QueueEntry struct {
 	// Priority: Fyr's own tests (the deploy's, the updater's) go first.
 	Priority bool `json:"priority,omitempty"`
 	// Late: Fyr admitted it after it had started, when the detector flagged
-	// it and the host had room (V0.late-admission).
+	// it and the host had room.
 	Late bool `json:"late,omitempty"`
 
 	// Rank is the thread's project priority, FrontSeq the order of the

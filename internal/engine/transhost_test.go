@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.handover-filed: a thread handed over from another host is filed by its
+// a thread handed over from another host is filed by its
 // reduce (core.Filed) like any other thread: by its folder when the sender
 // chose no project, in the chosen project by hand otherwise; the thread
 // invariants check the handed-in thread and find nothing.
@@ -80,7 +80,7 @@ func TestHandInFiledByTheReduce(t *testing.T) {
 	}
 }
 
-// V0.engine-handin: HandIn owns the hand-in. A session that cannot start or
+// HandIn owns the hand-in. A session that cannot start or
 // needs a Brief first leaves no thread behind, the agent manager is called
 // without e.mu, and each failure is a typed error, not an HTTP status.
 func TestHandInRollsBackAndTypesItsErrors(t *testing.T) {

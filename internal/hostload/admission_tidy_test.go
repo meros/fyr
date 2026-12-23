@@ -1,4 +1,4 @@
-// V0.admission-tidy: without a CPU stall reading a job's demand is what it got
+// without a CPU stall reading a job's demand is what it got
 // times the run's mean slowdown (decision 0029 section 0 (d)); the job's
 // baseline is taken at the gate's grant, not at the next tick; the headroom
 // subtracts only the page cache that is not being read back.
@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/cgroup"
 )
 
-// V0.admission-tidy (9): on 19 Nov 16:02 the headroom read 48 % while the
+// on 19 Nov 16:02 the headroom read 48 % while the
 // agents sat at memory.high with a critical full stall: the inactive_file it
 // took off was being read back (refaulted) as fast as it was dropped. The
 // headroom takes off only the page cache that is not read back within 10 s.

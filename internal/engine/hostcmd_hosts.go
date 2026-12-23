@@ -11,7 +11,7 @@ import (
 )
 
 // The owner's values that every front writes to every host it follows: the
-// host order (V0.132) and the host marks (V0.171), newest wins; and the
+// host order and the host marks, newest wins; and the
 // project groups (decision 0047), replicated per group, with each host's own
 // provider policy for a group.
 const (
@@ -50,9 +50,9 @@ func init() {
 	})
 }
 
-// parseHostOrder reads {names, ids?, at}: the hosts by name and, from fronts
-// since V0.host-ids, by install id too (decision 0031 F17: the name is
-// config and can change, the id cannot).
+// parseHostOrder reads {names, ids?, at}: the hosts by name and by install id
+// when provided (decision 0031 F17: the name is config and can change, the id
+// cannot).
 func parseHostOrder(a core.Args) (HostOrder, error) {
 	raw, ok := a["names"].([]any)
 	if !ok || len(raw) > maxHostOrder {

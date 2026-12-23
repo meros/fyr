@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// V0.owner-words: a command the agent gave no description reads as what it
+// a command the agent gave no description reads as what it
 // does, never as its shell text. A row, a header and a push show this line to
 // a person who asks "what is it doing?", and "Running SP=/tmp/x/…" does not
 // say. The exact command stays in the conversation, one press away.

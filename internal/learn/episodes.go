@@ -8,7 +8,7 @@ import (
 )
 
 // Episodes keeps the record of each ended episode, the newest 100, in the
-// store's KV table (V0.164 4.5).
+// store's KV table.
 type Episodes struct {
 	KV kvstore.Table
 

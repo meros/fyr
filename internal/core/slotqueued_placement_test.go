@@ -6,7 +6,7 @@ import (
 )
 
 // A thread whose heavy job waits in the host's slot queue is Waiting in
-// Moving without you (V0.slot-queued-waits); the placement invariant must
+// Moving without you; the placement invariant must
 // accept that, not call the thread idle.
 func TestSlotQueuedPlacementIsNotViolation(t *testing.T) {
 	t.Parallel()

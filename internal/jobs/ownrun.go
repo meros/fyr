@@ -1,6 +1,6 @@
 package jobs
 
-// V0.short-class: a foreground command is measured from its own start (the
+// a foreground command is measured from its own start (the
 // gate let it run) to its own end (its tool call ended), not from its thread's
 // hold. The hold starts and ends at a tick, waits for the sweep and covers
 // every command in it, so `chmod +x` had learned walls of 144 s and a status
@@ -43,7 +43,7 @@ func (o *ownRun) close() {
 }
 
 // peakMeter reads how much a thread's memory grew at its highest since the
-// meter was made. V0.own-run-peak: a thread's scope is systemd's, so its
+// meter was made. a thread's scope is systemd's, so its
 // memory.peak cannot be reset, and a run learned only what it still held at
 // its end. The leaves are Fyr's: the command starts in cli/ and is moved to
 // job/, so its peak is at most the two leaves' together. Another command's
@@ -111,7 +111,7 @@ func MeterTree(t *cgroup.Tree) func(string, bool) (cgroup.Reading, *peakMeter, b
 }
 
 // carryLocked takes out of h, whose hold ended, the calls that go on, for the
-// thread's next hold (V0.own-run-peak): those that still wait at the gate, and
+// thread's next hold: those that still wait at the gate, and
 // with replaced (a grow's grant made a new hold) the measured one that runs.
 // They were lost with the hold, so a queued command was never measured. Call
 // it with j.mu held.

@@ -14,16 +14,15 @@ type toolInfo struct {
 
 // digest turns stream messages into row facts. It keeps the tool uses of
 // the session so a tool_result can be matched to its call, and tracks open
-// top-level tools so Activity moves to "Thinking" once they finish
-// (V0.agy-reactive-wakeup).
+// top-level tools so Activity moves to "Thinking" once they finish.
 type digest struct {
 	tools     map[string]toolInfo
 	openTools map[string]bool
 	// openBash are the Bash calls still running, a subagent's too
-	// (V0.no-progress: a long command is progress).
+	// (a long command is progress).
 	openBash map[string]bool
 	// adopted is a top-level call that was open when a fyrd restart adopted
-	// the process (V0.adopted-open-tool): its id is gone with the old
+	// the process: its id is gone with the old
 	// digest, so it counts as open until a top-level result Fyr cannot
 	// match, or the model speaking again, shows it ended.
 	adopted bool
@@ -51,16 +50,16 @@ func (d *digest) open() int {
 // digestOut is what one message changes. Empty fields change nothing.
 type digestOut struct {
 	Activity string
-	// ActivityKind is Activity's code (V0.state-glyphs).
+	// ActivityKind is Activity's code.
 	ActivityKind string
 	Summary      string
 	Subagents    int // added
 	PRURL        string
 	PRURLs       []string
-	// IssueURLs are the issues gh issue create printed (V0.thread-issues).
+	// IssueURLs are the issues gh issue create printed.
 	IssueURLs []string
 	// OpenBash is the count of running Bash calls when this message
-	// changed it, else nil (V0.no-progress).
+	// changed it, else nil.
 	OpenBash *int
 }
 
@@ -122,7 +121,7 @@ func (d *digest) feed(m cli.Message) digestOut {
 			}
 			ti := d.tools[id]
 			cmd, _ := ti.input["command"].(string)
-			if ti.name == "Bash" && strings.Contains(cmd, "gh issue create") { // V0.thread-issues
+			if ti.name == "Bash" && strings.Contains(cmd, "gh issue create") {
 				for _, u := range createdIssues(b.Text) {
 					if !containsStr(o.IssueURLs, u) {
 						o.IssueURLs = append(o.IssueURLs, u)
@@ -165,7 +164,7 @@ func createdPRs(out string) []string {
 }
 
 // createdIssues are the unique issue URLs gh issue create printed on their
-// own lines, in order (V0.thread-issues).
+// own lines, in order.
 func createdIssues(out string) []string {
 	var urls []string
 	for _, line := range strings.Split(out, "\n") {
@@ -194,7 +193,7 @@ func firstLine(s string) string {
 	return ""
 }
 
-// taskFrom reads one task event of the CLI (SPEC 0.5 V0.16). event is
+// taskFrom reads one task event of the CLI. event is
 // "started" or "ended" when the timeline should record it, else "".
 func taskFrom(e cli.TaskChanged) (k core.Task, event string, ok bool) {
 	t := e.Task
@@ -205,8 +204,8 @@ func taskFrom(e cli.TaskChanged) (k core.Task, event string, ok bool) {
 	switch e.Phase {
 	case cli.TaskStarted:
 		k.Description, k.Type, k.Status = taskWords(t.Type, t.Description), t.Type, core.TaskRunning
-		k.Background = t.Background // V0.195
-		k.ToolUseID = t.ToolUseID   // V0.subagent-timeline
+		k.Background = t.Background
+		k.ToolUseID = t.ToolUseID
 		return k, "started", true
 	case cli.TaskProgress:
 		k.Activity = core.TruncHead(firstLine(t.Description), 120)
@@ -237,7 +236,7 @@ func taskFrom(e cli.TaskChanged) (k core.Task, event string, ok bool) {
 }
 
 // taskWords is the CLI's description of a task as the owner reads it: the CLI
-// gives the command itself when the agent described none (V0.owner-words).
+// gives the command itself when the agent described none.
 func taskWords(typ, desc string) string {
 	if desc == "" {
 		return ""
@@ -246,7 +245,7 @@ func taskWords(typ, desc string) string {
 }
 
 // taskStatus maps the CLI's status words to Fyr's: the CLI says killed
-// for a task its interrupt or TaskStop ended (V0.stop-ends-background),
+// for a task its interrupt or TaskStop ended,
 // which is stopped, never finished.
 func taskStatus(s string) core.TaskStatus {
 	if s == "killed" {
@@ -255,7 +254,7 @@ func taskStatus(s string) core.TaskStatus {
 	return core.TaskStatus(s)
 }
 
-// taskTool names the tool that started a task (V0.195): the CLI reports a
+// taskTool names the tool that started a task: the CLI reports a
 // Monitor as a local_bash, and only its tool call tells them apart.
 func (d *digest) taskTool(toolUseID string) string {
 	return d.tools[toolUseID].name
@@ -276,8 +275,7 @@ func taskList(e cli.BackgroundTasks) []core.Task {
 	return out
 }
 
-// activityLabel is the live, human-readable line for a tool call (SPEC 0.5
-// V0.21): the agent's own description when there is one, else a short
+// activityLabel is the live, human-readable line for a tool call: the agent's own description when there is one, else a short
 // present-tense sentence. Bookkeeping calls return "" and leave the line.
 func activityLabel(name string, in map[string]any) string {
 	str := func(k string) string { s, _ := in[k].(string); return strings.TrimSpace(s) }
@@ -294,7 +292,7 @@ func activityLabel(name string, in map[string]any) string {
 	case "ToolSearch", "TodoWrite", "ListMcpResourcesTool", "ReadMcpResourceTool":
 		return ""
 	case "Bash":
-		return core.CommandWords(str("command")) // V0.owner-words
+		return core.CommandWords(str("command"))
 	case "Read":
 		return "Reading " + base(str("file_path"))
 	case "Edit", "MultiEdit", "NotebookEdit":
@@ -343,8 +341,7 @@ func activityLabel(name string, in map[string]any) string {
 	return name
 }
 
-// activityKind is the code of a top-level tool call's activity
-// (V0.state-glyphs): the clients draw one icon per code.
+// activityKind is the code of a top-level tool call's activity: the clients draw one icon per code.
 // toolActivity says whether an ActivityKind names an open tool call, not
 // thinking or a start.
 func toolActivity(kind string) bool {

@@ -119,7 +119,7 @@ func stateChanges(b *strings.Builder, cs []Change, now time.Time) {
 		if p := ParkedText(&c); p != "" {
 			fmt.Fprintf(b, "  %s\n", p)
 		}
-		if c.AfterOnLand != "" { // V0.merge-post-intent
+		if c.AfterOnLand != "" {
 			fmt.Fprintf(b, "  after merge: %s\n", c.AfterOnLand)
 		}
 		forgeStateLine(b, &c)

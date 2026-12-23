@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.83: the owner's Restart now ends the drain at once: the
+// the owner's Restart now ends the drain at once: the
 // deploy switches with the threads still running, and stores the threads
 // whose turns it cut. Outside a drain there is nothing to force.
 func TestDeployNowStopsTheDrain(t *testing.T) {
@@ -67,7 +67,7 @@ func TestDeployNowStopsTheDrain(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.83: a drain that ends by itself cuts nothing.
+// a drain that ends by itself cuts nothing.
 func TestDrainedDeployCutsNothing(t *testing.T) {
 	d, h, _ := newDeployer(t, "")
 	h.runningSteps = [][]string{{"busy"}, nil}
@@ -85,7 +85,7 @@ func TestDrainedDeployCutsNothing(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.83: after the restart each cut thread gets "continue" once the
+// after the restart each cut thread gets "continue" once the
 // new daemon is up, also after a rollback; the command id is the build's, so
 // a second start does not send it twice.
 func TestReportPendingContinuesCutThreads(t *testing.T) {
@@ -122,7 +122,7 @@ func TestReportPendingContinuesCutThreads(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.90 (6): with the runner the agents outlive the switch, so a
+// with the runner the agents outlive the switch, so a
 // deploy switches at once with threads running, never shows the drain and
 // cuts no turn.
 func TestDeploySurvivesWithoutDrain(t *testing.T) {

@@ -1,6 +1,6 @@
 package sweep
 
-// V0.worktree-sweep: Fyr removes a worktree nobody works in once its work is
+// Fyr removes a worktree nobody works in once its work is
 // kept elsewhere, and makes it again when a thread works there again.
 //
 // A worktree of a repository Fyr knows (a project's folder, a thread's
@@ -13,11 +13,11 @@ package sweep
 //   - its HEAD is on a remote branch or inside a GitHub PR's head
 //     (refs/pull/N/head, fetched into refs/fyr/pull/N; GitHub keeps those
 //     also after the branch is deleted or history is rewritten); or, in a
-//     local-only repository with no configured remotes (V0.local-worktree-sweep),
+//     local-only repository with no configured remotes,
 //     HEAD resolves to a commit (kept in the local branch and pin);
 //   - nothing moved its HEAD for WorktreeIdle.
 //
-// V0.change-worktree-cleanup: a worktree Fyr made for a change that landed
+// a worktree Fyr made for a change that landed
 // or ended (TempThread.Done) is not in use by that change's branch, and goes
 // DoneGrace after the end and after its HEAD last moved.
 //
@@ -44,8 +44,7 @@ import (
 const WorktreeIdle = 24 * time.Hour
 
 // DoneGrace: a worktree Fyr made for a change that landed or ended stays
-// this long after the end and after its HEAD last moved
-// (V0.change-worktree-cleanup).
+// this long after the end and after its HEAD last moved.
 const DoneGrace = time.Hour
 
 // pullFetchEvery: how often a repository's PR heads are fetched.
@@ -124,7 +123,7 @@ func worktreesOf(dir string) []wtree {
 }
 
 // repoLocalOnly reports whether the git repository at path has no configured
-// remotes (V0.local-worktree-sweep). Any error running git fails closed and
+// remotes. Any error running git fails closed and
 // returns false with the error.
 func repoLocalOnly(path string) (bool, error) {
 	out, err := gitRun(path, gitReadTimeout, false, "remote")
@@ -136,7 +135,7 @@ func repoLocalOnly(path string) (bool, error) {
 
 // worktreeSafe: nothing uncommitted, untracked or ignored outside a build
 // folder, and HEAD kept on the remote (a branch or a PR's head) — or, in a
-// local-only repository with no configured remotes (V0.local-worktree-sweep),
+// local-only repository with no configured remotes,
 // HEAD resolves to a commit (kept in the local branch and pin).
 func worktreeSafe(path string) (safe bool, local bool, why string) {
 	st, err := gitRun(path, gitReadTimeout, false, "status", "--porcelain", "--ignored=matching")

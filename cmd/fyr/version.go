@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// V0.versioned-releases: CI sets these with -ldflags "-X main.version=… -X
+// CI sets these with -ldflags "-X main.version=… -X
 // main.buildID=…"; version is empty on main.
 var (
 	version = ""

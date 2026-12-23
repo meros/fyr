@@ -19,7 +19,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// handoverHarness has fake profiles with their own config dirs (V0.45):
+// handoverHarness has fake profiles with their own config dirs:
 // a and b differ, s shares a's, x cannot resume, dead cannot start.
 type handoverHarness struct {
 	*harness
@@ -98,7 +98,7 @@ func (h *handoverHarness) handover(id, profile string) handoverEv {
 // handoverTexts waits for n messages Fyr sent as the handover (the request
 // to the source, the target's first message) and returns every user
 // message as from|text. The handover ends (Handover nil) before the
-// target's first message is in the log (V0.fix-flakes).
+// target's first message is in the log.
 func (h *handoverHarness) handoverTexts(id string, n int) []string {
 	h.t.Helper()
 	var users []string
@@ -305,7 +305,7 @@ func TestHandoverClearedOnRestart(t *testing.T) {
 	}
 }
 
-// V0.handover-attachments: the conversation file lists the owner's
+// the conversation file lists the owner's
 // attachments with their stored paths, so the new agent can Read them.
 func TestConversationListsAttachments(t *testing.T) {
 	t.Parallel()
@@ -326,7 +326,7 @@ func TestConversationListsAttachments(t *testing.T) {
 	}
 }
 
-// V0.handover-revives-settled: handing over a settled thread via adopt
+// handing over a settled thread via adopt
 // (FirstMessage: true) revives it cleanly without tripping
 // thread-settled-contradiction or thread-settled-run-started.
 func TestHandoverSettledThreadAdoptNoViolation(t *testing.T) {

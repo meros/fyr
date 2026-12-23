@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// newPusher is a front's Web Push (V0.15). The VAPID subject goes to the push
+// newPusher is a front's Web Push. The VAPID subject goes to the push
 // services, so it carries no personal data.
 func newPusher(st *store.Store) *push.Pusher {
 	p := &push.Pusher{DB: st, Subject: "mailto:push@fyr.invalid"}

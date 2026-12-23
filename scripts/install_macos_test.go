@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// V0.release-without-gh: install-macos.sh reads the release without gh,
+// install-macos.sh reads the release without gh,
 // loads its agent under a label that names no GitHub account, and stops and
 // removes the old label's agents (install and uninstall), so a Mac that had
 // com.github.meros.fyr does not run two. It runs on a Mac only; this reads it.
@@ -44,7 +44,7 @@ func TestInstallMacosLabelAndNoGh(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: install-macos.sh takes the same --channel and
+// install-macos.sh takes the same --channel and
 // --version as install-linux.sh, and --print says which release and channel
 // it would install without touching anything.
 func TestInstallMacosChannelPrint(t *testing.T) {

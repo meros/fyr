@@ -80,7 +80,7 @@ func fakeFS(t *testing.T, self string) (cgroup.Options, *logs) {
 const unit = "system.slice/fyr.service"
 
 // threadOf is a thread's own cgroup: the parent of the cli/ leaf Thread
-// returns (V0.job-limits).
+// returns.
 func threadOf(tr *cgroup.Tree, id string) string {
 	d := tr.Thread(id)
 	if d == "" {

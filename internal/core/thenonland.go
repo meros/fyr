@@ -6,12 +6,12 @@ import (
 	"time"
 )
 
-// V0.merge-then-stage: an agent whose next step after a merge is a check on
+// an agent whose next step after a merge is a check on
 // a playbook stage says so with the merge ask (change_request {change, ask:
 // "merge", then: "<stage>"}). The merge's success then waits for its next
 // turn instead of waking it, and the landing arms one watch of the agent's
 // that wakes it when the stage holds the change, fails there, or after
-// ThenBound. The word drops exactly when V0.merge-settle's does.
+// ThenBound. The intent drops under the same conditions as SettleOnLand.
 
 // ThenOnLand is a change's wait intent: the stage, the condition that tells
 // it (deploy:<stage>, or deploy for a live stage), and when the agent gave it.
@@ -42,8 +42,7 @@ func durText(d time.Duration) string {
 }
 
 // thenOnLand is the stage the merge effect's change waits for (still pending,
-// or already consumed by the landing before the effect's result arrived,
-// V0.merge-settle-land-race), or "".
+// or already consumed by the landing before the effect's result arrived), or "".
 func thenOnLand(t *Thread, ef Effect) string {
 	req := ef.AsRun().Request
 	if req == nil || req.Action != FyrMerge {
@@ -85,7 +84,7 @@ func armThenOnLand(t *Thread, now time.Time) []Event {
 				When{Kind: WhenCondition, Change: c.ID, Type: w.Type, Status: CondFail},
 				When{Kind: WhenAt, At: &bound}}
 			if w.Type != CondDeploy {
-				// V0.then-stage-live: live has passed every stage, so a
+				// live has passed every stage, so a
 				// repo that never reports this one does not hold the
 				// agent for the hour.
 				whens = append(whens, When{Kind: WhenReached, Change: c.ID, Phase: PhaseLive})
@@ -105,7 +104,7 @@ func armThenOnLand(t *Thread, now time.Time) []Event {
 }
 
 // thenLiveUnseen rewrites the note of a then watch whose change went live
-// while its stage was never reported (V0.then-stage-live), before the rules
+// while its stage was never reported, before the rules
 // fire on it in the same reduce: the agent learns Fyr did not see the stage.
 func thenLiveUnseen(t *Thread) {
 	for i := range t.Changes {

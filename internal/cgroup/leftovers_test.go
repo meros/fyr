@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.176: leftover processes. These tests start real processes (a fake CLI
+// leftover processes. These tests start real processes (a fake CLI
 // with a child, orphans whose parent exited, a `timeout` orphan) and list
 // their pids in a scratch cgroupfs in a temp dir; the live tree is never read
 // or written. /proc is the real one, so ppid, start time and argv are real.

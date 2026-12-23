@@ -46,7 +46,7 @@ func TestMemoryState(t *testing.T) {
 	if !m.agentsCritical || !m.critical || !m.short || m.calm {
 		t.Fatalf("agents' critical stall: %+v", m)
 	}
-	// V0.mac-load-parity: without cgroups (sysctl on macOS, proc on plain Linux),
+	// without cgroups (sysctl on macOS, proc on plain Linux),
 	// AgentsStall is absent, so Stall stands in for agentsCritical.
 	mac := memoryState(resource.Signals{Provider: "sysctl", Stall: resource.StallCritical}, resource.Policy{})
 	if !mac.agentsCritical || !mac.critical || !mac.short || mac.calm {
@@ -187,7 +187,7 @@ func TestFreezeGateAndRoom(t *testing.T) {
 			t.Errorf("%s: block=%v say=%v", c.name, block, say)
 		}
 	}
-	// V0.freeze-cap-holds-memory: freezes that hold no memory do not fill the
+	// freezes that hold no memory do not fill the
 	// limit, but a young last freeze still makes the next wait.
 	if block, _ := freezeRoom(2, 0, 2, now.Add(-time.Hour), now, false); block {
 		t.Error("two freezes holding no memory filled the limit")

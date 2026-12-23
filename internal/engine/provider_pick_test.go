@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// Decision 0046, V0.provider-pick: EnrichQuota stamps opaque Account and active
+// Decision 0046, EnrichQuota stamps opaque Account and active
 // OutUntil (> now) onto quota.Status copies without holding e.mu across AccountOf.
 func TestEnrichQuotaAccountAndOutUntil(t *testing.T) {
 	t.Parallel()
@@ -67,7 +67,7 @@ func TestEnrichQuotaAccountAndOutUntil(t *testing.T) {
 	}
 }
 
-// Decision 0046, V0.provider-pick: agent thread_new (childArgs) runs host
+// Decision 0046, agent thread_new (childArgs) runs host
 // PickProvider when switching projects, when parent's account is QuotaOut, or
 // when the target project uses PickMode == "balance".
 func TestThreadNewPickProviderBalancing(t *testing.T) {

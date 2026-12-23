@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// V0.pr-create-tool: CreatePR builds safe argv for gh pr create and extracts
+// CreatePR builds safe argv for gh pr create and extracts
 // the canonical pull request URL from multi-line output.
 func TestCreatePR(t *testing.T) {
 	var got []string

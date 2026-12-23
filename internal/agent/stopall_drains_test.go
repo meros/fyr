@@ -25,7 +25,7 @@ func (h heldHost) Apply(in core.Input) (any, error) {
 	return nil, nil
 }
 
-// V0.stopall-drains: StopAll returns only once the reader of each process
+// StopAll returns only once the reader of each process
 // it ended has landed what the process said last. Before, it returned when
 // the process was done while the run's end was still being applied, and
 // the clients got that thread frame after a caller had moved on.

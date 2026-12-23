@@ -1,6 +1,6 @@
 package store
 
-// The store's schema version (V0.versioned-store): the key-value table holds
+// The store's schema version: the key-value table holds
 // the schema version a store is at, and Open runs the migrations after it
 // in order, each once. A migration and the version it reaches commit in one
 // transaction, so a migration that fails leaves the version it started from
@@ -20,7 +20,7 @@ import (
 const SchemaKey = "store.schema"
 
 // BaseVersion is the oldest schema version Open accepts, and the version a
-// new store starts at (V0.store-squash). A store below it is refused.
+// new store starts at. A store below it is refused.
 const BaseVersion = 5
 
 // UpgradeThrough names a build that migrates a store below BaseVersion:
@@ -47,9 +47,8 @@ var migrations = []migration{
 func SchemaVersion() int { return BaseVersion + len(migrations) }
 
 // migrate brings the store to SchemaVersion. A store without a version is
-// new when it holds no records, and starts at BaseVersion; one with records
-// was written before V0.versioned-store and is refused, as is a store below
-// BaseVersion.
+// new when it holds no records, and starts at BaseVersion; an unversioned
+// store with records is refused, as is a store below BaseVersion.
 func (s *Store) migrate(now time.Time) error {
 	v, err := schemaVersion(s.db)
 	if err != nil {
@@ -162,7 +161,7 @@ func schemaVersion(q querier) (int, error) {
 }
 
 // projectProvidersOneForm moves a project's top-level profile, model and
-// effort into its providers (V0.providers-one-form): a project without
+// effort into its providers: a project without
 // providers and with a profile gets {primary: [{profile, model, effort}]};
 // one with providers already held them as its first Primary entry. The three
 // keys are then dropped. A project with none of them is left as it is.
@@ -238,13 +237,13 @@ func providersOneForm(data []byte) ([]byte, bool, error) {
 }
 
 // readShimsMigrated writes the last old shapes the readers took into the
-// shape they read now (V0.read-shims-migrated):
+// shape they read now:
 //   - a project's or group's quiet hours stored as one window ({from, to,
 //     days?}) become a list of that window;
-//   - a message stored with the View tab's mark (from "view-typed", V0.49)
+//   - a message stored with the View tab's mark (from "view-typed")
 //     loses it: it is the owner's ordinary message;
 //   - a declined request's result that says only "The user declined it."
-//     (before V0.decline-reason) has no text: a plain decline.
+//     (legacy decline without reason) has no text: a plain decline.
 func readShimsMigrated(tx *sql.Tx, _ time.Time) error {
 	for _, q := range []string{
 		`UPDATE projects SET data=json_set(data,'$.quiet',json_array(json(json_extract(data,'$.quiet')))) WHERE json_type(data,'$.quiet')='object'`,

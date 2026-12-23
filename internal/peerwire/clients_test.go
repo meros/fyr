@@ -27,7 +27,7 @@ func (k *memKV) SetKV(key, v string) error {
 	return nil
 }
 
-// V0.readonly-from-the-start: a phone let in while the roster changes is
+// a phone let in while the roster changes is
 // read-only here and in the roster, also when another change of the roster is
 // taken between the store's switch and the roster's statement.
 func TestANewPhoneStaysReadOnlyWhileTheRosterChanges(t *testing.T) {

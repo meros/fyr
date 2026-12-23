@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.prompt-open-pr: on a GitHub setup the prompt tells the agent to push,
+// on a GitHub setup the prompt tells the agent to push,
 // open the PR, and request merge when a code change is ready, rather than
 // stopping at a local commit; non-GitHub repos keep promptNoGitHub.
 func TestPromptOpenPRWhenReady(t *testing.T) {

@@ -43,7 +43,7 @@ func newPusher(t *testing.T, status map[string]int) (*Pusher, *[]sent) {
 	return p, out
 }
 
-// V0.review-hangs (3): one push service that does not answer holds back
+// one push service that does not answer holds back
 // none of the user's other devices.
 func TestNotifyHungServiceDoesNotBlockOthers(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
@@ -94,7 +94,7 @@ func sub(endpoint string) Subscription {
 	return Subscription{Endpoint: endpoint, Keys: SubKeys{P256dh: "BNc", Auth: "x"}}
 }
 
-// SPEC 0.5 V0.15: the VAPID key pair is made once and kept.
+// the VAPID key pair is made once and kept.
 func TestKeysPersist(t *testing.T) {
 	p, _ := newPusher(t, nil)
 	k1 := p.PublicKey()
@@ -105,7 +105,7 @@ func TestKeysPersist(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.15: subscriptions are per user; gone ones (404/410) are deleted.
+// subscriptions are per user; gone ones (404/410) are deleted.
 func TestNotifyAndPruneGone(t *testing.T) {
 	p, out := newPusher(t, map[string]int{"https://push/gone": 410})
 	p.Subscribe("owner", sub("https://push/a"), "phone")
@@ -135,7 +135,7 @@ func TestNotifyAndPruneGone(t *testing.T) {
 }
 
 func TestPayloadFor(t *testing.T) {
-	// SPEC 0.5 V0.15, design/mobile rule 12: the meta word comes first.
+	// design/mobile rule 12: the meta word comes first.
 	pl := PayloadFor("t1", "Fix lasso", "asking", "2 questions", "Which gesture should close the filter sheet?")
 	if pl.Title != "Fix lasso" || pl.ThreadID != "t1" || pl.Body != "2 questions · Which gesture should close the filter sheet?" {
 		t.Fatalf("%+v", pl)
@@ -149,7 +149,7 @@ func TestPayloadFor(t *testing.T) {
 	}
 }
 
-// V0.notification-polish: the body is one plain line, and a part that is
+// the body is one plain line, and a part that is
 // empty leaves no separator.
 func TestPayloadForIsOnePlainLine(t *testing.T) {
 	for _, c := range []struct{ meta, detail, want string }{
@@ -168,7 +168,7 @@ func TestPayloadForIsOnePlainLine(t *testing.T) {
 	}
 }
 
-// V0.notification-polish: a device that turned finished threads off gets
+// a device that turned finished threads off gets
 // everything else; the test reaches only the device that asked; a finished
 // thread is not urgent and a thread's pushes share one topic.
 func TestFinishedIsAChoicePerDevice(t *testing.T) {
@@ -224,13 +224,13 @@ func TestFinishedIsAChoicePerDevice(t *testing.T) {
 	if s1 == "" || len(s1) != 32 || s1 != s2 || s1 == s3 {
 		t.Fatalf("summary topic: %q %q %q", s1, s2, s3)
 	}
-	// V0.client-refs: one id on two hosts is two threads, so two topics.
+	// one id on two hosts is two threads, so two topics.
 	if x, y := Topic(Payload{ThreadID: "t_1", Host: "AAAA"}), Topic(Payload{ThreadID: "t_1", Host: "BBBB"}); x == y || x == a {
 		t.Fatalf("topic by host: %q %q", x, y)
 	}
 }
 
-// V0.207: a device that hides a host or project gets no push about it; a push
+// a device that hides a host or project gets no push about it; a push
 // about no thread still reaches it, and showing it again restores the pushes.
 func TestHiddenLeavesTheDeviceOut(t *testing.T) {
 	p, out := newPusher(t, nil)
@@ -268,7 +268,7 @@ func TestHiddenLeavesTheDeviceOut(t *testing.T) {
 	}
 }
 
-// V0.quota-reset-wake: a quota reset push goes only to devices that turned it on.
+// a quota reset push goes only to devices that turned it on.
 func TestQuotaResetIsOptInPerDevice(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "fyr.db"))
 	if err != nil {
@@ -300,7 +300,7 @@ func TestQuotaResetIsOptInPerDevice(t *testing.T) {
 	}
 }
 
-// V0.push-summary-batch: a payload with For is made per device; false leaves
+// a payload with For is made per device; false leaves
 // the device out, and what For returns is still filtered by its prefs.
 func TestForMakesThePayloadPerDevice(t *testing.T) {
 	p, out := newPusher(t, nil)

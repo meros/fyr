@@ -20,7 +20,7 @@ type guardMemory struct {
 	calm           bool // no stall at or above elevated
 }
 
-// memoryState reads sig under policy p (V0.oomd-guard, V0.guard-agents-stall).
+// memoryState reads sig under policy p.
 // On a host without cgroups (macOS sysctl, plain Linux proc), AgentsStall is
 // absent because the OS has no per-cgroup stall, so Stall stands in for it (as
 // in AIMD.Step).
@@ -41,7 +41,7 @@ func memoryState(sig resource.Signals, p resource.Policy) guardMemory {
 }
 
 // wakeFine says memory is fine enough for the wake clock to run: calm, and
-// with a cap (V0.guard-wake) the stall alone decides; without one also the
+// with a cap the stall alone decides; without one also the
 // headroom (reserve + 5 %).
 func wakeFine(m guardMemory, sig resource.Signals, p resource.Policy, capNow uint64) bool {
 	return m.calm && (capNow > 0 || sig.Headroom == nil || *sig.Headroom >= sig.Reserve(p)+0.05)
@@ -80,8 +80,7 @@ type frozenVerdict struct {
 	ceiling bool   // actThaw: at the ceiling while the agents' stall is critical
 }
 
-// judgeFrozen is the tick's rule for one frozen job (V0.guard-tidy,
-// V0.sim-fixes (1) and (3)). room is asked only when the timed thaw is the
+// judgeFrozen is the tick's rule for one frozen job. room is asked only when the timed thaw is the
 // question, so its cost is paid then.
 func judgeFrozen(m guardMemory, f frozenFacts, room func() (bool, string)) frozenVerdict {
 	overMax := f.age >= FreezeMax
@@ -156,7 +155,7 @@ func stillHolding(f Frozen, flagged []resource.Undeclared, held []resource.Holde
 	return false
 }
 
-// wakesAlone is V0.sim-fixes (3): the frozen work left is all the heavy work
+// wakesAlone reports when the frozen work left is all the heavy work
 // (nothing runs that it could take memory from), memory does not stall
 // critically, and WakeEvery has passed since the last wake: the oldest freeze
 // wakes at once. heavyRunning is asked last, so its cost is paid only then.
@@ -164,7 +163,7 @@ func wakesAlone(kept, thawing int, m guardMemory, sinceWake time.Duration, heavy
 	return kept > 0 && thawing == 0 && !m.critical && !m.nearOomd && heavyRunning() == 0 && sinceWake >= WakeEvery
 }
 
-// wakeDue is V0.guard-wake (E3): the wake clock has run ThawAfterOK, and
+// wakeDue reports when the wake clock has run ThawAfterOK, and
 // WakeEvery has passed since the last wake, with a freeze kept and no thaw
 // this tick.
 func wakeDue(kept, thawing int, okSince, lastWake, now time.Time) bool {
@@ -192,7 +191,7 @@ func freezeGate(m guardMemory, stalling bool, thawedOrKilled int) freezeGateWhy 
 }
 
 // freezeRoom says whether one more freeze must wait: block when holding
-// freezes (those that hold memory, V0.freeze-cap-holds-memory) are at least
+// freezes (those that hold memory) are at least
 // max(maxFrozen, 1), or when some freeze is held (kept) and the last one is
 // younger than AddFreezeAfter (not near oomd's limit, where the next does not
 // wait: oomd kills after its duration, sooner than that). say is true when the

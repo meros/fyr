@@ -6,8 +6,8 @@ import (
 
 const subsKey = "auth.pushsubs"
 
-// noteSub remembers which client subscribed an endpoint (a session, in a record
-// from before V0.one-client-per-device).
+// noteSub remembers which client subscribed an endpoint (or a session, in a
+// legacy record).
 func (n *notifier) noteSub(device, endpoint string) {
 	if n.store == nil || device == "" || endpoint == "" {
 		return

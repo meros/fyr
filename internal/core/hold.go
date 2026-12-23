@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Hold (V0.hold-and-stopped): a thread the owner, or the agent that leads its
+// Hold: a thread the owner, or the agent that leads its
 // work, told to wait. A pause sent as a message was words only: nothing in the
 // record said the thread waits, so it read as finished, and a "settle when
 // done" armed before the pause settled it. A hold is a claim: the row says
@@ -132,7 +132,7 @@ func holdNotices(r Reduced) []Notice {
 	return out
 }
 
-// Stopped (V0.hold-and-stopped): a thread with no claim left is finished only
+// Stopped: a thread with no claim left is finished only
 // when its agent said what it delivered. Without that word Fyr knows only
 // that it stopped.
 

@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.80: the unit splits into server/ and agents/, each thread runs in agents/<id>/, and Fyr runs as
+// the unit splits into server/ and agents/, each thread runs in agents/<id>/, and Fyr runs as
 // before without a delegated cgroup. The cgroupfs here is a plain directory.
 package cgroup
 
@@ -191,7 +191,7 @@ func TestV080ThreadCgroupLivesWhileItsProcessesDo(t *testing.T) {
 }
 
 // threadOf is a thread's own cgroup: the parent of the cli/ leaf Thread
-// returns (V0.job-limits).
+// returns.
 func threadOf(tr *Tree, id string) string {
 	d := tr.Thread(id)
 	if d == "" {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.149 (7): never a command in prose for the owner to type; the Run
+// never a command in prose for the owner to type; the Run
 // card instead, one script, root instead of sudo.
 func TestFyrPromptSaysUseTheRunCard(t *testing.T) {
 	t.Parallel()

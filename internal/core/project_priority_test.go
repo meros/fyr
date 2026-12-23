@@ -1,4 +1,4 @@
-// V0.project-priority: a project's priority is the owner's, set with
+// a project's priority is the owner's, set with
 // project.update and shared across a link; normal is stored as none.
 package core
 
@@ -65,7 +65,7 @@ func TestVProjectPriorityShared(t *testing.T) {
 	}
 }
 
-// V0.linked-agent-settle: a linked project shares what an agent's
+// a linked project shares what an agent's
 // settle_request does; null is ask.
 func TestVLinkedAgentSettleShared(t *testing.T) {
 	t.Parallel()

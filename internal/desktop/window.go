@@ -129,9 +129,9 @@ func External(origin, link string) bool {
 // ChildWindow reports whether a page that asked for a window of its own
 // (target=_blank, window.open) gets one in the app: a Fyr page, as a preview
 // does, and the empty, about:, data: and blob: pages a script makes for
-// itself. Every other link goes to the default browser (V0.desktop-popup-links):
+// itself. Every other link goes to the default browser:
 // the window closes such a page when Chromium attaches it, or stops its first
-// load off Fyr (V0.desktop-chromium, chrome.go).
+// load off Fyr (chrome.go).
 func ChildWindow(origin, link string) bool {
 	u, err := url.Parse(link)
 	if err != nil {
@@ -147,7 +147,7 @@ func ChildWindow(origin, link string) bool {
 }
 
 // OpenPath is the page a click on a notification opens: the thread, as a
-// tap on a push does (/?open=, V0.15), or the inbox for a push about no
+// tap on a push does (/?open=), or the inbox for a push about no
 // thread.
 func OpenPath(ref string) string {
 	if ref == "" {

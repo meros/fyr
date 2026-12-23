@@ -71,12 +71,12 @@ func TestS5ReleaseRemovesTheJobCgroupFirst(t *testing.T) {
 	}
 }
 
-// V0.guard-wake (decision 0036 E6): how long a job's or undeclared work's cgroup was frozen, from cgroup.stat.local.
+// decision 0036 E6: how long a job's or undeclared work's cgroup was frozen, from cgroup.stat.local.
 func TestFrozenUsecReadsCgroupStatLocal(t *testing.T) {
 	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
-	tr.Thread("t_a") // the CLI's cli/ leaf (V0.job-limits); the job sits beside it
+	tr.Thread("t_a") // the CLI's cli/ leaf; the job sits beside it
 	g := &JobGroups{Tree: tr}
 	td := g.threadDir("t_a")
 	if _, ok := g.FrozenUsec("t_a", false); ok {

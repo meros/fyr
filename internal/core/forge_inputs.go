@@ -36,7 +36,7 @@ func reducePRObserved(r Rec, in Input, now time.Time) (Result, error) {
 	p, err := argsOf[PR](in)
 	if err == nil {
 		ChangePRObserved(r.T, p, now) // #32: the PR lives on its change
-		linkIssuesOf(r.T, p, now)     // V0.thread-issues
+		linkIssuesOf(r.T, p, now)
 	}
 	return Result{}, err
 }
@@ -66,7 +66,7 @@ func forgeRestartRepair(t *Thread) {
 
 // PRObserved links a PR to the thread as its main PR (#32): the agent opened
 // or named it. Its code change keeps the snapshot and becomes the thread's
-// main change. A PR the owner dismissed never comes back (V0.36), and a link
+// main change. A PR the owner dismissed never comes back, and a link
 // never overwrites what GitHub already reported about the PR.
 func PRObserved(t *Thread, p PR, now time.Time) {
 	c := changeByPR(t, p.URL)

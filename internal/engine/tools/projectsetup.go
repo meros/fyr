@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// project_setup (V0.116): an agent sets a project's icon, colour and name.
+// project_setup: an agent sets a project's icon, colour and name.
 
 // ProjectSetupArgs are project_setup's arguments.
 type ProjectSetupArgs struct {

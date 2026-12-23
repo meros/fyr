@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/webauthn/softkey"
 )
 
-// V0.passkey-step-up (0030 Amendment 2 (4)): a full computer's session,
+// 0030 Amendment 2 (4): a full computer's session,
 // however old, adds or approves no device and pairs no install until its
 // passkey confirmed it. The owner socket opens its window to set one up, and
 // is never asked itself.
@@ -151,7 +151,7 @@ func TestAddingADeviceNeedsAPasskey(t *testing.T) {
 		{"device", "unlock-setup", me.You},
 	} {
 		out, err := f.Fyr(args...)
-		// V0.device-add-origin: with no tls and no Serve, device add says a phone has no address, which is no passkey prompt.
+		// with no tls and no Serve, device add says a phone has no address, which is no passkey prompt.
 		if err != nil && args[1] == "add" && strings.Contains(out, "No address a phone can reach") {
 			continue
 		}

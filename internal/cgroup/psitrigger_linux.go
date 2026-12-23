@@ -23,7 +23,7 @@ func watchPressure(ctx context.Context, file, trigger string, wake func()) error
 		unix.Close(fd)
 		return fmt.Errorf("write trigger: %w", err)
 	}
-	gate := newStallGate(file, trigger) // V0.psi-stale-fire
+	gate := newStallGate(file, trigger)
 	go func() {
 		defer unix.Close(fd)
 		fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLPRI}}

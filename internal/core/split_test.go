@@ -28,7 +28,7 @@ func splitOpen(t *testing.T, th *Thread, o ChangeOpen, at time.Time) {
 	step(t, th, &View{}, Input{Source: FromAgent, Kind: KindChangeOpen, Args: ChangeOpenArgs{Open: o}}, at)
 }
 
-// V0.thread-focus: the third separate piece of work tells the agent once to
+// the third separate piece of work tells the agent once to
 // split; a follow-up second change says nothing.
 func TestSplitNudgeAtThirdPiece(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 9, 0, 0, 0, time.Local)

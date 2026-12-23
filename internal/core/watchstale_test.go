@@ -1,4 +1,4 @@
-// V0.watch-stale: a watch never stays armed on a condition its change can no
+// a watch never stays armed on a condition its change can no
 // longer report. Landing (or ending) drops checks, review and conflict
 // (decision 0018), so a watch on one of those would look armed forever and
 // never fire.

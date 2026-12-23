@@ -1,4 +1,4 @@
-// Package usage is the token meter (decision 0041, V0.usage-ledger): it
+// Package usage is the token meter (decision 0041): it
 // turns each usage report of a CLI into rows of the host's usage ledger.
 //
 // The ledger is a measurement kept outside the one path (SPEC 3): no reducer
@@ -341,7 +341,7 @@ func MainModel(r tokens.Report, hint string) string {
 	return biggest(r.Models)
 }
 
-// RecordOverhead keeps a turn's overhead beside its report (V0.usage-overhead).
+// RecordOverhead keeps a turn's overhead beside its report.
 func (m *Meter) RecordOverhead(report string, rows []store.OverheadRow, st *store.StaticFacts) error {
 	return m.st.RecordOverhead(report, rows, st)
 }

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Native devices (decision 0037, V0.mac-notify): Fyr.app's window is a
+// Native devices (decision 0037): Fyr.app's window is a
 // WKWebView, which has no Web Push. The app is a subscription like any
 // other (its own entry, what it hides, what it wants to be told about), but
 // its endpoint is "native:<id>" and its pushes wait in a queue here, which

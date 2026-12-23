@@ -1,4 +1,4 @@
-// V0.held-call-keeps-place: a heavy call held at the gate keeps its place in
+// a heavy call held at the gate keeps its place in
 // the pool's queue when the idle sweep gives back its thread's admission, and
 // one refused at the hold cap "with its place kept" really waits somewhere, so
 // its turn wakes the thread once.
@@ -69,7 +69,7 @@ func TestHeldCallKeepsItsPlaceWhenTheSweepGivesBackItsAdmission(t *testing.T) {
 // the queue before the refusal says its place is kept; its grant then wakes
 // the thread exactly once.
 //
-// V0.hold-cap-test-flake: it runs on synctest's clock, which moves only when
+// it runs on synctest's clock, which moves only when
 // every goroutine of the test waits. So the cap cannot run out while the test
 // still works, however long the host stalls it: the place always goes first.
 func TestHoldCapRefusalReallyKeepsThePlace(t *testing.T) {

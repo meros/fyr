@@ -14,27 +14,27 @@
 //	agentbg [F] starts a background agent, ends its turn, and reports the
 //	         agent's progress. When a gate path F is given, the agent
 //	         completes once F exists (or stops if stdin closes first);
-//	         without F it stays running until stdin closes (V0.agentbg-test-flake).
+//	         without F it stays running until stdin closes.
 //	agentwork starts a background agent and ends its turn; the agent then
 //	         writes its own assistant messages (parent_tool_use_id set)
 //	         every 50 ms until an interrupt, which kills it with the CLI's
 //	         task_updated killed, task_notification stopped and an empty
 //	         background_tasks_changed, before the interrupt's control
-//	         response, as claude does (V0.stop-ends-background)
+//	         response, as claude does
 //	bg       ends its turn, then starts a second turn on its own (as the CLI
 //	         does when a background task finishes) with no user message
 //	bgwait N starts a background task, ends its turn, and N ms later
 //	         starts a turn on its own whose Bash call asks the PreToolUse
 //	         hook; when stdin is closed by then, the call is refused with
-//	         the CLI's reject text and no request (V0.133), as claude
+//	         the CLI's reject text and no request, as claude
 //	         2.1.322 does. The fake, like the CLI, waits for its background
 //	         tasks before it exits on a closed stdin.
-//	deaf N   starts a background task of N ms, ends its turn, and from
+//	deaf N starts a background task of N ms, ends its turn, and from
 //	         then on reads nothing more from stdin (no message, no control
 //	         request), as claude 2.1.322 after its input closed; when the
-//	         task ends it starts one turn by itself and exits (V0.143)
-//	refused  makes one Bash call that the CLI refuses with its reject
-//	         text, without asking Fyr (V0.133)
+//	         task ends it starts one turn by itself and exits
+//	refused makes one Bash call that the CLI refuses with its reject
+//	         text, without asking Fyr
 //	sub      runs one subagent (Task tool) before it answers
 //	merge U  calls mcp__fyr__change_request {change: U, ask: merge}
 //	         over HTTP from --mcp-config and reports the tool's text
@@ -50,17 +50,16 @@
 //	         ends the Agent tool; it asks the PostToolUse hook after each, as
 //	         the CLI does (the subagent's input names agent_id and
 //	         agent_type), and replies "sub: <context> top: <context>"
-//	long N   runs a foreground Bash call ("sleep") for N ms; a control
+//	long N runs a foreground Bash call ("sleep") for N ms; a control
 //	         request background_tasks for its tool_use_id moves it to the
 //	         background as claude 2.1.327 does: the call returns at once
 //	         with the CLI's text, the queued messages are taken in, and the
-//	         command ends N ms after it started with a task_notification
-//	         (V0.background-on-message); "long N queued" ends the
+//	         command ends N ms after it started with a task_notification; "long N queued" ends the
 //	         foreground command only once N ms have passed and a message
 //	         waits in the queue, so a test that sends one orders its steps
-//	         without racing the clock (V0.background-wait-flake)
-//	slow N   runs a tool for N ms, then takes in every queued message at
-//	         that tool boundary and replies "took in: <texts>" (V0.33)
+//	         without racing the clock
+//	slow N runs a tool for N ms, then takes in every queued message at
+//	         that tool boundary and replies "took in: <texts>"
 //	hold     runs a tool until a message "release" is queued, then takes
 //	         in every queued message and replies "took in: <texts>"
 //	stall    hold with a WebFetch call instead of Bash: a tool that hangs
@@ -77,19 +76,19 @@
 // ends without an error asks it, as the CLI does: a block reply writes the
 // synthetic user message and the stop-hook-error notification, then runs a
 // forced turn that publishes a view with headline "after stop hook", and
-// asks again with stop_hook_active true (V0.37).
+// asks again with stop_hook_active true.
 //
 // With CLAUDE_CONFIG_DIR set, the fake keeps a session transcript as the CLI
 // does, in <dir>/projects/<cwd with every non-alphanumeric as ->/<session>.jsonl
 // plus a <session>/tool-results/ folder, and --resume of a session without a
-// transcript there exits at once with "No conversation found" (V0.45).
+// transcript there exits at once with "No conversation found".
 // FYR_FAKE_NORESUME=1 makes every --resume fail that way.
 //
 // FYR_FAKE_OLD_CLI=1 plays a CLI before 2.1.327: its init names no
 // capabilities and it answers background_tasks with an error.
 //
 // FYR_FAKE_INIT_DELAY_FILE names a file whose number is how many ms the
-// fake waits before it answers initialize (V0.153).
+// fake waits before it answers initialize.
 //
 // As the real CLI does, a user message with a uuid waits in a queue and is
 // reported as command_lifecycle queued, started (taken in), completed (its
@@ -121,7 +120,7 @@ type fake struct {
 	pmu       sync.Mutex
 	pending   map[string]chan msg
 	interrupt chan struct{}
-	// gateTimeout: the timeout initialize gave the PreToolUse matcher (V0.heavy-hold-in-call).
+	// gateTimeout: the timeout initialize gave the PreToolUse matcher.
 	gateTimeout atomic.Value
 	session     string
 	mcpURL      string
@@ -137,9 +136,9 @@ type fake struct {
 	// the exit waits for.
 	closed atomic.Bool
 	// bgAgent is the running background agent of agentwork, killed by
-	// the next interrupt (V0.stop-ends-background).
+	// the next interrupt.
 	bgAgent atomic.Bool
-	// deaf: the fake reads nothing more (V0.143).
+	// deaf: the fake reads nothing more.
 	deaf atomic.Bool
 	eof  chan struct{}
 	bgwg sync.WaitGroup
@@ -149,7 +148,7 @@ type fake struct {
 	qsig  chan struct{}
 
 	// fg is the running foreground call of long, which background_tasks
-	// moves (V0.background-on-message).
+	// moves.
 	fgmu   sync.Mutex
 	fgID   string
 	fgMove chan struct{}
@@ -215,7 +214,7 @@ func (f *fake) main(stdin io.Reader) {
 					Headers map[string]string `json:"headers"`
 				} `json:"mcpServers"`
 			}
-			// V0.129 (1): Fyr passes a file; a JSON string still works.
+			// Fyr passes a file; a JSON string still works.
 			raw := []byte(f.args[i+1])
 			if !strings.HasPrefix(strings.TrimSpace(f.args[i+1]), "{") {
 				raw, _ = os.ReadFile(f.args[i+1])
@@ -349,7 +348,7 @@ func (f *fake) controlRequest(m msg) {
 		resp = msg{"cancelled": f.cancelQueued(uuid)}
 	}
 	if req["subtype"] == "initialize" {
-		// V0.153: a start slowed by a thrashing host; the file holds
+		// a start slowed by a thrashing host; the file holds
 		// the delay in ms, read at each start.
 		if file := os.Getenv("FYR_FAKE_INIT_DELAY_FILE"); file != "" {
 			var ms int
@@ -365,7 +364,7 @@ func (f *fake) controlRequest(m msg) {
 			m0, _ := pre[0].(msg)
 			f.gateTimeout.Store(fmt.Sprint(m0["timeout"]))
 		}
-		// V0.79: a built-in, a terminal-only one and a skill, in the
+		// a built-in, a terminal-only one and a skill, in the
 		// CLI's shape.
 		resp = msg{"commands": []any{
 			msg{"name": "compact", "description": "Clear the conversation but keep a summary", "argumentHint": "<optional custom summarization instructions>"},

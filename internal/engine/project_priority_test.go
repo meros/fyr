@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.project-priority: ProjectRank follows the project's priority and the
+// ProjectRank follows the project's priority and the
 // thread's project, at once and after a restart, and the slot pool asks it.
 func TestVProjectPriorityRank(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,5 @@
 // Package approval is the tool approval judge's prompt and the parse of its
-// answer (V0.tool-approval-judge). It reads no state; core never imports it
-// (V0.core-hostkinds).
+// answer. It reads no state; core never imports it.
 package approval
 
 import (
@@ -12,7 +11,7 @@ import (
 	"strings"
 )
 
-// Tool approval judge (V0.tool-approval-judge): on projects with
+// Tool approval judge: on projects with
 // toolApproval="auto", a one-shot system agent call evaluates an agent's tool
 // permission request before escalating it to the owner. It can only return
 // "allow" or "ask"; any error, timeout, or unparseable output fails closed to
@@ -64,26 +63,25 @@ Return "ask" whenever there is real risk, ambiguity, or doubt:
 When in doubt, always return "ask".`
 
 // Context is the trusted project, thread, and owner-message context fed to
-// the tool approval judge (V0.tool-approval-judge).
+// the tool approval judge.
 type Context struct {
 	AutoJudge     bool
 	ProjectName   string
 	ProjectFolder string
-	// ThreadFolder is the thread's working folder (V0.approval-rule-suggest).
+	// ThreadFolder is the thread's working folder.
 	ThreadFolder  string
 	ThreadTitle   string
 	ThreadBranch  string
 	ThreadProfile string
 	ThreadModel   string
-	// Rules are the owner's approval rules for the project (V0.approval-rules).
+	// Rules are the owner's approval rules for the project.
 	Rules string
-	// Changes are the code changes the thread tracks (V0.approval-rules).
+	// Changes are the code changes the thread tracks.
 	Changes  []Change
 	Messages []Message
 }
 
-// ShapeRoots are the folders a command may cd into and keep its shape
-// (V0.approval-rule-suggest): the thread's folder first, then the worktrees
+// ShapeRoots are the folders a command may cd into and keep its shape: the thread's folder first, then the worktrees
 // of its changes.
 func (c Context) ShapeRoots() []string {
 	var out []string
@@ -98,8 +96,7 @@ func (c Context) ShapeRoots() []string {
 	return out
 }
 
-// Change is one code change a thread tracks, as the judge sees it
-// (V0.approval-rules): the repo, branch, worktree and pull request it owns.
+// Change is one code change a thread tracks, as the judge sees it: the repo, branch, worktree and pull request it owns.
 type Change struct {
 	Repo     string
 	Branch   string
@@ -110,7 +107,7 @@ type Change struct {
 }
 
 // Message is one owner-authored or parent-thread message shown to the
-// approval judge (V0.approval-judge-context).
+// approval judge.
 type Message struct {
 	Text       string
 	FromParent bool
@@ -328,7 +325,7 @@ func CanonicalKey(tool string, input map[string]any) string {
 
 // sanitizeToolInput strips CLI-internal execution metadata and duplicate
 // aliases from Bash tool inputs sent to the approval judge without mutating
-// the caller's map (V0.approval-judge-context). Escalated approval cards keep
+// the caller's map. Escalated approval cards keep
 // the original map so the UI can still render the Outside sandbox badge.
 func sanitizeToolInput(tool string, in map[string]any) map[string]any {
 	if in == nil || tool != "Bash" {

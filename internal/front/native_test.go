@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.mac-notify: Fyr.app stores itself as a device on the owner socket and
+// Fyr.app stores itself as a device on the owner socket and
 // reads its pushes there, one JSON line each.
 func TestNativeDeviceOnTheOwnerSocket(t *testing.T) {
 	t.Parallel()

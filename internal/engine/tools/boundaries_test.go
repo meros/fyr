@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: internal/engine/tools reaches the engine only
+// internal/engine/tools reaches the engine only
 // through Host; it never imports engine, agent, store, stream, server, front,
 // forge/git adapters, or testing.
 func TestToolsImports(t *testing.T) {

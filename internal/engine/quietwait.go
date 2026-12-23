@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.195: a turn ended on a background command, and the thread's
+// a turn ended on a background command, and the thread's
 // cgroup, which holds the command and anything it or the agent detached, has
 // gone quiet. On 18 Nov a hand-written wait outlived the experiment it waited
 // for and the thread read as waiting for 17 min.
@@ -21,7 +21,7 @@ const (
 	// 0.03 cores; a poll every 15 s adds little.
 	QuietCores = 0.05
 	// QuietRemoteAfter replaces QuietAfter for a command that visibly waits
-	// on a remote system (V0.quiet-remote-wait). The CLI ends a background
+	// on a remote system. The CLI ends a background
 	// Bash at its timeout (30 min unless given, at most 2 h), so most such
 	// waits end before it.
 	QuietRemoteAfter = time.Hour
@@ -61,7 +61,7 @@ func (e *Engine) sweepQuietWaits() {
 	e.mu.Unlock()
 	for _, id := range look {
 		usage, ok := e.ThreadCPUTime(id)
-		// V0.freeze-all: the owner's freeze holds every thread's work.
+		// the owner's freeze holds every thread's work.
 		frozen := e.ThreadFrozen != nil && e.ThreadFrozen(id) || e.allFrozen()
 		if !ok {
 			continue

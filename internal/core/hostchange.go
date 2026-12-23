@@ -6,7 +6,7 @@ package core
 // record's folder, and the thread whose run observed it); a record that
 // moves is sent to each of them as a change.observed Input, so each thread
 // gets its own notices. A change of the thread on the same repo and branch
-// (the agent's of any kind, or a PR's: V0.87) follows the record: the record's git
+// (the agent's or a PR's) follows the record: the record's git
 // facts are copied onto it, and the thread shows that change instead of the
 // record. Agent changes stay per thread.
 
@@ -25,7 +25,7 @@ type Workspace struct {
 	Path   string `json:"path,omitempty"`
 	Branch string `json:"branch,omitempty"`
 	Base   string `json:"base,omitempty"`
-	// Head is the commit the git observer read last (V0.95 (4)): it finds
+	// Head is the commit the git observer read last: it finds
 	// an ended record by its head when the record has no revision.
 	Head string `json:"head,omitempty"`
 	// MadeByFyr: Fyr made the worktree and removes it when the change ends
@@ -103,7 +103,7 @@ func RecordOn(rs []*Change, repo, branch string) *Change {
 }
 
 // RecordHead is a record's head: its newest revision, else the head the
-// git observer stored on its workspace (V0.95 (4)), else "".
+// git observer stored on its workspace, else "".
 func RecordHead(c *Change) string {
 	if n := len(c.Revisions); n > 0 {
 		return c.Revisions[n-1].ID
@@ -115,8 +115,8 @@ func RecordHead(c *Change) string {
 }
 
 // endedAt reports an ended record of repo and branch whose head is head: a
-// merged branch that stays checked out (V0.88 (1)). With head unknown, any
-// ended record of the branch is that work (V0.95 (4)).
+// merged branch that stays checked out. With head unknown, any
+// ended record of the branch is that work.
 func endedAt(rs []*Change, repo, branch, head string) bool {
 	return slices.ContainsFunc(rs, func(c *Change) bool {
 		if c.Branch != branch || (c.Phase.InFlight() && !c.IsDone()) || RecordRepo(c) != repo {
@@ -127,7 +127,7 @@ func endedAt(rs []*Change, repo, branch, head string) bool {
 }
 
 // defaultBranch reports the repo's default branch: origin/HEAD's branch,
-// else the base's branch, else main or master (V0.95 (4)).
+// else the base's branch, else main or master.
 func defaultBranch(g GitFacts) bool {
 	switch {
 	case g.Default != "":
@@ -151,10 +151,10 @@ func sameCommit(a, b string) bool {
 // before (nil for a new one) and after (nil when the Input is about no
 // record), and the record's events.
 func ReduceRecord(rs []*Change, in Input, now time.Time) (before, after *Change, evs []Event, err error) {
-	// V0.98 (4): the owner's Done is the one Input a record takes from
+	// the owner's Done is the one Input a record takes from
 	// anyone but an observer.
 	want := ByObserved
-	if in.Kind == KindRecordDone || in.Kind == KindRecordEnd { // V0.101: and Abandon
+	if in.Kind == KindRecordDone || in.Kind == KindRecordEnd { // and Abandon
 		want = ByOwner
 	}
 	if in.Source.Principal() != want {
@@ -171,13 +171,13 @@ func ReduceRecord(rs []*Change, in Input, now time.Time) (before, after *Change,
 		}
 		c := RecordOn(rs, g.Repo, g.Branch)
 		if c == nil {
-			// V0.95 (4): only commits ahead of the base on a branch that is
+			// only commits ahead of the base on a branch that is
 			// not the default make a record.
 			if g.Ahead == 0 || defaultBranch(g) {
 				return nil, nil, nil, nil
 			}
 			if endedAt(rs, g.Repo, g.Branch, g.Head) {
-				return nil, nil, nil, nil // V0.88 (1): the work that ended, still checked out
+				return nil, nil, nil, nil // the work that ended, still checked out
 			}
 			key := freshKey(rs, ObservedKey(g.Repo, g.Branch))
 			c = &Change{ID: ChangeID(key), Key: key, Kind: KindCode, Title: g.Branch, Branch: g.Branch, Phase: PhaseWorking, PhaseBy: ByObserved, CreatedAt: now, UpdatedAt: now, TouchedAt: &now}
@@ -188,7 +188,7 @@ func ReduceRecord(rs []*Change, in Input, now time.Time) (before, after *Change,
 		} else {
 			before, c = c, cloneChange(c)
 			if defaultBranch(g) {
-				// V0.105 (2): an old record on the default branch is done
+				// an old record on the default branch is done
 				// and never observed again.
 				c.Done = &DoneMark{At: now, By: ByObserved, Reason: DoneDefaultBranch}
 				c.UpdatedAt, c.TouchedAt = now, &now
@@ -230,7 +230,7 @@ func ReduceRecord(rs []*Change, in Input, now time.Time) (before, after *Change,
 		// Pushed and clean described the branch before it ended.
 		dropConditions(c, CondPushed, CondClean)
 		c.TouchedAt = &now
-		if c.Done == nil { // V0.98 (1)
+		if c.Done == nil {
 			c.Done = &DoneMark{At: now, By: ByObserved, Reason: string(phase)}
 			if a.Merged {
 				c.Done.Reason = "merged"
@@ -272,7 +272,7 @@ func gitConditions(c *Change, g GitFacts, now time.Time) {
 }
 
 // freshKey is key, or key~N when a record with that key has landed or
-// ended: new work after that is a new record (V0.59 (3)).
+// ended: new work after that is a new record.
 func freshKey(rs []*Change, key string) string {
 	k := key
 	for n := 2; slices.ContainsFunc(rs, func(c *Change) bool { return c.Key == k }); n++ {
@@ -332,7 +332,7 @@ func repoTargets(repo string) []string {
 
 // follower is the thread's change that follows rec: the one linked to it,
 // else an in-flight change of any kind on its branch and repo that follows
-// no record in flight (V0.87 (1)).
+// no record in flight.
 func follower(t *Thread, rec *Change) *Change {
 	for i := range t.Changes {
 		if t.Changes[i].Observed == rec.ID {
@@ -352,11 +352,9 @@ func follower(t *Thread, rec *Change) *Change {
 }
 
 // lateFollower is the thread's change that should have followed rec, a
-// record that landed, but never linked to it (V0.local-repo-landed (3)): an
-// in-flight change that follows no record, in rec's worktree on its branch,
-// opened before rec landed. Before V0.local-repo-landed a change whose repo
-// got a remote after change_open did not follow its record, which landed
-// without it.
+// record that landed, but never linked to it: an in-flight change that follows
+// no record, in rec's worktree on its branch, opened before rec landed (e.g.
+// when a repo gained a remote after change_open).
 func lateFollower(t *Thread, rec *Change) *Change {
 	at := rec.LandedAt
 	if at == nil && rec.Done != nil {
@@ -378,8 +376,7 @@ func lateFollower(t *Thread, rec *Change) *Change {
 // (lateFollower): the observer sends it to the thread again.
 func LateFollows(t *Thread, rec *Change) bool { return lateFollower(t, rec) != nil }
 
-// sameCheckout reports a change and a record in the same worktree
-// (V0.local-repo-landed): the same work on the same branch, though the
+// sameCheckout reports a change and a record in the same worktree: the same work on the same branch, though the
 // repo's name moved since change_open named it (a remote added later turns
 // the folder's path into host/owner/name).
 func sameCheckout(c, rec *Change) bool {
@@ -388,7 +385,7 @@ func sameCheckout(c, rec *Change) bool {
 }
 
 // renameRepo makes a change that follows rec name rec's repo where it
-// named the repo of its own workspace before (V0.local-repo-landed), so it
+// named the repo of its own workspace before, so it
 // and its PR match the record from then on.
 func renameRepo(c, rec *Change) {
 	old, repo := "", RecordRepo(rec)
@@ -422,8 +419,7 @@ func freeToLink(t *Thread, c *Change) bool {
 	return i < 0 || t.Refs[i].Ended
 }
 
-// linkRef links a change of the thread with a branch, of any kind (V0.87
-// (1)), to the in-flight record it references on the same repo and branch
+// linkRef links a change of the thread with a branch, of any kind, to the in-flight record it references on the same repo and branch
 // (change_open, a PR). The facts arrive with the record's next move.
 func linkRef(t *Thread, c *Change) {
 	if c == nil || c.Branch == "" || !c.Phase.InFlight() || !freeToLink(t, c) {
@@ -439,7 +435,7 @@ func linkRef(t *Thread, c *Change) {
 
 // follow copies a record's git facts onto the change that follows it: the
 // workspace, pushed and clean, the record's revisions (all of them until
-// the agent writes one of its own, then the newest: V0.87 (1)), and the end
+// the agent writes one of its own, then the newest), and the end
 // of its branch unless a PR says how the change ended.
 func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 	was := cloneChange(c)
@@ -447,7 +443,7 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 	renameRepo(c, rec)
 	if rec.Workspace != nil {
 		w := *rec.Workspace
-		// V0.change-worktree: the worktree Fyr made stays Fyr's.
+		// the worktree Fyr made stays Fyr's.
 		w.MadeByFyr = w.MadeByFyr || c.Workspace != nil && c.Workspace.MadeByFyr
 		c.Workspace = &w
 	}
@@ -463,7 +459,7 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 	} else if n := len(rec.Revisions); n > 0 {
 		addRevision(c, rec.Revisions[n-1], now)
 	}
-	// V0.local-merge-landed (2): an observed end confirms the agent's own
+	// an observed end confirms the agent's own
 	// word for the same phase, so the change counts as landed by a fact.
 	agentSaid := c.Phase == rec.Phase && c.PhaseBy == ByAgent
 	if !rec.Phase.InFlight() && (c.Phase.InFlight() || agentSaid) && !c.HasForgeItem() {
@@ -480,7 +476,7 @@ func follow(t *Thread, c *Change, rec *Change, now time.Time) {
 // engine adds the threads that reference each (api.ChangeView). Each is a
 // copy of the change's own fields that shares the rest with the thread or
 // the record, as a record too is replaced and never changed in place
-// (V0.settled-lock-cost: a JSON clone of each record for each thread cost
+// (a JSON clone of each record for each thread cost
 // a Snapshot most of its hold).
 func ShownChanges(t *Thread, rec func(id string) *Change) []Change {
 	out := slices.Clone(t.Changes)

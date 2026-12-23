@@ -1,4 +1,4 @@
-// Package projicon is a project's image icon (SPEC 0.5 V0.116): it reads a
+// Package projicon is a project's image icon: it reads a
 // file or fetches a URL with limits, accepts PNG, JPEG and GIF only, makes
 // the picture square, scales it to 64 and 128 px and stores it as PNG,
 // which drops the source's metadata. It also names the picture's main
@@ -261,7 +261,7 @@ func (f Fetcher) Fetch(ctx context.Context, u string) ([]byte, error) {
 }
 
 // publicClient fetches every icon, so its connections are shared, not left
-// idle by a transport per fetch (V0.review-robust (6)); loopbackClient is
+// idle by a transport per fetch; loopbackClient is
 // the test's.
 var (
 	publicClient   = newFetchClient(false)

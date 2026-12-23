@@ -29,7 +29,7 @@ func (e *Engine) Apply(in core.Input) (any, error) {
 		}
 		return nil, err
 	}
-	// V0.cold-threads-engine: a cold thread comes back whole first, its
+	// a cold thread comes back whole first, its
 	// store read outside e.mu (apply thaws under it when this lost a race).
 	if err := e.warm(in.Thread); err != nil {
 		return nil, err
@@ -52,8 +52,8 @@ type applied struct {
 	evs          []store.Event
 	newPR        bool
 	replayed     bool
-	runEnded     bool // V0.86: the thread's run ended in this reduce
-	slept        bool // V0.176: the thread settled or was archived in this reduce
+	runEnded     bool // the thread's run ended in this reduce
+	slept        bool // the thread settled or was archived in this reduce
 	quotaStopped bool // decision 0046 §5: KindRunEnded left the thread QuotaStopped
 	heldAdded    bool // decision 0046 §5: holdSend kept a message on an out-of-quota account
 }
@@ -77,7 +77,7 @@ func (e *Engine) apply(in core.Input, fresh *core.Thread) (*applied, error) {
 	}
 	cur := fresh
 	if cur == nil {
-		if _, err := e.warmLocked(in.Thread); err != nil { // V0.cold-threads-engine
+		if _, err := e.warmLocked(in.Thread); err != nil {
 			e.mu.Unlock()
 			return nil, err
 		}
@@ -113,7 +113,7 @@ func (e *Engine) apply(in core.Input, fresh *core.Thread) (*applied, error) {
 }
 
 // threadChecks takes, under e.mu right after the commit of ss, what the
-// thread invariants read (V0.thread-invariants); the func it returns checks
+// thread invariants read; the func it returns checks
 // each staged thread and runs without e.mu. Every path that stages a
 // thread's reduce (apply, applyProject, applyRecord) checks it this way.
 func (e *Engine) threadChecks(ss ...*staged) func() {
@@ -149,13 +149,13 @@ type staged struct {
 	threadJSON, viewJSON           []byte     // the bytes persist writes
 }
 
-// storedJSON is a thread and its view as stored (V0.structure-cost (4)): stage
+// storedJSON is a thread and its view as stored: stage
 // compares a reduce's result with what is stored and persist writes the
 // bytes it compared, so an apply marshals the thread once (twice when it
 // moves UpdatedAt). t and v are the records the sums are of: they hold only
 // while e.threads and e.views still point at them.
 //
-// V0.engine-fewer-copies: the engine keeps the SHA-256 of the bytes, not the
+// the engine keeps the SHA-256 of the bytes, not the
 // bytes: one per thread for the life of the host, where the bytes were a
 // second copy of every thread. A staged apply carries its new bytes to
 // persist beside them.
@@ -207,7 +207,7 @@ func (c *storedJSON) sansOf() (jsonSum, error) {
 // stage reduces one Input of a thread and works out what to store. Call it
 // with e.mu held.
 func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh bool) (*staged, error) {
-	// V0.cold-threads-engine: a cold thread's row is never reduced, so it is
+	// a cold thread's row is never reduced, so it is
 	// never stored over the record. Every caller takes cur from e.threads,
 	// where no row is; this is the second line.
 	if cur.Slim() || e.cold[cur.ID] != nil {
@@ -287,7 +287,7 @@ func (e *Engine) stage(cur *core.Thread, in core.Input, now time.Time, fresh boo
 	for i := range s.res.Effects {
 		ef := &s.res.Effects[i]
 		ef.ID = NewID("fx_")
-		// V0.33: the message id is known before the agent writes it, so the
+		// the message id is known before the agent writes it, so the
 		// client can follow its delivery.
 		if msg := ef.AsSend(); ef.Kind == core.EffectSend && msg.MessageID == "" {
 			msg.MessageID = NewMessageID()
@@ -364,7 +364,7 @@ func (e *Engine) commit(s *staged, show bool) {
 	}
 	if s.cur.ProjectID != t.ProjectID || e.resolveProjectByIDLocked(t.ProjectID).Rank() != e.ProjectRank(t.ID) {
 		e.putThread(t)
-		e.publishRanksLocked() // V0.project-priority: a new thread, or one filed elsewhere
+		e.publishRanksLocked() // a new thread, or one filed elsewhere
 	}
 	if s.changed || s.viewChanged || show {
 		s.newPR = hasNewPR(s.cur, t)
@@ -426,15 +426,15 @@ func (e *Engine) publish(p *applied) {
 	}
 	e.sendEvents(p.evs)
 	if p.dto != nil {
-		e.goalsMoved(p.threadID) // V0.goals-record
+		e.goalsMoved(p.threadID)
 	}
 	if p.dto != nil {
 		e.notify(*p.dto, p.prev)
 	}
 	e.publishQuotaResets(p)
-	e.markAccountOut(p) // V0.quota-account-out
+	e.markAccountOut(p)
 	if p.quotaStopped || p.heldAdded {
-		e.enqueueAutoFallback(p.threadID) // decision 0046 §5 (V0.auto-quota-fallback)
+		e.enqueueAutoFallback(p.threadID) // decision 0046 §5
 	}
 	if p.newPR && e.OnPR != nil {
 		e.OnPR(p.threadID)
@@ -446,12 +446,12 @@ func (e *Engine) publish(p *applied) {
 		e.clearRerunWait(p.threadID)
 	}
 	if (p.runEnded || p.slept) && e.LeftoverSweep != nil {
-		e.goBG(e.LeftoverSweep) // V0.176: it may wait seconds for a process to end
+		e.goBG(e.LeftoverSweep) // it may wait seconds for a process to end
 	}
 	e.start(p.threadID, p.res.Effects)
 	if p.threadID != "" {
-		e.autoApprove(p.threadID) // V0.102
-		e.autoDeploy(p.threadID)  // V0.111
+		e.autoApprove(p.threadID)
+		e.autoDeploy(p.threadID)
 	}
 }
 

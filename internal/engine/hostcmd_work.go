@@ -10,10 +10,9 @@ import (
 )
 
 // The owner's say over heavy work on the host: the queue of heavy jobs
-// (V0.heavy-queue) and of slots (V0.137), learned job classes (decision 0029
-// S3), learned heavy commands and the undeclared-work thresholds (V0.164,
-// V0.209), service patterns (V0.services-not-jobs) and the classes the guard
-// may kill and rerun (V0.rerun-classes). The runs call into the host's
+//  and of slots, learned job classes (decision 0029
+// S3), learned heavy commands and the undeclared-work thresholds, service patterns and the classes the guard
+// may kill and rerun. The runs call into the host's
 // guard; this file only declares the commands.
 
 const maxSlotOrder = 500

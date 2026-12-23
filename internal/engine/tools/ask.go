@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// The ask tool (SPEC V0.ask-tool): the agent asks the owner a question on a
+// The ask tool: the agent asks the owner a question on a
 // card instead of writing it in its message. The call returns at once; the
 // answer arrives in the agent feed.
 

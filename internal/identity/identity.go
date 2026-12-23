@@ -1,4 +1,4 @@
-// Package identity is an install's own key (decision 0026, SPEC 0.5 V0.124).
+// Package identity is an install's own key (decision 0026).
 // Each fyrd makes one Ed25519 key pair at its first start and keeps it in its
 // data folder. The key's id names the install: a host is known by its id,
 // not by its address or its name.

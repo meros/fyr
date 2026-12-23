@@ -1,13 +1,13 @@
 package core
 
-// V0.fresh-ci (SPEC 8.4): a green check counts for auto-merge only when it
+// SPEC 8.4: a green check counts for auto-merge only when it
 // tested the PR's head merged with the main the PR lands on now. A green
 // that ran on an older main says nothing about the tree the merge makes:
 // main may have gained a commit that the PR breaks without a textual
 // conflict (a moved type, a renamed function), and GitHub's merge state
 // does not see that.
 //
-// The poller's batched read (V0.178) carries what decides it, on the PR:
+// The poller's batched read carries what decides it, on the PR:
 // Main and MainAt (the default branch's tip and its commit time), CIBase
 // (the main a merge train's local/test names) and CIAt (when the oldest
 // green pull_request run was created: that run checks out the merge ref
@@ -17,7 +17,7 @@ package core
 // ran on an older main.
 const CIStaleWhy = "CI ran on an older main"
 
-// TrainFresh is a passed merge train's word on a member (V0.fresh-ci): the
+// TrainFresh is a passed merge train's word on a member: the
 // train tested Head on its main, and main has since moved only by merges of
 // the members before it, so Head on Main is the tree the gate tested.
 type TrainFresh struct {

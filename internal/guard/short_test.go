@@ -19,7 +19,7 @@ func heldAt(owner string, since time.Time) resource.Holder {
 	return h
 }
 
-// V0.short-class: a job of seconds does not wait for a share of the CPU or of
+// a job of seconds does not wait for a share of the CPU or of
 // the memory budget, nor for the slowdown; a class of minutes with the same
 // use still does.
 func TestAShortJobDoesNotWaitForTheBudget(t *testing.T) {
@@ -61,7 +61,7 @@ func TestAShortJobDoesNotWaitForTheBudget(t *testing.T) {
 	}
 }
 
-// V0.short-class: the memory protections stay.
+// the memory protections stay.
 func TestAShortJobWaitsForRealMemory(t *testing.T) {
 	a, h, j := setup(2)
 	a.Pool.(*slots.Pool).SetBudget(resource.Factors{CPU: 0.5, Mem: 0.5}, "")
@@ -84,7 +84,7 @@ func TestAShortJobWaitsForRealMemory(t *testing.T) {
 	}
 }
 
-// V0.short-class: the lane is half the CPU, one job while the host thrashes,
+// the lane is half the CPU, one job while the host thrashes,
 // and one job of any size always fits it.
 func TestTheShortLaneIsCapped(t *testing.T) {
 	a, h, j := setup(2)
@@ -120,7 +120,7 @@ type sameClass struct{ *fakeJobs }
 
 func (sameClass) ClassOf(thread, _ string) string { return thread[:1] }
 
-// V0.short-class: a short class one of whose jobs still runs after ShortLost
+// a short class one of whose jobs still runs after ShortLost
 // is turning out long, and loses the lane now.
 func TestAnOverlongJobEndsItsClasssLane(t *testing.T) {
 	a, _, j := setup(2)
@@ -136,7 +136,7 @@ func TestAnOverlongJobEndsItsClasssLane(t *testing.T) {
 	}
 }
 
-// V0.short-class: short jobs do not keep the head out for good: once it has
+// short jobs do not keep the head out for good: once it has
 // waited ShortYield their CPU does not count against it.
 func TestTheHeadIsNotStarvedByShortJobs(t *testing.T) {
 	a, _, j := setup(2)

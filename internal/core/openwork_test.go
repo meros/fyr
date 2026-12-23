@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.open-work (decision 0053): core asks one question, "is anything open?",
+// decision 0053: core asks one question, "is anything open?",
 // and each adapter (the forge's PRs, git's branches) answers for its part.
 
 // openThread has a landed main PR (c_1), an open PR (c_2) and a pushed

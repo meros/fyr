@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Decision 0046 §5 (V0.auto-quota-fallback, #761): automatic mid-thread quota
+// Decision 0046 §5 (#761): automatic mid-thread quota
 // fallback. Opt-in per project/group (QuotaFallback == "auto"), off by default.
 const (
 	// KindAutoFallback is the dedicated observed input kind for automatic

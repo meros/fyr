@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/front"
 )
 
-// V0.owner-host-busy: a thread in a turn or starting one is a run; a thread
+// a thread in a turn or starting one is a run; a thread
 // with a background task or a held job is a task, counted once.
 func TestCountBusy(t *testing.T) {
 	got := countBusy(map[string]agent.SessionState{

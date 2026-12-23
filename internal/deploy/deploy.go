@@ -49,8 +49,7 @@ type DB interface {
 type Host interface {
 	Running() []string
 	Report(threadID string, req core.EffectReq, allowed, ok bool, text string)
-	// Continue sends "continue" to a thread whose turn a forced switch cut
-	// (V0.83), as the owner's message with commandID; false: it did not.
+	// Continue sends "continue" to a thread whose turn a forced switch cut, as the owner's message with commandID; false: it did not.
 	Continue(threadID, commandID string) bool
 }
 
@@ -65,44 +64,44 @@ type Deployer struct {
 	Quit func() // stops the daemon gracefully
 	Run  Runner
 	// Survive: the agent processes outlive the switch (the launcher's
-	// runner holds them, V0.90), so a deploy does not drain.
+	// runner holds them), so a deploy does not drain.
 	Survive bool
 	Poll    time.Duration // drain and probation-ok poll interval
 	Drain   time.Duration // max drain wait
 	// OldLauncher, when not 0: the launcher may be from before probation-ok
 	// (#165), so the success report also comes after this wait, once its
-	// probation has surely ended (V0.survive-update). The launcher is the
+	// probation has surely ended. The launcher is the
 	// installed fyr, which an auto-update does not replace; fyrd knows a new
 	// one by its FYR_LAUNCHER_PID (#172, after #165). 0: wait for
 	// probation-ok only.
 	OldLauncher time.Duration
-	// OnProgress hears each phase as it happens (SPEC 0.5 V0.39).
+	// OnProgress hears each phase as it happens.
 	OnProgress func(Progress)
 	// Live is the build id of this daemon (a commit, maybe with -dirty-…).
-	// A deploy of an older commit is refused (SPEC 0.5 V0.24).
+	// A deploy of an older commit is refused.
 	Live string
 	// LiveVersion is this daemon's version (vX.Y.Z) when CI built it from a
-	// version tag, else "" (V0.versioned-releases).
+	// version tag, else "".
 	LiveVersion string
-	// LiveDir holds the running fyrd and its server.sum (V0.81); empty is
+	// LiveDir holds the running fyrd and its server.sum; empty is
 	// the folder of this executable.
 	LiveDir string
 	// SwitchClient makes the front serve the client in dir and report build
-	// as its buildId, so open pages reload (V0.81); nil serves no client.
+	// as its buildId, so open pages reload; nil serves no client.
 	SwitchClient func(build, dir string) error
-	// Cgroup: where the build and the tests run (V0.80); "" is the daemon's.
+	// Cgroup: where the build and the tests run; "" is the daemon's.
 	Cgroup string
 	// Wrap gives the command line each build and test command starts under:
-	// a scope of the agents' slice (V0.agents-unit); nil for none.
+	// a scope of the agents' slice; nil for none.
 	Wrap func() []string
-	// Slot waits, with priority, for a slot for `make test` (V0.86) and
+	// Slot waits, with priority, for a slot for `make test` and
 	// returns its release; nil runs the tests without one.
 	Slot func(ctx context.Context) (release func(), err error)
-	// OnShipped hears a deploy that succeeded (V0.82): after the new
+	// OnShipped hears a deploy that succeeded: after the new
 	// daemon's probation, or when the client-only path switched. nil
 	// hears nothing.
 	OnShipped func(Shipped)
-	// OnIdle hears that no deploy runs any more (V0.111): one failed, or
+	// OnIdle hears that no deploy runs any more: one failed, or
 	// the new build's probation ended. nil hears nothing.
 	OnIdle func()
 	// Releases is where auto-update gets CI's signed builds (decision 0027);
@@ -112,22 +111,22 @@ type Deployer struct {
 	// prune (#147); 0 is 3.
 	Keep int
 	// OnChange hears that this host's update state (Summary) may have
-	// changed (V0.host-updates); nil hears nothing. It is never called with
+	// changed; nil hears nothing. It is never called with
 	// a lock of the Deployer held.
 	OnChange func()
 
 	exit   int
-	active int // deploys between start and return (V0.111)
+	active int // deploys between start and return
 	mu     sync.Mutex
 	gen    int
 	cancel context.CancelFunc
-	force  chan struct{} // set while a deploy drains (V0.83)
+	force  chan struct{} // set while a deploy drains
 	// launch, when set, takes the release installs startDeploy would run
 	// in the background (tests); nil runs them.
 	launch func(core.EffectReq)
 }
 
-// DeployNow is the owner's Restart now (V0.83): the deploy that drains
+// DeployNow is the owner's Restart now: the deploy that drains
 // stops waiting and switches at once. ErrNotDraining when none drains.
 func (d *Deployer) DeployNow() error {
 	d.mu.Lock()
@@ -142,7 +141,7 @@ func (d *Deployer) DeployNow() error {
 	return nil
 }
 
-// Progress is where a deploy is (SPEC 0.5 V0.39): build, test, drain (with
+// Progress is where a deploy is: build, test, drain (with
 // the threads it waits for), switch, then done or failed.
 type Progress struct {
 	Phase     string    `json:"phase"`
@@ -151,7 +150,7 @@ type Progress struct {
 	Build     string    `json:"build,omitempty"`
 	StartedAt time.Time `json:"startedAt"`
 	At        time.Time `json:"at"`
-	// Client marks the client-only path (V0.81), so the page shows nothing beyond its reload (V0.118 (3)).
+	// Client marks the client-only path, so the page shows nothing beyond its reload.
 	Client bool `json:"client,omitempty"`
 	// start makes this update's record (#151) when its first phase comes.
 	start func() Update
@@ -196,12 +195,12 @@ type pending struct {
 	Thread string         `json:"thread"`
 	Build  string         `json:"build"`
 	Req    core.EffectReq `json:"req"`
-	// V0.82: what was built, so the new daemon can say which changes it
+	// what was built, so the new daemon can say which changes it
 	// holds.
 	Commit string `json:"commit,omitempty"`
 	Remote string `json:"remote,omitempty"`
 	Dir    string `json:"dir,omitempty"`
-	// Cut are the threads whose turns a forced switch ended (V0.83).
+	// Cut are the threads whose turns a forced switch ended.
 	Cut []string `json:"cut,omitempty"`
 	// Local: a build of a checkout, which pauses auto-update once it runs
 	// (#159); Branch is the checkout's branch.
@@ -209,7 +208,7 @@ type pending struct {
 	Branch string `json:"branch,omitempty"`
 }
 
-// Shipped is a deploy that succeeded (V0.82): the build id, the commit it
+// Shipped is a deploy that succeeded: the build id, the commit it
 // was built from (HEAD of the checkout), the checkout's origin remote as
 // git printed it, and Contains, which reports a commit that is an ancestor
 // of Commit in the checkout.
@@ -218,8 +217,7 @@ type Shipped struct {
 	Contains                   func(sha string) bool
 }
 
-// source reads the checkout's HEAD and origin remote before the build
-// (V0.82); either is "" when git cannot say.
+// source reads the checkout's HEAD and origin remote before the build; either is "" when git cannot say.
 func source(ctx context.Context, run Runner, dir string) (commit, remote string) {
 	if b, err := run(ctx, dir, git.Argv(dir, "rev-parse", "HEAD")...); err == nil {
 		commit = strings.TrimSpace(string(b))
@@ -328,18 +326,18 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 	if why := d.olderThanLive(ctx, run, dir); why != "" {
 		return failed(errors.New(why))
 	}
-	commit, remote := source(ctx, run, dir) // V0.82: what is built
+	commit, remote := source(ctx, run, dir) // what is built
 	recCommit = commit
 	branch := gitBranch(ctx, run, dir)
 	if mk := prog.start; mk != nil {
 		prog.start = func() Update { u := mk(); u.Branch = branch; return u }
 	}
 	d.recordChanges(prog, commit, func(from, to string) ([]Change, int, error) { return localChanges(ctx, run, dir, from, to) })
-	// V0.111: an auto-approved deploy builds only the commit the gate passed.
+	// an auto-approved deploy builds only the commit the gate passed.
 	if want, _ := req.Args["commit"].(string); want != "" && commit != want {
 		return failed(fmt.Errorf("The checkout moved from %s to %s after the approval; nothing was built. Ask again.", short7(want), short7(commit)))
 	}
-	// V0.81: fyrd's sources as they are built; equal to the running
+	// fyrd's sources as they are built; equal to the running
 	// daemon's, only the web client changes.
 	sum, _ := release.SourceSum(dir)
 	clientOnly := sum != "" && sum == d.liveSum()
@@ -365,7 +363,7 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 		build = append([]string{"nix", "develop", dir, "--command"}, build...)
 		test = append([]string{"nix", "develop", dir, "--command"}, test...)
 	}
-	// V0.80: the build and the tests run in agents/deploy/, under the agents' budget.
+	// the build and the tests run in agents/deploy/, under the agents' budget.
 	inCg, closeCg := proc.WithCgroup(ctx, d.Cgroup)
 	defer closeCg()
 	inCg = proc.WithWrap(inCg, d.Wrap)
@@ -379,7 +377,7 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 	}
 	// #159: a local build runs the smoke test; the full suite only on ask.
 	if full, _ := req.Args["tests"].(bool); full {
-		// V0.86: the tests hold a slot for heavy jobs, ahead of every agent.
+		// the tests hold a slot for heavy jobs, ahead of every agent.
 		release := func() {}
 		if d.Slot != nil {
 			d.report(prog, "test", "waiting for room to run the tests", nil)
@@ -478,7 +476,7 @@ func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, thread
 		max = 30 * time.Minute
 	}
 	deadline := time.Now().Add(max)
-	// V0.83: while this deploy drains, the owner's Restart now ends the wait.
+	// while this deploy drains, the owner's Restart now ends the wait.
 	force := make(chan struct{}, 1)
 	d.mu.Lock()
 	d.force = force
@@ -494,7 +492,7 @@ func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, thread
 drain:
 	for {
 		// Every run must end, the requester's too: the switch stops the
-		// process, and a live turn would die with it (SPEC 0.5 V0.13).
+		// process, and a live turn would die with it.
 		running := d.Host.Running()
 		others := len(running)
 		if others == 0 || d.Survive {
@@ -561,7 +559,7 @@ func (d *Deployer) ReportPending(ctx context.Context) {
 		d.DB.SetKV("pending_deploy", "")
 		return
 	}
-	// V0.83: the turns a forced switch cut resume, on this build or after a
+	// the turns a forced switch cut resume, on this build or after a
 	// rollback alike. The command id is the build's, so a second start of
 	// this daemon sends nothing twice.
 	for _, th := range p.Cut {
@@ -638,7 +636,7 @@ func (d *Deployer) finishPending(p pending) {
 		msg += "; auto-update is paused until a release contains it, or until the owner presses Back to release."
 	} else {
 		d.Unpause()
-		d.ClearBad() // V0.host-updates: a release went live here
+		d.ClearBad() // a release went live here
 	}
 	d.finish(p.Build, UpdateLive, "")
 	d.Prune()
@@ -659,8 +657,7 @@ func (d *Deployer) tell(thread string, req core.EffectReq, ok bool, msg string) 
 func firstErr(_ string, err error) error { return err }
 
 // Busy: a deploy builds, tests or drains here, or a switched build waits
-// out its probation (pending_deploy), so no other deploy starts by itself
-// (V0.111).
+// out its probation (pending_deploy), so no other deploy starts by itself.
 func (d *Deployer) Busy() bool {
 	d.mu.Lock()
 	active := d.active > 0
@@ -700,7 +697,7 @@ func short7(s string) string {
 	return s
 }
 
-// localChanges lists the commits of a checkout between what runs and what is built (V0.update-changelog), with git:
+// localChanges lists the commits of a checkout between what runs and what is built, with git:
 // no API call. It fails when the checkout does not hold from.
 func localChanges(ctx context.Context, run Runner, dir, from, to string) ([]Change, int, error) {
 	if strings.HasPrefix(from, "-") || strings.HasPrefix(to, "-") {

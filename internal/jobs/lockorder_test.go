@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.147: the job tracker calls nothing out of itself under its
+// the job tracker calls nothing out of itself under its
 // lock, and GET /api/load answers while the pool or the tracker is busy.
 package jobs
 
@@ -38,7 +38,7 @@ func TestV147RecordAsksProjectWithoutTheLock(t *testing.T) {
 	}
 }
 
-// Decision 0029 S3 on V0.147's order: the S3 paths that run under the pool's lock (Admit, Backfill and Cost asking
+// Decision 0029 S3 lock order: the S3 paths that run under the pool's lock (Admit, Backfill and Cost asking
 // the tracker: ClassOf, Learned, LiveUse, Active) answer while the engine is stuck, since none calls Project, and
 // learning stores without j.mu.
 func TestS3PoolCallbacksNeverReachTheEngine(t *testing.T) {

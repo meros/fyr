@@ -94,7 +94,7 @@ func texts(evs []cli.Event) []string {
 	return out
 }
 
-// V0.agy-prompt-steer: on agy 1.5+, a message sent during a turn goes to the
+// on agy 1.5+, a message sent during a turn goes to the
 // agent at once as another prompt and steers the turn. The open prompt's
 // end_turn does not end the turn; the steer is accepted, read when the step
 // the agent was on ends, and the turn ends once, with the steer's answer.
@@ -131,7 +131,7 @@ func TestACPSteerReadsAtTheNextStep(t *testing.T) {
 	}
 }
 
-// V0.agy-steer-read-idle: a steer sent while the agent waits on a command it
+// a steer sent while the agent waits on a command it
 // started (its step ended) is read by the agent's next output. The message is
 // read before that answer, so the answer never stands above the question.
 func TestACPSteerWhileWaitingOnAToolIsReadAtOnce(t *testing.T) {
@@ -177,7 +177,7 @@ func TestACPSteerWhileWaitingOnAToolIsReadAtOnce(t *testing.T) {
 	}
 }
 
-// V0.agy-prompt-steer: an agy before 1.5 queues a prompt sent during a turn,
+// an agy before 1.5 queues a prompt sent during a turn,
 // so the adapter keeps it until the turn ends and says the session reads at
 // the turn's end.
 func TestACPOldAgyQueuesInsteadOfSteering(t *testing.T) {
@@ -238,7 +238,7 @@ func TestSteersWithPrompt(t *testing.T) {
 	}
 }
 
-// V0.agy-steer-reply-stored: the agent answers a steer while a command it
+// the agent answers a steer while a command it
 // started runs in the background, then holds the steer's prompt open and
 // says nothing more. The answer it streamed is shown when its step ends,
 // not kept until a stopReason that may never come.

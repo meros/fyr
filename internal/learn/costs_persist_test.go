@@ -17,7 +17,7 @@ func (m memKV) SetKV(k, v string) error {
 	return nil
 }
 
-// V0.persist-rerun-state: a pending peak raise waiting for a class's first peak
+// a pending peak raise waiting for a class's first peak
 // survives a fyrd restart, is applied once when the first peak is learned, is
 // cleaned up from KV once consumed or reset, and is not applied twice if a
 // crash left a stale entry beside an already-learned peak.

@@ -6,27 +6,26 @@ import (
 )
 
 // The heavy-job slot's Input kinds: what the host's slot queue and memory
-// guard tell a thread about its job (V0.86, decision 0029).
+// guard tell a thread about its job (decision 0029).
 
 const (
-	KindSlotGranted  = "slot.granted"  // V0.86: a queued slot is the thread's now
-	KindSlotQueued   = "slot.queued"   // V0.185: the thread joined or left the slot queue
+	KindSlotGranted  = "slot.granted"  // a queued slot is the thread's now
+	KindSlotQueued   = "slot.queued"   // the thread joined or left the slot queue
 	KindSlotMemory   = "slot.memory"   // decision 0029 S2: memory is short; this job grew most
 	KindSlotOver     = "slot.over"     // decision 0029 S3: a running job is heavier than predicted
 	KindSlotPause    = "slot.pause"    // decision 0029 S5: the memory guard froze or thawed this job
-	KindSlotReleased = "slot.released" // V0.ephemeral-slot-notices: the thread's slot was released
+	KindSlotReleased = "slot.released" // the thread's slot was released
 )
 
 type (
-	// SlotReleasedArgs is slot.released's (V0.ephemeral-slot-notices):
+	// SlotReleasedArgs is slot.released's:
 	// MemoryOnly keeps a thaw notice when a foreground heavy call ends
 	// mid-turn so the post-tool hook can still explain a timeout.
 	SlotReleasedArgs struct {
 		MemoryOnly bool
 	}
 	// SlotGrantedArgs: the kind of a queued job admitted now, and the
-	// subagent that was refused it when that subagent has ended
-	// (V0.subagent-admission); a plain string is the kind alone.
+	// subagent that was refused it when that subagent has ended; a plain string is the kind alone.
 	SlotGrantedArgs struct{ Kind, Agent, AgentType string }
 )
 
@@ -37,7 +36,7 @@ type SlotMemoryArgs struct {
 	Grew uint64 `json:"grew"`
 }
 
-// SlotOverArgs is slot.over's (decision 0029 S3; V0.163: in % of the host): the job's class, its cost
+// SlotOverArgs is slot.over's (decision 0029 S3; in % of the host): the job's class, its cost
 // measured now and the cost Fyr predicted.
 type SlotOverArgs struct {
 	Class     string  `json:"class"`
@@ -52,7 +51,7 @@ func init() {
 	}})
 	RegisterKind(&InputKind{Name: KindSlotGranted, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
 		// The kind alone, or SlotGrantedArgs when a subagent that has
-		// ended was refused the job (V0.subagent-admission).
+		// ended was refused the job.
 		a, ok := in.Args.(SlotGrantedArgs)
 		if !ok {
 			a.Kind, _ = in.Args.(string)
@@ -61,7 +60,7 @@ func init() {
 			return Result{}, errors.New("slot.granted needs the kind")
 		}
 		r.T.SlotQueued = false
-		r.T.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices: drop stale notices from a prior job
+		r.T.Feed.dropEphemeralSlot() // drop stale notices from a prior job
 		d := map[string]any{"kind": a.Kind, "granted": true}
 		if a.Agent != "" {
 			d["agent"], d["agentType"] = a.Agent, a.AgentType
@@ -86,17 +85,17 @@ func init() {
 		d := mapArgs(in)
 		_, p := d["paused"].(string)
 		_, k := d["killed"].(string)
-		if _, e := d["ended"].(string); e { // V0.oomd-frozen-work
+		if _, e := d["ended"].(string); e {
 			k = true
 		}
-		if _, o := d["oom"].(string); o { // V0.oom-group-job
+		if _, o := d["oom"].(string); o {
 			k = true
 		}
 		if !p && !k && d["resumed"] != true && d["waits"] != true && d["retry"] != true {
 			return Result{}, errors.New("slot.pause needs paused, resumed, waits, retry, killed, ended or oom")
 		}
 		if k || d["resumed"] == true {
-			unfreeze(r.T, FreezeKey(d["work"])) // V0.freeze-visible
+			unfreeze(r.T, FreezeKey(d["work"]))
 		}
 		return Result{Events: []Event{{EventSlot, map[string]any(d)}}}, nil
 	}})

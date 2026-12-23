@@ -41,7 +41,7 @@ const (
 	QuotaTransient
 	// QuotaLimited: the provider rate-limits the reads; back off.
 	QuotaLimited
-	// QuotaSlow: the read ran out of time; back off (V0.agy-quota-background).
+	// QuotaSlow: the read ran out of time; back off.
 	QuotaSlow
 )
 

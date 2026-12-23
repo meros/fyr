@@ -19,15 +19,15 @@ import (
 )
 
 // quietUntil is the end of the quiet hours project id is in at now, in the
-// host's time zone, or nil (SPEC 0.5 V0.46, decision 0047). Call with e.mu held.
+// host's time zone, or nil (decision 0047). Call with e.mu held.
 func (e *Engine) quietUntil(id string, now time.Time) *time.Time {
-	if u, ok := e.resolveProjectByIDLocked(id).QuietAt(now.In(time.Local)); ok { // V0.quiet-lift, decision 0047
+	if u, ok := e.resolveProjectByIDLocked(id).QuietAt(now.In(time.Local)); ok { // decision 0047
 		return &u
 	}
 	return nil
 }
 
-// scratchDir is where Fyr makes scratch folders (V0.42).
+// scratchDir is where Fyr makes scratch folders.
 func (e *Engine) scratchDir() string {
 	if e.ScratchDir != "" {
 		return e.ScratchDir
@@ -39,8 +39,7 @@ func (e *Engine) scratchDir() string {
 	return filepath.Join(home, ".local", "share", "fyr", "scratch")
 }
 
-// scratchRoots are the folders whose children are throwaway places (SPEC 0.5
-// V0.28): ScratchRoots when set, plus Fyr's own scratch folder (V0.42).
+// scratchRoots are the folders whose children are throwaway places: ScratchRoots when set, plus Fyr's own scratch folder.
 func (e *Engine) scratchRoots() []string {
 	roots := e.ScratchRoots
 	if d := e.scratchDir(); d != "" {
@@ -54,7 +53,7 @@ func (e *Engine) scratchRoots() []string {
 	return roots
 }
 
-// scratchSlug is a folder-name slug from the first words of text (V0.42).
+// scratchSlug is a folder-name slug from the first words of text.
 func scratchSlug(text string) string {
 	var b strings.Builder
 	dash := false
@@ -84,7 +83,7 @@ func scratchSlug(text string) string {
 	return strings.TrimSuffix(b.String(), "-")
 }
 
-// makeScratch makes a fresh scratch folder for a thread (V0.42).
+// makeScratch makes a fresh scratch folder for a thread.
 func (e *Engine) makeScratch(text string, now time.Time) (string, error) {
 	root := e.scratchDir()
 	if root == "" {
@@ -107,7 +106,7 @@ func (e *Engine) makeScratch(text string, now time.Time) (string, error) {
 	}
 }
 
-// RecentFolders are the thread folders on this host, newest first (V0.42).
+// RecentFolders are the thread folders on this host, newest first.
 func (e *Engine) RecentFolders() []string {
 	e.mu.Lock()
 	ts := make([]*core.Thread, 0, len(e.threads)+len(e.cold))
@@ -116,7 +115,7 @@ func (e *Engine) RecentFolders() []string {
 			ts = append(ts, t)
 		}
 	}
-	for _, r := range e.cold { // V0.cold-threads-engine
+	for _, r := range e.cold {
 		if r.t.Cwd != "" {
 			ts = append(ts, r.t)
 		}
@@ -130,7 +129,7 @@ func (e *Engine) RecentFolders() []string {
 	return out
 }
 
-// ProjectFolders are the folders of the projects (V0.42, V0.55).
+// ProjectFolders are the folders of the projects.
 func (e *Engine) ProjectFolders() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -193,7 +192,7 @@ func (e *Engine) Projects() []api.Project {
 	for _, t := range e.threads {
 		count(t)
 	}
-	for _, r := range e.cold { // V0.cold-threads-engine
+	for _, r := range e.cold {
 		count(r.t)
 	}
 	out := make([]api.Project, 0, len(e.projects))
@@ -256,8 +255,7 @@ func originOf(config string) string {
 }
 
 // checkFolder cleans a project folder and refuses one that cannot match: it
-// must be a full path to a folder that exists on this host (SPEC 0.5 V0.23,
-// V0.55). "" stays "" (no folder).
+// must be a full path to a folder that exists on this host. "" stays "" (no folder).
 func checkFolder(dir string) (string, error) {
 	p := strings.TrimSpace(dir)
 	if p == "" {
@@ -279,7 +277,7 @@ func checkFolder(dir string) (string, error) {
 // (project.matched) and send the reduce's Follow to their threads, store it
 // all with the receipt in one transaction, then broadcast the project, the
 // threads that moved and the threads that show its name or quiet hours. A
-// folder must be a full path to a folder on this host (V0.23, V0.55); its
+// folder must be a full path to a folder on this host; its
 // clean path is the Input's.
 func (e *Engine) applyProject(in core.Input) api.Reply {
 	a := maps.Clone(in.Args.(core.Args))
@@ -305,9 +303,9 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		e.mu.Unlock()
 		return rejected(err)
 	}
-	// V0.project-archive: the project's threads are shelved or brought back
+	// the project's threads are shelved or brought back
 	// in the same write; one that cannot be shelved rejects the archive.
-	// V0.cold-threads-engine: a cold row keeps what ArchiveFollows reads;
+	// a cold row keeps what ArchiveFollows reads;
 	// stage brings a followed one back whole.
 	all := maps.Clone(e.threads)
 	for id, r := range e.cold {
@@ -327,7 +325,7 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 	}
 	var ss []*staged
 	stage := func(in core.Input) error {
-		if _, err := e.warmLocked(in.Thread); err != nil { // V0.cold-threads-engine
+		if _, err := e.warmLocked(in.Thread); err != nil {
 			return err
 		}
 		t := e.threads[in.Thread]
@@ -348,7 +346,7 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		}
 		followed[f.Thread] = true
 	}
-	// V0.cold-threads-engine: a cold row is filed by its slim record, and
+	// a cold row is filed by its slim record, and
 	// comes back whole (in stage) only when its project changes.
 	refile := map[string]string{}
 	for tid, t := range e.threads {
@@ -406,7 +404,7 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		staged[s.threadID] = true
 		frames[s.cur.ProjectID], frames[s.t.ProjectID] = true, true
 	}
-	e.publishRanksLocked() // V0.project-priority
+	e.publishRanksLocked()
 	if after != nil {
 		e.quietSent[after.ID] = quietKey(e.quietUntil(after.ID, now))
 	} else {
@@ -422,7 +420,7 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 				shows = append(shows, e.dto(t, now))
 			}
 		}
-		for tid, r := range e.cold { // V0.cold-threads-engine: the row shows the name
+		for tid, r := range e.cold { // the row shows the name
 			if r.t.ProjectID == after.ID {
 				e.bump(tid)
 				shows = append(shows, e.coldDTO(tid, r, now))
@@ -433,7 +431,7 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 	e.mu.Unlock()
 	check()
 	if after == nil {
-		e.Hub.Send(stream.FrameProject, map[string]any{"id": id.ID, "deleted": true}) // SPEC 0.5 V0.58
+		e.Hub.Send(stream.FrameProject, map[string]any{"id": id.ID, "deleted": true})
 	}
 	for _, d := range e.Projects() {
 		if frames[d.ID] {

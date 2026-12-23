@@ -1,6 +1,6 @@
 package gitwt
 
-// V0.change-worktree: change_open {workspace: true} makes a worktree of one
+// change_open {workspace: true} makes a worktree of one
 // repo on the change's branch (decision 0019), so two changes never share a
 // working tree.
 
@@ -50,7 +50,7 @@ func worktreeName(branch string) string {
 // when it exists, else on a new branch from r.From or origin's default
 // branch, with no upstream so a plain push never goes to the base.
 //
-// V0.worktree-slow-hook: it returns once the checkout is there, also while the
+// it returns once the checkout is there, also while the
 // repo's post-checkout hook still runs (HookRunning), and a call that gave up
 // before that is picked up by the next one for the branch.
 func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {

@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/ghclient"
 )
 
-// CreatePRReq is what gh pr create takes (V0.pr-create-tool).
+// CreatePRReq is what gh pr create takes.
 type CreatePRReq struct {
 	Dir       string
 	Title     string
@@ -23,7 +23,7 @@ type CreatePRReq struct {
 }
 
 // CreatePR opens a GitHub pull request with gh pr create in req.Dir and
-// returns its canonical PR URL (V0.pr-create-tool).
+// returns its canonical PR URL.
 func (c *Client) CreatePR(ctx context.Context, req CreatePRReq) (string, error) {
 	return createPR(ctx, c.in(req.Dir), req)
 }

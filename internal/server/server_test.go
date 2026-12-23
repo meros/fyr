@@ -55,7 +55,7 @@ func do(t *testing.T, method, url, host string, hdr map[string]string, body stri
 	return resp
 }
 
-// SPEC 0.5 V0.2: non-loopback Host is refused (DNS rebinding).
+// non-loopback Host is refused (DNS rebinding).
 func TestGuardRefusesForeignHost(t *testing.T) {
 	t.Parallel()
 	hs, _ := newServer(t)
@@ -70,7 +70,7 @@ func TestGuardRefusesForeignHost(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.2: commands need X-Fyr (blocks cross-site form posts).
+// commands need X-Fyr (blocks cross-site form posts).
 func TestCommandNeedsHeader(t *testing.T) {
 	t.Parallel()
 	hs, _ := newServer(t)
@@ -83,7 +83,7 @@ func TestCommandNeedsHeader(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.2, V0.13: the stream says hello with the build id, then
+// the stream says hello with the build id, then
 // carries thread upserts.
 func TestStreamHelloAndUpserts(t *testing.T) {
 	t.Parallel()
@@ -140,13 +140,12 @@ func TestStateHasThreadsAndActions(t *testing.T) {
 		Projects []map[string]any `json:"projects"`
 	}
 	json.NewDecoder(r.Body).Decode(&s)
-	if s.Host == "" || s.BuildID != "b1" || len(s.Threads) != 1 || len(s.Actions) < 10 || len(s.Projects) != 0 { // V0.28: no auto project
+	if s.Host == "" || s.BuildID != "b1" || len(s.Threads) != 1 || len(s.Actions) < 10 || len(s.Projects) != 0 { // no auto project
 		t.Fatalf("%+v", s)
 	}
 }
 
-// V0.observe-gone (was V0.14): on a TCP listener a Tailscale identity header
-// is refused, whatever the Host: a local process or a rebinding page can set
+// On a TCP listener a Tailscale identity header is refused, whatever the Host: a local process or a rebinding page can set
 // it. Only Serve's socket, where tailscaled sets it, takes the owner's login.
 func TestTailnetIdentityOnlyThroughServe(t *testing.T) {
 	t.Parallel()
@@ -171,7 +170,7 @@ func TestTailnetIdentityOnlyThroughServe(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.18: upload with X-Fyr and a file name; read it back; limits.
+// upload with X-Fyr and a file name; read it back; limits.
 func TestAttachmentEndpoints(t *testing.T) {
 	t.Parallel()
 	st, _ := store.Open(filepath.Join(t.TempDir(), "db"))
@@ -197,7 +196,7 @@ func TestAttachmentEndpoints(t *testing.T) {
 	if cd := r.Header.Get("Content-Disposition"); cd != "inline; filename*=UTF-8''sk%C3%A4rm.png" {
 		t.Fatalf("shown inline: %q", cd)
 	}
-	// V0.download-assets: ?download=1 saves the same bytes under the file's name.
+	// ?download=1 saves the same bytes under the file's name.
 	r = do(t, "GET", hs.URL+"/api/attachments/"+m.ID+"?download=1", "", nil, "")
 	b, _ = io.ReadAll(r.Body)
 	if cd := r.Header.Get("Content-Disposition"); r.StatusCode != 200 || string(b) != "PNGDATA" || cd != "attachment; filename*=UTF-8''sk%C3%A4rm.png" {
@@ -211,7 +210,7 @@ func TestAttachmentEndpoints(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.19, V0.47: previews are served sandboxed: scripts run, but the
+// previews are served sandboxed: scripts run, but the
 // page has no origin, so it cannot read the API or cookies.
 func TestPreviewSandbox(t *testing.T) {
 	t.Parallel()
@@ -236,7 +235,7 @@ func TestPreviewSandbox(t *testing.T) {
 	}
 }
 
-// V0.viewer-zoom: every HTML page served in a sandbox carries the viewer's zoom script first: a preview, a folder
+// every HTML page served in a sandbox carries the viewer's zoom script first: a preview, a folder
 // preview's pages, and an HTML attachment shown inline. Its bytes are the page's otherwise; a download and any other
 // file are served as they are.
 func TestSandboxedPagesZoom(t *testing.T) {
@@ -283,7 +282,7 @@ func TestSandboxedPagesZoom(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.47: the CSP allows the preview's own folder (an absolute
+// the CSP allows the preview's own folder (an absolute
 // prefix: 'self' matches nothing without an origin) and the CDN list. The
 // layout test serves its folder preview with the same policy from
 // web/test/fixtures/preview-csp.txt.
@@ -312,7 +311,7 @@ func TestPreviewCSP(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.47: a folder preview redirects to its page and serves its files
+// a folder preview redirects to its page and serves its files
 // with their media types, never a path outside the folder.
 func TestPreviewFolder(t *testing.T) {
 	t.Parallel()
@@ -349,7 +348,7 @@ func TestPreviewFolder(t *testing.T) {
 		body, _ := io.ReadAll(r.Body)
 		want := files[p]
 		if p == "index.html" {
-			want = string(viewbridge.WithZoom([]byte(want))) // V0.viewer-zoom
+			want = string(viewbridge.WithZoom([]byte(want)))
 		}
 		if r.StatusCode != 200 || r.Header.Get("Content-Type") != ct || string(body) != want {
 			t.Fatalf("%s: %d %q %q", p, r.StatusCode, r.Header.Get("Content-Type"), body)
@@ -366,7 +365,7 @@ func TestPreviewFolder(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: the Changes tab's data: the branch diff of the thread's
+// the Changes tab's data: the branch diff of the thread's
 // folder, one file's patch, {git:false} outside git, 404 for no thread.
 func TestThreadChanges(t *testing.T) {
 	t.Parallel()
@@ -445,7 +444,7 @@ func TestThreadChanges(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.65: the owner's look and Viewed marks shape the reply: the
+// the owner's look and Viewed marks shape the reply: the
 // files new since the look, viewed until the content changes, the since
 // patch; the look stays out of the thread DTO.
 func TestThreadChangesSinceYouLooked(t *testing.T) {
@@ -571,7 +570,7 @@ func (f *fakeDetails) Get(_ context.Context, url string, fresh bool) (github.Det
 	return github.Detail{URL: url, Number: 42, Title: "T", State: "OPEN", Checks: []github.Check{{Name: "lint", State: "fail"}}}, nil
 }
 
-// SPEC 0.5 V0.43: GET /api/threads/{id}/pr returns the detail, errors as 200 {error}.
+// GET /api/threads/{id}/pr returns the detail, errors as 200 {error}.
 func TestThreadPRDetail(t *testing.T) {
 	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
@@ -617,7 +616,7 @@ func TestThreadPRDetail(t *testing.T) {
 	if code, m := get("/api/threads/" + id + "/pr"); code != 200 || m["error"] != "gh is not signed in on this host" {
 		t.Fatalf("error: %d %v", code, m)
 	}
-	// V0.multi-pr: ?pr= selects a specific PR linked to the thread and refuses unlinked URLs.
+	// ?pr= selects a specific PR linked to the thread and refuses unlinked URLs.
 	fd.err = nil
 	u2 := "https://github.com/a/c/pull/99"
 	coretest.Patch(e, id, func(th *core.Thread, now time.Time) []core.Event {
@@ -632,7 +631,7 @@ func TestThreadPRDetail(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.45: the dialog asks which rung a handover would use.
+// the dialog asks which rung a handover would use.
 func TestHandoverPlan(t *testing.T) {
 	t.Parallel()
 	hs, e := newServer(t)
@@ -665,7 +664,7 @@ func TestServeSocketNeedsNoTailnetHost(t *testing.T) {
 	}
 }
 
-// SPEC V0.remove-t3 (#68): the T3 candidates endpoint is gone and returns 404.
+// the T3 candidates endpoint is gone and returns 404.
 func TestT3CandidatesNotFound(t *testing.T) {
 	t.Parallel()
 	hs, _ := newServer(t)
@@ -674,7 +673,7 @@ func TestT3CandidatesNotFound(t *testing.T) {
 	}
 }
 
-// V0.owner-without-tailnet: Server.OwnerFn supplies the owner login dynamically
+// Server.OwnerFn supplies the owner login dynamically
 // (from the roster) when OwnerLogin is not set in config.
 func TestServerOwnerFnDynamic(t *testing.T) {
 	t.Parallel()

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.readonly-default (decision 0042 Amendment 1 (2)): a new phone or tablet
+// decision 0042 Amendment 1 (2): a new phone or tablet
 // starts read-only, with its window to set up the unlock open; a computer
 // starts full; a client that exists keeps what it is.
 func TestANewPhoneStartsReadOnly(t *testing.T) {
@@ -103,7 +103,7 @@ func TestTheMachinesOwnSessionsStayFull(t *testing.T) {
 	}
 }
 
-// V0.readonly-from-the-start: the step that lets a new phone in makes it
+// the step that lets a new phone in makes it
 // read-only, so whoever sees it signed in sees it read-only.
 func TestANewPhoneIsNeverSeenFull(t *testing.T) {
 	s, _, c := newTest(t)
@@ -144,7 +144,7 @@ func TestANewPhoneIsNeverSeenFull(t *testing.T) {
 	look("a code")
 }
 
-// V0.readonly-from-the-start: what the roster said before a switch made here
+// what the roster said before a switch made here
 // never undoes it. The switch is pressed after the roster was read and before
 // its answer is applied; it waits, and counts last.
 func TestAnOlderRosterNeverUndoesASwitch(t *testing.T) {

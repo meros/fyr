@@ -1,6 +1,6 @@
 package rootrun
 
-// V0.root-user-scope: a root press reaches the owner's polkit agent when
+// a root press reaches the owner's polkit agent when
 // fyrd runs as a system service.
 //
 // pkexec's polkit subject is its parent process. polkitd maps the subject to
@@ -103,8 +103,7 @@ func cgroupOwner(path string) int {
 
 // Argv builds the command line that runs argv as root through pkexec, in dir,
 // with this host's PATH (pkexec starts from a minimal environment and its own
-// folder). A wrap (Scope.Wrap) starts pkexec in the owner's user scope first
-// (V0.root-user-scope).
+// folder). A wrap (Scope.Wrap) starts pkexec in the owner's user scope first.
 func Argv(dir string, argv []string, env, path string, wrap []string) []string {
 	var out []string
 	if len(wrap) > 0 {

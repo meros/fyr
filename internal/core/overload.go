@@ -7,11 +7,11 @@ import (
 	"time"
 )
 
-// V0.overload-retry: a run the provider's own trouble stopped (overloaded, a
+// a run the provider's own trouble stopped (overloaded, a
 // 5xx, a rate limit, a lost connection) is a wait, not a failure the owner
 // fixes. Nothing the owner says moves it, and a Retry pressed at once fails the
 // same way: Fyr retries by itself on a schedule, and the thread is Waiting in
-// Working meanwhile, as a thread Waiting for quota is (V0.quota-wait). When
+// Working meanwhile, as a thread Waiting for quota is. When
 // the schedule is used up the next such failure is classed ClassAPI, and is
 // the owner's as any failure.
 
@@ -108,8 +108,7 @@ func OverloadCanRetry(t *Thread) bool {
 		len(t.Decisions) == 0 && OverloadRetryAt(t) != nil
 }
 
-// OverloadWhat names a passing provider failure the way the owner knows it
-// (V0.error-voice), from the status the CLI's "API Error" line carries: 529
+// OverloadWhat names a passing provider failure the way the owner knows it, from the status the CLI's "API Error" line carries: 529
 // or the word overloaded, 429, a connection error, or another 5xx.
 func OverloadWhat(msg string) string {
 	l := strings.ToLower(msg)
@@ -131,7 +130,7 @@ func OverloadWhat(msg string) string {
 
 // OverloadWaitText is the Waiting reason of a thread a provider failure
 // stopped, or "": "The provider is overloaded · retrying at 18:41 (2 of 7)",
-// in the host's local time (V0.error-voice). It stays Waiting until KindClock
+// in the host's local time. It stays Waiting until KindClock
 // retries it.
 func OverloadWaitText(t *Thread, now time.Time) string {
 	at := OverloadRetryAt(t)
@@ -148,9 +147,7 @@ func OverloadWaitText(t *Thread, now time.Time) string {
 }
 
 // ProviderWaitText is the Waiting reason of a thread whose last run the
-// provider stopped and that goes on by itself: out of quota until the reset
-// (V0.quota-wait), or a passing failure until the next retry
-// (V0.overload-retry). "" when the failure, if any, is the owner's.
+// provider stopped and that goes on by itself: out of quota until the reset, or a passing failure until the next retry. "" when the failure, if any, is the owner's.
 func ProviderWaitText(t *Thread, now time.Time) string {
 	if w := QuotaWaitText(t, now); w != "" {
 		return w
@@ -183,7 +180,7 @@ func resetAutoResumes(t *Thread) {
 
 // overloadRetryAfter runs inside Reduce on KindClock: at OverloadRetryAt it
 // clears the failure, marks the thread Starting, counts the retry and emits
-// overload.retried so the agent feed wakes the agent (V0.overload-retry).
+// overload.retried so the agent feed wakes the agent.
 func overloadRetryAfter(t *Thread, in Input, now time.Time) []Event {
 	if in.Kind != KindClock || !OverloadCanRetry(t) {
 		return nil

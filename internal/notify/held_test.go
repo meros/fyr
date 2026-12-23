@@ -10,7 +10,7 @@ type mapKV map[string]string
 func (m mapKV) GetKV(k string) (string, error) { return m[k], nil }
 func (m mapKV) SetKV(k, v string) error        { m[k] = v; return nil }
 
-// V0.push-summary-batch: what becomes of a due push.
+// what becomes of a due push.
 func TestRouteFor(t *testing.T) {
 	until := t0.Add(time.Hour)
 	cases := []struct {
@@ -39,7 +39,7 @@ func TestRouteFor(t *testing.T) {
 	}
 }
 
-// V0.push-summary-batch: the quiet hours' held pushes come out at the
+// the quiet hours' held pushes come out at the
 // window's end, one group per host and project, and survive a restart.
 func TestQuietHeldUntilTheEndAndAcrossARestart(t *testing.T) {
 	kv := mapKV{}
@@ -74,7 +74,7 @@ func TestQuietHeldUntilTheEndAndAcrossARestart(t *testing.T) {
 	}
 }
 
-// V0.push-summary-batch: a held push older than HoldFor expires.
+// a held push older than HoldFor expires.
 func TestHeldExpires(t *testing.T) {
 	kv := mapKV{}
 	q := &Queue{KV: kv}
@@ -86,7 +86,7 @@ func TestHeldExpires(t *testing.T) {
 	}
 }
 
-// V0.push-summary-batch: the away batch goes out BatchEvery after its oldest
+// the away batch goes out BatchEvery after its oldest
 // push, and a beat after a push drops it.
 func TestBatch(t *testing.T) {
 	var q Queue
@@ -125,7 +125,7 @@ func TestCounts(t *testing.T) {
 	}
 }
 
-// V0.push-summary-batch: away is AwayAfter without a beat of any device; the
+// away is AwayAfter without a beat of any device; the
 // start counts as one.
 func TestAway(t *testing.T) {
 	var p Presence

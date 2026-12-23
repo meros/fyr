@@ -27,7 +27,7 @@ func TestServeRefusesWhatIsNotASocket(t *testing.T) {
 	}
 }
 
-// V0.root-any-host: Fyr gives the fingerprint only to a helper whose version
+// Fyr gives the fingerprint only to a helper whose version
 // line says it checks one.
 func TestVersionSaysTheFingerprintIsChecked(t *testing.T) {
 	var out, errb bytes.Buffer

@@ -1,6 +1,6 @@
 package authtest_test
 
-// SPEC V0.180 (#264): a running fyrd notices that its config file changed, by itself:
+// a running fyrd notices that its config file changed, by itself:
 // the log, /healthz (still 200) and fyr host list say so.
 
 import (
@@ -51,7 +51,7 @@ func TestARunningFyrdSaysItsConfigChanged(t *testing.T) {
 	if out, err := f.OwnerCall("GET", "/host/list", nil); err != nil || out["configChanged"] != note {
 		t.Fatalf("host list: %v %v", err, out["configChanged"])
 	}
-	link, err := f.OwnerOnce() // a new install requires sign-in (V0.app-session-at-start)
+	link, err := f.OwnerOnce() // a new install requires sign-in
 	if err != nil {
 		t.Fatal(err)
 	}

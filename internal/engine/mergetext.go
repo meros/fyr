@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// A merge asked in text (V0.settle-merge-fixes (1)): the agent began a
+// A merge asked in text: the agent began a
 // message with the bare word "merge" instead of calling change_request.
 
 // mergeTextEvents is how far back the run's texts are looked for.

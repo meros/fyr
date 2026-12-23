@@ -44,7 +44,7 @@ type pickFixtureCase struct {
 	Want     pickFixtureWant     `json:"want"`
 }
 
-// Decision 0046, V0.provider-pick: Go/TypeScript parity fixture for PickProvider.
+// Decision 0046, Go/TypeScript parity fixture for PickProvider.
 func TestPickProviderParityFixture(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "web", "test", "fixtures", "provider-pick-cases.json"))
@@ -104,7 +104,7 @@ func TestPickProviderParityFixture(t *testing.T) {
 	}
 }
 
-// Decision 0046, V0.provider-policy: Allowed enforces both provider-side
+// Decision 0046, Allowed enforces both provider-side
 // Projects limits and policy-side fail-closed Strict isolation.
 func TestAllowedProvider(t *testing.T) {
 	t.Parallel()
@@ -163,7 +163,7 @@ func TestAllowedProvider(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: Allowed checks Provider.Groups
+// Decision 0047, Allowed checks Provider.Groups
 // alongside Provider.Projects, and cross-host StrictProviders fails closed
 // even when host-local group_providers is absent.
 func TestAllowedProviderGroupsAndStrictFailClosed(t *testing.T) {

@@ -1,4 +1,4 @@
-// V0.freeze-charge against the kernel: work that grew in cli/ and was then
+// Freeze-charge reclaim against the kernel: work that grew in cli/ and was then
 // moved into undeclared/ and frozen keeps its pages charged to cli/, and the
 // reclaim after the freeze must still move them to swap while the agent's
 // CLI, running in cli/, keeps its own pages. It needs a delegated cgroup with

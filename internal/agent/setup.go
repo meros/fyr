@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// The setup an agent starts in (V0.prompt-fits-setup): read when its
+// The setup an agent starts in: read when its
 // process starts, so the prompt fits this host and this folder.
 
 // HostSetup reads the setup of the folder dir on this host: git and its
@@ -29,7 +29,7 @@ func HostSetup(dir string) Setup {
 	return s
 }
 
-// ZoneLabel names the host's local time zone at t (V0.agent-local-time):
+// ZoneLabel names the host's local time zone at t:
 // "Europe/Stockholm (CET, UTC+01:00)". The IANA name is time.Local's when it
 // has one, else the TZ variable's, else the target of /etc/localtime; with
 // none of them the abbreviation and offset stand alone.
@@ -112,7 +112,7 @@ func ghWhy(err error, timedOut bool) string {
 }
 
 // GHNotice is the [Fyr] line an agent in a GitHub repository gets when gh
-// cannot reach GitHub here (V0.prompt-fits-setup).
+// cannot reach GitHub here.
 func GHNotice(why string) string {
 	return why + ", so Fyr cannot read your pull requests or CI, and cannot merge them; gh calls of yours fail too. Ask the owner to sign in with gh auth login on this host (mcp__fyr__ask), and go on with what needs no GitHub."
 }

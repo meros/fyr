@@ -1,7 +1,7 @@
 // Package viewbridge holds the scripts the host puts into the HTML pages it serves in a sandbox: the live view's
-// bridge (SPEC 0.5 V0.37) and the viewer's zoom (V0.viewer-zoom). Each .html file is its one source: the host embeds
+// bridge and the viewer's zoom. Each.html file is its one source: the host embeds
 // it here, and the client's mock (web/src/mock/mock-previews.ts) and the layout test import the same files, so the
-// tests drive what the host serves (V0.single-sources).
+// tests drive what the host serves.
 package viewbridge
 
 import (
@@ -20,7 +20,7 @@ var zoom string
 var HTML = strings.TrimSpace(bridge)
 
 // Zoom tells the viewer about the page's pinch, pan, ctrl+wheel and double tap while it is full screen, so the viewer
-// can scale the page the way a browser zooms one (V0.viewer-zoom). Every HTML page the host serves in a sandbox has it.
+// can scale the page the way a browser zooms one. Every HTML page the host serves in a sandbox has it.
 var Zoom = strings.TrimSpace(zoom)
 
 var (

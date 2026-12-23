@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.143. The incident (t_165134a0049d9982, 17 Nov): the CLI's
+// The incident (t_165134a0049d9982, 17 Nov): the CLI's
 // stdin was closed while a 2-hour background Bash ran. The CLI lived on for
 // it and read nothing more; Fyr wrote the owner's messages and seven Stops
 // into the closed pipe for 40 minutes and showed "Starting · 1 agent".
@@ -133,7 +133,7 @@ func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
 	})
 	h.m.StopAll()
 	h.e.st.Close()
-	// An older fyrd closed the input while the task ran (before V0.133).
+	// Simulate an older fyrd closing the input while the task ran.
 	procs, err := rc.List()
 	if err != nil || len(procs) != 1 {
 		t.Fatalf("runner list: %+v %v", procs, err)
@@ -185,7 +185,7 @@ func countEvents(evs []store.Event, typ, contains string) int {
 	return n
 }
 
-// V0.silent-turn-watchdog: the CLI took the message and then said nothing
+// the CLI took the message and then said nothing
 // for good (thread-run-silent-stuck, 8 h of "Starting"). The watchdog marks
 // it unresponsive after SilentAfter, so the owner sees it and Fyr restarts it.
 func TestSilentTurnIsMarkedUnresponsive(t *testing.T) {
@@ -202,7 +202,7 @@ func TestSilentTurnIsMarkedUnresponsive(t *testing.T) {
 	}
 }
 
-// V0.agy-steer-reply-stored: a turn whose last word is the agent's answer to
+// a turn whose last word is the agent's answer to
 // the owner is not a deaf one. It waits on something Fyr cannot see (agy
 // holds the prompt open while a command it started runs), so the silence
 // watchdog neither marks it nor restarts it by itself.

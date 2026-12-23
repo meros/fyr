@@ -1,4 +1,4 @@
-// V0.admission-tidy: a thread that holds an admission and starts a heavier
+// a thread that holds an admission and starts a heavier
 // command is admitted again for the difference; a new job asks the queue's
 // head before it backfills past it.
 package slots
@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.admission-tidy (1): the holder's own hold is not counted beside its
+// the holder's own hold is not counted beside its
 // heavier command; on refusal it waits as a new job does, keeps its hold
 // meanwhile, and is granted in place.
 func TestAdmissionTidyGrowAdmitsTheDifference(t *testing.T) {
@@ -65,7 +65,7 @@ func TestAdmissionTidyGrowAdmitsTheDifference(t *testing.T) {
 	}
 }
 
-// V0.admission-tidy (7): a new job behind a head that fits now does not
+// a new job behind a head that fits now does not
 // backfill past it (and use one of its passes); the head goes first.
 func TestAdmissionTidyAcquireAsksTheHeadFirst(t *testing.T) {
 	p := New(4)
@@ -88,7 +88,7 @@ func TestAdmissionTidyAcquireAsksTheHeadFirst(t *testing.T) {
 	}
 }
 
-// V0.admission-tidy: two holders that both wait to grow would each count the
+// two holders that both wait to grow would each count the
 // other's hold and never be admitted; with every holder waiting to grow, the
 // head is decided as with nothing held, and the next waits beside it.
 func TestAdmissionTidyTwoGrowersDoNotBlockEachOther(t *testing.T) {

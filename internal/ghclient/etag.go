@@ -1,6 +1,6 @@
 package ghclient
 
-// V0.173: conditional REST reads. GitHub does not count an answer of 304
+// conditional REST reads. GitHub does not count an answer of 304
 // Not Modified against the rate limit, so a poll that sends the ETag of its
 // last answer costs nothing while nothing changed.
 

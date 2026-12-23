@@ -327,7 +327,7 @@ func TestOfflineHostIsServedFromTheCache(t *testing.T) {
 	if _, stamped := st.Threads[0]["host"]; stamped || st.Threads[0]["hostOffline"] != nil || fmt.Sprint(st.Threads[0]["rev"]) != "100" {
 		t.Errorf("the host's own state is not stamped or raised: %v", st.Threads[0])
 	}
-	// V0.state-index: an offline host's cached state answers the index and ?ids= as a host does.
+	// an offline host's cached state answers the index and ?ids= as a host does.
 	if code, _, b := probeGet(t, fs.URL+"/api/h/"+idOne+"/state?index=1"); code != 200 || !strings.Contains(string(b), `"index":[{"id":"t_same","rev":100,`) || strings.Contains(string(b), "on one") {
 		t.Errorf("index of an offline host: %d %s", code, b)
 	}
@@ -454,7 +454,7 @@ func TestFrontStreamNamesTheHostOnEveryFrame(t *testing.T) {
 	}
 }
 
-// Test 2, whole (decision 0031 Part 3, V0.old-routes-end): no default host.
+// Test 2, whole (decision 0031 Part 3): no default host.
 // Every route of the front's mux is a host's by id (/api/h/<id>/), the
 // front's own (/api/front/), or no API at all; any other /api/ path is 404
 // and reaches no host, whichever host is first; an unknown id is 404 no-host
@@ -474,7 +474,7 @@ func TestNoDefaultHost(t *testing.T) {
 		case strings.HasPrefix(path, hostPrefix), strings.HasPrefix(path, frontPrefix):
 		case path == "/api/": // the 404 below
 		case path == "/", path == "/mcp", path == "/.well-known/fyr": // not the browser API
-		case path == "/forward/open": // V0.forwarded-ports: a link's address, opened as a page
+		case path == "/forward/open": // a link's address, opened as a page
 		default:
 			t.Errorf("route %q is neither a host's by id nor the front's", pat)
 		}
@@ -722,7 +722,7 @@ func TestFrontStreamCarriesTheFrontsOwnFrames(t *testing.T) {
 	}
 }
 
-// V0.forget-front (found by decision 0031 test 1 through the browser): a
+// found by decision 0031 test 1 through the browser: a
 // folder preview's own files are read by its sandboxed frame, which has no
 // origin, so the browser says the request is cross-site and a module
 // script's Origin is "null". The front serves them; any other /api/ call

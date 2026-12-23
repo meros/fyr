@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.agent-plan: the agent's list of steps is kept whole, bounded, and
+// the agent's list of steps is kept whole, bounded, and
 // cleared by an empty list and by settling.
 func TestPlanKeptAndCleared(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,6 @@
 package session
 
-// V0.root-key (decision 0051 3, slice 2): a client makes a passkey that may
+// decision 0051 3, slice 2: a client makes a passkey that may
 // approve Run as root. The front keeps only its public half, so the owner
 // can add it at the machine (fyr root key add, root's own proof) and so a
 // later Run card knows which keys are this client's. Nothing here lets the
@@ -152,7 +152,7 @@ func (s *Store) ForgetRootKey(id, by string) bool {
 }
 
 // AuditRootPress writes down a Run as root press a read-only client sent
-// with a passkey's answer while locked (V0.root-run): the one write it may.
+// with a passkey's answer while locked: the one write it may.
 func (s *Store) AuditRootPress(client, what string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

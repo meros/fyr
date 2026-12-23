@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC V0.171: host.hostMarks is the owner's icon and colour per host, keyed
+// host.hostMarks is the owner's icon and colour per host, keyed
 // by install id; the newest write wins, bad marks are refused, and it
 // survives a restart.
 func TestHostMarksNewestWins(t *testing.T) {

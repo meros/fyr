@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.cold-threads-engine: the engine keeps a long-settled thread as its row.
+// the engine keeps a long-settled thread as its row.
 
 const coldWeek = 7 * 24 * time.Hour
 

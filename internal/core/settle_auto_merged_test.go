@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.settle-auto-merged, amended by V0.delivered: kind "merged" is the
+// kind "merged" is the
 // merged-work delivery. It settles by itself only when a change landed and
 // no PR is open; otherwise the claim is refused and nothing changes. Other
 // kinds settle by themselves too (delivery_test.go).

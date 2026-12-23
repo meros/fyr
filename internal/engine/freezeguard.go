@@ -1,4 +1,4 @@
-// The memory guard's tick as the engine runs it (V0.guard-tick): it gathers
+// The memory guard's tick as the engine runs it: it gathers
 // the inputs, runs guard.Tick, and applies its decisions through the host's
 // controls, its own records and the notices.
 
@@ -37,9 +37,9 @@ func (g *Guard) guardTick(s resource.Snapshot) {
 	now := g.host.Now()
 	in := guard.Inputs{Now: now, Policy: g.SlotPolicy, Held: s.Held, Can: can, View: &guardView{g: g}}
 	g.engineMu.Lock()
-	in.GateHeld, in.GateRan = len(g.gateHeld), g.gateRan // V0.gate-release-paced
+	in.GateHeld, in.GateRan = len(g.gateHeld), g.gateRan
 	g.engineMu.Unlock()
-	in.GateNext = g.gateNext() // V0.gate-release-room
+	in.GateNext = g.gateNext()
 	if can.Guard {
 		in.Signals = g.SlotSignals()
 		in.Flags = g.flags()
@@ -49,7 +49,7 @@ func (g *Guard) guardTick(s resource.Snapshot) {
 	in.Trig = g.guardTrig
 	st := g.gs
 	g.engineMu.Unlock()
-	g.inGuard.Store(true) // V0.heavy-hold-flake: held calls are signalled after the state is stored
+	g.inGuard.Store(true) // held calls are signalled after the state is stored
 	defer g.guardDone()
 	next := guard.Run(in, st, func(d guard.Decision) guard.Answer { return g.applyGuard(d, now) })
 	g.engineMu.Lock()
@@ -75,8 +75,8 @@ func (g *Guard) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 			log.Printf("slot memory %s: %v", d.Thread, err)
 		}
 	case guard.Freeze:
-		// V0.guard-refreeze: the memory is read before the freeze. The freeze
-		// reclaims the frozen pages to swap (V0.guard-swap), so read after it
+		// the memory is read before the freeze. The freeze
+		// reclaims the frozen pages to swap, so read after it
 		// a 3 GB job read 0.4 GB, and the wake rule thawed it as fitting.
 		var mem uint64
 		if g.SlotMem != nil {
@@ -95,7 +95,7 @@ func (g *Guard) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 		} else {
 			g.SlotThaw(d.Thread)
 		}
-		// V0.freeze-visible: every thaw ends the record, also one the agent
+		// every thaw ends the record, also one the agent
 		// is not told about (its processes are gone, the hold ended).
 		g.setFrozen(d.Thread, d.Undeclared, "")
 	case guard.Rotate:
@@ -143,9 +143,9 @@ func (g *Guard) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 		if th == "" {
 			return guard.Answer{}
 		}
-		g.setGateHold(th, "") // V0.gate-hold-visible: its turn came
+		g.setGateHold(th, "") // its turn came
 		if !g.admitReleased(th) {
-			return guard.Answer{} // V0.gate-pool-one-turn: the pool's grant wakes it
+			return guard.Answer{} // the pool's grant wakes it
 		}
 		return guard.Answer{Threads: []string{th}, Killed: killed}
 	case guard.HoldKilled:
@@ -154,10 +154,10 @@ func (g *Guard) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 	return guard.Answer{}
 }
 
-// releaseGate takes the next thread off the gate's hold (V0.gate-release-paced):
-// the one of the highest project priority (V0.project-priority), then the one
+// releaseGate takes the next thread off the gate's hold:
+// the one of the highest project priority, then the one
 // that has waited longest. "" when none is held. killed is the job Fyr killed
-// that put it there, "" when the gate held its command (V0.killed-job-wake).
+// that put it there, "" when the gate held its command.
 func (g *Guard) releaseGate() (next, killed string) {
 	g.engineMu.Lock()
 	defer g.engineMu.Unlock()
@@ -175,7 +175,7 @@ func (g *Guard) releaseGate() (next, killed string) {
 }
 
 // admitReleased takes the pool's admission for a thread the gate just
-// released, when its command would queue there (V0.gate-pool-one-turn): a
+// released, when its command would queue there: a
 // thread that holds none and whose command is not a learned one. On 1 Dec the
 // release woke such threads, and their rerun was queued behind four others.
 // Now the release puts the thread in the pool's queue, and the pool's grant is
@@ -197,19 +197,19 @@ func (g *Guard) admitReleased(th string) bool {
 		return true // a learned command never queues: its rerun runs or takes a free share
 	}
 	if turn.killed != "" && !rerun {
-		// Undeclared work Fyr ended (V0.oomd-frozen-work): no class the pool
+		// Undeclared work Fyr ended: no class the pool
 		// admits, and its rerun does not wait there; it is woken as before.
 		return true
 	}
 	if turn.killed != "" && g.HeldCall(th) {
-		// V0.killed-wake-held-call: another command waits in its call. The
+		// another command waits in its call. The
 		// release signals it, and it asks the pool itself; the pool's grant
 		// would go to that call, so the release carries the killed job's wake.
 		return true
 	}
 	held, _ := g.Slots.Acquire(th, heavy.KindOf(class))
 	g.syncSlotQueue()
-	g.host.checkSlotQueueInvariant() // V0.thread-invariants
+	g.host.checkSlotQueueInvariant()
 	if !held {
 		log.Printf("guard: the gate's release of thread=%s class=%q waits in the pool's queue", th, class)
 		return false
@@ -223,7 +223,7 @@ func (g *Guard) admitReleased(th string) bool {
 }
 
 // gateTakesGrant joins the pool's grant to the gate's hold, so the grant is
-// the thread's one wake or none (V0.gate-pool-one-turn). On 1 Dec a thread
+// the thread's one wake or none. On 1 Dec a thread
 // told "admitted now" ran the command within seconds, and the gate held it
 // "(0 ahead)" while it released the threads it had held one at a time.
 //
@@ -242,11 +242,11 @@ func (g *Guard) gateTakesGrant(thread, kind string) bool {
 	if class == "" {
 		class = kind
 	}
-	entry := g.rerunEntry(class) // V0.killed-wake-held-call: outside g.mu
+	entry := g.rerunEntry(class) // outside g.mu
 	g.engineMu.Lock()
 	turn, held := g.gateHeld[thread]
 	if !g.gs.Short {
-		owed := "" // V0.killed-wake-held-call
+		owed := ""
 		if held && turn.killed != "" && !rerunOf(turn.killed, class, entry) {
 			owed = turn.killed
 		}
@@ -268,10 +268,10 @@ func (g *Guard) gateTakesGrant(thread, kind string) bool {
 		}
 		g.engineMu.Unlock()
 		if held {
-			g.setGateHold(thread, "") // V0.gate-hold-visible: its turn came
+			g.setGateHold(thread, "") // its turn came
 		}
 		if owed != "" {
-			// V0.killed-wake-held-call: the grant is for another command; the
+			// the grant is for another command; the
 			// job Fyr killed is still owed its wake, and memory has recovered.
 			g.applySlotPause(thread, map[string]any{"retry": true, "rerun": owed})
 		}
@@ -296,8 +296,7 @@ func (g *Guard) gateTakesGrant(thread, kind string) bool {
 	return true
 }
 
-// holdKilled puts thread on the gate's hold after Fyr killed its heavy job
-// (V0.killed-job-wake). The kill told the agent to run the job again once
+// holdKilled puts thread on the gate's hold after Fyr killed its heavy job. The kill told the agent to run the job again once
 // memory has recovered, and it ends its turn on that; a killed job is in no
 // queue, so nothing else would wake it, and the thread looked finished. Held
 // here, it shows as waiting on the host, and the gate's release wakes it
@@ -345,7 +344,7 @@ func (g *Guard) nextGateLocked() string {
 
 // gateNext is the memory the next held command is predicted to take, as
 // admission predicts it (its class's learned peak, else the prior), 0 when
-// none is held or no prediction is wired (V0.gate-release-room).
+// none is held or no prediction is wired.
 func (g *Guard) gateNext() uint64 {
 	g.engineMu.Lock()
 	th := g.nextGateLocked()
@@ -360,22 +359,21 @@ func (g *Guard) gateNext() uint64 {
 // gateTurn is a held thread's place at the gate: when it was first held, and
 // the order it came in. Two holds can read the same clock (a coarse clock, or
 // two calls between its ticks), and the one held first must still go first,
-// not the one whose random thread id sorts first (V0.gate-order-arrival).
+// not the one whose random thread id sorts first.
 type gateTurn struct {
 	at    time.Time
 	seq   uint64
-	class string // the held command's class (V0.gate-release-room)
+	class string // the held command's class
 	// killed is the job Fyr killed that put the thread here, "" when the
-	// gate held a command (V0.killed-job-wake).
+	// gate held a command.
 	killed string
 }
 
 // gateBefore says whether held thread a is released before held thread b:
-// the owner's Run now (V0.heavy-queue), then the higher project priority
-// (V0.project-priority), then the one that has waited longest, then the one
+// the owner's Run now, then the higher project priority, then the one that has waited longest, then the one
 // held first. Under mu.
 func (g *Guard) gateBefore(a, b string) bool {
-	// V0.heavy-queue: the owner's Run now first, the latest press first.
+	// the owner's Run now first, the latest press first.
 	if fa, fb := g.heavyFront[a], g.heavyFront[b]; fa != fb {
 		return fa > fb
 	}
@@ -390,7 +388,7 @@ func (g *Guard) gateBefore(a, b string) bool {
 }
 
 // keepRerunKills writes the rerunnable classes' kills of the last hour to the
-// store (V0.survive-update).
+// store.
 func (g *Guard) keepRerunKills(kills map[string][]time.Time) {
 	if g.kv == nil {
 		return
@@ -531,7 +529,7 @@ func (v *guardView) Exists(th string) bool {
 	})
 }
 
-// Rank is the thread's project priority (V0.guard-priority). ProjectRank
+// Rank is the thread's project priority. ProjectRank
 // takes no lock.
 func (v *guardView) Rank(th string) int { return v.g.host.ProjectRank(th) }
 
@@ -550,7 +548,7 @@ func (g *Guard) setFrozen(thread string, undeclared bool, why string) {
 // slotNotice records a slot event for the thread's agent (decision 0029).
 func (g *Guard) slotNotice(owner string, d map[string]any) {
 	if k, _ := d["rerun"].(string); k != "" && d["retry"] == true {
-		// V0.killed-wake-held-call: the release of a killed job's thread.
+		// the release of a killed job's thread.
 		// A call held meanwhile is another command: it runs now, and the
 		// killed job is still owed its wake, to the agent the kill told.
 		g.wakeHeld(owner)
@@ -558,9 +556,9 @@ func (g *Guard) slotNotice(owner string, d map[string]any) {
 		return
 	}
 	if d["retry"] == true && g.wakeHeld(owner) {
-		return // V0.heavy-hold-in-call: the held call runs the command itself
+		return // the held call runs the command itself
 	}
-	if d["retry"] == true { // V0.subagent-admission: the held command's actor
+	if d["retry"] == true { // the held command's actor
 		by, kept := g.routeToSubagent(owner, subWake{retry: true})
 		if kept {
 			return
@@ -574,7 +572,7 @@ func (g *Guard) slotNotice(owner string, d map[string]any) {
 
 func (g *Guard) applySlotPause(owner string, d map[string]any) {
 	if _, ok := d["paused"].(string); ok {
-		// V0.freeze-visible: the row says the work is frozen, not running.
+		// the row says the work is frozen, not running.
 		g.setFrozen(owner, core.FreezeKey(d["work"]) == "work", fmt.Sprintf("memory is short on %s; it resumes when memory recovers", g.host.hostName()))
 	}
 	if _, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotPause, Thread: owner, Args: d}); err != nil {
@@ -582,8 +580,7 @@ func (g *Guard) applySlotPause(owner string, d map[string]any) {
 	}
 }
 
-// MemoryKilled tells thread's agent that a kill for memory hit its cgroup
-// (V0.oom-group-job): the kernel or systemd-oomd ended its job/ or
+// MemoryKilled tells thread's agent that a kill for memory hit its cgroup: the kernel or systemd-oomd ended its job/ or
 // undeclared/ (group "job", "undeclared"), killed a process in its cli/, or
 // oomd ended the agent and fyrd ended its work (group "cli", by "oomd",
 // ended the processes fyrd killed). class and peak: the job's class and what

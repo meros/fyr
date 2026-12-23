@@ -16,16 +16,16 @@ import (
 	"github.com/meros/fyr/internal/projicon"
 )
 
-// Project setup (SPEC 0.5 V0.116): an agent run fills the fields of a
+// Project setup: an agent run fills the fields of a
 // project the owner has not set (the image icon, the colour from it, the
 // name) with the tool project_setup. It runs once when a project is made
 // with a folder, once for each project from before, and when the owner
-// presses "Set up automatically". V0.linked-values-sync: a run the owner
+// presses "Set up automatically". a run the owner
 // asked for (New project, Set up automatically) sets every field, the
 // owner's too; only the pass for projects from before keeps them.
 
 // setupBrief is the setup run's first message; all says the run sets every
-// field (V0.linked-values-sync).
+// field.
 func setupBrief(p core.Project, all bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Fyr project setup for the project %q (id %s), folder %s.\n\n", p.Name, p.ID, p.Folder)
@@ -57,7 +57,7 @@ func (e *Engine) afterProject(in core.Input, r api.Reply) {
 		if v, ok := a["image"].(string); ok && v == "" && e.Icons != nil {
 			e.Icons.Remove(a.Str("id"))
 		}
-	case core.KindProjectSharedImage: // V0.linked-values-sync: another member removed it
+	case core.KindProjectSharedImage: // another member removed it
 		if kept, _ := r.Result.(map[string]any)["kept"].(bool); !kept && a.Str("image") == "" && e.Icons != nil {
 			e.Icons.Remove(a.Str("id"))
 		}
@@ -69,7 +69,7 @@ func (e *Engine) afterProject(in core.Input, r api.Reply) {
 		id, _ := r.Result.(map[string]any)["id"].(string)
 		// Decision 0034: a member of a link has the link's name and look.
 		if e.AutoSetup && id != "" && a.Str("folder") != "" && a.Str("link") == "" {
-			// V0.linked-values-sync: the owner just made it, so the run sets every field.
+			// the owner just made it, so the run sets every field.
 			if r := e.startSetup(id, core.Observer(core.ObsHost), NewID("setup_"), true); !r.OK {
 				log.Printf("project setup %s: %s", id, r.Error)
 			}
@@ -81,7 +81,7 @@ func (e *Engine) afterProject(in core.Input, r api.Reply) {
 // filed in it, on the system agent's provider and model, then the record
 // on the project. A system agent that cannot run is recorded on the project
 // (the project screen shows it) and answered as 409. all: the run sets every
-// field, the owner's too (V0.linked-values-sync).
+// field, the owner's too.
 func (e *Engine) startSetup(id string, src core.Source, cmdID string, all bool) api.Reply {
 	e.mu.Lock()
 	cur := e.projects[id]
@@ -110,7 +110,7 @@ func (e *Engine) startSetup(id string, src core.Source, cmdID string, all bool) 
 	if e.SystemAgentResolve == nil {
 		return fail("this host runs no system agents")
 	}
-	// V0.115: the owner's System agents setting for "Project setup".
+	// the owner's System agents setting for "Project setup".
 	profile, model, err := e.SystemAgentResolve(core.JobSetup)
 	if err != nil {
 		return fail(err.Error())
@@ -122,7 +122,7 @@ func (e *Engine) startSetup(id string, src core.Source, cmdID string, all bool) 
 	if model != "" {
 		args["model"] = model
 	}
-	// The owner's standing choice (V0.116) starts the thread: as the owner,
+	// The owner's standing choice starts the thread: as the owner,
 	// so it is filed in the project.
 	t := e.submit(core.Input{Source: core.FromOwner, Kind: "thread.create", Args: args, CmdID: cmdID + "/thread"})
 	if !t.OK {
@@ -132,9 +132,9 @@ func (e *Engine) startSetup(id string, src core.Source, cmdID string, all bool) 
 }
 
 // SetupExisting starts one setup run for each project with a folder, no
-// image and no run yet (V0.116: once for the projects from before), gap
+// image and no run yet (once for the projects from before), gap
 // apart, and returns how many threads it started. A run that never started
-// (an error, no thread) gets another try (V0.117); one that started is
+// (an error, no thread) gets another try; one that started is
 // never repeated. A cancelled ctx stops the wait between two runs.
 func (e *Engine) SetupExisting(ctx context.Context, gap time.Duration) int {
 	e.mu.Lock()
@@ -174,7 +174,7 @@ func (e *Engine) ProjectIconPath(id string, n int) string {
 }
 
 // storeSharedImage stores the picture a project.sharedImage carries (png,
-// base64) before the record takes its version (V0.linked-values-sync). A
+// base64) before the record takes its version. A
 // stamp no newer than the record's stores nothing: the files are the
 // record's. ok false is the reply to give.
 func (e *Engine) storeSharedImage(a core.Args) (api.Reply, bool) {
@@ -217,7 +217,7 @@ func (e *Engine) storeSharedImage(a core.Args) (api.Reply, bool) {
 	return api.Reply{}, true
 }
 
-// UploadProjectImage is the owner's upload (V0.116): the picture becomes
+// UploadProjectImage is the owner's upload: the picture becomes
 // the project's icon, the owner's.
 func (e *Engine) UploadProjectImage(id string, b []byte) api.Reply {
 	e.mu.Lock()
@@ -266,7 +266,7 @@ func (e *Engine) loadIcon(ctx context.Context, src string) ([]byte, error) {
 
 var setupWords = map[string]string{core.SetupName: "name", core.SetupColor: "colour", core.SetupImage: "icon"}
 
-// SetupProject is project_setup (V0.116): it sets the icon, colour and name
+// SetupProject is project_setup: it sets the icon, colour and name
 // of the thread's project, or of a.Project, and says what it set and kept.
 func (e *Engine) SetupProject(ctx context.Context, self string, a tools.ProjectSetupArgs) (string, error) {
 	th, inThread := e.Thread(self)
@@ -282,7 +282,7 @@ func (e *Engine) SetupProject(ctx context.Context, self string, a tools.ProjectS
 	if !ok {
 		return "", fmt.Errorf("no project %q on this host", key)
 	}
-	// V0.linked-values-sync: the run the owner asked for, on its own
+	// the run the owner asked for, on its own
 	// project, sets every field as if the owner had asked in it.
 	all := inThread && p.Setup != nil && p.Setup.All && p.Setup.Thread == self
 	if asked && !all && (!inThread || th.LastAsker == "") {

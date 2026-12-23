@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/tokens"
 )
 
-// V0.usage-quota: quota calibration, pacing and tokens-per-quota estimates.
+// quota calibration, pacing and tokens-per-quota estimates.
 // Combines live provider quota readings, historical quota_samples and exact
 // ledger timestamps per account to estimate:
 //   - tokens in the current window (5 h, 7 d, scoped windows)

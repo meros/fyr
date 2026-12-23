@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.threads-row-pr: the threads tool names the core.PR the inbox row shows.
+// the threads tool names the core.PR the inbox row shows.
 func TestRowPR(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	ch := func(n int, at int, ph core.Phase, p core.PR) core.Change {

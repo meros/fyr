@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.usage-page (decision 0041, phase 3): what a host answers to GET
+// decision 0041, phase 3: what a host answers to GET
 // /api/usage. The sums add up, so a front joins its hosts' answers by key.
 
 // Query is a rollup: the keys to group by, a day range (inclusive; "" is

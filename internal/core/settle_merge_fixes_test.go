@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.settle-merge-fixes (2): "settle when merged" waits until no PR of the
+// "settle when merged" waits until no PR of the
 // thread is open, not only the main one.
 func TestSettleWhenMergedWaitsForEveryPR(t *testing.T) {
 	t.Parallel()
@@ -35,7 +35,7 @@ func TestSettleWhenMergedWaitsForEveryPR(t *testing.T) {
 	}
 }
 
-// V0.settle-merge-fixes (3): a watch that fires once and that resumes on a
+// a watch that fires once and that resumes on a
 // state that came true while the thread was settled fires then, instead of
 // staying armed for good (which kept WorkDone false and the thread open).
 func TestOneShotWatchFiresOnResume(t *testing.T) {
@@ -71,7 +71,7 @@ func TestOneShotWatchFiresOnResume(t *testing.T) {
 	}
 }
 
-// V0.settle-merge-fixes (1): "merge" in text is read only on a thread with an
+// "merge" in text is read only on a thread with an
 // open PR and no merge ask; the reading wakes the agent with the call.
 func TestMergeTextOnlyWithoutAnAsk(t *testing.T) {
 	t.Parallel()

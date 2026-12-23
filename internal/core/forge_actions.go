@@ -12,8 +12,7 @@ import (
 	"time"
 )
 
-// noPRText is why a merge ask on c cannot be made, and what to do instead
-// (V0.prompt-fits-setup): its repository has no GitHub remote, or it has no
+// noPRText is why a merge ask on c cannot be made, and what to do instead: its repository has no GitHub remote, or it has no
 // pull request yet.
 func noPRText(c *Change) string {
 	if repo := RecordRepo(c); repo != "" && !strings.HasPrefix(repo, "github.com/") {
@@ -29,7 +28,7 @@ func needPR(a map[string]any) error {
 	return nil
 }
 
-// prGuard is why a PR effect cannot run on args.pr now, or "" (V0.43 (2)).
+// prGuard is why a PR effect cannot run on args.pr now, or "".
 // The change that has the PR decides (#32); a PR Fyr has no record of is left
 // to GitHub, which the runner reads again.
 func prGuard(merge bool) func(*Thread, map[string]any) string {
@@ -44,7 +43,7 @@ func prGuard(merge bool) func(*Thread, map[string]any) string {
 		open, conflict, changes := true, false, false
 		if c := changeByPR(t, url); c != nil {
 			fails := func(typ CondType) bool { k := condition(c, typ); return k != nil && k.Status == CondFail }
-			// V0.review-thread-notice: unresolved threads alone do not stop the
+			// unresolved threads alone do not stop the
 			// owner's merge; the base's rules do that, read in the merge ask.
 			open, conflict, changes = c.Phase.InFlight(), fails(CondConflict), fails(CondReview) && !threadsOnly(condition(c, CondReview))
 		}
@@ -56,13 +55,13 @@ func prGuard(merge bool) func(*Thread, map[string]any) string {
 		case merge && changes:
 			return "Changes requested"
 		case merge:
-			return headMoved(t, a) // V0.97
+			return headMoved(t, a)
 		}
 		return ""
 	}
 }
 
-// The owner's PR commands from the PR tab (V0.43 (2)) are FyrEffects on a PR
+// The owner's PR commands from the PR tab are FyrEffects on a PR
 // of the thread (#32): optional args.pr or args.change picks the PR, defaulting
 // to the main PR. Their Available is the effect's guard across the thread's PRs.
 func init() {
@@ -117,7 +116,7 @@ func init() {
 					req["method"] = m
 				}
 				if h, ok := a["head"].(string); ok && id == FyrMerge {
-					req["head"] = h // V0.97: the head the PR tab showed
+					req["head"] = h // the head the PR tab showed
 				}
 				if err := fx.Check(req); err != nil {
 					return Result{}, fmt.Errorf("%w: %v", ErrBadArgs, err)
@@ -144,8 +143,7 @@ func armBuiltins(t *Thread, c *Change, now time.Time) {
 // syncBuiltins is change.builtins: it sets the built-in actions of a code
 // change with a PR from what Fyr observed: Merge while open; Re-run failed
 // and Fix CI while checks fail; Address review while changes are requested;
-// Rebase on a conflict (V0.60); Investigate a failed production deploy
-// (V0.66).
+// Rebase on a conflict; Investigate a failed production deploy.
 func syncBuiltins(c *Change) {
 	c.Offers = slices.DeleteFunc(c.Offers, func(a ActionSpec) bool { return a.By == ByObserved })
 	add := func(a ActionSpec) {
@@ -157,7 +155,7 @@ func syncBuiltins(c *Change) {
 		k := condition(c, typ)
 		return k != nil && k.Status == status
 	}
-	// V0.66 (6): a failed production deploy of a landed change.
+	// a failed production deploy of a landed change.
 	if c.Phase == PhaseLanded && is(CondDeploy, CondFail) {
 		add(ActionSpec{ID: "fyr.deployfail", Label: "Investigate the failed deploy", Run: RunAgent, In: "this", Primary: true, Prompt: deployPrompt(c)})
 	}
@@ -184,12 +182,12 @@ func syncBuiltins(c *Change) {
 			Prompt: "The PR " + pr + " has a merge conflict with its base. Rebase on the base, resolve the conflicts, run the tests, and push."})
 	}
 	if is(CondChecks, CondPending) {
-		return // V0.136: no Merge on the card while CI runs; the PR tab says why it waits
+		return // no Merge on the card while CI runs; the PR tab says why it waits
 	}
 	add(ActionSpec{ID: "fyr.merge", Label: "Merge", Run: RunFyr, Effect: FyrMerge, Primary: !failing && !changesAsked && !conflict})
 }
 
-// thread.dismissPR: the owner dismisses a closed or merged PR (V0.36, #32).
+// thread.dismissPR: the owner dismisses a closed or merged PR (#32).
 func init() {
 	register(&OwnerCommand{Name: "thread.dismissPR", Label: "Dismiss PR",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
@@ -209,7 +207,7 @@ func init() {
 			}
 			return "The PR is still open"
 		},
-		// V0.36, #32: the change keeps its record and is never shown as an
+		// #32: the change keeps its record and is never shown as an
 		// active PR again. Optional pr/change selects which PR to dismiss; if
 		// it was the main change, another non-dismissed PR becomes main.
 		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {

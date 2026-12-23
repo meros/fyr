@@ -52,7 +52,7 @@ func withText(b []byte, key, val string) []byte {
 	return append(out, b[ihdrEnd:]...)
 }
 
-// SPEC V0.116 (safety): only PNG, JPEG and GIF are read; SVG, HTML and
+// safety: only PNG, JPEG and GIF are read; SVG, HTML and
 // anything over 2 MB are refused with a reason the agent can act on.
 func TestDecodeAcceptsImagesOnly(t *testing.T) {
 	if _, err := Decode(pngBytes(t, solid(10, 10, color.White))); err != nil {
@@ -81,7 +81,7 @@ func TestDecodeAcceptsImagesOnly(t *testing.T) {
 	}
 }
 
-// SPEC V0.116: a picture over the pixel limit is refused before it is
+// a picture over the pixel limit is refused before it is
 // decoded (a small file can claim a huge picture).
 func TestDecodeRefusesHugeDimensions(t *testing.T) {
 	b := pngBytes(t, solid(2, 2, color.White))
@@ -92,7 +92,7 @@ func TestDecodeRefusesHugeDimensions(t *testing.T) {
 	}
 }
 
-// SPEC V0.116: the stored icon is square at 64 and 128 px, a PNG without
+// the stored icon is square at 64 and 128 px, a PNG without
 // the source's metadata, and its version changes with its content.
 func TestSaveSquaresScalesAndStrips(t *testing.T) {
 	s := &Store{Dir: t.TempDir()}
@@ -131,7 +131,7 @@ func TestSaveSquaresScalesAndStrips(t *testing.T) {
 	}
 }
 
-// SPEC V0.116: a wide logo is padded, not cut: the middle of a 4:1
+// a wide logo is padded, not cut: the middle of a 4:1
 // wordmark keeps its ends.
 func TestSquareKeepsAWideLogo(t *testing.T) {
 	img := solid(400, 100, color.NRGBA{0, 0, 0, 0})
@@ -148,7 +148,7 @@ func TestSquareKeepsAWideLogo(t *testing.T) {
 	}
 }
 
-// SPEC V0.116: the colour comes from the icon's main colour, as a palette
+// the colour comes from the icon's main colour, as a palette
 // name; a grey icon gives slate.
 func TestMainColor(t *testing.T) {
 	for want, c := range map[string]color.NRGBA{
@@ -169,7 +169,7 @@ func TestMainColor(t *testing.T) {
 	}
 }
 
-// SPEC V0.116 (safety): a fetch refuses local network addresses, follows
+// safety: a fetch refuses local network addresses, follows
 // at most a few redirects, and stops at 2 MB.
 func TestFetchBlocksLocalNetwork(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +205,7 @@ func TestFetchBlocksLocalNetwork(t *testing.T) {
 	}
 }
 
-// SPEC V0.116: a file is read only when it is a regular file under 2 MB.
+// a file is read only when it is a regular file under 2 MB.
 func TestReadFile(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "logo.png")

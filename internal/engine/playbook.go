@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/engine/tools"
 )
 
-// The project playbook on the host (V0.project-playbook): the tool an agent
+// The project playbook on the host: the tool an agent
 // writes it with, the lines an agent's prompt gets from it, the run that
 // learns it from the repository, and the probes Fyr runs after a merge.
 
@@ -38,7 +38,7 @@ func (e *Engine) ProjectPrompt(id string) string {
 			out = append(out, pb)
 		}
 	}
-	if g := core.GoalPrompt(core.GoalOf(e.goals, id), id); g != "" { // V0.goals-record
+	if g := core.GoalPrompt(core.GoalOf(e.goals, id), id); g != "" {
 		out = append(out, g)
 	}
 	return strings.Join(out, "\n- ")
@@ -115,7 +115,7 @@ func playbookText(p core.Project) string {
 	return b.String()
 }
 
-// LearnProject is project_learn (V0.project-playbook): it reads the
+// LearnProject is project_learn: it reads the
 // playbook of the thread's project, or of a.Project, or writes one entry.
 func (e *Engine) LearnProject(self string, a tools.ProjectLearnArgs) (string, error) {
 	th, inThread := e.Thread(self)
@@ -205,7 +205,7 @@ func (e *Engine) LearnProject(self string, a tools.ProjectLearnArgs) (string, er
 	return out, nil
 }
 
-// A stage probe (V0.project-playbook): after a merge Fyr runs the probes of
+// A stage probe: after a merge Fyr runs the probes of
 // the project's stages for the merge commit, by itself and without a model,
 // until each stage holds the commit or the deploy watch ends.
 
@@ -229,13 +229,13 @@ type probes struct {
 	mu sync.Mutex
 	at map[string]time.Time
 	// watched are the probes of the last pass: one that is gone without its
-	// stage reached is a merge the probe missed (V0.playbook-moments).
+	// stage reached is a merge the probe missed.
 	watched map[string]probeJob
 }
 
 // probeJobsOf are the probes of thread t, due or not: every stage Fyr may
 // probe that a landed change of t has not reached. A thread with one never
-// goes cold (V0.cold-threads-engine). Call it with e.mu held.
+// goes cold. Call it with e.mu held.
 func (e *Engine) probeJobsOf(t *core.Thread, now time.Time) []probeJob {
 	if t.ArchivedAt != nil || t.ProjectID == "" {
 		return nil
@@ -381,8 +381,7 @@ func (e *Engine) stageMoments(now time.Time) int {
 }
 
 // probeWorkers is how many probes run at once: a probe that sits until its
-// limit holds back three others at most, not every stage of every project
-// (V0.playbook-probe-health).
+// limit holds back three others at most, not every stage of every project.
 const probeWorkers = 4
 
 // probeRan is one run of a probe: its state (core.ProbeState), the exit code

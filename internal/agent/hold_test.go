@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.heavy-hold-in-call, against the fake CLI: the gate hook may hold its
+// against the fake CLI: the gate hook may hold its
 // answer until the command is admitted, the stream and other control
 // requests go on meanwhile, and the owner's message or Stop ends the wait.
 

@@ -25,7 +25,7 @@ func fixture[T any](t *testing.T, name string) {
 	dtofixture.Write(t, name, dtofixture.Full[T](), zero)
 }
 
-// V0.dto-contract-fixtures: every host endpoint the web client reads writes a
+// every host endpoint the web client reads writes a
 // fixture of the Go type its handler sends, every field filled and zero; the
 // web tests (test/contract-dto*.ts) check their types and functions against
 // them. A Go change to one of these types fails here until its fixture is

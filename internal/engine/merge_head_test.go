@@ -10,13 +10,13 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// SPEC V0.199: a merge ask right after a push is judged on a fresh read of the
+// a merge ask right after a push is judged on a fresh read of the
 // PR. The last read still has the conflict and the old head; the push resolved
 // the one and moved the other.
 func TestMergeAskReadsThePRFirst(t *testing.T) {
 	t.Parallel()
 	const oldHead, newHead = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "b2c3d4e5f60718293a4b5c6d7e8f901234567890"
-	// V0.one-tool-vocabulary: by the change, or by the PR URL (once effect_request's).
+	// by the change, or by the PR URL (once effect_request's).
 	for _, tool := range []string{"change", "pr"} {
 		t.Run(tool, func(t *testing.T) {
 			h := newHarness(t, time.Minute)
@@ -36,7 +36,7 @@ func TestMergeAskReadsThePRFirst(t *testing.T) {
 					set(false, newHead)
 				}
 			}
-			guardDeps(t, h.e) // V0.182: the read runs outside the engine's lock
+			guardDeps(t, h.e) // the read runs outside the engine's lock
 			args := map[string]any{"change": c.ID, "ask": "merge", "reason": "pushed the fix", "after": "follow up"}
 			if tool == "pr" {
 				args["change"] = url
@@ -52,7 +52,7 @@ func TestMergeAskReadsThePRFirst(t *testing.T) {
 	}
 }
 
-// SPEC V0.97: every merge path carries the head the owner saw. The agent's
+// every merge path carries the head the owner saw. The agent's
 // merge ask fixes the head when it is made and runs with it after the head
 // moved (GitHub then refuses it); the PR tab's Merge and a change's Merge
 // button refuse a head Fyr no longer sees, and pass the current one on.
@@ -89,7 +89,7 @@ func TestMergeBoundToHead(t *testing.T) {
 	if got != headA {
 		t.Fatalf("the ask ran with head %v, want the ask-time head %s", got, headA)
 	}
-	// V0.136: an ask made before the head moved closes when Fyr reads the
+	// an ask made before the head moved closes when Fyr reads the
 	// new head; the owner has nothing stale to approve.
 	callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "reason": "again", "after": "follow up"})
 	th, _ = h.e.Thread(id)
@@ -123,7 +123,7 @@ func TestMergeBoundToHead(t *testing.T) {
 		t.Fatalf("PR tab merged head %v, want %s", got, headB)
 	}
 
-	// V0.merge-in-flight: while that merge is in flight the offer is closed.
+	// while that merge is in flight the offer is closed.
 	if m := findOffer(changeOf(h, id, c.ID).Offers, "fyr.merge"); m != nil {
 		if r := h.cmd("action.run", id, core.Args{"on": c.ID, "action": "fyr.merge", "digest": m.Digest, "head": headB}); r.OK || !strings.Contains(r.Error, "It is merging") {
 			t.Fatalf("a press during the merge: %+v", r)
@@ -148,7 +148,7 @@ func TestMergeBoundToHead(t *testing.T) {
 	}
 }
 
-// SPEC V0.97: each change in the thread DTO carries its Ready value.
+// each change in the thread DTO carries its Ready value.
 func TestReadyInDTO(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)

@@ -12,7 +12,7 @@ import (
 	rnr "github.com/meros/fyr/internal/runner"
 )
 
-// V0.tool-reload: an update changes the build's MCP tool list. The CLI
+// an update changes the build's MCP tool list. The CLI
 // reads the new list itself when its server stream reconnects (the mcp
 // package); a process that did not (the fake speaks no MCP) is replaced at
 // its next idle point.

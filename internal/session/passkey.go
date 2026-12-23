@@ -1,6 +1,6 @@
 package session
 
-// V0.passkey-unlock (decision 0042 4, 5; slice 2): a read-only client unlocks
+// decision 0042 4, 5; slice 2: a read-only client unlocks
 // writes for 5 minutes with a passkey. The passkey is the client's, so every
 // session of a phone unlocks with it; the grant is the session's, in memory,
 // and never slides. Enrolling one needs a window that a full client or the

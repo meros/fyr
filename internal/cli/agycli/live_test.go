@@ -44,10 +44,10 @@ func TestLiveAgyAdapter(t *testing.T) {
 	}
 }
 
-// V0.agy-prompt-steer against the real agy: a message sent while the agent
+// Prompt steering against the real agy: a message sent while the agent
 // writes a long reply steers the turn; the turn ends once, and its end follows
 // the steer.
-// Run with: go test -tags live -run TestLiveAgySteer -v ./internal/cli/agycli
+// Run with: go test -tags live -run TestLiveAgySteer -v./internal/cli/agycli
 func TestLiveAgySteer(t *testing.T) {
 	t.Parallel()
 	ad := Adapter{}

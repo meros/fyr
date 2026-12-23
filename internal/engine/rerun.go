@@ -37,7 +37,7 @@ func (g *Guard) loadRerunKillsLocked(now time.Time) {
 }
 
 // loadRerunWaitLocked reads the threads whose killed job still waits for its
-// rerun (V0.persist-rerun-state), dropping entries for threads that are gone
+// rerun, dropping entries for threads that are gone
 // or already asleep.
 func (g *Guard) loadRerunWaitLocked() {
 	if g.kv == nil {
@@ -68,7 +68,7 @@ func (g *Guard) loadRerunWaitLocked() {
 	}
 }
 
-// saveRerunWaitLocked writes g.rerunWait to KV (V0.persist-rerun-state),
+// saveRerunWaitLocked writes g.rerunWait to KV,
 // dropping entries for threads that are gone or asleep and deleting the key
 // when empty. Call with g.mu held.
 func (g *Guard) saveRerunWaitLocked() {
@@ -91,7 +91,7 @@ func (g *Guard) saveRerunWaitLocked() {
 }
 
 // clearRerunWait drops thread's rerunWait entry when the thread completes
-// (settles or archives) and updates KV (V0.persist-rerun-state).
+// (settles or archives) and updates KV.
 func (g *Guard) clearRerunWait(thread string) {
 	g.engineMu.Lock()
 	if _, ok := g.rerunWait[thread]; ok {
@@ -101,7 +101,7 @@ func (g *Guard) clearRerunWait(thread string) {
 	g.engineMu.Unlock()
 }
 
-// V0.rerun-classes (decision 0036 (F)): a job of a class the owner marked
+// decision 0036 (F): a job of a class the owner marked
 // rerunnable is killed instead of frozen (internal/guard decides when; its
 // RerunAfter, RerunShort, RerunCap). Its thread is told to run it again, the
 // gate holds that rerun until memory is fine and it fits, and its learned

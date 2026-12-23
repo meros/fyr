@@ -1,6 +1,6 @@
 package engine
 
-// The host's checks of a delivery (V0.delivered, decision 0052): what core
+// The host's checks of a delivery (decision 0052): what core
 // cannot read from its own records. Each kind Fyr can check on this host has
 // one adapter here: git for a push, the file system for a file written, the
 // thread table for a handoff. Core reads a landed change and a Run card's

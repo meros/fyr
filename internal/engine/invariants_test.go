@@ -1,4 +1,4 @@
-// V0.load-invariants: each invariant of the load guard, driven with the fake
+// each invariant of the load guard, driven with the fake
 // deps; a violation writes one log line and opens one card, a repeat within
 // a day opens none, Dismiss holds the next for a day, and Fix it starts a
 // thread in the Fyr checkout with the evidence.
@@ -56,14 +56,14 @@ func TestInvariantThawIntoCritical(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	out := invLog(t, e)
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free = 0.04
 	e.Tick()
 	if !z.frozen[a] {
 		t.Fatal("setup: not frozen")
 	}
-	// V0.sim-fixes (1): an episode that ends while the agents' memory stalls
+	// an episode that ends while the agents' memory stalls
 	// critically keeps its work frozen, so the guard itself gives no violation.
 	u.flags = nil
 	z.agents = resource.StallCritical
@@ -103,7 +103,7 @@ func TestInvariantThawIntoCriticalNotForGoneOrCeiling(t *testing.T) {
 	if invLines(out, InvThawIntoCritical) != 0 {
 		t.Fatalf("a violation for gone or ceiling:\n%s", out)
 	}
-	// V0.mac-load-parity: on macOS (sysctl, no AgentsStall), host StallCritical counts.
+	// on macOS (sysctl, no AgentsStall), host StallCritical counts.
 	macCrit := resource.Signals{Provider: "sysctl", Stall: resource.StallCritical}
 	e.guardRecord(resource.GuardEvent{At: *now, Kind: "thaw", Thread: "t3", Reason: "limit"}, macCrit)
 	e.checkInvariants()
@@ -163,9 +163,9 @@ func TestInvariantFreezeCyclingFourThawsInAnHour(t *testing.T) {
 	}
 }
 
-// V0.freeze-cycling-gone: a thaw because the frozen work's processes are gone
+// a thaw because the frozen work's processes are gone
 // (or its episode ended) is no flap; the guard may freeze a thread a fourth
-// time near oomd's limit (V0.thaw-cap-oomd), and that work finishing frozen
+// time near oomd's limit, and that work finishing frozen
 // is not a cycle.
 func TestInvariantFreezeCyclingNotForGoneOrEnded(t *testing.T) {
 	e, _, now, _, _ := fzEngine(t)
@@ -265,7 +265,7 @@ func TestInvariantShortNothingFrozen(t *testing.T) {
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	e.UndeclaredRootsMem = func(string) (uint64, bool) { return 1e6, true } // its work holds little: never frozen
 	z.free = 0.04
-	// V0.sim-fixes (3): alone, the only heavy work that runs is never frozen
+	// alone, the only heavy work that runs is never frozen
 	// whole, so nothing frozen keeps the rule.
 	e.Tick()
 	tickFor(e, now, InvShortAfter+20*time.Second)
@@ -291,7 +291,7 @@ func TestInvariantShortNothingFrozen(t *testing.T) {
 	}
 }
 
-// V0.sim-fixes (3): short on the headroom alone, with no stall, freezes
+// short on the headroom alone, with no stall, freezes
 // nothing, and nothing frozen is no violation.
 func TestInvariantShortNothingFrozenNotWithoutAStall(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)

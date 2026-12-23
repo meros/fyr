@@ -1,5 +1,5 @@
 // Package hostfs is the host folder picker's read-only view of the owner's
-// folders (SPEC 0.5 V0.42, decision 0012): list a folder, the folders of
+// folders (decision 0012): list a folder, the folders of
 // recent threads, git repositories found by a shallow scan, and making a new
 // folder. Every path resolves through symlinks and must stay inside the
 // owner's home folder.

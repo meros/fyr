@@ -23,7 +23,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// V0.forwarded-ports: a server that a thread's process runs on its host's
+// a server that a thread's process runs on its host's
 // loopback is opened in the owner's browser through one of a few ports of
 // the front. Each such port has its own origin, so the served pages never
 // run as Fyr's; the connection travels over the front's link to the host,
@@ -166,7 +166,7 @@ type streamConn struct {
 	w      *io.PipeWriter
 	cancel context.CancelFunc
 	once   sync.Once
-	done   func() // V0.readonly-client: forgets it in forwardConns
+	done   func() // forgets it in forwardConns
 }
 
 func (c *streamConn) Read(p []byte) (int, error)  { return c.r.Read(p) }

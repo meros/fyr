@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.fresh-ci: the batched read names main's tip on each PR that lands on
+// the batched read names main's tip on each PR that lands on
 // it, when the green pull_request run was created, the main a merge
 // train's local/test names, and a merged PR's merge-commit parent.
 func TestBatchReadsMainAndTheGreensBase(t *testing.T) {

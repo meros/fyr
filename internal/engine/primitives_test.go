@@ -37,7 +37,7 @@ func bare(t *testing.T) (*Engine, *store.Store, *time.Time) {
 // reload is a restart in a test: a new engine on the same store and on the
 // old engine's clock. A reload on the wall clock meets the fixed date of
 // bare's clock as if that much time had passed, and Load then drops what
-// has aged out by today's date (V0.test-reload-clock).
+// has aged out by today's date.
 func reload(t *testing.T, st *store.Store, old *Engine) *Engine {
 	t.Helper()
 	e := New(st)
@@ -49,8 +49,7 @@ func reload(t *testing.T, st *store.Store, old *Engine) *Engine {
 }
 
 // clockMu guards the fake clocks the tests move: the test writes its clock
-// with setClock while the engine's effects read it on their own goroutines
-// (V0.engine-tests-race-free). The test goroutine may read its clock bare,
+// with setClock while the engine's effects read it on their own goroutines. The test goroutine may read its clock bare,
 // as it is the only writer.
 var clockMu sync.Mutex
 
@@ -70,7 +69,7 @@ func readClock(now *time.Time) time.Time {
 
 // testLogf is t.Logf for a runner or a pool whose goroutines may outlive
 // the test: a line written after the test ended is dropped, where t.Logf
-// would race with the test's end (V0.engine-tests-race-free).
+// would race with the test's end.
 func testLogf(t *testing.T) func(string, ...any) {
 	var mu sync.Mutex
 	done := false
@@ -85,7 +84,7 @@ func testLogf(t *testing.T) func(string, ...any) {
 }
 
 // logBuf is a log capture that the engine's background effects may write
-// while the test reads it (V0.engine-tests-race-free).
+// while the test reads it.
 type logBuf struct {
 	mu sync.Mutex
 	b  bytes.Buffer

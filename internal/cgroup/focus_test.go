@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.85: the thread a device shows gets cpu.weight 300 while the
+// the thread a device shows gets cpu.weight 300 while the
 // beat lasts, and 100 again when it expires or the device moves on.
 package cgroup
 
@@ -72,7 +72,7 @@ func TestV085FocusWithoutCgroups(t *testing.T) {
 	tr.Expire(time.Now())
 }
 
-// V0.project-priority: a thread's weight follows its project's priority (200
+// a thread's weight follows its project's priority (200
 // high, 100 normal, 50 low); a focused thread has 300 whatever its project.
 func TestVProjectPriorityWeight(t *testing.T) {
 	t.Parallel()

@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.ephemeral-slot-notices: releasing a thread's slot drops stale slot.memory
+// releasing a thread's slot drops stale slot.memory
 // and thawed slot.pause notices (while HeavyDone mid-turn drops only
 // slot.memory so PostToolUse can still explain a freeze-induced timeout, and
 // kill notices stay intact).

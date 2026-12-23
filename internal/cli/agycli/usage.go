@@ -2,7 +2,7 @@ package agycli
 
 import "github.com/meros/fyr/internal/tokens"
 
-// V0.usage-jobs (decision 0041). Proved against recorded protocol logs: the
+// Decision 0041. Proved against recorded protocol logs: the
 // answer to session/prompt carries usage {inputTokens, outputTokens,
 // cachedReadTokens, cachedWriteTokens, thoughtTokens, totalTokens} for that
 // turn only (a later turn can be smaller than an earlier one), and

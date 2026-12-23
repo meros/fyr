@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.147: the engine, the slot pool, the job tracker and the load
+// the engine, the slot pool, the job tracker and the load
 // sampler, wired as fyrd wires them, never wait on each other in a cycle.
 // fyrd hung on 17 Nov: the engine's tick held e.mu and asked the tracker
 // (Jobs.mu) when a slot was last active, while the sampler's tick held
@@ -126,7 +126,7 @@ func TestV147StallIsToldWhileTheEngineIsStuck(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.182: the hooks no other test reaches are called without e.mu
+// the hooks no other test reaches are called without e.mu
 // too: the owner's heavy-job and update commands and the gate's refusal count.
 func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 	t.Parallel()
@@ -134,7 +134,7 @@ func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 	var calls []string
 	e.HeavyRemove = func(p string) bool { calls = append(calls, "remove "+p); return true }
 	e.UndeclaredSettings = func(map[string]any) error { calls = append(calls, "settings"); return nil }
-	e.ServicePatterns = func(add, remove string) error { calls = append(calls, "service +"+add+" -"+remove); return nil } // V0.services-not-jobs
+	e.ServicePatterns = func(add, remove string) error { calls = append(calls, "service +"+add+" -"+remove); return nil }
 	e.UpdateNow = func() error { calls = append(calls, "update"); return nil }
 	e.SetupFix = func(action string, _ map[string]any) (any, error) {
 		calls = append(calls, "setup "+action)
@@ -165,7 +165,7 @@ func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 	}
 }
 
-// V0.guard-component: the guard's locks (guardMu, the engine's mu, heavyMu,
+// the guard's locks (guardMu, the engine's mu, heavyMu,
 // the pool's) nest only in the order guard.go states. Every entry point of
 // the guard runs at once beside the engine's tick, the owner's commands and
 // a subagent's end; a pair taken in the wrong order hangs here.

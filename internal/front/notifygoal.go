@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/push"
 )
 
-// "Hold pushes until I look" (V0.goal-rules, SPEC 3.19): the threads of a
+// "Hold pushes until I look" (SPEC 3.19): the threads of a
 // goal with this rule send no push. Two things still do: the goal itself,
 // when it comes to stand still (something in it waits for the owner and
 // nothing in it moves), and a production deploy that fails. Only pushes are
@@ -122,7 +122,7 @@ func (n *notifier) sendHeld(host, hostID string, m map[string]any, title string,
 	}
 	meta := ""
 	if host != "" && n.hosts.hostCount() > 1 {
-		meta = host // V0.140
+		meta = host
 	}
 	pl := push.PayloadFor(d.ID, title, state, meta, detail)
 	pl.Host = hostID

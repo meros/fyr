@@ -38,7 +38,7 @@ const (
 	HowCode    How = "code"
 	HowLink    How = "link"
 	// HowNone: no session. Only Anonymous has it, and it may only read a
-	// preview (0030 Amendment 2, V0.observe-gone).
+	// preview (0030 Amendment 2).
 	HowNone How = "none"
 )
 
@@ -58,7 +58,7 @@ const (
 	OriginHeader = "Fyr-Origin"
 	// PrefixHeader is the path prefix the browser's call had before the front
 	// took it off ("/api/h/<hostId>"), so a preview's redirect and CSP name
-	// the folder where the browser reads it (V0.preview-host-prefix).
+	// the folder where the browser reads it.
 	PrefixHeader = "Fyr-Prefix"
 )
 
@@ -70,7 +70,7 @@ type Principal struct {
 	// Front is the install whose front forwards the request, when it says.
 	Front string
 	// Access is AccessRead for a client the owner switched to read-only
-	// (decision 0042 3.2, V0.readonly-client): it reads and changes its own
+	// (decision 0042 3.2): it reads and changes its own
 	// view, and a host refuses its writes. AccessUnlocked is such a client
 	// inside its 5 unlocked minutes. A full client says nothing.
 	Access Access
@@ -85,7 +85,7 @@ type Access string
 const AccessRead Access = "read"
 
 // AccessUnlocked: a read-only client inside the 5 minutes a passkey unlock
-// gave it (decision 0042 3.2, V0.passkey-unlock). It writes as a full client
+// gave it (decision 0042 3.2). It writes as a full client
 // does, except that it never changes who is trusted (rule 5). A host of an
 // older build refuses the field, as it does read.
 const AccessUnlocked Access = "unlocked"

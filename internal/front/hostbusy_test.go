@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// V0.owner-host-busy: GET /host/busy on the owner socket says what runs on
+// GET /host/busy on the owner socket says what runs on
 // this host, with no session and whatever the auth modes; a front with no
 // host has no such route.
 func TestOwnerHostBusy(t *testing.T) {

@@ -1,6 +1,6 @@
 package github
 
-// V0.persist-runtime-state: the client's facts of repos and deployments
+// the client's facts of repos and deployments
 // outlive a fyrd restart in its KV, each with an explicit expiry.
 
 import (
@@ -275,7 +275,7 @@ type savedStatusRead struct {
 	State  string `json:"state"`
 	EnvURL string `json:"envURL,omitempty"`
 	LogURL string `json:"logURL,omitempty"`
-	// Checked: a failure's run was read (V0.deploy-cancelled-not-failed).
+	// Checked: a failure's run was read.
 	Checked bool      `json:"checked,omitempty"`
 	At      time.Time `json:"at"`
 }

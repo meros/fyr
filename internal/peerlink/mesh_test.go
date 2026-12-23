@@ -1,6 +1,6 @@
 package peerlink
 
-// SPEC V0.174 (decision 0030 Amendment 1): the mesh. Either side opens the link;
+// decision 0030 Amendment 1: the mesh. Either side opens the link;
 // one link per pair; removal and key replacement close it; the reason a link is down
 // is what fyrd can see.
 
@@ -360,7 +360,7 @@ func TestAnOlderPeerHasNoLink(t *testing.T) {
 	})
 }
 
-// V0.peerlink-replace-drain: a late link from the smaller id replaces one both
+// a late link from the smaller id replaces one both
 // sides already use. Each side switches when it registers the new link, so for a
 // while one side has moved and the other still sends on the old link. The old link
 // closes only when both are done with it: a request the other side has open on it,
@@ -458,7 +458,7 @@ func TestAReplacedLinkDrainsBothWays(t *testing.T) {
 	}
 }
 
-// V0.peerlink-replace-drain: a peer whose hello did not say it announces (an older
+// a peer whose hello did not say it announces (an older
 // install) is not waited for; the replaced link closes once no request is open on
 // it either way, the peer's held one too, and long before the 5 s limit (the
 // tunnel is not a request).
@@ -513,7 +513,7 @@ func TestAReplacedLinkToAnOlderPeer(t *testing.T) {
 	}
 }
 
-// V0.peerlink-drain-flush: a handler stops counting as served before the
+// a handler stops counting as served before the
 // server ends its response stream. A drain that closes the link in that gap
 // cut the response off ("client connection force closed"), seen in CI under
 // load. The gap is held open here; the response must still arrive whole.

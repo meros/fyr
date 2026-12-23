@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// V0.ai-search (4): the call reads only the threads asked about, with their
+// the call reads only the threads asked about, with their
 // conversation, and its answer can only name those.
 func TestSearchReadsTheGivenThreadsAndKeepsToThem(t *testing.T) {
 	t.Parallel()
@@ -33,7 +33,7 @@ func TestSearchReadsTheGivenThreadsAndKeepsToThem(t *testing.T) {
 	}
 }
 
-// V0.ai-search: an answer that cannot be read is an error, never "nothing found".
+// an answer that cannot be read is an error, never "nothing found".
 func TestSearchSaysWhenTheAnswerIsUnusable(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -45,7 +45,7 @@ func TestSearchSaysWhenTheAnswerIsUnusable(t *testing.T) {
 	}
 }
 
-// V0.ai-search (5): a host runs at most searchCalls at once and says so.
+// a host runs at most searchCalls at once and says so.
 func TestSearchIsBoundedPerHost(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)

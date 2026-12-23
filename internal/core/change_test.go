@@ -9,7 +9,7 @@ import (
 
 var ct0 = time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 
-// SPEC 0.5 V0.59 (1), (5): change_open is idempotent by key; a second call
+// change_open is idempotent by key; a second call
 // fills only what is empty.
 func TestOpenChangeIdempotent(t *testing.T) {
 	t.Parallel()
@@ -33,7 +33,7 @@ func TestOpenChangeIdempotent(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (2): facts beat claims; the agent never approves.
+// facts beat claims; the agent never approves.
 func TestFactsBeatClaims(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}
@@ -65,7 +65,7 @@ func TestFactsBeatClaims(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (4): every PR is a code change, found by URL, else by its
+// every PR is a code change, found by URL, else by its
 // head branch; merged is landed, closed abandoned. #35: a PR on a branch
 // whose host record the thread shows follows that record.
 func TestPRBecomesCodeChange(t *testing.T) {
@@ -115,8 +115,8 @@ func observe(t *testing.T, rs []*Change, g GitFacts, now time.Time) ([]*Change, 
 	return out, after
 }
 
-// SPEC 0.5 V0.59 (3), #35: a branch with work has a host record; clean and
-// pushed follow the facts; a branch with nothing ahead makes none (V0.95 (4)).
+// #35: a branch with work has a host record; clean and
+// pushed follow the facts; a branch with nothing ahead makes none.
 func TestGitObserved(t *testing.T) {
 	t.Parallel()
 	rs, c := observe(t, nil, GitFacts{Branch: "feat", Base: "origin/main", Dirty: 3}, ct0)
@@ -147,7 +147,7 @@ func TestGitObserved(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (5): a new revision resets observed and reported
+// a new revision resets observed and reported
 // conditions; the same revision twice is one.
 func TestReviseResetsConditions(t *testing.T) {
 	t.Parallel()
@@ -165,7 +165,7 @@ func TestReviseResetsConditions(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (6), V0.101: a failed condition of a stopped thread is
+// a failed condition of a stopped thread is
 // Needs you; an ended change is not.
 func TestChangeAttention(t *testing.T) {
 	t.Parallel()
@@ -185,7 +185,7 @@ func TestChangeAttention(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (7): settle when a change reaches a phase; live counts as
+// settle when a change reaches a phase; live counts as
 // landed.
 func TestSettleWhenChange(t *testing.T) {
 	t.Parallel()
@@ -205,7 +205,7 @@ func TestSettleWhenChange(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (1): at most 50 changes; ended ones go first.
+// at most 50 changes; ended ones go first.
 func TestTrimChanges(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}
@@ -221,7 +221,7 @@ func TestTrimChanges(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (6), decision 0018: a merged PR whose checks failed does not
+// decision 0018: a merged PR whose checks failed does not
 // block the thread; the PR's checks, review and conflict describe it before
 // the merge.
 func TestMergedPRWithFailedChecksDoesNotBlock(t *testing.T) {
@@ -239,7 +239,7 @@ func TestMergedPRWithFailedChecksDoesNotBlock(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (3), #35: new work on a branch after its record landed is
+// #35: new work on a branch after its record landed is
 // a new record; the landed one keeps its history.
 func TestGitObservedAfterLanded(t *testing.T) {
 	t.Parallel()
@@ -266,7 +266,7 @@ func TestGitObservedAfterLanded(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.59 (7): Unsettle cancels a settle_when on a change, and
+// Unsettle cancels a settle_when on a change, and
 // Settle replaces it.
 func TestUnsettleCancelsSettleWhenChange(t *testing.T) {
 	t.Parallel()
@@ -283,7 +283,7 @@ func TestUnsettleCancelsSettleWhenChange(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.60 (1): the thread's actions and its view's actions have their
+// the thread's actions and its view's actions have their
 // own runs; a running thread action does not block the view action with the
 // same id, and the view's runs go with the view.
 func TestThreadAndViewRunsApart(t *testing.T) {
@@ -354,7 +354,7 @@ func TestPRLivesOnItsChange(t *testing.T) {
 // failing PR blocks with its change's reason, the main PR or another one.
 func TestPRBlocksThroughItsChange(t *testing.T) {
 	t.Parallel()
-	th := &Thread{Conversation: Conversation{Stopped: true}} // V0.101: idle 5 minutes
+	th := &Thread{Conversation: Conversation{Stopped: true}} // idle 5 minutes
 	PRObserved(th, PR{URL: "https://github.com/o/r/pull/1", Title: "Main", State: "OPEN", Checks: "fail"}, ct0)
 	if a := Compute(th, &View{SeenAt: ct0.Add(time.Hour)}, ct0); a.State != Blocked || a.Reason != needText(th) || a.Reason != "Main: CI failed" {
 		t.Fatalf("main PR: %+v", a)

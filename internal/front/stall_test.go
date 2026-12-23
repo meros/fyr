@@ -1,7 +1,7 @@
 package front
 
-// SPEC 0.5 V0.181 (#267): a stalled host is an offline host. When the host in
-// this process answers a call with the deadline's 503 (V0.147), or sends a
+// a stalled host is an offline host. When the host in
+// this process answers a call with the deadline's 503, or sends a
 // stall frame and then does not answer, the front marks it offline and serves
 // its cached state, as for a remote host that went away. The other hosts, the
 // browsers' streams and the process stay up; the host is back when it answers.

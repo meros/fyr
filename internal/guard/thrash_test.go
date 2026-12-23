@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// SPEC 0.5 V0.153: the host thrashes at a critical memory stall or at twice
+// the host thrashes at a critical memory stall or at twice
 // the slowdown admission tolerates; elevated stalls and a mild slowdown are
 // not thrashing.
 func TestThrashing(t *testing.T) {

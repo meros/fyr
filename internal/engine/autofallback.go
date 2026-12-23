@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// Decision 0046 §5 (V0.auto-quota-fallback, #761): serialized per-host
+// Decision 0046 §5 (#761): serialized per-host
 // automatic mid-thread quota fallback worker. Drains queued thread IDs one at
 // a time (concurrency = 1) so simultaneously quota-stopped threads spread
 // cleanly across peer providers via providerpick.Pick balance scoring instead of

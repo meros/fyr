@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.admission-blips: a class that learned it costs about nothing (every run
+// a class that learned it costs about nothing (every run
 // instant) is admitted at once, whatever the budget and the holders; on 9 Dec
 // `docker ps` waited at the prior's "50 % CPU, 50 % memory" behind 18 jobs.
 func TestInstantClassIsAdmittedWithoutWaiting(t *testing.T) {

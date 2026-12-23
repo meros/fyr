@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// SPEC V0.97, decision 0024 section 5: Ready is "Merge" for an open, green,
+// decision 0024 section 5: Ready is "Merge" for an open, green,
 // clean PR, "Review and merge" when only a required review blocks it, and
 // "" otherwise.
 func TestReady(t *testing.T) {

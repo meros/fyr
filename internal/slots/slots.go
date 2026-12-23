@@ -1,7 +1,7 @@
 // Package slots runs at most N heavy jobs (test suites, builds, e2e runs)
-// at once across a host's threads (SPEC 0.5 V0.86). The others wait in a
+// at once across a host's threads. The others wait in a
 // queue: first come, first served within a project priority (a new waiter
-// goes ahead of the lower ones, V0.project-priority), a priority waiter (the
+// goes ahead of the lower ones), a priority waiter (the
 // self-deploy's tests) ahead of the rest. Nobody takes a slot from its holder. N 0 is
 // off: every acquire holds at once and nothing is kept. The holders and
 // the queue live in the store's KV table, so they survive a restart.
@@ -27,7 +27,7 @@ const Default = 2
 
 // The backfill cap (EASY): a head is passed at most BackfillPasses times,
 // and not at all once it has waited BackfillFor; a high head never by a low
-// job (V0.guard-priority).
+// job.
 const (
 	BackfillPasses = 3
 	BackfillFor    = 10 * time.Minute
@@ -45,16 +45,14 @@ type Pool struct {
 	// Admit decides whether head may start beside held (decision 0029 S2),
 	// and why not; nil is the count rule. It runs under the pool's lock and
 	// must not call the pool.
-	// It also names the resource that binds (V0.163: resource.ResCPU or resource.ResMem;
-	// V0.admission-memory: resource.ResHeadroom).
+	// It also names the resource that binds (resource.ResCPU or resource.ResMem;
+	// resource.ResHeadroom).
 	Admit func(head resource.Holder, held []resource.Holder) (bool, string, string)
 	// Cost is a holder's need (learned, or live while it runs) for the
-	// snapshot; optional. Host is the host's measures and capacity (V0.163:
-	// the percentages); optional. Both run under the pool's lock.
+	// snapshot; optional. Host is the host's measures and capacity (the percentages); optional. Both run under the pool's lock.
 	Cost func(h resource.Holder) resource.Need
 	Host func() resource.Signals
-	// Undeclared lists the threads that run heavy work without an admission
-	// (V0.164), for the snapshot; optional, under the pool's lock, so it reads
+	// Undeclared lists the threads that run heavy work without an admission, for the snapshot; optional, under the pool's lock, so it reads
 	// a published view and waits for nothing.
 	Undeclared func() []resource.Undeclared
 	// Guard is the memory guard's published view (decision 0032), for the
@@ -64,16 +62,15 @@ type Pool struct {
 	// start now without delaying it (decision 0029 S3, EASY); nil never.
 	// Under the pool's lock, like Admit.
 	Backfill func(head, c resource.Holder, held []resource.Holder) bool
-	// Instant says c's class is instant and costs about nothing
-	// (V0.admission-blips): it backfills past the cap (BackfillPasses,
+	// Instant says c's class is instant and costs about nothing: it backfills past the cap (BackfillPasses,
 	// BackfillFor) and does not count as a pass. Optional; under the pool's
 	// lock, like Admit.
 	Instant func(c resource.Holder) bool
-	// Short says c's class ends within seconds (V0.short-class): it too
+	// Short says c's class ends within seconds: it too
 	// backfills past the cap and is no pass, but a low one never passes a high
 	// head. Optional; under the pool's lock, like Admit.
 	Short func(c resource.Holder, held []resource.Holder) bool
-	// Rank is an owner's project priority (V0.project-priority): 1 high, 0
+	// Rank is an owner's project priority: 1 high, 0
 	// normal, -1 low; nil ranks all alike. It places a new waiter, under the
 	// pool's lock, so it must read a published value and not call the pool.
 	Rank func(owner string) int
@@ -85,9 +82,9 @@ type Pool struct {
 	held []resource.Holder
 	wait []waiter
 	why  string
-	// binding is the resource that holds the head back (V0.163).
+	// binding is the resource that holds the head back.
 	binding string
-	// Decision 0029 S4, V0.163 per resource: the budget factors (zero bits
+	// Decision 0029 S4, per resource: the budget factors (zero bits
 	// is Full), why, and the last grant. The bits are atomic, since Admit
 	// reads Budget under p.mu.
 	budgetWhy string
@@ -250,7 +247,7 @@ func (p *Pool) Acquire(owner, kind string) (held bool, ahead int) {
 	asked := len(p.wait) == 0 // h is the head and was just refused
 	p.wait = slices.Insert(p.wait, p.placeLocked(owner), waiter{Holder: h})
 	// Decision 0029 S3: it may start at once behind a head that does not fit.
-	// V0.admission-tidy: the head is asked first unless it was just refused, so
+	// the head is asked first unless it was just refused, so
 	// a new job never backfills past a head that fits now (and uses one of its
 	// passes).
 	var granted []resource.Holder
@@ -283,14 +280,14 @@ func (p *Pool) Acquire(owner, kind string) (held bool, ahead int) {
 }
 
 // RankAfter is how long a waiter waits before a later one of a higher
-// project priority may no longer go ahead of it (V0.project-priority): a
+// project priority may no longer go ahead of it: a
 // normal project's job is late behind a high one, and a low one's behind a
-// normal one, never starved. V0.guard-priority: high against low has no such
+// normal one, never starved. high against low has no such
 // limit (see before).
 const RankAfter = 20 * time.Minute
 
 // before says a job of project rank a always goes ahead of one of rank b,
-// however long b has waited (V0.guard-priority): high before low. On a busy
+// however long b has waited: high before low. On a busy
 // day a dozen low waiters had all waited over an hour, so a new high waiter
 // went to the back of the queue and waited as long as they did. A low job
 // still runs whenever no high one waits, and normal keeps RankAfter against
@@ -298,12 +295,11 @@ const RankAfter = 20 * time.Minute
 // they put last.
 func before(a, b int) bool { return a > 0 && b < 0 }
 
-// placeLocked is where a new waiter of owner goes in the queue
-// (V0.project-priority): behind the priority waits, every waiter of its own
+// placeLocked is where a new waiter of owner goes in the queue: behind the priority waits, every waiter of its own
 // project priority or higher, and every waiter that has waited RankAfter;
 // ahead of the rest. Without Rank, or with every waiter ranked alike, that
 // is the end. The waiters already queued keep their order, so the owner's
-// order (V0.137) stands. V0.guard-priority: a high waiter goes ahead of every
+// order stands. a high waiter goes ahead of every
 // low one however long it waited, so it is never placed behind the first
 // low waiter, even where an old normal waiter stands behind that one. Call
 // it with p.mu held.
@@ -332,7 +328,7 @@ func (p *Pool) placeLocked(owner string) int {
 }
 
 // TryAcquire takes a slot for owner only if one is free for it now, and never
-// queues it: a learned command (V0.209) must not wait. Whoever waits goes first.
+// queues it: a learned command must not wait. Whoever waits goes first.
 func (p *Pool) TryAcquire(owner, kind string) bool {
 	if p.Off() {
 		return true
@@ -352,8 +348,7 @@ func (p *Pool) TryAcquire(owner, kind string) bool {
 	return true
 }
 
-// Grow admits owner, which holds a slot, again for a heavier job of kind
-// (V0.admission-tidy): a thread that holds one for `go test ./...` and starts
+// Grow admits owner, which holds a slot, again for a heavier job of kind: a thread that holds one for `go test./...` and starts
 // `yarn e2e` was let through unchecked. Its need is decided beside the other
 // holders (its own hold left out), which admits the difference. When it does
 // not fit, owner waits in the queue as a new job does and keeps its hold
@@ -363,8 +358,7 @@ func (p *Pool) Grow(owner, kind string) (held bool, ahead int) {
 	return p.GrowFor(owner, kind, 0)
 }
 
-// GrowFor is Grow for instances heavy commands at once (V0.freeze-controller;
-// 0 and 1 are one): the waiter's need is counted that many times.
+// GrowFor is Grow for instances heavy commands at once (0 and 1 are one): the waiter's need is counted that many times.
 func (p *Pool) GrowFor(owner, kind string, instances int) (held bool, ahead int) {
 	if p.Off() {
 		return true, 0
@@ -478,7 +472,7 @@ func (p *Pool) Release(owner string) bool {
 		p.held = slices.Delete(p.held, i, i+1)
 		found = true
 	}
-	// V0.admission-tidy: a holder may also wait to Grow.
+	// a holder may also wait to Grow.
 	if i := waitIndex(p.wait, owner); i >= 0 {
 		p.wait = slices.Delete(p.wait, i, i+1)
 		found = true
@@ -537,7 +531,7 @@ func (p *Pool) grantLocked(i int, told []resource.Holder) []resource.Holder {
 		told = append(told, h)
 	}
 	if j := index(p.held, h.Owner); j >= 0 {
-		p.held[j] = h // V0.admission-tidy: a Grow's grant replaces the hold
+		p.held[j] = h // a Grow's grant replaces the hold
 		return told
 	}
 	p.held = append(p.held, h)
@@ -561,7 +555,7 @@ func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 		instant := p.Instant != nil && p.Instant(c)
 		short := p.Short != nil && p.Short(c, others)
 		capped := !short && (p.passes >= BackfillPasses || p.now().Sub(head.Since) >= BackfillFor)
-		// V0.guard-priority: a low job never passes a high head: its
+		// a low job never passes a high head: its
 		// estimate can be wrong, and the high one's wait is what counts.
 		if p.Rank != nil && before(p.Rank(head.Owner), p.Rank(c.Owner)) {
 			capped = true
@@ -582,7 +576,7 @@ func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 // waits; call it with p.mu held.
 func (p *Pool) admitLocked(head resource.Holder) bool {
 	others := p.othersLocked(head.Owner)
-	// V0.admission-tidy: when the head holds a slot and waits to grow, and every
+	// when the head holds a slot and waits to grow, and every
 	// other holder waits to grow too, no holder runs ungrown: each one's decision
 	// would count the others' holds, and none would ever be admitted. The head is
 	// then decided as with nothing held (one job always runs), the memory rules
@@ -604,14 +598,14 @@ func (p *Pool) admitLocked(head resource.Holder) bool {
 }
 
 // othersLocked is a copy of the holders without owner's own hold: a holder
-// that waits to Grow is decided beside the others (V0.admission-tidy). Call it
+// that waits to Grow is decided beside the others. Call it
 // with p.mu held.
 func (p *Pool) othersLocked(owner string) []resource.Holder {
 	return slices.DeleteFunc(slices.Clone(p.held), func(h resource.Holder) bool { return h.Owner == owner })
 }
 
 // Budget is the budget per resource as a share of the host: Full, or what
-// S4's controller set (V0.163). It takes no lock: Admit calls it under p.mu.
+// S4's controller set. It takes no lock: Admit calls it under p.mu.
 func (p *Pool) Budget() resource.Factors {
 	f := resource.Full
 	if b := p.cpuBits.Load(); b != 0 {
@@ -672,7 +666,7 @@ func (p *Pool) Snapshot() resource.Snapshot {
 	return p.snapshotLocked()
 }
 
-// View is the pool for a reader that must not wait (V0.147: GET
+// View is the pool for a reader that must not wait (GET
 // /api/load): a fresh copy when the lock is free, else the last copy any
 // Snapshot or View took.
 func (p *Pool) View() resource.Snapshot {
@@ -778,7 +772,7 @@ func (p *Pool) snapshotLocked() resource.Snapshot {
 	return s
 }
 
-// Reorder is the owner's order of the queue (SPEC V0.137): the listed
+// Reorder is the owner's order of the queue: the listed
 // owners that wait without priority go first, in the given order, and the
 // other waiters follow in their own order; priority waiters stay ahead of
 // all of them and cannot be moved. An owner that no longer waits is
@@ -811,7 +805,7 @@ func (p *Pool) Reorder(owners []string) resource.Snapshot {
 }
 
 // Unqueue takes owner's place in the queue away and leaves a slot it holds
-// alone (V0.heavy-queue: the owner cancelled the job that waits); false when
+// alone (the owner cancelled the job that waits); false when
 // it did not wait. Fyr's own tests (priority waiters) are not cancelled here.
 func (p *Pool) Unqueue(owner string) bool {
 	if p.Off() {

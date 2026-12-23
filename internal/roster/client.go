@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Client is what the members say of one client (V0.one-client-per-device).
+// Client is what the members say of one client.
 type Client struct {
 	ID, Name, How string
 	// Installs are the ids of the installs it is signed in at; Added is when the
@@ -16,14 +16,14 @@ type Client struct {
 	// of the two, and At its time.
 	Ruled, Blocked bool
 	At             time.Time
-	// ReadOnly: the owner switched it to read-only (V0.readonly-client), the
+	// ReadOnly: the owner switched it to read-only, the
 	// latest of client-readonly and client-full.
 	ReadOnly bool
 }
 
 func ruling(kind string) bool { return kind == KindClientBlock || kind == KindClientAllow }
 
-// switching: the owner's read-only switch on a client (V0.readonly-client).
+// switching: the owner's read-only switch on a client.
 func switching(kind string) bool { return kind == KindClientReadOnly || kind == KindClientFull }
 
 // after orders two statements on one subject alike on every install: by time;
@@ -152,7 +152,7 @@ func (r *Roster) AllowClient(id, name string) {
 	})
 }
 
-// SetReadOnly is the owner's read-only switch on a client (V0.readonly-client):
+// SetReadOnly is the owner's read-only switch on a client:
 // on every install, the later word counts. It writes only a change.
 func (r *Roster) SetReadOnly(id, name string, on bool) {
 	kind := KindClientFull

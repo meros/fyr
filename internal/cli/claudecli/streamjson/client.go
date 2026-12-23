@@ -25,16 +25,16 @@ type Spec struct {
 	Args   []string // extra flags: --model, --resume, --permission-mode
 	Dir    string
 	Env    []string  // added to os.Environ()
-	Unset  []string  // dropped from os.Environ() before Env is added (V0.agent-folder-env)
+	Unset  []string  // dropped from os.Environ before Env is added
 	Log    io.Writer // optional raw protocol log
-	// Cgroup: the cgroup directory the process starts in (V0.80); "" is
+	// Cgroup: the cgroup directory the process starts in; "" is
 	// the daemon's.
 	Cgroup string
 	// Wrap: a command line the process starts under, which puts it in a
-	// scope of its own (V0.agents-unit); nil for none.
+	// scope of its own; nil for none.
 	Wrap []string
 	// Runner, when set, starts the process in the runner that outlives
-	// fyrd (V0.90); ID names it there and Meta comes back from List.
+	// fyrd; ID names it there and Meta comes back from List.
 	Runner *runner.Client
 	ID     string
 	Key    string // one live process per key in the runner
@@ -42,7 +42,7 @@ type Spec struct {
 }
 
 // CredentialVars are the variables that name who the claude CLI talks to
-// and as whom (cli.Caps.CredentialVars, V0.agent-env).
+// and as whom (cli.Caps.CredentialVars).
 var CredentialVars = []string{"ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY",
 	"ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
 	"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL",
@@ -55,7 +55,7 @@ func Env(extra ...string) []string {
 }
 
 type Client struct {
-	// Link writes and logs lines and keeps the runner's ack state (V0.90).
+	// Link writes and logs lines and keeps the runner's ack state.
 	*runner.Link
 	pending clikit.Pending[Msg]
 
@@ -74,20 +74,20 @@ type Client struct {
 	// the callback id and the hook input; nil means "no opinion".
 	OnHook func(callbackID string, input Msg) Msg
 
-	// movesBash: the latest init named MovesBash (V0.background-on-message).
+	// movesBash: the latest init named MovesBash.
 	movesBash atomic.Bool
 }
 
 // MovesBash is the capability a CLI's system init names when its
 // background_tasks control request moves a running foreground Bash call to
-// the background (claude 2.1.327; V0.background-on-message).
+// the background (claude 2.1.327).
 const MovesBash = "background_tasks_moves_bash_v1"
 
 func Start(s Spec) (*Client, error) {
 	base := []string{"--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
 		"--permission-prompt-tool", "stdio"}
 	// #167: an agent process never gets the launcher's variables, which
-	// name the live install (its runner and ready file). V0.agent-env: nor a
+	// name the live install (its runner and ready file). nor a
 	// credential or endpoint variable from whoever started fyrd; the
 	// adapter's (s.Env) are the only ones it gets.
 	drop := slices.Concat(CredentialVars, s.Unset)
@@ -101,7 +101,7 @@ func Start(s Spec) (*Client, error) {
 }
 
 // Open speaks the protocol over a pipe: a new process, or one the runner
-// kept across a restart of fyrd (V0.90). setup, when set, runs before the
+// kept across a restart of fyrd. setup, when set, runs before the
 // first line is read: a kept process may have a permission request waiting,
 // and without OnCanUseTool the client would allow it.
 func Open(p runner.Pipe, log io.Writer, setup func(*Client)) *Client {

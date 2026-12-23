@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.cold-threads-engine: a thread is cold only when every condition holds;
+// a thread is cold only when every condition holds;
 // one case per exclusion.
 func TestCold(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
@@ -81,7 +81,7 @@ func TestCold(t *testing.T) {
 	}
 }
 
-// V0.cold-threads-engine: the row keeps what rows and scans read, is
+// the row keeps what rows and scans read, is
 // marked slim, and the mark never reaches JSON.
 func TestSlimThread(t *testing.T) {
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)

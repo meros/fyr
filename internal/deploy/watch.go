@@ -41,7 +41,7 @@ type wanted struct {
 	SHA  string    `json:"sha"`
 	Seen time.Time `json:"seen"`
 	// Due is when its quiet period ends and it installs by itself, for
-	// the fronts (V0.update-now-fresh); the watcher reads Seen.
+	// the fronts; the watcher reads Seen.
 	Due  time.Time `json:"due,omitzero"`
 	Back bool      `json:"back,omitempty"`
 }
@@ -158,7 +158,7 @@ func (w *Watcher) Step(ctx context.Context) {
 		}
 		b, _ := json.Marshal(wt)
 		d.DB.SetKV(wantedKey, string(b))
-		d.changed() // V0.host-updates: the wanted release moved
+		d.changed() // the wanted release moved
 	}
 	d.noteBehind(ctx, sha)
 	raw, _ := d.DB.GetKV(wantedKey)

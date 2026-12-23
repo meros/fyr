@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.wake-once: a frozen job's pages stay charged to the agents while they
+// a frozen job's pages stay charged to the agents while they
 // are in RAM, so the wake rule takes the thread's memory now out of the
 // agents' before it adds the job's memory at the freeze. Seen live on 19 Nov:
 // "not waking … agents=12.8 GB + its 11.6 GB >= cap=12.8 GB" while the other

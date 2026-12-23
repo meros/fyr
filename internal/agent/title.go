@@ -7,9 +7,9 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// titleSystem is the title call's whole system prompt (V0.108).
-// V0.title-goal: the title is the goal of the work, as an issue title would
-// say it, not the step the agent is at. V0.auto-title: short and specific,
+// titleSystem is the title call's whole system prompt.
+// the title is the goal of the work, as an issue title would
+// say it, not the step the agent is at. short and specific,
 // in the owner's language, and named from the agent's work when the
 // owner's first message is vague or only an image.
 const titleSystem = "You name a work thread in a list of threads, so that its owner sees at a glance which piece of work it is. " +
@@ -30,9 +30,9 @@ const titleSystem = "You name a work thread in a list of threads, so that its ow
 	"and do not start with \"Thread\" or \"Conversation\". " +
 	"No quotes, no prefix, no full stop at the end."
 
-// Title makes a thread title from its conversation (V0.108): one system
+// Title makes a thread title from its conversation: one system
 // agent call of the title job, on the provider and model of the owner's
-// setting (V0.115). It implements engine.Titler.
+// setting. It implements engine.Titler.
 func (m *Manager) Title(ctx context.Context, threadID, conversation string) (string, error) {
 	if _, ok := m.host.Thread(threadID); !ok {
 		return "", fmt.Errorf("no thread %q", threadID)

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.services-not-jobs: the service patterns and the compose project a command names.
+// the service patterns and the compose project a command names.
 func TestServicesMatch(t *testing.T) {
 	s := &Services{}
 	for cmd, want := range map[string]bool{
@@ -76,7 +76,7 @@ func BenchmarkServicesMatchLongCmdlineUncached(b *testing.B) {
 	}
 }
 
-// V0.fyrd-idle-cpu: Match remembers its answers, and an edit starts over.
+// Match remembers its answers, and an edit starts over.
 func TestServicesMatchMemoFollowsAnEdit(t *testing.T) {
 	s := &Services{}
 	cmd := "acme-serve --port 1"

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: rootrun owns a host's Run as root state without
+// rootrun owns a host's Run as root state without
 // coupling back to engine, store, stream, agent, or network layers.
 func TestRootrunImports(t *testing.T) {
 	t.Parallel()

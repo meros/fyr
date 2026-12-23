@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.compose-persist: a Bash compose command arriving after a restart before
+// a Bash compose command arriving after a restart before
 // the first Tick loads persisted projects instead of overwriting them.
 func TestComposeBashBeforeTickPreservesPersisted(t *testing.T) {
 	t.Parallel()
@@ -39,7 +39,7 @@ func TestComposeBashBeforeTickPreservesPersisted(t *testing.T) {
 	}
 }
 
-// V0.compose-persist: persisted compose projects are pruned from memory and KV
+// persisted compose projects are pruned from memory and KV
 // once their containers stop past composeGrace or their thread settles.
 func TestComposeProjectsPrunedWhenStoppedOrSettled(t *testing.T) {
 	t.Parallel()
@@ -96,7 +96,7 @@ func TestComposeProjectsPrunedWhenStoppedOrSettled(t *testing.T) {
 	}
 }
 
-// V0.compose-persist: expired service-noticed entries are dropped on load.
+// expired service-noticed entries are dropped on load.
 func TestServiceNoticeDropsExpiredOnLoad(t *testing.T) {
 	t.Parallel()
 	now := boot

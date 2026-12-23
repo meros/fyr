@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.80: GET /api/load is this host's load, named, as a list of one.
+// GET /api/load is this host's load, named, as a list of one.
 func TestV080LoadEndpoint(t *testing.T) {
 	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
@@ -42,7 +42,7 @@ func TestV080LoadEndpoint(t *testing.T) {
 	}
 }
 
-// V0.heavy-queue: GET /api/load carries the host's one queue of heavy jobs, with each waiting one's estimate from its
+// GET /api/load carries the host's one queue of heavy jobs, with each waiting one's estimate from its
 // class's learned wall time, and GET /api/threads/{id}/load the thread's own entry.
 func TestHeavyQueueInTheLoad(t *testing.T) {
 	t.Parallel()

@@ -57,14 +57,14 @@ func (h *harness) waitEvent(id, msgID, state string) {
 	h.t.Fatalf("no message.state %s for %s", state, msgID)
 }
 
-// SPEC 0.5 V0.33: a message sent during a step waits in the agent's queue,
+// a message sent during a step waits in the agent's queue,
 // is read at the next tool boundary, and leaves the outbox.
 func TestMessageDeliveryStates(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
 	// The turn takes its queue in only after "release" below: under load
 	// the 700 ms tool of "slow 700" ended, and took steer A in, before the
-	// test saw it queued (V0.delivery-states-flake).
+	// test saw it queued.
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hold"})
 	first := messageID(t, r)
 	id := r.ThreadID
@@ -85,7 +85,7 @@ func TestMessageDeliveryStates(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.33: Cancel withdraws an unread message; the agent never sees
+// Cancel withdraws an unread message; the agent never sees
 // it; a read message cannot be cancelled (409).
 func TestCancelUnreadMessage(t *testing.T) {
 	t.Parallel()
@@ -122,7 +122,7 @@ func TestCancelUnreadMessage(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.33: an unread message dies with the process: lost.
+// an unread message dies with the process: lost.
 func TestUnreadMessageLostWithProcess(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -135,7 +135,7 @@ func TestUnreadMessageLostWithProcess(t *testing.T) {
 	h.wait(id, "outbox empty", func(th core.Thread, _ core.Attention) bool { return len(th.Outbox) == 0 })
 }
 
-// SPEC 0.5 V0.33, V0.6: after a host restart, unread messages are lost,
+// after a host restart, unread messages are lost,
 // not resent.
 func TestUnreadMessageLostOnRestart(t *testing.T) {
 	t.Parallel()
@@ -162,7 +162,7 @@ func TestUnreadMessageLostOnRestart(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.33: a message the agent could not start for is not dropped
+// a message the agent could not start for is not dropped
 // from the log: it is lost.
 func TestMessageLostWhenAgentCannotStart(t *testing.T) {
 	t.Parallel()

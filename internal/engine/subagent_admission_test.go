@@ -1,4 +1,4 @@
-// V0.subagent-admission: the admission of a heavy job reaches the actor whose command was refused. A running subagent
+// the admission of a heavy job reaches the actor whose command was refused. A running subagent
 // hears it at its next tool call and the thread's agent is not woken; once that subagent has ended, the thread's agent
 // is told, with the subagent named.
 package engine

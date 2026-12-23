@@ -14,7 +14,7 @@ func clientOf(r *Roster, id string) Client {
 	return Client{}
 }
 
-// V0.one-client-per-device (3): the latest word on a client counts on every
+// the latest word on a client counts on every
 // install, in any order of arrival, and also when its clock is behind.
 func TestTheLatestWordOnAClientCounts(t *testing.T) {
 	a, b := newInst(t, "a"), newInst(t, "b")
@@ -72,7 +72,7 @@ func TestAClientsBlockOutlivesTheInstallThatSaidIt(t *testing.T) {
 	}
 }
 
-// V0.readonly-client (decision 0042 1, Amendment 1 (1)): the read-only switch
+// decision 0042 1, Amendment 1 (1): the read-only switch
 // is the owner's word on a client, as a block is: the latest counts on every
 // install, in any order of arrival, and a removed install's "read-only" holds
 // while its "full" does not.

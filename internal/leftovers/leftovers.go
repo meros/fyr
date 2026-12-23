@@ -1,11 +1,11 @@
 package leftovers
 
-// V0.176: leftover processes. A thread's cgroup (agents/<thread>/ and its
+// leftover processes. A thread's cgroup (agents/<thread>/ and its
 // subgroups) holds its CLI and everything the CLI starts. A process there that
 // is not the CLI or a descendant of it, or any process in the cgroup of a
 // thread with no live CLI, is a leftover: a Chrome a layout run left, a
 // mockup server, a port-forward of a thread that settled. Fyr shows them and
-// ends them by policy (SPEC V0.176):
+// ends them by policy:
 //
 //   - a settled or archived thread's: at once;
 //   - a cgroup no thread of this host has: after LeftoverGrace;
@@ -129,7 +129,7 @@ type Leftovers struct {
 	OnEnd func(thread string, ended []Leftover, why string)
 	Logf  func(string, ...any)
 	// Signal sends the end's SIGTERM and SIGKILL; default syscall.Kill. A test
-	// records with it what the tracker itself ended (V0.fix-flakes).
+	// records with it what the tracker itself ended.
 	Signal func(pid int, sig syscall.Signal) error
 
 	tick      sync.Mutex // one Tick at a time

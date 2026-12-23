@@ -72,7 +72,7 @@ func PrintVia(ctx context.Context, sess cli.Session, prompt string, o PrintOpts)
 					}
 				case cli.TurnEnded:
 					if o.OnResult != nil {
-						o.OnResult(e) // V0.usage-jobs
+						o.OnResult(e)
 					}
 					if e.IsError {
 						return "", fmt.Errorf("%s: %s", o.Name, cli.ErrText(e.Text, "unknown error"))

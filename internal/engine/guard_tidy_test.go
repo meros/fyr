@@ -1,4 +1,4 @@
-// V0.guard-tidy: an empty frozen job is released, work that holds little of
+// an empty frozen job is released, work that holds little of
 // its thread's memory is not frozen, the hold past guard.FreezeMax reads the agents'
 // stall and ends at guard.FreezeCeiling, `froze job` logs what `froze undeclared
 // work` does and the hold is in the history, and a frozen thread gets one
@@ -30,7 +30,7 @@ func jobGuard(t *testing.T) (*Engine, *time.Time, string, string, *float64, *res
 	p.Acquire(a, resource.Test)
 	setClock(now, now.Add(time.Minute))
 	p.Acquire(b, resource.Test)
-	free, agents := 0.02, resource.StallElevated // V0.sim-fixes (3): the headroom alone freezes nothing while memory does not stall
+	free, agents := 0.02, resource.StallElevated // the headroom alone freezes nothing while memory does not stall
 	e.SlotPolicy = resource.DefaultPolicy
 	e.SlotSignals = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: resource.StallOK, AgentsStall: agents}

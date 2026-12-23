@@ -11,8 +11,7 @@ import (
 	"time"
 )
 
-// PathInput is what the agents' PATH is made from (decision 0007,
-// V0.linux-without-nix).
+// PathInput is what the agents' PATH is made from (decision 0007).
 type PathInput struct {
 	// Config: the config's agentPath, put first; `~/` is the home folder.
 	Config []string

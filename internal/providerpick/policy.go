@@ -9,7 +9,7 @@ import (
 )
 
 // Allowed reports whether profile p may run for project under policy
-// (decision 0046, V0.provider-policy; decision 0047, V0.project-groups):
+// (decision 0046, decision 0047):
 //   - Provider-side: (len(p.Projects) == 0 && len(p.Groups) == 0), or
 //     project != nil and (p.Projects contains project.ID || (project.GroupID != ""
 //     && p.Groups contains project.GroupID)). Scratch threads (project == nil)

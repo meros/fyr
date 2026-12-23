@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// SPEC 0.5 V0.81: a deploy whose fyrd sources equal the running daemon's
+// a deploy whose fyrd sources equal the running daemon's
 // switches the web client only, without a drain or a restart.
 
 // sumFile holds a build's release.SourceSum, beside its fyrd.
@@ -45,7 +45,7 @@ func (d *Deployer) deployClient(ctx context.Context, run Runner, prog *Progress,
 	}
 	d.cancel = nil // past this point the switch happens; nothing cancels it
 	d.mu.Unlock()
-	prog.Client = true // V0.118 (3)
+	prog.Client = true
 	d.report(prog, "client", "", nil)
 	build, err := d.switchClient(context.WithoutCancel(ctx), run, dir, out, id)
 	if err != nil {
@@ -56,7 +56,7 @@ func (d *Deployer) deployClient(ctx context.Context, run Runner, prog *Progress,
 	return fmt.Sprintf("Fyr now runs build %s (%s); only the web client changed, so nothing restarted and open pages reload.", id, build), nil
 }
 
-// switchClient is the client-only path's end (V0.81): copy the built client
+// switchClient is the client-only path's end: copy the built client
 // into the build, point current at it (previous at the old one), and make the
 // front serve it. A failure puts the links back; the old client stays.
 func (d *Deployer) switchClient(ctx context.Context, run Runner, dir, out, id string) (string, error) {

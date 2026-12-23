@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// Sweeper runs the leftover tracker and the temp sweep on a clock
-// (V0.176, V0.worktree-sweep, V0.sweep-package): nothing before Start, so the
+// Sweeper runs the leftover tracker and the temp sweep on a clock: nothing before Start, so the
 // runner's CLIs are adopted after a restart and an adopted CLI is never taken
 // for a leftover; then the leftovers and the temp files at once and every
 // Every, and the worktrees on the first tick and every WorktreesEvery-th

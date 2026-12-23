@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// Host setup (SPEC 0.5 V0.208): the project setup of V0.116 for a host's mark.
+// Host setup: automated setup for a host's mark.
 // An agent run on the host picks the icon and colour the owner has not set
 // with the tool host_setup. The host keeps its agent's choice itself, apart
 // from the owner's marks (see core/hostmarks.go); the fronts show the owner's

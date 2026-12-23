@@ -40,7 +40,7 @@ func shortGrace(t *testing.T) {
 	t.Cleanup(func() { hookGrace = was })
 }
 
-// V0.worktree-slow-hook: the call returns the checked-out worktree while the
+// the call returns the checked-out worktree while the
 // hook runs, and the hook ends in its own time after the call.
 func TestASlowHookDoesNotHoldTheWorktree(t *testing.T) {
 	work, run := gitRepo(t)
@@ -63,7 +63,7 @@ func TestASlowHookDoesNotHoldTheWorktree(t *testing.T) {
 	}
 }
 
-// V0.worktree-slow-hook: a call that gave up leaves git running, and the retry
+// a call that gave up leaves git running, and the retry
 // returns that worktree as the one Fyr made.
 func TestARetryGetsTheWorktreeOfACallThatGaveUp(t *testing.T) {
 	work, run := gitRepo(t)
@@ -92,7 +92,7 @@ func TestARetryGetsTheWorktreeOfACallThatGaveUp(t *testing.T) {
 	}
 }
 
-// V0.worktree-slow-hook: git's own refusal still reaches the caller, and a
+// git's own refusal still reaches the caller, and a
 // hook that fails does not undo the worktree.
 func TestAFailedAddAndAFailedHook(t *testing.T) {
 	work, _ := gitRepo(t)

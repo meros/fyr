@@ -1,5 +1,4 @@
-// Package cdp is the one client of the Chrome DevTools protocol in pipe mode
-// (V0.cdp-client): the browser reads commands on its fd 3 and writes answers
+// Package cdp is the one client of the Chrome DevTools protocol in pipe mode: the browser reads commands on its fd 3 and writes answers
 // and events on its fd 4, each message JSON ended by a NUL. No port is
 // opened, so nothing else on the host can drive the browser. The screenshot
 // tool (internal/preview) and the desktop window (internal/desktop) both

@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.slot-queued-waits: a thread whose heavy job waits for room on the host
+// a thread whose heavy job waits for room on the host
 // moves without the owner, even when its PR is ready to merge.
 func TestSlotQueuedWaitsAheadOfReadyMerge(t *testing.T) {
 	t.Parallel()

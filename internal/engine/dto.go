@@ -31,8 +31,7 @@ func (e *Engine) build(t *core.Thread, now time.Time) api.Thread {
 }
 
 // buildWith is build with the thread's view, nil for none; it keeps
-// nothing, so a cold thread read from the store builds without being kept
-// (V0.cold-threads-engine). Call it with e.mu held.
+// nothing, so a cold thread read from the store builds without being kept. Call it with e.mu held.
 func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thread {
 	e.builds.Add(1)
 	if v == nil {
@@ -49,22 +48,22 @@ func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thre
 	}
 	att := core.ComputeWith(t, v, now, e.autoMergeOn)
 	vc := *v
-	vc.ChangesLook = nil // V0.65: served with the Changes tab, not on every push
+	vc.ChangesLook = nil // served with the Changes tab, not on every push
 	vd := &api.View{View: &vc}
 	vd.SnoozeUntil, vd.SnoozedAt = core.SnoozeOf(v)
 	vd.SnoozeWhenDone = core.SnoozedWhenDone(v)
 	vd.SnoozeWait = core.SnoozedWait(t, v, now)
 	changes := e.shown(t)
 	running := t.Running || t.RunningTasks() > 0
-	for i := range changes { // V0.97, V0.change-view: derived, never stored
+	for i := range changes { // derived, never stored
 		c := &changes[i]
-		if c.Phase.InFlight() && !c.Dismissed && !c.InMerge() { // V0.merge-in-flight: a started merge is not Ready
+		if c.Phase.InFlight() && !c.Dismissed && !c.InMerge() { // a started merge is not Ready
 			c.Ready = core.Ready(c.PR, running)
 		}
-		c.Need = core.ChangeNeedWith(t, &c.Change, e.autoMergeOn) // V0.101: the client only reads it
-		// V0.sensitive-pr: the agent's reason or the GitHub label.
+		c.Need = core.ChangeNeedWith(t, &c.Change, e.autoMergeOn) // the client only reads it
+		// the agent's reason or the GitHub label.
 		c.Sensitive = core.SensitiveWhy(&c.Change)
-		c.CIStale = core.CIStale(&c.Change) // V0.fresh-ci: the merge card says so
+		c.CIStale = core.CIStale(&c.Change) // the merge card says so
 	}
 	quiet := core.PushQuiet(t, att.State, e.autoMergeOn)
 	return api.Thread{Thread: t, Rev: e.revs[t.ID], Attention: att, View: vd, Unavailable: un, NewProject: e.draft(t), QuietUntil: e.quietUntil(t.ProjectID, now), PushQuiet: quiet,
@@ -73,7 +72,7 @@ func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thre
 		RootPrompt: e.threadRootPrompt(t), Usage: e.threadUsage(t.ID)}
 }
 
-// threadUsage is the thread's token total (V0.usage-ledger). Call it with
+// threadUsage is the thread's token total. Call it with
 // e.mu held.
 func (e *Engine) threadUsage(id string) *api.Usage {
 	if u := e.usage[id]; u != nil {
@@ -83,8 +82,7 @@ func (e *Engine) threadUsage(id string) *api.Usage {
 	return nil
 }
 
-// SetThreadUsage takes a thread's token total from the meter
-// (V0.usage-ledger). The meter calls it right after it wrote a report and
+// SetThreadUsage takes a thread's token total from the meter. The meter calls it right after it wrote a report and
 // before the agent reports the run's end, so that apply's DTO carries the
 // new total. It calls no dependency and takes e.mu only to store the total.
 func (e *Engine) SetThreadUsage(thread string, u api.Usage) {
@@ -94,8 +92,8 @@ func (e *Engine) SetThreadUsage(thread string, u api.Usage) {
 }
 
 // threadRootPrompt is why the thread's root run requests cannot ask for a
-// password on this host, read only when it has one (V0.149 (4)). Called
-// under e.mu, it reads only the value rootrun kept (V0.root-prompt-off-lock);
+// password on this host, read only when it has one. Called
+// under e.mu, it reads only the value rootrun kept;
 // Tick refreshes it outside the lock.
 func (e *Engine) threadRootPrompt(t *core.Thread) string {
 	if hasRootOffer(t) {
@@ -120,7 +118,7 @@ func (e *Engine) Snapshot() []api.Thread { return e.SnapshotWhere(nil) }
 // keep runs under e.mu on the record: it only reads it. A DTO holds the
 // record itself, as commit's DTO does: a record is never changed in place,
 // so a JSON clone of every thread under the lock bought nothing and cost
-// most of the hold (V0.settled-lock-cost).
+// most of the hold.
 func (e *Engine) SnapshotWhere(keep func(*core.Thread) bool) []api.Thread {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -131,7 +129,7 @@ func (e *Engine) SnapshotWhere(keep func(*core.Thread) bool) []api.Thread {
 			out = append(out, e.build(t, now))
 		}
 	}
-	for id, r := range e.cold { // V0.cold-threads-engine: their rows
+	for id, r := range e.cold { // their rows
 		if keep == nil || keep(r.t) {
 			out = append(out, e.coldDTO(id, r, now))
 		}
@@ -141,7 +139,7 @@ func (e *Engine) SnapshotWhere(keep func(*core.Thread) bool) []api.Thread {
 }
 
 // liveThreads are the thread records as they stand, for a reader that needs
-// no DTO (V0.settled-lock-cost): the lock is held only to copy the pointers.
+// no DTO: the lock is held only to copy the pointers.
 // A record is never changed in place; never change one either.
 func (e *Engine) liveThreads() []*core.Thread {
 	e.mu.Lock()
@@ -153,7 +151,7 @@ func (e *Engine) liveThreads() []*core.Thread {
 	return out
 }
 
-// Index lists every thread as id, rev and attention state (V0.state-index),
+// Index lists every thread as id, rev and attention state,
 // without building the thread DTOs: a device diffs it against its stored copy.
 func (e *Engine) Index() []api.IndexEntry {
 	e.mu.Lock()
@@ -164,16 +162,15 @@ func (e *Engine) Index() []api.IndexEntry {
 		att := core.ComputeWith(t, e.view(t.ID), now, e.autoMergeOn)
 		out = append(out, api.IndexEntry{ID: t.ID, Rev: e.revs[t.ID], State: string(att.State)})
 	}
-	for id, r := range e.cold { // V0.cold-threads-engine: the attention it went cold with
+	for id, r := range e.cold { // the attention it went cold with
 		out = append(out, api.IndexEntry{ID: id, Rev: e.revs[id], State: string(r.att.State)})
 	}
 	return out
 }
 
 // ThreadsByID builds the named threads only, in the order asked; one the host
-// does not have is left out (V0.state-index). A cold thread is its row; with
-// full it is read whole from the store and built, and not kept
-// (V0.cold-threads-engine).
+// does not have is left out. A cold thread is its row; with
+// full it is read whole from the store and built, and not kept.
 func (e *Engine) ThreadsByID(ids []string, full bool) []api.Thread {
 	type rec struct {
 		t *core.Thread
@@ -220,7 +217,7 @@ func (e *Engine) ThreadsByID(ids []string, full bool) []api.Thread {
 }
 
 // ThreadSource names a thread whose turns are Fyr's own job for the usage
-// ledger (V0.usage-jobs): a project's setup run is "job:setup"; any other
+// ledger: a project's setup run is "job:setup"; any other
 // thread is "". The agent calls it outside e.mu.
 func (e *Engine) ThreadSource(thread string) string {
 	e.mu.Lock()
@@ -233,7 +230,7 @@ func (e *Engine) ThreadSource(thread string) string {
 	return ""
 }
 
-// ThreadTitles names threads for the usage page (V0.usage-page); a thread
+// ThreadTitles names threads for the usage page; a thread
 // the host no longer has is left out.
 func (e *Engine) ThreadTitles(ids []string) map[string]string {
 	e.mu.Lock()
@@ -264,7 +261,7 @@ func (e *Engine) ProjectNames(ids []string) map[string]usage.ProjectName {
 }
 
 // attentionWhy is the words of an attention beside its state: Tick sends the
-// thread again when they change with the clock alone (V0.thread-claims: a
+// thread again when they change with the clock alone (a
 // quota wait that turns to "resuming", a wake-up that gains its date).
 func attentionWhy(a core.Attention) string {
 	return a.Reason + "\x00" + a.Word + "\x00" + a.Subject

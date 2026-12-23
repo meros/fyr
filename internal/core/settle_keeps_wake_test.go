@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// SPEC 7.4, V0.settle-keeps-wake: a wake-up (a watch on a time or a quota
+// SPEC 7.4, a wake-up (a watch on a time or a quota
 // reset, then notify) stays armed while the thread is settled. When it
 // fires, the thread is no longer settled and its agent gets the note.
 func TestSettledThreadKeepsItsWake(t *testing.T) {
@@ -47,7 +47,7 @@ func TestSettledThreadKeepsItsWake(t *testing.T) {
 	}
 }
 
-// V0.settle-keeps-wake: archive still suspends a wake-up, and a watch on a
+// archive still suspends a wake-up, and a watch on a
 // change still waits while the thread is settled.
 func TestArchiveStillSuspendsWake(t *testing.T) {
 	t.Parallel()
@@ -69,7 +69,7 @@ func TestArchiveStillSuspendsWake(t *testing.T) {
 	}
 }
 
-// V0.settle-keeps-wake: a wake-up SettleWakeAhead or more ahead does not
+// a wake-up SettleWakeAhead or more ahead does not
 // keep the work going on, so "settle when done" (settle_request) settles the
 // thread; a nearer one still does.
 func TestFarWakeIsNotWorkGoingOn(t *testing.T) {
@@ -82,7 +82,7 @@ func TestFarWakeIsNotWorkGoingOn(t *testing.T) {
 		"near": {SettleWakeAhead - time.Minute, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			// A delivery settles by itself on a project that settles (V0.delivered).
+			// A delivery settles by itself on a project that settles.
 			th, v := &Thread{ID: "t_1", Changes: []Change{{ID: "c_1", Kind: KindCode, Phase: PhaseLanded, PR: &PR{State: PRMerged}, Done: &DoneMark{At: ct0, By: ByObserved, Reason: "merged"}}}}, &View{}
 			at := ct0.Add(c.ahead)
 			step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", Then: "notify", When: When{Kind: WhenAt, At: &at}}}, ct0)

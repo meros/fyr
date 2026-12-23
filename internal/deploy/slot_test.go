@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.86: the self-deploy's `make test` holds a slot while it
+// the self-deploy's `make test` holds a slot while it
 // runs; the build takes none; a deploy whose wait ends runs no tests.
 func TestV086DeployTestTakesASlot(t *testing.T) {
 	d, _, steps := newDeployer(t, "")

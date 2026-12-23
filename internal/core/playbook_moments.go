@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Stage moments (V0.playbook-moments): what Fyr does by itself when a merged
+// Stage moments: what Fyr does by itself when a merged
 // change moves among its project's stages. A stage the owner checks opens a
 // question card when the change gets there; a stage with a deploy command
 // gets a Run card when the stage before it holds the change. Both put the

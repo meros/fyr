@@ -1,6 +1,6 @@
-// V0.agents-unit (decision 0036 (B), #221): with the module's agents slice
+// decision 0036 (B), #221: with the module's agents slice
 // each thread runs in a scope of its own outside fyrd's unit; without it, or
-// without permission, the V0.80 layout stays. The cgroupfs is a plain
+// without permission, the unit layout stays. The cgroupfs is a plain
 // directory and the probe is faked.
 package cgroup
 
@@ -133,7 +133,7 @@ func TestAgentsUnitScopeNames(t *testing.T) {
 		"fyr-agent-t_a.x.scope":   "",
 		"other.scope":             "",
 		"fyr-agent-t_a.service":   "",
-		"fyr-agent-probe-1.scope": "", // V0.probe-scope: the probe is no thread
+		"fyr-agent-probe-1.scope": "", // the probe is no thread
 	} {
 		n, g, ok := ScopeThread(base)
 		got := ""
@@ -201,7 +201,7 @@ func TestAgentsUnitSwitchKeepsRunningThreads(t *testing.T) {
 		return "/" + slice + "/" + scopePrefix + "probe-" + strconv.Itoa(o.PID) + scopeSuffix, "0", nil
 	}
 	old := Setup(Options{Budget: o.Budget, FS: o.FS, Self: o.Self, PID: o.PID, Probe: o.Probe, Logf: l.logf}) // the fyrd before
-	// V0.job-limits: the CLI starts in its cli/ leaf.
+	// the CLI starts in its cli/ leaf.
 	legacyDir := filepath.Dir(old.Thread("t_old"))
 	write(t, filepath.Join(legacyDir, CLIDir, "cgroup.procs"), "100\n")
 	o.Self = filepath.Join(t.TempDir(), "self")

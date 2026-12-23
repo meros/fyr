@@ -8,10 +8,10 @@ import (
 )
 
 // command is exec.Command with a bare binary name looked up on the PATH of
-// env, the environment the process will run with (V0.runner-lookpath).
+// env, the environment the process will run with.
 // exec.Command looks a bare name up on the calling process's own PATH: the
 // runner lives in the launcher, which keeps the unit's minimal PATH, while
-// fyrd hands the agent the login shell's PATH (V0.linux-without-nix). On a
+// fyrd hands the agent the login shell's PATH. On a
 // plain Linux install the CLI is in ~/.local/bin, on the agent's PATH and not
 // on the launcher's, so no thread could start.
 func command(bin string, args []string, env []string) *exec.Cmd {

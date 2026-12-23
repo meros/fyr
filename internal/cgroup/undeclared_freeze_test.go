@@ -1,4 +1,4 @@
-// V0.164 section 7 and 12.5 (F3, F11): the job roots of an undeclared episode and all their descendants move into
+// The job roots of an undeclared episode and all their descendants move into
 // agents/<thread>/undeclared/ and freeze; the CLI and what it keeps running stay where they are.
 package cgroup
 

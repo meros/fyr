@@ -40,7 +40,7 @@ func (b *browser) next(t *testing.T) Msg {
 
 func (b *browser) write(s string) { b.out.Write(append([]byte(s), 0)) }
 
-// V0.cdp-client: a call carries its session and params ({} for nil) and
+// a call carries its session and params ({} for nil) and
 // returns its answer's result; an error answer is the call's error.
 func TestCallAnswers(t *testing.T) {
 	c, b := pair(t, nil)

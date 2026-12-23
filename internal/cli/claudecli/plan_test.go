@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.agent-plan: a main-agent TodoWrite is also a Plan; a subagent's is not.
+// a main-agent TodoWrite is also a Plan; a subagent's is not.
 func TestTodoWritePlan(t *testing.T) {
 	t.Parallel()
 	in := `{"type":"assistant","parent_tool_use_id":null,"message":{"role":"assistant","content":[

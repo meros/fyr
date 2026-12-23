@@ -12,24 +12,23 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// The engine's dependencies on the rest of the host (V0.182). The host's
+// The engine's dependencies on the rest of the host. The host's
 // wiring (cmd/fyrd) sets each group once, as one value, before it serves;
 // tests set the fields they need. Every group is embedded in Engine, or in
 // its Guard (SlotDeps, UndeclaredDeps, RerunDeps), so its fields read as e.X.
 //
-// The lock rule (V0.147): the engine calls every func and method in these
+// The lock rule: the engine calls every func and method in these
 // groups without e.mu. They take their own locks (the agent manager's, the
 // pool's, the job tracker's, the sampler's) and may call back into the
 // engine; under e.mu that is the cycle that hung fyrd on 17 Nov (#206).
 // guardDeps (deps_test.go) checks every func field, and the hooks set on
 // Engine and its Guard themselves (SubagentLive, FolderEnv, RunProbe,
-// RootPrompt, FetchIcon)
-// (V0.root-prompt-off-lock).
+// RootPrompt, FetchIcon).
 //
 // A field left nil turns its feature off, as each one says.
 
 // AgentState is a snapshot of one thread's agent process state for
-// thread-state invariant checks (V0.thread-invariants).
+// thread-state invariant checks.
 type AgentState struct {
 	Live      bool
 	Starting  bool
@@ -40,8 +39,7 @@ type AgentState struct {
 	LastOut   time.Time
 	OpenTools int
 	Judging   int
-	// Answered: the turn's last output is the agent's reply
-	// (V0.agy-steer-reply-stored); its silence is not a stuck run.
+	// Answered: the turn's last output is the agent's reply; its silence is not a stuck run.
 	Answered bool
 }
 
@@ -50,45 +48,41 @@ type AgentDeps struct {
 	// Agents runs agent effects (*agent.Manager).
 	Agents Agents
 	// AgentInspect snapshots live agent processes and starts in flight, with
-	// no I/O (V0.thread-invariants). Optional.
+	// no I/O. Optional.
 	AgentInspect func() map[string]AgentState
-	// Titler makes a thread title from its conversation (V0.108); nil: this
+	// Titler makes a thread title from its conversation; nil: this
 	// host makes none.
 	Titler Titler
-	// Searcher picks threads for the owner's words (V0.ai-search); nil: this
+	// Searcher picks threads for the owner's words; nil: this
 	// host has no AI search.
 	Searcher Searcher
 	// Providers runs the provider commands' effect (3.16); nil: this host
 	// has no providers.
 	Providers Providers
-	// AttachmentExists checks ids in thread.create and thread.send (V0.18).
+	// AttachmentExists checks ids in thread.create and thread.send.
 	AttachmentExists func(id string) bool
-	// ProfileExists checks the target of thread.handover (V0.45); nil
+	// ProfileExists checks the target of thread.handover; nil
 	// accepts any.
 	ProfileExists func(id string) bool
-	// ProfileList returns the host's configured profiles (decision 0046,
-	// V0.provider-policy) for server-side provider isolation and policy
+	// ProfileList returns the host's configured profiles (decision 0046) for server-side provider isolation and policy
 	// resolution; nil skips provider-list checks.
 	ProfileList func() []provider.Profile
 	// HandoverIn starts the session of a thread handed in from another host
-	// (the agent manager's 3-rung ladder, V0.trans-host-handover); HandIn
-	// calls it (V0.engine-handin). nil: this host takes no hand-ins.
+	// (the agent manager's 3-rung ladder); HandIn
+	// calls it. nil: this host takes no hand-ins.
 	HandoverIn func(threadID string, req core.HandoverInReq) (core.HandoverInResult, error)
 	// AccountOf names the account a profile runs on, as its quota identity
-	// (two profiles on one login give one); nil or "" takes the profile id
-	// (V0.quota-account-out).
+	// (two profiles on one login give one); nil or "" takes the profile id.
 	AccountOf func(profile string) string
 	// SystemAgentResolve names the provider and the model a system job runs
-	// on now, or why it cannot run (V0.115); nil: Settings shows the
+	// on now, or why it cannot run; nil: Settings shows the
 	// setting only.
 	SystemAgentResolve func(job string) (profile, model string, err error)
 	// SystemAgentProviders lists the providers the setting can pick.
 	SystemAgentProviders func() []SystemProvider
-	// QuotaReset resolves a provider's quota window reset time
-	// (V0.quota-reset-wake); nil refuses quota watches.
+	// QuotaReset resolves a provider's quota window reset time; nil refuses quota watches.
 	QuotaReset func(ctx context.Context, provider, window string) (resolvedWindow string, resetsAt time.Time, err error)
-	// QuotaSnapshot reads the cached quota statuses without network I/O
-	// (V0.quota-reset-wake).
+	// QuotaSnapshot reads the cached quota statuses without network I/O.
 	QuotaSnapshot func() []quota.Status
 }
 
@@ -99,31 +93,30 @@ type OutsideDeps struct {
 	// OnPR is called when a thread gets a new PR, so the poller looks now.
 	OnPR func(threadID string)
 	// RefreshPR reads the thread's PRs now and returns when Fyr has them, or
-	// when ctx ends (V0.199). nil: Fyr goes by its last read.
+	// when ctx ends. nil: Fyr goes by its last read.
 	RefreshPR func(ctx context.Context, threadID string)
-	// Forge is the code host: it opens PRs (V0.pr-create-tool), reads a
-	// PR's files at a merge ask (V0.merge-brief) and serves the merge
+	// Forge is the code host: it opens PRs, reads a
+	// PR's files at a merge ask and serves the merge
 	// train. nil: this host cannot open PRs via MCP, the merge card shows
 	// only the agent's brief, and the train cancels no runner job.
 	Forge Forge
-	// OnAttention is called when a thread's attention state changes (push,
-	// SPEC 0.5 V0.15). prev is "" for a new thread.
+	// OnAttention is called when a thread's attention state changes (push). prev is "" for a new thread.
 	OnAttention func(d api.Thread, prev core.State)
 }
 
 // Forge is the code host the engine reaches past the host, by what the
 // engine does with it; GitHub (*github.Client) is fyrd's. It takes its own
-// locks: the engine calls it without e.mu (V0.147).
+// locks: the engine calls it without e.mu.
 type Forge interface {
 	// MergeChecked reads the PR at url again and merges it with method
-	// unless the host would refuse, or its head is not head (V0.43, V0.97).
+	// unless the host would refuse, or its head is not head.
 	MergeChecked(ctx context.Context, url, method, head string) (string, error)
 	// RerunFailed re-runs the failed runs of the PR's head.
 	RerunFailed(ctx context.Context, url string) (string, error)
 	// CreatePR opens a pull request from the checkout req.Dir and returns
-	// its URL (V0.pr-create-tool).
+	// its URL.
 	CreatePR(ctx context.Context, req PRCreate) (string, error)
-	// MergeFacts reads a PR's files, and its diff when diff (V0.merge-brief).
+	// MergeFacts reads a PR's files, and its diff when diff.
 	MergeFacts(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error)
 	// CommitStatus is the state of the newest commit status name on sha.
 	CommitStatus(ctx context.Context, repo, sha, name string) (string, error)
@@ -133,19 +126,19 @@ type Forge interface {
 	CancelRun(ctx context.Context, repo, id string) error
 }
 
-// DeployDeps are the deployer's (V0.83, V0.111, V0.126); nil: this host
+// DeployDeps are the deployer's; nil: this host
 // deploys nothing.
 type DeployDeps struct {
 	// DeployGate checks a checkout before Fyr approves a deploy ask by
-	// itself (V0.111): its HEAD, or why the ask waits for the owner. nil:
+	// itself: its HEAD, or why the ask waits for the owner. nil:
 	// no deploy ask is approved by itself.
 	DeployGate func(ctx context.Context, dir string) (commit, why string)
 	// DeployBusy: a deploy builds or a new build waits out its probation.
 	DeployBusy func() bool
-	// DeployNow runs host.deployNow's effect (V0.83): the deployer stops its
+	// DeployNow runs host.deployNow's effect: the deployer stops its
 	// drain.
 	DeployNow func() error
-	// UpdateNow runs host.updateNow's effect (V0.126): install the newest
+	// UpdateNow runs host.updateNow's effect: install the newest
 	// release now.
 	UpdateNow func() error
 	// SetupFix runs host.setupFix's effect (decision 0037): one setup wizard
@@ -171,12 +164,12 @@ type SlotDeps struct {
 	JobReset func(class string) bool
 	// SlotAIMD adapts the pool's budget at each tick (decision 0029 S4).
 	SlotAIMD *guard.AIMD
-	// V0.admission-tidy: SlotClassNeed is the need of thread's heavy command
+	// SlotClassNeed is the need of thread's heavy command
 	// of class, as admission predicts it (the gate admits a heavier second
 	// command for the difference); SlotBaseline takes thread's job baseline at
 	// the gate's grant (its memory and CPU so far, and memory.peak reset).
 	SlotClassNeed func(thread, class string) resource.Need
-	// V0.instant-gate-hold: SlotClassTiny says thread's heavy command of class
+	// SlotClassTiny says thread's heavy command of class
 	// proves tiny memory (Learned.TinyMemory), so the memory gate skips
 	// recovery draining and mild memory short for it.
 	SlotClassTiny func(thread, class string) bool
@@ -186,9 +179,9 @@ type SlotDeps struct {
 	SlotFreeze func(owner string) bool
 	SlotThaw   func(owner string)
 	// SlotEmpty says the frozen job cgroup of owner holds no process any more
-	// (its job ended): the freeze holds nothing and is released (V0.guard-tidy).
+	// (its job ended): the freeze holds nothing and is released.
 	SlotEmpty func(owner string) bool
-	// V0.guard-wake (decision 0036 E3, E6): SlotMem is a thread's memory now,
+	// decision 0036 E3, E6: SlotMem is a thread's memory now,
 	// kept at a freeze for the wake rule; FrozenUsec is how long a thread's
 	// job (or undeclared work) cgroup has been frozen in all (frozen_usec),
 	// false where the kernel does not say.
@@ -200,7 +193,7 @@ type SlotDeps struct {
 	GuardService func(thread string) bool
 }
 
-// UndeclaredDeps are V0.164's: heavy work nobody declared. Undeclared lists
+// UndeclaredDeps are for heavy work nobody declared. Undeclared lists
 // the flagged threads (the detector's published view); UndeclaredFreeze and
 // UndeclaredThaw move a thread's undeclared work in and out of its frozen
 // cgroup; the others are the owner's commands. All optional.
@@ -213,11 +206,11 @@ type UndeclaredDeps struct {
 	UndeclaredEmpty func(thread string) bool
 	// UndeclaredRootsMem is the resident memory of the roots of thread's
 	// episode and their descendants; false when thread is not flagged
-	// (V0.guard-tidy: the work holds little of the thread's memory).
+	// (the work holds little of the thread's memory).
 	UndeclaredRootsMem func(thread string) (uint64, bool)
 	// UndeclaredFlagNow flags at once the thread whose work grew most over
 	// the memory threshold, without the detector's window, and returns it
-	// ("" for none; V0.freeze-fast-class-name).
+	// ("" for none).
 	UndeclaredFlagNow func() string
 	// Decision 0032 slice 2: UndeclaredUnits lists the parts of a thread's
 	// undeclared work, UndeclaredRotate lets one run and freezes the others,
@@ -227,18 +220,18 @@ type UndeclaredDeps struct {
 	UndeclaredFaults   func(thread string) uint64
 	UndeclaredSettings func(args map[string]any) error
 	HeavyRemove        func(pattern string) bool
-	// ServicePatterns adds or removes a service pattern (V0.services-not-jobs).
+	// ServicePatterns adds or removes a service pattern.
 	ServicePatterns func(add, remove string) error
 	HeavyRefused    func(class string)
-	// HeavySoft says a class is learned (V0.209): it never waits.
+	// HeavySoft says a class is learned: it never waits.
 	HeavySoft func(class string) bool
 	// LateAdmitted hears that thread's flagged work was admitted late under
-	// class (V0.late-admission): the job records and the job's cgroup take it
+	// class: the job records and the job's cgroup take it
 	// as a gate's admission, needle the text its processes are found by.
 	LateAdmitted func(thread, class, needle string)
 }
 
-// QuietDeps are V0.195's: the CPU time a thread and everything it started
+// QuietDeps report the CPU time a thread and everything it started
 // used so far (false without cgroups: no detection then), and whether its
 // work is frozen. Optional.
 type QuietDeps struct {
@@ -246,7 +239,7 @@ type QuietDeps struct {
 	ThreadFrozen  func(thread string) bool
 }
 
-// LeftoverDeps are V0.176's: leftover processes and temporary files.
+// LeftoverDeps track leftover processes and temporary files.
 // LeftoverSweep looks now (a run ended, a thread settled); the others are
 // the owner's commands and the agent's keep_process. All optional.
 type LeftoverDeps struct {
@@ -255,7 +248,6 @@ type LeftoverDeps struct {
 	LeftoverKeep    func(id string, d time.Duration) error
 	LeftoverDeclare func(thread string, pid int, match string, d time.Duration, why string) error
 	TempRemove      func(path string) error
-	// ThreadPorts is the TCP ports the thread's processes listen on
-	// (V0.forwarded-ports); nil when the host cannot tell.
+	// ThreadPorts is the TCP ports the thread's processes listen on; nil when the host cannot tell.
 	ThreadPorts func(thread string) []int
 }

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// V0.heavy-hold-in-call: a heavy command that cannot be admitted yet waits
+// a heavy command that cannot be admitted yet waits
 // inside its tool call. The gate hook holds its answer until the pool grants
 // the thread its admission or the gate releases it, and then lets the command
 // run: no deny, no "[Fyr] … admitted now" wake, no rerun. A refusal used to
@@ -18,8 +18,7 @@ import (
 //
 // The hold keeps the thread where HeavyGate put it (the pool's queue, the
 // gate's hold, the gate's paced release, a killed job's rerun), so the row
-// shows it as waiting with the reason (V0.slot-queued-waits,
-// V0.gate-hold-visible). A grant or a release that finds a held call signals
+// shows it as waiting with the reason. A grant or a release that finds a held call signals
 // it instead of waking the thread, and the call asks HeavyGate again. Past
 // HeavyHoldCap the call is answered with today's deny: the place is kept, and
 // the grant or release then wakes the thread once, as before.
@@ -42,13 +41,11 @@ type heldWait struct {
 	end    chan core.HoldEnded
 	// waiting: the gate refused the call once and it waits now, under
 	// heavyMu. A call is registered before its first ask, so that a grant
-	// during that ask signals it, but it counts as held only from here
-	// (V0.heavy-hold-flake).
+	// during that ask signals it, but it counts as held only from here.
 	waiting bool
 }
 
-// HeavyAdmit answers the gate hook for c and holds the call while c waits
-// (V0.heavy-hold-in-call). ctx ends the wait: its cause, an core.HoldEnded,
+// HeavyAdmit answers the gate hook for c and holds the call while c waits. ctx ends the wait: its cause, an core.HoldEnded,
 // says how; any other end is the process's, and the thread leaves the queue.
 func (g *Guard) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	if ctx == nil {
@@ -57,7 +54,7 @@ func (g *Guard) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	w := g.addHeld(c)
 	defer g.dropHeld(c, w)
 	start := g.host.Now()
-	// V0.subagent-admission: a refusal names the actor a later wake is for. A
+	// a refusal names the actor a later wake is for. A
 	// held call is owed no wake, so its refusals leave the earlier actor; only
 	// a deny names this one.
 	prevBy, hadBy := g.heldByOf(c.Thread)
@@ -65,14 +62,13 @@ func (g *Guard) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	if r == "" {
 		g.clearOwed(c.Thread)
 		if why != "" {
-			// Queued and granted within this first look
-			// (V0.heavy-gate-queued-race): the wait still counts.
+			// Queued and granted within this first look: the wait still counts.
 			return HeavyAnswer{Note: g.waitedNote(start, why)}
 		}
 		return HeavyAnswer{}
 	}
 	g.restoreHeldBy(c.Thread, prevBy, hadBy)
-	g.markWaiting(c, w) // V0.heavy-hold-flake: only now does the call wait
+	g.markWaiting(c, w) // only now does the call wait
 	limit := g.HeavyHoldCap
 	if limit == 0 {
 		limit = DefaultHeavyHoldCap
@@ -110,7 +106,7 @@ func (g *Guard) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 			default:
 			}
 			if !g.waitsSomewhere(c.Thread) {
-				// V0.held-call-keeps-place: its place went while it was held
+				// its place went while it was held
 				// (an earlier sweep took it); the refusal says the place is
 				// kept, so the call asks for it again first.
 				r2, _ := g.heavyGate(c)
@@ -143,7 +139,7 @@ func (g *Guard) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	}
 }
 
-// heldByOf is the actor a wake on thread is for now (V0.subagent-admission).
+// heldByOf is the actor a wake on thread is for now.
 func (g *Guard) heldByOf(thread string) (subAgent, bool) {
 	g.engineMu.Lock()
 	defer g.engineMu.Unlock()
@@ -319,7 +315,7 @@ func (g *Guard) markWaiting(c HeavyCall, w *heldWait) {
 // A call that was denied with its place kept (the cap, the owner) is still
 // owed its one wake, even when another held call takes the grant.
 //
-// V0.heavy-hold-flake: inside the guard's tick the signal waits until the
+// inside the guard's tick the signal waits until the
 // tick has stored its state. The guard releases the gate in guard.Run but
 // stores "memory is fine" (gs.Short) only after it; a call signalled in
 // between asked again, read "memory is short" and was held for another
@@ -350,8 +346,7 @@ func (g *Guard) signalHeldLocked(thread string) {
 	}
 }
 
-// guardDone delivers the signals the guard's tick held back
-// (V0.heavy-hold-flake); call it after the tick stored its state.
+// guardDone delivers the signals the guard's tick held back; call it after the tick stored its state.
 func (g *Guard) guardDone() {
 	g.heavyMu.Lock()
 	defer g.heavyMu.Unlock()

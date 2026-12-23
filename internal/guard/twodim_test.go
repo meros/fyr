@@ -1,4 +1,4 @@
-// V0.163 (the owner's addition): CPU and memory are admitted as two resources, so a CPU-heavy job runs next to a
+// CPU and memory are admitted as two resources, so a CPU-heavy job runs next to a
 // memory-heavy one, and the wait names the resource that binds.
 package guard
 
@@ -38,7 +38,7 @@ func TestV163TwoMemoryHeavyJobsDoNotFitTheRealHeadroom(t *testing.T) {
 	tight.Headroom = f(0.4) // 5.2 GB really free; 1.3 GB of it is the reserve
 	memHeavy := resource.Need{CPU: 0.6, Mem: 6 * gb}
 	ok, why, res := Decide(resource.DefaultPolicy, tight, resource.Full, 2, []resource.Need{memHeavy}, memHeavy)
-	// V0.admission-memory: the host's headroom binds, not the budget (7 GB of it free).
+	// the host's headroom binds, not the budget (7 GB of it free).
 	if ok || res != resource.ResHeadroom || resource.Wire(res) != resource.ResMem || !strings.Contains(why, "memory,") {
 		t.Fatalf("%v %q %q", ok, why, res)
 	}

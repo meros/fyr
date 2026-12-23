@@ -29,9 +29,9 @@ func openHost(cfg config, data string, kept map[string]bool) *host {
 		log.Fatal(err)
 	}
 	eng := engine.New(st)
-	log.SetOutput(io.MultiWriter(log.Writer(), eng.LogTap())) // V0.load-invariants: a card shows the guard's last lines
-	eng.Kept = kept                                           // V0.90
-	eng.ColdAfter = coldAfter                                 // V0.cold-threads: before Load, whose end makes the first pass
+	log.SetOutput(io.MultiWriter(log.Writer(), eng.LogTap())) // a card shows the guard's last lines
+	eng.Kept = kept
+	eng.ColdAfter = coldAfter // before Load, whose end makes the first pass
 	for _, r := range cfg.ScratchRoots {
 		eng.ScratchRoots = append(eng.ScratchRoots, hostfs.ExpandHome(r, home()))
 	}
@@ -42,7 +42,7 @@ func openHost(cfg config, data string, kept map[string]bool) *host {
 	for _, r := range cfg.ScanRoots {
 		folders.ScanRoots = append(folders.ScanRoots, hostfs.ExpandHome(r, home()))
 	}
-	// V0.50: providers come from Settings → Providers.
+	// providers come from Settings → Providers.
 	reg := &provider.Registry{DB: st, Secrets: secrets.Files(filepath.Join(data, "secrets")), Home: home(),
 		PermissionMode: cfg.PermissionMode, Getenv: os.Getenv, InUse: eng.ThreadsOn, AutoCheck: true}
 	detectHost := provider.Host{Home: home(), Getenv: os.Getenv}

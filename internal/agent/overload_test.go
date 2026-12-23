@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// V0.overload-retry: the CLI ends the run with the provider's passing failure
+// the CLI ends the run with the provider's passing failure
 // as its error; the class is overloaded, so the thread waits and Fyr retries.
 // A request the provider refuses every time stays a plain API failure.
 func TestOverloadFailureFromAnErroredResult(t *testing.T) {

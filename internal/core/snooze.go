@@ -21,12 +21,12 @@ func init() {
 				return Result{}, fmt.Errorf("%w: until must be a future RFC 3339 time", ErrBadArgs)
 			}
 			Snooze(v, until, now)
-			t.PinnedAt = nil // V0.104
+			t.PinnedAt = nil
 			v.SeenAt = now
 			return Result{}, nil
 		}})
 
-	// V0.185: until work is done. Off with a reason when no work goes on or
+	// until work is done. Off with a reason when no work goes on or
 	// the thread needs the owner, so nothing is hidden silently.
 	register(&OwnerCommand{Name: "thread.snoozeWhenDone", Label: "Snooze until work is done", Bulk: true,
 		Available: func(t *Thread, v *View, now time.Time) string {
@@ -40,7 +40,7 @@ func init() {
 		},
 		Apply: func(t *Thread, v *View, _ Args, now time.Time) (Result, error) {
 			SnoozeWhenDone(v, now)
-			t.PinnedAt = nil // V0.104
+			t.PinnedAt = nil
 			v.SeenAt = now
 			return Result{}, nil
 		}})

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.job-limits: a runner that sizes its workers from the host's CPUs gets the
+// a runner that sizes its workers from the host's CPUs gets the
 // flag to add in the gate hook's notice.
 func TestWorkerHint(t *testing.T) {
 	cases := []struct {
@@ -22,7 +22,7 @@ func TestWorkerHint(t *testing.T) {
 		{"npx playwright test && turbo run test", []string{"--workers=3", "--concurrency=3"}},
 		{"go test ./...", nil},
 		{"git commit -m 'turbo test'", nil},
-		// V0.late-admission: quoted text and heredocs run nothing.
+		// quoted text and heredocs run nothing.
 		{"git commit -F - <<'EOF'\nBump turbo 6 and playwright test runs\nEOF", nil},
 		{`git commit -m "use turbo 6 for the build"`, nil},
 		{`gh pr create --body "runs npx playwright test e2e/"`, nil},

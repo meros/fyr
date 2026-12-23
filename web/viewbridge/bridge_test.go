@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.viewer-zoom: a script goes first in the page's head, never before its doctype (the page would lay out in quirks
+// a script goes first in the page's head, never before its doctype (the page would lay out in quirks
 // mode) and never into a <header>.
 func TestPrepend(t *testing.T) {
 	for _, c := range []struct{ in, want string }{

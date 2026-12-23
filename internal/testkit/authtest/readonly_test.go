@@ -27,7 +27,7 @@ func concrete(pat string) (method, path string) {
 	return method, path
 }
 
-// V0.readonly-client (decision 0042 slice 1, rule 2's second test): a phone
+// decision 0042 slice 1, rule 2's second test: a phone
 // switched to read-only on one install, with the owner socket there, is
 // read-only on the other install too. Every write command and every write
 // route it sends, to its own host or to the other host over the link, is 403
@@ -77,8 +77,8 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 		out, _ := json.Marshal([]any{st["threads"], st["projects"], st["goals"], st["projectGroups"], st["hostMarks"]})
 		return string(out)
 	}
-	// V0.readonly-roster-settled: the phone's read-only switch is said before its
-	// add (V0.readonly-from-the-start), so b can refuse it while the add is still
+	// the phone's read-only switch is said before its
+	// add, so b can refuse it while the add is still
 	// on its way from a. The count is taken once b holds all a said of devices.
 	until(t, "b to hold every device statement a holds", func() bool {
 		return deviceStatements(t, b) == deviceStatements(t, a)
@@ -124,7 +124,7 @@ func TestAReadOnlyPhoneWritesNothingOnAnyHost(t *testing.T) {
 		locked(pat+" at b from a front that does not say so", code, body)
 	}
 	// A change of who is trusted is refused as such: no unlock would help
-	// (V0.passkey-unlock, rule 5), so the client opens no unlock sheet for it.
+	// (rule 5), so the client opens no unlock sheet for it.
 	refused := func(what string, c access.Class, code int, body string) {
 		t.Helper()
 		if c != access.Trust {

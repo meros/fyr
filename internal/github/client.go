@@ -10,7 +10,7 @@ import (
 )
 
 // Client is fyrd's one way to GitHub. It owns the gh runners (act and poll,
-// both counted by one meter and paced by one budget, V0.173, V0.178), the
+// both counted by one meter and paced by one budget), the
 // conditional reads by ETag, the facts kept of repos, branches, deployments
 // and the login's scopes (cache.go, scopes.go), and the PR tab's details.
 // fyrd makes one at start; a test makes its own.
@@ -51,7 +51,7 @@ type Options struct {
 	// GhIn runs gh in a checkout; nil is ghclient.GhIn.
 	GhIn func(dir string) ghclient.Runner
 	// KV keeps the facts, the budget's waits and the poller's state across
-	// restarts (V0.persist-runtime-state); nil keeps them in memory.
+	// restarts; nil keeps them in memory.
 	KV kvstore.Table
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
@@ -109,6 +109,6 @@ func (c *Client) View() ghclient.MeterView {
 	return v
 }
 
-// PRDetails is the PR tab's cache of PR details (V0.43); a merge or a
+// PRDetails is the PR tab's cache of PR details; a merge or a
 // re-run through the client forgets the PR there.
 func (c *Client) PRDetails() *Details { return c.details }

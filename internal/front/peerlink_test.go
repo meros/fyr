@@ -1,7 +1,6 @@
 package front
 
-// SPEC V0.158: a front reaches a host over its peer link; V0.observe-gone:
-// when the link cannot be made, nothing else is tried.
+// a front reaches a host over its peer link; when the link cannot be made, nothing else is tried.
 
 import (
 	"net/http"
@@ -42,7 +41,7 @@ func TestLinkTransportPrefersThePeerLinkAndFallsBack(t *testing.T) {
 	if got, err := get(); err != nil || got != "peer" {
 		t.Fatalf("with a peer link: %q %v", got, err)
 	}
-	// V0.observe-gone: the peer link cannot be made (a wrong id pinned): the
+	// the peer link cannot be made (a wrong id pinned): the
 	// request fails; the old link is not a fallback.
 	wrong := mustKey(t)
 	front.knowID(wrong, host.addr, true)
@@ -63,7 +62,7 @@ func mustKey(t *testing.T) *identity.Key {
 	return k
 }
 
-// V0.160: a host removed from the roster is dropped (V0.observe-gone: also one
+// a host removed from the roster is dropped (also one
 // that was configured by its address).
 func TestDropPeers(t *testing.T) {
 	t.Parallel()

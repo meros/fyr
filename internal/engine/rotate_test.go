@@ -102,7 +102,7 @@ func TestT4ATurnPaysForTheSwapIn(t *testing.T) {
 func TestT5OnePartIsFrozenWhole(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits[0])
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
 	e.Tick()

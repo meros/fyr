@@ -15,7 +15,7 @@ func names(cs []core.Command) map[string]core.Command {
 	return out
 }
 
-// SPEC 0.5 V0.79 (1), (2): the commands of the CLI's initialize answer reach
+// the commands of the CLI's initialize answer reach
 // the thread (the fake answers with a built-in, a skill and /clear); the
 // terminal-only ones stay out; the newest list per provider and folder
 // serves a thread without a session, also after a restart.

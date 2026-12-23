@@ -193,7 +193,7 @@ func sorted(ids ...string) []string {
 	return ids
 }
 
-// V0.local-merge-landed (2), (3): a branch merged into its base without a PR
+// a branch merged into its base without a PR
 // lands its change by observation, also when the agent said landed first and
 // Fyr removed the change's worktree since: the branch is read in the thread's
 // folder, a checkout of the same repo.
@@ -236,7 +236,7 @@ func TestLocalMergeLandsAgentsChange(t *testing.T) {
 	}
 }
 
-// V0.goal-git-pass: a member of a goal that settled before its
+// a member of a goal that settled before its
 // branch merged (the lead merged it, or a Run card) has no next run; the goal
 // pass reads its git again, and a finished goal's members are not read.
 func TestGoalPassReadsSettledMembers(t *testing.T) {

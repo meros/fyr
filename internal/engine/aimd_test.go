@@ -18,7 +18,7 @@ func TestS4TheTickRaisesTheBudgetOnACalmHost(t *testing.T) {
 	p.Now = e.Now
 	calm := 1.0
 	free := 0.6
-	// V0.163: a 4-core host; a holder needs 2 cores, b 4: 6 > 4 until the CPU budget grows past 150 %.
+	// a 4-core host; a holder needs 2 cores, b 4: 6 > 4 until the CPU budget grows past 150 %.
 	sig := resource.Signals{Provider: "cgroups", Slowdown: &calm, Headroom: &free, Stall: resource.StallOK, CPU: 4, Memory: 8 << 30}
 	p.Admit = func(head resource.Holder, held []resource.Holder) (bool, string, string) {
 		c := make([]resource.Need, len(held))

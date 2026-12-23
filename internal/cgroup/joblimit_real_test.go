@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.job-limits on a real cgroup v2 tree: the test process must own a
+// Job limits on a real cgroup v2 tree: the test process must own a
 // delegated cgroup with cpu and memory, e.g.
 //
 //	systemd-run --user --scope -p Delegate=yes env FYR_REAL_CGROUP_SCOPE=1 go test -run TestRealJobLimits ./internal/cgroup

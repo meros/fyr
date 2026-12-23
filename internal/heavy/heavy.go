@@ -19,11 +19,11 @@ type Pattern struct {
 	Re   string `json:"pattern"`
 }
 
-// wordEnd ends a learned pattern (V0.heavy-detection): `kill` is not `killed`, `yarn smoke` not
+// wordEnd ends a learned pattern: `kill` is not `killed`, `yarn smoke` not
 // `yarn smoke:e2e`.
 const wordEnd = `(?:[\s;&|()<>]|$)`
 
-// nixFlags matches optional Nix CLI flags before a subcommand (V0.heavy-nix-and-pre-push):
+// nixFlags matches optional Nix CLI flags before a subcommand:
 // e.g. `-L`, `--impure`, `--extra-experimental-features '…'`, `--option cores 4`.
 const (
 	nixVal   = `(?:'[^']*'|"[^"]*"|[^-\s|;&"'()]\S*)`
@@ -52,7 +52,7 @@ var Defaults = []Pattern{
 	{"node $1", `node\s+(?:--\S+\s+)*(?:\S+/)?([\w.-]*e2e[\w.-]*\.m?js)\b`},
 	{"yarn $1", `yarn\s+(?:run\s+)?(pre-push[\w:-]*)`},
 	{"headless chrome", `(?:google-chrome|chromium|chrome)(?:-\S+)?\s+(?:\S+\s+)*?--headless\b`},
-	// V0.heavy-detection: what the guard froze unadmitted most, a week of one
+	// what the guard froze unadmitted most, a week of one
 	// host's log. A repo's gate scripts (`yarn smoke`, `check`, `fix`, `lint`,
 	// `typecheck`), its tests in one workspace, a monorepo task runner, a
 	// type check of a whole project (tsc with no file), a test runner over a
@@ -76,7 +76,7 @@ type rule struct {
 	soft bool
 }
 
-// Matcher names the class of a command. V0.164: the owner's added patterns
+// Matcher names the class of a command. the owner's added patterns
 // (SetAdded) are read after the others, and may change while it runs.
 type Matcher struct {
 	rules []rule
@@ -85,11 +85,11 @@ type Matcher struct {
 	added   []rule
 	refused map[string]int
 
-	scripts Scripts // V0.heavy-detection: what a yarn, npm or make call runs
+	scripts Scripts // what a yarn, npm or make call runs
 }
 
-// SetAdded replaces the added patterns (V0.164) and the ones Fyr learned
-// (V0.209: soft, a full host never refuses them); a pattern that does not
+// SetAdded replaces the added patterns and the ones Fyr learned
+// (soft, a full host never refuses them); a pattern that does not
 // compile is an error and changes nothing.
 func (m *Matcher) SetAdded(ps []Pattern, learned ...Pattern) error {
 	var rs []rule
@@ -115,7 +115,7 @@ func (m *Matcher) SetAdded(ps []Pattern, learned ...Pattern) error {
 	return nil
 }
 
-// Soft says class comes from a pattern Fyr learned (V0.209): it is admitted
+// Soft says class comes from a pattern Fyr learned: it is admitted
 // when there is room and otherwise runs anyway.
 func (m *Matcher) Soft(class string) bool {
 	m.mu.RLock()
@@ -128,7 +128,7 @@ func (m *Matcher) Soft(class string) bool {
 	return false
 }
 
-// Refused counts a refusal of class by the gate (V0.164: shown with an added
+// Refused counts a refusal of class by the gate (shown with an added
 // pattern); a class that is not an added pattern's is ignored.
 func (m *Matcher) Refused(class string) {
 	m.mu.Lock()
@@ -172,8 +172,8 @@ var (
 	heredoc = regexp.MustCompile(`<<-?\s*['"]?(\w+)['"]?`)
 	split   = regexp.MustCompile("&&|\\|\\||[;|\n()]|\\$\\(|`")
 	// wrap is what runs a command without being it: an assignment, timeout,
-	// time, nice, ionice (V0.freeze-fast-class-name), env, exec, command, npx,
-	// nix develop -c (or --command, V0.undeclared-hard-learn), sh -c, a quote.
+	// time, nice, ionice, env, exec, command, npx,
+	// nix develop -c (or --command), sh -c, a quote.
 	wrap = regexp.MustCompile(`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+|time\s+|nice\s+(?:-n\s*-?\d+\s+|-\d+\s+)?|ionice\s+(?:-[cnpt]\s*\d*\s+)*|env\s+|exec\s+|command\s+|npx\s+|(?:do|then|else|if|elif)\s+|!\s+|nix\s+develop\s+(?:\S+\s+)*?(?:-c|--command)\s+|(?:ba)?sh\s+-l?c\s+|['"])`)
 )
 
@@ -183,11 +183,11 @@ var script = regexp.MustCompile(`(?:^|\s)-l?c\s*$`)
 
 // blankQuoted replaces the text inside single quotes with spaces, except a
 // script after -c: the shell runs nothing in single quotes, so a `|` or a
-// backtick there starts no command (V0.heavy-quoted-args). On 2026-11-19 a sed edit of a PR body,
+// backtick there starts no command. On 2026-11-19 a sed edit of a PR body,
 // 's/- `make check SHELL_RUN=`: …/', was queued as a heavy job.
 //
-// V0.undeclared-hard-learn: inside double quotes the separators (`|`, `;`,
-// `&`, parentheses, newlines) are blanked too, outside a $( ) or a backtick
+// inside double quotes the separators (`|`, `;`,
+// `&`, parentheses, newlines) are blanked too, outside a $() or a backtick
 // and except a script after -c: `grep -E "KEPT|LOST"` split at its `|` and
 // taught the class `LOST"`.
 func blankQuoted(cmd string) string {
@@ -204,7 +204,7 @@ func blankQuoted(cmd string) string {
 		switch {
 		case b[i] == '\\':
 			i++ // an escaped character is no quote
-			// V0.heavy-detection: nor a separator inside double quotes, so
+			// nor a separator inside double quotes, so
 			// `grep "a\|killed"` is one command, not `killed"`.
 			if i < len(b) && double && !dscript && sub == 0 && !tick && strings.IndexByte("|;&()\n", b[i]) >= 0 {
 				b[i] = ' '
@@ -313,7 +313,7 @@ func (m *Matcher) Match(cmd string) (class, text string) {
 
 // MatchIn is Match for cmd run in the folder cwd: a command that matches no
 // pattern is heavy when a package.json script or a make target it calls runs
-// heavy work (V0.heavy-detection). The class is the call as the agent wrote
+// heavy work. The class is the call as the agent wrote
 // it, `yarn smoke` or `make web-layout`.
 func (m *Matcher) MatchIn(cwd, cmd string) (class, text string) {
 	if class, text = m.Match(cmd); class != "" || m == nil {
@@ -329,7 +329,7 @@ var (
 
 // expandVars puts the value of a plain assignment (`T=node_modules/.bin/tsc`)
 // where the line uses it later (`$T --noEmit`), so a tool run through a
-// variable is matched by its name (V0.heavy-detection: a type check of each
+// variable is matched by its name (a type check of each
 // package in a loop ran as `$TSC -p $p`). Only for matching: a value with a
 // quote or a substitution is left alone, and so is a variable without one.
 func expandVars(cmd string) string {
@@ -362,7 +362,7 @@ func expandRefs(s string, vals map[string]string) string {
 
 var detached = regexp.MustCompile(`(?:^|[\s;&|(])(?:nohup|setsid|disown)\b|[^&]&\s*(?:$|[\n;)])`)
 
-// Detached says cmd leaves work running after the shell returns (V0.209), so
+// Detached says cmd leaves work running after the shell returns, so
 // the end of the tool call is not the end of the job.
 func Detached(cmd string) bool {
 	return detached.MatchString(message.ReplaceAllString(cmd, " ''"))
@@ -381,8 +381,7 @@ func KindOf(class string) string {
 	return "test"
 }
 
-// Runners that start a worker per CPU of the host and read no variable for it
-// (V0.job-limits): Playwright's test runner (`--workers`, `-j`) and turbo
+// Runners that start a worker per CPU of the host and read no variable for it: Playwright's test runner (`--workers`, `-j`) and turbo
 // (`--concurrency`, default 10).
 var (
 	playwrightRun = regexp.MustCompile(`^(npx\s+|yarn\s+|pnpm\s+(exec\s+)?|bunx\s+)?playwright\s+test\b`)
@@ -395,7 +394,7 @@ var (
 // workers from the host's CPUs and ignores the job's cgroup: the flag to add,
 // with workers as its value. "" when the command sets it or runs neither.
 //
-// V0.late-admission: the runner is the program of one of the commands the line
+// the runner is the program of one of the commands the line
 // runs (segments, as Match reads them), not a word anywhere in it: a commit
 // whose heredoc message said "turbo 6" got the --concurrency hint.
 func WorkerHint(command string, workers int) string {

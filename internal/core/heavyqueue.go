@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// The host's one queue of heavy jobs (V0.heavy-queue): the owner's Run now
+// The host's one queue of heavy jobs: the owner's Run now
 // moves a waiting job to the front, Cancel drops it (host.heavyQueue, a host
 // command the engine declares).
 const (

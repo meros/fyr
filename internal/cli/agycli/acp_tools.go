@@ -32,7 +32,7 @@ func (c *acpSession) promoteOpenToolsLocked() (added []bgTool, all []cli.Task) {
 			continue
 		}
 		if c.rawNames[id] == "invoke_subagent" {
-			// V0.agy-subagents: invoke_subagent is a fast launch RPC tracked
+			// invoke_subagent is a fast launch RPC tracked
 			// through c.subagents once it completes.
 			continue
 		}
@@ -128,13 +128,13 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 	kind, _ := upd["sessionUpdate"].(string)
 	switch kind {
 	case "agent_message_chunk", "agent_thought_chunk", "tool_call":
-		// V0.agy-prompt-steer: output after the end of a step is the next
+		// output after the end of a step is the next
 		// step, which has read the steers the agent had.
 		c.releaseAccepted()
 	}
 	switch kind {
 	case "agent_message_chunk", "agent_thought_chunk":
-		// V0.agy-steer-read-idle: the model writes: it is in a step.
+		// the model writes: it is in a step.
 		c.mu.Lock()
 		c.betweenSteps = false
 		c.mu.Unlock()
@@ -181,7 +181,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		startUnsolicited := c.turns.SelfStart()
 		c.mu.Unlock()
 		if startUnsolicited {
-			// V0.agy-reactive-wakeup: open the run immediately as "Thinking"
+			// open the run immediately as "Thinking"
 			// when a reactive wakeup starts thinking before its first tool call.
 			c.emitAssistant(seq, cli.Thinking{})
 			c.emitMu.Unlock()
@@ -202,7 +202,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			wake = true
 		} else if hasText && (owner == clikit.Reattached ||
 			((owner == clikit.Prompted || owner == clikit.SelfStarted) && (c.hasRunningSubagentLocked() || c.openToolLocked()))) {
-			// V0.agy-subagents, V0.agy-reattach-settle: agy holds session/prompt
+			// agy holds session/prompt
 			// open across interim status notes ("Waiting for tests/subagent...")
 			// while commands or subagents run; flush the note right away without
 			// closing the turn. A reattached prompted turn (clikit.Reattached) waits
@@ -210,7 +210,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			flush = true
 		}
 		if owner == clikit.Prompted && c.turns.Accepted() {
-			// V0.agy-prompt-steer: the agent ends a step with usage_update and
+			// the agent ends a step with usage_update and
 			// reads a steer only after the step it was on. The reply so far
 			// is that step's: it stands before the steer, not merged with the
 			// reply that follows it.
@@ -218,7 +218,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			flush = true
 		}
 		if owner == clikit.Prompted && hasText {
-			// V0.agy-steer-reply-stored: a step's text is shown when the step
+			// a step's text is shown when the step
 			// ends, not kept for the prompt's stopReason. agy holds a prompt
 			// open while a command it started runs, one Fyr may not know of
 			// (started before a fyrd restart adopted the process), and the
@@ -235,7 +235,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		}
 		return false
 	case "plan":
-		// V0.agent-plan: ACP's plan update is the agent's whole list of steps.
+		// ACP's plan update is the agent's whole list of steps.
 		c.emitMu.Lock()
 		c.emit(0, acpPlan(upd))
 		c.emitMu.Unlock()
@@ -258,7 +258,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 					evCmds = append(evCmds, cli.Command{Name: name, Description: desc, ArgumentHint: hint})
 				}
 			}
-			// V0.agy-skills-discovery: agy sends available_commands_update
+			// agy sends available_commands_update
 			// asynchronously after Initialize returns; emit a typed event so
 			// Fyr updates the thread and folder command lists whenever it arrives.
 			c.emitMu.Lock()
@@ -359,7 +359,7 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 			delete(c.bgTools, callID)
 			remainingBG = c.allBackgroundTasksLocked()
 		}
-		// V0.agy-settle-final-text (amends V0.agy-open-tool-settle): a tool
+		// a tool
 		// ending is not a turn ending. The live streams complete a tool and
 		// then think for seconds (sometimes minutes) before the next tool
 		// batch or the final answer, so arming here closed a turn the model
@@ -461,7 +461,7 @@ func extractToolResult(upd map[string]any) string {
 }
 
 // acpPlan reads an ACP plan update ({entries: [{content, priority, status}]})
-// as Fyr's Plan (V0.agent-plan).
+// as Fyr's Plan.
 func acpPlan(upd map[string]any) cli.Plan {
 	var p cli.Plan
 	entries, _ := upd["entries"].([]any)

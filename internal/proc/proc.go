@@ -37,7 +37,7 @@ func Command(ctx context.Context, name string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// IntoCgroup makes cmd start in the cgroup directory dir (SPEC 0.5 V0.80):
+// IntoCgroup makes cmd start in the cgroup directory dir:
 // clone3 with CLONE_INTO_CGROUP, so the child and everything it starts are
 // there from the first instruction and nothing has to move them. Call the
 // returned func after Start. An empty dir is a no-op.
@@ -58,7 +58,7 @@ type cgroupKey struct{}
 type wrapKey struct{}
 
 // WithWrap returns a context whose Commands start under the command line
-// wrap gives for each (V0.agents-unit: a scope of the agents' slice). A nil
+// wrap gives for each (a scope of the agents' slice). A nil
 // wrap changes nothing.
 func WithWrap(ctx context.Context, wrap func() []string) context.Context {
 	if wrap == nil {
@@ -68,7 +68,7 @@ func WithWrap(ctx context.Context, wrap func() []string) context.Context {
 }
 
 // WithCgroup returns a context whose Commands start in the cgroup
-// directory dir (V0.80), and a func that closes it once those commands
+// directory dir, and a func that closes it once those commands
 // have ended. An empty dir, or one that cannot be opened, changes nothing.
 func WithCgroup(ctx context.Context, dir string) (context.Context, func()) {
 	if dir == "" {

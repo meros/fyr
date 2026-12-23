@@ -1,6 +1,6 @@
 package cgroup
 
-// Decision 0032 slice 3 as V0.thread-share enforces it: each thread's cgroup
+// Decision 0032 slice 3: each thread's cgroup
 // (its scope, or agents/<thread> in the unit layout) has a memory.high of its
 // own, a share of the agents' budget that floats with how many threads are
 // active, so one thread's undeclared work slows itself before it fills the
@@ -9,13 +9,11 @@ package cgroup
 //   - The share is the budget over the active threads, never below
 //     shareFloorPercent of it. A thread is active when its working memory is
 //     over activePercent of the budget or it holds a slot.
-//   - A slot holder's admitted job has its own memory.high in job/
-//     (V0.job-limits): the thread's limit is the share plus that limit, and no
+//   - A slot holder's admitted job has its own memory.high in job/: the thread's limit is the share plus that limit, and no
 //     limit while the job has none.
 //   - memory.high with no swap room is a livelock (decision 0032), and a
 //     thread that grows on while the agents' swap is full fills the slice
-//     until the kernel's OOM kills across every thread's scope (V0.thread-share:
-//     64 processes of several threads at once). So while the agents' swap is
+//     until the kernel's OOM kills across every thread's scope (64 processes of several threads at once). So while the agents' swap is
 //     full a thread over its share trades its memory.high for a memory.max
 //     where it stands (its memory plus capMarginPercent of the budget): it
 //     runs on unthrottled, and if it grows the OOM is its own. The cap goes
@@ -54,7 +52,7 @@ type budgetSeen struct {
 	events, faults uint64
 	high           string // the memory.high last written ("" none yet)
 	capped         uint64 // the memory.max while capped, 0 for none
-	// cg is the cgroup all this is about (V0.budget-ended-scope): a thread's
+	// cg is the cgroup all this is about: a thread's
 	// next scope has no limit yet, whatever its last one had.
 	cg os.FileInfo
 	// The last error of each write, "" when it took.
@@ -159,7 +157,7 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 		if c.Name == DeployDir || live[c.Name] || c.Dir != t.ThreadDir(c.Name) {
 			continue
 		}
-		// V0.budget-ended-scope: a scope that ended holds nothing to limit, and
+		// a scope that ended holds nothing to limit, and
 		// systemd may not know its unit any more. A slot its thread holds
 		// counts all the same: the next scope is on its way.
 		live[c.Name] = true
@@ -283,7 +281,7 @@ func (t *Tree) ApplyThreadBudget(held map[string]bool) {
 
 // memoryBudget is the agents' memory budget every bound is sized from:
 // agents/memory.high, else memory.max, else MemoryShare of the RAM, as the
-// guard's capacity counts it (V0.no-budget-bounds). A budget of 0 turned the
+// guard's capacity counts it. A budget of 0 turned the
 // share, the cap while the swap is full and the job limits off, so a slice
 // whose limits were lifted at runtime ran into the host's global OOM.
 func (t *Tree) memoryBudget() uint64 {

@@ -20,7 +20,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// Decision 0047, V0.project-groups: cross-host replicated project groups.
+// Decision 0047, cross-host replicated project groups.
 // front.projectGroupSave and front.projectGroupDelete write to every online
 // host via host.projectGroupsSet (per-group LWW merge on UpdatedAt, tombstones
 // win over older live edits and are pruned after 90 days), persist a copy on

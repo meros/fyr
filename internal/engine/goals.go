@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// Goals (V0.goals-record, SPEC 3.19). The record and every rule are in core
+// Goals (SPEC 3.19). The record and every rule are in core
 // (goal.go, goalview.go); this is their store, their frame and the agent's
 // one tool.
 
@@ -208,7 +208,7 @@ func (e *Engine) goalsMoved(thread string) {
 		if l := core.GoalLandings(g, env, now); l != nil {
 			land = append(land, core.GoalLandedArgs{Goal: id, Landed: l})
 		}
-		if ps := core.GoalUnlinked(g, env); ps != nil { // V0.goal-closable-points
+		if ps := core.GoalUnlinked(g, env); ps != nil {
 			unlinked = append(unlinked, core.GoalUnlinkedArgs{Goal: id, Points: ps})
 		}
 	}

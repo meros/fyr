@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.147: a stalled request answers 503 at its deadline and stays
+// a stalled request answers 503 at its deadline and stays
 // watched until its handler returns; the stream has no deadline.
 package server
 

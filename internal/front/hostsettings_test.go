@@ -30,7 +30,7 @@ type settingsHost struct {
 	srv *server.Server
 	*host
 	reg *provider.Registry
-	// home is the host's home folder, the root of its folder picker (V0.132).
+	// home is the host's home folder, the root of its folder picker.
 	home string
 	// noLink: the host answers project.link as one from before decision 0034.
 	noLink atomic.Bool
@@ -138,7 +138,7 @@ func read(t *testing.T, url string) (int, http.Header, string) {
 	return r.StatusCode, r.Header, string(b)
 }
 
-// SPEC V0.126 (2): from any front the owner changes a provider, the system
+// from any front the owner changes a provider, the system
 // agents, the update setting and a project on host b exactly as on host a;
 // each lands on b and nowhere else, and a retried commandId runs once.
 func TestFrontHostSettingsReachTheirHost(t *testing.T) {
@@ -232,7 +232,7 @@ func TestFrontHostSettingsReachTheirHost(t *testing.T) {
 	}
 }
 
-// SPEC V0.126 (2), decision 0031 2.2: a host id the front does not follow is
+// decision 0031 2.2: a host id the front does not follow is
 // refused, for a command and for a read; nothing goes to the first host
 // instead, and a host's name is not its id.
 func TestFrontRefusesAnUnknownHost(t *testing.T) {
@@ -255,7 +255,7 @@ func TestFrontRefusesAnUnknownHost(t *testing.T) {
 	}
 }
 
-// SPEC V0.126 (3): the front keeps the last settings it read from each host;
+// the front keeps the last settings it read from each host;
 // while the host is offline it serves them marked with when they were read
 // (X-Fyr-Read-At), also after the front restarts; a change is refused.
 func TestFrontServesLastKnownSettingsOfAnOfflineHost(t *testing.T) {
@@ -306,7 +306,7 @@ func TestFrontServesLastKnownSettingsOfAnOfflineHost(t *testing.T) {
 	check("after a restart")
 }
 
-// SPEC V0.126 (4): the quota of the same provider id on two hosts is two
+// the quota of the same provider id on two hosts is two
 // quotas, each read from its own host by its prefix (the client stamps each
 // with its host; the front merges nothing).
 func TestFrontQuotaPerHost(t *testing.T) {
@@ -326,7 +326,7 @@ func TestFrontQuotaPerHost(t *testing.T) {
 	}
 }
 
-// SPEC V0.126 (3): a host that stops answering before the front has marked
+// a host that stops answering before the front has marked
 // it offline still shows what was last read, not an error.
 func TestFrontServesLastKnownSettingsWhenTheReadFails(t *testing.T) {
 	t.Parallel()

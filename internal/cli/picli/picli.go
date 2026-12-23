@@ -1,4 +1,4 @@
-// Package picli is the adapter for the pi coding agent (`pi`, V0.pi-adapter).
+// Package picli is the adapter for the pi coding agent (`pi`).
 //
 // It speaks pi's RPC mode (`pi --mode rpc`): JSON lines of commands on stdin,
 // their responses and the session's events on stdout. Pi asks no permission
@@ -295,7 +295,7 @@ func (a Adapter) start(l cli.Launch, h cli.Handlers, print ...string) (cli.Sessi
 	}
 	bin := cli.BinaryOf(l.Binary, a)
 	drop := slices.Concat(CredentialVars, l.Unset)
-	full := launchenv.AgentEnv(drop, env...) // #167, V0.review-hangs (1), V0.agent-folder-env
+	full := launchenv.AgentEnv(drop, env...) // #167
 	p, err := runner.Start(l.Runner, runner.Spawn{ID: l.ProcID, Key: l.RunnerKey, Binary: bin, Args: args, Dir: l.Dir,
 		Env: full, Cgroup: l.Cgroup, Meta: l.Meta}, l.Wrap)
 	if err != nil {
@@ -304,7 +304,7 @@ func (a Adapter) start(l cli.Launch, h cli.Handlers, print ...string) (cli.Sessi
 	}
 	login := ""
 	if l.Auth.Kind == cli.CLILogin {
-		login = d.agent // V0.pi-account-plans: the folder an ended sign-in marks
+		login = d.agent // the folder an ended sign-in marks
 	}
 	return open(p, spec{Log: l.Log, Model: l.Model, Session: l.Session, PermissionMode: l.PermissionMode,
 		AllowedTools: l.AllowedTools, Cleanup: cleanup, LoginDir: login}, h, false), nil
@@ -396,7 +396,7 @@ func fnv32(b []byte) uint32 {
 }
 
 // Reattach speaks RPC over a runner pipe kept across a restart of fyrd, with
-// the thread's known state (V0.90).
+// the thread's known state.
 func (Adapter) Reattach(p runner.Pipe, st cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return open(p, spec{Log: log, Session: st.SessionID, Model: st.Model, Running: st.Running,
 		Queued: st.Queued, AllowedTools: st.AllowedTools}, h, true), nil

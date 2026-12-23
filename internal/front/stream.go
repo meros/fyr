@@ -164,7 +164,7 @@ func (f *Front) session(ctx context.Context, l *link) error {
 		return err
 	}
 	f.load(l, st)
-	// The host patches against what it sent on this connection (V0.38).
+	// The host patches against what it sent on this connection.
 	conn := map[string]map[string]any{}
 	for {
 		ev, data, err := next()
@@ -248,23 +248,23 @@ func (f *Front) load(l *link, st map[string]any) {
 		switch {
 		case old == nil:
 		case old.rev > d.rev:
-			// V0.181: a stalled host's state is loaded beside its live
+			// a stalled host's state is loaded beside its live
 			// stream; a newer frame taken meanwhile is kept.
 			raw[id] = old
 		case d.rev > old.rev && f.opt.Push != nil:
-			// V0.54: a thread whose attention changed while the front was
+			// a thread whose attention changed while the front was
 			// not following the host (an outage, a front restart) still
 			// notifies.
 			prev, next := old.m(), d.m()
 			f.noticeLocked(l, prev, next)
-			f.deployLocked(l, prev, next) // V0.goal-rules
+			f.deployLocked(l, prev, next)
 		}
 	}
 	l.raw = raw
-	f.goalsLocked(l, goals) // V0.goal-rules
+	f.goalsLocked(l, goals)
 	f.rearmPendingLocked(l, time.Now())
 	l.dirty = true
-	// V0.front-project-rev: as for threads, a newer copy of a project taken
+	// as for threads, a newer copy of a project taken
 	// from the live stream meanwhile is kept over the snapshot's.
 	olds := make(map[any]map[string]any, len(l.projects))
 	for _, p := range l.projects {
@@ -285,8 +285,8 @@ func (f *Front) load(l *link, st map[string]any) {
 		f.opt.Logf("front: host %s online (%d threads)", l.name(), len(raw))
 	}
 	l.online, l.since, l.err = true, time.Now(), ""
-	f.catchUpLocked(l)       // V0.132
-	f.catchUpMarksLocked(l)  // V0.171
+	f.catchUpLocked(l)
+	f.catchUpMarksLocked(l)
 	f.catchUpGroupsLocked(l) // decision 0047: before syncLinksLocked so deleted groups materialize cleanly
 	f.syncLinksLocked()      // decision 0034
 	f.publishGroupsLocked()
@@ -336,7 +336,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			return
 		}
 		f.mu.Lock()
-		if p["deleted"] == true { // V0.58: the host deleted it
+		if p["deleted"] == true { // the host deleted it
 			kept := l.projects[:0]
 			for _, x := range l.projects {
 				if x["id"] != p["id"] {
@@ -352,7 +352,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 		replaced, stale := false, false
 		for i, x := range l.projects {
 			if x["id"] == sp["id"] {
-				// V0.front-project-rev: the host builds a project's frame
+				// the host builds a project's frame
 				// after its write lets go of the engine, so two writes at
 				// once can send their copies in the wrong order. Each copy
 				// carries the rev it was read at; the higher one is kept, as
@@ -377,7 +377,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 		// The host's own project; the frame names its host by id.
 		f.publishFrameLocked(l, "project", data)
 		f.mu.Unlock()
-	case "hostMarks": // V0.171: the host keeps newer host marks
+	case "hostMarks": // the host keeps newer host marks
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			l.env["hostMarks"] = d
@@ -385,7 +385,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.publishMarksLocked()
 			f.mu.Unlock()
 		}
-	case "agentMark": // V0.208: the host's agent set its mark, or a setup run started
+	case "agentMark": // the host's agent set its mark, or a setup run started
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			l.env["agentMark"] = d
@@ -393,7 +393,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.publishMarksLocked()
 			f.mu.Unlock()
 		}
-	case "update": // V0.host-updates: the host's update state, on its row in Settings → Hosts
+	case "update": // the host's update state, on its row in Settings → Hosts
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			l.env["update"] = d
@@ -401,7 +401,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.publishHostsLocked()
 			f.mu.Unlock()
 		}
-	case "freeze": // V0.freeze-all: the owner froze or thawed all work on the host
+	case "freeze": // the owner froze or thawed all work on the host
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			if d["on"] == true {
@@ -413,7 +413,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.publishHostsLocked()
 			f.mu.Unlock()
 		}
-	case "hostOrder": // V0.132: the host keeps a newer host order
+	case "hostOrder": // the host keeps a newer host order
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			l.env["hostOrder"] = d
@@ -440,7 +440,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.mu.Unlock()
 		}
 	case "deploy":
-		// V0.54: a deploy is per host (V0.24's drain runs on the host). Every
+		// A deploy is per host (the drain runs on the host). Every
 		// host's goes out with its id; the client's banner is the one of the
 		// host the front runs in (decision 0031 2.6).
 		if d, err := decode(data); err == nil {
@@ -451,19 +451,19 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 		}
 		f.publishFrame(l, ev, data)
 	case "stall":
-		// V0.147: every host's stall shows, named by its host.
+		// every host's stall shows, named by its host.
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			l.env["stall"] = d
 			l.dirty = true
 			f.publishFrameLocked(l, ev, data) // named by its host's id
 			f.mu.Unlock()
-			// V0.181: a host that reports a stall and then does not answer
+			// a host that reports a stall and then does not answer
 			// is offline until it does.
 			what, _ := d["what"].(string)
 			f.suspect(l, "the host reported a stall: "+what)
 		}
-	case stream.FrameTrains: // V0.merge-train: the host's trains, a list; kept for a reload
+	case stream.FrameTrains: // the host's trains, a list; kept for a reload
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			if ts, _ := d["trains"].([]any); len(ts) > 0 {
@@ -475,23 +475,23 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.mu.Unlock()
 		}
 		f.publishFrame(l, ev, data)
-	case stream.FrameGoals: // V0.goals-record: the host's goals, a list; kept for a reload
+	case stream.FrameGoals: // the host's goals, a list; kept for a reload
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			was := l.goals
 			l.env["goals"], l.goals = d["goals"], goalsOf(d["goals"])
-			f.goalsLocked(l, was) // V0.goal-rules
+			f.goalsLocked(l, was)
 			l.dirty = true
 			f.mu.Unlock()
 		}
 		f.publishFrame(l, ev, data)
-	case stream.FrameQuotaReset: // V0.quota-reset-wake: push if the thread still waits after the window reset
+	case stream.FrameQuotaReset: // push if the thread still waits after the window reset
 		if d, err := decode(data); err == nil {
 			f.mu.Lock()
 			f.quotaResetLocked(l, d)
 			f.mu.Unlock()
 		}
-	case "ping": // V0.stream-liveness: the host's keepalive; the front's own stream pings its browsers
+	case "ping": // the host's keepalive; the front's own stream pings its browsers
 	default: // event and anything newer: the client ignores what it does not know
 		f.publishFrame(l, ev, data)
 	}
@@ -510,11 +510,11 @@ func (f *Front) take(l *link, m map[string]any) {
 		return
 	}
 	// A push compares only the attention state, which the doc keeps: decode the
-	// old thread only when that changed (V0.fyrd-idle-cpu).
+	// old thread only when that changed.
 	if f.opt.Push != nil && old != nil && old.state != attentionOf(m) {
 		f.noticeLocked(l, old.m(), m)
 	}
-	if old != nil && l.goalHolding(id, time.Now()) != nil { // V0.goal-rules
+	if old != nil && l.goalHolding(id, time.Now()) != nil {
 		f.deployLocked(l, old.m(), m)
 	}
 	_, d := threadDocOf(m)

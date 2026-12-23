@@ -42,8 +42,7 @@ type acpSpec struct {
 	ReattachUnsolicited bool
 	ReattachQueued      []cli.QueuedMessage
 	ReattachTasks       []cli.Task
-	// Steers: the agent reads a session/prompt sent during a turn as a steer
-	// (V0.agy-prompt-steer); Initialize learns it from the agent's version,
+	// Steers: the agent reads a session/prompt sent during a turn as a steer; Initialize learns it from the agent's version,
 	// a reattach from the thread.
 	Steers               bool
 	SettleDelay          time.Duration
@@ -51,7 +50,7 @@ type acpSpec struct {
 }
 
 type acpSession struct {
-	// Link writes and logs lines and keeps the runner's ack state (V0.90),
+	// Link writes and logs lines and keeps the runner's ack state,
 	// as for the claude client.
 	*runner.Link
 	spec    acpSpec
@@ -64,8 +63,7 @@ type acpSession struct {
 	// Global lock order: promptMu -> emitMu -> mu.
 	emitMu sync.Mutex
 	mu     sync.Mutex
-	// promptMu orders the writes of session/prompt with their numbers
-	// (V0.agy-prompt-steer).
+	// promptMu orders the writes of session/prompt with their numbers.
 	promptMu        sync.Mutex
 	sessionID       string
 	currentModel    string
@@ -94,7 +92,7 @@ type acpSession struct {
 	bgTools       map[string]bgTool
 	openPerms     map[string]bool
 
-	// Steering (V0.agy-prompt-steer): a message sent during a turn goes out
+	// Steering: a message sent during a turn goes out
 	// as another session/prompt. The agent answers the open prompt end_turn
 	// at once and carries the turn on under the new one, so only the newest
 	// prompt's answer ends the turn. promptGen numbers the prompts, newest
@@ -109,11 +107,11 @@ type acpSession struct {
 	stepEnded bool
 	// betweenSteps: the model's last step ended (usage_update) and it has
 	// written nothing since; it waits on its tools. A steer then is read by
-	// its next output (V0.agy-steer-read-idle).
+	// its next output.
 	betweenSteps bool
 	turnStart    time.Time
 
-	// Subagent tracking and live transcript tailing (V0.agy-subagents).
+	// Subagent tracking and live transcript tailing.
 	appDataDir      string
 	subMeta         map[string]subLaunchMeta
 	subToolArgs     map[string]map[string]any
@@ -129,8 +127,7 @@ type acpSession struct {
 	subCh           chan struct{}
 	subWatchDone    chan struct{}
 
-	// Unsolicited (reactive-wakeup) turn tracking and settle timer state
-	// (V0.agy-reactive-wakeup).
+	// Unsolicited (reactive-wakeup) turn tracking and settle timer state.
 	unsolicitedInterrupted bool
 	settleDelay            time.Duration
 	settleArmed            bool
@@ -147,7 +144,7 @@ type acpSession struct {
 
 func startACP(s acpSpec, h cli.Handlers) (*acpSession, error) {
 	drop := slices.Concat(CredentialVars, s.Unset)
-	env := launchenv.AgentEnv(drop, s.Env...) // #167, V0.review-hangs (1), V0.agent-folder-env
+	env := launchenv.AgentEnv(drop, s.Env...) // #167
 	p, err := runner.Start(s.Runner, runner.Spawn{ID: s.ID, Key: s.Key, Binary: s.Binary, Args: s.Args, Dir: s.Dir,
 		Env: env, Cgroup: s.Cgroup, Meta: s.Meta}, s.Wrap)
 	if err != nil {

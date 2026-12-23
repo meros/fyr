@@ -1,6 +1,6 @@
 package peerlink
 
-// One link, both ways (decision 0030 Amendment 1, V0.172). A link is one TLS 1.3
+// One link, both ways (decision 0030 Amendment 1). A link is one TLS 1.3
 // connection with ALPN fyr-peer/2 between two members, opened by either side.
 // After a one-line hello the dialer is the HTTP/2 client of the connection and
 // opens a single tunnel stream (POST /link/tunnel); inside that stream a second
@@ -35,7 +35,7 @@ const tunnelPath = "/link/tunnel"
 const pingPath = "/link/ping"
 
 // drainedPath is the announcement that the sender is done with a replaced link:
-// it sends no new request on it and has none open (V0.peerlink-replace-drain).
+// it sends no new request on it and has none open.
 const drainedPath = "/link/drained"
 
 // errDraining is a request refused before it was sent, because the link it was
@@ -49,7 +49,7 @@ type hello struct {
 	OK     bool   `json:"ok,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	// Drain: this side announces when it is done with a replaced link, and closes
-	// one only after the peer's announcement (V0.peerlink-replace-drain). An older
+	// one only after the peer's announcement. An older
 	// peer sends no such field.
 	Drain bool `json:"drain,omitempty"`
 }
@@ -101,12 +101,12 @@ type Link struct {
 	ready   chan struct{}
 	cancel  context.CancelFunc
 	closers []func()
-	// V0.peerlink-drain-flush: ends the server that answers the peer, once
+	// ends the server that answers the peer, once
 	// each response it started has been sent whole.
 	graceful []func(context.Context)
 	tunEnd   chan struct{} // the acceptor ends the tunnel's handler
 
-	// V0.peerlink-replace-drain: starting counts the requests between RoundTrip
+	// starting counts the requests between RoundTrip
 	// and the session taking them; serving the peer's requests this side answers;
 	// peerDone is closed when the peer announced it is done with the link.
 	starting   int
@@ -118,7 +118,7 @@ type Link struct {
 }
 
 // setPeerDrains records that the peer said in its hello it announces the end of
-// a replaced link (V0.peerlink-replace-drain).
+// a replaced link.
 func (l *Link) setPeerDrains(v bool) {
 	l.mu.Lock()
 	l.peerDrains = v
@@ -153,7 +153,7 @@ func (l *Link) Close() {
 	}
 }
 
-// finish ends the servers that answer the peer gracefully (V0.peerlink-drain-flush):
+// finish ends the servers that answer the peer gracefully:
 // a handler stops counting as served before the server ends its response, so
 // closing the connection then cut the response off. Shutdown waits until each
 // stream is ended (ctx bounds it); the acceptor first ends the tunnel, a stream
@@ -203,7 +203,7 @@ func (l *Link) Serving() int { return int(l.serving.Load()) }
 
 // RoundTrip sends a request to the peer over the link. A link that drains takes
 // none: the request was picked before the link was replaced, and nothing of it
-// has been sent (V0.peerlink-replace-drain).
+// has been sent.
 func (l *Link) RoundTrip(r *http.Request) (*http.Response, error) {
 	l.mu.Lock()
 	out := l.out

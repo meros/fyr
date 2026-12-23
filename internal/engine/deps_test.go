@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.182, V0.147: the engine calls every func in its dependency
+// the engine calls every func in its dependency
 // groups (deps.go) without e.mu. A hook called under it is a lock edge from
 // the engine into another package, and with a call back into the engine the
 // cycle that hung fyrd on 17 Nov (#206).
@@ -27,8 +27,7 @@ func goid() uint64 {
 	return n
 }
 
-// looseDeps are the hook fields set on Engine or its Guard, outside the groups
-// (V0.root-prompt-off-lock): the engine calls them without e.mu too.
+// looseDeps are the hook fields set on Engine or its Guard, outside the groups: the engine calls them without e.mu too.
 var looseDeps = []string{"SubagentLive", "FolderEnv", "RunProbe", "RootPrompt", "FetchIcon"}
 
 // depField is one dependency func field of e, settable.

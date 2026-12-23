@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.message-links-files: the stat call names the thread's files among the
+// the stat call names the thread's files among the
 // asked paths, and the file route serves one in a sandbox and nothing from
 // outside the thread's folders.
 func TestThreadFiles(t *testing.T) {

@@ -29,7 +29,7 @@ func TestSessionFileFindsCutDirs(t *testing.T) {
 	}
 }
 
-// SPEC V0.trans-host-handover, decision 0039: ExportSession and ImportSession
+// decision 0039: ExportSession and ImportSession
 // transfer a session transcript, its folder and file-history across hosts,
 // remapping into the target cwd's project directory and enforcing caps/safety.
 func TestExportImportSessionAcrossCwds(t *testing.T) {

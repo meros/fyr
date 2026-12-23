@@ -65,7 +65,7 @@ func (c *acpSession) Initialize(ctx context.Context, _ cli.Checkpoints) (cli.Msg
 	c.mu.Lock()
 	c.sessionID = sid
 	if c.spec.Resume && c.appDataDir != "" && c.parentOffset == 0 {
-		// V0.agy-subagents: start tailing the parent transcript from the end of
+		// start tailing the parent transcript from the end of
 		// pre-resume history so earlier completed subagents are not re-bound.
 		c.parentOffset = fileSizeOf(transcriptPathFor(c.appDataDir, sid))
 	}
@@ -235,7 +235,7 @@ func (c *acpSession) SetModel(ctx context.Context, model string) error {
 }
 
 // steerSince is the first agy release that reads a session/prompt sent
-// during a turn as a steer; 1.4 queues it (V0.agy-prompt-steer; measured on
+// during a turn as a steer; 1.4 queues it (measured on
 // 1.5.26, and T3 Code gates on the same release).
 var steerSince = [3]int{1, 5, 0}
 

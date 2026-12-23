@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// SPEC V0.next-step-chips (3): an optional run request waits on nobody, so
+// an optional run request waits on nobody, so
 // it never puts the thread in Your move; a blocking one does.
 func TestOptionalRequestIsNotPending(t *testing.T) {
 	t.Parallel()
@@ -22,7 +22,7 @@ func TestOptionalRequestIsNotPending(t *testing.T) {
 	}
 }
 
-// SPEC V0.next-step-chips: optional changes the digest only when set, so a
+// optional changes the digest only when set, so a
 // request declared before this version keeps the digest its card showed.
 func TestOptionalDigest(t *testing.T) {
 	t.Parallel()
@@ -34,7 +34,7 @@ func TestOptionalDigest(t *testing.T) {
 	}
 }
 
-// SPEC V0.next-step-chips (3): a new run drops the chips of the last
+// a new run drops the chips of the last
 // message (the agent's thread actions and the optional requests that never
 // ran); a blocking request and a request that ran stay.
 func TestRunStartDropsStaleSteps(t *testing.T) {

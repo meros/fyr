@@ -27,7 +27,7 @@ func (c *counting) run(_ context.Context, args ...string) ([]byte, error) {
 
 var at0 = time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC)
 
-// V0.178: three PRs of one repo are one GraphQL call; a PR the batch did
+// three PRs of one repo are one GraphQL call; a PR the batch did
 // not return is read alone.
 func TestPollerBatchesAReposPRs(t *testing.T) {
 	batch := `{"data":{"repository":{
@@ -64,7 +64,7 @@ func TestPollerBatchesAReposPRs(t *testing.T) {
 		t.Fatalf("graphql %d, pr view %d: %v", gql, views, c.calls)
 	}
 	one, two := src.got["t1"], src.got["t2"]
-	if one.Title != "one" || one.Checks != core.ChecksPass || one.Head != "h1" || one.State != "OPEN" || !one.Sensitive { // V0.sensitive-pr
+	if one.Title != "one" || one.Checks != core.ChecksPass || one.Head != "h1" || one.State != "OPEN" || !one.Sensitive {
 		t.Fatalf("one %+v", one)
 	}
 	if two.Sensitive || two.State != "MERGED" || two.MergeSHA != "m2" || two.MergedAt == nil || two.Checks != core.ChecksPending || two.Review != "APPROVED" {
@@ -88,7 +88,7 @@ func (s *prSrc) Observe(id string, pr core.PR) {
 	s.got[id] = pr
 }
 
-// V0.review-threads: a repo's one PR is read in the batched query too, and
+// a repo's one PR is read in the batched query too, and
 // that query counts its unresolved review threads; a BLOCKED green PR gets
 // the pull_request rule's parameters with the rules it already read. The
 // shape of #1008 on 20 Nov: 0 approvals, threads must be resolved, one
@@ -123,7 +123,7 @@ func TestPollerReadsReviewThreadsAndRuleParameters(t *testing.T) {
 	}
 }
 
-// V0.merge-pending-held: the batched read sees the first 100 checks of a
+// the batched read sees the first 100 checks of a
 // head. A head with more (re-runs pile up) may hide a pending one past
 // them, so the poll read the PR green while the runner's gh pr view, which
 // reads every page, found it pending. Such a PR is read alone.

@@ -91,7 +91,7 @@ func TestPRWatchAndThreadsOn(t *testing.T) {
 	}
 }
 
-// V0.72: a PR that GitHub says does not exist, and a change the owner ended,
+// a PR that GitHub says does not exist, and a change the owner ended,
 // are no longer polled.
 func TestEndedPRIsNotPolled(t *testing.T) {
 	t.Parallel()
@@ -122,7 +122,7 @@ func TestEndedPRIsNotPolled(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.82: a merged PR whose checks were pending is still polled; a
+// a merged PR whose checks were pending is still polled; a
 // self-deploy moves the landed changes of the deployed repo, in any thread,
 // whose merge commit is in the build to live through the Input path.
 func TestV082SelfDeployAndMergedChecks(t *testing.T) {

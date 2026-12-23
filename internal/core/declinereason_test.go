@@ -32,7 +32,7 @@ func declineAsk(t *testing.T, extra Args) (string, error) {
 	return said, nil
 }
 
-// V0.decline-reason: Not yet tells the agent to wait, not to ask again or ask why.
+// Not yet tells the agent to wait, not to ask again or ask why.
 func TestMergeDeclineNotYet(t *testing.T) {
 	said, err := declineAsk(t, Args{"reason": DeclineNotYet})
 	if err != nil {
@@ -48,7 +48,7 @@ func TestMergeDeclineNotYet(t *testing.T) {
 	}
 }
 
-// V0.decline-reason: Change… carries the owner's one line, whole.
+// Change… carries the owner's one line, whole.
 func TestMergeDeclineChangeCarriesText(t *testing.T) {
 	line := "Split the migration into its own PR first, then rebase this one on it and keep the old column for a week"
 	said, err := declineAsk(t, Args{"reason": DeclineChange, "text": "  " + line + "\n"})
@@ -60,7 +60,7 @@ func TestMergeDeclineChangeCarriesText(t *testing.T) {
 	}
 }
 
-// V0.decline-reason: Change with no text, or a reason Fyr does not know, is refused.
+// Change with no text, or a reason Fyr does not know, is refused.
 func TestMergeDeclineBadReason(t *testing.T) {
 	for _, extra := range []Args{{"reason": DeclineChange}, {"reason": DeclineChange, "text": "  "}, {"reason": "later"}} {
 		if _, err := declineAsk(t, extra); err == nil || !strings.Contains(err.Error(), "bad arguments") {
@@ -69,7 +69,7 @@ func TestMergeDeclineBadReason(t *testing.T) {
 	}
 }
 
-// V0.decline-reason: a decline without a reason (an older client) still
+// a decline without a reason (an older client) still
 // tells the agent not to ask why.
 func TestMergeDeclinePlainSaysDoNotAskWhy(t *testing.T) {
 	said, err := declineAsk(t, nil)

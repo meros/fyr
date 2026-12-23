@@ -27,7 +27,7 @@ func noProgressNotice(t core.Thread) bool {
 	return slices.ContainsFunc(t.Feed.Queue, func(n core.Notice) bool { return n.Key == "no-progress" })
 }
 
-// V0.no-progress (#448): with the fake agent and the engine's clock moved by
+// with the fake agent and the engine's clock moved by
 // hand, a run in a tool that hangs (no tool call, no output) is blocked at
 // NoProgressAfter, the agent is told once, and the tool's end clears it.
 func TestNoProgressBlocksSilentRun(t *testing.T) {
@@ -79,7 +79,7 @@ func TestNoProgressBlocksSilentRun(t *testing.T) {
 	}
 }
 
-// V0.no-progress: a Bash call that runs long (a build) is progress.
+// a Bash call that runs long (a build) is progress.
 func TestNoProgressLongBashIsWork(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	clk := &fakeClock{now: time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)}

@@ -1,4 +1,4 @@
-// Package engine is the host's one path for state (SPEC 5, 0.5 V0.2,
+// Package engine is the host's one path for state (SPEC 5,
 // decision 0020): every change to a thread record is a core.Input, reduced
 // by core.Reduce and stored, broadcast and acted on in apply. Command builds
 // the owner's Inputs; the agent's tools, the agent manager and the pollers
@@ -43,14 +43,14 @@ type EffectRunner interface {
 }
 
 type Engine struct {
-	deploy  *deployState     // V0.39
-	stallMu sync.Mutex       // V0.stall-mu: guards stall only, never with e.mu
-	stall   *lockwatch.Stall // V0.147, under stallMu
+	deploy  *deployState
+	stallMu sync.Mutex       // guards stall only, never with e.mu
+	stall   *lockwatch.Stall // under stallMu
 	// MergeTrain owns the host's merge-train state and loop (forge_train.go):
 	// embedded so wiring and callers set e.TrainGate and call e.TrainLoop,
 	// e.TrainOnce and e.TrainState directly; its lock never nests with mu.
 	*MergeTrain
-	// mu is the core lock (V0.147: watched; held past lockwatch.ExitAfter,
+	// mu is the core lock (watched; held past lockwatch.ExitAfter,
 	// fyrd dumps and exits). Under it the engine calls no other package's
 	// locking method and no callback field: read them before or after.
 	mu lockwatch.Mutex
@@ -60,18 +60,15 @@ type Engine struct {
 	press sync.Mutex
 	st    *store.Store
 	// threads are the thread records. A record is never changed in place:
-	// a reduce works on a clone and commit puts the new record in its place
-	// (V0.settled-lock-cost), so a reader may keep a record and read it
+	// a reduce works on a clone and commit puts the new record in its place, so a reader may keep a record and read it
 	// without e.mu. Write it only with putThread or dropThread.
 	threads map[string]*core.Thread
-	// refIdx is the live threads that reference each host record, sorted
-	// (V0.settled-lock-cost); nil until referencing builds it, and nil again
+	// refIdx is the live threads that reference each host record, sorted; nil until referencing builds it, and nil again
 	// when putThread or dropThread changes who references what.
 	refIdx map[string][]string
-	// builds counts the DTOs built (V0.settled-lock-cost: its test).
+	// builds counts the DTOs built (its test).
 	builds atomic.Int64
-	// cold are the threads kept as their row only (V0.cold-threads-engine,
-	// cold.go), by id: never in threads, views or stored, never staged.
+	// cold are the threads kept as their row only (cold.go), by id: never in threads, views or stored, never staged.
 	// thawedAt is when each cold thread last came back; coldPassAt is the
 	// last cold pass. ColdAfter is how long a thread sleeps before it goes
 	// cold; 0 keeps every thread whole.
@@ -80,76 +77,76 @@ type Engine struct {
 	coldPassAt time.Time
 	ColdAfter  time.Duration
 	views      map[string]*core.View
-	stored     map[string]*storedJSON   // V0.structure-cost (4): by thread id
-	last       map[string]core.State    // last broadcast state, for time-driven changes
-	lastWhy    map[string]string        // the words sent with it (attentionWhy)
-	revs       map[string]int64         // per-thread rev (SPEC 0.5 V0.2)
-	usage      map[string]*api.Usage    // V0.usage-ledger: each thread's token total, as the meter last said
-	projects   map[string]*core.Project // V0.23
+	stored     map[string]*storedJSON // by thread id
+	last       map[string]core.State  // last broadcast state, for time-driven changes
+	lastWhy    map[string]string      // the words sent with it (attentionWhy)
+	revs       map[string]int64       // per-thread rev
+	usage      map[string]*api.Usage  // each thread's token total, as the meter last said
+	projects   map[string]*core.Project
 	// groups are the replicated project groups including tombstones (decision 0047).
 	groups map[string]*core.ProjectGroup
-	// goals are the host's goals by id (V0.goals-record); a goal is never
+	// goals are the host's goals by id; a goal is never
 	// changed in place. goalSend orders the goals frames, goalSent is the
 	// last one sent.
 	goals    map[string]*core.Goal
 	goalSend sync.Mutex
 	goalSent string
 	// goalGitAt is the last goal git pass, goalGitBusy holds one pass at a
-	// time (V0.goal-git-pass).
+	// time.
 	goalGitAt   time.Time
 	goalGitBusy atomic.Bool
 	// groupProviders are this host's host-local provider policies by group id (decision 0047).
 	groupProviders map[string]*core.ProviderPolicy
 	// records are the host change records (#35): observed branches.
 	records map[string]*core.Change
-	// autoMerge is the repos whose merge asks Fyr approves (V0.102), by
+	// autoMerge is the repos whose merge asks Fyr approves, by
 	// core.RepoKey.
 	autoMerge map[string]bool
-	// autoDeployOff is the owner's auto-deploy setting turned off (V0.111);
+	// autoDeployOff is the owner's auto-deploy setting turned off;
 	// deploySeen is where each open deploy ask stands, by thread/decision,
 	// and deploys counts the deploys between approval or press and their
 	// end. deployMu makes one auto-deploy pass at a time.
 	autoDeployOff bool
 	// frozenAllSince is when the owner froze all work on this host, nil
-	// when no freeze holds (V0.freeze-all).
+	// when no freeze holds.
 	frozenAllSince *time.Time
-	// hostOrder is the owner's host order (V0.132).
+	// hostOrder is the owner's host order.
 	hostOrder HostOrder
-	// hostMarks are the owner's host icons and colours by install id (V0.171).
+	// hostMarks are the owner's host icons and colours by install id.
 	hostMarks HostMarks
-	// agentMark is this host's own agent's mark and last setup run (V0.208).
+	// agentMark is this host's own agent's mark and last setup run.
 	agentMark AgentMark
-	// systemAgents is the owner's system agents setting (V0.115).
+	// systemAgents is the owner's system agents setting.
 	systemAgents core.SystemAgents
 	deploySeen   map[string]string
 	deploys      int
 	deployMu     sync.Mutex
-	// cmds are each thread's commands from its session (V0.79), under cmdMu.
+	// cmds are each thread's commands from its session, under cmdMu.
 	cmdMu sync.Mutex
 	cmds  map[string][]core.Command
 
-	// quietSent is the quiet hours the clients last got, per project (V0.46).
+	// quietSent is the quiet hours the clients last got, per project.
 	quietSent map[string]string
 	// repos caches each project folder's git origin (decision 0034).
 	repos map[string]folderRepo
-	// ScratchRoots are the scratch folders' roots (V0.28): their threads get
+	// ScratchRoots are the scratch folders' roots: their threads get
 	// no "New project from this thread"; nil: the defaults.
 	ScratchRoots []string
-	// ScratchDir is where thread.create makes a scratch folder (V0.42);
+	// ScratchDir is where thread.create makes a scratch folder;
 	// "": ~/.local/share/fyr/scratch.
 	ScratchDir string
-	// Project setup (V0.116): the image icons, the fetch of an icon URL
+	// Project setup: the image icons, the fetch of an icon URL
 	// (nil: projicon.Fetch), and whether a new project with a folder gets a
 	// run by itself. The run's provider and model are SystemAgentResolve's
 	// for core.JobSetup.
 	Icons     *projicon.Store
 	FetchIcon func(ctx context.Context, url string) ([]byte, error)
 	AutoSetup bool
-	// HostID names this host in folder sources (V0.23); default the hostname.
+	// HostID names this host in folder sources; default the hostname.
 	HostID string
-	// InstallID is this install's key id (V0.124), the key of its host mark.
+	// InstallID is this install's key id, the key of its host mark.
 	InstallID string
-	// HostName names this host in the heavy-job answers (V0.163).
+	// HostName names this host in the heavy-job answers.
 	HostName string
 	lastRev  int64
 
@@ -160,20 +157,20 @@ type Engine struct {
 	DeployDeps
 	LeftoverDeps
 	QuietDeps
-	FreezeAllDeps // V0.freeze-all
+	FreezeAllDeps
 	// Git reads checkouts for the git observer (#35); nil reads with git.
 	Git GitReader
-	// Scripts runs script actions of changes, the thread and its view (V0.60);
+	// Scripts runs script actions of changes, the thread and its view;
 	// nil runs them with exec.
 	Scripts ScriptRunner
-	// LiveScripts runs them streaming their output (V0.149); nil runs them
+	// LiveScripts runs them streaming their output; nil runs them
 	// with exec. Scripts, when set, wins (older tests).
 	LiveScripts LiveScriptRunner
 	// FolderEnv wraps a script so it runs in its folder's environment (the
-	// folder's direnv, V0.run-folder-env); nil runs it with fyrd's own.
+	// folder's direnv); nil runs it with fyrd's own.
 	FolderEnv func(dir string, argv []string) []string
 	// RunProbe runs a stage probe's script in dir and returns what it printed
-	// and its exit code (V0.project-playbook); nil runs it with sh in the
+	// and its exit code; nil runs it with sh in the
 	// folder's environment. Probes run several at a time.
 	RunProbe func(ctx context.Context, dir, script string) (string, int, error)
 	probes   probes
@@ -183,17 +180,17 @@ type Engine struct {
 	// and call e.RootBegin / e.RootInfo directly; its locks never nest with mu.
 	*rootrun.Root
 	// LongRunAfter is when a pressed run request that still runs tells the
-	// agent it started; 0 is core.LongRunAfter (V0.run-long-notice).
+	// agent it started; 0 is core.LongRunAfter.
 	LongRunAfter time.Duration
 	pressMu      sync.Mutex
 	presses      map[string]*pressRun
 	Hub          *stream.Hub
 	// clock is what Now reads; SetNow swaps it. Effects read the clock on
-	// their own goroutines, so a swap is atomic (V0.engine-tests-race-free).
+	// their own goroutines, so a swap is atomic.
 	clock atomic.Pointer[func() time.Time]
 	// ProbeTimeout overrides probeTimeout for stage probes when positive.
 	ProbeTimeout time.Duration
-	// Attach stores files for the show tool (V0.19); Shooter takes screenshots.
+	// Attach stores files for the show tool; Shooter takes screenshots.
 	Attach  *attach.Store
 	Shooter Shooter
 	// Limits for agent tools live on the engine, not on one tool registration.
@@ -201,11 +198,10 @@ type Engine struct {
 	newLimit  window
 	sendLimit window
 	// Kept: the threads whose processes the launcher's runner kept across
-	// the restart (V0.90); set before Load.
+	// the restart; set before Load.
 	Kept map[string]bool
 	// restartFx: the effects the host.restarted reduces of Load returned
-	// that are not durable (an agent.feed of a wake the restart queued,
-	// V0.restart-feed). Load runs before the agents are wired, so
+	// that are not durable (an agent.feed of a wake the restart queued). Load runs before the agents are wired, so
 	// ResumeEffects starts them; under mu.
 	restartFx map[string][]core.Effect
 	// Guard admits heavy work and keeps the host's memory in bounds
@@ -214,17 +210,17 @@ type Engine struct {
 	// dependency groups (SlotDeps, UndeclaredDeps, RerunDeps) and settings
 	// (Slots, HeavyHoldCap, SubagentLive, Logf) on the engine.
 	*Guard
-	quietWaits  map[string]*quietWait          // under mu: V0.195, thread → its CPU watch
-	ranks       atomic.Pointer[map[string]int] // V0.project-priority: thread id → its project's rank, the non-zero ones
-	inv         invariants                     // V0.load-invariants: under its own lock
+	quietWaits  map[string]*quietWait          // under mu: thread → its CPU watch
+	ranks       atomic.Pointer[map[string]int] // thread id → its project's rank, the non-zero ones
+	inv         invariants                     // under its own lock
 	titleMu     sync.Mutex
 	titling     map[string]bool
-	searchSlots chan struct{} // V0.ai-search: the searches at once
-	// V0.quota-reset-wake: exhausted quota windows observed (profile\x00window
+	searchSlots chan struct{} // the searches at once
+	// exhausted quota windows observed (profile\x00window
 	// -> resetsAt) and reset frames already sent (thread\x00profile\x00window -> resetsAt), under mu.
 	quotaWindows   map[string]time.Time
 	quotaResetSent map[string]time.Time
-	// Decision 0046 §5 (V0.auto-quota-fallback): serialized per-host worker for
+	// Decision 0046 §5: serialized per-host worker for
 	// automatic mid-thread quota fallback; has its own lock, never taken under e.mu.
 	fallback fallbackQueue
 
@@ -320,8 +316,7 @@ func NewID(prefix string) string {
 	return prefix + hex.EncodeToString(b)
 }
 
-// NewMessageID is a random UUID; the CLI takes it as a user message's uuid
-// (SPEC 0.5 V0.33).
+// NewMessageID is a random UUID; the CLI takes it as a user message's uuid.
 func NewMessageID() string {
 	b := make([]byte, 16)
 	rand.Read(b)
@@ -331,7 +326,7 @@ func NewMessageID() string {
 }
 
 // Load reads the projections and repairs live work that the last run of the
-// host left behind (SPEC 0.5 V0.6): it becomes failed with class restart.
+// host left behind: it becomes failed with class restart.
 func (e *Engine) Load() error {
 	ts, err := e.st.Threads()
 	if err != nil {
@@ -349,7 +344,7 @@ func (e *Engine) Load() error {
 	if err != nil {
 		return err
 	}
-	// V0.6, V0.33, V0.45: repair what the last run left, through the path
+	// repair what the last run left, through the path
 	// (no broadcast: no client is connected yet).
 	for _, id := range ids {
 		in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindHostRestarted, Thread: id, Args: core.RestartArgs{Kept: e.Kept[id]}}
@@ -357,7 +352,7 @@ func (e *Engine) Load() error {
 		if err != nil {
 			return err
 		}
-		// V0.restart-feed: a durable effect was stored with the reduce and
+		// a durable effect was stored with the reduce and
 		// ResumeEffects runs it; the rest would be lost here.
 		if p != nil {
 			if fx := slices.DeleteFunc(slices.Clone(p.res.Effects), core.Effect.Durable); len(fx) > 0 {
@@ -366,8 +361,8 @@ func (e *Engine) Load() error {
 		}
 	}
 	e.initPostLoadState()
-	e.checkThreadLoad() // V0.thread-invariants: verify post-restart state
-	e.coldPass()        // V0.cold-threads-engine: the long-settled threads as their rows
+	e.checkThreadLoad() // verify post-restart state
+	e.coldPass()        // the long-settled threads as their rows
 	return nil
 }
 
@@ -390,28 +385,28 @@ func (e *Engine) loadInitialState(ts []*core.Thread, vs map[string]*core.View, p
 	if err := e.loadProjectGroups(); err != nil { // decision 0047
 		return nil, err
 	}
-	if err := e.loadGoals(); err != nil { // V0.goals-record
+	if err := e.loadGoals(); err != nil {
 		return nil, err
 	}
 	if err := e.loadGroupProviders(); err != nil { // decision 0047
 		return nil, err
 	}
 	e.loadAutoMerge()
-	e.loadAutoDeploy()   // V0.111
-	e.loadFreezeAll()    // V0.freeze-all
-	e.loadHostOrder()    // V0.132
-	e.loadHostMarks()    // V0.171
-	e.loadAgentMark()    // V0.208
-	e.loadSystemAgents() // V0.115
+	e.loadAutoDeploy()
+	e.loadFreezeAll()
+	e.loadHostOrder()
+	e.loadHostMarks()
+	e.loadAgentMark()
+	e.loadSystemAgents()
 	now := e.Now()
 	e.newLimit.load(now)
 	e.sendLimit.load(now)
 	e.loadQuotaResetsLocked(now)
 	e.loadRerunKillsLocked(now)
 	e.loadRerunWaitLocked()
-	// V0.55: threads land in the project whose folder covers theirs; a
+	// threads land in the project whose folder covers theirs; a
 	// thread whose project is gone loses it. The host.restarted reduce
-	// files each thread (core.Filed in core.ReduceIn, V0.handover-filed).
+	// files each thread (core.Filed in core.ReduceIn).
 	return slices.Collect(maps.Keys(e.threads)), nil
 }
 
@@ -441,7 +436,7 @@ func (e *Engine) initPostLoadState() {
 	e.publishRanksLocked()
 }
 
-// ProjectRank is thread's project priority as a number (V0.project-priority):
+// ProjectRank is thread's project priority as a number:
 // 1 high, 0 normal, -1 low. It takes no lock: the slot pool and the cgroup
 // tree call it under their own.
 func (e *Engine) ProjectRank(thread string) int {
@@ -489,9 +484,9 @@ func (e *Engine) view(id string) *core.View {
 }
 
 // ChangesLook returns a copy of the owner's last look at the thread's
-// Changes tab and the Viewed marks (V0.65), or nil.
+// Changes tab and the Viewed marks, or nil.
 func (e *Engine) ChangesLook(id string) *core.ChangesLook {
-	_, v, _, _ := e.whole(id) // V0.cold-threads-engine: a cold thread's from the store
+	_, v, _, _ := e.whole(id) // a cold thread's from the store
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if lv, ok := e.views[id]; ok {
@@ -507,7 +502,7 @@ func (e *Engine) ChangesLook(id string) *core.ChangesLook {
 }
 
 // Thread returns a copy of one thread; a cold one is read whole from the
-// store and not kept (V0.cold-threads-engine).
+// store and not kept.
 func (e *Engine) Thread(id string) (core.Thread, bool) {
 	t, _, live, ok := e.whole(id)
 	if !ok {
@@ -561,7 +556,7 @@ func (e *Engine) notify(d api.Thread, prev core.State) {
 }
 
 // Running lists the threads with a live run or a running background task;
-// a deploy waits for all of them (SPEC 0.5 V0.13, V0.16).
+// a deploy waits for all of them.
 func (e *Engine) Running() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -574,8 +569,7 @@ func (e *Engine) Running() []string {
 	return out
 }
 
-// Continue sends "continue" to a thread whose turn a forced deploy cut
-// (V0.83), as the owner's message on the one send path, so the run resumes
+// Continue sends "continue" to a thread whose turn a forced deploy cut, as the owner's message on the one send path, so the run resumes
 // the session. A thread settled or archived since gets nothing. One
 // commandID sends once (I7). It reports whether the thread took it.
 func (e *Engine) Continue(id, commandID string) bool {
@@ -600,7 +594,7 @@ func quietKey(u *time.Time) string {
 // Tick fires the Rules that are due (a snooze ends, a deploy watch's time
 // limit passes), broadcasts threads whose attention changed with time alone,
 // and the projects whose quiet hours started or ended with their
-// threads (V0.46; not an attention change, so never a push). Call it every
+// threads (not an attention change, so never a push). Call it every
 // few seconds.
 func (e *Engine) Tick() {
 	var snap []quota.Status
@@ -619,13 +613,13 @@ func (e *Engine) Tick() {
 		rootOffer = rootOffer || hasRootOffer(t)
 	}
 	e.mu.Unlock()
-	// V0.root-prompt-off-lock: read the host outside e.mu; a new answer
+	// read the host outside e.mu; a new answer
 	// goes out with the threads that show it.
 	rootChanged := false
 	if rootOffer {
 		rootChanged = e.RefreshRootPrompt()
 	}
-	// The one timer of the Rules and quota auto-continue (#46, V0.quota-auto-continue):
+	// The one timer of the Rules and quota auto-continue (#46):
 	// apply KindClock before computing time-driven attention diffs so due transitions
 	// update state and e.last without broadcasting a transient pre-clock state.
 	for _, id := range due {
@@ -651,12 +645,12 @@ func (e *Engine) Tick() {
 		att := core.ComputeWith(t, e.view(id), now, e.autoMergeOn)
 		if att.State != e.last[id] || attentionWhy(att) != e.lastWhy[id] || quiet[t.ProjectID] || (rootChanged && hasRootOffer(t)) {
 			e.bump(id)
-			d, prev := e.seen(t, now) // V0.settled-lock-cost: the record, never changed in place
+			d, prev := e.seen(t, now) // the record, never changed in place
 			changed = append(changed, change{d, prev})
 		}
 	}
 	if len(quiet) > 0 {
-		for id, r := range e.cold { // V0.cold-threads-engine: the row shows its project's quiet hours
+		for id, r := range e.cold { // the row shows its project's quiet hours
 			if quiet[r.t.ProjectID] {
 				e.bump(id)
 				changed = append(changed, change{e.coldDTO(id, r, now), r.att.State})
@@ -679,19 +673,19 @@ func (e *Engine) Tick() {
 	for _, q := range qresets {
 		e.Hub.Send(stream.FrameQuotaReset, q)
 	}
-	e.goalsMoved("")       // V0.goals-record
-	e.refreezeAll()        // V0.freeze-all
-	e.sweepSlots()         // V0.86
-	e.sweepQuietWaits()    // V0.195
-	e.checkThreadTick(now) // V0.thread-invariants
-	// V0.goal-git-pass: git off the tick, one pass at a time.
+	e.goalsMoved("")
+	e.refreezeAll()
+	e.sweepSlots()
+	e.sweepQuietWaits()
+	e.checkThreadTick(now)
+	// git off the tick, one pass at a time.
 	if e.goalGitBusy.CompareAndSwap(false, true) {
 		go func() { defer e.goalGitBusy.Store(false); e.sweepGoalGit() }()
 	}
 	if e.Slots != nil {
 		e.publishGuard(e.Now())
 	}
-	e.maybeColdPass()   // V0.cold-threads-engine
+	e.maybeColdPass()
 	e.maybePruneStore() // bounded retention for receipts, done effects, usage_seen
 }
 

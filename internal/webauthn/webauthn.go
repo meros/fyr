@@ -1,4 +1,4 @@
-// Package webauthn checks passkeys (decision 0042 4, V0.passkey-unlock): a
+// Package webauthn checks passkeys (decision 0042 4): a
 // registration when a client sets up its unlock, and an assertion each time
 // it unlocks. It is the relying party's half of WebAuthn Level 2 and no more:
 // user verification is always required, attestation is not asked for (its

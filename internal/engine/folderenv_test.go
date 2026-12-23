@@ -1,4 +1,4 @@
-// V0.run-folder-env (#355): a Run card runs through the folder's direnv when its .envrc is allowed.
+// a Run card runs through the folder's direnv when its.envrc is allowed.
 package engine
 
 import (
@@ -82,7 +82,7 @@ func TestFolderArgvRealDirenv(t *testing.T) {
 	}
 }
 
-// V0.agent-folder-env: FolderVars exports only an allowed .envrc and returns
+// FolderVars exports only an allowed.envrc and returns
 // both sets and unsets cleanly, falling back to nil on any refusal or error.
 func TestFolderVarsExportsOnlyAnAllowedEnvrc(t *testing.T) {
 	t.Parallel()
@@ -149,8 +149,8 @@ func TestFolderVarsExportsOnlyAnAllowedEnvrc(t *testing.T) {
 	}
 }
 
-// V0.agent-folder-env: with a real direnv, FolderVars reads exports and unsets
-// from an allowed ancestor .envrc (including from a nested worktree) even if
+// with a real direnv, FolderVars reads exports and unsets
+// from an allowed ancestor.envrc (including from a nested worktree) even if
 // fyrd itself inherited stale DIRENV_* state from another folder.
 func TestFolderVarsRealDirenv(t *testing.T) {
 	direnv, err := exec.LookPath("direnv")

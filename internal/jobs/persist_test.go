@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/learn"
 )
 
-// V0.persist-rerun-state: a pending ×1.2 peak raise on a class with no learned
+// a pending ×1.2 peak raise on a class with no learned
 // peak yet survives a fyrd restart through Jobs' KV table and applies to the
 // first measured peak after restart.
 func TestJobsPendingPeakRaiseSurvivesRestart(t *testing.T) {

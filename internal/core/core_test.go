@@ -77,7 +77,7 @@ type errUnavailable string
 
 func (e errUnavailable) Error() string { return string(e) }
 
-// V0.203: Settle settles at once. A settled thread does not run, so a live
+// Settle settles at once. A settled thread does not run, so a live
 // run gets the Stop and an unread message is withdrawn.
 func TestSettleWhileRunningStopsTheRun(t *testing.T) {
 	t.Parallel()
@@ -96,7 +96,7 @@ func TestSettleWhileRunningStopsTheRun(t *testing.T) {
 	}
 }
 
-// V0.203: a bulk settle never stops a run.
+// a bulk settle never stops a run.
 func TestBulkSettleLeavesARunningThread(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{}, &View{}
@@ -249,7 +249,7 @@ func TestTitleFrom(t *testing.T) {
 	if len([]rune(long)) != 61 {
 		t.Fatalf("title length %d", len([]rune(long)))
 	}
-	// V0.auto-title (6): a long line gives its first sentence, else a cut
+	// a long line gives its first sentence, else a cut
 	// at a word; a short one is kept whole.
 	check := func(in, want string) {
 		t.Helper()
@@ -271,7 +271,7 @@ func stringsRepeat(s string, n int) string {
 	return out
 }
 
-// V0.203: an open PR does not hold Settle back.
+// an open PR does not hold Settle back.
 func TestSettleWithOpenPRSettlesNow(t *testing.T) {
 	t.Parallel()
 	th0 := withPR(Thread{}, PR{State: "OPEN", Checks: "pass"})
@@ -284,7 +284,7 @@ func TestSettleWithOpenPRSettlesNow(t *testing.T) {
 	}
 }
 
-// SPEC 12.3, 0.5 V0.12: the gate denies gh pr merge and names the Fyr tool.
+// SPEC 12.3: the gate denies gh pr merge and names the Fyr tool.
 func TestGate(t *testing.T) {
 	t.Parallel()
 	deny := []string{"gh pr merge 12 --squash", "cd x && gh pr merge 12", "gh  pr merge", "(gh pr merge 1)"}
@@ -339,7 +339,7 @@ func TestProcessLostKeepsEffectDecisions(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.2, 6.4: markSeen up to what the client showed; a later result stays done.
+// SPEC 6.4: markSeen up to what the client showed; a later result stays done.
 func TestMarkSeenUpTo(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ActivityAt: at(5)}, &View{}
@@ -358,7 +358,7 @@ func TestMarkSeenUpTo(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.16: a thread whose turn ended while its agents run is waiting,
+// a thread whose turn ended while its agents run is waiting,
 // in Working; it becomes done when they end.
 func TestBackgroundTasksMakeWaiting(t *testing.T) {
 	t.Parallel()
@@ -387,7 +387,7 @@ func TestBackgroundTasksMakeWaiting(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.36: a merged or closed PR can be dismissed while the thread goes
+// a merged or closed PR can be dismissed while the thread goes
 // on; polling or a later link never brings it back; a new PR attaches as usual.
 func TestDismissPR(t *testing.T) {
 	t.Parallel()

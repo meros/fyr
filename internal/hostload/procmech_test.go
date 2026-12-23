@@ -1,6 +1,6 @@
 package hostload
 
-// V0.guard-finish: the process table's Mechanism, on its own type, serves the
+// the process table's Mechanism, on its own type, serves the
 // guard on a host without cgroups (macOS, Linux without the tree). These tests
 // read a fixed `ps` and record the signals: no cgroup, no real process.
 
@@ -130,8 +130,8 @@ func TestProcStopsResumeAJobWhenItsHoldEnds(t *testing.T) {
 	}
 }
 
-// The agents' shares for the tools that ignore cgroups (V0.job-limits), as
-// fyrd's wiring computed them in a closure before V0.guard-finish.
+// The agents' shares for tools that ignore cgroups, derived from the agents'
+// capacity.
 func TestJobHintsFromTheAgentsCapacity(t *testing.T) {
 	t.Parallel()
 	proc := t.TempDir()
@@ -149,7 +149,7 @@ func TestJobHintsFromTheAgentsCapacity(t *testing.T) {
 	}
 }
 
-// V0.mac-load-parity: without cgroups (macOS), multi-part undeclared work takes
+// without cgroups (macOS), multi-part undeclared work takes
 // turns via SIGSTOP/SIGCONT (decision 0032 slice 2), stopping the inactive parts
 // before resuming the active one, and Kill kills every part including the active.
 func TestProcMechanismTakesTurnsWithoutCgroups(t *testing.T) {
@@ -206,7 +206,7 @@ func TestProcMechanismTakesTurnsWithoutCgroups(t *testing.T) {
 	}
 }
 
-// V0.mac-load-parity: on a host without cgroups, Services reads each thread's
+// on a host without cgroups, Services reads each thread's
 // process tree, ProcStops.Holds protects a job holding a service, and
 // Sampler.Roots excludes services so FreezeUndeclared never SIGSTOPs one.
 func TestProcServicesAreProtectedWithoutCgroups(t *testing.T) {
@@ -267,7 +267,7 @@ func TestProcServicesAreProtectedWithoutCgroups(t *testing.T) {
 	}
 }
 
-// V0.mac-load-parity: without cgroups, a critical memory stall fires OnCritical
+// without cgroups, a critical memory stall fires OnCritical
 // on entry and at most once per TriggerFresh while it stays critical.
 func TestSamplerOnCriticalWakesGuardWithoutCgroups(t *testing.T) {
 	t.Parallel()

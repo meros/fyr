@@ -12,7 +12,7 @@ const (
 	checkRunning string = "running"
 )
 
-// Counts reports whether a check gates a merge (V0.advisory-checks): every
+// Counts reports whether a check gates a merge: every
 // check does but an advisory one, whose name ends in "(advisory)". A
 // self-hosted runner that is asleep keeps such a check queued for hours, and
 // GitHub ends no queued job by itself. Every place that decides whether CI
@@ -28,8 +28,7 @@ func Counts(name string) bool {
 func (d Detail) gating() []Check { return Gating(d.Checks) }
 
 // Gating is the checks of one head that gate a merge: every check but an
-// advisory one (Counts), a run that a newer run of the same check replaced
-// (V0.ci-superseded-checks, V0.ci-superseded-failures), and one of a fallback pair that the
+// advisory one (Counts), a run that a newer run of the same check replaced, and one of a fallback pair that the
 // other settled (localFallback). Every place that decides whether CI passed
 // reads the checks through it: the poll and the merge ask (fromView), the
 // detail's summary and the host's last look before it merges (MergeBlock).
@@ -48,7 +47,7 @@ func Gating(cs []Check) []Check {
 // editing it, a re-run or a second event starts the workflow again, and
 // GitHub keeps the older run in the rollup beside the new one. The newest
 // run says what the check is: a failure that a newer run replaced no longer
-// fails CI, and while the newer run runs CI waits (V0.ci-superseded-failures).
+// fails CI, and while the newer run runs CI waits.
 // A newer run that was skipped replaces only a cancelled run: a workflow that
 // does its work on one event and skips on the others keeps its real result.
 // A cancelled run with no start time is replaced by any run that was not
@@ -77,11 +76,11 @@ const LocalPrefix = "local/"
 
 // localFallback reports whether cs[i] is one of a pair "X" (the runner's
 // check) and "local/X" (the same gate run on a host, a fallback) that does
-// not count because the other one settled it (V0.ci-superseded-checks):
+// not count because the other one settled it:
 // the runner's X passed, so local/X does not count, whatever it says (a red
 // local gate is load on that host); or local/X passed while X has not
 // finished (the runner is down, the job stays queued), or X was cancelled
-// (the merge queue, V0.merge-queue, cancels a PR's own run once a merge train
+// (the merge queue, cancels a PR's own run once a merge train
 // that holds its head passed and posted local/X), so X does not count.
 // A failed X always counts: a red runner check is fixed or re-run there,
 // not outvoted by a host.

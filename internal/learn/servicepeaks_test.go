@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.services-not-jobs: a service's reservation is the higher of what it
+// a service's reservation is the higher of what it
 // holds and its peak halved every 48 h; a kept table reads back the same.
 func TestServicePeakDecaysByHalfEvery48h(t *testing.T) {
 	t0 := time.Date(2026, 11, 17, 14, 0, 0, 0, time.UTC)

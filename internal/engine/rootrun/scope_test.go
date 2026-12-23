@@ -35,7 +35,7 @@ func TestRootArgv(t *testing.T) {
 	}
 }
 
-// V0.root-user-scope: an agent that runs is no help when pkexec cannot reach
+// an agent that runs is no help when pkexec cannot reach
 // a session from fyrd.
 func TestRootPromptNoSession(t *testing.T) {
 	t.Parallel()

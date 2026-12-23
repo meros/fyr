@@ -43,7 +43,7 @@ type runner struct {
 	mu    sync.Mutex
 	calls []core.EffectReq
 	// deploy, when set, holds each fyr.deploy until a value or a close
-	// arrives (V0.111).
+	// arrives.
 	deploy chan error
 }
 
@@ -84,7 +84,7 @@ func startHarness(t *testing.T, dir, db string, idle time.Duration) *harness {
 	return startHarnessWith(t, dir, db, idle, nil, nil)
 }
 
-// startHarnessWith starts the agents in the runner rc (V0.90); kept is
+// startHarnessWith starts the agents in the runner rc; kept is
 // what the runner's list says before Load.
 func startHarnessWith(t *testing.T, dir, db string, idle time.Duration, rc *rnr.Client, kept map[string]bool, opts ...func(*agent.Config)) *harness {
 	st, err := store.Open(db)
@@ -164,7 +164,7 @@ func (h *harness) wait(id string, what string, ok func(t core.Thread, a core.Att
 }
 
 // runLive: the agent's run is live. A thread whose agent is still starting
-// is Working already (V0.starting-moves), so Working is not enough.
+// is Working already, so Working is not enough.
 func runLive(t core.Thread, _ core.Attention) bool { return t.Running }
 
 func state(s core.State) func(core.Thread, core.Attention) bool {
@@ -188,7 +188,7 @@ func hasEvent(evs []store.Event, typ, contains string) bool {
 	return false
 }
 
-// SPEC 0.5 V0.3, 6.2: a run goes working → done, with its timeline.
+// SPEC 6.2: a run goes working → done, with its timeline.
 func TestRunLifecycle(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -242,7 +242,7 @@ func TestAskRoundTrip(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.3: an interrupt ends the run without a failure.
+// an interrupt ends the run without a failure.
 func TestInterruptIsNotAFailure(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -259,7 +259,7 @@ func TestInterruptIsNotAFailure(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.3, 3.3: an API error is failed with class api; Retry resumes.
+// SPEC 3.3: an API error is failed with class api; Retry resumes.
 func TestFailureAndRetry(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -282,7 +282,7 @@ func TestFailureAndRetry(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.3: a crash during a run is failed with class process and the stderr tail.
+// a crash during a run is failed with class process and the stderr tail.
 func TestCrashIsAFailure(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -293,7 +293,7 @@ func TestCrashIsAFailure(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.7: an idle process stops; the next message resumes the same session.
+// an idle process stops; the next message resumes the same session.
 func TestIdleStopAndResume(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, 150*time.Millisecond)
@@ -317,7 +317,7 @@ func TestIdleStopAndResume(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.6: a host restart turns live work into failed/restart.
+// a host restart turns live work into failed/restart.
 func TestRestartRecovery(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -339,7 +339,7 @@ func TestRestartRecovery(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.90: a restart of fyrd keeps the agent's turn and its open
+// a restart of fyrd keeps the agent's turn and its open
 // question; the next fyrd adopts the process and the answer reaches it.
 func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
 	t.Parallel()
@@ -393,7 +393,7 @@ func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.90 (1), (3): a fyrd that did not adopt a kept process (its
+// a fyrd that did not adopt a kept process (its
 // list missed it) never starts a second one: the next send finds the
 // runner's process for the thread and links to it.
 func TestRunnerNeverStartsASecondProcess(t *testing.T) {
@@ -427,7 +427,7 @@ func TestRunnerNeverStartsASecondProcess(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.8: gh pr create output links the PR.
+// gh pr create output links the PR.
 func TestPRLinkedFromGhPrCreate(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -438,7 +438,7 @@ func TestPRLinkedFromGhPrCreate(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.12, 12.3: the gate hook denies gh pr merge with the redirect.
+// SPEC 12.3: the gate hook denies gh pr merge with the redirect.
 func TestGateHookDeniesMerge(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -449,13 +449,13 @@ func TestGateHookDeniesMerge(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.12, 5.10: change_request merge on a PR URL → asking → approve runs once → the
+// SPEC 5.10: change_request merge on a PR URL → asking → approve runs once → the
 // agent gets the result in a new turn.
 func TestEffectMergeLoop(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("merge https://github.com/acme/app/pull/42")
-	// V0.136: the ask waits for CI on its head; the owner is not asked yet
+	// the ask waits for CI on its head; the owner is not asked yet
 	th := h.wait(id, "held and run ended", func(t core.Thread, a core.Attention) bool { return len(t.HeldAsks) == 1 && !t.Running })
 	if a := core.ComputeWith(&th, &core.View{}, time.Now(), nil); a.State == core.Asking || len(th.Decisions) != 0 {
 		t.Fatalf("asked before CI: %+v", a)
@@ -505,7 +505,7 @@ func TestEffectDeclined(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.2: rev increases on every change, also across a restart.
+// rev increases on every change, also across a restart.
 func TestRevIsMonotonic(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -536,7 +536,7 @@ func TestRevIsMonotonic(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.2: events page back with before.
+// events page back with before.
 func TestEventsBefore(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -553,7 +553,7 @@ func TestEventsBefore(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.2: the branch of the checkout is read after each run.
+// the branch of the checkout is read after each run.
 func TestBranchObserved(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -581,7 +581,7 @@ func TestMCPTokenValidAtStartup(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.15: the host pushes when a thread enters asking or failed,
+// the host pushes when a thread enters asking or failed,
 // once per transition; a snapshot or a visit does not push again.
 func TestAttentionTransitionsNotify(t *testing.T) {
 	t.Parallel()
@@ -625,7 +625,7 @@ func TestAttentionTransitionsNotify(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.15: a host restart does not push old states again.
+// a host restart does not push old states again.
 func TestRestartDoesNotRenotify(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -646,7 +646,7 @@ func TestRestartDoesNotRenotify(t *testing.T) {
 	}
 }
 
-// SPEC 6.2, 0.5 V0.3: a turn the CLI starts on its own (a background task
+// SPEC 6.2: a turn the CLI starts on its own (a background task
 // finished) is a run too: working while it goes, done when it ends.
 func TestTurnWithoutUserMessageIsARun(t *testing.T) {
 	t.Parallel()
@@ -667,7 +667,7 @@ func TestTurnWithoutUserMessageIsARun(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.16: a background agent keeps the thread waiting after the
+// a background agent keeps the thread waiting after the
 // turn; it is done when the agent completes; the timeline has both ends.
 func TestBackgroundAgentWaiting(t *testing.T) {
 	t.Parallel()
@@ -693,7 +693,7 @@ func TestBackgroundAgentWaiting(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.16: running tasks become stopped when the host restarts.
+// running tasks become stopped when the host restarts.
 func TestRestartStopsTasks(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -717,7 +717,7 @@ func TestRestartStopsTasks(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.13, V0.16: a deploy drains background agents too, so the
+// a deploy drains background agents too, so the
 // engine reports a waiting thread as busy.
 func TestRunningIncludesBackgroundTasks(t *testing.T) {
 	t.Parallel()
@@ -730,7 +730,7 @@ func TestRunningIncludesBackgroundTasks(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.18: an image goes inline and every attachment is listed with
+// an image goes inline and every attachment is listed with
 // its path; the user event records them.
 func TestAttachmentsReachTheAgent(t *testing.T) {
 	t.Parallel()
@@ -760,7 +760,7 @@ func TestAttachmentsReachTheAgent(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.13: a deploy may wait for a long drain; its deadline is its
+// a deploy may wait for a long drain; its deadline is its
 // own, not the 10 minutes of other effects (found live: "context deadline
 // exceeded" while the requesting thread was still working).
 func TestEffectDeadlines(t *testing.T) {
@@ -773,9 +773,8 @@ func TestEffectDeadlines(t *testing.T) {
 	}
 }
 
-// #31: the owner merges from the PR tab through the command path (SPEC 0.5
-// V0.43); the result is an effect.result by the owner and, like every fyr
-// action's result (V0.60 (4)), it is sent to the agent.
+// #31: the owner merges from the PR tab through the command path; the result is an effect.result by the owner and, like every fyr
+// action's result, it is sent to the agent.
 func TestOwnerMergeFromTab(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -815,7 +814,7 @@ func TestOwnerMergeFromTab(t *testing.T) {
 	})
 }
 
-// SPEC 0.5 V0.43: Merge and Re-run are unavailable without an open, mergeable PR.
+// Merge and Re-run are unavailable without an open, mergeable PR.
 func TestOwnerPRActionsUnavailable(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -979,7 +978,7 @@ func TestAdoptLeavesAnotherInstallsProcesses(t *testing.T) {
 }
 
 // greenHead is the poller's read of a PR whose checks passed on head
-// (V0.136: a merge ask opens then).
+// (a merge ask opens then).
 func greenHead(h *harness, id, url, head string) {
 	repo, n, _ := core.ParsePR(url)
 	coretest.Patch(h.e, id, func(t *core.Thread, now time.Time) []core.Event {

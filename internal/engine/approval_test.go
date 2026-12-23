@@ -28,10 +28,9 @@ func TestEngineApprovalContext(t *testing.T) {
 	}
 	// thread.create's send is an async effect that writes the owner message to
 	// the log itself, with an id. readTurns places a message with an id where
-	// the agent read it (V0.midrun-answer), so if the fake agent's
+	// the agent read it, so if the fake agent's
 	// message.state read landed after the records below, "Run tests" would
-	// move behind them. Wait until the agent has read it and its run is over
-	// (V0.approval-context-flake), so nothing of that run is written later.
+	// move behind them. Wait until the agent has read it and its run is over, so nothing of that run is written later.
 	h.wait(tid, "the first run is done", state(core.Done))
 	eventually(t, "the first message is read", func() bool {
 		evs := h.events(tid)
@@ -84,7 +83,7 @@ func TestEngineApprovalContext(t *testing.T) {
 		t.Fatalf("expected initial and follow-up parent messages included, got: %+v", ac2.Messages)
 	}
 
-	// V0.approval-rules: the owner's rules and the thread's code changes
+	// the owner's rules and the thread's code changes
 	// (repo, branch, worktree) reach the judge; an abandoned change does not.
 	if r := h.cmd(core.KindProjectUpdate, "", core.Args{"id": pid, "approvalRules": "allow scripts/status.sh"}); !r.OK {
 		t.Fatalf("project.update rules: %+v", r)

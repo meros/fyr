@@ -1,4 +1,4 @@
-// V0.heavy-detection: heavy work the gate's patterns missed. In a week of one
+// heavy work the gate's patterns missed. In a week of one
 // host's log the guard froze work nobody admitted 296 times against 32
 // admitted jobs. These are the shapes of the commands behind those freezes,
 // anonymised: a repo's gate scripts, a type check run by path or through a

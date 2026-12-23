@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.multi-pr: a thread or change that results in many PRs tracks every PR:
+// a thread or change that results in many PRs tracks every PR:
 // each PR gets its own code change, can be targeted by pr.merge,
 // pr.rerunFailed and thread.dismissPR, and dismissing the main PR promotes
 // another non-dismissed PR.
@@ -64,7 +64,7 @@ func TestMultiPRChangeOpenAndEvidence(t *testing.T) {
 	}
 }
 
-// V0.multi-pr: DigestArgs.PRs links every PR printed by gh pr create.
+// DigestArgs.PRs links every PR printed by gh pr create.
 func TestDigestMultiplePRs(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
@@ -84,7 +84,7 @@ func TestDigestMultiplePRs(t *testing.T) {
 	}
 }
 
-// V0.multi-pr: pr.merge, pr.rerunFailed and thread.dismissPR act on a chosen
+// pr.merge, pr.rerunFailed and thread.dismissPR act on a chosen
 // PR; dismissing the main PR promotes another active PR.
 func TestMultiPROwnerActions(t *testing.T) {
 	t.Parallel()

@@ -56,8 +56,7 @@ func TestAQueryIsRecognised(t *testing.T) {
 }
 
 // The bus file a test (or a fixed setup) uses as the mDNS: read as it is. A
-// missing file is no candidates; a bad one is no candidates and an error
-// (V0.review-robust (4)), not a silently empty LAN.
+// missing file is no candidates; a bad one is no candidates and an error, not a silently empty LAN.
 func TestFileSourceReadsTheBus(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "bus.json")
 	src := File(p)
@@ -100,7 +99,7 @@ func TestTwoResponondersFindEachOtherOverRealMulticast(t *testing.T) {
 	t.Skip("multicast on loopback gave no answer in 10 s (a sandbox without it)")
 }
 
-// #259 (V0.lan-candidates): real multicast where the test can make its own network. The
+// #259: real multicast where the test can make its own network. The
 // test binary runs itself again under `unshare -rn` (a user and network namespace,
 // no root) with a dummy interface that has MULTICAST on and a route for 224.0.0.0/4,
 // so two responders find each other over the kernel's multicast, not a fake. Where

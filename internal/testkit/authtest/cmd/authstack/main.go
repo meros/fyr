@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	l, err := authtest.NewLiveWith(map[string]any{"stepUpMinutes": 5}) // V0.passkey-step-up: the browser confirms with a passkey
+	l, err := authtest.NewLiveWith(map[string]any{"stepUpMinutes": 5}) // the browser confirms with a passkey
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "authstack:", err)
 		os.Exit(1)

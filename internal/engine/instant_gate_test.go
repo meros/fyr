@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.instant-gate-hold: a tiny/instant learned CLI helper is never held at the
+// a tiny/instant learned CLI helper is never held at the
 // memory gate during recovery draining or mild memory short (headroom under
 // reserve without full swap, critical stall or near oomd), while extreme
 // pressure still holds it and real heavy commands keep full protection and

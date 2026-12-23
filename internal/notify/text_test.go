@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/push"
 )
 
-// V0.notification-polish: a push says what the inbox row says (rows.ts
+// a push says what the inbox row says (rows.ts
 // rowState and rowMeta): no action id, no "Blocked" before a cause that is
 // its own sentence, and a question beside a merge ask leads.
 func TestPushSaysWhatTheRowSays(t *testing.T) {
@@ -34,7 +34,7 @@ func TestPushSaysWhatTheRowSays(t *testing.T) {
 			m.Effect = &core.EffectReq{Action: "pr.merge", Args: merge.Effect.Args, Reason: "CI is green and you said to merge."}
 			x.Decisions = []core.Decision{m}
 		}), "Merge #12 · CI is green and you said to merge."},
-		// V0.owner-words: the brief says what the merge changes, and a risk leads.
+		// the brief says what the merge changes, and a risk leads.
 		{"a merge ask with a brief", th(core.Asking, "effect", func(x *core.Thread) {
 			m := merge
 			m.Effect = &core.EffectReq{Action: "pr.merge", Args: merge.Effect.Args, Reason: "CI is green", Brief: &core.MergeBrief{What: "Rows name the change.", Risk: core.RiskLow}}
@@ -81,7 +81,7 @@ func TestPushSaysWhatTheRowSays(t *testing.T) {
 	}
 }
 
-// V0.owner-words: the sentence that asks comes before its background. The
+// the sentence that asks comes before its background. The
 // same cases as web/test/rows.test.ts.
 func TestQuestionFirst(t *testing.T) {
 	long := "The database is at 16 % CPU this week and 33 % the week before. Memory peaks at 48 % of what we pay for, on both machines."

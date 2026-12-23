@@ -62,7 +62,7 @@ const viewJSON = `{
  ]
 }`
 
-// SPEC 0.5 V0.43: the PR detail maps gh pr view, CheckRuns and commit statuses alike.
+// the PR detail maps gh pr view, CheckRuns and commit statuses alike.
 func TestFetchDetailMapsView(t *testing.T) {
 	gc := testClient()
 	s := &scripted{out: map[string]string{"pr view": viewJSON}}
@@ -112,7 +112,7 @@ const threadsJSON = `{"data":{"repository":{"pullRequest":{"reviewThreads":{"nod
   "comments": {"nodes": [{"author": null, "body": "Ghost comment", "createdAt": "2026-11-14T08:00:00Z", "url": "u3"}]}}
 ]}}}}}`
 
-// SPEC 0.5 V0.43: only unresolved review threads; an outdated thread keeps its original line.
+// only unresolved review threads; an outdated thread keeps its original line.
 func TestFetchThreadsUnresolved(t *testing.T) {
 	s := &scripted{out: map[string]string{"api graphql": threadsJSON}}
 	ts, err := fetchThreads(context.Background(), s.run, "acme/app", 88)
@@ -134,7 +134,7 @@ func TestFetchThreadsUnresolved(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.43: the detail is cached 30 s; fresh fetches again; threads failing keeps the rest.
+// the detail is cached 30 s; fresh fetches again; threads failing keeps the rest.
 func TestDetailsCache(t *testing.T) {
 	s := &scripted{out: map[string]string{"pr view": viewJSON}, err: map[string]error{"api graphql": errors.New("HTTP 502")}}
 	now := time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
@@ -167,7 +167,7 @@ func TestDetailsCache(t *testing.T) {
 
 var green = []Check{{State: "pass"}}
 
-// SPEC 0.5 V0.43, V0.112: the reasons the host refuses a merge.
+// the reasons the host refuses a merge.
 func TestMergeBlock(t *testing.T) {
 	cases := []struct {
 		d    Detail
@@ -176,12 +176,12 @@ func TestMergeBlock(t *testing.T) {
 		{Detail{State: "OPEN", MergeState: "CLEAN", Checked: core.ChecksPass, Checks: green}, ""},
 		{Detail{State: "OPEN", MergeState: "UNSTABLE", Checked: core.ChecksPass, Checks: green}, ""},
 		{Detail{State: "OPEN", MergeState: "UNKNOWN", Checked: core.ChecksPass, Checks: green}, ""},
-		// V0.112: no check reported on a repo with CI, or a check running, is not green
+		// no check reported on a repo with CI, or a check running, is not green
 		{Detail{State: "OPEN", MergeState: "CLEAN", HeadSha: "029f9c7640b7", Checked: core.ChecksPending}, "No check has reported on 029f9c7 yet"},
 		{Detail{State: "OPEN", MergeState: "CLEAN"}, "No check has reported"},
 		{Detail{State: "OPEN", MergeState: "CLEAN", Checked: core.ChecksPending, Checks: []Check{{State: "running"}, {State: "pass"}}}, "CI has not passed"},
 		{Detail{State: "OPEN", MergeState: "BLOCKED", Checked: core.ChecksPending, Checks: []Check{{State: "running"}}}, "CI has not passed"},
-		// a repo with no CI merges; a failing check GitHub does not require keeps V0.43's rule
+		// a repo with no CI merges; a failing check GitHub does not require still allows merge
 		{Detail{State: "OPEN", MergeState: "CLEAN", Checked: core.ChecksNone}, ""},
 		{Detail{State: "OPEN", MergeState: "UNSTABLE", Checked: core.ChecksFail, Checks: []Check{{State: "fail"}}}, ""},
 		{Detail{State: "MERGED"}, "already merged"},
@@ -193,7 +193,7 @@ func TestMergeBlock(t *testing.T) {
 		{Detail{State: "OPEN", MergeState: "BLOCKED", Checks: []Check{{State: "fail"}}}, "Blocked: 1 failing check"},
 		{Detail{State: "OPEN", MergeState: "BLOCKED", ReviewDecision: "REVIEW_REQUIRED", Checked: core.ChecksPass, Checks: green}, "Review required"},
 		{Detail{State: "OPEN", MergeState: "BLOCKED", Checked: core.ChecksPass, Checks: green}, "Blocked"},
-		// V0.advisory-checks: an advisory check neither holds nor blocks, even in a detail that was not summed up
+		// an advisory check neither holds nor blocks, even in a detail that was not summed up
 		{Detail{State: "OPEN", MergeState: "UNSTABLE", Checks: []Check{{Name: "test", State: "pass"}, {Name: "swift build (advisory)", State: "running"}}}, ""},
 		{Detail{State: "OPEN", MergeState: "BLOCKED", ReviewDecision: "REVIEW_REQUIRED", Checked: core.ChecksPass, Checks: []Check{{Name: "test", State: "pass"}, {Name: "mac (advisory)", State: "fail"}}}, "Review required"},
 		{Detail{State: "OPEN", MergeState: "CLEAN", Checks: []Check{{Name: "mac (advisory)", State: "pass"}}}, "No check has reported"},
@@ -206,7 +206,7 @@ func TestMergeBlock(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.43: the owner's merge reads the PR first and never runs gh pr merge when it is blocked.
+// the owner's merge reads the PR first and never runs gh pr merge when it is blocked.
 func TestMergeCheckedRefuses(t *testing.T) {
 	gc := testClient()
 	s := &scripted{out: map[string]string{"pr view": viewJSON}}
@@ -228,7 +228,7 @@ func TestMergeCheckedRefuses(t *testing.T) {
 
 const greenRollup = `"statusCheckRollup":[{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"SUCCESS"}]`
 
-// SPEC V0.112: #126 merged at 16:05:33 with an empty check list while its
+// #126 merged at 16:05:33 with an empty check list while its
 // pull_request run was queued. On a repo with CI an empty list waits; the
 // merge never reaches gh. Only a repo where no PR ever had a check merges.
 func TestMergeCheckedWaitsForCI(t *testing.T) {
@@ -261,7 +261,7 @@ func TestMergeCheckedWaitsForCI(t *testing.T) {
 		t.Errorf("a queued check merged: %v", err)
 	}
 
-	// V0.advisory-checks: the host's last look before it merges reads the checks as the merge ask does.
+	// the host's last look before it merges reads the checks as the merge ask does.
 	for _, adv := range []string{`"status":"QUEUED","conclusion":""`, `"status":"COMPLETED","conclusion":"FAILURE"`} {
 		withAdv := &scripted{out: map[string]string{"pr view": strings.Replace(view, `"statusCheckRollup":[]`,
 			`"statusCheckRollup":[{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","name":"swift build (advisory)",`+adv+`}]`, 1), "pr merge": "merged"}}
@@ -282,7 +282,7 @@ func TestMergeCheckedWaitsForCI(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.43: re-run selects only failed runs of the head commit.
+// re-run selects only failed runs of the head commit.
 func TestFailedRunsSelection(t *testing.T) {
 	runs := []Run{
 		{ID: 1, Name: "CI", Status: "completed", Conclusion: "failure", HeadSha: "abc"},
@@ -303,7 +303,7 @@ func TestFailedRunsSelection(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.43: re-run calls gh run rerun --failed once per failed run.
+// re-run calls gh run rerun --failed once per failed run.
 func TestRerunFailedRunsGh(t *testing.T) {
 	s := &scripted{out: map[string]string{
 		"pr view":  `{"headRefOid":"abc"}`,

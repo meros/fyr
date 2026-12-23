@@ -1,4 +1,4 @@
-// V0.guard-tidy: no reclaim near oomd's limit, a restarted CLI is never a
+// no reclaim near oomd's limit, a restarted CLI is never a
 // root, undeclared/'s limit lifts while its parts take turns, and a rotation
 // after the episode's end does nothing.
 package cgroup
@@ -49,7 +49,7 @@ func TestGuardTidyNoReclaimNearOomdsLimit(t *testing.T) {
 		t.Fatalf("%d skip lines: %v", n, l.lines)
 	}
 
-	write(t, filepath.Join(root, "memory.pressure"), memPSI(20)) // far from it: V0.guard-swap's reclaim
+	write(t, filepath.Join(root, "memory.pressure"), memPSI(20)) // far from the limit: swap reclaim runs
 	g.reclaimFrozen("t_a")
 	if got := read(t, filepath.Join(jd, "memory.reclaim")); got != "1073741824 swappiness=200" {
 		t.Fatalf("away from the limit: reclaim %q", got)

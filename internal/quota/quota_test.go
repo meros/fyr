@@ -380,7 +380,7 @@ func TestGetReturnsWhenContextEnds(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.44: the usage response may carry fields that are not windows
+// the usage response may carry fields that are not windows
 // (numbers, flags, other objects); both windows are still read. Found live: the
 // 5 h window was missing while the 7 d one showed.
 func TestAnthropicUsageToleratesOtherFields(t *testing.T) {
@@ -398,7 +398,7 @@ func TestAnthropicUsageToleratesOtherFields(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.44: a stream event updates windows but never hides the API's error.
+// a stream event updates windows but never hides the API's error.
 func TestStreamEventKeepsAPIError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }))
 	defer srv.Close()
@@ -419,7 +419,7 @@ func TestStreamEventKeepsAPIError(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.50: quota is keyed by the auth identity: two profiles on one
+// quota is keyed by the auth identity: two profiles on one
 // login share one entry; SetProfiles keeps an identity's data.
 func TestQuotaSharedIdentity(t *testing.T) {
 	home := t.TempDir()
@@ -439,7 +439,7 @@ func TestQuotaSharedIdentity(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.50: a token account reads its usage with its own token; with
+// a token account reads its usage with its own token; with
 // no token it shows no numbers (never the folder's login).
 func TestAnthropicTokenAccountWithoutToken(t *testing.T) {
 	home := t.TempDir()
@@ -454,7 +454,7 @@ func TestAnthropicTokenAccountWithoutToken(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.122 (1): a token account (a `claude setup-token` token, scope
+// a token account (a `claude setup-token` token, scope
 // user:inference only) is never sent to the usage endpoint, which needs
 // user:profile. Its windows come from its sessions' rate_limit_event, marked
 // as such; before the first event it shows no error and no numbers.
@@ -488,7 +488,7 @@ func TestTokenAccountIsNeverPolled(t *testing.T) {
 	noLeak(t, []Status{st}, log)
 }
 
-// SPEC 0.5 V0.122 (1): a token account without a token still says so, with no request.
+// a token account without a token still says so, with no request.
 func TestTokenAccountWithoutTokenSaysSo(t *testing.T) {
 	c, log := newClock(), &bytes.Buffer{}
 	s := svc(c, log, Profile{ID: "n", Identity: "token:n", Spec: &Spec{Kind: KindAnthropic, Token: true, BaseURL: "http://127.0.0.1:1"},
@@ -498,7 +498,7 @@ func TestTokenAccountWithoutTokenSaysSo(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.122 (2): a refused read is logged with its status and the
+// a refused read is logged with its status and the
 // body's error type and message, never the token, even when the reply echoes it.
 func TestRefusalIsLoggedWithoutSecret(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -520,7 +520,7 @@ func TestRefusalIsLoggedWithoutSecret(t *testing.T) {
 	noLeak(t, sts, log)
 }
 
-// SPEC 0.5 V0.122 (3): the wait after a rate limit and the last data survive a
+// the wait after a rate limit and the last data survive a
 // restart, so many deploys never turn into frequent requests.
 func TestBackoffSurvivesRestart(t *testing.T) {
 	var hits atomic.Int32
@@ -574,7 +574,7 @@ func TestBackoffSurvivesRestart(t *testing.T) {
 	noLeak(t, nil, bytes.NewBuffer(append(log.Bytes(), b...)))
 }
 
-// V0.quota-reset-wake: ResetOf resolves a provider window's reset time, picks
+// ResetOf resolves a provider window's reset time, picks
 // the binding window when omitted, fires OnUpdate outside the lock, and
 // refuses stale reads, balance providers, and token accounts or windows
 // without a future reset time.

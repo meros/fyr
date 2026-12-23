@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/runner"
 )
 
-// V0.typed-events-adapters: the session emits typed events now. The tests
+// the session emits typed events now. The tests
 // below were written against the stream-json maps it emitted before; this
 // writes each batch back as the map it replaced, so they still check the
 // same behaviour.

@@ -3,7 +3,7 @@ package engine
 import "github.com/meros/fyr/internal/engine/rootrun"
 
 // Re-export rootrun types, states, and errors on package engine so callers
-// (server, fyrd, tests) keep the same API (V0.engine-state-extract).
+// (server, fyrd, tests) keep the same API.
 type (
 	RootChallenge = rootrun.Challenge
 	RootInfo      = rootrun.Info

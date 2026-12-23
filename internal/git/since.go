@@ -1,6 +1,6 @@
 package git
 
-// What changed since the owner last looked (SPEC 0.5 V0.65): every file's
+// What changed since the owner last looked: every file's
 // blob id, the files whose content differs from the look, and after a
 // rebase the range-diff of the rewritten commits.
 

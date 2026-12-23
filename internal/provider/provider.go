@@ -1,4 +1,4 @@
-// Package provider keeps the host's providers (SPEC 0.5 V0.50, decision
+// Package provider keeps the host's providers (decision
 // 0015): a provider is a CLI adapter + an auth + an endpoint + the models it
 // offers. Fyr runs every provider through its adapter (the plain `claude`
 // binary today), never through a wrapper. Secrets live in package secrets;
@@ -23,7 +23,7 @@ import (
 const KindEndpoint = "endpoint"
 
 // adapterFor is the built-in CLI adapter for cliID ("" is claude); an id
-// the registry does not know is an error (V0.adapter-registry).
+// the registry does not know is an error.
 func adapterFor(cliID string) (cli.Adapter, error) { return adapters.Get(cliID) }
 
 // defaultBinary is the adapter's binary; "" for an unknown CLI.
@@ -73,12 +73,12 @@ type Provider struct {
 	// Groups limits the provider to projects in these group ids (decision 0047);
 	// combined with Projects (union), empty with empty Projects offers it to all.
 	Groups []string `json:"groups,omitempty"`
-	// QuotaKind: "" picks by auth and endpoint (V0.44 kinds).
+	// QuotaKind: "" picks by auth and endpoint.
 	QuotaKind string `json:"quotaKind,omitempty"`
 	// Imported: where an imported provider came from ("" when made here).
 	Imported  string    `json:"imported,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
-	// V0.120: what the provider reports (Models is the part that is on),
+	// what the provider reports (Models is the part that is on),
 	// when a check last succeeded, why the last one failed ("" when it did
 	// not), and when one last ran (the daily check's clock).
 	Catalog    []CatalogModel `json:"catalog,omitempty"`
@@ -162,7 +162,7 @@ func isDefaultConfigDir(cliID, configDir, home string) bool {
 	return filepath.Clean(hostfs.ExpandHome(configDir, home)) == filepath.Clean(hostfs.ExpandHome(def, home))
 }
 
-// quotaSpec is where the provider's allowance is read (V0.44).
+// quotaSpec is where the provider's allowance is read.
 func (p Provider) quotaSpec(home ...string) *quota.Spec {
 	h := ""
 	if len(home) > 0 {
@@ -189,7 +189,7 @@ func (p Provider) quotaSpec(home ...string) *quota.Spec {
 	switch kind {
 	case quota.KindAnthropic:
 		s.ConfigDir = p.Auth.ConfigDir
-		s.Token = p.TokenLogin // V0.50: its own token, never the folder's login
+		s.Token = p.TokenLogin // its own token, never the folder's login
 	case quota.KindAgy:
 		s.ConfigDir = p.Auth.ConfigDir
 	}
@@ -199,7 +199,7 @@ func (p Provider) quotaSpec(home ...string) *quota.Spec {
 // identity: two providers on one account share one quota entry.
 func (p Provider) identity(home string) string {
 	if p.TokenLogin {
-		// The token is the account (V0.50); the folder may be another account's.
+		// The token is the account; the folder may be another account's.
 		return "token:" + p.ID
 	}
 	if p.Auth.Kind == cli.CLILogin {
@@ -241,8 +241,7 @@ func (p Provider) Profile(key func() (string, error), permissionMode string) Pro
 		ModelCaps: p.Models, DefaultEffort: p.DefaultEffort, Projects: p.Projects, Groups: p.Groups}
 }
 
-// modelsFor gives each id its name and effort levels: the catalog's
-// (V0.120), else a known model of the adapter; other ids get none.
+// modelsFor gives each id its name and effort levels: the catalog's, else a known model of the adapter; other ids get none.
 func modelsFor(cliID string, ids []string, endpoint bool, catalog ...CatalogModel) []cli.Model {
 	var known []cli.Model
 	usesKnown := !endpoint

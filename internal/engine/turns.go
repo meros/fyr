@@ -9,7 +9,7 @@ import (
 )
 
 // A turn is one entry of a thread's conversation, read from the log: what
-// thread_read (V0.22) and a handover's conversation (V0.45) show. Both read
+// thread_read and a handover's conversation show. Both read
 // the log through readTurns, so they know the same events.
 type turn struct {
 	Kind turnKind
@@ -54,9 +54,9 @@ type part struct {
 // readTurns reads the conversation from events. Subagent messages and other
 // events are left out.
 //
-// V0.midrun-answer: a user message with an id takes its place where the agent
+// a user message with an id takes its place where the agent
 // read it (its message.state read, cancelled or lost event), as the web
-// conversation places it (V0.33), so thread_read, a handover and the web show
+// conversation places it, so thread_read, a handover and the web show
 // one order. A message whose state never arrives stays where it was sent.
 func readTurns(evs []store.Event) []turn {
 	var out []turn

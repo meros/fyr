@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.thread-claims: everything a thread waits on is one ordered list. The
+// everything a thread waits on is one ordered list. The
 // attention (ComputeWith), "does it need the owner" (NeedsOwnerAt) and "does
 // its work go on by itself" (WorkGoingAt) all read this list, so a thread
 // cannot be Finished on its row while Fyr counts its work as going on, nor
@@ -65,7 +65,7 @@ type Claim struct {
 	Kind  string
 	Side  Side
 	State State
-	// Group, Word and Subject are the Attention's (V0.row-group-code).
+	// Group, Word and Subject are the Attention's.
 	Group   Group
 	Reason  string
 	Word    string
@@ -73,7 +73,7 @@ type Claim struct {
 	// Quiet: the claim counts as work going on (a snooze until the work is
 	// done keeps waiting) but does not hold the row in Moving without you: a
 	// message not read yet, a notice about to wake the agent, an armed Rule
-	// of the agent that is not a watch (V0.watch-waits).
+	// of the agent that is not a watch.
 	Quiet bool
 }
 
@@ -97,7 +97,7 @@ func Claims(t *Thread, now time.Time, on func(repo string) bool) []Claim {
 }
 
 // claims is Claims, counting only the armed Rules that counts takes (settle
-// when done leaves out its own Rule, V0.one-predicate).
+// when done leaves out its own Rule).
 func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rule) bool) []Claim {
 	var out []Claim
 	yours := func(kind string, st State, g Group, reason, word, subject string) {
@@ -120,7 +120,7 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		moving(ClaimHandover, Waiting, HandoverText(t.Handover))
 	}
 	if quota != "" {
-		// V0.quota-wait, V0.overload-retry: nothing the owner does moves it
+		// nothing the owner does moves it
 		// before the reset or the next retry.
 		moving(ClaimQuota, Waiting, quota)
 	}
@@ -128,11 +128,11 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		yours(ClaimFailure, Failed, GroupUnblock, FailureReason(t, now), "", "")
 	}
 	if u := t.Unresponsive; u != nil {
-		// V0.143: a live process that takes nothing Fyr writes.
+		// a live process that takes nothing Fyr writes.
 		yours(ClaimUnresponsive, Blocked, GroupUnblock, UnresponsiveText(u), UnresponsiveWord, unresponsiveSubject(u))
 	}
 	if t.Running && t.NoProgress != nil {
-		// V0.no-progress: a live run silent past NoProgressAfter.
+		// a live run silent past NoProgressAfter.
 		w, s := NoProgressWord(), NoProgressSubject(t.NoProgress)
 		yours(ClaimNoProgress, Blocked, GroupUnblock, w+": "+s, w, s)
 	}
@@ -140,11 +140,11 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		moving(ClaimRun, Working, "")
 	}
 	if t.Starting != nil && t.MachineWait == nil {
-		// V0.starting-moves: the agent is starting.
+		// the agent is starting.
 		moving(ClaimStarting, Working, StartingText)
 	}
 	if t.MachineWait != nil {
-		// V0.153: Fyr waits for the host before it starts the agent.
+		// Fyr waits for the host before it starts the agent.
 		moving(ClaimMachine, Waiting, MachineWaitText(t.MachineWait))
 	}
 	if len(t.Outbox) > 0 {
@@ -154,11 +154,11 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		quiet(ClaimDelivering, "a message is on its way to the agent")
 	}
 	if t.GateHold != nil {
-		// V0.gate-hold-visible: a heavy command the gate holds back.
+		// a heavy command the gate holds back.
 		moving(ClaimGate, Waiting, GateHoldText(t.GateHold))
 	}
 	if t.Frozen != nil {
-		// V0.freeze-visible: the memory guard froze the thread's work; above
+		// the memory guard froze the thread's work; above
 		// its tasks, which would read as running.
 		moving(ClaimFrozen, Waiting, FrozenText(t.Frozen))
 	}
@@ -166,25 +166,25 @@ func claims(t *Thread, now time.Time, on func(repo string) bool, counts func(Rul
 		moving(ClaimTasks, Waiting, waitReason(t, n))
 	}
 	if k := reportWait(t); k != nil {
-		// V0.stall-on-row (2): a subagent's report on its way, or lost.
+		// a subagent's report on its way, or lost.
 		moving(ClaimReport, Waiting, reportText(k))
 	}
 	if t.SlotQueued {
-		// V0.slot-queued-waits: the host holds a heavy job until it has room.
+		// the host holds a heavy job until it has room.
 		moving(ClaimSlot, Waiting, QueuedText)
 	}
 	if t.Hold != nil {
-		// V0.hold-and-stopped: above the settle offer and the watches, which
+		// above the settle offer and the watches, which
 		// do not move a thread that was told to wait.
 		out = append(out, Claim{Kind: ClaimHold, Side: SideMoving, State: Waiting, Group: GroupHold, Reason: HoldText(t.Hold, t.ID)})
 	}
 	if t.SettleAsk != nil && !t.SettleAsk.Auto {
-		// V0.delivered: an auto delivery settles by itself and asks nothing.
-		// V0.settle-offer-your-move, V0.settle-subgroup: the agent offers to settle.
+		// an auto delivery settles by itself and asks nothing.
+		// the agent offers to settle.
 		yours(ClaimSettleOffer, Blocked, GroupSettle, SettleOfferText(t.SettleAsk), "Settle", settleWhy(t.SettleAsk))
 	}
 	if s := watchWait(t, now, counts); s != "" {
-		// V0.watch-waits: the agent's own armed watch is work still coming.
+		// the agent's own armed watch is work still coming.
 		moving(ClaimWatch, Waiting, s)
 	}
 	if t.wakeable() && slices.ContainsFunc(t.Feed.Queue, func(n Notice) bool { return n.Urgency == Wake && !n.Self }) {
@@ -245,7 +245,7 @@ func hasClaim(cs []Claim, kinds ...string) bool {
 }
 
 // markStarting notes that a message Fyr is about to send starts the agent's
-// turn (V0.starting-moves, V0.thread-claims): the thread reads Starting from
+// turn: the thread reads Starting from
 // now. Not on a thread that runs, starts already, or shows a failure (the
 // send clears nothing the owner has to see first).
 func markStarting(t *Thread, now time.Time) {

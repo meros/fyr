@@ -1,6 +1,6 @@
 package peer
 
-// SPEC V0.159, decision 0030 3.6 condition 3: the owner's invite. Single use,
+// decision 0030 3.6 condition 3: the owner's invite. Single use,
 // ten minutes, five wrong tries end it; the code carries the install id.
 
 import (

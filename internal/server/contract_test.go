@@ -39,10 +39,10 @@ func stable(b []byte, home string) []byte {
 	return []byte(s)
 }
 
-// SPEC 0.5 V0.24: the client is tested against what the host really sends.
+// the client is tested against what the host really sends.
 // This test writes the host's /api/state for a few edge cases to
 // web/test/fixtures/host-state.json; the web tests decode that file and
-// drop every optional field in turn. V0.55: a project's one folder and a
+// drop every optional field in turn. a project's one folder and a
 // thread's newProject. (Found live: the host omitted an empty
 // icon value and the whole client failed to start.)
 func TestStateContractFixture(t *testing.T) {
@@ -55,7 +55,7 @@ func TestStateContractFixture(t *testing.T) {
 			b, _ := io.ReadAll(r.Body)
 			t.Fatalf("%s: %d %s", body, r.StatusCode, b)
 		}
-		// V0.starting-moves: no agent runs here, so no start ends by
+		// no agent runs here, so no start ends by
 		// itself; the fixture shows each thread as it is after its run.
 		for _, d := range e.Snapshot() {
 			if d.Starting != nil {
@@ -71,7 +71,7 @@ func TestStateContractFixture(t *testing.T) {
 	post(`{"commandId":"k1","action":"thread.create","args":{"cwd":"` + src + `","text":"a thread in a folder"}}`)
 	post(`{"commandId":"k2","action":"thread.create","args":{"cwd":"` + home + `","text":"a thread in the home folder"}}`)
 	post(`{"commandId":"k3","action":"project.create","args":{"name":"A label"}}`)
-	// V0.28: a thread in a clone without a project carries a suggestion.
+	// a thread in a clone without a project carries a suggestion.
 	lib := filepath.Join(home, "src", "lib")
 	os.MkdirAll(lib, 0o755)
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"remote", "add", "origin", "git@github.com:owner/lib.git"}} {
@@ -80,7 +80,7 @@ func TestStateContractFixture(t *testing.T) {
 		}
 	}
 	post(`{"commandId":"k4","action":"thread.create","args":{"cwd":"` + lib + `","text":"a thread in a clone"}}`)
-	// V0.37: a thread with a live view carries the flag and the view.
+	// a thread with a live view carries the flag and the view.
 	post(`{"commandId":"k5","action":"thread.create","args":{"cwd":"` + src + `","text":"a thread with a live view","view":true}}`)
 	for _, d := range e.Snapshot() {
 		if d.Title == "a thread with a live view" {
@@ -90,7 +90,7 @@ func TestStateContractFixture(t *testing.T) {
 			})
 		}
 	}
-	// V0.46: a project in its quiet hours (a whole day, every day) and its thread carry quietUntil.
+	// a project in its quiet hours (a whole day, every day) and its thread carry quietUntil.
 	work := filepath.Join(home, "src", "work")
 	os.MkdirAll(work, 0o755)
 	post(`{"commandId":"k6","action":"project.create","args":{"name":"Work","folder":"` + work + `"}}`)
@@ -100,7 +100,7 @@ func TestStateContractFixture(t *testing.T) {
 		}
 	}
 	post(`{"commandId":"k8","action":"thread.create","args":{"cwd":"` + work + `","text":"a thread in a quiet project"}}`)
-	// V0.row-group-code: a thread in Needs you carries the code of the
+	// a thread in Needs you carries the code of the
 	// owner's move and the two parts of its reason.
 	post(`{"commandId":"k9","action":"thread.create","args":{"cwd":"` + src + `","text":"a thread that asks to run a command"}}`)
 	for _, d := range e.Snapshot() {
@@ -117,6 +117,6 @@ func TestStateContractFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.MarshalIndent(v, "", "  ")
-	// V0.dto-contract-fixtures: a fixture that changed fails the test until it is committed.
+	// a fixture that changed fails the test until it is committed.
 	dtofixture.Check(t, filepath.Join("..", "..", "web", "test", "fixtures", "host-state.json"), append(stable(b, home), '\n'))
 }

@@ -18,8 +18,8 @@ func RunStarted(t *Thread, now time.Time) {
 	t.Subagents = 0
 	t.Failure = nil
 	t.Stopped = false
-	DropStaleSteps(t) // V0.next-step-chips (3)
-	t.SettleAsk = nil // V0.settle-request: it was for the last run
+	DropStaleSteps(t)
+	t.SettleAsk = nil // it was for the last run
 }
 
 // RunEnded closes the run. A nil failure means it finished normally or was
@@ -29,7 +29,7 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 	t.RunUnsolicited = false
 	t.Starting = nil
 	if f != nil {
-		t.Unresponsive = nil // V0.143: the process is gone
+		t.Unresponsive = nil // the process is gone
 	}
 	t.RunStartedAt = nil
 	t.Activity = ""
@@ -38,16 +38,16 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 	t.ActivityAt = now
 	t.Failure = f
 	t.RunEnds++
-	t.RunEndedAt = &now // V0.101: Stopped on a failure counts from here
+	t.RunEndedAt = &now // Stopped on a failure counts from here
 	if f == nil || f.Class != ClassQuota {
 		t.QuotaResumes = 0
 		t.QuotaResumedAt = nil
 		t.FallbackVisited = nil // decision 0046 §5: a non-quota run clears fallback hop history
 	}
 	if f == nil {
-		t.QuotaOut = nil // V0.quota-account-out: a run got through, the account is not out
+		t.QuotaOut = nil // a run got through, the account is not out
 	}
-	// V0.overload-retry: a retried run that worked for a while before the
+	// a retried run that worked for a while before the
 	// provider failed again is a new incident, so its schedule starts over.
 	if f == nil || f.Class != ClassOverloaded ||
 		(t.OverloadRetriedAt != nil && now.Sub(*t.OverloadRetriedAt) >= OverloadProgress) {
@@ -64,21 +64,21 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 		dropSettleDone(t) // the run did not finish
 	}
 	if t.RunningTasks() == 0 {
-		t.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices
+		t.Feed.dropEphemeralSlot()
 	}
 }
 
 // ProcessLost is called when the agent process exits or the host restarts
 // while work was live. Open decisions die with the process.
-// Effect Decisions (5.10) and questions asked with Fyr's tool (V0.ask-tool)
+// Effect Decisions (5.10) and questions asked with Fyr's tool
 // do not need the process and stay open.
 func ProcessLost(t *Thread, class, msg string, now time.Time) {
-	t.Unresponsive = nil // V0.143: the process is gone
-	t.MachineWait = nil  // V0.153
-	t.GateHold = nil     // V0.gate-hold-visible
-	t.Frozen = nil       // V0.freeze-visible
+	t.Unresponsive = nil // the process is gone
+	t.MachineWait = nil
+	t.GateHold = nil
+	t.Frozen = nil
 	var keep []Decision
-	live := t.Running || t.Starting != nil // V0.starting-moves: the start died with it
+	live := t.Running || t.Starting != nil // the start died with it
 	t.Starting = nil
 	for _, d := range t.Decisions {
 		if !d.NeedsProcess() {
@@ -92,7 +92,7 @@ func ProcessLost(t *Thread, class, msg string, now time.Time) {
 			t.Tasks[i].Status, t.Tasks[i].UpdatedAt = TaskStopped, now
 		}
 	}
-	t.Feed.dropEphemeralSlot() // V0.ephemeral-slot-notices: process and its tasks are gone
+	t.Feed.dropEphemeralSlot() // process and its tasks are gone
 	if !live {
 		return
 	}
@@ -100,8 +100,7 @@ func ProcessLost(t *Thread, class, msg string, now time.Time) {
 	RunEnded(t, &Failure{Class: class, Message: msg, At: now}, now)
 }
 
-// Restarted: Fyr ended an unresponsive process to start the session again
-// (V0.143). Its background tasks ended with it; the run ends without a
+// Restarted: Fyr ended an unresponsive process to start the session again. Its background tasks ended with it; the run ends without a
 // failure, and the unread messages stay in the outbox for the next process.
 func Restarted(t *Thread, now time.Time) {
 	t.Unresponsive = nil
@@ -125,7 +124,7 @@ func Restarted(t *Thread, now time.Time) {
 func DecisionOpened(t *Thread, d Decision) {
 	t.Decisions = append(t.Decisions, d)
 	t.ActivityAt = d.CreatedAt
-	t.QuietMerge = "" // V0.200: this is news of its own
+	t.QuietMerge = "" // this is news of its own
 }
 
 // DecisionClosed removes a decision that the agent withdrew (for example
@@ -144,7 +143,7 @@ func DecisionClosed(t *Thread, id string) {
 
 // TaskObserved merges a task report into the thread: non-empty fields of k
 // replace the stored ones. A task that ends moves ActivityAt, so the thread
-// is done when its last agent finishes (SPEC 0.5 V0.16).
+// is done when its last agent finishes.
 func TaskObserved(t *Thread, k Task, now time.Time) {
 	k.UpdatedAt = now
 	for i := range t.Tasks {
@@ -184,13 +183,13 @@ func TaskObserved(t *Thread, k Task, now time.Time) {
 			cur.ToolUseID = k.ToolUseID
 		}
 		if restarted {
-			cur.EndLogged = false // V0.task-end-once
+			cur.EndLogged = false
 		}
 		cur.UpdatedAt = now
 		if ended {
 			t.ActivityAt = now
 			if !t.Running && t.RunningTasks() == 0 {
-				t.Frozen = nil // V0.freeze-visible: nothing of it runs to be frozen
+				t.Frozen = nil // nothing of it runs to be frozen
 			}
 		}
 		return
@@ -205,7 +204,7 @@ func TaskObserved(t *Thread, k Task, now time.Time) {
 	t.Tasks = keepLast(t.Tasks, 20) // keep the list short
 }
 
-// The codes of Thread.ActivityKind (V0.state-glyphs).
+// The codes of Thread.ActivityKind.
 const (
 	ActStarting = "starting"
 	ActThinking = "thinking"

@@ -1,6 +1,6 @@
 package authtest_test
 
-// Decision 0030 slice 2 (V0.157): sessions decide, and Devices. Real fyrds
+// Decision 0030 slice 2: sessions decide, and Devices. Real fyrds
 // behind the fake tailscaled; the fyr command and the owner socket as the
 // owner uses them.
 
@@ -33,7 +33,7 @@ func status(t *testing.T, base string, r authtest.Request) *authtest.Response {
 
 // The loopback and browser rows of decision 0030 4.2: a cookie gets the API
 // and no cookie gets 401 (a page for a navigation, the client's files still
-// served); `fyr open` gets in. V0.observe-gone: an install that stored observe
+// served); `fyr open` gets in. an install that stored observe
 // requires sign-in all the same, and `fyr auth observe` says what to do instead.
 func TestSignInIsAlwaysRequired(t *testing.T) {
 	l := live(t)
@@ -87,7 +87,7 @@ func TestSignInIsAlwaysRequired(t *testing.T) {
 	}
 }
 
-// V0.app-session-at-start: a new install requires sign-in from its first
+// a new install requires sign-in from its first
 // start, and fyr open gets in. A restart changes nothing.
 func TestANewInstallRequiresSignInFromTheStart(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,7 @@ func TestANewInstallRequiresSignInFromTheStart(t *testing.T) {
 	}
 }
 
-// V0.app-session-at-start: the desktop app signs itself in at start, before
+// the desktop app signs itself in at start, before
 // any 401 tells it to; a session that works is kept, and a revoked one is
 // replaced.
 func TestTheDesktopAppSignsInAtStart(t *testing.T) {

@@ -7,8 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// Thread is a thread frame decoded once and shared by every subscriber
-// (V0.fyrd-idle-cpu). Each stream used to decode the same frame twice and diff
+// Thread is a thread frame decoded once and shared by every subscriber. Each stream used to decode the same frame twice and diff
 // it on its own, so the cost grew with the open browsers and peer links; now
 // one decode and, for streams that had the same previous frame, one patch
 // serve them all. Neither the map nor what it holds is changed after it is

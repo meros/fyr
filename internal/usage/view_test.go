@@ -57,7 +57,7 @@ func TestAnswerNames(t *testing.T) {
 	}
 }
 
-// V0.usage-page: the hour key is the UTC hour of each row.
+// the hour key is the UTC hour of each row.
 func TestRollupByHour(t *testing.T) {
 	m := New(open(t), "test", time.FixedZone("X", 5*3600))
 	r := tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"m": tc(1, 1, 1)}}

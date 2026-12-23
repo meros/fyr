@@ -41,7 +41,7 @@ func (b *byArgs) count(sub string) int {
 	return n
 }
 
-// SPEC 0.5 V0.66 (1): the poller's PR view reads the head and merge commits.
+// the poller's PR view reads the head and merge commits.
 func TestFetchReadsCommits(t *testing.T) {
 	gc := testClient()
 	g := fakeGh(`{"state":"MERGED","headRefOid":"h1","mergeCommit":{"oid":"m1"},"mergedAt":"2026-11-15T09:00:00Z","statusCheckRollup":[]}`)
@@ -51,7 +51,7 @@ func TestFetchReadsCommits(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (2): a repo without deployments costs one call.
+// a repo without deployments costs one call.
 func TestDeploymentsNoneOneCall(t *testing.T) {
 	gc := testClient()
 	b := &byArgs{out: map[string]string{"repos/o/r/deployments?per_page=30": `[]`}}
@@ -61,7 +61,7 @@ func TestDeploymentsNoneOneCall(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (2): the newest deployment per environment and its newest
+// the newest deployment per environment and its newest
 // status; production by the flag or the name.
 func TestDeploymentsPerEnvironment(t *testing.T) {
 	gc := testClient()
@@ -97,7 +97,7 @@ func TestDeploymentsPerEnvironment(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (2): the first call reads the repo's newest deployments and
+// the first call reads the repo's newest deployments and
 // keeps this commit's.
 func TestDeploymentsFirstFiltersBySHA(t *testing.T) {
 	gc := testClient()
@@ -111,7 +111,7 @@ func TestDeploymentsFirstFiltersBySHA(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (7): the annotations of the failed check runs, capped.
+// the annotations of the failed check runs, capped.
 func TestFetchAnnotations(t *testing.T) {
 	gc := testClient()
 	var many []string
@@ -157,7 +157,7 @@ func (f *fakeSrc) Observe(_ string, pr core.PR)                { f.observed = ap
 func (f *fakeSrc) Deploys() []DeployThread                     { return f.deploys }
 func (f *fakeSrc) ObserveDeploy(_, _ string, d core.DeployObs) { f.deployed = append(f.deployed, d) }
 
-// SPEC 0.5 V0.66 (7): the poller adds annotations to a failing PR, once per
+// the poller adds annotations to a failing PR, once per
 // head commit and number of failed checks.
 func TestPollerAnnotatesFailingPR(t *testing.T) {
 	view := `{"state":"OPEN","headRefOid":"h1","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"FAILURE"}]}`
@@ -178,7 +178,7 @@ func TestPollerAnnotatesFailingPR(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (2): the poller reads deployments of watched merges and
+// the poller reads deployments of watched merges and
 // passes them on.
 func TestPollerReadsDeployments(t *testing.T) {
 	b := &byArgs{out: map[string]string{
@@ -203,7 +203,7 @@ func (s *deploySrc) Observe(string, core.PR)                     {}
 func (s *deploySrc) Deploys() []DeployThread                     { return s.d }
 func (s *deploySrc) ObserveDeploy(_, _ string, o core.DeployObs) { s.obs = append(s.obs, o) }
 
-// V0.173: a merge in a repo that has no GitHub deployments (meros/fyr
+// a merge in a repo that has no GitHub deployments (meros/fyr
 // publishes releases) costs one read per day for the repo, not one per
 // merge.
 func TestNoDeploysRepoReadOncePerRepo(t *testing.T) {
@@ -220,7 +220,7 @@ func TestNoDeploysRepoReadOncePerRepo(t *testing.T) {
 	}
 }
 
-// V0.173: a repo known to deploy skips the repo-wide read.
+// a repo known to deploy skips the repo-wide read.
 func TestDeploysRepoKnownReadsTheCommit(t *testing.T) {
 	gc := testClient()
 	gc.markDeploys("o/dep", true)
@@ -231,7 +231,7 @@ func TestDeploysRepoKnownReadsTheCommit(t *testing.T) {
 	}
 }
 
-// V0.173: a deployment whose status is final is not read again; a pending
+// a deployment whose status is final is not read again; a pending
 // one is.
 func TestFinalStatusNotReadAgain(t *testing.T) {
 	gc := testClient()
@@ -251,7 +251,7 @@ func TestFinalStatusNotReadAgain(t *testing.T) {
 	}
 }
 
-// V0.173: a watch is read at each poll in its first hour, then every 10
+// a watch is read at each poll in its first hour, then every 10
 // minutes, and every 30 after a day.
 func TestDeployWatchBacksOff(t *testing.T) {
 	gc := testClient()

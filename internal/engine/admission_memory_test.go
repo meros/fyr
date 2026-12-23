@@ -1,4 +1,4 @@
-// V0.admission-memory: the memory budget grows on a calm host only while the budget holds the head back, not
+// the memory budget grows on a calm host only while the budget holds the head back, not
 // while memory outside it (the owner's browser) does: a larger budget would not admit the head, only admit up to
 // twice the host once that memory is freed.
 package engine

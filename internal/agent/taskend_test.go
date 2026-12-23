@@ -61,7 +61,7 @@ func (h *taskRecHost) taskStatuses(taskID string) []core.TaskStatus {
 	return out
 }
 
-// V0.task-end-once: Claude CLI emits task_updated (empty summary) immediately
+// Claude CLI emits task_updated (empty summary) immediately
 // followed by task_notification (full summary) when a background command or
 // agent ends. Fyr must update task state at once and emit only one "ended"
 // timeline event carrying the real summary, never a blank duplicate before it.
@@ -161,7 +161,7 @@ func waitEnded(t *testing.T, h *taskRecHost, id string, want int) []map[string]a
 	return nil
 }
 
-// V0.task-end-once: a task that ends via task_updated alone without a
+// a task that ends via task_updated alone without a
 // following task_notification updates state and bg count immediately and still
 // emits one "ended" timeline event once TaskEndGrace elapses.
 func TestTaskUpdatedAloneLogsAfterGrace(t *testing.T) {
@@ -203,7 +203,7 @@ func TestTaskUpdatedAloneLogsAfterGrace(t *testing.T) {
 	}
 }
 
-// V0.task-end-once: when the process stream ends after task_updated before
+// when the process stream ends after task_updated before
 // TaskEndGrace elapses, flushPendingTaskEnds emits the ended event at once and
 // stops the timer so nothing logs twice.
 func TestTaskUpdatedAloneFlushesOnStreamEnd(t *testing.T) {
@@ -230,7 +230,7 @@ func TestTaskUpdatedAloneFlushesOnStreamEnd(t *testing.T) {
 	}
 }
 
-// V0.task-end-once: an out-of-order task_updated arriving after
+// an out-of-order task_updated arriving after
 // task_notification never schedules a duplicate blank line, and a resumed task
 // (task_started again) clears taskEndLogged so its next end still logs.
 func TestTaskUpdatedAfterNotificationAndResumedTask(t *testing.T) {

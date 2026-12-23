@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
-// V0.quota-account-out: one thread's quota stop with a reset time marks its
+// one thread's quota stop with a reset time marks its
 // account out until that reset. Every thread on the account reads the same
 // reset, the owner's message to a thread on it is kept for the reset instead
 // of starting a run the provider refuses, and the threads that wait on it
@@ -171,7 +171,7 @@ func TestQuotaStopMarksTheAccountOut(t *testing.T) {
 	}
 }
 
-// V0.quota-account-out (3): a thread that hands over to another provider
+// a thread that hands over to another provider
 // leaves the account's wait, and the message it kept goes to the new agent.
 func TestHandoverReleasesTheKeptMessage(t *testing.T) {
 	t.Parallel()

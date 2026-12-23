@@ -7,17 +7,16 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// freezeUndeclared freezes the newest flagged thread whose memory is over
-// (V0.164 section 7), before any job that asked; not one already frozen
-// (V0.multi-freeze: freezeGuard decides when another may be).
-// Decision 0032 slice 1 changes two once-only rules of V0.164 that left a long
-// episode unprotected: the work is frozen when anyone else would gain from it
-// (an admitted job, another flagged thread, or any other thread that runs:
-// its agent starts slowly or not at all in a thrashing cgroup), not only when
+// freezeUndeclared freezes the newest flagged thread whose memory is over, before any job that asked; not one already frozen
+// (freezeGuard decides when another may be).
+// Decision 0032 slice 1: undeclared work is frozen when anyone else would gain
+// from it (an admitted job, another flagged thread, or any other thread that
+// runs: its agent starts slowly or not at all in a thrashing cgroup), not only
+// when
 // a job or a second flag exists; and an episode is frozen again after a thaw,
 // RefreezeAfter later and at most MaxFreezes times, so the freezes work as time
 // slices of the long episode. It reports whether it froze one.
-// V0.guard-priority: of the flagged threads, the lowest project rank first,
+// of the flagged threads, the lowest project rank first,
 // then the newest; work ranked above `above` (the rank of the job the jobs'
 // freeze would take) is left for after that job.
 func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[string]time.Time, above int) bool {
@@ -49,7 +48,7 @@ func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[s
 		if f.MemOver {
 			turnable[f.Thread] = len(v.Units(f.Thread)) >= 2
 		}
-		// V0.guard-tidy: what the episode's processes hold now. The kernel does
+		// what the episode's processes hold now. The kernel does
 		// not move memory with a process, so a thread's flagged memory can be
 		// charged where its work no longer is (cli/), and freezing the work
 		// frees none of it.
@@ -68,7 +67,7 @@ func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[s
 		if !f.MemOver || !v.Exists(f.Thread) || IsFrozen(st.Frozen, f.Thread) || t.rank(f.Thread) > above {
 			continue
 		}
-		// V0.late-admission: work that holds a share now (admitted late, or
+		// work that holds a share now (admitted late, or
 		// at the gate since the detector's last reading) is an admitted job:
 		// the jobs' freeze decides it, never first as undeclared work.
 		if admittedNow[f.Thread] {
@@ -100,7 +99,7 @@ func (t *tick) freezeUndeclared(sig resource.Signals, admitted bool, heavy map[s
 			skips = append(skips, [2]string{f.Thread, fmt.Sprintf("not freezing thread=%s: nobody else would gain (no job, no other flag, no other thread running)", f.Thread)})
 			continue
 		}
-		// V0.sim-fixes (3): the last heavy work that runs is never frozen
+		// the last heavy work that runs is never frozen
 		// whole (one always runs, decision 0029 section 4, Buck2's rule); work
 		// of two or more parts takes turns, so one of its parts still runs. An
 		// agent with no heavy work is no reason to stop all of it: the frozen

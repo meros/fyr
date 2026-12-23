@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.143: the watchdog. Fyr writes a message or a control request
+// the watchdog. Fyr writes a message or a control request
 // and the CLI acknowledges it (command_lifecycle, control_response). When
 // it does not, the process is unresponsive: the thread says since when and
 // why, the owner can restart it, and Fyr restarts it itself after
@@ -35,13 +35,13 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 			if !waiting {
 				return
 			}
-			// V0.freeze-all: a frozen CLI is not a deaf one, however long
+			// a frozen CLI is not a deaf one, however long
 			// the owner's freeze holds.
 			if m.holding() {
 				m.afterSession(s, m.cfg.AckTimeout, check)
 				return
 			}
-			// V0.153: on a thrashing host a slow CLI is not a deaf one.
+			// on a thrashing host a slow CLI is not a deaf one.
 			if ok, _ := m.pressured(); ok && time.Since(sent) < m.cfg.AckTimeout+m.cfg.PressureMaxWait {
 				m.afterSession(s, m.cfg.AckTimeout, check)
 				return
@@ -94,7 +94,7 @@ func (m *Manager) markUnresponsive(s *session, why string) {
 		still := !s.closed && s.unresponsive && m.sessions[s.thread] == s && s.restarting == ""
 		m.mu.Unlock()
 		if still {
-			// V0.153: no restart into the same thrash; wait for the host.
+			// no restart into the same thrash; wait for the host.
 			if ok, why := m.pressured(); ok {
 				log.Printf("thread %s: restart held: the host is under %s", s.thread, why)
 				m.mu.Lock()
@@ -167,7 +167,7 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 		return fmt.Errorf("no thread %s", threadID)
 	}
 	// A message still pending is in its own deliver, which writes it to the
-	// new process (V0.first-message-restart).
+	// new process.
 	pending := slices.DeleteFunc(append([]core.OutMsg(nil), t.Outbox...), func(o core.OutMsg) bool { return o.Pending })
 	s, err := m.ensure(threadID)
 	if err != nil {
@@ -224,8 +224,7 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 }
 
 // writeRedelivered writes one redelivered message under s.sendMu, taking any
-// pending AtTurn notices on the turn's first message (V0.session-gone-test-flake:
-// e.g. the session.gone notice enqueued when ensure started a fresh session).
+// pending AtTurn notices on the turn's first message (e.g. the session.gone notice enqueued when ensure started a fresh session).
 func (m *Manager) writeRedelivered(s *session, threadID string, o core.OutMsg, text string) error {
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
@@ -287,13 +286,13 @@ func short(d time.Duration) string {
 	return d.String()
 }
 
-// watchSilence is V0.silent-turn-watchdog: the CLI took a message (so the
+// watchSilence detects a silent turn: the CLI took a message (so the
 // ack check passed) and then said nothing for good. While the turn is live
 // with no open top-level tool, background task, ask or approval judge, a
 // silence of SilentAfter marks the process unresponsive, which restarts it
 // after RestartAfter. It re-arms itself until the session is replaced.
 //
-// V0.silent-watchdog-pressure: on a thrashing host (V0.153) a slow CLI is
+// on a thrashing host a slow CLI is
 // not a deaf one, so the mark waits up to SilentPressureWait more, looking
 // again often, not a whole SilentAfter later. Past that the turn is marked
 // anyway, below the thread-run-silent-stuck invariant's 15 min; the
@@ -306,7 +305,7 @@ func (m *Manager) watchSilence(s *session) {
 			m.mu.Unlock()
 			return
 		}
-		// V0.agy-steer-reply-stored: a turn whose last output is the agent's
+		// a turn whose last output is the agent's
 		// answer waits on something Fyr cannot see; it is not deaf.
 		quiet := s.live && !s.answered && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
 		silent := time.Since(s.lastOut)

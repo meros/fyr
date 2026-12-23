@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.review-correctness (6): the deploy state and the revs read e.Now, so a sim's fake
+// the deploy state and the revs read e.Now, so a sim's fake
 // clock drives them: a finished deploy leaves the stream two minutes after
 // it ended on that clock, and revs follow it.
 func TestDeployStateAndRevsFollowTheEngineClock(t *testing.T) {

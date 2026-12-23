@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.stall-on-row (2): a subagent that waits on its own background work ends
+// a subagent that waits on its own background work ends
 // its task with a summary that says its report comes later, through the CLI's
 // SubagentHandback. When that work is gone (ended with the session's run, or
 // stopped), the report never comes and the main agent waits for it for ever.

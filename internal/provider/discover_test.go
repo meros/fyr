@@ -12,7 +12,7 @@ import (
 
 const secretKey = "sk-live-NEVERSHOWN-4242"
 
-// V0.120 (1): an endpoint is asked at <base>/v1/models with its key in the
+// an endpoint is asked at <base>/v1/models with its key in the
 // Anthropic style; pages are followed.
 func TestFetchModelsAnthropicStyleAndPaging(t *testing.T) {
 	t.Parallel()
@@ -82,7 +82,7 @@ func TestFetchModelsLimits(t *testing.T) {
 	}))
 	defer srv.Close()
 	defer close(done)
-	// V0.discover-models-limits-flake: only /slow uses a short timeout; the
+	// only /slow uses a short timeout; the
 	// other cases keep the default timeout and assert the specific failure.
 	cases := []struct {
 		base    string

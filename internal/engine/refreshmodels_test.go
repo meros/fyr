@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.120: provider.refreshModels is the owner's command: it goes down the
+// provider.refreshModels is the owner's command: it goes down the
 // engine's path to the registry, keeps its receipt (a retried commandId
 // checks once), and an agent's Input is refused.
 func TestRefreshModelsOwnerCommand(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.subagent-admission: the admission of a heavy job, or the recovery of
+// the admission of a heavy job, or the recovery of
 // memory for one the gate held, reaches the actor whose command was refused.
 // The pool and the feed know only the thread, so a subagent's refused command
 // used to wake the thread's own agent with "Your test job is admitted now",

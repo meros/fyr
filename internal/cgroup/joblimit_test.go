@@ -1,4 +1,4 @@
-// V0.job-limits (decision 0036 (C)): a job sizes itself. The CLI starts in the
+// decision 0036 (C): a job sizes itself. The CLI starts in the
 // thread's cli/ leaf, so the thread's cgroup can enable cpu and memory for its
 // children; a job moved into job/ or undeclared/ gets memory.high from its
 // class's learned peak and cpu.max from its learned demand, both lifted while
@@ -151,7 +151,7 @@ func TestJL7AScopesCLIMovesToItsLeaf(t *testing.T) {
 	}
 }
 
-// V0.joblimit-slice: in the scope layout the agents are fyr-agents.slice, not fyr.service/agents/: the swap valve
+// in the scope layout the agents are fyr-agents.slice, not fyr.service/agents/: the swap valve
 // reads the slice's swap, so the limits lift when it is nearly full.
 func TestJL8TheValveReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
 	t.Parallel()
@@ -187,7 +187,7 @@ func TestJL8TheValveReadsTheAgentsSliceInTheScopeLayout(t *testing.T) {
 	}
 }
 
-// V0.joblimit-slice: an unknown class's memory.high is sized once, when the job is moved. Recomputed each tick from
+// an unknown class's memory.high is sized once, when the job is moved. Recomputed each tick from
 // the agents' use, which counts the job itself, it shrank as the job grew and throttled it the harder the more it held.
 func TestJL9AnUnknownJobKeepsItsFirstLimitAsItGrows(t *testing.T) {
 	t.Parallel()
@@ -236,7 +236,7 @@ func TestJL9AnUnknownJobKeepsItsFirstLimitAsItGrows(t *testing.T) {
 	}
 }
 
-// V0.no-budget-bounds: a job's budget with the agents' memory limits lifted
+// a job's budget with the agents' memory limits lifted
 // is MemoryShare of the RAM, as the guard's capacity is, not 0 ("no-budget").
 func TestNoBudgetBoundsJobBudgetFallsBackToTheRAMShare(t *testing.T) {
 	t.Parallel()

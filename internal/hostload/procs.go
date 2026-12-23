@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/procfs"
 )
 
-// V0.thread-load-header: the processes of one thread's cgroup (and its child
+// the processes of one thread's cgroup (and its child
 // cgroups: cli/, job/, undeclared/, a service's), read only when the owner
 // opens the header's breakdown.
 
@@ -211,7 +211,7 @@ func readPSS(proc string, pid int) uint64 {
 	return cgroup.ReadRSS(proc, pid)
 }
 
-// History is thread's last ten minutes, oldest first (V0.thread-load-header).
+// History is thread's last ten minutes, oldest first.
 func (s *Sampler) History(thread string) []LoadPoint {
 	return s.hist.of(cgroup.UnsafeChars.ReplaceAllString(thread, "_"))
 }

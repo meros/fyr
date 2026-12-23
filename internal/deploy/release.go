@@ -27,13 +27,13 @@ import (
 // checkout (Deploy with a dir, #159) stays for working on Fyr from Fyr; it
 // needs the owner's press and pauses auto-update.
 
-// Releases reads Fyr's releases on GitHub over HTTPS (V0.release-without-gh):
+// Releases reads Fyr's releases on GitHub over HTTPS:
 // the tag with git ls-remote, the compares and the release lookups from the
 // REST API, the assets from their download URLs. No gh, no login for a
 // public repo.
 type Releases struct {
 	Repo string // owner/name, default meros/fyr
-	// Git runs git (tests); nil is the git CLI (V0.173).
+	// Git runs git (tests); nil is the git CLI.
 	Git func(ctx context.Context, args ...string) ([]byte, error)
 	// Key verifies a release; empty is release.PublicKey.
 	Key string
@@ -44,19 +44,18 @@ type Releases struct {
 	// Token, when it returns one, is sent to the API (a higher limit, a
 	// private fork); nil or "" reads anonymously.
 	Token func() string
-	// KV keeps the GitHub API rate-limit hold across restarts
-	// (V0.persist-runtime-state); nil keeps it in memory only.
+	// KV keeps the GitHub API rate-limit hold across restarts; nil keeps it in memory only.
 	KV    kvstore.Table
 	Now   func() time.Time // tests
 	state apiState
-	// Channel is the config's updateChannel (V0.versioned-releases): "" or
+	// Channel is the config's updateChannel: "" or
 	// "main", "stable", or a version to pin to.
 	Channel string
 	mu      sync.Mutex
 	tags    map[string]string // commit → the version tag the channel found it under
 }
 
-// Name is owner/name of the repo the releases come from (V0.update-changelog: the changelog links to it).
+// Name is owner/name of the repo the releases come from (the changelog links to it).
 func (r *Releases) Name() string { return r.repo() }
 
 func (r *Releases) key() string {
@@ -66,7 +65,7 @@ func (r *Releases) key() string {
 	return r.Key
 }
 
-// KeyInfo names the key releases are verified with (V0.release-without-gh):
+// KeyInfo names the key releases are verified with:
 // its fingerprint, whether it is the built-in one, and an error when the
 // configured key is not an ed25519 public key.
 func (r *Releases) KeyInfo() (fingerprint string, builtIn bool, err error) {
@@ -82,8 +81,7 @@ func (r *Releases) repo() string {
 	return r.Repo
 }
 
-// Deployable is the commit the host's channel points at
-// (V0.versioned-releases): on main, the tag `deployable` (CI's newest green,
+// Deployable is the commit the host's channel points at: on main, the tag `deployable` (CI's newest green,
 // published commit); on stable, the newest version release's commit; pinned,
 // that version's.
 func (r *Releases) Deployable(ctx context.Context) (string, error) {
@@ -91,7 +89,7 @@ func (r *Releases) Deployable(ctx context.Context) (string, error) {
 	return sha, err
 }
 
-// mainHead is the commit the tag `deployable` points at. V0.173: read with
+// mainHead is the commit the tag `deployable` points at. read with
 // git ls-remote, which costs no GitHub API call; the API only when git
 // cannot say.
 func (r *Releases) mainHead(ctx context.Context) (string, error) {
@@ -127,7 +125,7 @@ func (r *Releases) lsRemote(ctx context.Context, tag string) (string, error) {
 		}
 	}
 	ref := "refs/tags/" + tag
-	// No credential helper (V0.release-without-gh): a public repo needs
+	// No credential helper: a public repo needs
 	// none, and a private one fails here and is read by the API with the
 	// token.
 	out, err := run(ctx, "-c", "credential.helper=", "ls-remote", "--tags", r.webBase()+"/"+r.repo()+".git", ref)
@@ -201,7 +199,7 @@ func (r *Releases) compare(ctx context.Context, base, head string) (comparison, 
 	return c, nil
 }
 
-// Changes lists the commits of to that from lacks (V0.update-changelog), by one GitHub compare: newest first, at most
+// Changes lists the commits of to that from lacks, by one GitHub compare: newest first, at most
 // changesKeep, and the count of all. A compare lists at most 250 commits; total_commits counts them all.
 func (r *Releases) Changes(ctx context.Context, from, to string) ([]Change, int, error) {
 	if strings.HasPrefix(from, "-") || strings.HasPrefix(to, "-") {
@@ -231,7 +229,7 @@ func (r *Releases) fetch(ctx context.Context, sha, dir string) (release.Info, er
 	t := release.Here()
 	fyrd, fyr := release.Asset("fyrd", t), release.Asset("fyr", t)
 	names := []string{fyrd, fyr, release.Manifest, release.Sums, release.Sig}
-	tag := r.releaseTag(sha) // V0.versioned-releases: a version's release on stable or pinned
+	tag := r.releaseTag(sha) // a version's release on stable or pinned
 	if err := r.download(ctx, tag, names, dir); err != nil {
 		return release.Info{}, fmt.Errorf("downloading %s from %s: %w", tag, r.repo(), err)
 	}

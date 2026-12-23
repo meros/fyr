@@ -1,7 +1,7 @@
-// V0.agents-unit against systemd and the kernel, in the user manager (the
+// Agents-unit layout against systemd and the kernel, in the user manager (the
 // module's polkit rule is for the system manager; the mechanics are the
 // same): a thread's CLI starts in a delegated scope of its own with
-// memory.oom.group=0 (V0.oom-group-job), fyrd makes cli/ and job/ inside it
+// memory.oom.group=0, fyrd makes cli/ and job/ inside it
 // with memory.oom.group=1 on job/, a kernel OOM in job/ ends the job alone
 // and fyrd hears it, and an oomd-style kill of the scope (cgroup.kill) ends
 // the thread and leaves the test (fyrd) alone.

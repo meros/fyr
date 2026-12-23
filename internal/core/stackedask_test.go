@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.stacked-merge-ask: a merge ask on a PR whose base is the head of another
+// a merge ask on a PR whose base is the head of another
 // open PR Fyr tracks is not asked (closed with the parent's number), at the
 // ask and when the poller reads the fact after the ask was held. A PR into a
 // long-lived branch no open PR has as its head merges into its base as before.

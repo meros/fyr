@@ -1,4 +1,4 @@
-// V0.admission-tidy: a thread that holds an admission and starts a heavier
+// a thread that holds an admission and starts a heavier
 // command is admitted again for the difference; a cheaper second command runs
 // free; the gate takes the job's baseline at the grant; the open heavy calls
 // are published for admission.

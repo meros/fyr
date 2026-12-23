@@ -1,4 +1,4 @@
-// V0.settled-leaves-queue: a thread the owner settled (or archived) leaves the
+// a thread the owner settled (or archived) leaves the
 // heavy-job queue at the next tick, so the threads behind it move up and the
 // inbox stops showing it in Moving without you.
 package engine

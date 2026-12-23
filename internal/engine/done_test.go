@@ -1,4 +1,4 @@
-// SPEC V0.98: done changes on the host: Done on a record, the board visit, the load pass.
+// done changes on the host: Done on a record, the board visit, the load pass.
 package engine
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC V0.98 (4): Done on a host record the board shows goes down the
+// Done on a host record the board shows goes down the
 // record's path, with a receipt; the threads that show it see it done.
 func TestOwnerDoneOnRecordThroughCommand(t *testing.T) {
 	t.Parallel()
@@ -44,7 +44,7 @@ func TestOwnerDoneOnRecordThroughCommand(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (3): opening the board is a visit: the host returns the time of
+// opening the board is a visit: the host returns the time of
 // the visit before and stores this one.
 func TestBoardVisit(t *testing.T) {
 	t.Parallel()
@@ -59,7 +59,7 @@ func TestBoardVisit(t *testing.T) {
 	}
 }
 
-// V0.review-correctness (3): the owner's Done on a host record sent twice at once
+// the owner's Done on a host record sent twice at once
 // (a retry while the first is in flight) applies once: the record's reduce
 // and the receipt are one transaction under the engine's lock, so every
 // send gets the first one's reply and the record logs one mark.
@@ -93,7 +93,7 @@ func TestOwnerDoneOnRecordDoubleSend(t *testing.T) {
 	}
 }
 
-// V0.review-correctness (3): a host that stops after the record's reduce never has
+// a host that stops after the record's reduce never has
 // the record changed without the receipt: they are one transaction. The
 // receipt's insert fails here (a trigger stands in for the crash): the mark
 // is not stored either, and the same command sent again applies once.

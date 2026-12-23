@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.147: a watched mutex names its holder; the watchdog writes a
+// a watched mutex names its holder; the watchdog writes a
 // dump for a stall once, and quits for a critical lock held too long.
 package lockwatch
 
@@ -102,7 +102,7 @@ func TestV147WatchdogDumpsAStallOnceAndQuitsOnTheCoreLock(t *testing.T) {
 	core.Unlock()
 }
 
-// SPEC 0.5 V0.181 (#267): the front shows a stalled host offline, so the exit
+// the front shows a stalled host offline, so the exit
 // is a last resort: the engine's lock held 2 minutes no longer ends fyrd; held
 // ExitAfter (10 minutes) it does, and the escalation is logged.
 func TestV181ExitIsALastResort(t *testing.T) {

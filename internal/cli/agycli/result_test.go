@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.agy-result-envelope: a tool result is the tool's own output. The
+// a tool result is the tool's own output. The
 // envelope's timestamps and exit line are cut, a preview is replaced by the
 // file it names, and any result without an envelope is left exactly as it is.
 func TestUnwrapToolResult(t *testing.T) {
@@ -102,7 +102,7 @@ func TestUnwrapToolResultRefusesOtherFiles(t *testing.T) {
 	}
 }
 
-// V0.agy-result-envelope: the shape a live `gh pr create` result had. Its
+// the shape a live `gh pr create` result had. Its
 // URL line is what Fyr's PR detection reads, and without the unwrap it was
 // hidden behind the timestamps, the exit line and gh's own "Working…" lines.
 func TestUnwrapToolResultKeepsGHPROutputUsable(t *testing.T) {

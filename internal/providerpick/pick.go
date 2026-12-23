@@ -1,5 +1,5 @@
 // Package providerpick picks the provider a new or moved thread runs on
-// (decision 0046, V0.provider-pick) and says whether a provider may run for a
+// (decision 0046) and says whether a provider may run for a
 // project (decision 0046, 0047). It is pure: the engine gathers the profiles,
 // quotas and threads and passes them in.
 package providerpick

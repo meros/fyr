@@ -1,7 +1,7 @@
 package session
 
-// V0.one-client-per-device (decision 0030 Amendment 2 (3), 0042 Amendment 1
-// (1)): a client is one phone or computer. On the tailnet it is the node, by
+// decision 0030 Amendment 2 (3), 0042 Amendment 1
+// (1): a client is one phone or computer. On the tailnet it is the node, by
 // its stable id, and its sessions hang under it; elsewhere it is the session.
 // The client is what the owner sees, signs out and allows again, and its id is
 // what a front names to a host (Fyr-Actor), so what is later kept for a client
@@ -76,8 +76,7 @@ type Remote struct {
 type Gone struct {
 	Clients  []ClientRef
 	Sessions []string
-	// RootKeys are the ids of the Run as root keys the clients made here
-	// (V0.root-run): the front takes them out of every root helper it reaches.
+	// RootKeys are the ids of the Run as root keys the clients made here: the front takes them out of every root helper it reaches.
 	RootKeys []string
 }
 
@@ -200,9 +199,9 @@ type DeviceView struct {
 	Hosts []string `json:"hosts,omitempty"`
 	// Blocked: its node gets no new session until the owner allows it.
 	Blocked bool `json:"blocked,omitempty"`
-	// ReadOnly: the owner switched it to read-only (V0.readonly-client).
+	// ReadOnly: the owner switched it to read-only.
 	ReadOnly bool `json:"readOnly,omitempty"`
-	// Unlock are the addresses it has a passkey for (V0.passkey-unlock), and
+	// Unlock are the addresses it has a passkey for, and
 	// UnlockSetupUntil when its window to set one up ends.
 	Unlock           []string  `json:"unlock,omitempty"`
 	UnlockSetupUntil time.Time `json:"unlockSetupUntil,omitzero"`
@@ -394,10 +393,10 @@ func (s *Store) signOutLocked(id, by string, known *ClientRef) (gone Gone) {
 		delete(s.challenges, h)
 	}
 	rootKeys := false
-	for _, c := range gone.Clients { // V0.passkey-unlock: a signed-out client's passkeys go with it
+	for _, c := range gone.Clients { // a signed-out client's passkeys go with it
 		delete(s.passkeys, c.ID)
 		s.endClientGrantsLocked(c.ID)
-		for _, k := range s.rootKeys[c.ID] { // V0.root-run: and its Run as root keys (0051 3)
+		for _, k := range s.rootKeys[c.ID] { // and its Run as root keys (0051 3)
 			gone.RootKeys = append(gone.RootKeys, k.ID)
 			rootKeys = true
 		}
@@ -508,7 +507,7 @@ func (s *Store) hasClientLocked(id string) bool {
 }
 
 // BindNode records the tailnet node a session came through, for one whose
-// record has none (a V0.130 record, or a session made by a link or a code):
+// record has none (a legacy record, or a session made by a link or a code):
 // from then on it is under the node's client. approve: it signed in through
 // the tailnet during observe, so the node is approved (decision 0030 5.2). A
 // session on a client the owner signed out ends here: ok is false.
@@ -552,7 +551,7 @@ func (s *Store) BindNode(sessionID, node, nodeName string, approve bool) (d Devi
 func (s *Store) unlockViewLocked(v DeviceView) DeviceView {
 	v.Unlock = s.passkeyNamesLocked(v.ID)
 	u := s.enrol[v.ID]
-	for _, d := range s.devices { // V0.passkey-step-up: a full client's own windows (fyr open, a confirmation)
+	for _, d := range s.devices { // a full client's own windows (fyr open, a confirmation)
 		if !d.Pending && d.Client() == v.ID {
 			if w := s.enrolOpenLocked(d); w.After(u) {
 				u = w

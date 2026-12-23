@@ -68,7 +68,7 @@ func fullHost(t *testing.T, name, profile string) *host {
 	return fullHostID(t, name, profile, testID(name))
 }
 
-// fullHostID is fullHost reporting install id id (V0.124).
+// fullHostID is fullHost reporting install id id.
 func fullHostID(t *testing.T, name, profile, id string) *host {
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
@@ -148,7 +148,7 @@ func ask(h *host, id, q string) {
 	})
 }
 
-// SPEC 0.5 V0.54: the front sends the push for a question on any of its
+// the front sends the push for a question on any of its
 // hosts, also while another host is down; a thread a device of this front
 // watches gets none.
 func TestFrontPushesForAnyHost(t *testing.T) {
@@ -195,7 +195,7 @@ func TestFrontPushesForAnyHost(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.54: the last state per host survives a front restart: a host
+// the last state per host survives a front restart: a host
 // that is offline when the front starts shows its threads from the cache,
 // listed offline and read-only, until it returns.
 func TestFrontCacheSurvivesRestart(t *testing.T) {
@@ -230,7 +230,7 @@ func TestFrontCacheSurvivesRestart(t *testing.T) {
 	online(t, f2.URL, 2)
 }
 
-// SPEC 0.5 V0.54: an upload goes to the host its path names, and the
+// an upload goes to the host its path names, and the
 // attachment is read back from that host only; profiles are per host.
 func TestFrontRoutesUploadsAndStatePerHost(t *testing.T) {
 	t.Parallel()
@@ -280,7 +280,7 @@ func TestFrontRoutesUploadsAndStatePerHost(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.54: a deploy on a host shows on that host's row, and on the
+// a deploy on a host shows on that host's row, and on the
 // stream named by that host's id (decision 0031 2.6: the client's banner is
 // the deploy of the host the front runs in), never as another host's.
 func TestFrontDeployIsPerHost(t *testing.T) {

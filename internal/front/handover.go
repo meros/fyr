@@ -16,8 +16,7 @@ import (
 	"github.com/meros/fyr/internal/principal"
 )
 
-// Trans-host handover orchestration on the front (decision 0039,
-// V0.trans-host-handover): exports context from the source host, imports it as
+// Trans-host handover orchestration on the front (decision 0039): exports context from the source host, imports it as
 // a linked new thread on the target host (running the 3-rung ladder there,
 // requesting a rung-3 Brief from the source only if needed), and settles the
 // source thread with a link forward once the target succeeds.

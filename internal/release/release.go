@@ -23,8 +23,8 @@ import (
 )
 
 // PublicKey verifies every release unless the config names another key
-// (updateKey, V0.release-without-gh). Its private half is the repo secret
-// FYR_RELEASE_KEY; `go run ./cmd/fyrrelease keygen` makes a new pair.
+// (updateKey). Its private half is the repo secret
+// FYR_RELEASE_KEY; `go run./cmd/fyrrelease keygen` makes a new pair.
 const PublicKey = "iXJ77L7f2XSk5YZtHIUqpjHl0/qmuh328YRyGP6Igyk="
 
 // ParseKey reads a base64 ed25519 public key.
@@ -38,7 +38,7 @@ func ParseKey(pubB64 string) (ed25519.PublicKey, error) {
 
 // Fingerprint names a base64 public key the way ssh-keygen -l does:
 // "SHA256:" and the unpadded base64 of the key's SHA-256
-// (V0.release-without-gh: Settings → Updates shows it).
+// (Settings → Updates shows it).
 func Fingerprint(pubB64 string) (string, error) {
 	pub, err := ParseKey(pubB64)
 	if err != nil {
@@ -89,8 +89,7 @@ type Info struct {
 	FlakeLock string `json:"flakeLock,omitempty"`
 	Time      string `json:"time,omitempty"`
 	Run       string `json:"run,omitempty"`
-	// Version is the release's vX.Y.Z when CI built it from a version tag
-	// (V0.versioned-releases); empty for a build release of main.
+	// Version is the release's vX.Y.Z when CI built it from a version tag; empty for a build release of main.
 	Version string `json:"version,omitempty"`
 }
 
@@ -227,8 +226,7 @@ func Verify(dir, pub string, want ...string) (Info, error) {
 	return info, nil
 }
 
-// Semver is a version tag, vMAJOR.MINOR.PATCH with an optional -prerelease
-// (V0.versioned-releases): v1.0.0, v1.0.0-rc.1.
+// Semver is a version tag, vMAJOR.MINOR.PATCH with an optional -prerelease: v1.0.0, v1.0.0-rc.1.
 type Semver struct {
 	Major, Minor, Patch int
 	Pre                 string

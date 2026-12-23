@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.agents-budget-share (#198): the agents' budget is a share of the
+// the agents' budget is a share of the
 // machine. The module's defaults are percentages ("55%"), which systemd takes
 // as they are on the agents' slice (MemoryHigh and MemoryMax of the RAM,
 // MemorySwapMax of the swap). In the unit layout fyrd writes agents/'s files
@@ -87,7 +87,7 @@ func budgetLine(agents, proc string) string {
 		part("memory.swap.max", swap, "swap"),
 		cpu,
 	}, ", ")
-	// V0.no-budget-bounds: with no memory limit on the agents (a slice whose
+	// with no memory limit on the agents (a slice whose
 	// limits were lifted at runtime), the bounds fyrd sets are sized from a
 	// share of the RAM; say so, so the missing limit is seen.
 	if ReadBytes(filepath.Join(agents, "memory.high")) == 0 && ReadBytes(filepath.Join(agents, "memory.max")) == 0 && mem > 0 {

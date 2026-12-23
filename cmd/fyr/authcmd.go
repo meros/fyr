@@ -1,9 +1,9 @@
 package main
 
-// fyr auth … and fyr device … (SPEC V0.157, decision 0030 3.8): the local
+// fyr auth … and fyr device … (decision 0030 3.8): the local
 // channel to the owner socket, which nothing gates. It is how the owner signs
 // in, adds and approves a device, and revokes one, from any shell, whatever
-// state the browsers are in. Sign-in is always required (V0.observe-gone).
+// state the browsers are in. Sign-in is always required.
 
 import (
 	"bytes"
@@ -52,7 +52,7 @@ func ownerCall(data, method, path string, body any) (map[string]any, error) {
 	var out map[string]any
 	json.Unmarshal(b, &out)
 	if resp.StatusCode != 200 {
-		// V0.180 (#261): the error field says why; the status line adds nothing.
+		// the error field says why; the status line adds nothing.
 		if e, _ := out["error"].(string); e != "" {
 			return out, errors.New(e)
 		}
@@ -141,7 +141,7 @@ func authCommand(word string, args []string) error {
 			fmt.Printf("Note: config ownerLogin (%s) overrides the roster until you change or remove it.\n", cfg)
 		}
 	case "auth observe":
-		// V0.observe-gone: there is no mode to go back to; the owner socket is the way in.
+		// there is no mode to go back to; the owner socket is the way in.
 		return errors.New("observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`")
 	case "auth enforce":
 		fmt.Println("Fyr always asks for sign-in; there is nothing to switch on.")
@@ -150,7 +150,7 @@ func authCommand(word string, args []string) error {
 		if err != nil {
 			return err
 		}
-		// V0.device-add-origin: a link on this computer's loopback name opens on no phone;
+		// a link on this computer's loopback name opens on no phone;
 		// say so instead of printing it.
 		if r, ok := out["reachable"].(bool); ok && !r {
 			note, _ := out["note"].(string)
@@ -187,7 +187,7 @@ func authCommand(word string, args []string) error {
 			return err
 		}
 		fmt.Printf("%v may sign in again.\n", out["device"])
-	case "device readonly": // V0.readonly-client (decision 0042 1)
+	case "device readonly": // decision 0042 1
 		if len(more) != 2 || (more[1] != "on" && more[1] != "off") {
 			return fmt.Errorf("usage: fyr device readonly ID on|off")
 		}
@@ -203,7 +203,7 @@ func authCommand(word string, args []string) error {
 		} else {
 			fmt.Printf("%v is a full device again.\n", out["device"])
 		}
-	case "device unlock-setup": // V0.passkey-unlock (decision 0042 4)
+	case "device unlock-setup": // decision 0042 4
 		if len(more) != 1 {
 			return fmt.Errorf("usage: fyr device unlock-setup ID")
 		}
@@ -252,10 +252,10 @@ func authCommand(word string, args []string) error {
 			}
 			fmt.Printf("not paired: %-40v %v\n", c["name"], map[string]string{"tagged": "tagged: pair it with an invite (fyr pair)", "other-user": "another tailnet user's", "shared": "shared in from another tailnet", "expired": "its key has expired", "waiting": "the same user's: pairs by itself once its Serve and peer port are up"}[fmt.Sprint(c["kind"])])
 		}
-		if c, _ := out["configChanged"].(string); c != "" { // V0.180
+		if c, _ := out["configChanged"].(string); c != "" {
 			fmt.Println(formatConfigChanged(c, runtime.GOOS))
 		}
-	case "host busy": // V0.owner-host-busy: exits 1 when this host runs anything
+	case "host busy": // exits 1 when this host runs anything
 		out, err := ownerCall(*data, "GET", session.OwnerPathHostBusy, nil)
 		if err != nil {
 			return err

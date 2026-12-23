@@ -25,7 +25,7 @@ func newQuietRig(t *testing.T, prompt string) *quietRig {
 	r.h.e.SetNow(func() time.Time { return time.Now().Add(time.Duration(r.skew.Load())) })
 	r.h.e.ThreadCPUTime = func(string) (time.Duration, bool) { return time.Duration(r.cpu.Load()), true }
 	r.h.e.ThreadFrozen = func(string) bool { return r.frozen.Load() }
-	guardDeps(t, r.h.e) // V0.182: QuietDeps run without e.mu
+	guardDeps(t, r.h.e) // QuietDeps run without e.mu
 	r.id = r.h.create(prompt)
 	r.h.wait(r.id, "the turn ended on the background command", func(t core.Thread, a core.Attention) bool {
 		return a.State == core.Waiting && !t.Running && len(t.Tasks) == 1 && t.Tasks[0].Background
@@ -149,7 +149,7 @@ func TestAGapInTheClockIsNotQuiet(t *testing.T) {
 	}
 }
 
-// V0.quiet-remote-wait: on 25 Nov every quiet wake was a wait on a CI run,
+// on 25 Nov every quiet wake was a wait on a CI run,
 // a deploy or a job. A command that visibly waits on a remote system is
 // left alone for QuietRemoteAfter, and then told once like any other.
 func TestRemoteWaitIsToldMuchLater(t *testing.T) {
@@ -183,7 +183,7 @@ func TestLocalWaitIsNotARemoteWait(t *testing.T) {
 	}
 }
 
-// V0.quiet-nix-daemon: a background Nix build delegates compilation to
+// a background Nix build delegates compilation to
 // nix-daemon in another cgroup. Even when the task's Description is prose
 // without "nix", Fyr reads the Bash tool call's command and waits
 // QuietRemoteAfter before waking the agent.

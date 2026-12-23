@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// Decision 0045, V0.typed-events-define, V0.typed-events-adapters: the
+// Decision 0045, the
 // translation of the claude CLI's stream-json messages into Fyr's events.
 
 // Translate is the events one stream-json message carries, in order: none
@@ -97,7 +97,7 @@ func message(msg cli.Msg) cli.Message {
 	return m
 }
 
-// todoPlan is the main agent's to-do list as a Plan (V0.agent-plan): the
+// todoPlan is the main agent's to-do list as a Plan: the
 // last TodoWrite call of the message, whose input is the whole list.
 func todoPlan(m cli.Message) (cli.Plan, bool) {
 	var p cli.Plan
@@ -128,7 +128,7 @@ func todoPlan(m cli.Message) (cli.Plan, bool) {
 	return p, found
 }
 
-// taskEvent reads a task message (SPEC 0.5 V0.16).
+// taskEvent reads a task message.
 func taskEvent(m cli.Msg, sub string) (cli.TaskChanged, bool) {
 	str := func(x map[string]any, k string) string { s, _ := x[k].(string); return s }
 	k := cli.Task{ID: str(m, "task_id"), ToolUseID: str(m, "tool_use_id"), ToolUses: -1, Tokens: -1}

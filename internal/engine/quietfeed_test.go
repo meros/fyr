@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC V0.95 (1), (4): the record loop of 16 Nov, replayed. A squash-merged
+// the record loop of 16 Nov, replayed. A squash-merged
 // branch stays checked out with a changed file and nothing ahead of its base;
 // a record of it from before has no revision. Run after run makes no new
 // record, and nothing wakes the agent.
@@ -53,7 +53,7 @@ func TestRecordLoopReplay(t *testing.T) {
 	}
 }
 
-// SPEC V0.95 (1): with the fake agent: an observed merge on an idle thread
+// with the fake agent: an observed merge on an idle thread
 // starts no run; CI failed on another PR does.
 func TestObservedMergeDoesNotStartARun(t *testing.T) {
 	t.Parallel()
@@ -79,7 +79,7 @@ func TestObservedMergeDoesNotStartARun(t *testing.T) {
 	h.wait(id, "woken by CI failed", func(t core.Thread, _ core.Attention) bool { return t.RunEnds == 2 && !t.Running })
 }
 
-// SPEC V0.95 (1): a next notice goes out with the next turn: the owner's
+// a next notice goes out with the next turn: the owner's
 // message carries it, before the owner's words, and a later tool call does
 // not repeat it.
 func TestNextNoticeRidesTheOwnersMessage(t *testing.T) {

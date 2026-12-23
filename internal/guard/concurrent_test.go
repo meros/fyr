@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.freeze-controller: a thread that runs n heavy commands at once holds n
+// a thread that runs n heavy commands at once holds n
 // needs, and a grow for another run asks for room for all of them.
 func TestScaledCountsEveryRunAtOnce(t *testing.T) {
 	one := resource.Need{CPU: 1.5, Mem: 3 << 30}

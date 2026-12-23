@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// V0.persist-runtime-state: GitHub's "wait until" for the release API
+// GitHub's "wait until" for the release API
 // outlives a restart: the new daemon sends no request before the reset.
 func TestRateLimitHoldSurvivesRestart(t *testing.T) {
 	t.Parallel()
@@ -83,7 +83,7 @@ func TestReportPendingWaitsForProbationOKAcrossRestart(t *testing.T) {
 	}
 }
 
-// V0.survive-update: a launcher from before probation-ok (#165), which says no
+// a launcher from before probation-ok (#165), which says no
 // pid (#172), never writes it, so the report comes after OldLauncher instead
 // of never; auto-update would otherwise wait on pending_deploy for good.
 func TestReportPendingUnderAnOldLauncher(t *testing.T) {

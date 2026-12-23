@@ -9,7 +9,7 @@ import (
 )
 
 // wireClients keeps the front's signed-in clients and the roster in step
-// (decision 0030 3.4, V0.one-client-per-device): the roster holds one add for
+// (decision 0030 3.4): the roster holds one add for
 // each client, not for each session; a sign-out or an allow on any install
 // holds on all of them; and the front can list the other installs' clients.
 func wireClients(ros *roster.Roster, st Auth) {
@@ -61,7 +61,7 @@ func wireClients(ros *roster.Roster, st Auth) {
 		}
 	})
 	st.OnAllow(func(c session.ClientRef) { ros.AllowClient(c.ID, c.Name) })
-	st.OnReadOnly(func(c session.ClientRef, on bool) { ros.SetReadOnly(c.ID, c.Name, on) }) // V0.readonly-client
+	st.OnReadOnly(func(c session.ClientRef, on bool) { ros.SetReadOnly(c.ID, c.Name, on) })
 	take := func() {
 		for _, c := range ros.Clients() {
 			if c.Ruled {

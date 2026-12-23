@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// V0.merge-then-stage: change_request's then names a stage of the project's
+// change_request's then names a stage of the project's
 // playbook; the tool refuses an unknown one and stores the word with the
 // stage's condition (deploy for a live stage).
 func TestChangeRequestThenReadsThePlaybook(t *testing.T) {

@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.147: the job tracker calls nothing out of itself under its
+// the job tracker calls nothing out of itself under its
 // lock, and GET /api/load answers while the pool or the tracker is busy.
 package hostload
 

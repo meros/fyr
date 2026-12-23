@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// V0.decline-reason: why the owner declined an ask. A merge card offers Not
+// why the owner declined an ask. A merge card offers Not
 // yet and Change… with one line of text; the agent hears which, so it never
 // puts up a card to ask why.
 const (
@@ -53,8 +53,7 @@ func (d Decline) text(req EffectReq) string {
 }
 
 // notYet keeps the head the owner said Not yet to on its change and marks
-// the result so the agent hears it at its next step, not as a wake
-// (V0.quiet-void-notyet (2)): the decline waits for the owner, so a wake
+// the result so the agent hears it at its next step, not as a wake: the decline waits for the owner, so a wake
 // only started a turn whose output was "waiting".
 func notYet(t *Thread, res *Result, req EffectReq) {
 	if n := len(res.Events); n > 0 {

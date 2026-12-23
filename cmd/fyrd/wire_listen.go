@@ -47,26 +47,26 @@ func hostServer(b hostBase, id string, a hostAPI) *server.Server {
 	return &server.Server{ID: id, Engine: b.eng, MCP: a.mcpSrv, BuildID: BuildID(), ProfileList: b.h.profiles, Providers: b.reg, HandoverPlan: a.mgr.HandoverPlan, HandoverExport: a.mgr.HandoverExport, OwnerLogin: b.cfg.OwnerLogin, Attach: b.att, FS: b.h.folders, PR: a.gh.PRDetails(),
 		Quota:         quotas.Get,
 		Load:          a.sampler,
-		UsageOverhead: meter.Overhead, // V0.usage-overhead
-		// V0.usage-quota: live quota pacing and calibrated tokens-per-quota estimates per account.
+		UsageOverhead: meter.Overhead,
+		// live quota pacing and calibrated tokens-per-quota estimates per account.
 		UsageQuota: func(ctx context.Context) (usage.QuotaView, error) {
 			sts := quotas.Get(ctx)
 			meter.RecordQuotaSamples(sts, accountOf)
 			return meter.QuotaEstimate(time.Now(), sts, usage.Lookup{AccountOf: accountOf, Providers: providers})
 		},
-		// V0.usage-page: the host's token sums, named.
+		// the host's token sums, named.
 		Usage: func(q usage.Query) (usage.View, error) {
 			return meter.Answer(q, usage.Lookup{Threads: b.eng.ThreadTitles, Projects: b.eng.ProjectNames, AccountOf: accountOf, Providers: providers})
 		},
-		// V0.126 (#151): the update record, the pause and the bad release.
+		// the update record, the pause and the bad release.
 		Updates: func() server.UpdatesView {
 			bad, why := dep.Bad()
 			return server.UpdatesView{Updates: dep.Updates(), Paused: dep.PausedBy(), Bad: server.BadRelease{Commit: bad, Why: why}, Live: BuildID(), GitHub: a.gh.View(), Repo: dep.Releases.Name(), Key: releaseKey(dep.Releases), Version: version, Channel: dep.Releases.ChannelName()}
 		},
 		UpdateLog:   dep.UpdateLog,
-		UpdateState: dep.Summary,   // V0.host-updates
+		UpdateState: dep.Summary,
 		Setup:       a.setup.Check, // decision 0037
-		Focus: func(device, thread string, on bool) { // V0.85
+		Focus: func(device, thread string, on bool) {
 			if on {
 				b.tree.Focus(device, thread, time.Now())
 			} else {
@@ -92,10 +92,10 @@ func providerNames(h *host) func() map[string]string {
 // returns the front (nil in role host) and the servers to shut down.
 // peerEnv is set to the peer environment once there is one.
 func wireListeners(ctx context.Context, b hostBase, key *identity.Key, srv *server.Server, dep *deploy.Deployer, busy func() front.HostBusy, peerEnv *atomic.Pointer[peer.Env]) (*runningFront, *servers) {
-	// V0.54 (decision 0016): a host sends no push; the front that serves
+	// decision 0016: a host sends no push; the front that serves
 	// the devices does, for the threads of all its hosts.
-	// V0.51: the host never serves the client; a front does.
-	// V0.208: this host's mark gets one setup run, as a project does.
+	// the host never serves the client; a front does.
+	// this host's mark gets one setup run, as a project does.
 	b.eng.InstallID = key.ID()
 	go func() {
 		select {
@@ -108,7 +108,7 @@ func wireListeners(ctx context.Context, b hostBase, key *identity.Key, srv *serv
 		}
 	}()
 	if b.tree != nil {
-		go func() { // V0.85: a focus whose beats stopped drops back
+		go func() { // a focus whose beats stopped drops back
 			t := time.NewTicker(focusExpireEvery)
 			defer t.Stop()
 			for {
@@ -122,7 +122,7 @@ func wireListeners(ctx context.Context, b hostBase, key *identity.Key, srv *serv
 		}()
 	}
 	srvs := &servers{}
-	if l := listenPprof(b.data); l != nil { // V0.fyrd-pprof
+	if l := listenPprof(b.data); l != nil {
 		srvs.serve(l, pprofHandler())
 	}
 	var fe *runningFront
@@ -148,9 +148,9 @@ func wireListeners(ctx context.Context, b hostBase, key *identity.Key, srv *serv
 		srvs.serve(b.ln, deploy.Health(mux, health...))
 		ps.Start(ctx, linkHost(srv), nil, authStore) // a host-only install pairs and serves its peer port too
 	} else {
-		// both (V0.51): the front reaches this host over a loopback link,
+		// both: the front reaches this host over a loopback link,
 		// through the host protocol only; agents keep /mcp on the main port.
-		// V0.129 (3), decision 0028: in-process, so no loopback port is
+		// decision 0028: in-process, so no loopback port is
 		// open for a local process to drive the host protocol through.
 		link := pipe.New()
 		srvs.serve(link, srv.PipeHandler())                                                   // decision 0030 3.2: the pipe needs no browser guard; its requests carry Fyr-Actor
@@ -164,7 +164,7 @@ func wireListeners(ctx context.Context, b hostBase, key *identity.Key, srv *serv
 	log.Printf("build %s (%s) listening on http://%s (%d threads, %d providers)", BuildID(), b.cfg.Role, b.ln.Addr(), len(b.eng.Snapshot()), len(b.h.profiles()))
 	deploy.MarkReady(b.ln.Addr().String())
 	dep.ReportPending(ctx)
-	b.eng.AutoDeploySweep() // V0.111: the deploy asks that waited across the restart
+	b.eng.AutoDeploySweep() // the deploy asks that waited across the restart
 	return fe, srvs
 }
 

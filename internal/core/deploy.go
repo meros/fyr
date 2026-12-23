@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Merged to live (SPEC 0.5 V0.66): GitHub Deployments of a merged PR's merge
+// Merged to live: GitHub Deployments of a merged PR's merge
 // commit move its change to live, and failed checks' annotations ride on the
 // change while the PR is open.
 
@@ -23,8 +23,8 @@ type Annotation struct {
 
 // Deployment is the newest deployment of one environment and its newest
 // status: success, inactive, failure, error, cancelled (its run was
-// cancelled and no later deploy holding the change has ended:
-// V0.deploy-cancelled-not-failed), or a pending state.
+// cancelled and no later deploy holding the change has ended), or a pending
+// state.
 type Deployment struct {
 	Env        string
 	Production bool
@@ -38,7 +38,7 @@ type Deployment struct {
 type DeployObs struct {
 	None        bool
 	Deployments []Deployment
-	// Probe: the read is a stage probe's (V0.project-playbook), not
+	// Probe: the read is a stage probe's, not
 	// GitHub's.
 	Probe bool
 }
@@ -48,8 +48,7 @@ type DeployObs struct {
 type DeployRef struct {
 	Change, Repo, SHA string
 	First             bool
-	// Since is the merge; the poller reads less often as the watch ages
-	// (V0.173).
+	// Since is the merge; the poller reads less often as the watch ages.
 	Since time.Time
 }
 
@@ -94,8 +93,7 @@ func deploySeen(c *Change) bool {
 // its armed deploy Rules that do not end at now.
 func DeployWatches(t *Thread, now time.Time) []DeployRef { return deployWatches(t, now, false) }
 
-// ProbeWatches are the merge commits a project's stage probes are run for
-// (V0.project-playbook): every armed deploy Rule, also one whose repo has no
+// ProbeWatches are the merge commits a project's stage probes are run for: every armed deploy Rule, also one whose repo has no
 // GitHub deployment.
 func ProbeWatches(t *Thread, now time.Time) []DeployRef { return deployWatches(t, now, true) }
 
@@ -122,7 +120,7 @@ func IsProduction(env string, flag bool) bool {
 
 // ChangeDeployObserved writes one read of deployments into the change.
 // probes: the project has stage probes, so a repo without any deployment
-// keeps the watch for them and is not read again (V0.project-playbook).
+// keeps the watch for them and is not read again.
 func ChangeDeployObserved(t *Thread, changeID string, d DeployObs, probes bool, now time.Time) {
 	c := FindChange(t, changeID)
 	r := FindRule(t, deployRuleID(changeID))
@@ -153,7 +151,7 @@ func ChangeDeployObserved(t *Thread, changeID string, d DeployObs, probes bool, 
 		switch x.State {
 		case "success", "inactive":
 			setCondition(c, typ, CondOK, "", ByObserved, now)
-			// V0.project-playbook: every stage's address is kept, so the
+			// every stage's address is kept, so the
 			// change says where it can be looked at.
 			if u := firstOf(x.URL, x.LogURL); u != "" && (prod || x.URL != "") {
 				addEvidence(c, Evidence{Kind: "deployment", URL: u, Title: x.Env})
@@ -172,7 +170,7 @@ func ChangeDeployObserved(t *Thread, changeID string, d DeployObs, probes bool, 
 			}
 			setCondition(c, typ, CondFail, "deploy to "+x.Env+" failed", ByObserved, now)
 		case "cancelled":
-			// V0.deploy-cancelled-not-failed: GitHub cancelled the run for
+			// GitHub cancelled the run for
 			// a newer one; the next deploy that holds the change decides.
 			setCondition(c, typ, CondPending, "deploy to "+x.Env+" cancelled for a newer one", ByObserved, now)
 		default:
@@ -193,7 +191,7 @@ func firstOf(xs ...string) string {
 
 // SelfDeployCandidates are the thread's landed code changes in repo (the
 // git observer's form, github.com/owner/name) with a merged PR's merge
-// commit: what a self-deploy of repo may have made live (V0.82). The host
+// commit: what a self-deploy of repo may have made live. The host
 // asks git which of them the build holds.
 func SelfDeployCandidates(t *Thread, repo string) []DeployRef {
 	var out []DeployRef
@@ -217,8 +215,7 @@ func selfDeployable(c *Change, repo string) bool {
 	})
 }
 
-// ChangesSelfDeployed moves the changes a self-deploy's build holds to live
-// (V0.82): observed, with the condition deploy ok and the build as
+// ChangesSelfDeployed moves the changes a self-deploy's build holds to live: observed, with the condition deploy ok and the build as
 // evidence. A change that is no longer landed, or that the owner ended,
 // stays.
 func ChangesSelfDeployed(t *Thread, a SelfDeployedArgs, now time.Time) {
@@ -238,20 +235,19 @@ func ChangesSelfDeployed(t *Thread, a SelfDeployedArgs, now time.Time) {
 
 const (
 	KindDeployObserved = "deploy.observed"
-	KindSelfDeployed   = "deploy.self" // V0.82
+	KindSelfDeployed   = "deploy.self"
 )
 
 type (
 	DeployObservedArgs struct {
 		Change string
 		Obs    DeployObs
-		// Probes: the thread's project has stage probes Fyr runs
-		// (V0.project-playbook), so a repo without any GitHub deployment
+		// Probes: the thread's project has stage probes Fyr runs, so a repo without any GitHub deployment
 		// keeps its watch.
 		Probes bool
 	}
 	// SelfDeployedArgs are the changes of a thread whose merge commit is in
-	// the build a self-deploy made live (V0.82).
+	// the build a self-deploy made live.
 	SelfDeployedArgs struct {
 		Build   string
 		Changes []string

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// V0.workflow-scope: the poller marks a PR that edits .github/workflows/
+// the poller marks a PR that edits.github/workflows/
 // when Fyr's login lacks the workflow scope. It reads the scopes once and
 // the PR's files only when the scope is missing, once per head.
 func TestFetchMarksWorkflowPRWithoutTheScope(t *testing.T) {

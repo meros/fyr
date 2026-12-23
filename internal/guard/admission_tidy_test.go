@@ -1,4 +1,4 @@
-// V0.admission-tidy: a holder's own undeclared flag is not counted beside its
+// a holder's own undeclared flag is not counted beside its
 // held need, a quiet heavy call that is still open is not an idle hold, and a
 // class's need can be asked by name for the gate's heavier-command check.
 package guard
@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.admission-tidy (6): a thread just admitted keeps its undeclared flag until
+// a thread just admitted keeps its undeclared flag until
 // the detector's next reading; its held need stands for that use.
 func TestAdmissionTidyAHoldersFlagIsNotCountedTwice(t *testing.T) {
 	a, h, j := setup(2)
@@ -28,7 +28,7 @@ func TestAdmissionTidyAHoldersFlagIsNotCountedTwice(t *testing.T) {
 	}
 }
 
-// V0.admission-tidy (4): a heavy call that is still open (the sweep keeps its
+// a heavy call that is still open (the sweep keeps its
 // hold up to HeavyCallStale) counts its prediction however quiet it is.
 func TestAdmissionTidyAnOpenCallIsNotIdle(t *testing.T) {
 	a, _, j := setup(2)
@@ -44,7 +44,7 @@ func TestAdmissionTidyAnOpenCallIsNotIdle(t *testing.T) {
 	}
 }
 
-// V0.admission-tidy (1): the need of a class by name, for the gate.
+// the need of a class by name, for the gate.
 func TestAdmissionTidyClassNeed(t *testing.T) {
 	a, _, j := setup(2)
 	j.learned["t1/go test"] = resource.Learned{Demand: 1, Peak: 1 * gb, Runs: 5}

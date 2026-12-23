@@ -1,9 +1,9 @@
 package hostload
 
-// V0.guard-own-limits: a stall that a cgroup in the agents' tree makes at
+// a stall that a cgroup in the agents' tree makes at
 // its own memory.high is not the host's memory running short.
 //
-// Fyr sets a memory.high on each job (V0.job-limits) and on each thread
+// Fyr sets a memory.high on each job and on each thread
 // (the thread budget). A cgroup that hits it reclaims its own pages and
 // stalls, and the agents' slice reads that stall as its own: the slice's
 // full stall is the time when every task in it waits for memory, and with

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.persist-runtime-state: when a leftover was first seen and since when a
+// when a leftover was first seen and since when a
 // thread is idle survive a restart, so a restart does not start the grace
 // and the idle limit again.
 func TestLeftoverTimersSurviveRestart(t *testing.T) {

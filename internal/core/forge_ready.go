@@ -5,27 +5,27 @@ import (
 	"strings"
 )
 
-// The values of Ready (V0.97, decision 0024 section 5).
+// The values of Ready (decision 0024 section 5).
 const (
 	ReadyMerge  = "Merge"
 	ReadyReview = "Review and merge"
 )
 
 // HeadMoved is the refusal of a merge whose head is not the PR's head any
-// more (V0.97): nothing was merged.
+// more: nothing was merged.
 const HeadMoved = "The head moved. Look again."
 
 // GitHubFailed opens the refusal of a merge that GitHub's own trouble (a
-// 5xx, a lost connection) stopped on every try (V0.merge-github-trouble):
+// 5xx, a lost connection) stopped on every try:
 // the PR was not merged, and nothing in it is the cause.
 const GitHubFailed = "GitHub failed, not the PR"
 
 // WaitsForCI ends the refusal of a merge whose checks have not passed on
-// the asked head yet (V0.112). A merge the runner refuses only for that is
-// not a failed merge: its ask goes back to held (V0.merge-pending-held).
+// the asked head yet. A merge the runner refuses only for that is
+// not a failed merge: its ask goes back to held.
 const WaitsForCI = "Merge waits for CI"
 
-// Ready is what a PR waits for from the owner (V0.97): "Merge" when it is
+// Ready is what a PR waits for from the owner: "Merge" when it is
 // open, not a draft, its checks pass (none is not pass), it has no conflict,
 // GitHub's merge state is CLEAN or HAS_HOOKS, no auto-merge is set and the
 // thread has no run or task running; "Review and merge" when the same holds
@@ -45,17 +45,17 @@ func Ready(pr *PR, threadRunning bool) string {
 	return ""
 }
 
-// checksWait is why a merge of args.pr waits for CI, or "" (V0.112): Fyr
+// checksWait is why a merge of args.pr waits for CI, or "": Fyr
 // reads its checks as pending, which is also an empty check list on a repo
 // with CI (the poller decides that). A repo with no CI reads none and does
-// not wait; failed checks keep V0.43's rule, and GitHub refuses a merge its
+// not wait; failed checks block merge, and GitHub refuses a merge its
 // branch rules block. The runner reads GitHub again before it merges.
 func checksWait(t *Thread, args map[string]any) string {
 	url, _ := args["pr"].(string)
 	c := changeByPR(t, url)
 	if c != nil && c.PR != nil && c.PR.Open() {
 		if why := ScopeBlock(c.PR); why != "" {
-			return why // V0.workflow-scope: GitHub would refuse it
+			return why // GitHub would refuse it
 		}
 	}
 	if c == nil || !c.PR.Open() || c.PR.Checks != ChecksPending {
@@ -69,14 +69,14 @@ func checksWait(t *Thread, args map[string]any) string {
 }
 
 // SameHead reports whether head, the full SHA or a prefix of at least 7
-// characters that the owner saw, names the commit sha (V0.97).
+// characters that the owner saw, names the commit sha.
 func SameHead(sha, head string) bool {
 	sha, head = strings.ToLower(strings.TrimSpace(sha)), strings.ToLower(strings.TrimSpace(head))
 	return sha != "" && len(head) >= 7 && strings.HasPrefix(sha, head)
 }
 
 // headMoved is why a merge bound to args.head cannot run, from what Fyr last
-// read of args.pr (V0.97): HeadMoved when Fyr reads another head, or "".
+// read of args.pr: HeadMoved when Fyr reads another head, or "".
 // GitHub has the last word; the runner reads the head again.
 func headMoved(t *Thread, args map[string]any) string {
 	url, _ := args["pr"].(string)
@@ -88,7 +88,7 @@ func headMoved(t *Thread, args map[string]any) string {
 }
 
 // fixHead sets args.head of an agent's merge request to the head Fyr reads
-// now, when the agent gave none (V0.97): the owner approves that commit.
+// now, when the agent gave none: the owner approves that commit.
 func fixHead(t *Thread, args map[string]any) {
 	if h, _ := args["head"].(string); h != "" {
 		return
@@ -99,7 +99,7 @@ func fixHead(t *Thread, args map[string]any) {
 	}
 }
 
-// needHead is the head check of a merge's args (V0.97).
+// needHead is the head check of a merge's args.
 func needHead(a map[string]any) error {
 	h, _ := a["head"].(string)
 	if len(strings.TrimSpace(h)) < 7 {
@@ -109,8 +109,8 @@ func needHead(a map[string]any) error {
 }
 
 // ScopeBlock is why Fyr's own merge of p cannot work, or "": GitHub
-// refuses a merge of a PR that edits .github/workflows/ by a login without
-// the workflow scope (V0.workflow-scope). The merge ask still reaches the
+// refuses a merge of a PR that edits.github/workflows/ by a login without
+// the workflow scope. The merge ask still reaches the
 // owner, whose decision it is; the card links the PR on GitHub instead of
 // a Merge button, and every way to Fyr's merge (the press, the yes,
 // auto-merge) is refused with this reason. Fyr never widens its token.

@@ -72,10 +72,10 @@ func currentUser(t *testing.T) string {
 	return strings.TrimSpace(string(out))
 }
 
-// V0.linux-without-nix: --print changes nothing and asks no sudo.
+// --print changes nothing and asks no sudo.
 func TestInstallLinuxPrintWritesNothing(t *testing.T) {
 	out, home := printInstall(t, "124")
-	// V0.fresh-ubuntu-run: the fyr command goes on PATH as a link.
+	// the fyr command goes on PATH as a link.
 	if want := "as " + currentUser(t) + ": link " + home + "/.local/bin/fyr to " + home + "/.local/share/fyr/launcher/fyr (the fyr command)"; !strings.Contains(out, want) {
 		t.Errorf("missing %q in\n%s", want, out)
 	}
@@ -115,7 +115,7 @@ func TestInstallLinuxScopeLayout(t *testing.T) {
 }
 
 // Ubuntu 22.04's polkit 0.105 reads no JavaScript rules, and a host may have
-// no polkit: the delegated V0.80 unit, with no slice or rule.
+// no polkit: the delegated unit layout, with no slice or rule.
 func TestInstallLinuxUnitLayout(t *testing.T) {
 	for _, pk := range []string{"0.105", ""} {
 		out, _ := printInstall(t, pk)
@@ -132,7 +132,7 @@ func TestInstallLinuxUnitLayout(t *testing.T) {
 	}
 }
 
-// V0.fresh-ubuntu-run: systemd before 257 (Debian 12's 252, Ubuntu 24.04's
+// systemd before 257 (Debian 12's 252, Ubuntu 24.04's
 // 255) asks polkit about a transient scope with no unit and no verb, so the
 // rule cannot grant the agents' scopes even with polkit 124: the unit layout.
 func TestInstallLinuxOldSystemdUnitLayout(t *testing.T) {
@@ -155,7 +155,7 @@ func TestInstallLinuxOldSystemdUnitLayout(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh: the install reads the release with git and curl
+// the install reads the release with git and curl
 // from the public URLs; with no gh on PATH --print still passes and asks for
 // no gh login.
 func TestInstallLinuxNeedsNoGh(t *testing.T) {
@@ -199,7 +199,7 @@ func TestInstallLinuxNeedsNoGh(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: a new install follows stable; an existing config
+// a new install follows stable; an existing config
 // keeps its channel (none is main, so a host installed before channels does
 // not change); --channel sets it; --version installs a version and pins to
 // it unless --channel says otherwise.
@@ -254,7 +254,7 @@ func TestInstallLinuxChannel(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: a channel or version that is neither is refused
+// a channel or version that is neither is refused
 // before anything runs.
 func TestInstallLinuxBadChannel(t *testing.T) {
 	if runtime.GOOS != "linux" || os.Getuid() == 0 {
@@ -271,7 +271,7 @@ func TestInstallLinuxBadChannel(t *testing.T) {
 	}
 }
 
-// V0.root-helper: --root-helper installs fyr-root as root's file and its
+// --root-helper installs fyr-root as root's file and its
 // socket, which only the user may reach; without it nothing of fyr-root is
 // touched.
 func TestInstallLinuxRootHelper(t *testing.T) {
@@ -291,7 +291,7 @@ func TestInstallLinuxRootHelper(t *testing.T) {
 		"StateDirectoryMode=0700",
 		"root: install -D -o root -g root -m 0755 <release>/fyr-root-linux-",
 		"root: systemctl enable --now fyr-root.socket",
-		"---- fyr-root.policy", // V0.root-any-host
+		"---- fyr-root.policy",
 		"shows the same key as the end of this line: $(command_line)</message>",
 		`exec.path">/usr/local/libexec/fyr-root</annotate>`,
 	} {

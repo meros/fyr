@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/mcp"
 )
 
-// V0.tool-reload: the agents' server stream gets through the main port's
+// the agents' server stream gets through the main port's
 // guard, deadlines and gzip as a stream: the first event arrives while it
 // stays open.
 func TestMCPStreamThroughTheMainPort(t *testing.T) {

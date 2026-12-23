@@ -179,7 +179,7 @@ func TestAgyQuotaMigrationOnLoad(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 
-	// Seed an imported agy provider with quotaKind "none" (as saved before V0.agy-quota)
+	// Seed an imported agy provider with legacy quotaKind "none"
 	// and a secondary-folder agy provider whose quotaKind stays "none".
 	r1 := &Registry{DB: st, Secrets: secrets.Files(filepath.Join(t.TempDir(), "secrets")), Home: home}
 	if err := r1.add(Provider{

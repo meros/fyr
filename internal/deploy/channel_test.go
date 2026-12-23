@@ -94,7 +94,7 @@ func versionedGitHub(t *testing.T) (*fakeGitHub, *Releases) {
 	return g, r
 }
 
-// V0.versioned-releases: stable follows the newest version release that is
+// stable follows the newest version release that is
 // not a prerelease and not a draft, passes build releases over, and fetches
 // that version's release (its manifest names the version).
 func TestChannelStablePicksNewestVersion(t *testing.T) {
@@ -114,7 +114,7 @@ func TestChannelStablePicksNewestVersion(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: main (and a config without the key) is unchanged:
+// main (and a config without the key) is unchanged:
 // `deployable` and its build release.
 func TestChannelMainUnchanged(t *testing.T) {
 	t.Parallel()
@@ -139,7 +139,7 @@ func TestChannelMainUnchanged(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: a pinned version stays on that version, a
+// a pinned version stays on that version, a
 // prerelease too; no list of releases is read.
 func TestChannelPinned(t *testing.T) {
 	t.Parallel()
@@ -162,7 +162,7 @@ func TestChannelPinned(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: a release whose signed manifest names another
+// a release whose signed manifest names another
 // version is refused, as one of another commit is.
 func TestChannelRefusesAMislabelledVersion(t *testing.T) {
 	t.Parallel()
@@ -188,7 +188,7 @@ func TestChannelRefusesAMislabelledVersion(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: stable with no version release yet says so.
+// stable with no version release yet says so.
 func TestChannelStableWithoutVersions(t *testing.T) {
 	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
@@ -221,7 +221,7 @@ func TestParseChannel(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: an Update now on the stable channel installs the
+// an Update now on the stable channel installs the
 // newest version's release (downloaded from its version tag), and the
 // summary the fronts show names the channel and the running version.
 func TestStableInstallAndSummary(t *testing.T) {

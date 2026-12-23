@@ -123,7 +123,7 @@ func TestV176CWorktreesOfSettledThreadsAreListedOnlyAPushedCleanOneCanGo(t *test
 	if x := got[ahead]; x.Safe || !strings.Contains(x.Why, "not pushed") {
 		t.Fatalf("ahead: %+v", x)
 	}
-	// V0.worktree-sweep: a worktree no thread works in is listed too, with no thread.
+	// a worktree no thread works in is listed too, with no thread.
 	if x, ok := got[other]; !ok || x.Thread != "" || !x.Safe {
 		t.Fatalf("other: %+v", x)
 	}
@@ -150,7 +150,7 @@ func TestV176CWorktreesOfSettledThreadsAreListedOnlyAPushedCleanOneCanGo(t *test
 	}
 }
 
-// V0.fyrd-idle-cpu: the temp folder is listed only for a session that fell
+// the temp folder is listed only for a session that fell
 // asleep since the last pass; one that wakes and sleeps again is looked at again.
 func TestScratchSweepListsTheTempFolderOncePerSleep(t *testing.T) {
 	t.Parallel()
@@ -180,7 +180,7 @@ func TestScratchSweepListsTheTempFolderOncePerSleep(t *testing.T) {
 	}
 }
 
-// V0.local-worktree-sweep: in a local-only repository, clean worktrees are
+// in a local-only repository, clean worktrees are
 // marked safe and can be removed via Remove, while dirty ones are kept.
 func TestLocalWorktreeSweepManualRemove(t *testing.T) {
 	t.Parallel()

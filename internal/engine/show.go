@@ -19,7 +19,7 @@ import (
 	"github.com/meros/fyr/internal/engine/tools"
 )
 
-// Shooter renders a page to PNG (SPEC 0.5 V0.19).
+// Shooter renders a page to PNG.
 type Shooter interface {
 	Shoot(ctx context.Context, url string, width, height int, full bool) ([]byte, error)
 }
@@ -40,7 +40,7 @@ func (e *Engine) addPreview(thread string, data map[string]any) {
 	e.record(thread, core.Event{Type: "preview", Data: data})
 }
 
-// Show is the show tool's work (V0.19, V0.47): it stores the image, page
+// Show is the show tool's work: it stores the image, page
 // or folder, or takes the screenshot, and adds the preview to the thread.
 func (e *Engine) Show(ctx context.Context, th string, r tools.ShowRequest) (string, error) {
 	if e.Attach == nil {
@@ -136,7 +136,7 @@ func isHTMLFile(p string) bool {
 	return ext == ".html" || ext == ".htm"
 }
 
-// storeHTML stores a page or a fragment (themed) once by content (V0.19).
+// storeHTML stores a page or a fragment (themed) once by content.
 func (e *Engine) storeHTML(title, html string) (string, error) {
 	if len(html) > 512<<10 {
 		return "", errors.New("HTML over 512 kB is not shown")
@@ -153,8 +153,7 @@ func (e *Engine) storeHTML(title, html string) (string, error) {
 }
 
 // storeOnce stores a file once per content key: the attachment id saved
-// under key, or a new one from save when there is none or its file is gone
-// (V0.19, V0.37).
+// under key, or a new one from save when there is none or its file is gone.
 func (e *Engine) storeOnce(key string, save func() (string, error)) (string, error) {
 	if id, _ := e.st.GetKV(key); id != "" {
 		if _, err := e.Attach.Get(id); err == nil {
@@ -170,7 +169,7 @@ func (e *Engine) storeOnce(key string, save func() (string, error)) (string, err
 }
 
 // showFolder shows a folder, or an HTML page with the files next to it, as
-// one preview whose relative URLs resolve (SPEC 0.5 V0.47).
+// one preview whose relative URLs resolve.
 func (e *Engine) showFolder(th string, data map[string]any, path string, dir bool, entry string, sized bool, w, h int) (string, error) {
 	root := path
 	if !dir {

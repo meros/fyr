@@ -42,7 +42,7 @@ func rpc(t *testing.T, h http.Handler, token string, body any) (*httptest.Respon
 	return w, out
 }
 
-// SPEC 0.5 V0.12: a call with an unknown token is refused.
+// a call with an unknown token is refused.
 func TestUnknownTokenRefused(t *testing.T) {
 	w, _ := rpc(t, newServer(), "bad", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	if w.Code != 401 {
@@ -54,7 +54,7 @@ func TestUnknownTokenRefused(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.12: initialize, tools/list and tools/call bound to the token's thread.
+// initialize, tools/list and tools/call bound to the token's thread.
 func TestInitializeListCall(t *testing.T) {
 	s := newServer()
 	_, out := rpc(t, s, "tok", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -85,7 +85,7 @@ func TestInitializeListCall(t *testing.T) {
 	}
 }
 
-// SPEC V0.129 (2), decision 0028 slice 0: a browser always sends Origin on a
+// decision 0028 slice 0: a browser always sends Origin on a
 // cross-origin POST and an agent's MCP client sends none, so a call that
 // carries one is refused, even with a valid token (MCP transports: servers
 // MUST validate Origin).
@@ -106,7 +106,7 @@ func TestOriginRefused(t *testing.T) {
 	}
 }
 
-// V0.tool-reload: a GET opens the server stream with one
+// a GET opens the server stream with one
 // tools/list_changed; while it is open the token counts as current, and
 // Close ends it.
 func TestStreamSendsListChanged(t *testing.T) {
@@ -163,7 +163,7 @@ func TestStreamSendsListChanged(t *testing.T) {
 	}
 }
 
-// V0.tool-reload: the hash names the listed tools; a token that read the
+// the hash names the listed tools; a token that read the
 // list is current until the list changes.
 func TestToolHash(t *testing.T) {
 	s := newServer()
@@ -185,7 +185,7 @@ func TestToolHash(t *testing.T) {
 	}
 }
 
-// V0.one-tool-vocabulary: a removed tool is not listed, and a call of it is a
+// a removed tool is not listed, and a call of it is a
 // tool error that names its replacement.
 func TestRetiredToolNamesItsReplacement(t *testing.T) {
 	s := newServer()

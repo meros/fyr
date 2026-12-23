@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
-// SPEC 0.5 V0.208: host_setup fills what the owner has not set, keeps the
+// host_setup fills what the owner has not set, keeps the
 // owner's fields, a cleared one too, and refuses values that are no icon or
 // colour.
 func TestHostSetupKeepsTheOwners(t *testing.T) {
@@ -46,7 +46,7 @@ func TestHostSetupKeepsTheOwners(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.208: Set up automatically starts a thread and records it, the
+// Set up automatically starts a thread and records it, the
 // automatic run happens once, and a run that could not start is tried again.
 func TestHostSetupRun(t *testing.T) {
 	t.Parallel()

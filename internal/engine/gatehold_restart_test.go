@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// V0.gate-hold-restart: on 9 Dec nine threads whose heavy command the gate
+// on 9 Dec nine threads whose heavy command the gate
 // held ended their turns on "Fyr tells you when it is its turn"; a
 // self-update restarted Fyr, the hold (in memory only) was gone, and none of
 // them was ever woken. A restart now wakes each such thread once.
@@ -75,10 +75,10 @@ func (f *feeds) fed(th string) bool {
 	return slices.Contains(f.got, th)
 }
 
-// V0.restart-feed: the restart queued the wake-up of V0.gate-hold-restart,
-// but Load dropped the reduce's agent.feed (the agents were not wired yet),
-// so the notice sat in the queue and no turn started
-// (thread-waking-feed-stalled). The feed now runs once the runners are set.
+// After a restart queues a gate-hold wake-up, Load used to drop the reduce's
+// agent.feed (the agents were not wired yet), so the notice sat in the queue
+// and no turn started (thread-waking-feed-stalled). The feed runs once the
+// runners are set.
 func TestARestartDeliversTheWakeItQueues(t *testing.T) {
 	t.Parallel()
 	e, st, dir := openEngine(t)

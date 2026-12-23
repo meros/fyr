@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.108 (1): the owner's Regenerate title asks Fyr for a title; the agent
+// the owner's Regenerate title asks Fyr for a title; the agent
 // cannot send it.
 func TestRegenerateTitleIsTheOwners(t *testing.T) {
 	t.Parallel()
@@ -29,7 +29,7 @@ func TestRegenerateTitleIsTheOwners(t *testing.T) {
 	}
 }
 
-// V0.108 (1): the title Fyr made for the owner replaces even a name the
+// the title Fyr made for the owner replaces even a name the
 // owner gave, and is kept as the owner's.
 func TestOwnerRegeneratedTitleReplacesTheOwnersName(t *testing.T) {
 	t.Parallel()
@@ -46,7 +46,7 @@ func TestOwnerRegeneratedTitleReplacesTheOwnersName(t *testing.T) {
 	}
 }
 
-// V0.108 (3): a failed call keeps the title and says why in the thread.
+// a failed call keeps the title and says why in the thread.
 func TestFailedTitleKeepsTheTitle(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1", Title: "Fix the login", ActivityAt: ct0}, &View{SeenAt: ct0}
@@ -67,7 +67,7 @@ func TestFailedTitleKeepsTheTitle(t *testing.T) {
 	}
 }
 
-// V0.108 (2): CleanTitle makes one line of at most MaxTitle characters from
+// CleanTitle makes one line of at most MaxTitle characters from
 // what the model wrote.
 func TestCleanTitle(t *testing.T) {
 	t.Parallel()
@@ -86,7 +86,7 @@ func TestCleanTitle(t *testing.T) {
 	}
 }
 
-// V0.title-think: CleanTitle drops a model's reasoning block and any stray
+// CleanTitle drops a model's reasoning block and any stray
 // think tag, and keeps the word "think" in a real title.
 func TestCleanTitleDropsThinkTags(t *testing.T) {
 	t.Parallel()

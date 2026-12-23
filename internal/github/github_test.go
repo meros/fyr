@@ -17,7 +17,7 @@ func fakeGh(out string) ghclient.Runner {
 	return func(_ context.Context, args ...string) ([]byte, error) { return []byte(out), nil }
 }
 
-// SPEC 0.5 V0.8, 12.5: PR snapshot from gh pr view.
+// SPEC 12.5: PR snapshot from gh pr view.
 func TestFetchParsesChecks(t *testing.T) {
 	gc := testClient()
 	cases := []struct {
@@ -29,12 +29,12 @@ func TestFetchParsesChecks(t *testing.T) {
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","status":"COMPLETED","conclusion":"FAILURE"}]}`, "fail", false, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"IN_PROGRESS","conclusion":""}]}`, "pending", false, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"StatusContext","state":"ERROR"}]}`, "fail", false, "OPEN"},
-		// V0.112: an empty list on an open PR is pending unless the repo has no CI (here the CI read fails)
+		// an empty list on an open PR is pending unless the repo has no CI (here the CI read fails)
 		{`{"state":"OPEN","mergeable":"CONFLICTING","statusCheckRollup":[]}`, "pending", true, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"QUEUED","conclusion":""}]}`, "pending", false, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SKIPPED"},{"__typename":"StatusContext","state":"SUCCESS"}]}`, "pass", false, "OPEN"},
 		{`{"state":"MERGED","statusCheckRollup":null}`, "none", false, "MERGED"},
-		// V0.advisory-checks: a queued or failed advisory check neither holds nor fails the PR.
+		// a queued or failed advisory check neither holds nor fails the PR.
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","name":"swift build (advisory)","status":"QUEUED","conclusion":""}]}`, "pass", false, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","name":"swift build (Advisory)","status":"COMPLETED","conclusion":"CANCELLED"}]}`, "pass", false, "OPEN"},
 		{`{"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"FAILURE"},{"__typename":"StatusContext","context":"mac (advisory)","state":"PENDING"}]}`, "fail", false, "OPEN"},
@@ -50,7 +50,7 @@ func TestFetchParsesChecks(t *testing.T) {
 	}
 }
 
-// SPEC V0.112: an open PR with no check reported is pending on a repo with
+// an open PR with no check reported is pending on a repo with
 // CI and none only on a repo where no PR had a check.
 func TestFetchEmptyChecksByRepoCI(t *testing.T) {
 	const view = `{"state":"OPEN","headRefOid":"029f9c7","statusCheckRollup":[]}`
@@ -79,7 +79,7 @@ func TestFetchEmptyChecksByRepoCI(t *testing.T) {
 	}
 }
 
-// SPEC V0.136: the poller counts the head's finished checks and names the
+// the poller counts the head's finished checks and names the
 // failed ones, from the rollup it already reads.
 func TestFetchCountsChecks(t *testing.T) {
 	gc := testClient()
@@ -185,7 +185,7 @@ func TestKickBeforeRunIsKept(t *testing.T) {
 	}
 }
 
-// V0.199: Refresh returns after the read is observed, so a merge ask is judged
+// Refresh returns after the read is observed, so a merge ask is judged
 // on it; without a running poller it gives up when its context ends.
 func TestRefreshWaitsForTheRead(t *testing.T) {
 	src := &laterSrc{observed: make(chan string, 4)}
@@ -214,7 +214,7 @@ func TestRefreshGivesUpWithItsContext(t *testing.T) {
 	p.Refresh(ctx, "t1") // nothing runs the poller: this must still return
 }
 
-// V0.72 (1): GitHub's "does not exist" answer is an observation, reported
+// GitHub's "does not exist" answer is an observation, reported
 // once a second answer a poll later confirms it; a transient error (network,
 // rate limit, 5xx, auth) reports nothing.
 type observeSrc struct{ got []core.PR }
@@ -289,7 +289,7 @@ func TestPollReportsAMissingPR(t *testing.T) {
 	}
 }
 
-// SPEC V0.98 (1): a merged PR into a branch that is not the repo's default
+// a merged PR into a branch that is not the repo's default
 // one is stacked; the compare of the default branch with its merge commit
 // says whether it is in the default branch yet.
 func TestFetchReadsStackedPR(t *testing.T) {
@@ -326,7 +326,7 @@ func TestFetchReadsStackedPR(t *testing.T) {
 	}
 }
 
-// SPEC V0.136: a PR GitHub reads as BLOCKED with green checks gets the
+// a PR GitHub reads as BLOCKED with green checks gets the
 // base's active rules and the required checks that did not report, read
 // once per repo and base; other PRs never read the rules.
 func TestFetchNamesBlockingRules(t *testing.T) {
@@ -363,7 +363,7 @@ func TestFetchNamesBlockingRules(t *testing.T) {
 	}
 }
 
-// V0.mergeable-unknown: an open PR whose mergeable GitHub has not computed
+// an open PR whose mergeable GitHub has not computed
 // (UNKNOWN, or left out) is read as not known, not as free of conflicts.
 func TestFetchMergeableUnknown(t *testing.T) {
 	gc := testClient()

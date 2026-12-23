@@ -6,7 +6,7 @@ import (
 	"io"
 )
 
-// threadDoc is a host's thread DTO as the front keeps it (V0.front-raw-threads):
+// threadDoc is a host's thread DTO as the front keeps it:
 // the JSON the host sent, plus the two fields the front reads on every frame.
 // Kept as bytes, a host's 1600 threads take about the size of their JSON; as
 // decoded maps they took three times that, and writing the cache re-encoded
@@ -35,7 +35,7 @@ func newThreadDoc(b []byte) (string, *threadDoc) {
 }
 
 // threadDocOf keeps a decoded thread (a test's, or one taken from a frame).
-// It reads the header from m, not by decoding what it encoded (V0.fyrd-idle-cpu).
+// It reads the header from m, not by decoding what it encoded.
 func threadDocOf(m map[string]any) (string, *threadDoc) {
 	id, _ := m["id"].(string)
 	if id == "" {

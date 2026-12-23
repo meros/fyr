@@ -34,7 +34,7 @@ func names(ds []Dir) []string {
 	return out
 }
 
-// SPEC 0.5 V0.42: every path stays inside the home folder: "..", absolute
+// every path stays inside the home folder: "..", absolute
 // paths elsewhere, a relative path and a symlink that leads out are refused;
 // the listing leaves out links that lead out.
 func TestConfinement(t *testing.T) {
@@ -67,7 +67,7 @@ func TestConfinement(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.42: the scan goes two levels deep, counts a folder with .git
+// the scan goes two levels deep, counts a folder with.git
 // (a file too: a worktree) and does not descend into it; hidden folders,
 // node_modules and symlinks are skipped; roots outside are ignored.
 func TestScan(t *testing.T) {
@@ -99,7 +99,7 @@ func TestScan(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.42: Repos caches the scan of the project folders and the scan
+// Repos caches the scan of the project folders and the scan
 // roots; a stale cache is returned and refreshed in the background.
 func TestReposCache(t *testing.T) {
 	f, home, _ := setup(t)
@@ -127,7 +127,7 @@ func TestReposCache(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.42: a new folder's name has no "/", is not empty and is not
+// a new folder's name has no "/", is not empty and is not
 // taken.
 func TestMkdir(t *testing.T) {
 	f, home, _ := setup(t)
@@ -146,7 +146,7 @@ func TestMkdir(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.42: Recent is the distinct existing folders inside home, in
+// Recent is the distinct existing folders inside home, in
 // the order given (newest first).
 func TestRecent(t *testing.T) {
 	f, home, outside := setup(t)

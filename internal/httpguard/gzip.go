@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// SPEC 0.5 V0.38: gzip for text bodies (JSON, the event stream, HTML, JS,
+// gzip for text bodies (JSON, the event stream, HTML, JS,
 // CSS) when the client accepts it. The choice waits for the Content-Type, so
 // images and attachments pass unchanged. Flush flushes the compressor first,
 // so each stream event reaches the client at once.

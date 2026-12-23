@@ -18,7 +18,7 @@ type Notification struct {
 
 // Notifications maps the feed to the desktop's notifications: one per
 // thread (or per summary title), so a newer notice replaces its older one
-// (as Web Push's topic and tag do, V0.notification-polish), and a click maps
+// (as Web Push's topic and tag do), and a click maps
 // back to the thread.
 type Notifications struct {
 	mu    sync.Mutex

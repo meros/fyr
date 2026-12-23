@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/projicon"
 )
 
-// SPEC 0.5 V0.116: the owner uploads a project's icon (X-Fyr, at most
+// the owner uploads a project's icon (X-Fyr, at most
 // 2 MB, an image) and every client reads it at /api/projects/<id>/icon as
 // a PNG square of 64 or 128 px.
 func TestProjectIconRoutes(t *testing.T) {

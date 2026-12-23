@@ -1,6 +1,6 @@
 package server
 
-// V0.access-classes (decision 0042 rule 2, Amendment 1 (5)): a caller that
+// decision 0042 rule 2, Amendment 1 (5): a caller that
 // may only read and change its own view is refused a write, by the class the
 // route is registered with (routes) and the command's (internal/access).
 
@@ -20,7 +20,7 @@ type readOnlyKey struct{}
 
 // gate is what readOnly puts on a request: the refusal a write gets, and
 // whether the caller is a read-only client inside its unlocked 5 minutes,
-// which may write but never change who is trusted (V0.passkey-unlock).
+// which may write but never change who is trusted.
 type gate struct {
 	refusal  map[string]any
 	unlocked bool

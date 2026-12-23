@@ -9,7 +9,7 @@ import (
 
 // terminalOnly are the CLI's commands that need its interactive terminal
 // (a screen, an editor, a login) or that would fight Fyr's own controls;
-// they stay out of the composer's list (SPEC 0.5 V0.79 (1)).
+// they stay out of the composer's list.
 var terminalOnly = map[string]bool{
 	"clear": true, "login": true, "logout": true, "config": true, "exit": true, "quit": true,
 	"help": true, "resume": true, "theme": true, "vim": true, "terminal-setup": true, "ide": true,
@@ -52,7 +52,7 @@ func commandsOf(answer cli.Msg) []core.Command {
 }
 
 // filterCommands normalizes and deduplicates a session's commands, leaving out
-// internal ("__") and terminal-only ones (SPEC 0.5 V0.79 (1)).
+// internal ("__") and terminal-only ones.
 func filterCommands(raw []cli.Command) []core.Command {
 	out := []core.Command{}
 	seen := map[string]bool{}

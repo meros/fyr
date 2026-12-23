@@ -23,7 +23,7 @@ import (
 var buildID = ""
 
 // version is the release's vX.Y.Z, set with -ldflags "-X main.version=…"
-// when CI builds a version tag (V0.versioned-releases); empty on main.
+// when CI builds a version tag; empty on main.
 var version = ""
 
 // versionLine is what `fyrd --version` prints: the version and the build,
@@ -78,7 +78,7 @@ func BuildID() string {
 }
 
 type config struct {
-	// watch remembers the file as it was read (V0.180): /healthz and Settings →
+	// watch remembers the file as it was read: /healthz and Settings →
 	// Hosts say when it changed since.
 	watch           *configWatch
 	Listen          string `json:"listen"`
@@ -89,34 +89,32 @@ type config struct {
 	// stay put before a host installs it (#153); 0 is 10. UpdateEveryMinutes
 	// is how often a host reads it; 0 is 60. UpdateKey is the base64
 	// ed25519 public key a release must be signed with; empty is the
-	// built-in release.PublicKey (V0.release-without-gh: a fork signs with
+	// built-in release.PublicKey (a fork signs with
 	// its own). UpdateChannel is "main" (follow `deployable`; empty is main),
-	// "stable" (the newest version release) or a version to pin to
-	// (V0.versioned-releases). All are read at start.
+	// "stable" (the newest version release) or a version to pin to. All are read at start.
 	UpdateRepo         string `json:"updateRepo,omitempty"`
 	UpdateKey          string `json:"updateKey,omitempty"`
 	UpdateChannel      string `json:"updateChannel,omitempty"`
 	UpdateQuietMinutes int    `json:"updateQuietMinutes,omitempty"`
 	UpdateEveryMinutes int    `json:"updateEveryMinutes,omitempty"`
-	OwnerLogin         string `json:"ownerLogin"` // Tailscale login allowed over the tailnet (V0.14)
-	// Profiles and Quota were the agent settings before providers (V0.50):
+	OwnerLogin         string `json:"ownerLogin"` // Tailscale login allowed over the tailnet
+	// Profiles and Quota were the agent settings before providers:
 	// read only so that validate can say they are ignored.
 	Profiles json.RawMessage `json:"profiles,omitempty"`
-	// ScratchRoots: folders whose children are scratch folders (V0.28);
+	// ScratchRoots: folders whose children are scratch folders;
 	// empty means ~/.local/share/fyr/scratch.
 	ScratchRoots []string `json:"scratchRoots"`
 	// ScanRoots: extra folders the folder picker scans for git repositories,
-	// two levels deep (V0.42); `~` is the home folder.
+	// two levels deep; `~` is the home folder.
 	ScanRoots []string `json:"scanRoots"`
 	// AgentPath: folders put first on the agents' PATH, before the unit's
-	// and the login shell's (V0.linux-without-nix); `~/` is the home folder.
+	// and the login shell's; `~/` is the home folder.
 	AgentPath []string        `json:"agentPath"`
 	Quota     json.RawMessage `json:"quota,omitempty"`
-	// Role: host, front or both (V0.51); empty is both.
+	// Role: host, front or both; empty is both.
 	Role string `json:"role"`
-	// Hosts and HostListen were the old link between installs (V0.51). They are
-	// read so that an older config still loads, and ignored with a note
-	// (V0.observe-gone): hosts follow each other once paired.
+	// Hosts and HostListen were the old link between installs. They are
+	// read so that an older config still loads, and ignored with a note: hosts follow each other once paired.
 	Hosts      []front.HostConfig `json:"hosts"`
 	HostListen string             `json:"hostListen"`
 	// WellKnownListen: a loopback address where fyrd answers only
@@ -124,11 +122,10 @@ type config struct {
 	// (the macOS app proxies to TCP only), so other installs find this one;
 	// empty is none.
 	WellKnownListen string `json:"wellKnownListen"`
-	// Cgroups: the server/ and agents/ split and the agents' budget
-	// (V0.80); absent is off.
+	// Cgroups: the server/ and agents/ split and the agents' budget; absent is off.
 	Cgroups *cgroup.Budget `json:"cgroups"`
 	// Slots: how many heavy jobs (test suites, builds, e2e runs) run at
-	// once across the threads (V0.86); absent or negative is 2, 0 is off.
+	// once across the threads; absent or negative is 2, 0 is off.
 	Slots *int `json:"slots"`
 	// HeavyCommands: the patterns of heavy commands and their classes
 	// (decision 0029, #185, #174); absent: heavy.Defaults.
@@ -141,38 +138,36 @@ type config struct {
 	// (default 0.10); 0 is the default.
 	SlotSlowdownMax   float64 `json:"slotSlowdownMax"`
 	SlotMemoryReserve float64 `json:"slotMemoryReserve"`
-	// V0.164: heavy work that nobody asked for. Undeclared "off" turns all of
+	// heavy work that nobody asked for. Undeclared "off" turns all of
 	// it off on this host; the thresholds are shares of what the host gives
 	// its agents (0 is the default: 0.25 of the cores, 0.08 of the memory,
 	// 45 s, 30–120); what the owner saves in Settings wins over these.
 	// HeavyAdded are patterns read after heavyCommands (or the defaults).
 	Undeclared string `json:"undeclared"`
-	// V0.176: Leftovers "off" turns off the leftover tracker and the temp
+	// Leftovers "off" turns off the leftover tracker and the temp
 	// sweep on this host (nothing is listed or ended).
 	Leftovers string `json:"leftovers"`
-	// V0.worktree-sweep: Worktrees "list" only lists the worktrees nobody
+	// Worktrees "list" only lists the worktrees nobody
 	// works in; by default Fyr also removes the ones whose work is kept.
 	Worktrees        string          `json:"worktrees"`
 	UndeclaredCPU    float64         `json:"undeclaredCpu"`
 	UndeclaredMemory float64         `json:"undeclaredMemory"`
 	UndeclaredAfter  int             `json:"undeclaredAfter"`
 	HeavyAdded       []heavy.Pattern `json:"heavyAdded"`
-	// ServicePatterns are service patterns beside the built-in ones (V0.services-not-jobs).
+	// ServicePatterns are service patterns beside the built-in ones.
 	ServicePatterns []string `json:"servicePatterns"`
-	// Peers: V0.123's static discovery origins; read only to say they are
-	// ignored (V0.retire-discovery).
+	// Peers: legacy static discovery origins; read only to say they are ignored.
 	Peers []string `json:"peers"`
 	// PeerPorts: the HTTPS port of a node's Tailscale Serve, where the pairing
 	// reads /.well-known/fyr (the first one); empty is 7443, the NixOS
 	// module's.
 	PeerPorts []int `json:"peerPorts"`
-	// ForwardPorts: the ports a front forwards a thread's local servers on
-	// (V0.forwarded-ports): a loopback listener each, a socket for Tailscale
+	// ForwardPorts: the ports a front forwards a thread's local servers on: a loopback listener each, a socket for Tailscale
 	// Serve and, with `tls`, the LAN listener's address. Absent is 7450 to
 	// 7453; an empty list forwards nothing.
 	ForwardPorts *[]int `json:"forwardPorts"`
 	// Name: this install's name in the clients; empty is the machine's
-	// hostname. Two installs on one machine need two names (V0.123).
+	// hostname. Two installs on one machine need two names.
 	Name string `json:"name"`
 	// TailscaleSocket: tailscaled's LocalAPI socket; empty is
 	// tailnet.DefaultSocket. Decision 0030 slice 0: the test harness points a
@@ -183,8 +178,7 @@ type config struct {
 	// root only. The test harness adds its own user, since its Serve
 	// emulator is not root.
 	ServeSocketUsers []int `json:"serveSocketUsers"`
-	// PeerListen: where this install's peer port listens (decision 0030 3.6,
-	// V0.158): host:port, TLS 1.3 pinned to install keys, any interface; empty
+	// PeerListen: where this install's peer port listens (decision 0030 3.6): host:port, TLS 1.3 pinned to install keys, any interface; empty
 	// is no peer port. The NixOS module sets it from services.fyr.peerPort.
 	PeerListen string `json:"peerListen"`
 	// Discovery.MDNS: false turns mDNS off, advertising and browsing (decision 0030 3.6);
@@ -221,7 +215,7 @@ type config struct {
 	// LinkMaxBackoffMillis caps that doubling wait (five minutes when absent): the
 	// test harness caps it at a second, so a few dials that time out on a loaded
 	// machine do not leave a link down for longer than a test waits.
-	// ConfigCheckMillis is how often the config file is looked at (V0.180); absent
+	// ConfigCheckMillis is how often the config file is looked at; absent
 	// is 30 s. The test harness makes it short.
 	ConfigCheckMillis    int `json:"configCheckMillis"`
 	LinkBackoffMillis    int `json:"linkBackoffMillis"`
@@ -229,7 +223,7 @@ type config struct {
 	LinkMaxBackoffMillis int `json:"linkMaxBackoffMillis"`
 	// StepUpMinutes: how long a passkey's confirmation lets a browser session
 	// change who is trusted (approve or add a device, pair an install, the
-	// read-only and unlock switches; V0.passkey-step-up); absent is 5, 0 turns the
+	// read-only and unlock switches); absent is 5, 0 turns the
 	// check off. The owner socket is never asked (decision 0030 3.4).
 	StepUpMinutes *int `json:"stepUpMinutes"`
 }
@@ -293,9 +287,9 @@ func loadConfig(path string) (config, error) {
 }
 
 // override applies the command line over the config file and fills the
-// defaults: the role (V0.51) and the front's hosts. OwnerLogin comes only from
+// defaults: the role and the front's hosts. OwnerLogin comes only from
 // config, -owner-login, or the roster (fyr auth owner), never from
-// tailnet.Self (V0.owner-without-tailnet, #197). It checks nothing but the
+// tailnet.Self (#197). It checks nothing but the
 // -hosts flag's syntax; validate checks the result.
 func (c *config) override(listen, ownerLogin, role, hosts, hostListen string) error {
 	if listen != "" {
@@ -327,7 +321,7 @@ func (c *config) override(listen, ownerLogin, role, hosts, hostListen string) er
 }
 
 // configProblem is one problem validate finds: the field, what is wrong, and
-// whether fyrd can still start (V0.config-validate). The rule, the same for
+// whether fyrd can still start. The rule, the same for
 // every field: a problem is fatal when the install cannot do what its role
 // says (no role it knows, a front with no host it can reach); it is a
 // warning when fyrd has a safe fallback, and the message names it.
@@ -364,7 +358,7 @@ func (c config) validate() []error {
 	if _, _, err := (&deploy.Releases{Key: c.UpdateKey}).KeyInfo(); err != nil {
 		add("updateKey", false, "not an ed25519 public key (%v): no release will verify, so this host installs none", err)
 	}
-	// V0.observe-gone (0030 Amendment 2): a front follows the hosts it is paired
+	// 0030 Amendment 2: a front follows the hosts it is paired
 	// with, over their peer links; the old whois link and its listener are gone.
 	for i, h := range c.Hosts {
 		add(fmt.Sprintf("hosts[%d]", i), false, "%s: a configured host is no longer followed; pair it (fyr pair, or Settings → Hosts) and remove this entry", h.Name)

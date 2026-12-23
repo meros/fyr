@@ -9,7 +9,7 @@ import (
 	_ "time/tzdata" // the Nix sandbox has no zoneinfo
 )
 
-// SPEC 0.5 V0.46: is a project quiet at a moment, and until when.
+// is a project quiet at a moment, and until when.
 func TestQuietNow(t *testing.T) {
 	t.Parallel()
 	sthlm, err := time.LoadLocation("Europe/Stockholm")
@@ -68,7 +68,7 @@ func TestQuietNow(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.46: bad times and days are refused.
+// bad times and days are refused.
 func TestQuietValid(t *testing.T) {
 	t.Parallel()
 	good := []Quiet{{From: "17:00", To: "06:00"}, {From: "0:00", To: "23:59", Days: []string{"mon", "sun"}}}
@@ -146,7 +146,7 @@ func TestQuietWindows(t *testing.T) {
 }
 
 // Decision 0014 addendum: the list, null and an empty list read as they
-// are; one window not in a list is refused (V0.read-shims-migrated).
+// are; one window not in a list is refused.
 func TestQuietHoursJSON(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -206,7 +206,7 @@ func quietNow(qs QuietHours, t time.Time) bool {
 	return ok
 }
 
-// V0.quiet-lift: a lift reads like quietNow, at most a day ahead, and while
+// a lift reads like quietNow, at most a day ahead, and while
 // it runs the project is not quiet, whatever its windows and quietNow say.
 func TestQuietLift(t *testing.T) {
 	t.Parallel()

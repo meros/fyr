@@ -90,8 +90,7 @@ func (k coseKey) verify(msg, sig []byte) bool {
 }
 
 // KeyAlg checks that b is a COSE_Key Fyr takes and returns its algorithm:
-// for a key kept somewhere other than a Register result (fyr-root's list,
-// V0.root-helper).
+// for a key kept somewhere other than a Register result (fyr-root's list).
 func KeyAlg(b []byte) (int64, error) {
 	k, err := parseCOSE(b)
 	return k.alg, err

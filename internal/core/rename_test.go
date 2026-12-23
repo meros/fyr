@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.69: the agent names its thread; a name the owner gave wins;
+// the agent names its thread; a name the owner gave wins;
 // a title is one trimmed line of at most 80 characters.
 func TestAgentRename(t *testing.T) {
 	t.Parallel()

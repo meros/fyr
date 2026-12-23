@@ -1,4 +1,4 @@
-// V0.front-project-rev: the host sends a project's frames from concurrent
+// the host sends a project's frames from concurrent
 // writes in any order; the front keeps the copy with the higher rev.
 package front
 

@@ -11,12 +11,12 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.session-gone: the CLI deletes a session's transcript after the owner's
+// the CLI deletes a session's transcript after the owner's
 // cleanupPeriodDays, and --resume of it exits during initialize with "No
 // conversation found with session ID". Fyr took that for machine pressure
 // and tried again forever. Waiting mends nothing: the thread starts a fresh
 // session that reads the conversation Fyr writes from its own log (the
-// handover's rung 2, V0.45), and says so.
+// handover's rung 2), and says so.
 
 // noConversation is the CLI's words for a session it does not have.
 const noConversation = "No conversation found"

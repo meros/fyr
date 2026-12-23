@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// The snooze "until work is done" (V0.185): the thread leaves the inbox while
+// The snooze "until work is done": the thread leaves the inbox while
 // its agent works and comes back when the work is over. It is the View's
 // snooze Rule with the Condition any(workOver, at(armed + SnoozeDoneMax)).
 
@@ -22,7 +22,7 @@ const (
 // NeedsOwnerAt reports a thread that waits on the owner at now: a question,
 // an approval or a merge ask, a failure, an agent that does not respond, a
 // change that is ready or stopped on a failure, a Run card. A quota stop is
-// the owner's only from its reset (V0.quota-wait), so the answer moves
+// the owner's only from its reset, so the answer moves
 // with the clock.
 func NeedsOwnerAt(t *Thread, now time.Time) bool {
 	return NeedsOwnerNowAt(t, now) || hasClaim(Claims(t, now, nil), ClaimNeed)
@@ -36,10 +36,10 @@ var ownerNow = []string{ClaimAsk, ClaimFailure, ClaimUnresponsive, ClaimNoProgre
 // NeedsOwnerNowAt is NeedsOwner without the changes at now: a question, an
 // approval or a merge ask, a failure, an agent that does not respond, a Run
 // card. A failure the provider's quota caused is not the owner's before its
-// reset (V0.quota-wait): the owner can do nothing about it, so the thread
+// reset: the owner can do nothing about it, so the thread
 // waits; past it, the failure is theirs.
 //
-// V0.thread-claims: read from the thread's claims, as the attention is. The
+// read from the thread's claims, as the attention is. The
 // Rules and Available that call this have no auto-merge setting, so a merge
 // Fyr does by itself still counts as the owner's here.
 func NeedsOwnerNowAt(t *Thread, now time.Time) bool {
@@ -58,24 +58,24 @@ func NeedsOwnerNowAt(t *Thread, now time.Time) bool {
 // waits on something it set up: a watch or settle condition of its own, a
 // place in the slot queue, a merge ask held for CI, CI on an open PR, a
 // command at the gate or one the owner started for it. A message that starts
-// the agent counts from its send (V0.settle-merge-fixes (4)): the run it
+// the agent counts from its send: the run it
 // starts has not begun yet.
 //
-// V0.quota-wait: a thread Waiting for quota reads as work going on until the
+// a thread Waiting for quota reads as work going on until the
 // reset its notice names; the time is read at now, as the attention is.
 func WorkGoingAt(t *Thread, now time.Time) bool {
 	return workGoing(t, func(Rule) bool { return true }, now)
 }
 
 // workGoing is WorkGoingAt, counting the agent's armed Rules that counts
-// takes. V0.thread-claims: any claim that moves without the owner, so what
+// takes. any claim that moves without the owner, so what
 // the row shows as Moving is never idle here.
 func workGoing(t *Thread, counts func(Rule) bool, now time.Time) bool {
 	return slices.ContainsFunc(claims(t, now, nil, counts), func(c Claim) bool { return c.Side == SideMoving })
 }
 
 // WorkOverAt is the Condition's value at now: the snooze has nothing left
-// to wait for (V0.quota-wait: a quota wait ends at its reset).
+// to wait for (a quota wait ends at its reset).
 func WorkOverAt(t *Thread, now time.Time) bool {
 	return t.Asleep() || NeedsOwnerAt(t, now) || !WorkGoingAt(t, now)
 }
@@ -119,8 +119,7 @@ func SnoozedWhenDone(v *View) bool {
 // merge asks are gated and the agent's notices are queued, so a firing watch,
 // which wakes the agent, does not count as the end. A feed.take is skipped:
 // the notice has left the queue and the turn it starts has not begun.
-// due skips every view Rule that reads workOver, so this takes each one
-// (V0.one-predicate (2)).
+// due skips every view Rule that reads workOver, so this takes each one.
 func wakeWhenDone(r Rec, in Input, now time.Time) Result {
 	var res Result
 	if in.Kind == KindFeedTake {

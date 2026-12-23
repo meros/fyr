@@ -75,7 +75,7 @@ func TestHidingDropsThePin(t *testing.T) {
 	}
 }
 
-// V0.106: a pinned thread never settles by itself. The agent's watch
+// a pinned thread never settles by itself. The agent's watch
 // workDone (once settle_when done) and its watch with then "settle" stay recorded but do not fire while the
 // pin holds; unpin drops them. The owner's Settle still settles it, and
 // removes the pin.
@@ -117,7 +117,7 @@ func TestPinnedNeverAutoSettles(t *testing.T) {
 	}
 }
 
-// V0.162: a bulk settle (Settle merged, ⇧E, the phone's Settle N) skips a
+// a bulk settle (Settle merged, ⇧E, the phone's Settle N) skips a
 // pinned thread: it is refused, nothing changes, the pin stays. A running
 // pinned thread gets no "settle when done" either. The owner's Settle on
 // the thread itself still settles it.

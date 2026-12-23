@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.128 (supersedes V0.49): a message typed on the View tab is an
+// a message typed on the View tab is an
 // ordinary message, so the view prompt says nothing about one.
 func TestViewPromptHasNoViewTabChat(t *testing.T) {
 	t.Parallel()

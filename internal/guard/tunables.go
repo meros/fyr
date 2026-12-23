@@ -2,20 +2,20 @@ package guard
 
 import "time"
 
-// The memory guard's clocks and limits, in one place (they were the engine's
-// until V0.guard-tick). They are not resource.Policy fields: moving them there
-// would export new Policy fields that the config and the fronts would carry.
+// The memory guard's clocks and limits, in one place. They are not
+// resource.Policy fields: moving them there would export new Policy fields
+// that the config and the fronts would carry.
 
 // Decision 0029 S5: how long memory must be fine before a frozen job thaws,
 // and the longest a job stays frozen while memory does not stall critically
-// (V0.oomd-guard: on 18 and 19 Nov each of six thaws at the limit let a job
+// (on 18 and 19 Nov each of six thaws at the limit let a job
 // back into a critical stall, and oomd killed under fyr.service).
 const (
 	ThawAfterOK = 30 * time.Second
 	FreezeMax   = 10 * time.Minute
-	// FreezeCeiling ends a hold past FreezeMax (V0.guard-tidy): work frozen
+	// FreezeCeiling ends a hold past FreezeMax: work frozen
 	// this long thaws even while the agents' memory stalls critically, unless
-	// its class is rerunnable (V0.rerun-classes kills it instead).
+	// its class is rerunnable (in which case it is killed instead).
 	FreezeCeiling = 30 * time.Minute
 )
 
@@ -29,15 +29,15 @@ const (
 )
 
 // WorkMemShare is the least share of a flagged thread's memory its work's
-// processes must hold to be frozen or take turns (V0.guard-tidy). On 19 Nov
+// processes must hold to be frozen or take turns. On 19 Nov
 // at 16:02 the guard took turns among 3 parts that each read 0.0 GB while the
 // thread's 3.3 GB stayed charged to its cli/.
 const WorkMemShare = 0.25
 
-// V0.multi-freeze: while memory stays short AddFreezeAfter after the newest
+// while memory stays short AddFreezeAfter after the newest
 // freeze, the guard freezes one more thread; when it is fine again it thaws
 // them one at a time, so the thawed work does not page back in all at once.
-// V0.guard-wake (decision 0036 E3, E4): the oldest freeze wakes first, at
+// decision 0036 E3, E4: the oldest freeze wakes first, at
 // most one each WakeEvery, and up to the running threads less one are frozen
 // at once (maxFrozen; it was 3).
 const (
@@ -58,12 +58,12 @@ const (
 	// turnFactor is how many times the swap-in time a turn lasts.
 	turnFactor = 3
 	// TurnMinRSS: a part that holds less gets no turn while a heavier part
-	// waits (V0.multi-freeze). On 19 Nov the turns of a frozen dev stack
+	// waits. On 19 Nov the turns of a frozen dev stack
 	// went to a crash handler, a curl and a tail, 30 s each, among 44 parts.
 	TurnMinRSS = 128 << 20
 )
 
-// V0.rerun-classes (decision 0036 (F)): a job of a class the owner marked
+// decision 0036 (F): a job of a class the owner marked
 // rerunnable is killed instead of frozen when it was frozen and could not wake
 // within RerunAfter, or when it would be frozen and its learned wall time is
 // under RerunShort. Its thread is told to run it again, the gate holds that
@@ -77,8 +77,7 @@ const (
 	RerunCapFor = time.Hour
 )
 
-// SlotIdle is how long an admission may carry no work before it goes back
-// (V0.86 (3), V0.209): no live run, or a live run with no heavy command going
+// SlotIdle is how long an admission may carry no work before it goes back: no live run, or a live run with no heavy command going
 // and the thread's CPU at its idle level. Going back costs nothing: the next
 // heavy command is admitted again at the gate.
 const SlotIdle = 2 * time.Minute
@@ -87,7 +86,7 @@ const SlotIdle = 2 * time.Minute
 // before its admission stops counting on it: a result can get lost.
 const HeavyCallStale = 15 * time.Minute
 
-// V0.freeze-cycle-cap: a thread thawed MaxThawsPerHour times within ThawWindow
+// a thread thawed MaxThawsPerHour times within ThawWindow
 // is not frozen again until the oldest of those thaws leaves the window. Each
 // new hold of a job (a check run again and again) had its own once-only
 // freeze, so a short stall spike froze and thawed one thread a fourth time
@@ -99,14 +98,14 @@ const (
 	ThawWindow      = time.Hour
 )
 
-// V0.oomd-frozen-work: OomdEndAfter is how long the agents' stall may stay at
+// OomdEndAfter is how long the agents' stall may stay at
 // or over oomd's limit before the guard ends one thread's heavy work itself.
 // oomd kills after its duration (20 s by default) and takes a whole thread,
 // its agent with it; 10 s leaves the kill time to free memory first. In the
 // load simulation 5 s and 15 s ended as much work and stalled no less.
 const OomdEndAfter = 10 * time.Second
 
-// V0.gate-release-paced: after memory recovers the gate lets its held
+// after memory recovers the gate lets its held
 // commands run one thread at a time. The next goes GateSettle after the one
 // before it ran (a heavy command reaches most of its memory within a minute),
 // or GateRerunWait after its release when its agent did not run it again.
@@ -115,7 +114,7 @@ const (
 	GateRerunWait = 2 * time.Minute
 )
 
-// V0.ephemeral-slot-notices: MemoryNoticeMinGrowth is the least memory growth
+// MemoryNoticeMinGrowth is the least memory growth
 // a job must show before memoryGuard emits NotifyMemory (100 MB / 0.1 GB,
 // matching the %.1f GB format in core/notices.go so Fyr never reports 0.0 GB).
 const MemoryNoticeMinGrowth uint64 = 100_000_000

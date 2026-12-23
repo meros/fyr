@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Decision 0047, V0.project-groups: Project groups hold shared cross-host
+// Decision 0047, Project groups hold shared cross-host
 // policies with explicit per-project overrides and host-local provider policies.
 
 const (

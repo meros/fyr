@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.typed-events-define: stream-json into Fyr's events.
+// stream-json into Fyr's events.
 
 func decode(t *testing.T, s string) cli.Msg {
 	t.Helper()

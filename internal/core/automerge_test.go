@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.102: in a repo the owner opted in, Fyr itself approves an agent's merge
+// in a repo the owner opted in, Fyr itself approves an agent's merge
 // ask once the PR is ready on the head the ask named. The approval is an
 // observer's Input; the agent cannot send it, and the owner's setting is the
 // host's (the engine's test covers it).
@@ -36,7 +36,7 @@ func TestAutoMergeWaitsForGreenChecksOnTheAskedHead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// V0.136: a push closes the ask; nothing is left to approve
+	// a push closes the ask; nothing is left to approve
 	if got := AutoMergeAsks(th); len(got) != 0 || len(th.Decisions) != 0 {
 		t.Fatalf("a head pushed after the ask is offered: %+v %+v", got, th.Decisions)
 	}
@@ -134,7 +134,7 @@ func TestAutoMergeWaitsWhileTheThreadRuns(t *testing.T) {
 	}
 }
 
-// V0.200: an auto-merge at work sends no push; what the owner must act on,
+// an auto-merge at work sends no push; what the owner must act on,
 // or asked to hear, still does.
 func TestPushQuietFollowsTheAutoMerge(t *testing.T) {
 	t.Parallel()
@@ -174,7 +174,7 @@ func TestPushQuietFollowsTheAutoMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// V0.merge-in-flight: the running merge is Waiting, not a Ready PR in
+	// the running merge is Waiting, not a Ready PR in
 	// Your move; it stays quiet.
 	if got := Compute(th, &View{}, later).State; got != Waiting || !PushQuiet(th, got, on) {
 		t.Fatalf("the PR of the running merge: %s, quiet %v", got, PushQuiet(th, got, on))
@@ -223,7 +223,7 @@ func selfMerging(t *testing.T, now time.Time) *Thread {
 
 func acmeOn(repo string) bool { return RepoKey(repo) == "acme/app" }
 
-// SPEC V0.205 (1): a merge ask Fyr merges by itself once the turn ends is not
+// a merge ask Fyr merges by itself once the turn ends is not
 // an ask of the owner: the thread reads Working, its change a muted line.
 func TestSelfMergingAskIsNotInNeedsYou(t *testing.T) {
 	t.Parallel()
@@ -245,7 +245,7 @@ func TestSelfMergingAskIsNotInNeedsYou(t *testing.T) {
 	}
 }
 
-// SPEC V0.205 (2): the ask counts again when Fyr would no longer merge it.
+// the ask counts again when Fyr would no longer merge it.
 func TestSelfMergingAskComesBack(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
@@ -270,7 +270,7 @@ func TestSelfMergingAskComesBack(t *testing.T) {
 	}
 }
 
-// SPEC V0.205 (2): a question beside it keeps the thread asking, and a merge
+// a question beside it keeps the thread asking, and a merge
 // that happens by itself does not break a snooze.
 func TestSelfMergingAskBesideAQuestionAndASnooze(t *testing.T) {
 	t.Parallel()

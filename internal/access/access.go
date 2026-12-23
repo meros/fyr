@@ -1,5 +1,4 @@
-// Package access says what each call can change (decision 0042 rule 2,
-// V0.access-classes): every command an owner can send and every route of the
+// Package access says what each call can change (decision 0042 rule 2): every command an owner can send and every route of the
 // front and of the host has a class, read, view, write or trust.
 //
 // A command's class is in the table of kinds (table.go), which the front and
@@ -31,7 +30,7 @@ const (
 	// Trust is a write that changes who is trusted: adding, approving or
 	// signing out a device, pairing or removing an install, a read-only
 	// switch, a client's unlock. A read-only client is refused it even inside
-	// its unlocked 5 minutes (decision 0042 rule 5, V0.passkey-unlock).
+	// its unlocked 5 minutes (decision 0042 rule 5).
 	Trust Class = "trust"
 )
 

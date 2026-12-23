@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.agent-plan: an ACP plan update is Fyr's Plan.
+// an ACP plan update is Fyr's Plan.
 func TestACPPlan(t *testing.T) {
 	t.Parallel()
 	upd := map[string]any{"sessionUpdate": "plan", "entries": []any{

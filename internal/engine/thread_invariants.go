@@ -1,10 +1,10 @@
 package engine
 
-// V0.thread-invariants: runtime, transition, temporal, and process-consistency
+// runtime, transition, temporal, and process-consistency
 // invariants for threads, checked on every Engine.apply, after Engine.Load,
 // on Engine.Tick, and after slot-queue sync. Pure state and transition
 // invariants live in internal/core/thread_invariants.go; temporal and
-// cross-component invariants live here. Violations share V0.load-invariants'
+// cross-component invariants live here. Violations share the load-invariants
 // log line, kv persistence, Needs-you card, Dismiss, Fix it, and Settings list.
 
 import (
@@ -41,7 +41,7 @@ const (
 	InvThreadFailureChurn      = "thread-failure-churn"
 	InvThreadRunSilentStuck    = "thread-run-silent-stuck"
 	// InvThreadQuotaMissedOnEnd is the engine's half of core's
-	// thread-quota-misclassified (V0.one-predicate (4)): a clean run.ended
+	// thread-quota-misclassified: a clean run.ended
 	// whose turn summary opens with a quota notice, read from the run's
 	// Inputs, which the thread record alone does not hold.
 	InvThreadQuotaMissedOnEnd = "thread-quota-missed-on-end"
@@ -67,7 +67,7 @@ const (
 	InvProcessDriftGrace = 30 * time.Second
 	// invThreadRingKeep: how many recent transitions to retain per thread for card evidence.
 	invThreadRingKeep = 30
-	// InvSelfWakeRuns and InvSelfWakeWindow: V0.thread-self-wake-churn.
+	// InvSelfWakeRuns and InvSelfWakeWindow detect self-wake churn.
 	// KindRunStarted is a turn the CLI opened by itself, and a run that ends
 	// with no measured duration (the adapter's settle timer closed it before
 	// the model answered) or that the provider's quota refused had no turn
@@ -277,7 +277,7 @@ func (e *Engine) checkThreadApplied(s *staged, autoMerge map[string]bool, lastAf
 
 // duplicateSend flags identical non-empty owner thread.send texts arriving on
 // the same thread within InvDuplicateSendWindow with distinct command ids
-// (V0.thread-invariants-recent-bugs: catches double-submit / duplicate-handler
+// (catches double-submit / duplicate-handler
 // storms such as three identical sends arriving within milliseconds).
 func (e *Engine) duplicateSend(s *staged) (*violation, bool) {
 	if s.in.Kind != "thread.send" || s.in.Source != core.FromOwner {
@@ -338,7 +338,7 @@ func hasMediaArgs(a core.Args) bool {
 
 // failureChurn flags 3 or more consecutive failed runs on a thread within
 // InvFailureChurnWindow without an intervening owner send or retry
-// (V0.thread-invariants-recent-bugs: catches unattended quota auto-continue
+// (catches unattended quota auto-continue
 // loops, feed-wake failure loops, and watchdog crash loops).
 func (e *Engine) failureChurn(s *staged, isDupSend bool) *violation {
 	id := s.t.ID
@@ -389,7 +389,7 @@ func (e *Engine) recordFailureChurnLocked(id, class string, now time.Time) *viol
 
 // cleanEndQuotaNotice flags a run that ended cleanly (no Failure, not
 // interrupted) while the summary produced during that run opens with a
-// provider out-of-quota notice (V0.quota-wait-midturn: catches adapters or
+// provider out-of-quota notice (catches adapters or
 // manager paths that fail to classify a mid-turn quota halt as ClassQuota).
 func (e *Engine) cleanEndQuotaNotice(s *staged) *violation {
 	id := s.t.ID
@@ -481,14 +481,14 @@ func (e *Engine) selfWakeRun(s *staged) *violation {
 // serialEvery is how often an apply checks that its thread survives a store
 // and a load (core.CheckSerialization): a marshal and an unmarshal of the
 // thread and the view and two attention computations, too dear for every
-// apply (V0.structure-cost (4)). Load checks every thread, and under go test every
+// apply. Load checks every thread, and under go test every
 // apply is checked.
 const serialEvery = 64
 
 // SerialCheckEveryApply checks every apply instead of every serialEvery-th.
 // Tests turn it on in their TestMain (a benchmark of the production path turns
 // it off again); the daemon leaves it off, so it does not link the testing
-// package (V0.engine-boundaries).
+// package.
 var SerialCheckEveryApply bool
 
 // serialCheckDue reports whether this apply runs the serialization check.
@@ -509,8 +509,7 @@ func (e *Engine) serialCheckDue() bool {
 
 // tickRecords are the thread records the tick checks read without e.mu. A
 // record is never changed in place (e.threads), so the tick reads the
-// records themselves: V0.engine-fewer-copies dropped the deep copy of every
-// thread it kept, a second copy of the host's threads. Call it with e.mu held.
+// records themselves without deep-copying every thread. Call it with e.mu held.
 func (e *Engine) tickRecords() map[string]*core.Thread {
 	out := make(map[string]*core.Thread, len(e.threads))
 	for id, t := range e.threads {
@@ -546,7 +545,7 @@ func (e *Engine) checkThreadLoad() {
 	for _, it := range items {
 		t := it.t
 		var probs []string
-		if t.Starting != nil && !t.StartedByGoal() { // V0.goal-rules: that start is this boot's own
+		if t.Starting != nil && !t.StartedByGoal() { // that start is this boot's own
 			probs = append(probs, "starting!=nil")
 		}
 		if t.MachineWait != nil {
@@ -599,7 +598,7 @@ func (e *Engine) checkThreadLoad() {
 // checkSlotQueueInvariant checks that every thread's SlotQueued flag agrees
 // with the slot pool's waiting list right after syncSlotQueue. Call without e.mu.
 //
-// V0.slot-queue-drift-race: the pool is not under e.mu, so another goroutine
+// the pool is not under e.mu, so another goroutine
 // can queue or admit a thread between this caller's sync and this check.
 // The records then lag until that goroutine's own sync, which is not drift.
 // So the check runs only while the pool's waiting list is still the one the
@@ -637,7 +636,7 @@ func (e *Engine) checkSlotQueueInvariant() {
 // process-consistency invariants on Engine.Tick: every engineThreadInvariants
 // entry with a tick check, on every thread. Call it without e.mu held.
 func (e *Engine) checkThreadTick(tickNow time.Time) {
-	// Read AgentInspect outside e.mu (V0.147 / V0.182 lock rule).
+	// Read AgentInspect outside e.mu (lock-order rule).
 	var agentSnap map[string]AgentState
 	hasAgentSnap := e.AgentInspect != nil
 	if hasAgentSnap {

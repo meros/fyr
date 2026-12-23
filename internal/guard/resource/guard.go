@@ -16,9 +16,9 @@ type WorkUnit struct {
 
 // GuardEvent is one decision: "short" or "recovered" (the host's memory),
 // "freeze" or "thaw" of a thread's undeclared work or of a job it asked for;
-// V0.rerun-classes: "kill" of a rerunnable job, and "capped" when its class
+// "kill" of a rerunnable job, and "capped" when its class
 // was killed too often and is frozen instead for an hour (Class names it);
-// V0.oomd-frozen-work: "ended", work the guard killed before oomd could.
+// "ended", work the guard killed before oomd could.
 type GuardEvent struct {
 	At   time.Time `json:"at"`
 	Kind string    `json:"kind"`
@@ -59,16 +59,15 @@ type Guard struct {
 	RefreezeSec int           `json:"refreezeSec"`
 	Events      []GuardEvent  `json:"events"`
 	Threads     []GuardThread `json:"threads,omitempty"`
-	// Rerun is each rerunnable class the guard killed in the last hour
-	// (V0.rerun-classes): how often, and until when it is frozen instead.
+	// Rerun is each rerunnable class the guard killed in the last hour: how often, and until when it is frozen instead.
 	Rerun []GuardRerun `json:"rerun,omitempty"`
-	// Invariants are the load invariants (V0.load-invariants): the open
+	// Invariants are the load invariants: the open
 	// cards and each invariant's violations.
 	Invariants *Invariants `json:"invariants,omitempty"`
 }
 
 // InvariantCard is an invariant's violation as the owner's Needs you
-// shows it (V0.load-invariants, V0.thread-invariants): the invariant in one
+// shows it: the invariant in one
 // sentence, when, the evidence, and recent log or transition lines.
 type InvariantCard struct {
 	ID       string    `json:"id"`

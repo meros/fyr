@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// V0.session-gone (1): only a failure for want of resources waits for the machine.
+// only a failure for want of resources waits for the machine.
 func TestResourceErr(t *testing.T) {
 	for _, c := range []struct {
 		err  error

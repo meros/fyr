@@ -45,7 +45,7 @@ func toolNames(t *testing.T, e *Engine, as string) []string {
 	return names
 }
 
-// SPEC 0.5 V0.37, V0.107: every thread lists the view tools, so a process
+// every thread lists the view tools, so a process
 // that started before the owner turned the view on can still fill it; while
 // the view is off a call is refused with a reason.
 func TestViewToolsOnlyWithFlag(t *testing.T) {
@@ -73,8 +73,7 @@ func TestViewToolsOnlyWithFlag(t *testing.T) {
 		t.Fatalf("setView: %+v", r)
 	}
 	// The idle process ends, so the next one starts with the view's prompt
-	// and tools; the owner's change is a next notice, which wakes nobody
-	// (V0.95 (1)): the owner's next message starts the turn, and the new
+	// and tools; the owner's change is a next notice, which wakes nobody: the owner's next message starts the turn, and the new
 	// process's Stop hook has it publish a view.
 	time.Sleep(300 * time.Millisecond)
 	if th, _ := h.e.Thread(plain); th.RunEnds != 1 || th.Running {
@@ -97,7 +96,7 @@ func TestViewToolsOnlyWithFlag(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: publish stores a page once by hash, view_state merges a
+// publish stores a page once by hash, view_state merges a
 // patch (null deletes, arrays replace), and both keep the size caps.
 func TestViewTools(t *testing.T) {
 	t.Parallel()
@@ -196,7 +195,7 @@ func TestViewTools(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: a run that ends without touching the view is blocked
+// a run that ends without touching the view is blocked
 // once; the forced turn updates it, the synthetic message never shows, and
 // the run's own last words stay the summary.
 func TestViewStopHookBlocksOnce(t *testing.T) {
@@ -224,7 +223,7 @@ func TestViewStopHookBlocksOnce(t *testing.T) {
 		t.Fatalf("%d run.ended, want 1", n)
 	}
 	// The forced turn is marked in stream order, after the run's own last message,
-	// so the client can show its text as one quiet line (V0.37, owner's choice).
+	// so the client can show its text as one quiet line (owner's choice).
 	var forced []int64
 	var lastOwn int64
 	for _, ev := range h.events(id) {
@@ -260,7 +259,7 @@ func TestViewStopHookBlocksOnce(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: a press in the view is a message from:"view"; the agent
+// a press in the view is a message from:"view"; the agent
 // reads it labelled, the log keeps the plain text.
 func TestViewPressSendsMessage(t *testing.T) {
 	t.Parallel()
@@ -282,7 +281,7 @@ func TestViewPressSendsMessage(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: every view gives a pressed button immediate feedback, whatever the
+// every view gives a pressed button immediate feedback, whatever the
 // agent wrote: busy at once, then Sent or Not sent from the host's reply.
 func TestViewBridgeGivesPressFeedback(t *testing.T) {
 	t.Parallel()

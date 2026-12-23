@@ -1,6 +1,6 @@
 package heavy
 
-// V0.164 section 4.6, V0.209: what undeclared episodes teach. A command that
+// what undeclared episodes teach. A command that
 // ran heavy without being admitted and matches no pattern is noted; after
 // LearnAfter episodes Fyr treats it as a heavy job by itself. A learned pattern
 // is soft: it is admitted when there is room and is never refused, because the
@@ -36,11 +36,11 @@ const (
 	// MaxSuggestions is how many suggestions are kept, the newest first.
 	MaxSuggestions = 30
 	// LearnAfter is how many undeclared episodes make a command a heavy job.
-	// V0.heavy-detection: one that crossed the memory threshold or was frozen
+	// one that crossed the memory threshold or was frozen
 	// (Seen.Over) is learned on its first; CPU alone still takes LearnAfter.
 	LearnAfter = 3
 	// HardMemory is how far an undeclared episode's memory grows before its
-	// command is learned hard at once (V0.undeclared-hard-learn): a learned
+	// command is learned hard at once: a learned
 	// class that runs anyway when the host has no room filled it on 1 Dec,
 	// one run to 9.9 GB of a 12 GB budget.
 	HardMemory = 2 << 30
@@ -55,7 +55,7 @@ type Seen struct {
 	CPU     float64 // mean cores
 	Seconds int     // how long it ran
 	// Over: it crossed the undeclared memory threshold, or the guard froze it
-	// (V0.heavy-detection: such a command is learned on its first episode).
+	// (such a command is learned on its first episode).
 	Over bool
 }
 
@@ -83,8 +83,7 @@ type Book struct {
 	// Base are the patterns of the host's config (`heavyAdded`), read with the
 	// owner's added ones.
 	Base []Pattern
-	// TinyMemory reports whether a class's measured runs prove tiny memory
-	// (V0.instant-gate-hold): called outside b.mu. Optional; when set, tiny
+	// TinyMemory reports whether a class's measured runs prove tiny memory: called outside b.mu. Optional; when set, tiny
 	// learned classes are not hardened on a single undeclared spike and
 	// unwarranted Hard flags are demoted on load and DemoteTiny.
 	TinyMemory func(class string) bool
@@ -102,7 +101,7 @@ type Book struct {
 func (b *Book) Load() {
 	b.mu.Lock()
 	b.loadLocked()
-	// V0.freeze-fast-class-name: a filter learned before names no work.
+	// a filter learned before names no work.
 	var kept []resource.Added
 	for _, a := range b.added {
 		if a.Learned && Trivial(a.Pattern) {
@@ -115,7 +114,7 @@ func (b *Book) Load() {
 		b.added = kept
 		b.save(addedKey, b.added)
 	}
-	// Commands seen often enough before V0.209 waited for the owner's press.
+	// Legacy pending suggestions seen often enough are promoted to learned patterns.
 	var keep []Suggestion
 	for _, x := range b.sugg {
 		if Trivial(x.Pattern) {
@@ -132,11 +131,11 @@ func (b *Book) Load() {
 	b.applyLocked()
 	b.publishLocked()
 	b.mu.Unlock()
-	b.DemoteTiny() // V0.instant-gate-hold: drop unwarranted Hard on tiny classes
+	b.DemoteTiny() // drop unwarranted Hard on tiny classes
 }
 
 // DemoteTiny clears Hard on learned classes whose measured runs prove tiny
-// memory (V0.instant-gate-hold). When classes is empty, every hardened learned
+// memory. When classes is empty, every hardened learned
 // class is checked (Load); otherwise only the named classes are checked
 // (after a finished run updates slot-costs). Calls TinyMemory outside b.mu.
 func (b *Book) DemoteTiny(classes ...string) int {
@@ -243,7 +242,7 @@ func sid(pattern string) string {
 // Saw records an undeclared episode's command. It reports whether the command
 // already matches a heavy pattern (then there is no suggestion).
 //
-// V0.undeclared-hard-learn: an episode that grew past HardMemory makes its
+// an episode that grew past HardMemory makes its
 // command a hard heavy job at once, one that waits for admission when the
 // host has no room: a learned class it matched turns hard, and a command that
 // matched none is learned hard without waiting for LearnAfter episodes.
@@ -327,7 +326,7 @@ func (b *Book) learnLocked(x Suggestion, hard bool) bool {
 	return true
 }
 
-// harden makes the learned class c hard (V0.undeclared-hard-learn): its run
+// harden makes the learned class c hard: its run
 // grew past HardMemory while the host had no room and it ran anyway.
 func (b *Book) harden(c string, s Seen) {
 	b.mu.Lock()
@@ -402,17 +401,15 @@ func (b *Book) Remove(pattern string) bool {
 }
 
 // trivial commands are never what made an episode heavy; git, gh and the like
-// are usually just the last thing the thread ran. V0.admission-blips: nor is an
+// are usually just the last thing the thread ran. nor is an
 // instant or read-only command (`chmod +x`, `docker ps`, `docker stats`,
 // `kubectl get`); on 9 Dec learned classes of both held agents at the gate
-// for the 10-minute cap while the host had room. V0.freeze-fast-class-name:
-// nor is a filter at the end of a pipeline (`| tail -8`, `| cut -c1-100`) or a
+// for the 10-minute cap while the host had room. nor is a filter at the end of a pipeline (`| tail -8`, `| cut -c1-100`) or a
 // wrapper left bare; on 20 Nov a learned "cut" held a diagnostic grep as a job.
 var trivial = regexp.MustCompile(`^(?:cd|source|\.|export|set|echo|true|:|unset|pushd|popd|mkdir|rm|cat|ls|git|gh|sleep|wait|tail|head|grep|egrep|fgrep|rg|curl|ssh|cut|sed|awk|wc|sort|uniq|tee|tr|less|more|column|jq|find|xargs|kill|pkill|killall|ps|pgrep|stat|du|df|free|uptime|which|time|chmod|chown|chgrp|touch|ln|cp|mv|pwd|date|printf|test|\[|readlink|realpath|basename|dirname|file|id|whoami|hostname|nproc|lsof|ss|diff|cmp|md5sum|sha1sum|sha256sum|base64|journalctl|(?:docker|podman)(?:\s+compose)?\s+(?:ps|stats|images|logs|inspect|version|info|port|top|events|volume\s+ls|network\s+ls)|kubectl\s+(?:get|describe|logs|config|version)|systemctl\s+(?:--user\s+)?(?:status|show|is-active|list-units)|timeout|nice|ionice|env|done|fi|then|do|else|elif|esac|for|while|until|if|case|select|in|function|\{|\})(?:\s|$)`)
 
 // assignOnly is a segment that only sets a variable (`f=`, from `f=$(ls)`
-// split at its `$(`): V0.admission-blips, a learned "f=" held such a line at
-// the gate.
+// split at its `$(`), which must not be learned as a heavy pattern.
 var assignOnly = regexp.MustCompile(`^[A-Za-z_]\w*=\S*$`)
 
 // bareWrapper is a wrapper left without the command it runs.
@@ -423,21 +420,21 @@ var bareWrapper = regexp.MustCompile(`^(?:nix\s+develop|nix-shell)(?:\s+-\S*)*\s
 var redirect = regexp.MustCompile(`^\d*[<>]`)
 
 // Trivial says a learned pattern names no work of its own: a filter, a
-// wrapper or one of the trivial commands (V0.freeze-fast-class-name).
+// wrapper or one of the trivial commands.
 //
-// V0.freeze-controller: a shell keyword (`done`, from a for loop whose body
+// a shell keyword (`done`, from a for loop whose body
 // was the heavy part) and a bare interpreter (`python3`, `python3 <<'EOF'`) are
 // trivial too: on 26 Nov this host had learned both, and the gate held other
 // threads' commands as class "done" while the lint runs it was meant for were
 // never a class. A learned pattern that is trivial now is dropped at load.
 //
-// V0.undeclared-hard-learn: so is `find` (a walk of the disk reads, it does not
+// so is `find` (a walk of the disk reads, it does not
 // grow: a learned "find /" held a harmless search at the gate), a bare `nix
 // develop` or `nix-shell` (a wrapper whose command was not seen), a pattern
 // that starts with a redirect (`2>&1`), and one with a quote in it: a word
 // cut out of a quoted argument (`Tests "`, `nix-shell '`).
 //
-// V0.heavy-detection: so is a process tool (`kill`, `pkill`, `ps`): a learned
+// so is a process tool (`kill`, `pkill`, `ps`): a learned
 // "kill" held a grep for a word that began with it. So is a variable as the
 // program (`$T --noEmit`): its value differs from one line to the next.
 func Trivial(pattern string) bool {
@@ -446,7 +443,7 @@ func Trivial(pattern string) bool {
 		return true
 	}
 	f := strings.Fields(p)
-	// V0.short-class: a program with no lowercase letter is a word left over
+	// a program with no lowercase letter is a word left over
 	// from the line's syntax (`HEAD` after `$(git merge-base …)`, `,1`).
 	if len(f) > 0 && f[0] != "R" && !strings.ContainsFunc(f[0], unicode.IsLower) {
 		return true
@@ -462,7 +459,7 @@ var interpreters = map[string]bool{"python": true, "python3": true, "node": true
 
 // Suggest is the pattern and the kind to learn for a command: the program
 // and the first argument that is not a flag, of the last segment that is not
-// a cd or a source, escaped (V0.164 4.6). V0.freeze-fast-class-name: the
+// a cd or a source, escaped. the
 // segments come without their wrappers (sh -c, nix develop -c, nice, env), the
 // filters are skipped, and a line of filters alone teaches nothing.
 func Suggest(cmd string) (pattern, kind string) {

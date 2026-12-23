@@ -10,8 +10,8 @@ import (
 )
 
 // Start starts s.Binary with s.Args under wrap (a command line that puts it
-// in a scope of its own, V0.agents-unit; nil for none): in the runner rc
-// when it is set, so the process outlives fyrd (V0.90), else as fyrd's own
+// in a scope of its own, nil for none): in the runner rc
+// when it is set, so the process outlives fyrd, else as fyrd's own
 // child (tests, a run without the launcher). Every agent CLI starts here.
 func Start(rc *Client, s Spawn, wrap []string) (Pipe, error) {
 	if len(wrap) > 0 {
@@ -28,11 +28,11 @@ func Start(rc *Client, s Spawn, wrap []string) (Pipe, error) {
 	return StartLocal(s.Binary, s.Args, s.Dir, s.Env, s.Cgroup)
 }
 
-// StartLocal starts a CLI as fyrd's own child and returns the pipe to it:
-// the way before V0.90, and the way without a runner. A line carries no
-// sequence number and Ack does nothing.
+// StartLocal starts a CLI as fyrd's own child and returns the pipe to it,
+// used when no runner is configured. A line carries no sequence number and
+// Ack does nothing.
 func StartLocal(bin string, args []string, dir string, env []string, cgroup string) (Pipe, error) {
-	cmd := command(bin, args, env) // the agent's PATH (V0.runner-lookpath)
+	cmd := command(bin, args, env) // the agent's PATH
 	cmd.Dir, cmd.Env = dir, env
 	proc.Group(cmd) // Kill stops the CLI and what it started (#39)
 	closeCg, err := proc.IntoCgroup(cmd, cgroup)

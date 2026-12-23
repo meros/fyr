@@ -1,4 +1,4 @@
-// V0.freeze-fast-class-name: when the PSI trigger fired and the agents' memory
+// when the PSI trigger fired and the agents' memory
 // stalls critically, the guard freezes the work that grew most at once instead
 // of waiting the detector's window (45 s) for a flag. On 20 Nov the trigger
 // fired at 07:32:12 and the work was frozen at 07:33:01, as the desktop froze.
@@ -26,7 +26,7 @@ func growing(t *testing.T, e *Engine, u *und, thread string, now *time.Time) *in
 		u.flags = append(u.flags, flagFor(thread, *now))
 		return thread
 	}
-	guardDeps(t, e) // V0.182: never called under e.mu
+	guardDeps(t, e) // never called under e.mu
 	return asked
 }
 
@@ -35,7 +35,7 @@ func TestFreezeFastTheTriggerWithACriticalStallFreezesAtOnce(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	z.free, z.agents = 0.30, resource.StallCritical
 	setClock(now, now.Add(time.Second))
 	e.GuardNow()
@@ -49,7 +49,7 @@ func TestFreezeFastNearOomdsLimitWithTheTrigger(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	unit := 52.0
 	z.free, z.agents, z.unit, z.oomd = 0.30, resource.StallElevated, &unit, 60
 	e.GuardNow()
@@ -103,7 +103,7 @@ func TestFreezeFastNeverAService(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a := th[0]
 	growing(t, e, u, a, now)
-	e.Slots.Acquire(th[1], resource.Test) // V0.sim-fixes (3): not the only heavy work
+	e.Slots.Acquire(th[1], resource.Test) // not the only heavy work
 	e.GuardService = func(string) bool { return true }
 	z.free, z.agents = 0.30, resource.StallCritical
 	e.GuardNow()
@@ -112,7 +112,7 @@ func TestFreezeFastNeverAService(t *testing.T) {
 	}
 }
 
-// V0.sim-fixes (3): the trigger does not lift "one always runs": the growing
+// the trigger does not lift "one always runs": the growing
 // work flagged early is not frozen whole while it is the only heavy work.
 func TestFreezeFastNeverTheOnlyHeavyWork(t *testing.T) {
 	t.Parallel()

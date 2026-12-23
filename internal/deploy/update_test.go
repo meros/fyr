@@ -26,7 +26,7 @@ const relSHA = "0123456789abcdef0123456789abcdef01234567"
 
 // fakeReleases serves deployable = sha and a release of it signed with
 // another key than Key when signWithOther, from an httptest GitHub
-// (V0.release-without-gh: plain HTTPS, no gh).
+// (plain HTTPS, no gh).
 func fakeReleases(t *testing.T, sha string, signWithOther bool) *Releases {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
@@ -213,7 +213,7 @@ func TestLocalBuildSmokesAndPauses(t *testing.T) {
 	if d.PausedBy() == nil {
 		t.Fatal("a local build did not pause auto-update")
 	}
-	// The pause comes before the report (V0.deploy-report-flake): wait
+	// The pause comes before the report: wait
 	// for the report itself.
 	if r := h.reportsAfter(1); len(r) != 1 || !strings.Contains(r[0], "auto-update is paused") {
 		t.Fatalf("reports %v", r)
@@ -287,7 +287,7 @@ func TestWatcherWakesWhenTheQuietEnds(t *testing.T) {
 	}
 }
 
-// V0.update-now-fresh: the host's summary says when a release that waits
+// the host's summary says when a release that waits
 // out its quiet period installs by itself, so the fronts can offer Update
 // now before then; once it runs, nothing is due.
 func TestSummarySaysWhenTheWaitingReleaseIsDue(t *testing.T) {
@@ -446,7 +446,7 @@ func TestUpdateRecordFailure(t *testing.T) {
 	}
 }
 
-// V0.update-changelog: a release's record lists the commits since the build that runs, newest first, by one compare
+// a release's record lists the commits since the build that runs, newest first, by one compare
 // from the live build's commit.
 func TestUpdateRecordHasItsChangelog(t *testing.T) {
 	d, _, steps := newDeployer(t, "")
@@ -476,7 +476,7 @@ func TestUpdateRecordHasItsChangelog(t *testing.T) {
 	}
 }
 
-// V0.update-changelog: the list keeps the newest changesKeep and counts them all; lines that are not a commit drop.
+// the list keeps the newest changesKeep and counts them all; lines that are not a commit drop.
 func TestParseChangesKeepsTheNewest(t *testing.T) {
 	t.Parallel()
 	var b strings.Builder

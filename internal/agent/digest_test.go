@@ -32,7 +32,7 @@ func msgOf(raw M) cli.Message {
 	panic("no message")
 }
 
-// SPEC 0.5 V0.3, 13.5: the row shows the last tool; subagents are counted.
+// SPEC 13.5: the row shows the last tool; subagents are counted.
 func TestDigestActivityAndSubagents(t *testing.T) {
 	t.Parallel()
 	d := newDigest()
@@ -54,7 +54,7 @@ func TestDigestActivityAndSubagents(t *testing.T) {
 	}
 }
 
-// V0.agy-reactive-wakeup: once all open top-level tool calls return their
+// once all open top-level tool calls return their
 // tool_result (or a top-level thinking block arrives with no tools open),
 // Activity updates to "Thinking" instead of staying on a completed tool.
 func TestDigestActivityMovesToThinkingWhenToolsFinish(t *testing.T) {
@@ -96,7 +96,7 @@ func TestDigestActivityMovesToThinkingWhenToolsFinish(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.8: a PR URL printed by gh pr create links the PR.
+// a PR URL printed by gh pr create links the PR.
 func TestDigestPRFromGhPrCreate(t *testing.T) {
 	t.Parallel()
 	d := newDigest()
@@ -109,7 +109,7 @@ func TestDigestPRFromGhPrCreate(t *testing.T) {
 	if o := d.feed(result("q", []any{M{"type": "text", "text": "https://github.com/acme/app/pull/7"}})); o.PRURL != "" {
 		t.Fatalf("gh pr view must not link: %q", o.PRURL)
 	}
-	// V0.multi-pr: a command that creates several PRs links all of them.
+	// a command that creates several PRs links all of them.
 	d.feed(asst(nil, M{"type": "tool_use", "id": "m", "name": "Bash", "input": M{"command": "for r in a b; do gh pr create --fill; done"}}))
 	om := d.feed(result("m", "https://github.com/acme/a/pull/1\nhttps://github.com/acme/b/pull/2\nhttps://github.com/acme/a/pull/1\n"))
 	if len(om.PRURLs) != 2 || om.PRURLs[0] != "https://github.com/acme/a/pull/1" || om.PRURLs[1] != "https://github.com/acme/b/pull/2" {
@@ -117,7 +117,7 @@ func TestDigestPRFromGhPrCreate(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.8: only a line that is a PR URL links, as gh pr create prints
+// only a line that is a PR URL links, as gh pr create prints
 // it; a command that mentions gh pr create and prints a PR URL inside other
 // text (a test run, a grep) links nothing.
 func TestDigestPRNeedsOwnLine(t *testing.T) {
@@ -134,7 +134,7 @@ func TestDigestPRNeedsOwnLine(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.16: the CLI's task messages, in the shapes CLI 2.1.325 sends.
+// the CLI's task messages, in the shapes CLI 2.1.325 sends.
 func TestTaskFromSystem(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -155,7 +155,7 @@ func TestTaskFromSystem(t *testing.T) {
 			t.Errorf("case %d: %+v %q %v", i, k, ev, ok)
 		}
 	}
-	// V0.subagent-timeline: task_started names the Agent call (CLI 2.1.327).
+	// task_started names the Agent call (CLI 2.1.327).
 	if k, _, _ := taskFromSystem(M{"type": "system", "subtype": "task_started", "task_id": "a2", "tool_use_id": "toolu_1", "task_type": "local_agent"}); k.ToolUseID != "toolu_1" {
 		t.Errorf("tool use id %q", k.ToolUseID)
 	}
@@ -168,7 +168,7 @@ func TestTaskFromSystem(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.21: the live activity line is human-readable.
+// the live activity line is human-readable.
 func TestActivityLabels(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -198,7 +198,7 @@ func TestActivityLabels(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: only a process started with the live view registers the
+// only a process started with the live view registers the
 // Stop hook; other threads pay no extra round trip at the end of each turn.
 func TestInitHooksStopOnlyWithView(t *testing.T) {
 	t.Parallel()
@@ -211,7 +211,7 @@ func TestInitHooksStopOnlyWithView(t *testing.T) {
 	if _, ok := initHooks(false)["PreToolUse"]; !ok {
 		t.Fatal("the gate hook is gone")
 	}
-	// V0.52: the mid-turn reminder rides on PostToolUse, also only with the view.
+	// the mid-turn reminder rides on PostToolUse, also only with the view.
 	if _, ok := initHooks(false)["PostToolUse"]; ok {
 		t.Fatal("a thread without the live view registers the reminder hook")
 	}
@@ -220,7 +220,7 @@ func TestInitHooksStopOnlyWithView(t *testing.T) {
 	}
 }
 
-// V0.195: the CLI reports foreground Bash as tasks too, and a Monitor as a
+// the CLI reports foreground Bash as tasks too, and a Monitor as a
 // local_bash: is_backgrounded and the tool_use tell them apart.
 func TestTaskBackgroundAndTool(t *testing.T) {
 	t.Parallel()
@@ -237,7 +237,7 @@ func TestTaskBackgroundAndTool(t *testing.T) {
 	}
 }
 
-// V0.thread-issues: an issue URL printed by gh issue create links the issue;
+// an issue URL printed by gh issue create links the issue;
 // gh issue view links nothing.
 func TestDigestIssueFromGhIssueCreate(t *testing.T) {
 	t.Parallel()
@@ -273,7 +273,7 @@ func taskListOf(raw M) []core.Task {
 	return nil
 }
 
-// V0.state-glyphs: the activity carries a code the clients draw an icon for,
+// the activity carries a code the clients draw an icon for,
 // also when a Bash's description stands in for its command.
 func TestDigestActivityKind(t *testing.T) {
 	t.Parallel()

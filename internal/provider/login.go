@@ -20,7 +20,7 @@ import (
 	"github.com/meros/fyr/internal/pty"
 )
 
-// SPEC 0.5 V0.53: login through Fyr. For a CLI-login account Fyr runs the
+// login through Fyr. For a CLI-login account Fyr runs the
 // adapter's own login (cli.Loginer) and shows its link in Settings; the owner
 // signs in in the browser and pastes the code back. A token login runs in a
 // private throwaway folder and the token goes straight into the secret store;
@@ -49,7 +49,7 @@ const (
 // LoginDTO is what clients see of a login: never the CLI's output, never a
 // token or the code.
 type LoginDTO struct {
-	Kind  string `json:"kind"` // "token", "folder" or "mcp" (V0.provider-mcp)
+	Kind  string `json:"kind"` // "token", "folder" or "mcp"
 	State string `json:"state"`
 	// Server: the MCP server a "mcp" sign-in is for.
 	Server  string    `json:"server,omitempty"`
@@ -165,7 +165,7 @@ func (r *Registry) startLogin(id string) api.Reply {
 
 func (r *Registry) runLogin(p Provider, l *loginRun) error {
 	// Where the CLI runs. A token account's folder may hold another
-	// account's login (V0.50), so setup-token runs in a private throwaway
+	// account's login, so setup-token runs in a private throwaway
 	// folder and never touches it; a folder account logs in in its own
 	// folder ("" is the CLI's default).
 	var dir, cwd, tmp string
@@ -186,11 +186,11 @@ func (r *Registry) runLogin(p Provider, l *loginRun) error {
 	}
 	base := r.LoginEnv
 	if base == nil {
-		base = launchenv.AgentEnv(l.adapter.Caps().CredentialVars) // #167, V0.review-hangs (1)
+		base = launchenv.AgentEnv(l.adapter.Caps().CredentialVars) // #167
 	}
 	spec := l.adapter.LoginSpec(base, dir, l.kind == "token")
 	if el, ok := l.adapter.(cli.EndpointLoginer); ok {
-		spec = el.LoginSpecFor(base, dir, l.kind == "token", p.Endpoint) // V0.pi-adapter
+		spec = el.LoginSpecFor(base, dir, l.kind == "token", p.Endpoint)
 	}
 	bin := r.LoginBinary
 	if bin == "" {
@@ -302,7 +302,7 @@ func (r *Registry) watchLogin(id string, l *loginRun, cmd *exec.Cmd, out io.Read
 		l.state, l.msg = LoginTimedOut, fmt.Sprintf("The login timed out after %d minutes. Start it again.", int(r.loginTimeout().Minutes()))
 	case l.kind == "folder" && werr == nil && l.adapter.LoggedIn(cli.Auth{Kind: cli.CLILogin, ConfigDir: cwd}):
 		l.state, l.msg = LoginDone, ""
-	case l.kind == loginMCP && werr == nil: // V0.provider-mcp: the CLI keeps the server's sign-in
+	case l.kind == loginMCP && werr == nil: // the CLI keeps the server's sign-in
 		l.state, l.msg = LoginDone, ""
 	default:
 		msg := l.parse(buf[min(l.mark, len(buf)):], true).Line

@@ -164,7 +164,7 @@ func open(t *testing.T, w *Chrome, f *fakeChromium, u string) {
 	f.event("", "Target.attachedToTarget", `{"sessionId":"S","targetInfo":{"targetId":"T","type":"page","url":"about:blank"},"waitingForDebugger":false}`)
 }
 
-// V0.desktop-chromium: the app window starts on Fyr's origin (a stable app id),
+// the app window starts on Fyr's origin (a stable app id),
 // gets the bridge, the user agent and the request hooks, and only then loads
 // the page the app wants.
 func TestChromeWindowHooksComeBeforeThePage(t *testing.T) {
@@ -308,7 +308,7 @@ func TestChromeWindowReloadsACrashedPage(t *testing.T) {
 	}
 }
 
-// V0.desktop-app-boot-origin: Chromium opens a bare app window only for an
+// Chromium opens a bare app window only for an
 // --app page on a web-safe scheme; about:blank gave a tabbed browser window.
 // Every boot page is http(s), or data: while no origin is known.
 func TestChromeBootPageIsWebSafe(t *testing.T) {
@@ -426,7 +426,7 @@ func TestChromeConcurrentBoundsAndQuitRaceFree(t *testing.T) {
 	}
 }
 
-// V0.passkey-step-up: the page's {op: "confirm"} goes to the Confirm hook with
+// the page's {op: "confirm"} goes to the Confirm hook with
 // the window's own session, read from the browser's jar, and never to the push
 // bridge; a frame gets nothing.
 func TestChromeWindowConfirmSendsTheWindowsSession(t *testing.T) {

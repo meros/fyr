@@ -6,7 +6,7 @@ import "strings"
 // constants carry the wire values; tool schemas, error messages and code use
 // the constants, never the raw strings. A test greps the rest of the tree.
 
-// Phase is how far a change got (SPEC 0.5 V0.59). Working, review, landed
+// Phase is how far a change got. Working, review, landed
 // and live are in order; abandoned and reverted end a change.
 type Phase string
 
@@ -62,21 +62,21 @@ const (
 	CondChecks   CondType = "checks"
 	CondReview   CondType = "review"
 	CondConflict CondType = "conflict"
-	CondDeploy   CondType = "deploy" // the production deployment (V0.66)
+	CondDeploy   CondType = "deploy" // the production deployment
 	CondPushed   CondType = "pushed"
 	CondClean    CondType = "clean"
 	CondApproval CondType = "approval"
-	CondMerge    CondType = "mergeable" // GitHub refused a merge Fyr ran (V0.136)
+	CondMerge    CondType = "mergeable" // GitHub refused a merge Fyr ran
 
 	condActionPrefix = "action:"
 	condDeployPrefix = "deploy:"
 )
 
-// CondAction is the condition of a script action on a change (V0.60).
+// CondAction is the condition of a script action on a change.
 func CondAction(id string) CondType { return CondType(condActionPrefix + id) }
 
 // CondDeployTo is the condition of a deployment to a non-production
-// environment (V0.66).
+// environment.
 func CondDeployTo(env string) CondType { return CondType(condDeployPrefix + env) }
 
 // CondStatus is the state of one condition.
@@ -108,12 +108,12 @@ const (
 )
 
 // ChangeKinds are the kinds a stored change may have. Only code is opened
-// now (V0.changes-code-only); the others stay so old records still load.
+// now; the others stay so old records still load.
 func ChangeKinds() []ChangeKind {
 	return []ChangeKind{KindCode, KindInfra, KindHost, KindData, KindDoc, KindDesign, KindOther}
 }
 
-// OpenKinds are the kinds change_open takes (V0.changes-code-only (3)).
+// OpenKinds are the kinds change_open takes.
 func OpenKinds() []ChangeKind { return []ChangeKind{KindCode} }
 
 // Valid reports a known kind.
@@ -126,11 +126,10 @@ func (k ChangeKind) Valid() bool {
 	return false
 }
 
-// CodeOnlyReason is why Fyr ended a change that is not code
-// (V0.changes-code-only (4)), and the first half of each refusal.
+// CodeOnlyReason is why Fyr ended a change that is not code, and the first half of each refusal.
 const CodeOnlyReason = "Fyr no longer tracks changes that are not code"
 
-// The replacements of a kind or an ask that went (V0.changes-code-only (3)).
+// The replacements of a kind or an ask that went.
 const (
 	runInstead     = CodeOnlyReason + ": for a write the owner must approve (an apply, a deploy, a revert), call run_request with the command and the why."
 	askInstead     = CodeOnlyReason + ": to have the owner approve or review a document or a design, call ask."
@@ -162,7 +161,7 @@ const (
 	DecisionEffect   DecisionKind = "effect"   // an effect Fyr runs once approved (SPEC 5.10)
 )
 
-// RunKind is how an action runs (SPEC 0.5 V0.60 (2)).
+// RunKind is how an action runs.
 type RunKind string
 
 const (
@@ -171,7 +170,7 @@ const (
 	RunAgent  RunKind = "agent"  // a prompt for this thread's agent or a new thread
 )
 
-// Holders of actions besides a change (V0.60 (1)).
+// Holders of actions besides a change.
 const (
 	OnThread = "thread"
 	OnView   = "view"
@@ -184,10 +183,9 @@ const (
 	FyrDeploy = "fyr.deploy"
 )
 
-// ChangeAsk is what change_request asks the owner (V0.59 (5)): merge since
-// V0.changes-code-only, and Fyr's own deploy since V0.one-tool-vocabulary
-// (it was effect_request's). An old record may hold an open change.<ask>
-// of another word; its answer is reported as it was.
+// ChangeAsk is what change_request asks the owner: merge or Fyr's own deploy.
+// An old record may hold an open change.<ask> of another word; its answer is
+// reported as it was.
 type ChangeAsk string
 
 const (
@@ -201,7 +199,7 @@ const (
 func ChangeAsks() []ChangeAsk { return []ChangeAsk{AskMerge, AskFyrDeploy} }
 
 // TaskStatus is the state of a subagent or background task, as the CLI
-// reports it (V0.16). The CLI may report others; Fyr acts on running only.
+// reports it. The CLI may report others; Fyr acts on running only.
 type TaskStatus string
 
 const (
@@ -229,7 +227,7 @@ func OrList[T ~string](xs []T) string {
 	return strings.Join(s[:len(s)-1], ", ") + " or " + s[len(s)-1]
 }
 
-// StepStatus is where one step of the agent's plan stands (V0.agent-plan).
+// StepStatus is where one step of the agent's plan stands.
 type StepStatus string
 
 const (

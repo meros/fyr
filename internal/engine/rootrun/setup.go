@@ -1,6 +1,6 @@
 package rootrun
 
-// V0.root-any-host (decision 0051 3): what this host can do for a Run as root
+// decision 0051 3: what this host can do for a Run as root
 // press, and adding a client's key to its root helper. A front sends the key
 // a phone made as an offer; the owner's press then asks for their password on
 // this host's own screen (pkexec fyr-root key add), or they run fyr root key
@@ -248,7 +248,7 @@ func (r *Root) addKey(bin string, k roothelper.Key) error {
 	if r.RootWrap != nil {
 		wrap = r.RootWrap()
 	}
-	if len(wrap) > 0 { // V0.root-user-scope
+	if len(wrap) > 0 {
 		env, err := exec.LookPath("env")
 		if err != nil {
 			env = "/usr/bin/env"

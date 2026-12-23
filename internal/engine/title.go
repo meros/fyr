@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// Regenerate title (V0.108): Fyr asks a small model for a thread title from
+// Regenerate title: Fyr asks a small model for a thread title from
 // the thread's conversation so far. The owner's press runs it as an effect
 // and lands its result as core.KindTitleMade; the agent's thread_rename
 // {regenerate: true} runs it in the tool call.
@@ -56,14 +56,14 @@ func titleText(evs []store.Event) string {
 		case turnUser:
 			s := strings.TrimSpace(t.Text)
 			if label, prompt, ok := core.PressBrief(s); ok && first {
-				// V0.press-thread-title (1): the press that started the thread
+				// the press that started the thread
 				// is its brief: the label and the prompt, without Fyr's frame.
 				s = strings.TrimSpace(label + "\n" + prompt)
 			} else if strings.HasPrefix(s, "[Fyr]") {
 				first = false
-				continue // V0.auto-title (5): Fyr's own notices say nothing of the work
+				continue // Fyr's own notices say nothing of the work
 			}
-			// V0.auto-title (5): an attachment is named once, so a message that
+			// an attachment is named once, so a message that
 			// is only a screenshot reads as one and the title comes from the work.
 			// A pasted image is counted and also stored as a file.
 			img, other := t.Images > 0, false
@@ -96,16 +96,16 @@ func titleText(evs []store.Event) string {
 }
 
 // errNoConversation: the thread has nothing to title from yet, so Fyr's
-// goal title stays due (V0.press-thread-title (3)).
+// goal title stays due.
 var errNoConversation = errors.New("the thread has no conversation yet")
 
 // makeTitle runs one title call for a thread: one at a time per thread. keep gives the call the current title to keep unless the goal
-// moved (V0.auto-title (2)).
+// moved.
 func (e *Engine) makeTitle(threadID string, keep bool) (string, error) {
 	if e.Titler == nil {
 		return "", errors.New("this host has no title maker")
 	}
-	// V0.auto-title: a call waits for the one in flight (Fyr's start title
+	// a call waits for the one in flight (Fyr's start title
 	// and the goal's, or an owner's press, can meet), for as long as a call
 	// may take.
 	bgCtx := e.context()
@@ -187,12 +187,10 @@ func firstLine(evs []store.Event) string {
 	return ""
 }
 
-// titleContext is what the title call reads before the conversation
-// (V0.auto-title (2)): the current title when it is to be kept, and the
+// titleContext is what the title call reads before the conversation: the current title when it is to be kept, and the
 // titles of the thread's changes, which say what is being built. A title
 // that is still the first message's line (placeholder) is not kept: no
-// model made it, and the goal call kept it word for word
-// (V0.auto-title-timely (2)).
+// model made it, and the goal call kept it word for word.
 func (e *Engine) titleContext(threadID string, keep bool, placeholder string) string {
 	th, ok := e.Thread(threadID)
 	if !ok {
@@ -230,14 +228,14 @@ func (e *Engine) regenerateTitle(threadID string) {
 	}
 }
 
-// autoTitle is Fyr's own title call (V0.auto-title): its result lands as a
+// autoTitle is Fyr's own title call: its result lands as a
 // made title by Fyr; a failure is only logged.
 func (e *Engine) autoTitle(threadID, when string) {
 	title, err := e.makeTitle(threadID, when == core.TitleAutoGoal)
 	if err != nil {
 		log.Printf("thread %s: automatic title (%s): %v", threadID, when, err)
 		if errors.Is(err, errNoConversation) && when == core.TitleAutoGoal {
-			// V0.press-thread-title (3): the goal title stays due.
+			// the goal title stays due.
 			made := core.TitleMade{By: core.ByFyr, Auto: when, Error: err.Error(), Again: true}
 			if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsTitle), Kind: core.KindTitleMade, Thread: threadID, Args: made}); err != nil {
 				log.Printf("thread %s: automatic title: %v", threadID, err)

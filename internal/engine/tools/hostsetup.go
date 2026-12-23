@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// host_setup (SPEC 0.5 V0.208): an agent run on the host picks the icon
+// host_setup: an agent run on the host picks the icon
 // and colour of the host's mark that the owner has not set.
 
 // hostSetupHost is what host_setup does on the engine.

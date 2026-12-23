@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.agent-local-time: the prompt names the owner's time zone and asks for
+// the prompt names the owner's time zone and asks for
 // local time; a setup without a zone says nothing about it.
 func TestPromptZone(t *testing.T) {
 	t.Parallel()

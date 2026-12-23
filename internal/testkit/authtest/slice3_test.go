@@ -1,6 +1,6 @@
 package authtest_test
 
-// Decision 0030 slice 3 (V0.158): the roster, the pinned link, the tailnet pairs.
+// Decision 0030 slice 3: the roster, the pinned link, the tailnet pairs.
 // Real fyrds on a fake tailnet: each has its own tailscaled, a Serve endpoint
 // that the others reach over HTTPS with a test CA, and a peer port on loopback.
 

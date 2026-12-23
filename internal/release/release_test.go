@@ -94,7 +94,7 @@ func TestParseSumsRefusesPaths(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh: the key a host verifies with is named by its
+// the key a host verifies with is named by its
 // fingerprint, the same for the same key and different for another.
 func TestFingerprint(t *testing.T) {
 	_, pub := keys(t)
@@ -115,7 +115,7 @@ func TestFingerprint(t *testing.T) {
 	}
 }
 
-// V0.versioned-releases: version tags and their order.
+// version tags and their order.
 func TestParseVersionAndOrder(t *testing.T) {
 	for _, bad := range []string{"", "v", "1.2.3", "v1.2", "v1.2.3.4", "v01.2.3", "v1.2.3-", "v1.2.3-rc..1", "build-0123456789ab", "deployable", "v1.2.x"} {
 		if IsVersion(bad) {

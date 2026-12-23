@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.approval-rule-suggest (1): a shape is the program and its plain
+// a shape is the program and its plain
 // subcommand words of one simple command, never wider than what was allowed.
 func TestApprovalShape(t *testing.T) {
 	for _, c := range []struct {
@@ -68,7 +68,7 @@ func TestApprovalShape(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.approval-rule-suggest (1): one leading cd into the thread's
+// one leading cd into the thread's
 // folder or its worktrees is taken off before shaping; any other cd is not.
 func TestApprovalShapeCd(t *testing.T) {
 	const root, wt = "/src/acme", "/src/acme/.claude/worktrees/feat-x"
@@ -112,7 +112,7 @@ func TestApprovalShapeCd(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.approval-rule-suggest (2, 3): five owner allows in a row offer
+// five owner allows in a row offer
 // the line; a deny resets; Not this stops it; Add rule appends the line.
 func TestRuleTally(t *testing.T) {
 	const key = "gh-local-mark review"
@@ -184,7 +184,7 @@ func TestRuleTally(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.approval-rule-suggest (2): the tally is bounded.
+// the tally is bounded.
 func TestRuleTallyBounded(t *testing.T) {
 	p := &Project{ID: "p1", Name: "acme"}
 	for i := range maxRuleTally + 10 {

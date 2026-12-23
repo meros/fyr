@@ -119,7 +119,7 @@ func TestAddingAKeyShowsItsFingerprintAndChecksItFirst(t *testing.T) {
 
 func b64url(p []byte) string { return base64.RawURLEncoding.EncodeToString(p) }
 
-// V0.root-key: fyr root key add with no file takes the key a phone made from
+// fyr root key add with no file takes the key a phone made from
 // Fyr's owner socket: the only one that waits, or the one its fingerprint
 // names; one the helper has already is skipped.
 func TestFyrRootKeyAddTakesThePhonesKey(t *testing.T) {
@@ -163,7 +163,7 @@ func TestFyrRootKeyAddTakesThePhonesKey(t *testing.T) {
 	}
 }
 
-// V0.root-any-host: a key offered to this host is found without an owner
+// a key offered to this host is found without an owner
 // socket (a host that serves no web page has none); one the helper has is not.
 func TestFyrRootKeyAddTakesAKeyOfferedToThisHost(t *testing.T) {
 	data := t.TempDir()

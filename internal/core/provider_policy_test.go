@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Decision 0046, V0.provider-policy: EffectiveProviders is the project's
+// Decision 0046, EffectiveProviders is the project's
 // policy, and the zero policy without one.
 func TestProviderPolicyEffective(t *testing.T) {
 	t.Parallel()
@@ -35,10 +35,9 @@ func TestProviderPolicyEffective(t *testing.T) {
 	}
 }
 
-// Decision 0046, V0.provider-policy: project.update accepts providers, validates
+// Decision 0046, project.update accepts providers, validates
 // PickMode, QuotaFallback and duplicate (Profile, Model, Effort) tuples, and a
-// client's top-level profile/model/effort edit the first Primary entry
-// (V0.providers-one-form).
+// client's top-level profile/model/effort edit the first Primary entry.
 func TestProviderPolicyUpdateValidation(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)

@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.short-class: a short job passes a head that has waited past the backfill
+// a short job passes a head that has waited past the backfill
 // cap and is no pass of it, but a low one never passes a high head.
 func TestShortClassBackfillsPastTheCap(t *testing.T) {
 	now := time.Date(2026, 12, 22, 11, 0, 0, 0, time.UTC)

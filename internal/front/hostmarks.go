@@ -16,8 +16,8 @@ import (
 	"github.com/meros/fyr/internal/principal"
 )
 
-// SPEC V0.171: the owner's host marks, an icon and a colour per host by its
-// install id. As the host order (V0.132), they are the owner's, not this
+// the owner's host marks, an icon and a colour per host by its
+// install id. As the host order, they are the owner's, not this
 // front's: front.hostMark changes one host's mark, the front writes the whole
 // set, stamped now, to every host it follows (host.hostMarks, newest wins),
 // keeps a copy, and every front reads the newest from its hosts. The state's
@@ -32,7 +32,7 @@ const (
 type hostMark struct {
 	Icon  string `json:"icon,omitempty"`
 	Color string `json:"color,omitempty"`
-	// By says who set each field (V0.208). Setup is the host's last setup
+	// By says who set each field. Setup is the host's last setup
 	// run; it is only in what the browsers get.
 	By    hostkinds.HostMarkBy `json:"by,omitzero"`
 	Setup *core.ProjectSetup   `json:"setup,omitempty"`
@@ -87,7 +87,7 @@ func (f *Front) newestMarksLocked() hostMarks {
 	return o
 }
 
-// agentMarkOf reads what a host's agent set from its state (V0.208).
+// agentMarkOf reads what a host's agent set from its state.
 func agentMarkOf(v any) hostMark {
 	m, _ := v.(map[string]any)
 	var o hostMark
@@ -103,7 +103,7 @@ func agentMarkOf(v any) hostMark {
 	return o
 }
 
-// shownMark is one host's mark as it shows (V0.208): the owner's fields, and
+// shownMark is one host's mark as it shows: the owner's fields, and
 // the agent's value in each field the owner has not set.
 func shownMark(own, agent hostMark) hostMark {
 	m := own
@@ -190,7 +190,7 @@ func (f *Front) catchUpMarksLocked(l *link) {
 // the whole set stamped now and written to every online host and kept here.
 // A field that differs from what shows becomes the owner's, an emptied one too
 // (the automatic value, which no agent replaces); a field sent unchanged stays
-// whoever's it was (V0.208, as a project's fields).
+// whoever's it was (as a project's fields).
 func (f *Front) hostMarkCommand(w http.ResponseWriter, r *http.Request, commandID string, args map[string]any) {
 	actor, origin := f.principalOf(r), originOf(r)
 	f.frontCommand(w, r, commandID, func() (int, api.Reply) {

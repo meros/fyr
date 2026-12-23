@@ -1,4 +1,4 @@
-// Package roothelper is fyr-root (decision 0051, V0.root-helper): a small
+// Package roothelper is fyr-root (decision 0051): a small
 // program that runs as root, started by a systemd socket, and runs one
 // script once after the owner approved exactly that script with a passkey.
 //

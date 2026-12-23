@@ -1,4 +1,4 @@
-// V0.heavy-nix-and-pre-push: default Nix flake/flag patterns and git pre-push
+// default Nix flake/flag patterns and git pre-push
 // hook inspection in Scripts.
 package heavy
 

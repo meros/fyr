@@ -1,4 +1,4 @@
-// V0.guard-own-limits: a stall that a cgroup of the agents makes at its own
+// a stall that a cgroup of the agents makes at its own
 // memory.high (a job's limit, a thread's budget) is not the agents' stall;
 // the slice at its own memory.high, another cgroup's stall and the unit near
 // oomd's limit still are.

@@ -10,9 +10,9 @@ import (
 	"testing/fstest"
 )
 
-// SPEC 0.5 V0.81: a client-only deploy swaps the served client and its
+// a client-only deploy swaps the served client and its
 // buildId without a restart; open streams close, so each page reconnects,
-// reads the new buildId in hello and reloads (V0.13). A client without
+// reads the new buildId in hello and reloads. A client without
 // index.html is refused and the old one stays.
 func TestSetClientSwapsWithoutRestart(t *testing.T) {
 	t.Parallel()

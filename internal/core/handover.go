@@ -5,12 +5,12 @@ import (
 	"time"
 )
 
-// The data of a trans-host handover (decision 0039, V0.trans-host-handover),
-// shared by the agent manager, the engine and the server (V0.engine-boundaries).
+// The data of a trans-host handover (decision 0039),
+// shared by the agent manager, the engine and the server.
 
 // HandoverGit summarizes the source checkout's git state so the handover
 // dialog can inform the owner about uncommitted/unpushed work and the target
-// host can inject host-move context (decision 0039, V0.trans-host-handover).
+// host can inject host-move context (decision 0039).
 type HandoverGit struct {
 	Repo     string `json:"repo,omitempty"`
 	Branch   string `json:"branch,omitempty"`
@@ -23,7 +23,7 @@ type HandoverGit struct {
 }
 
 // HandoverInReq asks the target host's agent manager to bring a newly imported
-// thread live via the 3-rung ladder (decision 0039, V0.trans-host-handover).
+// thread live via the 3-rung ladder (decision 0039).
 type HandoverInReq struct {
 	FromHostID     string
 	FromHostName   string
@@ -57,7 +57,7 @@ type HandoverInResult struct {
 
 func init() {
 	register(&OwnerCommand{Name: "thread.handover", Label: "Hand over",
-		// SPEC 0.5 V0.45, decision 0013: only the owner starts it; the host
+		// decision 0013: only the owner starts it; the host
 		// moves the context by the first rung that works.
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if r := notArchived(t, v, now); r != "" {
@@ -83,7 +83,7 @@ func init() {
 			if p == t.Profile {
 				return Result{}, fmt.Errorf("%w: the thread already runs on %s", ErrBadArgs, p)
 			}
-			// V0.handover-revives-settled: handing over revives a settled or
+			// handing over revives a settled or
 			// snoozed thread (keeping Failure until handover.done so a failed
 			// handover does not lose the failure).
 			t.Settle = Settle{}
@@ -93,7 +93,7 @@ func init() {
 			t.Handover = &Handover{To: p, Model: a.Str("model"), At: now}
 			v.SeenAt = now
 			e := Effect{Kind: EffectHandover, ModelFx: &ModelFx{Model: a.Str("model")}, HandoverFx: &HandoverFx{Profile: p}}
-			// V0.model-choice: the effort the owner picked for the target; absent keeps the thread's
+			// the effort the owner picked for the target; absent keeps the thread's
 			if _, ok := a["effort"]; ok {
 				eff := a.Str("effort")
 				t.Handover.Effort, e.ModelFx.Effort = &eff, &eff
@@ -103,7 +103,7 @@ func init() {
 }
 
 // reduceThreadHandedOver marks the source thread handed over to another host
-// and settles it (decision 0039, V0.trans-host-handover).
+// and settles it (decision 0039).
 func reduceThreadHandedOver(r Rec, in Input, now time.Time) (Result, error) {
 	a := mapArgs(in)
 	toHostID := a.Str("toHostId")
@@ -148,21 +148,21 @@ func reduceThreadHandedOver(r Rec, in Input, now time.Time) (Result, error) {
 const (
 	KindHandoverFailed   = "handover.failed"
 	KindHandoverDone     = "handover.done"
-	KindThreadHandedOver = "thread.handedOver" // decision 0039, V0.trans-host-handover
+	KindThreadHandedOver = "thread.handedOver" // decision 0039
 )
 
 type HandoverDoneArgs struct {
 	Profile, Model, SessionID string
-	// Effort is the thread's effort from now on (V0.model-choice); nil keeps it.
+	// Effort is the thread's effort from now on; nil keeps it.
 	Effort *string
 	Data   map[string]any
 	// HostNotice, when non-empty, is queued into Feed with urgency Next
 	// so a resumed session learns about a cross-host move on its next
-	// turn (decision 0039, V0.trans-host-handover).
+	// turn (decision 0039).
 	HostNotice string
 	// FirstText, when non-empty, is Fyr's first message to the new session
-	// (decision 0046 §5, V0.auto-quota-fallback; replaces FirstMessage bool).
-	// KindHandoverDone emits ONE ordered [FirstText, ...releaseHeld] Effects
+	// (decision 0046 §5, replaces FirstMessage bool).
+	// KindHandoverDone emits ONE ordered [FirstText,...releaseHeld] Effects
 	// slice and marks the thread Starting before afterSteps runs, eliminating
 	// races between FirstText and releaseHeld while preserving SnoozeWhenDone
 	// and SettleWhenDone.
@@ -203,7 +203,7 @@ func init() {
 			if a.FirstText != "" {
 				fx = append(fx, Effect{Kind: EffectSend, SendFx: &SendFx{Text: a.FirstText, From: FromHandover}})
 			}
-			// V0.quota-account-out: the thread left the out account; what the
+			// the thread left the out account; what the
 			// owner wrote meanwhile goes to the new agent, strictly after FirstText.
 			fx = append(fx, releaseHeld(t, now)...)
 			if len(fx) > 0 {

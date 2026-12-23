@@ -1,4 +1,4 @@
-// Package lockwatch finds fyrd's stalls (SPEC 0.5 V0.147): mutexes that
+// Package lockwatch finds fyrd's stalls: mutexes that
 // record who holds them and since when, operations (an HTTP request, an
 // engine step) that record when they started, and a watchdog that writes
 // every goroutine's stack to a file when one of them takes too long.
@@ -32,7 +32,7 @@ type Mutex struct {
 	// Unwatched disables holder tracking for tight single-goroutine test simulations.
 	Unwatched bool
 	// Held, when set, is told how long each hold lasted and which function
-	// took the lock (V0.settled-lock-cost: a test's budget on hold time).
+	// took the lock (a test's budget on hold time).
 	// Set it before the mutex is shared.
 	Held func(where uintptr, d time.Duration)
 }

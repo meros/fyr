@@ -1,6 +1,6 @@
-// fyrd is the Fyr daemon (SPEC 0.5). It runs as a host (runs threads), a
+// fyrd is the Fyr daemon. It runs as a host (runs threads), a
 // front (serves the client from a list of hosts) or both, the default
-// (decision 0016, V0.51).
+// (decision 0016).
 //
 //	fyrd [serve] [-role both|host|front] [-listen 127.0.0.1:7777] [-hosts name=url,…] [-host-listen ADDR] [-data DIR] [-web DIR]
 //
@@ -53,12 +53,12 @@ func main() {
 		return
 	}
 	if cmd == "serve" && len(args) > 0 && (args[0] == "--version" || args[0] == "-version") {
-		// V0.versioned-releases: the version, or the build on main.
+		// the version, or the build on main.
 		os.Stdout.WriteString(versionLine() + "\n")
 		return
 	}
 	if cmd == "version" {
-		// V0.81: the deployer on live hosts reads a new build's id over a pipe
+		// the deployer on live hosts reads a new build's id over a pipe
 		// with `fyrd version` and checks HasPrefix(out, id); keep bare BuildID
 		// on non-TTY stdout so self-updates stay compatible, while aligning
 		// interactive terminal output with `fyrd --version` and `fyr version`.
@@ -73,7 +73,7 @@ func main() {
 	ownerLogin := fl.String("owner-login", "", "Tailscale login allowed over the tailnet (default from config ownerLogin)")
 	role := fl.String("role", "", "host, front or both (default from config role, else both)")
 	hostsFlag := fl.String("hosts", "", "ignored, with a note (V0.observe-gone): a front follows the hosts it is paired with")
-	// V0.retire-discovery: the tailnet discovery that probed these is gone; the flag is
+	// the tailnet discovery that probed these is gone; the flag is
 	// still accepted, so a unit that passes it starts.
 	peersFlag := fl.String("peers", "", "ignored (V0.123's discovery was removed; installs pair instead)")
 	runnerFlag := fl.String("runner", "", "use this runner socket even when it is not this install's launcher's (#167; development)")
@@ -90,7 +90,7 @@ func main() {
 	} else if le.Launcher {
 		log.Printf("launcher: pid %d, runner %q", os.Getppid(), le.Runner)
 	}
-	// V0.updater-token-only: github.env's token is the updater's; take it out
+	// github.env's token is the updater's; take it out
 	// of the environment before anything starts, so gh (Setup, polls, the
 	// agents) uses its own login and `gh auth login` can run.
 	updaterToken = deploy.TakeEnvToken()
@@ -100,7 +100,7 @@ func main() {
 		log.Fatal(err)
 	}
 	// A systemd unit has a minimal PATH; agents need the user's tools: the
-	// config's agentPath, the login shell's PATH (V0.linux-without-nix) and
+	// config's agentPath, the login shell's PATH and
 	// the profile folders that exist (decision 0007).
 	if u := os.Getenv("USER"); u != "" || home() != "" {
 		if u == "" {
@@ -124,7 +124,7 @@ func main() {
 	if *wellKnownListen != "" {
 		cfg.WellKnownListen = *wellKnownListen
 	}
-	// V0.config-validate: every problem is said once, here, before any
+	// every problem is said once, here, before any
 	// wiring; a fatal one stops fyrd.
 	problems := cfg.validate()
 	for _, p := range problems {
@@ -152,7 +152,7 @@ func main() {
 		serveFront(cfg, webFS, hostName, *data)
 		return
 	}
-	// V0.80: the daemon moves to server/ before it starts anything; every
+	// the daemon moves to server/ before it starts anything; every
 	// agent then starts in agents/<thread>/. Off (and logged) without the
 	// module's cgroups or a delegated cgroup.
 	var tree *cgroup.Tree
@@ -163,7 +163,7 @@ func main() {
 		}
 		tree = cgroup.Setup(cgroup.Options{Budget: budget, Logf: log.Printf, OomdLimit: cgroup.UnitOomdLimit})
 	}
-	// V0.90: the launcher's runner holds the agent processes. Its list
+	// the launcher's runner holds the agent processes. Its list
 	// comes before the restart repair, which leaves their runs live.
 	var rn *kept
 	if cmd == "serve" {
@@ -189,7 +189,7 @@ func runHost(cmd string, cfg config, webFS fs.FS, hostName, data string, tree *c
 }
 
 // serve runs the host until a signal: its agents, effects and pollers, the
-// host protocol, and in role both the front on the same port (V0.51). It
+// host protocol, and in role both the front on the same port. It
 // returns the process exit code so deferred cleanups run before os.Exit.
 //
 // It is fyrd's composition root: each wire* step takes what it needs as
@@ -200,7 +200,7 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	ln := listenLoopback(cfg.Listen)
 	att := &attach.Store{Dir: filepath.Join(data, "attachments")}
 	eng.Attach = att
-	// V0.19: screenshots for the show tool, with one Chrome started on demand.
+	// screenshots for the show tool, with one Chrome started on demand.
 	if bin := preview.FindChrome(); bin != "" {
 		shooter := &preview.Chrome{Bin: bin, Dir: filepath.Join(data, "chrome")}
 		eng.Shooter = shooter
@@ -216,10 +216,10 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	wireProjects(b, mgr)
 	hp := wireHeavy(b, mgr)
 	wireGuard(b, mgr, hp)
-	eng.ResumeFreezeAll() // V0.freeze-all: a freeze the owner left holds across the restart
+	eng.ResumeFreezeAll() // a freeze the owner left holds across the restart
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	go cfg.watch.run(ctx, cfg.configEvery()) // V0.180: say when the config changed under fyrd
+	go cfg.watch.run(ctx, cfg.configEvery()) // say when the config changed under fyrd
 	// SIGHUP stops with exit 75: the launcher switches to a next build that
 	// scripts/update.sh linked (with its probation and rollback), or restarts
 	// the current one.
@@ -249,7 +249,7 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	mgr.Closing()              // before the servers drain: an agent that dies now died with the host
 	hp.stops.ResumeStopped()   // non-cgroup hosts: resume guard-stopped processes
 	hp.groups.ThawAtShutdown() // cgroup hosts: thaw guard-frozen leaves (owner FreezeAll stays frozen across restarts)
-	mcpSrv.Close()             // V0.tool-reload: each CLI connects again to the next fyrd
+	mcpSrv.Close()             // each CLI connects again to the next fyrd
 	sctx, cancel := context.WithTimeout(context.Background(), shutdownWait)
 	defer cancel()
 	srvs.shutdown(sctx)
@@ -264,10 +264,10 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	return dep.ExitCode()
 }
 
-// serveFront runs fyrd as a front only (V0.51): the client and the browser
+// serveFront runs fyrd as a front only: the client and the browser
 // API, from the configured hosts; no threads, no store.
 func serveFront(cfg config, webFS fs.FS, name, data string) {
-	// V0.54: a front keeps device data only (push keys and subscriptions).
+	// a front keeps device data only (push keys and subscriptions).
 	st, err := store.Open(filepath.Join(data, "fyr.db"))
 	if err != nil {
 		log.Fatal(err)
@@ -276,7 +276,7 @@ func serveFront(cfg config, webFS fs.FS, name, data string) {
 	ln := listenLoopback(cfg.Listen)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	go cfg.watch.run(ctx, cfg.configEvery()) // V0.180: say when the config changed under fyrd
+	go cfg.watch.run(ctx, cfg.configEvery()) // say when the config changed under fyrd
 	key := installKey(data)
 	primary := &servers{}
 	extra := &servers{onErr: func(error) {}} // a side socket that stops does not end a front
@@ -295,8 +295,7 @@ func serveFront(cfg config, webFS fs.FS, name, data string) {
 	<-fe.done // the cache is written
 }
 
-// kept is the launcher's runner and the processes it held at the start
-// (V0.90).
+// kept is the launcher's runner and the processes it held at the start.
 type kept struct {
 	rc    *runner.Client
 	procs []runner.Proc
@@ -304,13 +303,13 @@ type kept struct {
 
 // keptProcs asks the runner at sock for its processes. Without a runner, or
 // with one this build cannot speak to, it returns nil and the agents run as
-// fyrd's children (a deploy then drains, V0.13).
+// fyrd's children (a deploy then drains).
 func keptProcs(sock string) *kept {
 	if sock == "" {
 		return nil
 	}
 	rc := &runner.Client{Path: sock}
-	procs, err := rc.ListWait(runnerListWait) // V0.90 (3): never miss a kept process
+	procs, err := rc.ListWait(runnerListWait) // never miss a kept process
 	if err != nil {
 		log.Printf("runner: %v; agents run as fyrd's children", err)
 		return nil
@@ -333,8 +332,7 @@ func (k *kept) client() *runner.Client {
 	return k.rc
 }
 
-// checkModels asks each provider that can run for its models once a day
-// (V0.120): a minute after the start, then every hour for the ones due.
+// checkModels asks each provider that can run for its models once a day: a minute after the start, then every hour for the ones due.
 func checkModels(ctx context.Context, reg *provider.Registry) {
 	t := time.NewTimer(time.Minute)
 	defer t.Stop()
@@ -349,8 +347,7 @@ func checkModels(ctx context.Context, reg *provider.Registry) {
 	}
 }
 
-// releaseKey is the key releases verify with, for Settings → Updates
-// (V0.release-without-gh): its fingerprint, whether it is built in, and why
+// releaseKey is the key releases verify with, for Settings → Updates: its fingerprint, whether it is built in, and why
 // it is not a key.
 func releaseKey(r *deploy.Releases) server.ReleaseKey {
 	fp, builtIn, err := r.KeyInfo()

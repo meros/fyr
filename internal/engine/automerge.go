@@ -10,7 +10,7 @@ import (
 )
 
 // autoMergeKey is the host kv key of the repos the owner opted in to
-// auto-merge (V0.102): a JSON list of owner/name in lower case.
+// auto-merge: a JSON list of owner/name in lower case.
 const autoMergeKey = "autoMerge.repos"
 
 // AutoMergeRepo is one row of the setting: a repo Fyr knows from a PR, or one
@@ -101,7 +101,7 @@ func (e *Engine) AutoMergeRepos() []AutoMergeRepo {
 			add(&t.Changes[i])
 		}
 	}
-	for _, r := range e.cold { // V0.cold-threads-engine: a row keeps its changes' PRs
+	for _, r := range e.cold { // a row keeps its changes' PRs
 		if r.t.ArchivedAt != nil {
 			continue
 		}
@@ -120,12 +120,12 @@ func (e *Engine) AutoMergeRepos() []AutoMergeRepo {
 }
 
 // autoApprove sends the approval of each of the thread's merge asks that Fyr
-// may merge now, in a repo of the setting (V0.102). publish calls it after
+// may merge now, in a repo of the setting. publish calls it after
 // every Input, so an ask approves when its checks turn green, when the run
 // ends, or when the owner turns the setting on.
 func (e *Engine) autoApprove(id string) {
 	e.mu.Lock()
-	if e.frozenAllSince != nil { // V0.freeze-all: the asks wait for the thaw
+	if e.frozenAllSince != nil { // the asks wait for the thaw
 		e.mu.Unlock()
 		return
 	}
@@ -135,7 +135,7 @@ func (e *Engine) autoApprove(id string) {
 		vouches = e.trainVouchesLocked(t)
 	}
 	e.mu.Unlock()
-	// V0.fresh-ci: a passed train's word comes first; its Apply runs this
+	// a passed train's word comes first; its Apply runs this
 	// again, which then finds the ask fresh.
 	for _, in := range vouches {
 		if _, err := e.Apply(in); err != nil {
@@ -151,7 +151,7 @@ func (e *Engine) autoApprove(id string) {
 	if t != nil && len(t.Decisions) > 0 && len(e.autoMerge) > 0 {
 		for _, a := range core.AutoMergeAsks(t) {
 			if e.autoMerge[core.RepoKey(a.Repo)] && !e.trainHoldsLocked(a.Repo, decisionByID(t, a.Decision)) {
-				asks = append(asks, a) // V0.merge-train: a passed train merges in its order
+				asks = append(asks, a) // a passed train merges in its order
 			}
 		}
 	}

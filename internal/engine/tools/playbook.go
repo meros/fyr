@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// project_learn (V0.project-playbook): an agent reads or writes its
+// project_learn: an agent reads or writes its
 // project's playbook.
 
 // ProjectLearnArgs are project_learn's arguments.

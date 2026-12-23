@@ -1,6 +1,6 @@
 package front
 
-// Settings → Hosts (decision 0030 3.6, V0.159): the installs this one is paired
+// Settings → Hosts (decision 0030 3.6): the installs this one is paired
 // with and how each came in, the tailnet nodes that are not (and why), and the
 // owner's invite, both ways: Pair (open an invite here) and Add (type one from
 // another install). Desktop and phone from the same page.

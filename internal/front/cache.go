@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// The front's cache on disk (SPEC 0.5 V0.54, decision 0016): the last state
+// The front's cache on disk (decision 0016): the last state
 // of each host, so a host that is offline when the front starts still shows
 // its threads, marked offline and read-only. One file per host, written
 // when its state changed (#22): checked every saveEvery, a host's file at
@@ -32,10 +32,10 @@ type cacheFile struct {
 	SavedAt  time.Time                  `json:"savedAt"`
 	Online   bool                       `json:"online"`
 	Since    time.Time                  `json:"since"` // the last time the front had the host online
-	Raw      map[string]json.RawMessage `json:"raw"`   // V0.front-raw-threads: kept as the host sent them
+	Raw      map[string]json.RawMessage `json:"raw"`   // kept as the host sent them
 	Projects []map[string]any           `json:"projects"`
 	Env      map[string]any             `json:"env"`
-	// Settings: the host's last settings reads (V0.127), by path.
+	// Settings: the host's last settings reads, by path.
 	Settings map[string]settingsRead `json:"settings,omitempty"`
 }
 
@@ -131,7 +131,7 @@ func (f *Front) save(now time.Time, force bool) {
 		}
 		c := cacheFile{Name: l.name(), Online: l.online, Since: l.since,
 			Projects: l.projects, Env: l.env, Settings: l.settings}
-		// V0.front-raw-threads: the sum covers the small parts as JSON and
+		// the sum covers the small parts as JSON and
 		// each thread's bytes as the host sent them, so an unchanged host
 		// costs a hash, not an encoding of its threads.
 		head, err := json.Marshal(c)

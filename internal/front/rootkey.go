@@ -1,9 +1,9 @@
 package front
 
-// V0.root-key (decision 0051 3, slice 2): a signed-in client makes a passkey
+// decision 0051 3, slice 2: a signed-in client makes a passkey
 // for Run as root, and the owner adds it at the machine with root's own
 // proof (fyr root key add). The front keeps the key's public half and
-// shows whether this machine's helper (fyr-root, V0.root-helper) has it.
+// shows whether this machine's helper (fyr-root) has it.
 // No route here adds a key to the helper: there is no way to.
 
 import (
@@ -179,7 +179,7 @@ func (f *Front) rootKeyAPI(mux *access.Mux, need browserGuard) {
 		later := f.forgetRootKeysEverywhere([]string{k.ID})
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "later": later})
 	})
-	// V0.root-any-host: this client's key goes to the host that should take
+	// this client's key goes to the host that should take
 	// it. The front sends its own record of the key, never one from the page.
 	send := func(ask bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -251,8 +251,7 @@ func (f *Front) ownRootKey(client, id string) (session.RootKey, bool) {
 	return session.RootKey{}, false
 }
 
-// rootRemovalsKey keeps the keys that hosts still have to drop, by host id
-// (V0.root-any-host): a host that is away when a key is removed would
+// rootRemovalsKey keeps the keys that hosts still have to drop, by host id: a host that is away when a key is removed would
 // otherwise let a lost phone run as root there once it is back.
 const rootRemovalsKey = "front.rootRemovals"
 
@@ -355,8 +354,7 @@ func (f *Front) dropRootKeys(l *link, ids []string) bool {
 // forgetRootKeysEverywhere takes Run as root keys (a signed-out client's, or
 // one the owner removed) out of this machine's helper and out of the helper
 // of every host this front follows (0051 3). A host that does not answer
-// owes the removal, which is kept across a restart and sent when it is back
-// (V0.root-any-host); it returns those hosts' names.
+// owes the removal, which is kept across a restart and sent when it is back; it returns those hosts' names.
 func (f *Front) forgetRootKeysEverywhere(ids []string) []string {
 	for _, id := range ids {
 		if c, err := roothelper.Dial(f.rootSocket()); err == nil {

@@ -21,7 +21,7 @@ func TestS1GateHookHearsBashCommands(t *testing.T) {
 	}
 }
 
-// V0.209: a reason from OnBash (a full host) refuses the command with that reason, for the agent to read.
+// a reason from OnBash (a full host) refuses the command with that reason, for the agent to read.
 func TestH174GateHookRefusesWithTheReason(t *testing.T) {
 	t.Parallel()
 	m := New(&stubHost{}, Config{})
@@ -42,7 +42,7 @@ func TestH174GateHookRefusesWithTheReason(t *testing.T) {
 	}
 }
 
-// V0.209: the gate passes the call's id and whether it runs in the background, and the end of the call is heard from
+// the gate passes the call's id and whether it runs in the background, and the end of the call is heard from
 // the PostToolUse hook and from the stream's tool_result, a failed one's too.
 func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 	t.Parallel()
@@ -65,7 +65,7 @@ func TestV209TheCallsStartAndEndAreHeard(t *testing.T) {
 	}
 }
 
-// V0.job-limits: a runner that ignores its cgroup gets the gate hook's notice as context; the command still runs.
+// a runner that ignores its cgroup gets the gate hook's notice as context; the command still runs.
 func TestJobLimitsGateHookNamesTheWorkerFlag(t *testing.T) {
 	t.Parallel()
 	m := New(&stubHost{}, Config{})

@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.80: the unit splits into server/ and agents/, each thread runs in agents/<id>/, and Fyr runs as
+// the unit splits into server/ and agents/, each thread runs in agents/<id>/, and Fyr runs as
 // before without a delegated cgroup. The cgroupfs here is a plain directory.
 package hostload
 

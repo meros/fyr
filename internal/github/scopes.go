@@ -1,7 +1,6 @@
 package github
 
-// V0.workflow-scope: GitHub refuses a merge of a PR that edits
-// .github/workflows/ by an OAuth login without the workflow scope. Fyr
+// GitHub refuses a merge of a PR that edits.github/workflows/ by an OAuth login without the workflow scope. Fyr
 // reads its gh login's scopes once (the X-OAuth-Scopes header of one
 // GET /user, kept an hour) and a PR's file paths only when that scope is
 // missing (kept per head), so a PR it cannot merge never gets Fyr's Merge.

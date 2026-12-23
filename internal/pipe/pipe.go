@@ -1,6 +1,6 @@
 // Package pipe is an in-process listener: a front reaches the host in its
 // own fyrd through it, so no loopback port is open for any local process
-// to drive (SPEC V0.129 (3), decision 0028).
+// to drive (decision 0028).
 package pipe
 
 import (

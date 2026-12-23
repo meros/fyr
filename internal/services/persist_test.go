@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.survive-update: a thread told about its compose containers is not told
+// a thread told about its compose containers is not told
 // again because fyrd restarted, only after serviceNoticeEvery.
 func TestServiceNoticeSurvivesRestart(t *testing.T) {
 	t.Parallel()

@@ -1,13 +1,12 @@
-// Package mcp is Fyr's MCP server for agents (SPEC 16.2 MCP binding,
-// 0.5 V0.12). It speaks JSON-RPC over HTTP POST (the streamable HTTP
+// Package mcp is Fyr's MCP server for agents (SPEC 16.2 MCP binding). It speaks JSON-RPC over HTTP POST (the streamable HTTP
 // transport, JSON responses only). Each request carries a per-session
 // bearer token; the token decides which thread the call acts for.
 //
-// V0.tool-reload: a GET opens the transport's server stream. Fyr sends one
+// a GET opens the transport's server stream. Fyr sends one
 // notifications/tools/list_changed on it when it opens and nothing else
 // but keepalives. When fyrd restarts for an update, the stream breaks; the
 // agent's CLI connects to the new fyrd, initializes again and reads the
-// new build's tool list, so a process that outlives fyrd (V0.90) gets the
+// new build's tool list, so a process that outlives fyrd gets the
 // new tools without a restart.
 package mcp
 
@@ -26,7 +25,7 @@ import (
 )
 
 // Instructions is the initialize answer's instructions: the key rules, for
-// every agent of the session (V0.prompt-fits-setup). The appended system
+// every agent of the session. The appended system
 // prompt reaches only the main agent; a subagent sees the tools and this.
 const Instructions = `Fyr runs this session and shows it to the owner on desktop and phone. Use these tools for the actions they name instead of shell commands. The key rules, for subagents too:
 - Asks are asynchronous: ask, run_request and change_request return at once, and the answer arrives later as a message that starts with [Fyr]. Go on with what does not depend on it, or end your turn; never do the same thing another way meanwhile.
@@ -46,8 +45,7 @@ type Tool struct {
 type Server struct {
 	auth  func(token string) (thread string, ok bool)
 	tools map[string]Tool
-	// retired: a removed tool's name → the line that names its replacement
-	// (V0.one-tool-vocabulary), for an agent that still calls it.
+	// retired: a removed tool's name → the line that names its replacement, for an agent that still calls it.
 	retired map[string]string
 
 	mu sync.Mutex
@@ -66,8 +64,7 @@ func New(auth func(token string) (string, bool)) *Server {
 // Add registers a tool. Call it before serving: the list is the build's.
 func (s *Server) Add(t Tool) { s.tools[t.Name] = t }
 
-// Retire names a tool that was removed and what to call instead
-// (V0.one-tool-vocabulary). It is not listed; a call of it is a tool error
+// Retire names a tool that was removed and what to call instead. It is not listed; a call of it is a tool error
 // that says so, for an agent that read the old list.
 func (s *Server) Retire(name, instead string) { s.retired[name] = instead }
 
@@ -107,7 +104,7 @@ func (s *Server) list() []any {
 	return list
 }
 
-// Hash names this build's tool list (V0.tool-reload): names, descriptions
+// Hash names this build's tool list: names, descriptions
 // and schemas. Two builds with the same tools have the same hash.
 func (s *Server) Hash() string {
 	b, _ := json.Marshal(s.list()) // map keys marshal sorted
@@ -144,7 +141,7 @@ type request struct {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// V0.129 (2), decision 0028: an agent's MCP client sends no Origin; a
+	// decision 0028: an agent's MCP client sends no Origin; a
 	// browser always does on a cross-origin POST. The MCP transport spec
 	// asks servers to validate it, against DNS rebinding and CSRF.
 	if r.Header.Get("Origin") != "" {
@@ -188,12 +185,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-// stream is the transport's server stream (V0.tool-reload): one
+// stream is the transport's server stream: one
 // tools/list_changed when it opens, then keepalives until the client leaves
 // or the server closes.
 func (s *Server) stream(w http.ResponseWriter, r *http.Request, tok string) {
 	rc := http.NewResponseController(w)
-	// V0.mcp-stream-count: the stream counts before its first event goes out,
+	// the stream counts before its first event goes out,
 	// so a client that has read it is never told it is not connected.
 	s.mu.Lock()
 	if s.closed {

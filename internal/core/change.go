@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// Changes are records (SPEC 0.5 V0.59, decision 0018): a change is code, a
-// branch or a pull request Fyr reads itself (V0.changes-code-only). The
+// Changes are records (decision 0018): a change is code, a
+// branch or a pull request Fyr reads itself. The
 // other kinds stay only so old records load. What GitHub says about a
 // change's PR is the forge adapter's (forge_change.go, decision 0053).
 
@@ -45,42 +45,41 @@ type Change struct {
 	Evidence   []Evidence  `json:"evidence,omitempty"`
 	Group      string      `json:"group,omitempty"`
 	After      []string    `json:"after,omitempty"`
-	// The thread DTO adds ready and need here (api.ChangeView, V0.change-view).
-	// Sensitive is why the change's merge is sensitive (V0.sensitive-pr):
+	// The thread DTO adds ready and need here (api.ChangeView).
+	// Sensitive is why the change's merge is sensitive:
 	// stored, the reason an agent gave on a merge ask; in the thread DTO,
 	// SensitiveWhy, which also reads the PR's GitHub label.
 	Sensitive string `json:"sensitive,omitempty"`
 	// TrainFresh: a passed merge train vouches that the PR's head on this
-	// main is the tree it tested (V0.fresh-ci). The thread DTO adds ciStale
+	// main is the tree it tested. The thread DTO adds ciStale
 	// after it (api.ChangeView).
 	TrainFresh *TrainFresh `json:"trainFresh,omitempty"`
-	// TrainTold: the heads Fyr woke the agent on about a train (V0.train-notice-wake).
+	// TrainTold: the heads Fyr woke the agent on about a train.
 	TrainTold TrainTold `json:"trainTold,omitzero"`
 	// PR is the code change's pull request as GitHub last reported it (#32);
 	// its "pr" evidence is the link the Changes board shows.
 	PR *PR `json:"pr,omitempty"`
-	// Dismissed: the owner put the merged or closed PR away (V0.36); it is
+	// Dismissed: the owner put the merged or closed PR away; it is
 	// never the thread's main PR again.
 	Dismissed bool `json:"dismissed,omitempty"`
-	// Actions the owner can press (V0.60): declared by the agent, or built in
+	// Actions the owner can press: declared by the agent, or built in
 	// from what Fyr observed, and their last runs.
 	Actions
-	// V0.66: the failed checks' annotations while the PR is open. The deploy
+	// the failed checks' annotations while the PR is open. The deploy
 	// watch of its merge commit is a Rule of the thread (#46).
 	Annotations []Annotation `json:"annotations,omitempty"`
 	PhaseBy     string       `json:"phaseBy"`
 	CreatedAt   time.Time    `json:"createdAt"`
 	UpdatedAt   time.Time    `json:"updatedAt"`
-	// LandedAt is when the change first reached landed (V0.70): a failure
+	// LandedAt is when the change first reached landed: a failure
 	// recorded before it is history and no longer blocks; one reported in
 	// the same call as the landing, or later, blocks.
 	LandedAt *time.Time `json:"landedAt,omitempty"`
-	// Staged are the stage moments Fyr already acted on for this change
-	// (V0.playbook-moments): "ask:<stage>" for the owner's check,
+	// Staged are the stage moments Fyr already acted on for this change: "ask:<stage>" for the owner's check,
 	// "run:<stage>" for a deploy command's Run card. Each happens once.
 	Staged []string `json:"staged,omitempty"`
 	// Aliases are other keys that name this change: an agent's key for a
-	// code change it joined by repo and branch (V0.70 (2)).
+	// code change it joined by repo and branch.
 	Aliases []string `json:"aliases,omitempty"`
 	// Workspace is where the change's git facts are read (decision 0019):
 	// set on a host record by the git observer, and on a thread's code
@@ -91,41 +90,41 @@ type Change struct {
 	Observed string `json:"observed,omitempty"`
 	// The thread DTO and change_list add threads here: the threads that
 	// reference a host record (api.ChangeView).
-	// Parked is the owner's Not now (V0.84): it holds while the change is
+	// Parked is the owner's Not now: it holds while the change is
 	// as the owner saw it.
 	Parked *Park `json:"parked,omitempty"`
-	// Done: the change is finished and off the board (V0.98); Ended keeps
+	// Done: the change is finished and off the board; Ended keeps
 	// its meaning for rules and settle.
 	Done *DoneMark `json:"done,omitempty"`
 	// TouchedAt is when a fact of the change last moved: a push, a PR
-	// event, a report, an owner action (V0.98 (4)). A poll that reads the
+	// event, a report, an owner action. A poll that reads the
 	// same PR again does not move it.
 	TouchedAt *time.Time `json:"touchedAt,omitempty"`
 	// AutoApproved is set when Fyr approved the change's merge by the repo
-	// setting, with no press (V0.102).
+	// setting, with no press.
 	AutoApproved *AutoApproval `json:"autoApproved,omitempty"`
 	// Merging is set while a merge Fyr started on the change's PR is in
-	// flight (V0.merge-in-flight): from the effect's start until GitHub
+	// flight: from the effect's start until GitHub
 	// reports the PR merged, the merge is refused, or MergingFor passes.
 	Merging *Merging `json:"merging,omitempty"`
 	// SettleOnLand is the agent's word, given with its merge ask, that
-	// nothing is left once this change lands (V0.merge-settle): at the
+	// nothing is left once this change lands: at the
 	// landing Fyr does what settle_request would, and the merge's success
 	// does not wake the agent. A merge that does not happen drops it.
 	SettleOnLand *SettleOnLand `json:"settleOnLand,omitempty"`
 	// ThenOnLand is the agent's word, given with its merge ask, that its
-	// next step is a check on a stage (V0.merge-then-stage): the merge's
+	// next step is a check on a stage: the merge's
 	// success does not wake it, and the landing arms a watch on the stage.
 	ThenOnLand *ThenOnLand `json:"thenOnLand,omitempty"`
 	// AfterOnLand is the agent's short note, given with its merge ask, of
-	// what it will do right after the PR lands (V0.merge-post-intent): the
+	// what it will do right after the PR lands: the
 	// merge's success wakes the agent as before, and Fyr and the owner can
 	// see why the thread stays open.
 	AfterOnLand string `json:"afterOnLand,omitempty"`
 }
 
 // Park is when the owner pressed Not now on a change, and a fingerprint of
-// what they saw then (V0.84).
+// what they saw then.
 type Park struct {
 	At   time.Time `json:"at"`
 	Seen string    `json:"seen"`
@@ -192,8 +191,7 @@ type ChangeOpen struct {
 	Targets, After            []string
 	Revision                  *Revision
 	Evidence                  []Evidence
-	// Workspace is the worktree Fyr made for the change
-	// (V0.change-worktree), or nil.
+	// Workspace is the worktree Fyr made for the change, or nil.
 	Workspace *Workspace
 }
 
@@ -218,7 +216,7 @@ func OpenChange(t *Thread, o ChangeOpen, by string, now time.Time) (*Change, boo
 	}
 	c := FindChange(t, o.Key)
 	if c == nil && o.Kind == KindCode && o.Branch != "" {
-		// One change per repo and branch (V0.70 (2)): the agent's key joins
+		// One change per repo and branch: the agent's key joins
 		// the change Fyr already keeps for that branch, unless it already
 		// holds a different PR.
 		if c = codeChangeOn(t, o.Branch, o.Targets, firstPRURL(o.Evidence)); c != nil {
@@ -273,7 +271,7 @@ func OpenChange(t *Thread, o ChangeOpen, by string, now time.Time) (*Change, boo
 	trimChanges(t, now)
 	c = FindChange(t, nc.ID)
 	linkRef(t, c)
-	// V0.87 (2): the change Fyr made for this work's PR folds into it.
+	// the change Fyr made for this work's PR folds into it.
 	return joinPRWork(t, c, now), true, nil
 }
 
@@ -284,7 +282,7 @@ func ReviseChange(c *Change, r Revision, now time.Time) bool {
 	if !addRevision(c, r, now) {
 		return false
 	}
-	dropConditions(c, CondTrain) // V0.merge-train: a new head is out of the train
+	dropConditions(c, CondTrain) // a new head is out of the train
 	for i := range c.Conditions {
 		if c.Conditions[i].Source != ByOwner && c.Conditions[i].Status != CondPending {
 			c.Conditions[i].Status, c.Conditions[i].Reason, c.Conditions[i].At = CondPending, "", now
@@ -301,7 +299,7 @@ type ChangeUpdate struct {
 	Conditions []Condition
 }
 
-// ReportChange is the agent's report (change_update, V0.101): a value for
+// ReportChange is the agent's report (change_update): a value for
 // a field Fyr observes is not refused but ignored, and the reply names
 // what Fyr reads; abandoned on a PR GitHub shows open is taken, and the
 // reply says it is still open. The owner's overrides still refuse (an end,
@@ -338,7 +336,7 @@ func ReportChange(t *Thread, c *Change, u ChangeUpdate, by string, now time.Time
 	return notes, UpdateChange(t, c, u, by, now)
 }
 
-// UpdateChange applies a status report from by (V0.59 (2)). What by may
+// UpdateChange applies a status report from by. What by may
 // write is the field rights table (rights.go).
 func UpdateChange(t *Thread, c *Change, u ChangeUpdate, by string, now time.Time) error {
 	if u.Phase != "" {
@@ -387,7 +385,7 @@ func UpdateChange(t *Thread, c *Change, u ChangeUpdate, by string, now time.Time
 // maxEndReason is the longest reason the owner gives for an end.
 const maxEndReason = 200
 
-// endChange is the owner's change.end {change, phase?, reason?} (V0.72): it
+// endChange is the owner's change.end {change, phase?, reason?}: it
 // ends any change that has not ended, observed ones too (the owner decides),
 // as abandoned (the default) or reverted. The reason becomes the label; the
 // change's actions go, and nothing polls its PR again.
@@ -441,19 +439,19 @@ type GitFacts struct {
 	Path   string // the checkout's root folder
 	Branch string
 	Base   string
-	// BaseHead is where the base points (origin/main); V0.76 (1): a branch behind it is not merged into it.
+	// BaseHead is where the base points (origin/main); a branch behind it is not merged into it.
 	BaseHead string
 	Ahead    int // commits since the merge base with the base
 	Unpushed int // commits not on the upstream; all when there is none
 	Dirty    int // changed and untracked files
 	Head     string
-	Default  string // the default branch, from origin/HEAD, or "" (V0.95 (4))
+	Default  string // the default branch, from origin/HEAD, or ""
 }
 
 // Blocking is a failed condition of the change (a PR's checks, review or
 // conflict among them), or "". A change the owner parked does not block
-// while it is as they saw it (V0.84). Whether it waits on the owner is
-// ChangeNeed (V0.101).
+// while it is as they saw it. Whether it waits on the owner is
+// ChangeNeed.
 func (c *Change) Blocking() string {
 	if c.ParkHolds() {
 		return ""
@@ -493,7 +491,7 @@ func setPhase(t *Thread, c *Change, phase Phase, by string, now time.Time) {
 		c.LandedAt = nil
 	}
 	if !phase.InFlight() {
-		// V0.train-late-observed: a train's word is about an open PR's place
+		// a train's word is about an open PR's place
 		// in it; leaving in-flight drops the observed train condition.
 		dropObserved(c, CondTrain)
 	}
@@ -512,7 +510,7 @@ func condition(c *Change, typ CondType) *Condition {
 }
 
 // threadsSuffix ends the reason of a review condition that fails only for
-// unresolved review threads (V0.review-thread-notice).
+// unresolved review threads.
 const threadsSuffix = " unresolved review thread"
 
 // ThreadsReason is the review condition's reason for n unresolved threads:
@@ -598,7 +596,7 @@ func plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// trimChanges keeps at most maxChanges: ended or done (V0.98 (2)) changes
+// trimChanges keeps at most maxChanges: ended or done changes
 // older than 30 days go first, then the oldest ended or done ones, then the
 // oldest.
 func trimChanges(t *Thread, now time.Time) {

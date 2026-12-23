@@ -32,7 +32,7 @@ func markOf(t *testing.T, base, id string) map[string]any {
 	return m
 }
 
-// SPEC V0.171: the owner sets a host's icon and colour on one front, by the
+// the owner sets a host's icon and colour on one front, by the
 // host's install id; it is stored on every host, every front that follows
 // them shows it, and clearing both gives the automatic mark back. A host
 // that was offline gets it when it is back.
@@ -61,7 +61,7 @@ func TestV171OwnerSetsAHostMark(t *testing.T) {
 		t.Fatalf("front.hostMark from the other front: %d %v", code, rep)
 	}
 	eventually(t, "the new colour on fa", func() bool { m := markOf(t, fa.URL, "BBBB-0001"); return m["color"] == "rose" && m["icon"] == nil })
-	// Both empty: the automatic mark, kept as the owner's choice (V0.208).
+	// Both empty: the automatic mark, kept as the owner's choice.
 	post(t, fa.URL+"/api/front/command", `{"commandId":"m3","action":"front.hostMark","args":{"id":"BBBB-0001","icon":"","color":""}}`)
 	eventually(t, "cleared", func() bool { m := markOf(t, fb.URL, "BBBB-0001"); return m["icon"] == nil && m["color"] == nil })
 	for i, bad := range []string{`{"id":"","color":"teal"}`, `{"id":"X","color":"#f00"}`} {
@@ -91,7 +91,7 @@ func hostSetup(t *testing.T, e *engine.Engine, args map[string]any) string {
 	return out.Result.Content[0].Text
 }
 
-// SPEC V0.208: what a host's agent sets shows on every front as the agent's;
+// what a host's agent sets shows on every front as the agent's;
 // the owner's change makes a field the owner's, an unchanged field stays the
 // agent's, and the agent cannot change the owner's value or a cleared field.
 func TestV208AgentFillsAHostMark(t *testing.T) {

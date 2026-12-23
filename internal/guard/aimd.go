@@ -1,9 +1,9 @@
 package guard
 
-// Decision 0029 slice S4 (#188), V0.163 per resource: the budget adapts
+// Decision 0029 slice S4 (#188), per resource: the budget adapts
 // slowly to the host (AIMD, as TCP and Netflix's concurrency limits do).
 // Memory pressure (headroom under the reserve, or a critical stall of the
-// agents themselves; V0.load-tuning: a stall of the rest of the host holds new
+// agents themselves; a stall of the rest of the host holds new
 // jobs in Decide but says nothing about what they may use) cuts the memory budget; new jobs running slow for a minute cut the CPU budget;
 // while a job waits on a calm host and nothing was admitted for a while, the
 // resource that held it back grows. Slow steps and holds, because the probe,
@@ -31,11 +31,11 @@ const (
 	AIMDCalm  = 1.2              // a slowdown under this is calm
 	AIMDSlow  = 3.0              // a slowdown over this, held AIMDHold, cuts CPU
 	AIMDMax   = 2.0              // a factor's ceiling
-	// V0.budget-restart: a kept budget younger than this is taken back on
+	// a kept budget younger than this is taken back on
 	// start; it is written on each move and at least this often.
 	AIMDKeep  = 30 * time.Minute
 	AIMDWrite = 5 * time.Minute
-	// V0.admission-blips: on a roomy host (the agents' headroom at least
+	// on a roomy host (the agents' headroom at least
 	// AIMDRoomy, the host's own stall not critical, oomd not near) the agents'
 	// critical stall cuts the memory budget only once it has held AIMDHold;
 	// a single PSI trigger fire (200 ms in 2 s) is a blip. While roomy, a
@@ -48,10 +48,10 @@ const (
 // a factor never falls under 1/N (one prior job's share).
 type AIMD struct {
 	N float64
-	// Path keeps the budget across a restart of fyrd (V0.budget-restart);
+	// Path keeps the budget across a restart of fyrd;
 	// empty keeps it in memory only.
 	Path string
-	// Policy is the host's thresholds, as admission reads them (V0.admission-tidy);
+	// Policy is the host's thresholds, as admission reads them;
 	// zero is DefaultPolicy.
 	Policy resource.Policy
 
@@ -59,7 +59,7 @@ type AIMD struct {
 	started   bool
 	last      time.Time
 	slowSince time.Time
-	critSince time.Time // the agents' critical stall, held since (V0.admission-blips)
+	critSince time.Time // the agents' critical stall, held since
 	why       string
 	written   time.Time
 	wrote     resource.Factors // the budget Path holds
@@ -91,7 +91,7 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	if !a.started {
 		a.started, a.f, a.last, a.why = true, resource.Full, now, "the full budget"
 		if k, ok := a.load(now); ok {
-			// V0.restart-why: what an earlier restart kept says so once.
+			// what an earlier restart kept says so once.
 			a.f, a.why, a.written, a.wrote = k.Factors, keptPrefix+trimKept(k.Why), k.At, k.Factors
 		}
 		return a.f, a.why
@@ -129,13 +129,13 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 		pol = resource.DefaultPolicy
 	}
 	roomy := Roomy(s, pol)
-	// V0.admission-blips: on a roomy host the agents' critical stall must hold
+	// on a roomy host the agents' critical stall must hold
 	// AIMDHold (two steps in a row) before it cuts; a squeeze cuts at once.
 	stalled := own == resource.StallCritical && (!roomy || now.Sub(a.critSince) >= AIMDHold)
 	short := (s.Headroom != nil && *s.Headroom < s.Reserve(pol)) || stalled
 	quiet := s.Slowdown != nil && *s.Slowdown < AIMDCalm && !short && own != resource.StallCritical
 	calm := quiet && own != resource.StallElevated && s.Stall != resource.StallElevated && s.Stall != resource.StallCritical
-	// restore: a cut factor grows back fast on a roomy, quiet host (V0.admission-blips).
+	// restore: a cut factor grows back fast on a roomy, quiet host.
 	restore := quiet && roomy
 	// grow is f's next step up, and false when it may not grow: past a cut
 	// (f at 1 or more) only on the full calm.
@@ -155,7 +155,7 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	case (calm || restore) && waiting && (lastGrant.IsZero() || now.Sub(lastGrant) >= AIMDHold):
 		switch binding {
 		case resource.ResHeadroom:
-			// V0.admission-memory: memory outside the budget holds the head
+			// memory outside the budget holds the head
 			// back; a larger budget would not admit it, only admit more once
 			// that memory is freed (up to AIMDMax of the host).
 		case resource.ResMem:
@@ -171,8 +171,7 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	return a.f, a.why
 }
 
-// Roomy says the host has room whatever the agents' stall reads
-// (V0.admission-blips): their headroom is at least AIMDRoomy, the host's own
+// Roomy says the host has room whatever the agents' stall reads: their headroom is at least AIMDRoomy, the host's own
 // stall is not critical, the swap is not full and oomd's limit is not near.
 // On 9 Dec a host at 68-77 % headroom saw the PSI trigger fire about once a
 // minute and each fire cut the memory budget, down to 1/N for an hour.
@@ -183,7 +182,7 @@ func Roomy(s resource.Signals, p resource.Policy) bool {
 
 func round(v float64) float64 { return float64(int(v*1000+0.5)) / 1000 }
 
-// V0.budget-restart: before, every start of fyrd (each deploy) began at the
+// before, every start of fyrd (each deploy) began at the
 // full budget, admitted two jobs into a host the budget had learned was full,
 // and the memory guard froze one within a minute (19 Nov: 09:53, 11:04,
 // 12:34). The budget is now kept in Path and taken back when it is younger

@@ -1,4 +1,4 @@
-// Package session holds a front's browser sessions (SPEC V0.130, decision
+// Package session holds a front's browser sessions (decision
 // 0028): every browser is a device with a session cookie, and the ways in
 // (a one-time link from the owner socket, the tailnet through Serve's
 // socket) only mint one. The front keeps only each session's hash.
@@ -37,7 +37,7 @@ const (
 	onceTTL  = 60 * time.Second
 	idleTTL  = 90 * 24 * time.Hour
 	seenSave = time.Hour // lastSeen is written at most this often
-	// V0.one-device-per-browser: a tailnet session nobody came back with is
+	// a tailnet session nobody came back with is
 	// handed to the same node and browser again for as long as it is unused, and
 	// for reuseFor after its making in any case (a page's first requests arrive
 	// together, all without the cookie). One that stays unused for unusedTTL is
@@ -57,7 +57,7 @@ type Device struct {
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen"`
 	Hash     string    `json:"hash"` // SHA-256 of the session, hex
-	// Decision 0030 slice 2. All optional, so a V0.130 record is read as it is.
+	// Decision 0030 slice 2. All optional, so a legacy record is read as it is.
 	Node string `json:"node,omitempty"` // the tailnet node it came from (its stable id)
 	// NodeName is that node's MagicDNS name when it signed in.
 	NodeName string `json:"nodeName,omitempty"`
@@ -67,12 +67,12 @@ type Device struct {
 	// CodeUntil is when the code ends; the pending device goes with it.
 	CodeUntil time.Time `json:"codeUntil,omitempty"`
 	// Phone: a phone or tablet by its browser's name or its tailnet node's
-	// system, said when it waits for approval (V0.readonly-default).
+	// system, said when it waits for approval.
 	Phone bool `json:"phone,omitempty"`
 }
 
 // once is a one-time link. It is kept in kv under onceKey by the SHA-256 of
-// its token, never the token (V0.survive-update): a link made just before an
+// its token, never the token: a link made just before an
 // update still works after it, until it ends.
 type once struct {
 	How   string    `json:"how"`
@@ -87,8 +87,7 @@ type Store struct {
 	now func() time.Time
 
 	// switching is held while a client's read-only switch changes here and the
-	// listeners are told, and while the roster's switches are read and applied
-	// (V0.readonly-from-the-start): what the roster said before a switch made
+	// listeners are told, and while the roster's switches are read and applied: what the roster said before a switch made
 	// here never undoes it. Taken before mu and before the roster's lock, and
 	// never by a listener of OnReadOnly or OnClients.
 	switching sync.Mutex
@@ -107,21 +106,21 @@ type Store struct {
 	onGone    []func(g Gone)
 	onClients []func()
 	onAllow   []func(c ClientRef)
-	// V0.readonly-client: the clients the owner switched to read-only, and who
+	// the clients the owner switched to read-only, and who
 	// is told of a change (readonly.go).
 	readOnly   map[string]bool
 	onReadOnly []func(c ClientRef, on bool)
 	remote     func() []Remote
 	stepUp     time.Duration
 
-	// V0.passkey-unlock (passkey.go): the clients' passkeys, the windows to set
+	// passkey.go: the clients' passkeys, the windows to set
 	// one up, the sessions' challenges and unlocks, and the failed unlocks.
 	passkeys       map[string][]Passkey
-	rootKeys       map[string][]RootKey // V0.root-key: Run as root keys, by client
+	rootKeys       map[string][]RootKey // Run as root keys, by client
 	enrol          map[string]time.Time // by client
 	challenges     map[string]challenge // by session hash
 	grants         map[string]*grant    // by session hash
-	proofs         map[string]*grant    // by session hash: a passkey confirmed it (V0.passkey-step-up)
+	proofs         map[string]*grant    // by session hash: a passkey confirmed it
 	fails          map[string][]time.Time
 	blocked        map[string]time.Time
 	onLock         []func(client string)
@@ -247,7 +246,7 @@ func (s *Store) Redeem(tok, have, agent string) (cookie string, d *Device, err e
 	if agent != "" {
 		name = agent + " · " + o.Name
 	}
-	// V0.readonly-default: the link was a full device's or the owner socket's
+	// the link was a full device's or the owner socket's
 	s.switching.Lock()
 	defer s.switching.Unlock()
 	n := s.newPhone()
@@ -286,7 +285,7 @@ func (s *Store) mint(rec Device, n *newPhone) (string, *Device) {
 
 // mintNode is MintFor for the tailnet door: the node's browser gets the session
 // it was last given while nobody has used that session, or within reuseFor of
-// its making (V0.one-device-per-browser). A client that keeps no cookie (another
+// its making. A client that keeps no cookie (another
 // install's probe, a script) so holds one device, not one for each request.
 func (s *Store) mintNode(agent, node, nodeName string) (string, *Device) {
 	if node == "" {
@@ -317,7 +316,7 @@ func (s *Store) mintNode(agent, node, nodeName string) (string, *Device) {
 
 // DropUnused removes the tailnet sessions that were made more than unusedTTL
 // ago and never used: no request ever came back with the cookie, so no browser
-// holds them (V0.one-device-per-browser), and the sessions that have ended
+// holds them, and the sessions that have ended
 // (unseen for 90 days: no request may find them, so nothing else would). It
 // returns how many unused ones it removed.
 func (s *Store) DropUnused() int {
@@ -405,6 +404,6 @@ func (s *Store) saveLocked() {
 	s.kv.SetKV(kvKey, string(b))
 }
 
-// PeerAllowed is the owner socket's rule (V0.130 (1)): fyrd's own user or
+// PeerAllowed is the owner socket's rule: fyrd's own user or
 // root, by the peer's credentials, as tailscaled's LocalAPI does.
 func PeerAllowed(peer, self int) bool { return peer == self || peer == 0 }
