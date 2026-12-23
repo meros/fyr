@@ -1,8 +1,8 @@
 // decision 0036 (C): a job sizes itself. The CLI starts in the
 // thread's cli/ leaf, so the thread's cgroup can enable cpu and memory for its
 // children; a job moved into job/ or undeclared/ gets memory.high from its
-// class's learned peak and cpu.max from its learned demand, both lifted while
-// the agents' swap is nearly full. The cgroupfs and /proc are plain directories.
+// class's learned peak, lifted while the agents' swap is nearly full, and no
+// cpu.max (V0.job-cpu-uncapped). The cgroupfs and /proc are plain directories.
 package jobs
 
 import (

@@ -7,7 +7,7 @@ package cgroup
 //
 // It moves itself to a leaf (as Setup moves fyrd to server/), makes agents/,
 // a thread whose CLI sits in cli/, and checks that the job fyrd moves to job/
-// gets its own memory.high and cpu.max, and that the thread's cgroup itself
+// gets its own memory.high and no cpu.max (V0.job-cpu-uncapped), and that the thread's cgroup itself
 // can hold no process any more.
 
 import (
@@ -85,8 +85,8 @@ func TestRealJobLimits(t *testing.T) {
 	if got := strings.TrimSpace(string(must(os.ReadFile(filepath.Join(job, "memory.high"))))); got != strconv.Itoa(125<<20) {
 		t.Fatalf("memory.high %q; log %v", got, l.lines)
 	}
-	if got := strings.TrimSpace(string(must(os.ReadFile(filepath.Join(job, "cpu.max"))))); got != "200000 100000" {
-		t.Fatalf("cpu.max %q", got)
+	if got := strings.TrimSpace(string(must(os.ReadFile(filepath.Join(job, "cpu.max"))))); got != "max 100000" {
+		t.Fatalf("cpu.max %q: a job gets no CPU cap", got)
 	}
 	t.Log(l.lines)
 }

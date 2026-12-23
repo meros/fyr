@@ -20,8 +20,8 @@ func TestJobLimitsFromTheLearnedClass(t *testing.T) {
 		lifted         bool
 		high, cpu, why string
 	}{
-		{"learned", resource.JobSize{Class: "fyr: make test-go", Peak: 2 * gb, Demand: 2.9, Known: true}, 12 * gb, 4 * gb, 8, false, "2684354560", "400000 100000", "learned"},
-		{"at least a core", resource.JobSize{Peak: gb, Demand: 0.2, Known: true}, 12 * gb, 0, 8, false, "1342177280", "100000 100000", "learned"},
+		{"learned", resource.JobSize{Class: "fyr: make test-go", Peak: 2 * gb, Demand: 2.9, Known: true}, 12 * gb, 4 * gb, 8, false, "2684354560", "max", "learned"},
+		{"a low demand is no cap", resource.JobSize{Peak: gb, Demand: 0.2, Known: true}, 12 * gb, 0, 8, false, "1342177280", "max", "learned"},
 		{"demand above the agents' cores", resource.JobSize{Peak: gb, Demand: 7, Known: true}, 12 * gb, 0, 8, false, "1342177280", "max", "learned"},
 		{"unknown: the free budget", resource.JobSize{}, 12 * gb, 9 * gb, 8, false, "3221225472", "max", "unknown"},
 		{"unknown: at most half the budget", resource.JobSize{}, 12 * gb, gb, 8, false, "6442450944", "max", "unknown"},
@@ -76,7 +76,7 @@ func TestJobLimit(t *testing.T) {
 	a := base
 	a.Size, a.First = learned, true
 	got := JobLimit(a)
-	if got.High != pages(uint64(2.5*gb)) || got.CPU != "200000 100000" || got.Why != "learned" || got.Keep != nil {
+	if got.High != pages(uint64(2.5*gb)) || got.CPU != "max" || got.Why != "learned" || got.Keep != nil {
 		t.Errorf("a learned class: %+v", got)
 	}
 
@@ -122,7 +122,7 @@ func TestJobLimit(t *testing.T) {
 	}
 	a = base
 	a.Size, a.Turns = learned, true
-	if l := JobLimit(a); l.High != "max" || l.Why != "turns" || l.CPU != "200000 100000" {
+	if l := JobLimit(a); l.High != "max" || l.Why != "turns" || l.CPU != "max" {
 		t.Errorf("parts taking turns have no memory.high: %+v", l)
 	}
 }

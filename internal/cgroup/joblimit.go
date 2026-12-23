@@ -2,15 +2,17 @@ package cgroup
 
 // decision 0036 (C): a job sizes itself. When fyrd moves a job
 // into job/ or undeclared/, the leaf gets a memory.high from its class's
-// learned peak and a cpu.max from its learned demand. The guard's policy
-// decides the values (guard.JobLimit); this file reads what
-// it decides from and writes them. Node sizes its heap from
-// the smaller of memory.max and memory.high of its own cgroup; Go 1.25's
-// GOMAXPROCS (and so `go test -p`) and Jest follow cpu.max. There is no
-// memory.max, so the limit never kills. memory.high with no swap room
-// livelocks, so every job limit lifts while the agents' swap is nearly full
-// (the valve of decision 0032 slice 3). Each limit is logged (`guard: job
-// limit...`); a job that hits its memory.high raises its class's peak.
+// learned peak. The guard's policy decides the values (guard.JobLimit); this
+// file reads what it decides from and writes them. Node sizes its heap from
+// the smaller of memory.max and memory.high of its own cgroup. The leaf's
+// cpu.max is written "max" (V0.job-cpu-uncapped): the agents' cpu.weight gives
+// the desktop and fyrd the CPU first, so a job may use idle cores, and Go's
+// GOMAXPROCS, Jest, cargo and rustc, which size their workers from cpu.max,
+// see every core. There is no memory.max, so the limit never kills.
+// memory.high with no swap room livelocks, so every job limit lifts while the
+// agents' swap is nearly full (the valve of decision 0032 slice 3). Each
+// limit is logged (`guard: job limit...`); a job that hits its memory.high
+// raises its class's peak.
 
 import (
 	"fmt"

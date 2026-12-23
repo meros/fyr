@@ -25,6 +25,8 @@
 //     averaged over 10 s. The host's adds the desktop's own pressure near RAM.
 //   - oomd: the agents' slice's full avg10 over OomdLimit for OomdFor kills
 //     the thread with the most pages scanned lately (memory.oom.group).
+//   - CPU limits: none on a job (V0.job-cpu-uncapped); with JobCPUMax, the
+//     tree before: cpu.max of its class's learned demand × 1.25, at least 1.
 //   - job limits: a job's memory.high is 1.25 × its class's peak (at least
 //     the prior under 3 runs), or for an unknown class the free budget, at
 //     most half; it lifts while swap is at 90 % of its cap. a
@@ -85,6 +87,12 @@ type simParams struct {
 	// stall read ok in 254 of the 264 episodes the agents' read critical).
 	// Off is the model before it.
 	HeldModel bool
+	// JobCPUMax: an admitted job's cgroup gets a cpu.max of its class's
+	// learned demand × 1.25, rounded up, at least 1 core, and a run teaches
+	// the cores it got over its whole wall, frozen time included: the tree
+	// before V0.job-cpu-uncapped. Off, a job may use every idle core, and a
+	// run teaches the cores it wanted while it ran.
+	JobCPUMax bool
 }
 
 func defaultParams() simParams {
@@ -155,6 +163,8 @@ type simUnit struct {
 	m               float64
 	lastReclaim     time.Duration
 	reclaimed       bool
+	cpuCap          float64 // its thread's job/ cpu.max in cores, 0 for none (JobCPUMax)
+	cpuSec          float64 // core-seconds it got
 	hit             bool    // its memory.high was hit
 	held            bool    // over its own memory.high this second
 	ownAvg          float64 // its own full stall, avg10 (lifts memory.high on critical stall)
@@ -216,14 +226,18 @@ type simFlag struct {
 
 // simHost is the modelled host.
 type simHost struct {
-	p        simParams
-	t        time.Duration
-	units    []*simUnit
-	threads  map[string]bool // sim threads whose agent runs (a CLI's memory)
-	desktop  float64
-	learned  map[string]resource.Learned
-	flags    map[string]*simFlag
-	holds    map[string]*simHold // the job tracker's holds, by sim thread
+	p       simParams
+	t       time.Duration
+	units   []*simUnit
+	threads map[string]bool // sim threads whose agent runs (a CLI's memory)
+	desktop float64
+	learned map[string]resource.Learned
+	flags   map[string]*simFlag
+	holds   map[string]*simHold // the job tracker's holds, by sim thread
+	// jobCap: with JobCPUMax, the cpu.max (cores) of each thread's job/,
+	// set by the class of the command that made it; every later admitted
+	// command of the thread runs in the same job/ under it while one lives.
+	jobCap   map[string]float64
 	nextPID  int
 	lifted   bool
 	livelock bool
@@ -277,7 +291,63 @@ func (h *simHost) start(u *simUnit) {
 		if h.p.JobLimits {
 			u.high = h.limitFor(u.Class, false)
 		}
+		if h.p.JobCPUMax {
+			c, ok := h.jobCap[u.Thread]
+			if !ok || !h.otherAdmitted(u) {
+				c = h.cpuCapFor(u.Class)
+				if h.jobCap == nil {
+					h.jobCap = map[string]float64{}
+				}
+				h.jobCap[u.Thread] = c
+			}
+			u.cpuCap = c
+		}
 	}
+}
+
+// cpuCapFor is the cpu.max, in cores, the tree before V0.job-cpu-uncapped gave
+// a job of class: its learned demand × 1.25, rounded up, at least 1 core, none
+// when that is all the cores or the class is not learned.
+func (h *simHost) cpuCapFor(class string) float64 {
+	l, ok := h.learned[class]
+	if !ok || l.Demand <= 0 {
+		return 0
+	}
+	if c := max(1, math.Ceil(resource.HoldMargin*l.Demand)); c < h.p.Cores {
+		return c
+	}
+	return 0
+}
+
+// otherAdmitted says another admitted part of u's thread runs: u joins its job/.
+func (h *simHost) otherAdmitted(u *simUnit) bool {
+	for _, o := range h.units {
+		if o != u && o.Thread == u.Thread && o.Kind == kAdmitted && o.live() {
+			return true
+		}
+	}
+	return false
+}
+
+// cpuWants is the cores each running part asks for: what it can use, and
+// under JobCPUMax its share of its thread's job/ cpu.max, which all the
+// thread's admitted parts share.
+func cpuWants(run []*simUnit) map[*simUnit]float64 {
+	capped := map[string]float64{}
+	for _, u := range run {
+		if u.cpuCap > 0 {
+			capped[u.Thread] += u.CPU
+		}
+	}
+	out := make(map[*simUnit]float64, len(run))
+	for _, u := range run {
+		w := u.CPU
+		if u.cpuCap > 0 && capped[u.Thread] > u.cpuCap {
+			w *= u.cpuCap / capped[u.Thread]
+		}
+		out[u] = w
+	}
+	return out
 }
 
 // limitFor is the job memory.high for a part of class (matching sizeFor and
@@ -519,8 +589,9 @@ func (h *simHost) step() {
 	}
 	// CPU and progress.
 	demand := 0.0
+	wants := cpuWants(run)
 	for _, u := range run {
-		demand += u.CPU
+		demand += wants[u]
 	}
 	share := 1.0
 	if demand > h.p.Cores {
@@ -531,7 +602,8 @@ func (h *simHost) step() {
 	held := false
 	a := 1 - math.Exp(-dt/10)
 	for _, u := range run {
-		g := u.CPU * share
+		g := wants[u] * share
+		u.cpuSec += g * dt
 		u.m = slow(u.target / max(u.ws, 1))
 		rate := g / u.m
 		st := stalled(u.m)
@@ -628,6 +700,11 @@ func (h *simHost) learn(u *simUnit) {
 	l := h.learned[u.Class]
 	l.Runs++
 	l.Demand = u.CPU
+	if h.p.JobCPUMax { // the cores it got over its wall, frozen time and its cap in it
+		if wall := (u.ended - u.started).Seconds(); wall > 0 {
+			l.Demand = u.cpuSec / wall
+		}
+	}
 	l.Peak = max(l.Peak, uint64(u.peakSeen))
 	l.Walls = append(l.Walls, (u.ended - u.started).Seconds())
 	if len(l.Walls) > 10 {

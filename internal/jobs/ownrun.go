@@ -231,10 +231,11 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 		return nil
 	}
 	cs := float64(r.CPU-o.r.CPU) / 1e6
-	cores := cs / max(wall, ownSpan).Seconds()
+	run := ran(max(wall, ownSpan).Seconds(), frozenSince(o.r.Frozen, r.Frozen))
+	cores := cs / run
 	demand := cores
 	if o.r.HasStall && r.HasStall && r.Stall >= o.r.Stall {
-		stalled := float64(r.Stall-o.r.Stall) / 1e6 / wall.Seconds()
+		stalled := float64(r.Stall-o.r.Stall) / 1e6 / run
 		demand = cores / max(1-clamp01(stalled), 1/demandMax)
 	}
 	// Without a peak the memory at the end is a floor, which no class may take

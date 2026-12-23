@@ -57,8 +57,10 @@ type JobRecord struct {
 	// Wall is the hold's length in seconds.
 	Wall        float64 `json:"wall"`
 	CoreSeconds float64 `json:"coreSeconds"`
-	Cores       float64 `json:"cores"`
-	// Demand is Cores over the share of time the job's cgroup was not
+	// Cores is the CPU it used over the time it could run: Wall less the
+	// time it was frozen (V0.job-cpu-uncapped).
+	Cores float64 `json:"cores"`
+	// Demand is Cores over the share of that time the job's cgroup was not
 	// stalled on CPU: what it would have used, capped at 4×.
 	Demand float64 `json:"demand"`
 	// Peak is the memory peak above the thread's memory at the grant.
@@ -95,6 +97,7 @@ type hold struct {
 	class             string
 	cpu0, stall0      uint64
 	cpu, stall        uint64
+	frozen0, frozen   uint64 // µs frozen (cgroup.Reading.Frozen)
 	mem0, maxMem, mem uint64
 	read              bool // cpu0 and mem0 are set
 	base              float64
@@ -609,6 +612,9 @@ func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resour
 			if r.HasStall {
 				h.stall = r.Stall
 			}
+			if r.Frozen >= h.frozen {
+				h.frozen = r.Frozen
+			}
 			h.mem = r.Mem
 			h.maxMem = max(h.maxMem, h.mem)
 		}
@@ -678,6 +684,7 @@ func (j *Jobs) markedLocked(sh resource.Holder) bool {
 func (h *hold) baseline(r cgroup.Reading) {
 	h.read = true
 	h.cpu0, h.cpu = r.CPU, r.CPU
+	h.frozen0, h.frozen = r.Frozen, r.Frozen
 	if r.HasStall {
 		h.stall0, h.stall, h.hasStall = r.Stall, r.Stall, true
 	}
@@ -785,10 +792,11 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 	}
 	cs := float64(h.cpu-h.cpu0)/1e6 - h.base*wall
 	cs = max(0, cs)
-	cores := cs / wall
+	run := ran(wall, frozenSince(h.frozen0, h.frozen))
+	cores := cs / run
 	demand := cores
 	if h.hasStall {
-		stalled := float64(h.stall-h.stall0) / 1e6 / wall
+		stalled := float64(h.stall-h.stall0) / 1e6 / run
 		demand = cores / max(1-clamp01(stalled), 1/demandMax)
 	} else if h.sN > 0 {
 		// decision 0029 section 0 (d): without the cgroup's

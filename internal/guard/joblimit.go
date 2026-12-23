@@ -2,8 +2,15 @@ package guard
 
 // decision 0036 (C), a job sizes itself, and
 // the policy says how. A job moved into job/ or undeclared/ gets a
-// memory.high from its class's learned peak and a cpu.max from its learned
-// demand; internal/cgroup reads the inputs and writes what JobLimit decides.
+// memory.high from its class's learned peak; internal/cgroup reads the inputs
+// and writes what JobLimit decides. It gets no cpu.max (V0.job-cpu-uncapped):
+// the CPU weights (the host gives the agents' slice a low or idle one) give
+// the desktop and fyrd the CPU first, so a cap only held a job off cores
+// nobody used. A cap from the learned demand
+// was the first command's class (a nix client that compiles nothing, under
+// one core) and held every later command of the thread too, and an average
+// over a run cannot cover cargo's one-core phases and its eight-core bursts.
+// The cpu.max it writes is "max", which also lifts a cap an older fyrd left.
 // There is no memory.max, so the limit never kills. memory.high with no swap
 // room livelocks, so every job limit lifts while the agents' swap is nearly
 // full (the valve of decision 0032 slice 3). With thread shares active, the
@@ -12,15 +19,10 @@ package guard
 // to the thread instead of removing it.
 
 import (
-	"fmt"
-	"math"
 	"strconv"
 
 	"github.com/meros/fyr/internal/guard/resource"
 )
-
-// cpuPeriod is the cpu.max period of a job's limit.
-const cpuPeriod = 100000
 
 // SizeFor is z as a job is sized from it: under resource.LearnRuns runs a
 // class's peak and demand are never below the prior's (1/n of budget and
@@ -38,8 +40,9 @@ func SizeFor(z resource.JobSize, n int, budget uint64, cores float64) resource.J
 }
 
 // JobLimits are the memory.high and cpu.max for a job of size z: why says
-// where they come from. budget and used are the agents' memory budget and
-// use now; cores the agents' CPU; lifted is the swap valve; page the page size.
+// where they come from, and cpu.max is always "max". budget and used are the
+// agents' memory budget and use now; cores the agents' CPU; lifted is the
+// swap valve; page the page size.
 func JobLimits(z resource.JobSize, budget, used uint64, cores float64, lifted bool, page uint64) (high, cpu, why string) {
 	if lifted {
 		return "max", "max", "swap-full"
@@ -58,15 +61,7 @@ func JobLimits(z resource.JobSize, budget, used uint64, cores float64, lifted bo
 	if mem > 0 && (budget == 0 || mem < budget) {
 		high = strconv.FormatUint(max(mem/page*page, page), 10)
 	}
-	cpu = "max"
-	if z.Known && z.Demand > 0 {
-		// The margin of the memory limit, so a job its cap held back can show
-		// more demand next run: a cap at the demand itself would only ratchet down.
-		c := max(1, math.Ceil(resource.HoldMargin*z.Demand))
-		if cores <= 0 || c < cores {
-			cpu = fmt.Sprintf("%d %d", int(c)*cpuPeriod, cpuPeriod)
-		}
-	}
+	cpu = "max" // no CPU cap: see the top of the file
 	if why == "" {
 		why = "no-budget"
 	}

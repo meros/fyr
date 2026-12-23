@@ -94,7 +94,7 @@ func TestSimFixesAJobStallingOnItsOwnLimitIsLifted(t *testing.T) {
 	if got := read(t, filepath.Join(job, "memory.high")); got != "max" {
 		t.Fatalf("memory.high %q while the job stalls at 35 %%: %v", got, l.lines)
 	}
-	if !l.has(`guard: job limit thread=t_a cgroup=job class="pytest" high=max cpu=3cores why=own-stall`) {
+	if !l.has(`guard: job limit thread=t_a cgroup=job class="pytest" high=max cpu=max why=own-stall`) {
 		t.Fatalf("log %v", l.lines)
 	}
 	write(t, filepath.Join(job, "memory.current"), "3000M")
