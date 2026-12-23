@@ -35,16 +35,20 @@ func (g *JobGroups) frozenDirs(thread string) []string {
 		b, err := os.ReadFile(filepath.Join(d, "cgroup.freeze"))
 		return err == nil && strings.TrimSpace(string(b)) == "1"
 	}
-	if d := g.dir(thread); frozen(d) {
-		out = append(out, d)
-	}
-	ud := g.udir(thread)
-	if frozen(ud) {
-		return append(out, ud) // hierarchical: its units are in it
-	}
-	for _, d := range unitDirs(ud) {
+	for _, d := range g.jobDirs(thread) { // every scope of the thread (V0.restart-frozen-job)
 		if frozen(d) {
 			out = append(out, d)
+		}
+	}
+	for _, ud := range g.udirs(thread) {
+		if frozen(ud) {
+			out = append(out, ud) // hierarchical: its units are in it
+			continue
+		}
+		for _, d := range unitDirs(ud) {
+			if frozen(d) {
+				out = append(out, d)
+			}
 		}
 	}
 	return out

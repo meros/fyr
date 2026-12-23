@@ -112,6 +112,41 @@ func (g *JobGroups) threadDir(thread string) string {
 	return g.Tree.ThreadDir(UnsafeChars.ReplaceAllString(thread, "_"))
 }
 
+// jobDirs are thread's job cgroups that exist, in every scope of the thread
+// (V0.restart-frozen-job): a restart starts the new CLI in the next scope
+// while the job the guard froze runs on, frozen, in the old one. A job is
+// still one job to the guard: it freezes, thaws, ends and kills all of them,
+// and the job is gone only when every one is empty. Without any it is the
+// newest scope's job/, which Sync makes; Sync moves new work only there.
+func (g *JobGroups) jobDirs(thread string) []string { return g.existing(thread, JobDir) }
+
+// udirs are thread's undeclared-work cgroups that exist, as jobDirs.
+func (g *JobGroups) udirs(thread string) []string { return g.existing(thread, undeclaredDir) }
+
+func (g *JobGroups) existing(thread, leaf string) []string {
+	var out []string
+	for _, td := range g.Tree.threadDirs(UnsafeChars.ReplaceAllString(thread, "_")) {
+		if d := filepath.Join(td, leaf); pathExists(d) {
+			out = append(out, d)
+		}
+	}
+	if len(out) == 0 {
+		out = []string{filepath.Join(g.threadDir(thread), leaf)}
+	}
+	return out
+}
+
+// empty reports that cgroup d holds no process any more, or is gone; false
+// while a process is in it, and for a cgroup that does not say (no
+// cgroup.events).
+func empty(d string) bool {
+	raw, err := os.ReadFile(filepath.Join(d, "cgroup.events"))
+	if err != nil {
+		return os.IsNotExist(err) && !pathExists(d)
+	}
+	return strings.Contains(string(raw), "populated 0")
+}
+
 // ppid is a process's parent; 0 when gone.
 func (g *JobGroups) ppid(pid int) int {
 	st, _ := procfs.ReadStat(g.proc(), pid)
@@ -203,20 +238,25 @@ func (g *JobGroups) Sync(thread, needle string) {
 	}
 }
 
-// Has reports a job cgroup for thread.
+// Has reports a job cgroup for thread, in any of its scopes.
 func (g *JobGroups) Has(thread string) bool {
 	if g == nil || g.Tree == nil {
 		return false
 	}
-	_, err := os.Stat(g.dir(thread))
-	return err == nil
+	return pathExists(g.jobDirs(thread)[0])
 }
 
-// Freeze freezes thread's job (not its CLI); false without a job cgroup.
+// Freeze freezes thread's job (not its CLI), in every scope of the thread;
+// false without a job cgroup, or when none would freeze.
 func (g *JobGroups) Freeze(thread string) bool {
 	if !g.Has(thread) {
 		return false
-	} else if err := g.setFreeze(g.dir(thread), "1"); err != nil {
+	}
+	froze := false
+	for _, d := range g.jobDirs(thread) {
+		froze = g.setFreeze(d, "1") == nil || froze
+	}
+	if !froze {
 		return false
 	}
 	g.mu.Lock()
@@ -235,7 +275,9 @@ func (g *JobGroups) Thaw(thread string) {
 		return
 	}
 	if g.Has(thread) {
-		g.setFreeze(g.dir(thread), "0")
+		for _, d := range g.jobDirs(thread) {
+			g.setFreeze(d, "0")
+		}
 	}
 	g.mu.Lock()
 	delete(g.frozen, thread)
@@ -249,11 +291,19 @@ func (g *JobGroups) FrozenUsec(thread string, undeclared bool) (uint64, bool) {
 	if g == nil || g.Tree == nil {
 		return 0, false
 	}
-	d := g.dir(thread)
+	ds := g.jobDirs(thread)
 	if undeclared {
-		d = g.udir(thread)
+		ds = g.udirs(thread)
 	}
-	return ReadKey(filepath.Join(d, "cgroup.stat.local"), "frozen_usec")
+	// Each cgroup's own clock: the one frozen longest is the work's.
+	var most uint64
+	found := false
+	for _, d := range ds {
+		if u, ok := ReadKey(filepath.Join(d, "cgroup.stat.local"), "frozen_usec"); ok {
+			most, found = max(most, u), true
+		}
+	}
+	return most, found
 }
 
 // Frozen reports thread's job frozen by Freeze, or its undeclared work by
@@ -299,13 +349,13 @@ func (g *JobGroups) udir(thread string) string {
 	return filepath.Join(g.threadDir(thread), undeclaredDir)
 }
 
-// HasUndeclared reports an undeclared-work cgroup for thread.
+// HasUndeclared reports an undeclared-work cgroup for thread, in any of its
+// scopes.
 func (g *JobGroups) HasUndeclared(thread string) bool {
 	if g == nil || g.Tree == nil {
 		return false
 	}
-	_, err := os.Stat(g.udir(thread))
-	return err == nil
+	return pathExists(g.udirs(thread)[0])
 }
 
 // UndeclaredEmpty reports that thread's undeclared-work cgroup holds no
@@ -315,11 +365,12 @@ func (g *JobGroups) UndeclaredEmpty(thread string) bool {
 	if g == nil || g.Tree == nil {
 		return false
 	}
-	raw, err := os.ReadFile(filepath.Join(g.udir(thread), "cgroup.events"))
-	if err != nil {
-		return os.IsNotExist(err)
+	for _, d := range g.udirs(thread) {
+		if !empty(d) {
+			return false
+		}
 	}
-	return strings.Contains(string(raw), "populated 0")
+	return true
 }
 
 // JobEmpty reports that thread's job cgroup holds no process any more, or is
@@ -329,11 +380,12 @@ func (g *JobGroups) JobEmpty(thread string) bool {
 	if g == nil || g.Tree == nil {
 		return false
 	}
-	raw, err := os.ReadFile(filepath.Join(g.dir(thread), "cgroup.events"))
-	if err != nil {
-		return os.IsNotExist(err) && !g.Has(thread)
+	for _, d := range g.jobDirs(thread) {
+		if !empty(d) {
+			return false
+		}
 	}
-	return strings.Contains(string(raw), "populated 0")
+	return true
 }
 
 // FreezeUndeclared moves the roots and all their descendants into
@@ -432,16 +484,21 @@ func (g *JobGroups) ThawUndeclared(thread string) {
 	if g == nil || g.Tree == nil {
 		return
 	}
+	uds := g.udirs(thread)
 	if g.HasUndeclared(thread) {
-		g.setFreeze(g.udir(thread), "0")
-		for _, d := range unitDirs(g.udir(thread)) { // decision 0032 slice 2
-			g.setFreeze(d, "0")
+		for _, ud := range uds {
+			g.setFreeze(ud, "0")
+			for _, d := range unitDirs(ud) { // decision 0032 slice 2
+				g.setFreeze(d, "0")
+			}
 		}
 	}
 	g.mu.Lock()
 	delete(g.ufrozen, thread)
 	g.mu.Unlock()
-	g.endTurns(thread, g.udir(thread)) // its limit comes back
+	for _, ud := range uds {
+		g.endTurns(thread, ud) // its limit comes back
+	}
 }
 
 // EndUndeclared thaws thread's undeclared work and removes its cgroup once
@@ -458,12 +515,13 @@ func (g *JobGroups) EndUndeclared(thread string) {
 		return
 	}
 	g.CheckOOM() // a kill that ended the work is told before its cgroup goes
-	ud := g.udir(thread)
-	for _, d := range unitDirs(ud) {
-		removeEmptyGroup(d)
+	for _, ud := range g.udirs(thread) {
+		for _, d := range unitDirs(ud) {
+			removeEmptyGroup(d)
+		}
+		removeEmptyGroup(ud)
+		g.forgetSize(ud)
 	}
-	removeEmptyGroup(ud)
-	g.forgetSize(ud)
 }
 
 // removeEmptyGroup removes a cgroup that holds no process. A plain directory
@@ -486,17 +544,13 @@ func (g *JobGroups) End(thread string) {
 	if g == nil || g.Tree == nil {
 		return
 	}
-	jd := g.dir(thread)
-	if len(Pids(filepath.Join(jd, "cgroup.procs"))) > 0 {
-		return
+	for _, jd := range g.jobDirs(thread) {
+		if len(Pids(filepath.Join(jd, "cgroup.procs"))) > 0 {
+			continue
+		}
+		g.forgetSize(jd)
+		removeEmptyGroup(jd)
 	}
-	g.forgetSize(jd)
-	// A plain directory (tests) holds the files fyrd wrote; the kernel's
-	// rmdir needs none of this.
-	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max", oomGroupFile} {
-		os.Remove(filepath.Join(jd, f))
-	}
-	os.Remove(jd)
 }
 
 // Seen keeps the text of thread's newest heavy command, the needle Sync

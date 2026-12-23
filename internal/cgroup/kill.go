@@ -18,26 +18,33 @@ func (g *JobGroups) KillJob(thread string, undeclared bool) int {
 	if g.Tree == nil {
 		return 0
 	}
-	d := g.dir(thread)
+	ds := g.jobDirs(thread) // every scope of the thread (V0.restart-frozen-job)
 	if undeclared {
-		d = g.udir(thread)
+		ds = g.udirs(thread)
 	}
-	ps := treePIDs(d)
-	if len(ps) == 0 {
+	killed := 0
+	for _, d := range ds {
+		ps := treePIDs(d)
+		if len(ps) == 0 {
+			continue
+		}
+		release := releaseMemory(ps)
+		if err := put(d, "cgroup.kill", "1"); err != nil {
+			release(false)
+			continue
+		}
+		release(true)
+		killed += len(ps)
+	}
+	if killed == 0 {
 		return 0
 	}
-	release := releaseMemory(ps)
-	if err := put(d, "cgroup.kill", "1"); err != nil {
-		release(false)
-		return 0
-	}
-	release(true)
 	if undeclared {
 		g.ThawUndeclared(thread)
 	} else {
 		g.Thaw(thread)
 	}
-	return len(ps)
+	return killed
 }
 
 // treePIDs are the processes of dir and every cgroup under it.

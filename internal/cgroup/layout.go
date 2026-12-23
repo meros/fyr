@@ -225,6 +225,33 @@ func (t *Tree) ThreadDir(name string) string {
 	return filepath.Join(t.agentsDir(), scopeUnit(name, 0))
 }
 
+// threadDirs are every cgroup of thread name (sanitized), ThreadDir first:
+// in the scope layout a restart or a handover starts the new process in the
+// next scope (.1.scope) while the old one may still hold the thread's job or
+// undeclared work, which the guard froze (V0.restart-frozen-job). The others
+// follow in no set order.
+func (t *Tree) threadDirs(name string) []string {
+	first := t.ThreadDir(name)
+	out := []string{first}
+	if t.layout != LayoutScope {
+		return out
+	}
+	es, _ := os.ReadDir(t.agentsDir())
+	for _, e := range es {
+		if n, _, ok := ScopeThread(e.Name()); ok && e.IsDir() && n == name {
+			if d := filepath.Join(t.agentsDir(), e.Name()); d != first {
+				out = append(out, d)
+			}
+		}
+	}
+	if t.legacy != "" {
+		if l := filepath.Join(t.legacy, name); l != first && pathExists(l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // threadCg is one cgroup of a thread (or of the deploy, DeployDir).
 type threadCg struct{ Name, Dir string }
 

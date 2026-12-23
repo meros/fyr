@@ -17,7 +17,7 @@ func (g *JobGroups) Holds(thread string, pid int) bool {
 		return false
 	}
 	want := strconv.Itoa(pid)
-	for _, root := range []string{g.dir(thread), g.udir(thread)} {
+	for _, root := range append(g.jobDirs(thread), g.udirs(thread)...) {
 		found := false
 		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || found || !d.IsDir() {
