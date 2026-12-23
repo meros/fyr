@@ -1,12 +1,12 @@
 // The mock host's quota and load: the busy host, the memory guard's history, leftovers and undeclared work, and the
 // commands that act on them. Loaded with the mock Api only.
-import type { ThreadLoadReply } from "../thread-load.ts";
-import type { CommandReply } from "../types/state.ts";
-import type { Quota } from "../quota.ts";
-import type { HostLoad, Slots, UndeclaredUse } from "../host-load.ts";
-import type { Guard, GuardEvent, Invariants } from "../guard.ts";
-import type { Leftover, Temp } from "../leftovers.ts";
-import type { HeavyEntry } from "../heavy-queue.ts";
+import type { ThreadLoadReply } from "../features/thread/thread-load.ts";
+import type { CommandReply } from "../state/types/state.ts";
+import type { Quota } from "../features/providers/quota.ts";
+import type { HostLoad, Slots, UndeclaredUse } from "../features/hosts/host-load.ts";
+import type { Guard, GuardEvent, Invariants } from "../features/hosts/guard.ts";
+import type { Leftover, Temp } from "../features/hosts/leftovers.ts";
+import type { HeavyEntry } from "../features/hosts/heavy-queue.ts";
 import { MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
 
 /** Decision 0029 S5: ?paused=1 has the memory guard freeze map perf's job. */

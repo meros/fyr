@@ -17,9 +17,9 @@ import {
   upsertProject,
   upsertThread,
   viewOf,
-} from "../src/store.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { Profile, Project } from "../src/types/project.ts";
+} from "../src/state/store.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
 import { hid, snapshot, thread } from "./helpers.ts";
 
 const A = hid("AAAA-1");

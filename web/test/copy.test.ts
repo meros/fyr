@@ -2,8 +2,8 @@
 // message carries its own Copy button; the copied text is the code, unescaped.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderMarkdown } from "../src/markdown.ts";
-import { copySource } from "../src/copy.ts";
+import { renderMarkdown } from "../src/features/thread/markdown.ts";
+import { copySource } from "../src/ui/copy.ts";
 
 test("a fenced code block renders with a Copy button", () => {
   const html = renderMarkdown("Run this:\n\n```sh\nyarn test --watch=false <x>\n```\n");

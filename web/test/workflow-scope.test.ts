@@ -4,7 +4,7 @@
 // Check now fires change.refresh immediately without declining or marking merged on trust.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { approvalView } from "../src/approval-view.ts";
+import { approvalView } from "../src/features/thread/approval-view.ts";
 import {
   GITHUB_CHECK,
   GITHUB_CHECK_DESC,
@@ -21,9 +21,9 @@ import {
   noteManualCheck,
   noteReturnLeave,
   onReturnToFyr,
-} from "../src/workflow-scope.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Decision } from "../src/types/thread.ts";
+} from "../src/features/changes/workflow-scope.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 
 const url = "https://github.com/acme/app/pull/8";
 const merge = { id: "d1", kind: "effect", effect: { action: "pr.merge", args: { pr: url, change: "c1", head: "7333251aa" }, reason: "" } } as unknown as Decision;

@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.39: the deploy banner says where an update is, in words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deployLine, deployOnTop, deployShown, OK_SHOW_MS, OK_FRESH_MS, canRestartNow, restartNowAsk } from "../src/deploy.ts";
+import { deployLine, deployOnTop, deployShown, OK_SHOW_MS, OK_FRESH_MS, canRestartNow, restartNowAsk } from "../src/features/hosts/deploy.ts";
 import { thread } from "./helpers.ts";
 
 const now = Date.parse("2026-11-14T15:10:00Z");

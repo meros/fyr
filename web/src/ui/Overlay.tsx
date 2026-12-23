@@ -4,7 +4,7 @@
 
 import type { ComponentChildren } from "preact";
 import { AnchoredOverlay } from "./AnchoredOverlay.tsx";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 
 export interface OverlayProps {
   /** the dialog's title bar on the desktop, the sheet's heading on the phone */

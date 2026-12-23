@@ -149,7 +149,7 @@ Built on `ui/Card`, `ActionCard` takes a `kind` body (`question | approval | mer
 **Goal:** Collapse three competing CSS layers into one clean token-driven system.
 
 - Migrate remaining raw `<button class="btn">` and legacy `.ask`/`.runc`/`.op` markup onto `web/src/ui/` components.
-- Dissolve the `:not(.ui-*)` exclusion patch layers in `web/src/warm.css` and `web/src/refresh.css` into the base tokens (`ui/themes.css`) and component rules (`ui/components.css`), respecting the CSS `@layer` cascade introduced by `hardening/css-layers-contrast-menus`.
+- Dissolve the `:not(.ui-*)` exclusion patch layers in `web/src/app/warm.css` and `web/src/app/refresh.css` into the base tokens (`ui/themes.css`) and component rules (`ui/components.css`), respecting the CSS `@layer` cascade introduced by `hardening/css-layers-contrast-menus`.
 - Delete unused dead CSS classes and showcase-only duplicates while keeping all six skins in light and dark modes verified by `lamp.test.ts`, `state-colors.test.ts`, `type-scale.test.ts`, and `space-scale.test.ts`.
 
 ---

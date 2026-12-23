@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { h } from "preact";
 import { cssFor, cssRules, declaration, sourceFiles } from "./source.ts";
 import { withMount } from "./dom.ts";
-import { Rail } from "../src/inbox.tsx";
-import { sections } from "../src/inbox-order.ts";
+import { Rail } from "../src/features/inbox/inbox.tsx";
+import { sections } from "../src/features/inbox/inbox-order.ts";
 
 const css = sourceFiles(/\.css$/);
 const ts = sourceFiles(/\.tsx?$/)

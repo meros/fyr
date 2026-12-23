@@ -1,8 +1,8 @@
 // V0.readonly-client: the front's state says whether this device is read-only, and the store keeps it for the lock mark.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeFront, snapshotOf } from "../src/hostfeed.ts";
-import { applySnapshot, initialStore } from "../src/store.ts";
+import { decodeFront, snapshotOf } from "../src/api/hostfeed.ts";
+import { applySnapshot, initialStore } from "../src/state/store.ts";
 
 test("the front's readOnly reaches the store, and its absence clears it", () => {
   const raw = { now: "2026-12-21T10:00:00Z", user: "owner", front: { id: "F", name: "front" }, hosts: [] };
@@ -16,8 +16,8 @@ test("the front's readOnly reaches the store, and its absence clears it", () => 
 });
 
 // V0.passkey-unlock: the front's lock reaches the store; the mark's words follow it.
-import { askConfirm, askUnlock, answerAsk, credentialBody, lockWords, minutesLeft, decodeLock, fromB64url, localLock, pressedNow, resetLock, setCanUnlock, toB64url, unlockedUntil } from "../src/unlock.ts";
-import { isStepUp, request, setLockedHandler, setStepUpHandler } from "../src/http.ts";
+import { askConfirm, askUnlock, answerAsk, credentialBody, lockWords, minutesLeft, decodeLock, fromB64url, localLock, pressedNow, resetLock, setCanUnlock, toB64url, unlockedUntil } from "../src/features/hosts/unlock.ts";
+import { isStepUp, request, setLockedHandler, setStepUpHandler } from "../src/api/fetch.ts";
 
 test("the front's lock reaches the store only for a read-only device, and the cache never keeps it", () => {
   const raw = { now: "2026-12-21T10:00:00Z", user: "owner", front: { id: "F", name: "front" }, hosts: [] };

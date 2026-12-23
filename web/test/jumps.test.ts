@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation, pace } from "../src/conversation.ts";
-import { LAND, leftAt, newSince, pickStop, stopsOf, type Placed } from "../src/jumps.ts";
+import { buildConversation, pace } from "../src/features/thread/conversation.ts";
+import { LAND, leftAt, newSince, pickStop, stopsOf, type Placed } from "../src/app/jumps.ts";
 
 let seq = 0;
 const ev = (type: string, data: unknown) => ({ seq: ++seq, at: new Date(1_700_000_000_000 + seq * 1000).toISOString(), subject: "t", type, data });

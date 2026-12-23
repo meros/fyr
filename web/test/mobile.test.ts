@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeSection, allowCommit, askCommit, stepLabel, stripCount } from "../src/mobile.ts";
-import { chooseOther, goTo, initCard, pickStay, setOther, skip } from "../src/question.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { activeSection, allowCommit, askCommit, stepLabel, stripCount } from "../src/app/mobile.ts";
+import { chooseOther, goTo, initCard, pickStay, setOther, skip } from "../src/features/thread/question.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 
 const d: Decision = {
   id: "d",

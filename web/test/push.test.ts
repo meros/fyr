@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { base64UrlToBytes, deviceLabel, openTargets, parsePayload, pushStatus, rememberOpen, takeOpen, unsupportedReason, type PushEnv } from "../src/push.ts";
+import { base64UrlToBytes, deviceLabel, openTargets, parsePayload, pushStatus, rememberOpen, takeOpen, unsupportedReason, type PushEnv } from "../src/pwa/push.ts";
 
 const desktop: PushEnv = { secure: true, serviceWorker: true, pushManager: true, notification: true, ios: false, standalone: false };
 
@@ -41,7 +41,7 @@ test("device labels and payload parsing", () => {
 });
 
 test("push status reconciliation with the host", async () => {
-  const { reconcilePush } = await import("../src/push.ts");
+  const { reconcilePush } = await import("../src/pwa/push.ts");
   assert.deepEqual(reconcilePush(false, null), { unsubscribe: false, subscribed: false });
   assert.deepEqual(reconcilePush(true, true), { unsubscribe: false, subscribed: true });
   assert.deepEqual(reconcilePush(true, false), { unsubscribe: true, subscribed: false }, "the host deleted it: drop it locally");
@@ -49,7 +49,7 @@ test("push status reconciliation with the host", async () => {
 });
 
 // SPEC 0.5 V0.15, design/mobile rule 12: notification presentation per state.
-import { notificationOptions, notificationIsStale } from "../src/push.ts";
+import { notificationOptions, notificationIsStale } from "../src/pwa/push.ts";
 test("notification options per state", () => {
   const ask = notificationOptions({ title: "Fix lasso", body: "2 questions · Which gesture?", threadId: "t1", state: "asking" }, 1000);
   assert.equal(ask.tag, "t1");
@@ -122,8 +122,8 @@ test("the open message goes to every window of the origin", () => {
 });
 
 // V0.119: Settings → This device → Notifications: the row's words and whether its switch works.
-import { pushRow, decodePushPrefs, DEFAULT_PUSH_PREFS, FINISHED_DESC, QUOTA_RESET_DESC } from "../src/push.ts";
-import { parseJson } from "../src/decode.ts";
+import { pushRow, decodePushPrefs, DEFAULT_PUSH_PREFS, FINISHED_DESC, QUOTA_RESET_DESC } from "../src/pwa/push.ts";
+import { parseJson } from "../src/api/decode.ts";
 const PLAIN = "When a thread needs you: a question, an approval, a failure.";
 
 test("the Notifications row per state", () => {
@@ -156,7 +156,7 @@ test("V0.mac-notify: Fyr.app's window has no Web Push and still turns notificati
   assert.match(pushRow("denied", null, false, false).desc, /browser's site settings/);
 });
 
-import { formatWindowTitle, syncAppBadge } from "../src/badge.ts";
+import { formatWindowTitle, syncAppBadge } from "../src/features/inbox/badge.ts";
 test("window title keeps (N) prefix with open thread context and syncs app badge", () => {
   assert.equal(formatWindowTitle(0), "Fyr");
   assert.equal(formatWindowTitle(3), "(3) Fyr");

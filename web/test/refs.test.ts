@@ -1,15 +1,15 @@
 // Decision 0031 slice 2b: a record is named by (host id, record id); the same id on two hosts is two records.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bare, snapshotOf, decodeFront, ref, stampEvent, stampLoad, stampTrains, unrefDeep } from "../src/hostfeed.ts";
-import { threadEntry } from "../src/heavy-queue.ts";
-import { lookupThread } from "../src/host-load.ts";
-import { allRecords, allThreads, applySnapshot, initialStore, resolveRef, upsertThread, viewOf } from "../src/store.ts";
-import type { HostId } from "../src/hostid.ts";
-import { orderProjects } from "../src/projects.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { StateDTO } from "../src/types/state.ts";
-import type { ThreadDTO } from "../src/types/thread.ts";
+import { bare, snapshotOf, decodeFront, ref, stampEvent, stampLoad, stampTrains, unrefDeep } from "../src/api/hostfeed.ts";
+import { threadEntry } from "../src/features/hosts/heavy-queue.ts";
+import { lookupThread } from "../src/features/hosts/host-load.ts";
+import { allRecords, allThreads, applySnapshot, initialStore, resolveRef, upsertThread, viewOf } from "../src/state/store.ts";
+import type { HostId } from "../src/state/hostid.ts";
+import { orderProjects } from "../src/features/projects/projects.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { StateDTO } from "../src/state/types/state.ts";
+import type { ThreadDTO } from "../src/state/types/thread.ts";
 import { hid } from "./helpers.ts";
 
 const A: HostInfo & { id: HostId } = { id: hid("AAAA-1"), name: "desk", online: true };

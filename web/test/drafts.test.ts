@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.29: a composer draft survives a remount and a reload; sending clears it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftStore, type KV } from "../src/drafts.ts";
+import { draftStore, type KV } from "../src/state/drafts.ts";
 
 function fakeStorage(): KV & { m: Map<string, string> } {
   const m = new Map<string, string>();

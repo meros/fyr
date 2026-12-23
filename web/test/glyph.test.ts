@@ -1,7 +1,7 @@
 // V0.state-glyphs: a moving thread's icon says what it does or waits for, from the host's codes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { glyphOf } from "../src/glyph.ts";
+import { glyphOf } from "../src/ui/glyph.ts";
 import { thread } from "./helpers.ts";
 
 const working = (extra: object) => thread("t", "working", "working", { running: true, ...extra });

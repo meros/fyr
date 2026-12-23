@@ -1,8 +1,8 @@
 // The event builders the fixtures are made of (a message, a tool call and its result, an ask), the long texts
 // they share, and the whole turns: the ask thread's, the previews' and Map perf's calm turn (V0.21).
 
-import type { Decision, ThreadDTO } from "../types/thread.ts";
-import type { FyrEvent } from "../types/events.ts";
+import type { Decision, ThreadDTO } from "../state/types/thread.ts";
+import type { FyrEvent } from "../state/types/events.ts";
 
 
 export const LONG_TITLE =

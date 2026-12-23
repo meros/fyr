@@ -3,10 +3,10 @@
 // host first: the host in the owner's order (V0.132), then that host's projects.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseHost, chooseProject, formHost, formProjects, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
-import { hostChip, profilesOf } from "../src/hosts.ts";
-import { dayTime } from "../src/format.ts";
-import type { Profile, Project } from "../src/types/project.ts";
+import { chooseHost, chooseProject, formHost, formProjects, initialForm, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import { hostChip, profilesOf } from "../src/features/hosts/hosts.ts";
+import { dayTime } from "../src/ui/format.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
 import { hid } from "./helpers.ts";
 
 const now = Date.parse("2026-11-17T09:00:00Z");

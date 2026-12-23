@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KEYBOARD_MIN_PX, VIEWPORT_VV_EVENTS, VIEWPORT_WINDOW_EVENTS, rereadLater, viewportVars } from "../src/viewport.ts";
+import { KEYBOARD_MIN_PX, VIEWPORT_VV_EVENTS, VIEWPORT_WINDOW_EVENTS, rereadLater, viewportVars } from "../src/app/viewport.ts";
 
 test("the app height is the visual viewport's, never a stored one", () => {
   assert.deepEqual(viewportVars({ innerHeight: 844, vvHeight: 844, vvOffsetTop: 0 }), { height: "844px", top: "0px", keyboard: false });

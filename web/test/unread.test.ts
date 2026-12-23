@@ -2,14 +2,14 @@
 // sorting unread rows first (with bold title + unread dot), preserving Mark seen / Mark unseen and V0.189 sweep safety.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SECTIONS, bulkSettle, bulkSettleText, finishedToSettle, flatOrder, isOpen, isUnread, sectionOf, sections, selectAllIds, sweptUnread } from "../src/inbox-order.ts";
-import { keyHints } from "../src/keys.ts";
-import { seenToggle, threadMenu } from "../src/menu.ts";
-import { changeChip } from "../src/offers.ts";
-import { filterEmpty, inView } from "../src/filters.ts";
-import { decodeSectionOpen, foldedRow } from "../src/selection.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { SECTIONS, bulkSettle, bulkSettleText, finishedToSettle, flatOrder, isOpen, isUnread, sectionOf, sections, selectAllIds, sweptUnread } from "../src/features/inbox/inbox-order.ts";
+import { keyHints } from "../src/app/keys.ts";
+import { seenToggle, threadMenu } from "../src/ui/menu.ts";
+import { changeChip } from "../src/features/thread/offers.ts";
+import { filterEmpty, inView } from "../src/features/inbox/filters.ts";
+import { decodeSectionOpen, foldedRow } from "../src/features/inbox/selection.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const byId = (...ts: Thread[]) => Object.fromEntries(ts.map((t) => [t.id, t]));

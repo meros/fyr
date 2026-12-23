@@ -1,7 +1,7 @@
 // V0.composer-focus-reach (2): every modal panel keeps Tab inside it; nested panels: only the newest traps.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropTrap, isTopTrap, pushTrap, tabTarget } from "../src/focus-trap.ts";
+import { dropTrap, isTopTrap, pushTrap, tabTarget } from "../src/ui/focus-trap.ts";
 
 test("V0.composer-focus-reach (2): Tab and ⇧Tab wrap at both ends of the panel's controls", () => {
   const list = ["close", "field", "ok"];

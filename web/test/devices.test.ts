@@ -13,7 +13,7 @@ import {
   typedCode,
   type AuthState,
   type DeviceRow,
-} from "../src/devices.ts";
+} from "../src/features/hosts/devices.ts";
 
 const NOW = Date.parse("2026-11-17T12:00:00Z");
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -186,7 +186,7 @@ test("V0.passkey-step-up: a full device's line says when it has a passkey or may
 
 // V0.root-key (decision 0051 3): a Run as root key belongs to an address.
 test("this device's Run as root keys at this address", async () => {
-  const { rootKeysHere } = await import("../src/devices.ts");
+  const { rootKeysHere } = await import("../src/features/hosts/devices.ts");
   const k = {
     id: "a",
     name: "phone · host-a.example.ts.net",

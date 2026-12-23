@@ -1,18 +1,18 @@
 // A tiny in-memory fyrd over the fixtures of ?mock=1, ?mock=2 (mock-fixtures.ts) and ?mock=rail (mock-rail.ts):
 // commands change the fixtures and push thread upserts, so the UI can be clicked through without a host.
 
-import type { Change } from "../types/change.ts";
-import type { CommandReply, FsDir, FsListing, StateDTO } from "../types/state.ts";
-import type { Project } from "../types/project.ts";
-import type { FyrEvent } from "../types/events.ts";
-import type { ThreadDTO } from "../types/thread.ts";
-import type { PrReply } from "../pr.ts";
+import type { Change } from "../state/types/change.ts";
+import type { CommandReply, FsDir, FsListing, StateDTO } from "../state/types/state.ts";
+import type { Project } from "../state/types/project.ts";
+import type { FyrEvent } from "../state/types/events.ts";
+import type { ThreadDTO } from "../state/types/thread.ts";
+import type { PrReply } from "../features/changes/pr.ts";
 import { mockPrDetail } from "./mock-pr.ts";
 import { mockViewed } from "./mock-changes.ts";
 import { MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
-import type { SlashCommand } from "../slash.ts";
-import type { DeployProgress } from "../deploy.ts";
-import { baseName } from "../paths.ts";
+import type { SlashCommand } from "../features/thread/slash.ts";
+import type { DeployProgress } from "../features/hosts/deploy.ts";
+import { baseName } from "../features/projects/paths.ts";
 import { assistantText, ev } from "./mock-events.ts";
 import { NOT_RUNNING, base, fullFixture, sparseFixture, withMany } from "./mock-fixtures.ts";
 import { MOCK_JUMPS, railFixture } from "./mock-rail.ts";

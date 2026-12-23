@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentSettleLine, agentSettleOf, patchFor } from "../src/projects.ts";
-import { settleChip } from "../src/runcard.ts";
-import { needsGroup, rowDetail, rowState } from "../src/rows.ts";
+import { agentSettleLine, agentSettleOf, patchFor } from "../src/features/projects/projects.ts";
+import { settleChip } from "../src/features/thread/runcard.ts";
+import { needsGroup, rowDetail, rowState } from "../src/features/inbox/rows.ts";
 import { thread } from "./helpers.ts";
 
 test("V0.settle-request: the Settle chip shows the agent's why once the run ended, until the thread settles", () => {

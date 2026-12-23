@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialBuildWatch, observeBuildId } from "../src/buildid.ts";
+import { initialBuildWatch, observeBuildId } from "../src/features/hosts/buildid.ts";
 
 test("same buildId after reconnect: no reload", () => {
   let w = observeBuildId(initialBuildWatch(), "b1").watch;

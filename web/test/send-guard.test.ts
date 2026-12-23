@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSendDedupe, createSubmitGuard } from "../src/send-guard.ts";
+import { createSendDedupe, createSubmitGuard } from "../src/features/thread/send-guard.ts";
 
 // V0.quota-auto-continue: synchronous submit guard prevents rapid double/triple
 // sends in the same tick (before a re-render disables the button) and always

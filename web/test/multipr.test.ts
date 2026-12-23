@@ -1,13 +1,13 @@
 // V0.multi-pr: tracking multiple PRs per thread in chips, row badges, PR tabs and effect cards.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changeChip, headerPrs, prForEffect, rowPrs, threadPrs } from "../src/offers.ts";
-import { hasMultipleRepos, pickPr, prUrgency, rowPrChip, shortRepo } from "../src/pr.ts";
-import { rowState, stateNamesPr } from "../src/rows.ts";
-import { defaultTab, tabLabel, threadTabs } from "../src/view.ts";
-import { threadActions } from "../src/actions.ts";
-import type { Change } from "../src/types/change.ts";
-import type { PullRequest } from "../src/types/thread.ts";
+import { changeChip, headerPrs, prForEffect, rowPrs, threadPrs } from "../src/features/thread/offers.ts";
+import { hasMultipleRepos, pickPr, prUrgency, rowPrChip, shortRepo } from "../src/features/changes/pr.ts";
+import { rowState, stateNamesPr } from "../src/features/inbox/rows.ts";
+import { defaultTab, tabLabel, threadTabs } from "../src/features/thread/view.ts";
+import { threadActions } from "../src/features/thread/actions.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { PullRequest } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 20, 10, m)).toISOString();

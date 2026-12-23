@@ -1,7 +1,7 @@
 // V0.stl-preview: an STL, binary or ASCII, read into the triangles the viewer draws.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isStl, parseStl } from "../src/stl.ts";
+import { isStl, parseStl } from "../src/features/thread/stl.ts";
 
 const TRI = [
   [0, 0, 0],

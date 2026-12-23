@@ -3,20 +3,20 @@
 // reads; every other callback answers with a resolved promise. One place, so a change of how the fronts get their
 // slices (the front they are drawn on, FrontContext, the contexts they read) is a change here.
 import { h, type ComponentChild } from "preact";
-import { ApiContext } from "../src/api-context.ts";
-import { FrontContext, PHONE as PHONE_FRONT } from "../src/front.ts";
+import { ApiContext } from "../src/api/api-context.ts";
+import { FrontContext, PHONE as PHONE_FRONT } from "../src/app/front.ts";
 import type { Api } from "../src/api/contract.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { Nav } from "../src/nav.ts";
-import { PhoneApp, type PhoneSlots } from "../src/phone.tsx";
-import { ShellProvider, type ShellSlices } from "../src/shell-context.tsx";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { Nav } from "../src/app/nav.ts";
+import { PhoneApp, type PhoneSlots } from "../src/phone/phone.tsx";
+import { ShellProvider, type ShellSlices } from "../src/app/shell-context.tsx";
 
 /** What the phone reads: the shell's slices and the slots App fills for it. */
 export type PhoneProps = ShellSlices & PhoneSlots;
-import { applySnapshot, initialStore, viewOf } from "../src/store.ts";
-import { sections } from "../src/inbox-order.ts";
-import type { AttentionState, Section, ThreadDTO } from "../src/types/thread.ts";
-import type { Project } from "../src/types/project.ts";
+import { applySnapshot, initialStore, viewOf } from "../src/state/store.ts";
+import { sections } from "../src/features/inbox/inbox-order.ts";
+import type { AttentionState, Section, ThreadDTO } from "../src/state/types/thread.ts";
+import type { Project } from "../src/state/types/project.ts";
 import { snapshot } from "./helpers.ts";
 
 /** Every call a stub took, by its path ("actions.archive", "nav.go"). */

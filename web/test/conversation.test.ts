@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, buildConversation, findCall, summarizeInput, toolRows } from "../src/conversation.ts";
-import { renderMarkdown } from "../src/markdown.ts";
+import { agentPrompt, buildConversation, findCall, summarizeInput, toolRows } from "../src/features/thread/conversation.ts";
+import { renderMarkdown } from "../src/features/thread/markdown.ts";
 
 let seq = 0;
 const ev = (type: string, data: unknown) => ({ seq: ++seq, at: new Date(1_700_000_000_000 + seq * 1000).toISOString(), subject: "t", type, data });

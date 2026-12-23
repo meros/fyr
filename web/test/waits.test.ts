@@ -1,8 +1,8 @@
 // V0.snooze-until-wake, V0.snooze-every-wait: which wait of the strip has "Snooze until then", and the snoozed row's line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSnoozeWait, snoozeLine } from "../src/snooze.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { canSnoozeWait, snoozeLine } from "../src/features/snooze-quiet/snooze.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 
 const now = Date.parse("2026-01-10T12:00:00Z");
 const at = "2026-01-11T08:00:00Z";

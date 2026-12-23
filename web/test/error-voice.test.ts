@@ -2,9 +2,9 @@
 // own text is behind Details; and the run end the live status line already says is not said twice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failureDetails, failureLine, isProviderWait, liveWaitRunKey, overloadWhat } from "../src/failure-words.ts";
-import { failedWhy } from "../src/rows.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { failureDetails, failureLine, isProviderWait, liveWaitRunKey, overloadWhat } from "../src/features/thread/failure-words.ts";
+import { failedWhy } from "../src/features/inbox/rows.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 
 test("each class reads as what happened and what is next", () => {
   const cases: [string, string, string][] = [

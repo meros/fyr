@@ -1,9 +1,9 @@
 // V0.web-helpers: one way to shorten text and one way to write the home folder as ~.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clip, firstLine, middleTruncate, oneLine } from "../src/format.ts";
-import { tildePath } from "../src/paths.ts";
-import { relPath } from "../src/conversation.ts";
+import { clip, firstLine, middleTruncate, oneLine } from "../src/ui/format.ts";
+import { tildePath } from "../src/features/projects/paths.ts";
+import { relPath } from "../src/features/thread/conversation.ts";
 
 test("clip cuts at the end with …, leaves no space before it, and keeps short text whole", () => {
   assert.equal(clip("acme-platform-infrastructure", 14), "acme-platform…");

@@ -1,10 +1,10 @@
 // V0.rows-quiet: normal is not news. A row names its provider and its host only when they are not the usual ones.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rowProvider } from "../src/hosts.ts";
+import { rowProvider } from "../src/features/hosts/hosts.ts";
 import { hid } from "./helpers.ts";
-import { rowHost, usualProvider, usualProviders } from "../src/usual.ts";
-import type { Project } from "../src/types/project.ts";
+import { rowHost, usualProvider, usualProviders } from "../src/features/projects/usual.ts";
+import type { Project } from "../src/state/types/project.ts";
 
 const prof = (id: string, name: string) => ({ id, name, models: [] });
 const A = hid("HA");

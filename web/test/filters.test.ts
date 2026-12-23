@@ -2,11 +2,11 @@
 // the projects, follows from it. Only active values show; a selected value (a project picked, a host off) stays.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeFilters, applyFilters, clickHost, filterEmpty, inView, threadHost, toggleHost, type FilterSel } from "../src/filters.ts";
-import { parseJson, strings } from "../src/decode.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { activeFilters, applyFilters, clickHost, filterEmpty, inView, threadHost, toggleHost, type FilterSel } from "../src/features/inbox/filters.ts";
+import { parseJson, strings } from "../src/api/decode.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { thread, hid } from "./helpers.ts";
 
 const P = (id: string, name: string, extra: Partial<Project> = {}): Project => ({ id, name, threads: 1, lastUsed: "", ...extra }) as Project;

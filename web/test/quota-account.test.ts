@@ -2,8 +2,8 @@
 // on an out account says a message now waits, and a kept message reads as kept until the reset sends it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountOutUntil, quotaPeers } from "../src/handover.ts";
-import { buildConversation, deliveryLabel, type Item } from "../src/conversation.ts";
+import { accountOutUntil, quotaPeers } from "../src/features/thread/handover.ts";
+import { buildConversation, deliveryLabel, type Item } from "../src/features/thread/conversation.ts";
 import { thread } from "./helpers.ts";
 
 test("the threads waiting on one account are each other's peers, on its host only", () => {

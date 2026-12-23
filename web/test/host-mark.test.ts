@@ -1,10 +1,10 @@
 // SPEC 0.5 V0.170: each host's mark: a glyph from the machine it runs on and a colour from its install id.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOST_ICON_NAMES, hostColors, hostGlyph, hostMarkOf } from "../src/host-mark.ts";
-import { decodeHosts, type HostInfo } from "../src/hosts.ts";
-import { PALETTE_NAMES } from "../src/projects.ts";
-import { decodeHostMarks } from "../src/store.ts";
+import { HOST_ICON_NAMES, hostColors, hostGlyph, hostMarkOf } from "../src/features/hosts/host-mark.ts";
+import { decodeHosts, type HostInfo } from "../src/features/hosts/hosts.ts";
+import { PALETTE_NAMES } from "../src/features/projects/projects.ts";
+import { decodeHostMarks } from "../src/state/store.ts";
 import { hid } from "./helpers.ts";
 
 const H = (name: string, extra: Partial<HostInfo> = {}): HostInfo => ({ name, online: true, ...extra });

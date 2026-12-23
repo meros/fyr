@@ -3,9 +3,9 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { Group, Row, SaveField, useSet } from "./settings-rows.tsx";
-import { keySetLine, loginActive, loginButton, loginLine, whereText, type LoginDTO, type ProviderDTO } from "../providers.ts";
+import { keySetLine, loginActive, loginButton, loginLine, whereText, type LoginDTO, type ProviderDTO } from "../features/providers/providers.ts";
 import { type Run } from "./settings-load.ts";
-import { clockTime } from "../format.ts";
+import { clockTime } from "../ui/format.ts";
 import { Button } from "../ui/index.ts";
 
 /** A Claude account's login: the login panel while one runs or is needed, else who is logged in; then its token. */

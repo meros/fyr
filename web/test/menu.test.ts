@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.31: Fyr's own right-click menu, chosen by where the click lands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anchorMoved, entryForKey, menuFor, settleDoneEntry, threadMenu, type MenuEntry } from "../src/menu.ts";
+import { anchorMoved, entryForKey, menuFor, settleDoneEntry, threadMenu, type MenuEntry } from "../src/ui/menu.ts";
 import { thread } from "./helpers.ts";
 
 const labels = (m: MenuEntry[]) => m.map((x) => ("sep" in x ? "—" : x.label));

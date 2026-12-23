@@ -3,11 +3,11 @@
 // settings-nav.test.ts.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeTabId, orderedMembers, quotasForHost, stepTabIndex } from "../src/host-tabs.ts";
+import { activeTabId, orderedMembers, quotasForHost, stepTabIndex } from "../src/features/hosts/host-tabs.ts";
 import { pageUrl, parsePage } from "../src/settings/settings-nav.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { Quota } from "../src/quota.ts";
-import type { Project } from "../src/types/project.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { Quota } from "../src/features/providers/quota.ts";
+import type { Project } from "../src/state/types/project.ts";
 import { hid } from "./helpers.ts";
 
 test("activeTabId keeps the picked host while present and falls back to the first in order", () => {

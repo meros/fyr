@@ -1,8 +1,8 @@
 // V0.readable-approvals: tool approval cards in plain words; raw tool name and JSON behind Details.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeApproval, humanKey } from "../src/approvals.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { describeApproval, humanKey } from "../src/features/thread/approvals.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 
 const appr = (tool: string, input: Record<string, unknown> = {}): Pick<Decision, "tool" | "input"> => ({ tool, input });
 

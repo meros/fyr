@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { filesMatching } from "./source.ts";
-import { createApi } from "../src/api.ts";
+import { createApi } from "../src/api/index.ts";
 import { createMockApi } from "../src/mock/mock-api.ts";
 
 test("a mock scenario keeps nothing on the device and sends no push settings", () => {

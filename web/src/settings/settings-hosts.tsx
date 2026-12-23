@@ -3,27 +3,27 @@
 
 import { FreezeGroup, HostDiagnostics, HostLoadSection, HostUpdates, hasLoad, useHostLoad } from "./settings-host-groups.tsx";
 import type { PageUi, SettingsProps } from "./settings-types.ts";
-import { type SetupReport } from "../setup.ts";
+import { type SetupReport } from "../features/hosts/setup.ts";
 import type { Data } from "./settings-load.ts";
-import { readOnlyNote, type SettingsHost } from "../host-settings.ts";
-import { HostMark, useHostMarks } from "../host-mark-ui.tsx";
-import { HOST_ICON_NAMES, hostGlyph, ownerIcon } from "../host-mark.ts";
-import { HOST_GLYPHS } from "../lucide.ts";
-import { PALETTE_NAMES } from "../projects.ts";
+import { readOnlyNote, type SettingsHost } from "../features/hosts/host-settings.ts";
+import { HostMark, useHostMarks } from "../features/hosts/host-mark-ui.tsx";
+import { HOST_ICON_NAMES, hostGlyph, ownerIcon } from "../features/hosts/host-mark.ts";
+import { HOST_GLYPHS } from "../ui/lucide.ts";
+import { PALETTE_NAMES } from "../features/projects/projects.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
-import { hostLine, linkLine, hostState, hostRoute, shortID, updateAction, updateTrouble, updateWords, type HostInfo } from "../hosts.ts";
-import { setupLine } from "../projects.ts";
-import { SetBy } from "../project-ui.tsx";
+import { hostLine, linkLine, hostState, hostRoute, shortID, updateAction, updateTrouble, updateWords, type HostInfo } from "../features/hosts/hosts.ts";
+import { setupLine } from "../features/projects/projects.ts";
+import { SetBy } from "../features/projects/project-ui.tsx";
 import { HOST_TABS, hostTabForFocus, providersSummary, type HostTab, type PageRef } from "./settings-nav.ts";
 import { ConfirmButton, Empty, Group, Row, SaveField, SetContext, Switch, useSet } from "./settings-rows.tsx";
-import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
-import { useAsk } from "../confirm-ui.tsx";
+import { Grip, MoveControls, ReorderButton, useReorder } from "../features/inbox/reorder-ui.tsx";
+import { useAsk } from "../ui/confirm-ui.tsx";
 import { removeHostAsk } from "./settings-asks.ts";
-import { useLoadRead } from "../load-ui.tsx";
-import { SetupPage } from "../setup-ui.tsx";
+import { useLoadRead } from "../features/hosts/load-ui.tsx";
+import { SetupPage } from "../features/hosts/setup-ui.tsx";
 import { Button, CopyButton, Tabs } from "../ui/index.ts";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
 // ---- Hosts (V0.125, decision 0026 slice 1, Decision 0049 Pillar 5.1) ----

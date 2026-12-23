@@ -1,8 +1,8 @@
 // SPEC 8.4, V0.merge-train, V0.train-home: a host's merge trains reach the Changes board and the rail's mark.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardTrains, decodeTrains, liveTrain, memberState, trainMark, trainState } from "../src/train.ts";
-import { applySnapshot, initialStore, setTrains, viewOf } from "../src/store.ts";
+import { boardTrains, decodeTrains, liveTrain, memberState, trainMark, trainState } from "../src/features/changes/train.ts";
+import { applySnapshot, initialStore, setTrains, viewOf } from "../src/state/store.ts";
 import { TH, hid, snapshot } from "./helpers.ts";
 
 const m = (n: number) => ({ pr: `https://github.com/acme/app/pull/${n}`, number: n, head: "a".repeat(40), thread: `t_${n}`, askedAt: "" });

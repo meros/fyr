@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { capCalls, VISIBLE_CALLS, type ToolCall } from "../src/conversation.ts";
+import { capCalls, VISIBLE_CALLS, type ToolCall } from "../src/features/thread/conversation.ts";
 
 const call = (id: string, isError = false): ToolCall => ({
   id,

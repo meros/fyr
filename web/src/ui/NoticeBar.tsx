@@ -1,9 +1,9 @@
 // Composable horizontal notice strip (SystemBanner, Thread Notice Slot) + shared useDismissedKey hook.
 import type { ComponentChildren } from "preact";
 import { useCallback, useState } from "preact/hooks";
-import { storedGet, storedSet } from "../prefs.ts";
+import { storedGet, storedSet } from "../state/prefs.ts";
 import { cx, type Tone } from "./cx.ts";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 import { CloseIcon } from "./Glyphs.tsx";
 
 /** Shared persistent dismissal state backed by localStorage (storedGet/storedSet). */

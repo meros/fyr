@@ -68,7 +68,7 @@ tokens = {
         {"name": "readout", "fontSize": "9px", "lineHeight": "11px", "fontWeight": 400, "sample": "42%", "usage": "Rail readouts in fixed cells only."},
       ]},
       {"name": "Code", "family": "mono", "prefix": "t", "styles": [
-        {"name": "mono-l", "fontSize": "13px", "lineHeight": "20px", "fontWeight": 400, "sample": "web/src/app.tsx", "usage": "File views and path pickers."},
+        {"name": "mono-l", "fontSize": "13px", "lineHeight": "20px", "fontWeight": 400, "sample": "web/src/app/app.tsx", "usage": "File views and path pickers."},
         {"name": "mono", "fontSize": "12px", "lineHeight": "18px", "fontWeight": 400, "sample": "gh pr merge 4182 --squash", "usage": "Commands, output, code blocks, paths."},
         {"name": "mono-s", "fontSize": "11px", "lineHeight": "16px", "fontWeight": 400, "sample": "host-a · 3f2a91c", "usage": "Hashes, host names and keys in a meta line."},
       ]},
@@ -542,7 +542,7 @@ Colour is for the states that ask the owner to act or report an outcome; everyth
 
 ## Type
 
-Text is set by **role**, never by size. A role is a whole `font` (weight, size, line height, family) named for what the text is: `font: var(--t-label)`. The roles come from `tokens.json`; `web/src/base.css` carries them and `web/test/type-scale.test.ts` fails on a raw size, a fourth weight or a role that is not defined.
+Text is set by **role**, never by size. A role is a whole `font` (weight, size, line height, family) named for what the text is: `font: var(--t-label)`. The roles come from `tokens.json`; `web/src/app/base.css` carries them and `web/test/type-scale.test.ts` fails on a raw size, a fourth weight or a role that is not defined.
 
 - **Families.** Geist for the interface, numbers included; Geist Mono for commands, paths, branches, hashes, code and output. Mono sits a step below the sans beside it (12 next to 13), as Geist, Primer and Atlassian do.
 - **The ramp.** 9 · 10 · 11 · 12 · 13 · 14 · 15 · 16 · 17 · 20 px (`--fs-N`), and nothing between: no half pixels. The desktop lives on 11–14 with 15 and 20 for headings; the phone on 12–17. 9 and 10 are for the rail and charts only. A lone `font-size` (one that keeps the weight it inherits) takes a step: `font-size: var(--fs-13)`. A character drawn as an icon (×, ‹, an emoji) may keep its own size, marked `/* glyph */`.

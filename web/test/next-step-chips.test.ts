@@ -2,8 +2,8 @@
 // the dock, and its card stands in the conversation only once it ran.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardShows, chips, dockRun, waitingRuns } from "../src/runcard.ts";
-import type { Offer, OfferRun } from "../src/types/change.ts";
+import { cardShows, chips, dockRun, waitingRuns } from "../src/features/thread/runcard.ts";
+import type { Offer, OfferRun } from "../src/state/types/change.ts";
 
 const req = (id: string, p: Partial<Offer> = {}): Offer => ({ id, on: "thread", label: "Run", run: "script", request: true, command: `echo ${id}`, why: id, by: "agent", digest: id, ...p });
 const prompt = (id: string, p: Partial<Offer> = {}): Offer => ({ id, on: "thread", label: id, run: "agent", prompt: id, by: "agent", digest: id, ...p });

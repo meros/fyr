@@ -1,7 +1,7 @@
 // V0.native-feel: the numbers behind the motion.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addSample, frameMs, pathUntil, releaseVelocity, rubberBand, SHEET_SPRING, sheetCloses, SNAP_SPRING, springPath } from "../src/motion.ts";
+import { addSample, frameMs, pathUntil, releaseVelocity, rubberBand, SHEET_SPRING, sheetCloses, SNAP_SPRING, springPath } from "../src/ui/motion.ts";
 
 test("a spring starts where it is, ends exactly at its target and rests within a second and a half", () => {
   const p = springPath(600, 0, 0, SHEET_SPRING);

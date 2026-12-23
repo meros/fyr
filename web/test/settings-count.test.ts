@@ -6,10 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { countsFrom, readDoor, type CountApi, type HostRead } from "../src/settings/settings-count.ts";
 import { neededSlices } from "../src/settings/settings-load.ts";
-import { devicesNeed, type AuthState } from "../src/devices.ts";
-import { settingsHosts } from "../src/host-settings.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { SetupReport } from "../src/setup.ts";
+import { devicesNeed, type AuthState } from "../src/features/hosts/devices.ts";
+import { settingsHosts } from "../src/features/hosts/host-settings.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { SetupReport } from "../src/features/hosts/setup.ts";
 
 type Mode = "def" | "held" | "nokey" | "fail" | "none" | "offline";
 const MODES: Mode[] = ["def", "held", "nokey", "fail", "none", "offline"];

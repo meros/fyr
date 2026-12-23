@@ -2,8 +2,8 @@
 // the ones that wait for the owner before the rest, and the whole state from a host that has no index.
 import { describe, test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { createApi, type Api } from "../src/api.ts";
-import type { Snapshot } from "../src/hostfeed.ts";
+import { createApi, type Api } from "../src/api/index.ts";
+import type { Snapshot } from "../src/api/hostfeed.ts";
 
 describe("state-sync", () => {
 const realFetch = globalThis.fetch;

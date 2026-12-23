@@ -1,7 +1,7 @@
 // The shared span words: ago, span and minuteOf round down, so a span never reads longer than it was.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, daysBetween, minuteOf, relTime, span } from "../src/format.ts";
+import { ago, daysBetween, minuteOf, relTime, span } from "../src/ui/format.ts";
 
 test("ago rounds down and never goes negative", () => {
   assert.equal(ago(-5), "0 s");

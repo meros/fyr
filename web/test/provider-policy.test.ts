@@ -2,11 +2,11 @@
 // and progressive-disclosure policy editor helpers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
-import { handoverTargets, handoverTargetsForHost } from "../src/handover.ts";
-import { effectiveProviders, projectDefaults } from "../src/projects.ts";
-import { addPolicyEntry, isPolicyExpanded, movePolicyEntry, policyHasPaidEntry, policyMixesCLIs, removePolicyEntry, reorderPolicyTier, updatePolicyEntry, withFirstEntry } from "../src/provider-policy.ts";
-import type { Profile, Project } from "../src/types/project.ts";
+import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import { handoverTargets, handoverTargetsForHost } from "../src/features/thread/handover.ts";
+import { effectiveProviders, projectDefaults } from "../src/features/projects/projects.ts";
+import { addPolicyEntry, isPolicyExpanded, movePolicyEntry, policyHasPaidEntry, policyMixesCLIs, removePolicyEntry, reorderPolicyTier, updatePolicyEntry, withFirstEntry } from "../src/features/providers/provider-policy.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
 import { hid, TH, thread } from "./helpers.ts";
 
 const profiles: Profile[] = [

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatApproval, MAX_CMD_LINES, ruleOffer, RULE_SUGGEST_AFTER } from "../src/approval.ts";
-import { buildConversation, pace } from "../src/conversation.ts";
+import { formatApproval, MAX_CMD_LINES, ruleOffer, RULE_SUGGEST_AFTER } from "../src/features/thread/approval.ts";
+import { buildConversation, pace } from "../src/features/thread/conversation.ts";
 
 test("formatApproval omits duplicate CommandLine and lifts BypassSandbox", () => {
   const f = formatApproval({

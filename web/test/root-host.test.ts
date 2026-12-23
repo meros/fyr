@@ -1,7 +1,7 @@
 // V0.root-any-host: what this device can do for root on each host, and the steps that set it up there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addCommand, changeablePaths, decodeHostRoot, hostRootWords, rootKeyGone, rootKeyMade, rootWay, setupStep, withLocal, type HostRoot } from "../src/root-host.ts";
+import { addCommand, changeablePaths, decodeHostRoot, hostRootWords, rootKeyGone, rootKeyMade, rootWay, setupStep, withLocal, type HostRoot } from "../src/features/hosts/root-host.ts";
 
 const origin = "https://fyr.example.com";
 const here = { mine: ["k1"], works: true, origin };

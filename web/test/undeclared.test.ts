@@ -2,9 +2,9 @@
 // queue's wait reason, in Settings and in the conversation. Pure texts; the components only print them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation } from "../src/conversation.ts";
+import { buildConversation } from "../src/features/thread/conversation.ts";
 import { mockLoad, mockUndeclaredCommand, withUndeclared } from "../src/mock/mock-load.ts";
-import { cardLines, loadCard, railBudget, threadSlot, type HostLoad, type UndeclaredUse } from "../src/host-load.ts";
+import { cardLines, loadCard, railBudget, threadSlot, type HostLoad, type UndeclaredUse } from "../src/features/hosts/host-load.ts";
 import {
   addedRows,
   findUndeclared,
@@ -16,7 +16,7 @@ import {
   thresholdSummary,
   undeclaredRows,
   undeclaredTip,
-} from "../src/undeclared.ts";
+} from "../src/features/hosts/undeclared.ts";
 
 const NOW = Date.parse("2026-11-17T14:32:00");
 const ago = (sec: number) => new Date(NOW - sec * 1000).toISOString();

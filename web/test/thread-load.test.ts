@@ -1,8 +1,8 @@
 // V0.thread-load-header: the thread header's CPU and memory meters and the process breakdown a press opens.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeThreadLoad, headerMeters, memText, procRows, procsEmpty, sparkLines, threadRow } from "../src/thread-load.ts";
-import type { HostLoad } from "../src/host-load.ts";
+import { decodeThreadLoad, headerMeters, memText, procRows, procsEmpty, sparkLines, threadRow } from "../src/features/thread/thread-load.ts";
+import type { HostLoad } from "../src/features/hosts/host-load.ts";
 
 const host: HostLoad = {
   host: "host-a",

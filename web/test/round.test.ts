@@ -1,12 +1,12 @@
 // V0.round (decision 0050): the Round over Your move.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeRound, goOn, leaveBatch, leftOut, roundBatch, notNow, roundAnswered, roundCard, roundKey, roundLeft, roundOrder, roundRefused, roundSent, startRound, syncRound, type Round } from "../src/round.ts";
-import { screenForRoute } from "../src/desk-history.ts";
-import { backTarget, INBOX, initialEntries, parseUrl, routeOfPhoneScreen, urlFor } from "../src/nav.ts";
-import { isAppRoute, parseRoute, routesEqual, routeUrl } from "../src/route.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Thread, ThreadDTO } from "../src/types/thread.ts";
+import { decodeRound, goOn, leaveBatch, leftOut, roundBatch, notNow, roundAnswered, roundCard, roundKey, roundLeft, roundOrder, roundRefused, roundSent, startRound, syncRound, type Round } from "../src/features/round/round.ts";
+import { screenForRoute } from "../src/app/desk-history.ts";
+import { backTarget, INBOX, initialEntries, parseUrl, routeOfPhoneScreen, urlFor } from "../src/app/nav.ts";
+import { isAppRoute, parseRoute, routesEqual, routeUrl } from "../src/app/route.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Thread, ThreadDTO } from "../src/state/types/thread.ts";
 import { needsThread, thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 19, 9, m)).toISOString();

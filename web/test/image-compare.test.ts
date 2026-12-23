@@ -2,7 +2,7 @@
 // brings an area into sight.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHANGED_RGBA, COMPARE_MODES, ONLY_ONE_RGBA, diffSummary, focusView, isCompareMode, pixelDiff, stepIndex, swipeAt, swipeFraction, type Pixels } from "../src/image-compare.ts";
+import { CHANGED_RGBA, COMPARE_MODES, ONLY_ONE_RGBA, diffSummary, focusView, isCompareMode, pixelDiff, stepIndex, swipeAt, swipeFraction, type Pixels } from "../src/features/thread/image-compare.ts";
 
 function pic(width: number, height: number, rgb = [255, 255, 255]): Pixels {
   const data = new Uint8ClampedArray(width * height * 4);

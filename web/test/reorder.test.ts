@@ -1,7 +1,7 @@
 // V0.119: the one reorder control's pure part.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropIndex, edgeSpeed, move, moveLabel, shiftOf, slotOffset, stepOf } from "../src/reorder.ts";
+import { dropIndex, edgeSpeed, move, moveLabel, shiftOf, slotOffset, stepOf } from "../src/features/inbox/reorder.ts";
 
 const ids = ["a", "b", "c", "d"];
 

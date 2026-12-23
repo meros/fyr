@@ -1,8 +1,8 @@
 // V0.message-links-files: which text of a message is a file path, what the host is asked, and the markup.
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { MISSING_TTL_MS, STAT_BATCH, fileLines, knownFile, learnFiles, pathRef, resetFileLinks, type FileStat } from "../src/filelinks.ts";
-import { renderMarkdown } from "../src/markdown.ts";
+import { MISSING_TTL_MS, STAT_BATCH, fileLines, knownFile, learnFiles, pathRef, resetFileLinks, type FileStat } from "../src/features/thread/filelinks.ts";
+import { renderMarkdown } from "../src/features/thread/markdown.ts";
 import { hid } from "./helpers.ts";
 
 const H = hid("F7QK-2M9X");
@@ -109,8 +109,8 @@ test("V0.message-links-files: the renderer marks a path in a thread's message an
 });
 
 test("V0.forwarded-ports: a URL of a server on the agent's machine, and its mark in a thread's message", async () => {
-  const { localUrl } = await import("../src/filelinks.ts");
-  const { forwardOpenPath } = await import("../src/urls.ts");
+  const { localUrl } = await import("../src/features/thread/filelinks.ts");
+  const { forwardOpenPath } = await import("../src/api/urls.ts");
   assert.deepEqual(localUrl("http://localhost:5173/"), { port: 5173, rest: "/" });
   assert.deepEqual(localUrl("http://localhost:5173"), { port: 5173, rest: "/" });
   assert.deepEqual(localUrl("http://127.0.0.1:3000/docs/a?b=1#top"), { port: 3000, rest: "/docs/a?b=1#top" });

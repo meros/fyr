@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { wakeChip } from "../src/offers.ts";
+import { wakeChip } from "../src/features/thread/offers.ts";
 
 // V0.wakeups-via-watch (3): the agent's armed wake-up as a chip, in the owner's local time.
 const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).getTime();

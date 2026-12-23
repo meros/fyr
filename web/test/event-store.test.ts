@@ -2,9 +2,9 @@
 // built from the new events only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EVENTS_KEPT, initialStore, liveEvent, mergeEvents, mergeSeq, openTimeline, resumeSeq, setConn } from "../src/store.ts";
-import { buildConversation, conversationCache } from "../src/conversation.ts";
-import type { FyrEvent } from "../src/types/events.ts";
+import { EVENTS_KEPT, initialStore, liveEvent, mergeEvents, mergeSeq, openTimeline, resumeSeq, setConn } from "../src/state/store.ts";
+import { buildConversation, conversationCache } from "../src/features/thread/conversation.ts";
+import type { FyrEvent } from "../src/state/types/events.ts";
 
 const at = (n: number) => new Date(1_700_000_000_000 + n * 1000).toISOString();
 const e = (seq: number, subject = "h/a", text = String(seq)): FyrEvent => ({ seq, at: at(seq), subject, type: "user", data: { text } });

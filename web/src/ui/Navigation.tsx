@@ -1,7 +1,7 @@
 // Themeable Navigation, SectionHeader, ListRow, SegmentedControl, Tabs and Meter primitives.
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
-import { SlideMark } from "../motion-ui.tsx";
+import { SlideMark } from "./motion-ui.tsx";
 import { cx, type Tone } from "./cx.ts";
 import { Badge } from "./Badge.tsx";
 import { Chevron } from "./Glyphs.tsx";

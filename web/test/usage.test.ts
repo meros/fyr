@@ -1,7 +1,7 @@
 // V0.usage-ledger: the token chip's words, on both fronts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokens, usageLabel, usageTitle } from "../src/usage.ts";
+import { tokens, usageLabel, usageTitle } from "../src/features/providers/usage.ts";
 
 test("tokens rounds to a short count", () => {
   assert.equal(tokens(undefined), "0");
@@ -30,7 +30,7 @@ test("the chip says the total and its title each kind", () => {
 });
 
 // ---- V0.usage-page ----
-import { decodeUsage, mergeUsage, modelLabel, overheadRows, ownCallsFoot, perDay, rangeDays, usageSearch, type HostUsage } from "../src/usage.ts";
+import { decodeUsage, mergeUsage, modelLabel, overheadRows, ownCallsFoot, perDay, rangeDays, usageSearch, type HostUsage } from "../src/features/providers/usage.ts";
 
 const desk: HostUsage = {
   hostId: "h1",
@@ -103,7 +103,7 @@ test("the query string and a host's answer read defensively", () => {
   assert.deepEqual(decodeUsage(null, "h", "x").groups, []);
 });
 
-import { todayHours, todayRange } from "../src/usage.ts";
+import { todayHours, todayRange } from "../src/features/providers/usage.ts";
 
 test("today's hours run from local midnight to the hour now, from the hosts' UTC hours", () => {
   const now = new Date(2026, 10, 23, 14, 32).getTime();
@@ -119,7 +119,7 @@ test("today's hours run from local midnight to the hour now, from the hosts' UTC
   assert.deepEqual(todayRange(now), { from: "2026-11-22", to: "2026-11-23" });
 });
 
-import { decodeOverhead, mergeOverhead, overheadKinds } from "../src/usage.ts";
+import { decodeOverhead, mergeOverhead, overheadKinds } from "../src/features/providers/usage.ts";
 
 test("V0.usage-overhead: the hosts' overhead adds up by part, and says what waits for calibration", () => {
   const a = decodeOverhead({ parts: { static: { cacheRead: 100, cacheWrite: 10 }, forced: { output: 5 } }, uncalibrated: 3 }, "h1", "desk");
@@ -150,7 +150,7 @@ import {
   primaryQuotaEst,
   weightedTokens,
   type HostUsageQuota,
-} from "../src/usage.ts";
+} from "../src/features/providers/usage.ts";
 
 test("V0.usage-quota: weightedTokens, modelWeight and cacheHitRate", () => {
   assert.equal(modelWeight("claude-opus-5-5"), 1.67);

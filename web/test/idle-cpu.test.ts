@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import { h } from "preact";
 import { cssFor, cssRules, selectorParts, sourceFiles } from "./source.ts";
 import { FakeElement, FakeEvent, mount } from "./dom.ts";
-import { ApiContext } from "../src/api-context.ts";
+import { ApiContext } from "../src/api/api-context.ts";
 import type { Api } from "../src/api/contract.ts";
-import { useLoad } from "../src/load-ui.tsx";
-import { useListAnchor } from "../src/still-list-ui.ts";
+import { useLoad } from "../src/features/hosts/load-ui.tsx";
+import { useListAnchor } from "../src/features/inbox/still-list-ui.ts";
 
 /** Spinners that loop while something runs and go away when it ends; each is an HTML box turned with a transform,
  *  which the compositor draws without the page's main thread. */
@@ -44,7 +44,7 @@ test("the state glyphs move a few rounds, not for ever", () => {
 });
 
 test("the state copy is written 2 s after the load, then no more often than every few minutes", async () => {
-  const { cacheSaveDelay, CACHE_SAVE_MS } = await import("../src/cache.ts");
+  const { cacheSaveDelay, CACHE_SAVE_MS } = await import("../src/state/cache.ts");
   assert.equal(cacheSaveDelay(0, 1_000_000), 2000);
   assert.equal(cacheSaveDelay(1_000_000, 1_000_500), CACHE_SAVE_MS - 500);
   assert.equal(cacheSaveDelay(1_000_000, 1_000_000 + CACHE_SAVE_MS + 9), 2000);
@@ -61,7 +61,7 @@ test("every loop and the state glyphs hold still while the owner is away", () =>
 });
 
 test("the away mark follows the focus and the page's visibility", async () => {
-  const { installAway, isAway } = await import("../src/away.ts");
+  const { installAway, isAway } = await import("../src/app/away.ts");
   const on: Record<string, () => void> = {};
   const doc = {
     hidden: false,
@@ -93,7 +93,7 @@ test("the away mark follows the focus and the page's visibility", async () => {
 
 // V0.idle-cpu-away: a window the owner is not in rebuilds its lists at most every few seconds and reads the load rarely.
 test("while away, updates wait a few seconds and the load is read rarely", async () => {
-  const { AWAY_FLUSH_MS, AWAY_POLL_MS } = await import("../src/away.ts");
+  const { AWAY_FLUSH_MS, AWAY_POLL_MS } = await import("../src/app/away.ts");
   assert.ok(AWAY_FLUSH_MS >= 5000);
   assert.ok(AWAY_POLL_MS >= 30_000);
 });

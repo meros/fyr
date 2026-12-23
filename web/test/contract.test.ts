@@ -6,13 +6,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applySnapshot, initialStore, unavailableReason, upsertProject, upsertThread } from "../src/store.ts";
-import { flatOrder, sections } from "../src/inbox-order.ts";
-import { colorName, matchProjects, newProjectDraft, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/projects.ts";
-import { relTime, whenLabel } from "../src/format.ts";
-import { decodeProject, decodeThread } from "../src/decode.ts";
-import { blockedReason, needsGroup } from "../src/rows.ts";
-import { hideQuiet, nextQuietEnd, quietLine, quietList, quietNote } from "../src/quiet.ts";
+import { applySnapshot, initialStore, unavailableReason, upsertProject, upsertThread } from "../src/state/store.ts";
+import { flatOrder, sections } from "../src/features/inbox/inbox-order.ts";
+import { colorName, matchProjects, newProjectDraft, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/features/projects/projects.ts";
+import { relTime, whenLabel } from "../src/ui/format.ts";
+import { decodeProject, decodeThread } from "../src/api/decode.ts";
+import { blockedReason, needsGroup } from "../src/features/inbox/rows.ts";
+import { hideQuiet, nextQuietEnd, quietLine, quietList, quietNote } from "../src/features/snooze-quiet/quiet.ts";
 import { TH, filterByProject, snapshot, view } from "./helpers.ts";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/host-state.json", import.meta.url), "utf8"));

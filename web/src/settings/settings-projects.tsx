@@ -3,19 +3,19 @@
 import type { PageView, PageUi, ProjectsView, SettingsProps } from "./settings-types.ts";
 export type { ProjectsView };
 import { Fragment } from "preact";
-import { colorVar, projectSearchLine, projectSubtitle, searchProjects, settingsProjects } from "../projects.ts";
-import { quietNote } from "../quiet.ts";
-import { ProjectIcon } from "../project-ui.tsx";
+import { colorVar, projectSearchLine, projectSubtitle, searchProjects, settingsProjects } from "../features/projects/projects.ts";
+import { quietNote } from "../features/snooze-quiet/quiet.ts";
+import { ProjectIcon } from "../features/projects/project-ui.tsx";
 import { Empty, Group, Row, useSet } from "./settings-rows.tsx";
-import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, sourceWords, VIEW_KEYS, type ViewKey } from "../project-groups.ts";
-import { storedGet, storedSet } from "../prefs.ts";
-import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
-import { archivedProjects, isArchived } from "../archived.ts";
+import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, sourceWords, VIEW_KEYS, type ViewKey } from "../features/projects/project-groups.ts";
+import { storedGet, storedSet } from "../state/prefs.ts";
+import { Grip, MoveControls, ReorderButton, useReorder } from "../features/inbox/reorder-ui.tsx";
+import { archivedProjects, isArchived } from "../features/inbox/archived.ts";
 import { type AllSettings } from "./settings-load.ts";
 import { HostParts } from "./settings-providers.tsx";
 import { AutoMergeGroup } from "./settings-automerge.tsx";
 import { Button, cx } from "../ui/index.ts";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
 // ---- Projects ----

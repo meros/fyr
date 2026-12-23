@@ -1,8 +1,8 @@
 // V0.thread-issues: the linked issues as chips in the thread header (desktop and phone share issues.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "../src/issues.ts";
-import type { Issue, PullRequest } from "../src/types/thread.ts";
+import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "../src/features/changes/issues.ts";
+import type { Issue, PullRequest } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const is = (n: number, p: Partial<Issue> = {}): Issue => ({

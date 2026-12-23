@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { frontPath, hostPath, hostUrl } from "../src/urls.ts";
+import { frontPath, hostPath, hostUrl } from "../src/api/urls.ts";
 import { hid } from "./helpers.ts";
 
 test("a host's path carries the install id and the host protocol's own path", () => {
@@ -20,18 +20,13 @@ test("a call without a host throws instead of reaching another; a shown URL is e
 
 // Where a module may write "/api/" in a string: the one URL function and the service worker (it never caches /api/). The
 // mock (src/mock/, it plays the front's agent text and fixture paths) is a folder of its own, which the walk leaves out. Comments and the agent's own path pattern are not strings.
-const ALLOWED = new Set(["urls.ts", "sw.ts"]);
+const ALLOWED = new Set(["api/urls.ts", "pwa/sw.ts"]);
 
 test("no module but urls.ts writes an /api/ path in a string", () => {
   const dir = new URL("../src/", import.meta.url).pathname;
   const bad: string[] = [];
-  // The top level, api/, conversation/ and Settings (src/settings/, V0.settings-dir).
-  const files = [
-    ...readdirSync(dir),
-    ...readdirSync(join(dir, "api")).map((x) => `api/${x}`),
-    ...readdirSync(join(dir, "conversation")).map((x) => `conversation/${x}`),
-    ...readdirSync(join(dir, "settings")).map((x) => `settings/${x}`),
-  ];
+  // Every folder but the mock's.
+  const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => !f.startsWith("mock/"));
   for (const f of files) {
     if (!/\.tsx?$/.test(f) || ALLOWED.has(f)) continue;
     readFileSync(join(dir, f), "utf8")
@@ -40,8 +35,8 @@ test("no module but urls.ts writes an /api/ path in a string", () => {
         const t = line.trim();
         if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return;
         // Ignore relative TypeScript module specifiers like "./api/contract.ts" or "../api/index.ts".
-        if (/["'`](?!\.{1,2}\/api\/)[^"'`\n]*\/api\//.test(line)) bad.push(`${f}:${i + 1}: ${t.slice(0, 100)}`);
+        if (/["'`](?!(?:\.{1,2}\/)+api\/)[^"'`\n]*\/api\//.test(line)) bad.push(`${f}:${i + 1}: ${t.slice(0, 100)}`);
       });
   }
-  assert.deepEqual(bad, [], "write the path with hostPath or frontPath (src/urls.ts)");
+  assert.deepEqual(bad, [], "write the path with hostPath or frontPath (src/api/urls.ts)");
 });

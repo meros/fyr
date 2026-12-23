@@ -1,12 +1,12 @@
 // SPEC V0.97: Merge all green on the Changes board.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { greenMerges, mergeAllGreen, type GreenMerge } from "../src/board.ts";
-import type { BoardItem } from "../src/board.ts";
-import type { Change, Offer } from "../src/types/change.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { greenMerges, mergeAllGreen, type GreenMerge } from "../src/features/changes/board.ts";
+import type { BoardItem } from "../src/features/changes/board.ts";
+import type { Change, Offer } from "../src/state/types/change.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
-import { headLabel } from "../src/pr.ts";
+import { headLabel } from "../src/features/changes/pr.ts";
 
 const merge: Offer = { id: "fyr.merge", label: "Merge", run: "fyr", effect: "pr.merge", by: "observed", digest: "d1" };
 const ch = (id: string, url: string, head: string, ready?: Change["ready"]): Change => ({

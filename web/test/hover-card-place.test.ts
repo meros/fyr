@@ -144,7 +144,7 @@ async function loadHoverCardBundle() {
     stdin: {
       contents: `
         export { h, render, options } from "preact";
-        export { HoverCard } from "./src/card-ui.tsx";
+        export { HoverCard } from "./src/ui/card-ui.tsx";
       `,
       resolveDir: webRoot,
       loader: "ts",
@@ -161,7 +161,7 @@ async function loadHoverCardBundle() {
     h: typeof import("preact").h;
     render: typeof import("preact").render;
     options: typeof import("preact").options;
-    HoverCard: typeof import("../src/card-ui.tsx").HoverCard;
+    HoverCard: typeof import("../src/ui/card-ui.tsx").HoverCard;
   }>;
 }
 

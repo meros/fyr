@@ -2,7 +2,7 @@
 // and the warm start along a row.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TIP_GAP, TIP_MARGIN, WARM_MS, isWarm, placeTip, sameWords, splitTip } from "../src/tooltip.ts";
+import { TIP_GAP, TIP_MARGIN, WARM_MS, isWarm, placeTip, sameWords, splitTip } from "../src/ui/tooltip.ts";
 
 test("a trailing key hint becomes key caps", () => {
   assert.deepEqual(splitTip("Settle now (e)"), { text: "Settle now", keys: ["e"] });

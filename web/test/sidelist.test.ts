@@ -12,7 +12,7 @@ import {
   listWidthForKey,
   listWidthMax,
   parseListWidth,
-} from "../src/prefs.ts";
+} from "../src/state/prefs.ts";
 
 test("the list shows by the owner's choice, else by the window width", () => {
   assert.equal(listShown(null, 1440, true), true, "wide: shown");

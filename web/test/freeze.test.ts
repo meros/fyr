@@ -1,8 +1,8 @@
 // V0.freeze-all: a host's freeze reaches its row in the host list and the banner's line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeFreeze, freezeLine } from "../src/freeze.ts";
-import { decodeHosts } from "../src/hosts.ts";
+import { decodeFreeze, freezeLine } from "../src/features/hosts/freeze.ts";
+import { decodeHosts } from "../src/features/hosts/hosts.ts";
 
 test("a host's freeze is decoded from its row, and none is missing", () => {
   const [a, b] = decodeHosts([

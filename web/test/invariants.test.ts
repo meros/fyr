@@ -3,9 +3,9 @@
 // drawing them is the layout test's (V0.load-invariants sections, V0.single-sources); this file holds the words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { HostLoad } from "../src/host-load.ts";
-import type { Invariants } from "../src/guard.ts";
-import { cardHead, cardWhen, fixState, invariantCards, invariantRows, linesLabel } from "../src/invariants.ts";
+import type { HostLoad } from "../src/features/hosts/host-load.ts";
+import type { Invariants } from "../src/features/hosts/guard.ts";
+import { cardHead, cardWhen, fixState, invariantCards, invariantRows, linesLabel } from "../src/features/hosts/invariants.ts";
 
 const NOW = Date.parse("2026-11-19T14:32:00Z");
 const iso = (minAgo: number) => new Date(NOW - minAgo * 60_000).toISOString();

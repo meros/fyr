@@ -1,7 +1,7 @@
 // Interactive Component Library & Theme Workbench built from the real Preact primitives in `web/src/ui/`.
 import { render } from "preact";
 import { useState } from "preact/hooks";
-import { mod } from "../modkey.ts";
+import { mod } from "../app/modkey.ts";
 import {
   ActionCard,
   ActionRow,

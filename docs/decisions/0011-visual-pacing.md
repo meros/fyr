@@ -15,7 +15,7 @@ Date: 2026-11-14 · Status: accepted (V0.41) · Spec: 0.5 V0.41
 
 Typographic principles that apply: hierarchy comes from size, weight, colour and spacing together (NN/g); the squint test (blur the screen: the most important thing must still stand out); progressive disclosure (essentials first, detail one action away, never hide critical information such as failures); proximity (space before an important block separates it, tight spacing groups the minor ones).
 
-**Decision.** Every conversation item gets a role, decided in the client (`pace` in `web/src/conversation.ts`, pure and tested):
+**Decision.** Every conversation item gets a role, decided in the client (`pace` in `web/src/features/thread/conversation.ts`, pure and tested):
 
 | Role | Items | How it reads |
 |---|---|---|

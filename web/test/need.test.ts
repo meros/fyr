@@ -1,9 +1,9 @@
 // SPEC V0.101: the client reads the host's need {cause, head} and derives nothing; the inbox row's beam and button.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowArgs, canRefresh, changeChip, checkedText, declineArgs, needLook, needsOwner, rowNeed } from "../src/offers.ts";
-import { columnOf } from "../src/board.ts";
-import type { Change } from "../src/types/change.ts";
+import { allowArgs, canRefresh, changeChip, checkedText, declineArgs, needLook, needsOwner, rowNeed } from "../src/features/thread/offers.ts";
+import { columnOf } from "../src/features/changes/board.ts";
+import type { Change } from "../src/state/types/change.ts";
 import { thread } from "./helpers.ts";
 
 const at = "2026-11-16T10:00:00Z";

@@ -1,12 +1,12 @@
-import { decodeThread } from "../src/decode.ts";
-import type { HostId } from "../src/hostid.ts";
-import type { Snapshot } from "../src/hostfeed.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import { findProject, projectOf } from "../src/projects.ts";
-import { viewOf, type Store, type View } from "../src/store.ts";
-import type { AttentionState, NeedsCode, Section, Thread, ThreadDTO } from "../src/types/thread.ts";
-import type { Profile, Project } from "../src/types/project.ts";
-import type { StateDTO } from "../src/types/state.ts";
+import { decodeThread } from "../src/api/decode.ts";
+import type { HostId } from "../src/state/hostid.ts";
+import type { Snapshot } from "../src/api/hostfeed.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import { findProject, projectOf } from "../src/features/projects/projects.ts";
+import { viewOf, type Store, type View } from "../src/state/store.ts";
+import type { AttentionState, NeedsCode, Section, Thread, ThreadDTO } from "../src/state/types/thread.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
+import type { StateDTO } from "../src/state/types/state.ts";
 
 /** A test's install id: a string is not a HostId (src/hostid.ts), so a test names its hosts through this. */
 export const hid = (s: string) => s as HostId;

@@ -1,14 +1,14 @@
 // SPEC 0.5 V0.51: Settings → Hosts lists the front's hosts; an offline host's threads say so and are read-only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeHosts, hostLine, hostState, howIn, idChangedLine, routeOf, hostRoute, shortID, hostTag, multiHost, offlineLine, profilesOf } from "../src/hosts.ts";
-import { rowProvider, threadProvider } from "../src/hosts.ts";
-import { attachmentUrl } from "../src/attach.ts";
-import { previewCard, previewUrl } from "../src/previews.ts";
-import { renderMarkdown, setMarkdownOrigin } from "../src/markdown.ts";
-import { applySnapshot, initialStore, profilesOn } from "../src/store.ts";
+import { decodeHosts, hostLine, hostState, howIn, idChangedLine, routeOf, hostRoute, shortID, hostTag, multiHost, offlineLine, profilesOf } from "../src/features/hosts/hosts.ts";
+import { rowProvider, threadProvider } from "../src/features/hosts/hosts.ts";
+import { attachmentUrl } from "../src/features/thread/attach.ts";
+import { previewCard, previewUrl } from "../src/features/thread/previews.ts";
+import { renderMarkdown, setMarkdownOrigin } from "../src/features/thread/markdown.ts";
+import { applySnapshot, initialStore, profilesOn } from "../src/state/store.ts";
 import { hid, snapshot } from "./helpers.ts";
-import { clockTime } from "../src/format.ts";
+import { clockTime } from "../src/ui/format.ts";
 
 test("an offline thread names its host and the time; an online one says nothing", () => {
   const since = "2026-11-14T18:40:00Z";
@@ -185,7 +185,7 @@ test("V0.206: a thread's provider is its host's, and a row names it only when th
 });
 
 test("V0.host-updates: a host's row says how far behind it is and how its last update ended", async () => {
-  const { updateLine, updateRows, updateAction } = await import("../src/hosts.ts");
+  const { updateLine, updateRows, updateAction } = await import("../src/features/hosts/hosts.ts");
   const now = Date.parse("2026-11-19T15:00:00");
   const [h] = decodeHosts([
     {
@@ -220,7 +220,7 @@ test("V0.host-updates: a host's row says how far behind it is and how its last u
 // V0.settings-ia: the count read a held-back release from the host's row only, the host's page from the row or the
 // settings read, and Automation from the settings read only: three answers for one fact.
 test("V0.settings-ia: what is wrong with a host's update is read one way: its own summary, else its settings read", async () => {
-  const { updateTrouble, updateAction } = await import("../src/hosts.ts");
+  const { updateTrouble, updateAction } = await import("../src/features/hosts/hosts.ts");
   const now = Date.parse("2026-11-19T15:00:00");
   const bad = { commit: "9b3e1d2c4a5f6e7d", why: "was not healthy" };
   assert.equal(updateTrouble(undefined, null), null);

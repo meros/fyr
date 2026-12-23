@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { repoKey, targetLabel } from "../src/targets.ts";
+import { repoKey, targetLabel } from "../src/features/changes/targets.ts";
 
 test("V0.board-view: a repo target is its project's name, else owner/name", () => {
   assert.equal(repoKey("git@github.com:Acme/Deploy.git"), "github.com/acme/deploy");

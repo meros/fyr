@@ -1,9 +1,9 @@
 // SPEC 0.5 V0.50: Settings → Providers helpers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createArgs, EMPTY_FORM, effortsFor, importable, loginActive, loginButton, loginLine, parseModelIds, startEffort, whereText } from "../src/providers.ts";
-import type { LoginDTO } from "../src/providers.ts";
-import type { Profile } from "../src/types/project.ts";
+import { createArgs, EMPTY_FORM, effortsFor, importable, loginActive, loginButton, loginLine, parseModelIds, startEffort, whereText } from "../src/features/providers/providers.ts";
+import type { LoginDTO } from "../src/features/providers/providers.ts";
+import type { Profile } from "../src/state/types/project.ts";
 
 test("model ids from a text field", () => {
   assert.deepEqual(parseModelIds(" a/b \n\n c, a/b ,d"), ["a/b", "c", "d"]);
@@ -85,7 +85,7 @@ test("the login button and line", () => {
 });
 
 // V0.119: the provider row's line, the usage sentence, and the Models rows' edits.
-import { listLine, modelsAfter, removeLine, usageLine } from "../src/providers.ts";
+import { listLine, modelsAfter, removeLine, usageLine } from "../src/features/providers/providers.ts";
 
 test("the list row's line: kind, where, model count", () => {
   const m = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${i}` }));
@@ -131,8 +131,8 @@ test("modelsAfter: add, remove, move, star", () => {
 });
 
 // ---- V0.120: the model chooser ----
-import { checkErrorLine, checkLine, modelParts, needsCheck, newCount, offLimit, projectModelOff, withCurrent } from "../src/providers.ts";
-import type { ProviderDTO } from "../src/providers.ts";
+import { checkErrorLine, checkLine, modelParts, needsCheck, newCount, offLimit, projectModelOff, withCurrent } from "../src/features/providers/providers.ts";
+import type { ProviderDTO } from "../src/features/providers/providers.ts";
 
 const T = Date.parse("2026-11-16T12:00:00Z");
 const dto = (o: Partial<ProviderDTO> = {}): ProviderDTO => ({
@@ -223,7 +223,7 @@ test("V0.120 (5): a model in use that is off shows as (off) in its picker, and n
 
 // Found live 16 Nov: a check that only has Fyr's known list says so in the foot (not as an error); a failed check's
 // reason wins; otherwise the group's own sentence.
-import { STAR_LINE, keySetLine, kindChoiceLabel, modelsFoot, newProviderId } from "../src/providers.ts";
+import { STAR_LINE, keySetLine, kindChoiceLabel, modelsFoot, newProviderId } from "../src/features/providers/providers.ts";
 test("V0.120: the Models foot: a failed check, the known-list note, else what the group does", () => {
   const known = "Claude answered with its short names only (its own list was not ready), so this is Fyr's known list. Refresh in a minute.";
   assert.deepEqual(modelsFoot(dto({ checkNote: known }), T), { text: known, error: false });
@@ -258,7 +258,7 @@ test("V0.settings-ia: Add provider names an endpoint by what the owner has, and 
 });
 
 // V0.provider-mcp: a provider's MCP section, in words and arguments.
-import { EMPTY_MCP_FORM, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine } from "../src/providers.ts";
+import { EMPTY_MCP_FORM, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine } from "../src/features/providers/providers.ts";
 import { createMockProviders } from "../src/mock/mock-providers.ts";
 
 test("MCP: what each server offers", () => {

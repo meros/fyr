@@ -3,16 +3,16 @@
 // NextSteps compact run cards, and ChangeCard (NeedLine + OfferBar).
 import { Fragment, type ComponentChildren, type RefObject } from "preact";
 import { useState } from "preact/hooks";
-import type { RuleOfferText } from "../approval.ts";
-import { ChangeLine } from "../decline-ui.tsx";
-import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, type GitHubMerge } from "../workflow-scope.ts";
-import { useGitHubMergeRefresh } from "../workflow-scope-ui.tsx";
+import type { RuleOfferText } from "../features/thread/approval.ts";
+import { ChangeLine } from "../features/thread/decline-ui.tsx";
+import { GITHUB_CHECK, GITHUB_CHECK_DESC, GITHUB_CHECKING, GITHUB_MERGE, type GitHubMerge } from "../features/changes/workflow-scope.ts";
+import { useGitHubMergeRefresh } from "../features/changes/workflow-scope-ui.tsx";
 import { Badge, Kbd } from "./Badge.tsx";
 import { Button, IconButton, type ButtonVariant } from "./Button.tsx";
 import { Card, CardFooter, CardHeader, CodeWell } from "./Card.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { cx, type SurfaceElevation, type Tone } from "./cx.ts";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 
 export type ActionCardKind = "question" | "approval" | "merge" | "command";
 

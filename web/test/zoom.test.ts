@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_SCALE, TEXT_ZOOMS, ZOOM_STEPS, anchorScroll, clampView, doubleTap, frameSizeMatches, frameToStage, stepZoom, textZoom, toggleView, wheelFactor, zoomAt, type View } from "../src/zoom.ts";
+import { MAX_SCALE, TEXT_ZOOMS, ZOOM_STEPS, anchorScroll, clampView, doubleTap, frameSizeMatches, frameToStage, stepZoom, textZoom, toggleView, wheelFactor, zoomAt, type View } from "../src/ui/zoom.ts";
 
 const stage = { width: 400, height: 800 };
 // an image fitted to 400 × 300 in the stage's centre

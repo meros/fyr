@@ -1,7 +1,7 @@
 // SPEC V0.126 (#151): the update record's rows and the line over them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changeLines, changesLabel, releaseSource, updateRow, updateState } from "../src/updates.ts";
+import { changeLines, changesLabel, releaseSource, updateRow, updateState } from "../src/features/hosts/updates.ts";
 
 const now = Date.parse("2026-11-16T23:30:00");
 
@@ -51,8 +51,8 @@ test("V0.release-without-gh the release source row names the repo and the key's 
 });
 
 test("V0.versioned-releases: Settings → Updates and the status screen name the version and the channel", async () => {
-  const { channelLabel, versionLabel, hostVersions } = await import("../src/updates.ts");
-  const { decodeHosts, updateRows } = await import("../src/hosts.ts");
+  const { channelLabel, versionLabel, hostVersions } = await import("../src/features/hosts/updates.ts");
+  const { decodeHosts, updateRows } = await import("../src/features/hosts/hosts.ts");
   assert.equal(updateState({ updates: [], live: "c705ef536566", version: "v1.0.0", channel: "stable" }), "Fyr runs v1.0.0 (build c705ef536566) · stable channel.");
   assert.equal(updateState({ updates: [], live: "c705ef536566", channel: "main" }), "Fyr runs c705ef536566 · main channel.");
   assert.equal(updateState({ updates: [], live: "c705ef536566", version: "v1.0.0-rc.1", channel: "v1.0.0-rc.1" }), "Fyr runs v1.0.0-rc.1 (build c705ef536566) · pinned to v1.0.0-rc.1.");

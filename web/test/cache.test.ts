@@ -2,10 +2,10 @@
 // device; at start and on open it fetches only the difference.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeEventLists, mergeStateDelta, nextHostState } from "../src/cache.ts";
-import { chunks, planSync } from "../src/hostsync.ts";
+import { mergeEventLists, mergeStateDelta, nextHostState } from "../src/state/cache.ts";
+import { chunks, planSync } from "../src/state/hostsync.ts";
 import { thread } from "./helpers.ts";
-import type { StateDTO } from "../src/types/state.ts";
+import type { StateDTO } from "../src/state/types/state.ts";
 
 const state = (threads: ReturnType<typeof thread>[], partial = false) => ({ now: "n", user: "owner", threads, actions: [], profiles: [], projects: [], partial }) as unknown as StateDTO & { partial?: boolean };
 

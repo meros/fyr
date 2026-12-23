@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FRAME_ALLOW, FRAME_MAX, filmstrip, frameHeight, inlineAttachmentId, previewCard } from "../src/previews.ts";
-import { buildConversation, previewsOf } from "../src/conversation.ts";
-import { renderMarkdown, setMarkdownOrigin } from "../src/markdown.ts";
+import { FRAME_ALLOW, FRAME_MAX, filmstrip, frameHeight, inlineAttachmentId, previewCard } from "../src/features/thread/previews.ts";
+import { buildConversation, previewsOf } from "../src/features/thread/conversation.ts";
+import { renderMarkdown, setMarkdownOrigin } from "../src/features/thread/markdown.ts";
 import { hid } from "./helpers.ts";
 
 const at = "2026-11-14T09:00:00Z";

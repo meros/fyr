@@ -1,7 +1,7 @@
 // V0.159: Settings → Hosts, the installs panel: the words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidateWords, inviteFromUrl, needsInvite, others, typedInvite, viaWords, type PeerState } from "../src/peers.ts";
+import { candidateWords, inviteFromUrl, needsInvite, others, typedInvite, viaWords, type PeerState } from "../src/features/hosts/peers.ts";
 
 const state: PeerState = {
   members: [
@@ -40,8 +40,8 @@ test("an invite as typed and from the address", () => {
   assert.equal(inviteFromUrl(""), "");
 });
 
-import { linkLine, linkWhy } from "../src/hosts.ts";
-import { memberLink } from "../src/peers.ts";
+import { linkLine, linkWhy } from "../src/features/hosts/hosts.ts";
+import { memberLink } from "../src/features/hosts/peers.ts";
 
 test("a link in words: up from either side, down with the reason", () => {
   const NOW = Date.parse("2026-11-17T12:00:00Z");
@@ -58,7 +58,7 @@ test("a link in words: up from either side, down with the reason", () => {
   assert.match(memberLink({ link: { state: "up", opened: "them" } }, NOW), /opened by it/);
 });
 
-import { configNote } from "../src/peers.ts";
+import { configNote } from "../src/features/hosts/peers.ts";
 
 test("V0.180: a config that changed under fyrd is said, with how to apply it", () => {
   assert.equal(configNote(state), null);
@@ -70,7 +70,7 @@ test("V0.180: a config that changed under fyrd is said, with how to apply it", (
   assert.match(n.how, /agents/);
 });
 
-import { candidateWarn, foundBy, inviteId, pairAsks } from "../src/peers.ts";
+import { candidateWarn, foundBy, inviteId, pairAsks } from "../src/features/hosts/peers.ts";
 
 // #259: an install found on the LAN: its id, every address and who found it, never the raw kind.
 test("a found install in words", () => {

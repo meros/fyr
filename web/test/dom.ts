@@ -4,7 +4,7 @@
 // test/layout.e2e.mjs, which runs a real browser.
 import { h, render, type ComponentChild } from "preact";
 import { act } from "preact/test-utils";
-import { DESKTOP, FrontContext, PHONE } from "../src/front.ts";
+import { DESKTOP, FrontContext, PHONE } from "../src/app/front.ts";
 
 type Listener = (e: FakeEvent) => void;
 

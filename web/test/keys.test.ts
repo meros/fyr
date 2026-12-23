@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyHints } from "../src/keys.ts";
+import { keyHints } from "../src/app/keys.ts";
 
 // SPEC 0.5 V0.67: the key hint names as many snooze keys as the menu shows.
 test("SPEC 0.5 V0.67: the snooze hint counts the presets shown", () => {

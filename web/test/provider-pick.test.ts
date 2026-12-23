@@ -3,10 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { pickProvider, type PickThread } from "../src/provider-pick.ts";
-import { chooseProject, initialForm, pickProfile, settleForm, type FormCtx } from "../src/new-thread.ts";
-import type { Profile, Project, ProviderEntry, ProviderPolicy } from "../src/types/project.ts";
-import type { Quota } from "../src/quota.ts";
+import { pickProvider, type PickThread } from "../src/features/providers/provider-pick.ts";
+import { chooseProject, initialForm, pickProfile, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import type { Profile, Project, ProviderEntry, ProviderPolicy } from "../src/state/types/project.ts";
+import type { Quota } from "../src/features/providers/quota.ts";
 import { TH, thread } from "./helpers.ts";
 
 interface FixtureThread {

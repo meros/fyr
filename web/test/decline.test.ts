@@ -1,11 +1,11 @@
 // V0.decline-reason: a merge ask's decline says why, the same on both fronts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { approvalView } from "../src/approval-view.ts";
-import { declineArgs } from "../src/offers.ts";
-import { allowArgs } from "../src/question.ts";
-import { allowCommit } from "../src/mobile.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { approvalView } from "../src/features/thread/approval-view.ts";
+import { declineArgs } from "../src/features/thread/offers.ts";
+import { allowArgs } from "../src/features/thread/question.ts";
+import { allowCommit } from "../src/app/mobile.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 
 const merge = { id: "d1", kind: "effect", effect: { action: "pr.merge", args: { pr: "https://example.com/acme/x/pull/15" }, reason: "" } } as Decision;
 const deploy = { id: "d2", kind: "effect", effect: { action: "fyr.deploy", args: {}, reason: "" } } as Decision;

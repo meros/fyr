@@ -3,10 +3,10 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Group, Row, SaveField, Switch, useSet } from "./settings-rows.tsx";
-import { Grip, MoveControls, ReorderButton, useReorder } from "../reorder-ui.tsx";
-import { checkLine, MODELS_HOW, modelsFoot, modelParts, modelsAfter, needsCheck, offLimit, type ModelRow, type ModelsOp, type ProviderDTO } from "../providers.ts";
+import { Grip, MoveControls, ReorderButton, useReorder } from "../features/inbox/reorder-ui.tsx";
+import { checkLine, MODELS_HOW, modelsFoot, modelParts, modelsAfter, needsCheck, offLimit, type ModelRow, type ModelsOp, type ProviderDTO } from "../features/providers/providers.ts";
 import { type Run } from "./settings-load.ts";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 import { CloseIcon } from "../ui/Glyphs.tsx";
 
 /** V0.120 (amends V0.44, V0.50): the model chooser. What the provider reports, in two parts: On (what every model

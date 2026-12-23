@@ -7,8 +7,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Api } from "../src/api/contract.ts";
-import type { Store } from "../src/store.ts";
-import type { hostPath } from "../src/urls.ts";
+import type { Store } from "../src/state/store.ts";
+import type { hostPath } from "../src/api/urls.ts";
 import { declaration, sourceFiles } from "./source.ts";
 
 const files = sourceFiles(/\.tsx?$/).filter((f) => !f.path.startsWith("mock/"));

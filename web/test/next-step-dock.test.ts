@@ -2,9 +2,9 @@
 // then the newest run request not yet run.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardDomId, dockRun, firstCommandLine, waitingRuns } from "../src/runcard.ts";
-import type { Decision } from "../src/types/thread.ts";
-import type { Offer, OfferRun } from "../src/types/change.ts";
+import { cardDomId, dockRun, firstCommandLine, waitingRuns } from "../src/features/thread/runcard.ts";
+import type { Decision } from "../src/state/types/thread.ts";
+import type { Offer, OfferRun } from "../src/state/types/change.ts";
 
 const req = (id: string): Offer => ({ id, on: "thread", label: "Run", run: "script", request: true, command: `echo ${id}`, why: id, by: "agent", digest: id });
 const ran = (action: string): OfferRun => ({ action, label: "Run", by: "owner", at: "2026-11-19T10:00:00Z", ok: true });

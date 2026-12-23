@@ -1,11 +1,11 @@
 // SPEC V0.98: a finished change leaves the board (decision 0024, slice 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardItems, columns, finishedSince, untouchedItems, UNTOUCHED_MS } from "../src/board.ts";
-import { doneText, headerPrs, isDone, openAndDone } from "../src/offers.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { boardItems, columns, finishedSince, untouchedItems, UNTOUCHED_MS } from "../src/features/changes/board.ts";
+import { doneText, headerPrs, isDone, openAndDone } from "../src/features/thread/offers.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (h: number) => new Date(Date.UTC(2026, 10, 16, 8 + h, 42)).toISOString();

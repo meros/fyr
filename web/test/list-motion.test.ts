@@ -1,8 +1,8 @@
 // V0.list-motion: the plan for one change of the inbox list.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FILTER_ENTER_DELAY_MS, FILTER_WAIT_MS, MAX_CHANGED, planLayout, STAGGER_MAX_MS, STAGGER_MS, type Snap } from "../src/list-motion.ts";
-import { LIST_SPRING, unitPath } from "../src/motion.ts";
+import { FILTER_ENTER_DELAY_MS, FILTER_WAIT_MS, MAX_CHANGED, planLayout, STAGGER_MAX_MS, STAGGER_MS, type Snap } from "../src/features/inbox/list-motion.ts";
+import { LIST_SPRING, unitPath } from "../src/ui/motion.ts";
 
 const view = { top: 0, bottom: 800 };
 const o = { filter: false, view, moveMs: 320 };

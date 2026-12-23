@@ -1,7 +1,7 @@
 // V0.goals-client: the goals of ?goals=1 over the fixture's threads, kept in memory. The host works a goal's state out of
 // its threads and their changes (internal/core/goalview.go); this is that rule in short, so a press in the mock moves
 // the row, the page and the round as it does on a host. It starts with no goals unless the address asks for them.
-import type { ThreadDTO } from "../types/thread.ts";
+import type { ThreadDTO } from "../state/types/thread.ts";
 
 interface Point {
   id: string;

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ICON_DIR, ICON_FILES, iconUrl } from "../src/icon-paths.ts";
+import { ICON_DIR, ICON_FILES, iconUrl } from "../src/ui/icon-paths.ts";
 import { SKIN_SURFACES } from "../src/ui/theme.ts";
 import { THEME, manifest } from "./manifest.ts";
 
@@ -22,7 +22,7 @@ for (const f of await readdir(dist)) if (f !== ".keep") await rm(join(dist, f), 
 // Code splitting (#42): the mock Api (src/mock/mock-api.ts, loaded with import() only in mock mode) and the code it
 // shares with the app become chunks next to app.js; the service worker precaches every one.
 const app = await build({
-  entryPoints: [join(root, "src/app.tsx")],
+  entryPoints: [join(root, "src/app/app.tsx")],
   outdir: dist,
   entryNames: "[name]",
   chunkNames: "[name]-[hash]",
@@ -42,7 +42,7 @@ const app = await build({
 });
 
 await build({
-  entryPoints: [join(root, "src/app.css")],
+  entryPoints: [join(root, "src/app/app.css")],
   outfile: join(dist, "app.css"),
   bundle: true,
   minify: !watch,
@@ -121,7 +121,7 @@ const hash = createHash("sha256");
 for (const p of shell) hash.update(await readFile(join(dist, p.slice(1))));
 const buildId = hash.digest("hex").slice(0, 12);
 await build({
-  entryPoints: [join(root, "src/sw.ts")],
+  entryPoints: [join(root, "src/pwa/sw.ts")],
   outfile: join(dist, "sw.js"),
   bundle: true,
   format: "iife",

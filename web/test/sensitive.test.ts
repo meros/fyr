@@ -1,13 +1,13 @@
 // V0.sensitive-pr: a sensitive PR is never merged without the owner's confirmed press.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { greenMerges, type BoardItem } from "../src/board.ts";
-import { press } from "../src/confirm.ts";
-import { describeEffect } from "../src/effects.ts";
-import { decisionDone, decisionSensitive, doneLine, mergeAfterAsk, sensitiveLine } from "../src/sensitive.ts";
-import { mergeConfirm, mergeTitle, shortHead, type MergeAsk } from "../src/pr.ts";
-import type { Change, Offer } from "../src/types/change.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { greenMerges, type BoardItem } from "../src/features/changes/board.ts";
+import { press } from "../src/ui/confirm.ts";
+import { describeEffect } from "../src/app/effects.ts";
+import { decisionDone, decisionSensitive, doneLine, mergeAfterAsk, sensitiveLine } from "../src/features/changes/sensitive.ts";
+import { mergeConfirm, mergeTitle, shortHead, type MergeAsk } from "../src/features/changes/pr.ts";
+import type { Change, Offer } from "../src/state/types/change.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const merge: Offer = { id: "fyr.merge", label: "Merge", run: "fyr", effect: "pr.merge", by: "observed", digest: "d1" };

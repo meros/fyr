@@ -1,9 +1,9 @@
 // The fixture of ?mock=rail (the rail direction's first frame, decision 0006) and the ?query switches that only
 // change it.
 
-import type { Decision, Delivery, ThreadDTO } from "../types/thread.ts";
-import type { FyrEvent } from "../types/events.ts";
-import type { Offer } from "../types/change.ts";
+import type { Decision, Delivery, ThreadDTO } from "../state/types/thread.ts";
+import type { FyrEvent } from "../state/types/events.ts";
+import type { Offer } from "../state/types/change.ts";
 import { mockParam } from "./mock-util.ts";
 import { MOCK_UNDECLARED, UNDECLARED_NOTICE } from "./mock-load.ts";
 import { LONG_TITLE, assistantText, calmTurn, ev, iso, simpleEvents, toolResult, toolUse } from "./mock-events.ts";

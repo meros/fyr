@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_BYTES, addChips, chipDone, chipError, chipProgress, downloadUrl, fileLabel, pasteMarkers, pastedName, formatSize, removeChip, sendArgs, uploadError } from "../src/attach.ts";
+import { MAX_BYTES, addChips, chipDone, chipError, chipProgress, downloadUrl, fileLabel, pasteMarkers, pastedName, formatSize, removeChip, sendArgs, uploadError } from "../src/features/thread/attach.ts";
 
 const png = { key: "a", name: "shot.png", size: 2048, type: "image/png", preview: "blob:x" };
 const log = { key: "b", name: "build.log", size: 30_000, type: "text/plain" };

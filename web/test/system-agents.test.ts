@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, PROFILE_SYSTEM_DEFAULT, providerOptions, type SystemAgentsView } from "../src/system-agents.ts";
+import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, PROFILE_SYSTEM_DEFAULT, providerOptions, type SystemAgentsView } from "../src/features/providers/system-agents.ts";
 
 const view: SystemAgentsView = {
   default: {},

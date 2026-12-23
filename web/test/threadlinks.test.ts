@@ -1,10 +1,10 @@
 // V0.message-links-threads: thread id recognition, host-aware resolution, humanizeThreads, markdown marking, and approval fields.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { humanizeThreads, resolveThreadLink, splitThreadRefs, threadHref, threadRef, threadUrl, threadUrlRef } from "../src/threadlinks.ts";
-import { renderMarkdown, setMarkdownOrigin } from "../src/markdown.ts";
-import { describeApproval } from "../src/approvals.ts";
-import { callLabel } from "../src/conversation/tools.ts";
+import { humanizeThreads, resolveThreadLink, splitThreadRefs, threadHref, threadRef, threadUrl, threadUrlRef } from "../src/features/thread/threadlinks.ts";
+import { renderMarkdown, setMarkdownOrigin } from "../src/features/thread/markdown.ts";
+import { describeApproval } from "../src/features/thread/approvals.ts";
+import { callLabel } from "../src/features/thread/conversation/tools.ts";
 import { hid } from "./helpers.ts";
 
 const HA = hid("F7QK-2M9X-AB34-CD56");

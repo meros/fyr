@@ -1,9 +1,9 @@
 // V0.diff-line-comments (#641): comments on diff lines, the message they are sent as, and their drafts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePatch } from "../src/changes.ts";
-import { commentStore, formatComments, lineKey, location, parseComments, pickRange, type DiffComment } from "../src/diff-comments.ts";
-import type { KV } from "../src/drafts.ts";
+import { parsePatch } from "../src/features/changes/changes.ts";
+import { commentStore, formatComments, lineKey, location, parseComments, pickRange, type DiffComment } from "../src/features/thread/diff-comments.ts";
+import type { KV } from "../src/state/drafts.ts";
 
 const PATCH = ["@@ -40,4 +40,5 @@ fn", " keep", "-old one", "+new one", "+new two", " tail", "\\ No newline at end of file", "@@ -90,2 +91,2 @@", " a", "-b", "+c"].join("\n");
 

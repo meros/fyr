@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deskEntry, deskUrl, isDeskEntry, openStep, popStep, seedTab, tabStep } from "../src/desk-history.ts";
-import { navFromHistory } from "../src/nav.ts";
+import { deskEntry, deskUrl, isDeskEntry, openStep, popStep, seedTab, tabStep } from "../src/app/desk-history.ts";
+import { navFromHistory } from "../src/app/nav.ts";
 
 test("V0.145: the owner opening another thread adds one entry", () => {
   const a = deskEntry("t_a", 0);

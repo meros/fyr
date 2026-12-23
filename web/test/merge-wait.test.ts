@@ -2,9 +2,9 @@
 // PR tab's Merge is disabled with the reason, and an agent's merge ask waits (muted, no button) until CI is green.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askYes, needLook, needsOwner } from "../src/offers.ts";
-import { columnOf } from "../src/board.ts";
-import { chipStatus, mergeStatus, type PrDetail } from "../src/pr.ts";
+import { askYes, needLook, needsOwner } from "../src/features/thread/offers.ts";
+import { columnOf } from "../src/features/changes/board.ts";
+import { chipStatus, mergeStatus, type PrDetail } from "../src/features/changes/pr.ts";
 
 const head = "029f9c7640b795c9e9edcd8e875f6490e753b593";
 

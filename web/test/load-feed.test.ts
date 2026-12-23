@@ -1,8 +1,8 @@
 // V0.137: a reorder's receipt shows at once; a poll that started before it must not put the old order back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLoadFeed } from "../src/load-feed.ts";
-import type { HostLoad, Slots } from "../src/host-load.ts";
+import { createLoadFeed } from "../src/features/hosts/load-feed.ts";
+import type { HostLoad, Slots } from "../src/features/hosts/host-load.ts";
 
 const slots = (...owners: string[]): Slots => ({ held: [], waiting: owners.map((owner) => ({ owner, kind: "" })) }) as unknown as Slots;
 const host = (s: Slots): HostLoad => ({ host: "h", cores: 4, load: [0, 0, 0], threads: [], slots: s }) as unknown as HostLoad;

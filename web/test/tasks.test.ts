@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsIcon, agentsSummary, compactCount, endedLabel, groupTasks, liveLine, orderTasks, taskEventText, taskLine, taskStats, waitLine, workingLine } from "../src/tasks.ts";
-import { clockTime } from "../src/format.ts";
-import type { TaskDTO, Thread } from "../src/types/thread.ts";
+import { agentsIcon, agentsSummary, compactCount, endedLabel, groupTasks, liveLine, orderTasks, taskEventText, taskLine, taskStats, waitLine, workingLine } from "../src/features/thread/tasks.ts";
+import { clockTime } from "../src/ui/format.ts";
+import type { TaskDTO, Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 14, 9, m)).toISOString();

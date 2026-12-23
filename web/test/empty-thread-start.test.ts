@@ -1,8 +1,8 @@
 // V0.empty-thread-start: New thread starts with nothing in it; uploads that wait or failed still hold Start.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { startArgs } from "../src/new-thread.ts";
-import type { Chip } from "../src/attach.ts";
+import { startArgs } from "../src/features/new-thread/new-thread.ts";
+import type { Chip } from "../src/features/thread/attach.ts";
 
 const chip = (status: Chip["status"], id?: string) => ({ key: "k", name: "a.png", size: 1, mediaType: "image/png", status, progress: 1, id }) as Chip;
 

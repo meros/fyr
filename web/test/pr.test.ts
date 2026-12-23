@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.43: the PR tab's pure logic: merge status words, the chip, check grouping, ask-the-agent messages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkDuration, checksSection, chipStatus, fixCheckMessage, groupChecks, mergeStatus, passedLabel, prChip, reviewAskLabel, reviewMessage, updatedLabel, type PrCheck, type PrDetail } from "../src/pr.ts";
+import { checkDuration, checksSection, chipStatus, fixCheckMessage, groupChecks, mergeStatus, passedLabel, prChip, reviewAskLabel, reviewMessage, updatedLabel, type PrCheck, type PrDetail } from "../src/features/changes/pr.ts";
 
 const base: PrDetail = {
   url: "https://github.com/acme/app/pull/88",

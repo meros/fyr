@@ -1,9 +1,9 @@
 // SPEC 0.5 V0.207: the list keeps its place.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sections, flatOrder } from "../src/inbox-order.ts";
-import { anchorRow, placeOf, stillRows, trackArrivals } from "../src/still-list.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { sections, flatOrder } from "../src/features/inbox/inbox-order.ts";
+import { anchorRow, placeOf, stillRows, trackArrivals } from "../src/features/inbox/still-list.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 18, 9, m)).toISOString();
@@ -94,7 +94,7 @@ test("V0.open-row-glides: the open row is never the anchor; the row beside it st
 });
 
 test("V0.finish-debounce: a thread that stops working stays in Moving for the hold, then shows finished", async () => {
-  const { steadyThreads, FINISH_HOLD_MS } = await import("../src/still-list.ts");
+  const { steadyThreads, FINISH_HOLD_MS } = await import("../src/features/inbox/still-list.ts");
   const working = all([thread("a", "working", "working")]);
   const done = all([thread("a", "done", "seen")]);
   let r = steadyThreads({}, null, working, 0);
@@ -110,7 +110,7 @@ test("V0.finish-debounce: a thread that stops working stays in Moving for the ho
 });
 
 test("V0.finish-debounce: a run that starts again within the hold never shows finished; other moves are at once", async () => {
-  const { steadyThreads } = await import("../src/still-list.ts");
+  const { steadyThreads } = await import("../src/features/inbox/still-list.ts");
   const working = all([thread("a", "working", "working")]);
   const done = all([thread("a", "done", "seen")]);
   let r = steadyThreads({}, working, done, 0);

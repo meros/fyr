@@ -3,7 +3,7 @@
 // the thread runs on.
 
 import { useEffect, useState } from "preact/hooks";
-import { repoKey, sortRepos, type AutoMergeRepo } from "../automerge.ts";
+import { repoKey, sortRepos, type AutoMergeRepo } from "../features/changes/automerge.ts";
 import { Empty, Group, LoadError, Row, SaveField, Skeleton, Switch } from "./settings-rows.tsx";
 
 export interface AutoMergeProps {

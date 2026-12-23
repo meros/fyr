@@ -2,7 +2,7 @@
 // check does not wait the wall time out (V0.single-sources; the layout test only sees it come and go).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SAVED_MS, savedClock } from "../src/saved.ts";
+import { SAVED_MS, savedClock } from "../src/state/saved.ts";
 
 test("Saved shows at a mark and hides 2 s after the newest one", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

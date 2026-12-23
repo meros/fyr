@@ -1,7 +1,7 @@
 // SPEC V0.173: Settings → Automation shows the account's GitHub REST limit and this host's top callers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { githubPause, githubRows, githubState } from "../src/updates.ts";
+import { githubPause, githubRows, githubState } from "../src/features/hosts/updates.ts";
 
 const since = "2026-11-17T19:00:00";
 

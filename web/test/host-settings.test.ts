@@ -2,10 +2,10 @@
 // per-host pages (Providers with System agents, Automation) show one group per host, in the owner's host order.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { automationSummaryHosts, groupLine, readOnlyNote, settingsHosts } from "../src/host-settings.ts";
+import { automationSummaryHosts, groupLine, readOnlyNote, settingsHosts } from "../src/features/hosts/host-settings.ts";
 import { pageUrl, parsePage, escapeTarget } from "../src/settings/settings-nav.ts";
-import { dayTime } from "../src/format.ts";
-import { quotaFor } from "../src/quota.ts";
+import { dayTime } from "../src/ui/format.ts";
+import { quotaFor } from "../src/features/providers/quota.ts";
 import { hid } from "./helpers.ts";
 
 const now = Date.parse("2026-11-16T20:00:00Z");

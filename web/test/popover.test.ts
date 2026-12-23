@@ -2,7 +2,7 @@
 // before it is pushed inside the window, capped (it scrolls) when neither side holds it, and its nub points at the anchor.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GAP, MARGIN, anchorGone, placePopover } from "../src/popover.ts";
+import { GAP, MARGIN, anchorGone, placePopover } from "../src/ui/popover.ts";
 
 const win = { left: 0, top: 0, width: 1280, height: 800 };
 const card = { width: 340, height: 200 };

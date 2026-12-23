@@ -2,11 +2,11 @@
 // passed in, so a test hands in a fake Api's URLs and the app hands in its own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ContentUrls } from "../src/attach.ts";
-import { buildConversation, previewsOf } from "../src/conversation.ts";
-import { renderMarkdown, setMarkdownOrigin } from "../src/markdown.ts";
-import { hostUrls, previewCard } from "../src/previews.ts";
-import type { FyrEvent } from "../src/types/events.ts";
+import type { ContentUrls } from "../src/features/thread/attach.ts";
+import { buildConversation, previewsOf } from "../src/features/thread/conversation.ts";
+import { renderMarkdown, setMarkdownOrigin } from "../src/features/thread/markdown.ts";
+import { hostUrls, previewCard } from "../src/features/thread/previews.ts";
+import type { FyrEvent } from "../src/state/types/events.ts";
 import { hid } from "./helpers.ts";
 
 const fake: ContentUrls = {
