@@ -105,6 +105,10 @@ func stableEffects(b []byte, dir string) []byte {
 func TestCommandEffectsFixture(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
+	// Pin the engine clock's location to UTC so formatted times (e.g. a
+	// snooze reason's wakeClock) stay identical across host timezones and
+	// the UTC Nix sandbox.
+	h.e.SetNow(func() time.Time { return time.Now().UTC() })
 	var out []commandEffect
 	// run sends one command and records it. work, when set, is what the
 	// command starts: the test waits for it to end (between runs once the

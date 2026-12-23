@@ -19,7 +19,7 @@ func TestArmedWatchIsWaitingInWorking(t *testing.T) {
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", When: When{Kind: WhenAt, At: &at}, Then: "notify", Note: "a long note for the agent itself"}}, ct0)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_2", When: When{Kind: WhenReached, Change: "c_1", Phase: PhaseLive}, Then: "notify"}}, ct0)
 	a := Compute(th, v, ct0)
-	want := "Wakes " + at.Local().Format("2 Jan 15:04") + " · waiting for PR #1009 to go live"
+	want := "Wakes 16 Nov 15:00 · waiting for PR #1009 to go live"
 	if a.State != Waiting || a.Section != WorkingSec || a.Reason != want {
 		t.Fatalf("armed: %+v, want reason %q", a, want)
 	}
@@ -50,5 +50,41 @@ func TestWatchWaitTextToday(t *testing.T) {
 	}
 	if s := WatchWaitText(th, now); s != "Wakes 06:00 · wakes 08:00 · +1 more" {
 		t.Fatalf("%q", s)
+	}
+}
+
+// wakeClock formats in now's location rather than the host's time.Local, so
+// callers with an explicit location (like UTC tests and fixtures) produce the
+// same text in every timezone while production time.Now() stays local.
+func TestWakeClockUsesNowLocation(t *testing.T) {
+	t.Parallel()
+	cet := time.FixedZone("CET", 1*3600)
+	est := time.FixedZone("EST", -5*3600)
+
+	far := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
+	base := time.Date(2026, 11, 20, 22, 30, 0, 0, time.UTC)
+	soon := time.Date(2026, 11, 20, 23, 30, 0, 0, time.UTC)
+
+	for _, tc := range []struct {
+		name     string
+		loc      *time.Location
+		wantFar  string
+		wantSoon string
+	}{
+		{"UTC", time.UTC, "1 Jan 00:00", "23:30"},
+		{"CET", cet, "1 Jan 01:00", "21 Nov 00:30"},
+		{"EST", est, "31 Dec 19:00", "18:30"},
+	} {
+		now := base.In(tc.loc)
+		if got := wakeClock(far, now); got != tc.wantFar {
+			t.Errorf("%s far: got %q, want %q", tc.name, got, tc.wantFar)
+		}
+		if got := wakeClock(soon, now); got != tc.wantSoon {
+			t.Errorf("%s soon: got %q, want %q", tc.name, got, tc.wantSoon)
+		}
+		v := snoozed(View{}, far, now)
+		if a := Compute(&Thread{}, &v, now); a.State != Snoozed || a.Reason != "until "+tc.wantFar {
+			t.Errorf("%s snooze: got %+v, want reason %q", tc.name, a, "until "+tc.wantFar)
+		}
 	}
 }
