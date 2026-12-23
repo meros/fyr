@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/cli/clikit"
 )
 
 type acpToolStatus string
@@ -151,11 +152,11 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 				c.mu.Lock()
 				c.textBuf.WriteString(t)
 				c.turnText.WriteString(t)
-				if !c.turnRunning {
-					if c.reattachActive {
+				if !c.turns.Prompted() {
+					if c.turns.Owner() == clikit.Reattached {
 						c.cancelSettleLocked()
 					} else {
-						c.unsolicitedActive = true
+						c.turns.SelfStart()
 						// Fallback settle window in case agy omits usage_update
 						// (e.g. quota warnings); usage_update tightens this to settleDelay.
 						// Not while a tool or subagent is open: the model wrote this
@@ -177,10 +178,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		c.emitMu.Lock()
 		c.mu.Lock()
 		c.cancelSettleLocked()
-		startUnsolicited := !c.turnRunning && !c.reattachActive && !c.unsolicitedActive
-		if startUnsolicited {
-			c.unsolicitedActive = true
-		}
+		startUnsolicited := c.turns.SelfStart()
 		c.mu.Unlock()
 		if startUnsolicited {
 			// V0.agy-reactive-wakeup: open the run immediately as "Thinking"
@@ -197,20 +195,21 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 		flush := false
 		c.mu.Lock()
 		hasText := strings.TrimSpace(c.textBuf.String()) != ""
-		if !c.turnRunning && c.unsolicitedActive &&
+		owner := c.turns.Owner()
+		if owner == clikit.SelfStarted &&
 			hasText && len(c.openPerms) == 0 && !c.openToolLocked() && !c.hasRunningSubagentLocked() {
 			c.armSettleLocked(c.settleDelay)
 			wake = true
-		} else if hasText && (c.reattachActive ||
-			((c.turnRunning || c.unsolicitedActive) && (c.hasRunningSubagentLocked() || c.openToolLocked()))) {
+		} else if hasText && (owner == clikit.Reattached ||
+			((owner == clikit.Prompted || owner == clikit.SelfStarted) && (c.hasRunningSubagentLocked() || c.openToolLocked()))) {
 			// V0.agy-subagents, V0.agy-reattach-settle: agy holds session/prompt
 			// open across interim status notes ("Waiting for tests/subagent...")
 			// while commands or subagents run; flush the note right away without
-			// closing the turn. A reattached prompted turn (reattachActive) waits
+			// closing the turn. A reattached prompted turn (clikit.Reattached) waits
 			// for its JSON-RPC stopReason response rather than settling on silence.
 			flush = true
 		}
-		if c.turnRunning && len(c.accepted) > 0 {
+		if owner == clikit.Prompted && c.turns.Accepted() {
 			// V0.agy-prompt-steer: the agent ends a step with usage_update and
 			// reads a steer only after the step it was on. The reply so far
 			// is that step's: it stands before the steer, not merged with the
@@ -218,7 +217,7 @@ func (c *acpSession) handleNotification(method string, rawParams any, seq int64)
 			c.stepEnded = true
 			flush = true
 		}
-		if c.turnRunning && hasText {
+		if owner == clikit.Prompted && hasText {
 			// V0.agy-steer-reply-stored: a step's text is shown when the step
 			// ends, not kept for the prompt's stopReason. agy holds a prompt
 			// open while a command it started runs, one Fyr may not know of
@@ -320,8 +319,8 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 	alreadyEmitted := c.emittedTools[callID]
 	alreadyFinished := c.finishedTools[callID]
 	mcpNames := c.mcpNames
-	if !c.turnRunning && !c.reattachActive && !isTerminal {
-		c.unsolicitedActive = true
+	if !isTerminal {
+		c.turns.SelfStart()
 	}
 	c.mu.Unlock()
 
@@ -368,7 +367,7 @@ func (c *acpSession) handleToolUpdate(upd map[string]any, seq int64) bool {
 		// Only an interrupted turn is armed here: its cancel already ended
 		// the stream and the open tool is the last thing it waits on. A quiet
 		// turn is settled by its last assistant text, which arms on arrival.
-		if c.unsolicitedInterrupted && !c.turnRunning && !c.reattachActive &&
+		if o := c.turns.Owner(); c.unsolicitedInterrupted && (o == clikit.NoTurn || o == clikit.SelfStarted) &&
 			len(c.openPerms) == 0 && !c.openToolLocked() {
 			c.armSettleLocked(c.settleDelay)
 			rearm = true

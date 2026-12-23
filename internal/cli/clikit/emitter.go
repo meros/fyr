@@ -1,7 +1,8 @@
 // Package clikit holds concurrency and state-machine primitives shared across
 // CLI adapters (claudecli, agycli, picli): a close-safe event Emitter, an RPC
-// Pending-request correlator, a message TurnQueue, and shared slash/tool
-// permission helpers.
+// Pending-request correlator, the Turns driver that gives a CLI without a
+// message queue of its own Claude Code's, and shared slash/tool permission
+// helpers.
 package clikit
 
 import "sync"

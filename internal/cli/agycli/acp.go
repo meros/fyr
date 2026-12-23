@@ -76,38 +76,37 @@ type acpSession struct {
 	commands        []cli.Msg
 	mcpNames        []string
 	initEmitted     bool
-	turnRunning     bool
-	queue           clikit.TurnQueue
-	inputClosed     bool
-	exited          bool
-	killed          bool
-	textBuf         strings.Builder
-	turnText        strings.Builder
-	emittedTools    map[string]bool
-	finishedTools   map[string]bool
-	rawNames        map[string]string
-	toolNames       map[string]string
-	toolDescs       map[string]bgTool
-	bgTools         map[string]bgTool
-	openPerms       map[string]bool
-	reattachActive  bool
+	// turns: who runs the turn (Prompted: the worker waits for the newest
+	// prompt's answer; SelfStarted: a reactive wakeup; Reattached: a prompt
+	// sent before fyrd restarted), the messages the turn took, the steers
+	// the agent has not read yet and Fyr's queue.
+	turns         clikit.Turns
+	inputClosed   bool
+	exited        bool
+	killed        bool
+	textBuf       strings.Builder
+	turnText      strings.Builder
+	emittedTools  map[string]bool
+	finishedTools map[string]bool
+	rawNames      map[string]string
+	toolNames     map[string]string
+	toolDescs     map[string]bgTool
+	bgTools       map[string]bgTool
+	openPerms     map[string]bool
 
 	// Steering (V0.agy-prompt-steer): a message sent during a turn goes out
 	// as another session/prompt. The agent answers the open prompt end_turn
 	// at once and carries the turn on under the new one, so only the newest
 	// prompt's answer ends the turn. promptGen numbers the prompts, newest
 	// is the one that ends it, answers brings each prompt's answer to the
-	// worker, turnCommands are the messages the turn took, accepted the
-	// steers the agent has not read yet (it reads one when the step it is
-	// on ends: the output after the next usage_update, or its next output
-	// when it was between steps), and stepEnded says such a step end came.
-	steers       bool
-	promptGen    uint64
-	newest       uint64
-	answers      chan promptAnswer
-	turnCommands []string
-	accepted     []string
-	stepEnded    bool
+	// worker. The agent reads a steer when the step it is on ends (the
+	// output after the next usage_update, or its next output when it was
+	// between steps), and stepEnded says such a step end came.
+	steers    bool
+	promptGen uint64
+	newest    uint64
+	answers   chan promptAnswer
+	stepEnded bool
 	// betweenSteps: the model's last step ended (usage_update) and it has
 	// written nothing since; it waits on its tools. A steer then is read by
 	// its next output (V0.agy-steer-read-idle).
@@ -132,7 +131,6 @@ type acpSession struct {
 
 	// Unsolicited (reactive-wakeup) turn tracking and settle timer state
 	// (V0.agy-reactive-wakeup).
-	unsolicitedActive      bool
 	unsolicitedInterrupted bool
 	settleDelay            time.Duration
 	settleArmed            bool
@@ -174,43 +172,41 @@ func openACP(p runner.Pipe, s acpSpec, h cli.Handlers, reattached bool) *acpSess
 		subPoll = defaultSubagentPoll
 	}
 	c := &acpSession{
-		Link:              runner.NewLink(p, s.Log),
-		spec:              s,
-		h:                 h,
-		cleanup:           s.Cleanup,
-		sessionID:         s.SessionID,
-		currentModel:      s.Model,
-		currentEffort:     s.Effort,
-		mcpNames:          mcpNames,
-		initEmitted:       reattached && s.SessionID != "",
-		emittedTools:      map[string]bool{},
-		finishedTools:     map[string]bool{},
-		rawNames:          map[string]string{},
-		toolNames:         map[string]string{},
-		toolDescs:         map[string]bgTool{},
-		bgTools:           map[string]bgTool{},
-		openPerms:         map[string]bool{},
-		appDataDir:        s.AppDataDir,
-		subMeta:           map[string]subLaunchMeta{},
-		subToolArgs:       map[string]map[string]any{},
-		subagents:         map[string]*acpSubagent{},
-		subByConv:         map[string]*acpSubagent{},
-		seenConvIDs:       map[string]bool{},
-		reattachMode:      reattached,
-		subPollInterval:   subPoll,
-		subCh:             make(chan struct{}, 1),
-		settleDelay:       settleDelay,
-		reattachActive:    reattached && s.ReattachRunning && !s.ReattachUnsolicited,
-		unsolicitedActive: reattached && s.ReattachRunning && s.ReattachUnsolicited,
-		qCh:               make(chan struct{}, 1),
-		steers:            s.Steers,
-		answers:           make(chan promptAnswer, 16),
-		readDone:          make(chan struct{}),
-		workerDone:        make(chan struct{}),
-		out:               clikit.NewEmitter[cli.Batch](256),
-		done:              make(chan struct{}),
+		Link:            runner.NewLink(p, s.Log),
+		spec:            s,
+		h:               h,
+		cleanup:         s.Cleanup,
+		sessionID:       s.SessionID,
+		currentModel:    s.Model,
+		currentEffort:   s.Effort,
+		mcpNames:        mcpNames,
+		initEmitted:     reattached && s.SessionID != "",
+		emittedTools:    map[string]bool{},
+		finishedTools:   map[string]bool{},
+		rawNames:        map[string]string{},
+		toolNames:       map[string]string{},
+		toolDescs:       map[string]bgTool{},
+		bgTools:         map[string]bgTool{},
+		openPerms:       map[string]bool{},
+		appDataDir:      s.AppDataDir,
+		subMeta:         map[string]subLaunchMeta{},
+		subToolArgs:     map[string]map[string]any{},
+		subagents:       map[string]*acpSubagent{},
+		subByConv:       map[string]*acpSubagent{},
+		seenConvIDs:     map[string]bool{},
+		reattachMode:    reattached,
+		subPollInterval: subPoll,
+		subCh:           make(chan struct{}, 1),
+		settleDelay:     settleDelay,
+		qCh:             make(chan struct{}, 1),
+		steers:          s.Steers,
+		answers:         make(chan promptAnswer, 16),
+		readDone:        make(chan struct{}),
+		workerDone:      make(chan struct{}),
+		out:             clikit.NewEmitter[cli.Batch](256),
+		done:            make(chan struct{}),
 	}
-	c.queue.Load(s.ReattachQueued)
+	c.turns.Reattach(reattached && s.ReattachRunning, s.ReattachUnsolicited, s.ReattachQueued)
 	if reattached {
 		// Avoid colliding with any in-flight pre-restart JSON-RPC request IDs.
 		c.pending.SetCounter(1_000_000)
