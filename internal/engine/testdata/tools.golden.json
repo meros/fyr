@@ -41,7 +41,7 @@
                   "type": "array"
                 },
                 "question": {
-                  "description": "The whole question, as one sentence that stands on its own: the owner may read only the card.",
+                  "description": "The question itself first, as one sentence that stands on its own and ends with a question mark; then at most two short sentences of background. The inbox and the lock screen show only the start, and the owner may read only the card.",
                   "type": "string"
                 }
               },

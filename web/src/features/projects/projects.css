@@ -16,10 +16,15 @@ button.ptag{padding:0}
 .chip.proj{color:var(--pc);background:color-mix(in srgb,var(--pc) 10%,var(--sunken));cursor:pointer}
 .chip.proj span{color:var(--pc)}
 /* V0.28: Make project “<repo>” next to "No project" */
-.fromthread{align-self:flex-start;max-width:72%;min-width:0;border:1px solid var(--line);border-left:3px solid var(--harbour);border-radius:4px 14px 14px 14px;background:var(--raised);padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.fromthread{align-self:flex-start;max-width:72%;min-width:0;border:1px solid var(--line);border-left:3px solid var(--harbour);border-radius:4px 14px 14px 14px;background:var(--raised);padding:6px 12px;display:flex;flex-direction:column;gap:4px}
 .fth{display:flex;align-items:center;gap:6px;min-width:0;padding:0;font:var(--t-meta-strong);color:var(--ink-muted);cursor:pointer}
 .fth .ell{color:var(--ink)}
 .ftw{flex:none}
+/* V0.owner-words: one line until pressed: who wrote, then how it starts */
+.fth .ftn{flex:0 1 auto;max-width:55%}
+.fth .fts{flex:1 1 0;font:var(--t-meta);color:var(--ink-muted)}
+.fth .ui-chev{flex:none;margin-left:auto}
+.fto{align-self:flex-start;font:var(--t-meta);color:var(--ink-muted);text-decoration:underline;cursor:pointer}
 .ftb{font:var(--t-prose);color:var(--ink);white-space:pre-wrap}
 /* V0.170: the host mark: a circle (hosts) with the machine's glyph in the host's colour; squares are projects. */
 .hmark{flex:none;position:relative;display:inline-grid;place-items:center;width:var(--hs,16px);height:var(--hs,16px);border-radius:50%;background:color-mix(in srgb,var(--hc) 16%,transparent);color:var(--hc)}

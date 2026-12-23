@@ -377,7 +377,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-strip{display:flex;gap:2px;width:100%;max-width:240px;height:4px;margin-top:12px}
 .st-seg{flex:1;min-width:0;height:4px;padding:0;border:0;border-radius:2px;background:var(--ink-muted);opacity:.5;cursor:pointer}
 .st-seg:hover{opacity:1}
-.st-down{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 24px;font:var(--t-meta);color:var(--signal-ink)}
+.st-down{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 24px;font:var(--t-meta);color:var(--ink-muted)}
 .st-fold{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
 .st-fh{display:flex;align-items:center;gap:6px;height:32px;cursor:pointer;list-style:none;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted)}
 .st-fh::-webkit-details-marker{display:none}
@@ -688,6 +688,9 @@ a.dec-gh,a.ghm{text-decoration:none;display:inline-flex;align-items:center}
 .runc-anchor .ell{flex:1 1 auto}
 .runc-anchor-go{flex:none;margin-left:auto;font:var(--t-meta-strong);color:var(--beam-ink)}
 .runc-anchor:hover{border-color:var(--beam)}
+/* V0.owner-words: a command that succeeded, one line until pressed */
+.runc-anchor.done{border-style:solid;border-color:var(--line);align-items:center}
+.runc-anchor.done .runc-anchor-go{display:inline-flex;align-items:center;gap:4px;color:var(--ink-muted)}
 /* a Copy-only command that a waiting Run card already holds: one folded line */
 .runc-fold{margin:8px 0;max-width:680px}
 .runc-fold>summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;color:var(--ink-muted);font:var(--t-copy)}

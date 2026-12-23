@@ -26,6 +26,7 @@ import { issueChip, issuePrefix, issuesNeedRepo, threadIssues } from "../changes
 import { modelName } from "../providers/model-choice.ts";
 import { changeChip, settleLine, threadPrs, wakeChip } from "./offers.ts";
 import { tildePath } from "../projects/paths.ts";
+import { agentsSummary } from "./tasks.ts";
 import { hasMultipleRepos, prChip, shortRepo } from "../changes/pr.ts";
 import { PreviewsChip, useHiddenPreviews } from "./preview-ui.tsx";
 import { ProjectTag, StartedBy } from "../projects/project-ui.tsx";
@@ -134,6 +135,8 @@ export function ThreadDetails(p: ThreadDetailsProps) {
             </Button>
           </span>,
         )}
+      {/* V0.owner-words: the strip above the composer shows helpers only while one runs */}
+      {t.tasks.length > 0 && row("Helpers", agentsSummary(t.tasks))}
       {/* V0.delivery-row: what it delivered and where, linked on both fronts */}
       {delivered && row("Delivered", <span class="tdlv"><DeliveryText t={t} d={delivered} /></span>)}
       {settle &&

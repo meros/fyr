@@ -17,7 +17,7 @@ function conversation() {
     ev("user", { text: "first", images: 0 }),
     ev("run.started", {}),
     ...tool("a1"),
-    ev("effect.result", { action: "x", ok: true, text: "Done" }), // a message would split the fold (V0.messages-never-fold)
+    ev("effect.result", { action: "x", ok: true, text: "Done" }), // a step, so the run has a fold
     ...tool("a2"),
     ...tool("a3"),
     say("done with one"),

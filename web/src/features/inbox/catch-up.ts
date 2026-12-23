@@ -3,19 +3,16 @@
 // a new PR) and offers the jump to where they left off. A suspended task is found again through a cue (Altmann and
 // Trafton 2002); this is that cue. Pure: conversation-ui.tsx draws it, the same on the desktop and the phone.
 
-import type { Attention } from "../../state/types/thread.ts";
 import type { Change } from "../../state/types/change.ts";
 import type { Item } from "../thread/conversation.ts";
 import { counts } from "../../app/jumps.ts";
-import { ago, clip, dayTime, oneLine } from "../../ui/format.ts";
+import { ago, dayTime, oneLine } from "../../ui/format.ts";
 
 /** What the block says. */
 export interface CatchUp {
-  /** the thread needs the owner: the row's reason ("2 questions", "Run: Make the old cluster read-only"), or null */
+  /** the thread needs the owner: the row's words ("Run · Make the old cluster read-only"), or null */
   asks: string | null;
-  /** where that waits: the dock above the composer, a Run card in the conversation, or nowhere drawn */
-  where: "dock" | "conversation" | null;
-  /** the agent's last step, one line; null when it has said and done nothing */
+  /** what the agent last said, one line; null when it has said nothing */
   last: string | null;
   /** what changed since the look, each a short phrase, messages first */
   changed: string[];
@@ -27,11 +24,10 @@ export interface CatchUpInput {
   /** the conversation's items, as built (each with its `at`) */
   items: Item[];
   changes: Change[];
-  attention: Attention;
+  /** the thread needs the owner: its row's word and line (rowState, rowDetail); null when it does not */
+  move: string | null;
   /** a question, an approval or a Run card stands in the dock above the composer */
   docked: boolean;
-  /** a Run card that waits for the owner stands in the conversation */
-  waitingCard: boolean;
   /** the owner's last look, in ms; 0 when they never looked */
   since: number;
 }
@@ -51,17 +47,13 @@ function plain(text: string): string {
   return oneLine(line.replace(/^#+\s*|^[-*>]\s+|^\d+\.\s+/, "").replace(/\*\*|__|`/g, ""), LAST_MAX);
 }
 
-/** The agent's last step: its last text, or the last tool call when that came after. */
+/** What the agent last said. V0.owner-words: never a tool call, whose name says nothing of where the work stands. */
 export function lastStep(items: Item[]): string | null {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     if (it.kind === "assistant" && !it.quiet) {
       const p = plain(it.text);
       if (p) return p;
-    }
-    if (it.kind === "tools") {
-      const c = it.calls.at(-1);
-      if (c) return clip(c.label || c.name, LAST_MAX);
     }
   }
   return null;
@@ -124,19 +116,18 @@ export function lookedLabel(since: number, now: number): string {
 /**
  * The block for a thread opened at `since`, or null when there is nothing to catch up on: the owner never looked
  * (nothing to compare with), or nothing changed since. What it asks and the last step alone are not news: they are
- * always in the thread.
+ * always in the thread. Nor while a card stands in the dock (V0.owner-words): the card is what the owner came for, and on
+ * the phone the block would lie over it.
  */
 export function catchUp(i: CatchUpInput): CatchUp | null {
-  if (!i.since) return null;
+  if (!i.since || i.docked) return null;
   // The owner's own message is a look too (here or on another front): what came before it they had seen.
   const since = Math.max(i.since, ownAt(i.items));
   const msgs = newMessages(i.items, since);
   const news = changeNews(i.changes, since);
   if (!msgs.n && !news.length) return null;
-  const needs = i.attention.section === "needs";
   return {
-    asks: needs ? i.attention.reason || "Your move" : null,
-    where: !needs ? null : i.docked ? "dock" : i.waitingCard ? "conversation" : null,
+    asks: i.move,
     last: lastStep(i.items),
     changed: [...(msgs.n ? [plural(msgs.n, "new message", "new messages")] : []), ...news],
     from: msgs.from,

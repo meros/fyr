@@ -208,6 +208,8 @@ export interface Snapshot {
   readOnly?: boolean;
   /** V0.passkey-unlock: its unlock; never kept in the cache (it ends by itself) */
   lock?: LockState;
+  /** V0.owner-words: threads the hosts listed are still being read, so one that is not here may still come */
+  filling?: boolean;
   /** each addressable host's own state, by install id */
   states: Record<string, StateDTO>;
 }

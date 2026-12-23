@@ -1,6 +1,7 @@
 // V0.41: pacing. What the owner reads (outcome) at full weight; the work (process) quiet and folded. Pure.
 
 import { failureWait, type Item } from "./fold.ts";
+import { span } from "../../../ui/format.ts";
 import { groupStats, groupSummary, groupTone, type GroupTone, type ToolCall } from "./tools.ts";
 
 /** outcome: read at full weight; process: quiet; end: the small line that closes a run. */
@@ -20,7 +21,7 @@ function turnOf(it: Item, users: number): string {
  * read (that message closed an answer, V0.midrun-answer), the agent's last message before it asked
  * the owner something (a question or a Run card, V0.ask-closes-answer), previews, and failures (a failed run,
  * effect or agent). Process: everything the agent did on the way there, its earlier messages
- * included.
+ * included, and the messages of other threads it read on the way (V0.runs-fold).
  */
 export function roles(items: Item[]): Role[] {
   const lastText = new Map<string, number>();
@@ -47,6 +48,7 @@ export function roles(items: Item[]): Role[] {
   return items.map((it, i): Role => {
     switch (it.kind) {
       case "user":
+        return it.run !== undefined && !!it.from && it.from !== "view" && (it.delivery === "read" || it.delivery === "") ? "process" : "outcome";
       case "preview":
       case "handover":
       case "runcard": // never folded away: it holds buttons and a result
@@ -83,12 +85,13 @@ export function liveRun(items: Item[]): number | undefined {
 
 /**
  * V0.41: consecutive process items fold into one line ("Read 3 files · ran 2 commands · 2 min"),
- * one tap from every step. The agent's messages never fold (V0.messages-never-fold): an earlier
- * message of a run reads quiet but stays in sight and splits the steps around it. Not folded: a single step, a stretch of system lines only (they are one
- * line each already), the newest stretch of the live run (what is happening now), and everything
- * when tool details are on.
+ * one tap from every step. The agent's earlier messages of a run fold with its steps (V0.runs-fold); a run that ended
+ * well with one fold says its time there and has no end line of its own. Not folded: a single step, a stretch of
+ * system lines only (they are one line each already), the newest stretch of the live run (what is happening now), the
+ * messages in `keep` (the owner is away from the end and may be reading one of them), and everything when tool
+ * details are on.
  */
-export function pace(items: Item[], opts: { details?: boolean } = {}): Entry[] {
+export function pace(items: Item[], opts: { details?: boolean; keep?: ReadonlySet<string> } = {}): Entry[] {
   const rs = roles(items);
   const live = liveRun(items);
   const out: Entry[] = [];
@@ -98,17 +101,16 @@ export function pace(items: Item[], opts: { details?: boolean } = {}): Entry[] {
     stretch = [];
     if (!s.length) return;
     const work = s.some((it) => it.kind === "tools" || it.kind === "assistant");
+    const said = s.some(isMessage);
     const liveTail = atEnd && live !== undefined && s[s.length - 1].run === live;
-    if (opts.details || s.length < 2 || !work || liveTail) {
+    if (opts.details || (s.length < 2 && !said) || !work || liveTail) {
       for (const it of s) out.push({ kind: "item", key: it.key, item: it, role: "process" });
       return;
     }
     out.push(foldOf(s));
   };
   items.forEach((it, i) => {
-    // V0.messages-never-fold: the agent's words to the owner never hide in a fold; an earlier
-    // message of a run stays quiet (process) but in sight, and the tools on either side fold apart.
-    if (rs[i] === "process" && !(it.kind === "assistant" && !it.quiet)) {
+    if (rs[i] === "process" && !opts.keep?.has(it.key)) {
       stretch.push(it);
       return;
     }
@@ -116,16 +118,49 @@ export function pace(items: Item[], opts: { details?: boolean } = {}): Entry[] {
     out.push({ kind: "item", key: it.key, item: it, role: rs[i] });
   });
   flush(true);
-  return out;
+  return withTime(out);
 }
 
-/** V0.midrun-answer: a fold that holds the agent's text says so first ("1 message · Ran 5
- *  commands"). Since V0.messages-never-fold only a quiet text (V0.37) can be in a fold. */
+const isMessage = (it: Item) => it.kind === "assistant" && !it.quiet;
+
+/** V0.runs-fold: a run that ended well and folded into one line says its time on that line ("Worked 6 min · 4 messages ·
+ *  ran 12 commands"), and its end line, which would say it again, goes. */
+function withTime(entries: Entry[]): Entry[] {
+  const folds = new Map<number, number[]>();
+  entries.forEach((e, i) => {
+    const run = e.kind === "fold" ? e.items[0].run : undefined;
+    if (run !== undefined) folds.set(run, [...(folds.get(run) ?? []), i]);
+  });
+  const out = [...entries];
+  const drop = new Set<number>();
+  entries.forEach((e, i) => {
+    if (e.kind !== "item" || e.item.kind !== "run" || e.item.run === undefined) return;
+    const own = folds.get(e.item.run);
+    if (own?.length !== 1 || e.item.failure || e.item.interrupted || e.item.durationMs === undefined) return;
+    const f = entries[own[0]] as Extract<Entry, { kind: "fold" }>;
+    if (f.items.some((it) => it.run !== e.item.run)) return;
+    out[own[0]] = { ...f, text: `Worked ${span(e.item.durationMs)} · ${f.text[0].toLowerCase()}${f.text.slice(1)}`, durationMs: null };
+    drop.add(i);
+  });
+  return drop.size ? out.filter((_, i) => !drop.has(i)) : entries;
+}
+
+/** The entry that shows the item: its own, or the fold that holds it. */
+export function entryOf(entries: readonly Entry[], key: string): Entry | undefined {
+  return entries.find((e) => e.key === key || (e.kind === "fold" && e.items.some((it) => it.key === key)));
+}
+
+/** V0.midrun-answer: a fold that holds the agent's text says so first ("4 messages · ran 5 commands"); messages from
+ *  other threads are counted apart. */
 function foldText(s: Item[], calls: ToolCall[], steps: number): string {
   const msgs = s.filter((it) => it.kind === "assistant").length;
+  const others = s.filter((it) => it.kind === "user").length;
   const said = msgs ? `${msgs} ${msgs === 1 ? "message" : "messages"}` : "";
-  const rest = calls.length ? groupSummary(calls) : steps > msgs ? `${steps - msgs} steps` : "";
-  return [said, rest].filter(Boolean).join(" · ");
+  const sent = others ? `${others} from ${others === 1 ? "another thread" : "other threads"}` : "";
+  const left = steps - msgs - others;
+  const rest = calls.length ? groupSummary(calls) : left > 0 ? `${left} ${left === 1 ? "step" : "steps"}` : "";
+  const parts = [said, sent, rest].filter(Boolean);
+  return parts.map((p, i) => (i ? p[0].toLowerCase() + p.slice(1) : p)).join(" · ");
 }
 
 function foldOf(s: Item[]): Extract<Entry, { kind: "fold" }> {

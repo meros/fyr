@@ -26,7 +26,7 @@ import { InboxViewSwitch } from "../features/goals/goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "../features/hosts/host-load.ts";
 import { resumeHeld } from "../features/snooze-quiet/hold.ts";
 import { SECTIONS, matchesQuery, selectAllIds, sweptUnread, type SectionKey } from "../features/inbox/inbox-order.ts";
-import { bannerDeploy } from "../state/store.ts";
+import { bannerDeploy, stillLoading } from "../state/store.ts";
 import { undoVerb } from "../state/undo.ts";
 import { DeployMark } from "../features/hosts/deploy-ui.tsx";
 import { LockMark } from "../features/hosts/lock-mark-ui.tsx";
@@ -122,7 +122,7 @@ export function PhoneApp(p: PhoneSlots) {
           ) : (
             <div class="m-screen">
               <MHeader onBack={nav.back} title="Thread" />
-              <div class="m-empty">{Object.keys(store.threads).length ? "This thread is not here anymore." : "Loading…"}</div>
+              <div class="m-empty">{store.loaded && !stillLoading(store) ? "This thread is not here anymore." : "Loading…"}</div>
             </div>
           )}
         </Boundary>

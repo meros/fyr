@@ -131,8 +131,8 @@ export function ThreadText({ text, host }: { text: string; host?: HostId }) {
 }
 
 /** Human-readable plain text for labels inside `<button>` (where nested links are invalid HTML). */
-export function HumanizedThreads({ text, host }: { text: string; host?: HostId }) {
+export function HumanizedThreads({ text, host, unknown }: { text: string; host?: HostId; /** V0.owner-words: what stands for an id this device has no title for; the id itself without it */ unknown?: string }) {
   const titles = useContext(ThreadTitlesContext);
   const ctxHost = useContext(HostContext);
-  return <>{humanizeThreads(text, titles, host ?? ctxHost)}</>;
+  return <>{humanizeThreads(text, titles, host ?? ctxHost, unknown)}</>;
 }

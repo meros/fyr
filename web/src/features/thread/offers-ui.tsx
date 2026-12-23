@@ -15,7 +15,7 @@ import { projectOf } from "../projects/projects.ts";
 import { useDirectory } from "../projects/project-ui.tsx";
 import { allowArgs, askYes, barOffers, stripMerge, canDone, canEnd, canPark, canRefresh, checkedText, declineArgs, doneArgs, doneText, openAndDone, endArgs, endChangeAsk, lastRun, needLook, offerDetail, offerLook, openConditions, parkArgs, parkedLine, phaseText, pressArgs, rail, shownOffers, unavailable } from "./offers.ts";
 import { press } from "../../ui/confirm.ts";
-import { findMergeDecision, headLabel, mergeMethod, type MergeAsk } from "../changes/pr.ts";
+import { findMergeDecision, mergeMethod, shortHead, type MergeAsk } from "../changes/pr.ts";
 import { useAsk } from "../../ui/confirm-ui.tsx";
 import { autoMergeLine } from "../changes/automerge.ts";
 import { changeSensitive, decisionDone, mergeAfterAsk } from "../changes/sensitive.ts";
@@ -266,11 +266,12 @@ function OfferBar({
     const why = unavailable(o, runs, change);
     // V0.75 (1), #62: a used action carries its result on the button and turns quiet; a failure keeps its weight.
     const { state: st, last, cls, mark, word } = offerLook(o, runs, hhmm);
-    const title = st === "fresh" ? (why ?? offerDetail(o, cwd)) : `${offerDetail(o, cwd)} · the last run ${last?.running ? "is running" : last?.ok ? "succeeded" : "failed"}`;
+    const head = headOf(o); // V0.97, V0.owner-words: the commit the press is fixed to, on the button's title
+    const title = st === "fresh" ? (why ?? `${offerDetail(o, cwd)}${head ? ` · commit ${shortHead(head)}` : ""}`) : `${offerDetail(o, cwd)} · the last run ${last?.running ? "is running" : last?.ok ? "succeeded" : "failed"}`;
     return {
       id: o.id,
       kind: offerKind(cls),
-      label: `${mark}${headLabel(o.label, headOf(o))}${word}`,
+      label: `${mark}${o.label}${word}`,
       loading: st === "running" || starting === o.id,
       disabled: !!why,
       class: cls.trim() || undefined,

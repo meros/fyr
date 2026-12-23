@@ -115,7 +115,7 @@ func ComputeWith(t *Thread, v *View, now time.Time, on func(repo string) bool) A
 			if SnoozedWait(t, v, now) != "" { // V0.snooze-every-wait
 				return Attention{State: Snoozed, Section: SnoozedSec, Reason: "until the wait ends"}
 			}
-			return Attention{State: Snoozed, Section: SnoozedSec, Reason: "until " + until.Format(time.RFC3339)}
+			return Attention{State: Snoozed, Section: SnoozedSec, Reason: "until " + wakeClock(*until, now)}
 		}
 	}
 	// V0.thread-claims: what the thread waits on is one ordered list; the row

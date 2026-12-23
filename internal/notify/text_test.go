@@ -34,6 +34,22 @@ func TestPushSaysWhatTheRowSays(t *testing.T) {
 			m.Effect = &core.EffectReq{Action: "pr.merge", Args: merge.Effect.Args, Reason: "CI is green and you said to merge."}
 			x.Decisions = []core.Decision{m}
 		}), "Merge #12 · CI is green and you said to merge."},
+		// V0.owner-words: the brief says what the merge changes, and a risk leads.
+		{"a merge ask with a brief", th(core.Asking, "effect", func(x *core.Thread) {
+			m := merge
+			m.Effect = &core.EffectReq{Action: "pr.merge", Args: merge.Effect.Args, Reason: "CI is green", Brief: &core.MergeBrief{What: "Rows name the change.", Risk: core.RiskLow}}
+			x.Decisions = []core.Decision{m}
+		}), "Merge #12 · Rows name the change."},
+		{"a merge ask of high risk", th(core.Asking, "effect", func(x *core.Thread) {
+			m := merge
+			m.Effect = &core.EffectReq{Action: "pr.merge", Args: merge.Effect.Args, Brief: &core.MergeBrief{What: "New login.", Risk: core.RiskHigh}}
+			x.Decisions = []core.Decision{m}
+		}), "Merge #12 · High risk: New login."},
+		{"a sensitive merge ask", th(core.Asking, "effect", func(x *core.Thread) {
+			m := merge
+			m.Effect = &core.EffectReq{Action: "pr.merge", Args: map[string]any{"pr": "https://github.com/acme/app/pull/12", "sensitive": "a migration"}, Brief: &core.MergeBrief{What: "Drops a column."}}
+			x.Decisions = []core.Decision{m}
+		}), "Merge #12 · Sensitive: Drops a column."},
 		{"an update of Fyr", th(core.Asking, "effect", func(x *core.Thread) {
 			x.Decisions = []core.Decision{{Kind: core.DecisionEffect, Effect: &core.EffectReq{Action: "fyr.deploy"}}}
 		}), "Update Fyr · Update Fyr to a new version"},
@@ -61,6 +77,24 @@ func TestPushSaysWhatTheRowSays(t *testing.T) {
 		meta, detail := AttentionDetail(c.d)
 		if got := push.PayloadFor("t1", "Fix lasso", string(c.d.Attention.State), meta, detail).Body; got != c.want {
 			t.Errorf("%s: body %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// V0.owner-words: the sentence that asks comes before its background. The
+// same cases as web/test/rows.test.ts.
+func TestQuestionFirst(t *testing.T) {
+	long := "The database is at 16 % CPU this week and 33 % the week before. Memory peaks at 48 % of what we pay for, on both machines."
+	for _, c := range []struct{ in, want string }{
+		{"Which colour?", "Which colour?"},
+		{"It is small. Resize it?", "It is small. Resize it?"},
+		{long + " Resize it?", "Resize it? " + long},
+		{"Resize it? " + long, "Resize it? " + long},
+		{long + " Resize it? A restart takes 2 min.", "Resize it? " + long + " A restart takes 2 min."},
+		{long + " " + long, long + " " + long},
+	} {
+		if got := questionFirst(c.in); got != c.want {
+			t.Errorf("questionFirst(%q)\n got %q\nwant %q", c.in, got, c.want)
 		}
 	}
 }

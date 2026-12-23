@@ -28,13 +28,13 @@ test("V0.thread-milestones: a merge is asked once, merged with its next step, an
 
 test("V0.thread-milestones: a merge Fyr approved itself says auto-merge; a failed or declined one says so", () => {
   const items = buildConversation([
-    ev("decision.closed", { id: "d_2", answer: "Auto-approved: acme/app merges without a press (head abc123).", auto: true, action: "pr.merge", args }),
+    ev("decision.closed", { id: "d_2", answer: "Auto-approved: acme/app merges without a press.", auto: true, action: "pr.merge", args }),
     ev("effect.result", { action: "pr.merge", args, ok: true, text: "", settles: true }),
     ev("effect.result", { action: "pr.merge", args, ok: false, text: "Pull request is not mergeable" }),
     ev("effect.result", { action: "pr.merge", args, ok: false, declined: true, text: "The owner said Not yet." }),
   ]);
   assert.deepEqual(lines(items), [
-    "ok: Auto-approved: acme/app merges without a press (head abc123).",
+    "ok: Auto-approved: acme/app merges without a press.",
     "ok: Merged PR #12 (auto-merge) · fix: the sort menu · the thread settles once it lands",
     "fail: Merging PR #12 failed: Pull request is not mergeable",
     "info: You did not merge PR #12: The owner said Not yet.",

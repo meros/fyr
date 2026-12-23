@@ -8,7 +8,7 @@ import { memo } from "preact/compat";
 import { reducedMotion, useEnterExit } from "../../ui/motion-ui.tsx";
 import type { FyrEvent } from "../../state/types/events.ts";
 import type { Reads, Thread } from "../../state/types/thread.ts";
-import { conversationCache, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
+import { conversationCache, entryOf, pace, type Entry, deliveryLabel, type Item } from "./conversation.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { StateIcon } from "../../ui/icons.tsx";
 import { clockTime, duration } from "../../ui/format.ts";
@@ -27,6 +27,7 @@ import type { PreviewCard } from "./previews.ts";
 import { NextSteps, ProseCommand, RunCardAt, RunCards } from "./runcard-ui.tsx";
 import { liveWaitRunKey } from "./failure-words.ts";
 import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests } from "./runcard.ts";
+import { rowDetail, rowState } from "../inbox/rows.ts";
 import { catchUp, goneByScroll, lookedAt, lookedLabel, type CatchUp, type CatchUpGone } from "../inbox/catch-up.ts";
 import { applyScrollLayout, captureBackfillAnchor, createScrollStick, resetScrollStick, syncStickOnScroll } from "./scroll-stick.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "../../app/jumps.ts";
@@ -94,9 +95,16 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     return [placed.items, all.filter((i) => i.kind === "user" && i.pending), placed.loose] as const;
   }, [all, sent, liveWait, openCards]);
   const followCards = cards ? cardsKey(cards.t) : "";
+  // V0.scroll-to-bottom: away from the end, an arrow takes you back there (desktop and phone).
+  const [away, setAway] = useState(false);
   const previews = useMemo(() => items.flatMap((it) => (it.kind === "preview" ? [it.card] : [])), [items]);
   // V0.41: outcome at full weight, the work quiet and folded.
-  const entries = useMemo(() => pace(items, { details }), [items, details]);
+  // V0.runs-fold: while the owner is away from the end, a message they may be reading does not fold under them; it does
+  // once they are back at the end.
+  const drawn = useRef<{ id: string; keys: Set<string> }>({ id: threadId, keys: new Set() });
+  const keep = useMemo(() => (away && drawn.current.id === threadId ? drawn.current.keys : undefined), [away, threadId]);
+  const entries = useMemo(() => pace(items, { details, keep }), [items, details, keep]);
+  drawn.current = { id: threadId, keys: new Set(entries.flatMap((e) => (e.kind === "item" && e.item.kind === "assistant" ? [e.key] : []))) };
   // Progressive tail-first mounting: render the newest entries on frame 1 so thread switch paints immediately,
   // then backfill older entries across animation frames while preserving scroll position.
   const [tail, setTail] = useState<{ id: string; count: number }>(() => ({ id: threadId, count: TAIL_INITIAL }));
@@ -130,8 +138,6 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     };
   }, [startIdx, visibleCount, threadId, entries.length]);
   const ref = useRef<HTMLDivElement>(null);
-  // V0.scroll-to-bottom: away from the end, an arrow takes you back there (desktop and phone).
-  const [away, setAway] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   // V0.conversation-jumps: the stops (the owner's messages, the Run cards that wait for him), where the owner left the
   // end (for "3 new" on the arrow), the stop a jump just marked, and which jumps have somewhere to go.
@@ -160,8 +166,8 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
   const wasAway = useRef(false);
   const docked = !!t && (t.decisions.length > 0 || waitingRequests(t).length > 0);
   const cu = useMemo(
-    () => (t && !gone ? catchUp({ items, changes: t.changes, attention: t.attention, docked, waitingCard: [...stops.values()].includes("needs"), since }) : null),
-    [t, gone, items, docked, stops, since],
+    () => (t && !gone ? catchUp({ items, changes: t.changes, move: t.attention.section === "needs" ? moveOf(t) : null, docked, since }) : null),
+    [t, gone, items, docked, since],
   );
   const cuFrom = useRef<string | null>(null);
   cuFrom.current = cu?.from ?? null;
@@ -242,6 +248,15 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     [],
   );
 
+  // The fold a jump opened, and what runs once it is drawn open.
+  const [opened, setOpened] = useState<string | null>(null);
+  const afterOpen = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const fn = afterOpen.current;
+    afterOpen.current = null;
+    if (opened) fn?.();
+  }, [opened]);
+
   const pendingJumpRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (startIdx === 0 && pendingJumpRef.current) {
@@ -278,6 +293,13 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     }
     const el = ref.current;
     const key = cu?.from;
+    // V0.runs-fold: the fold that holds it opens first, so the owner lands on the message, not on a line that hides it.
+    const holder = key ? entryOf(entries, key) : undefined;
+    if (holder?.kind === "fold" && opened !== holder.key) {
+      afterOpen.current = () => toFromNow.current();
+      setOpened(holder.key);
+      return;
+    }
     const f = key ? el?.querySelector<HTMLElement>(`[data-ck="${CSS.escape(key)}"]`) : null;
     if (!el || !f || !key) return;
     scrollState.current.stick = false;
@@ -322,6 +344,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     setMark(null);
     setHit(null);
     setGone(null);
+    setOpened(null);
     setLoadingEarlier(false);
     wasAway.current = false;
     landed.current = null;
@@ -380,7 +403,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
     <div class="convo" data-thread={threadId} ref={ref} onScroll={onScroll} onClick={onCodeCopy}>
       {cu && (
         <div class="cv-cu">
-          <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onCard={() => jump({ kind: "needs", dir: 1 })} onClose={() => setGone("closed")} />
+          <CatchUpBlock cu={cu} since={since} now={now ?? Date.now()} onFrom={toFrom} onClose={() => setGone("closed")} />
         </div>
       )}
       <div class="convo-in">
@@ -424,7 +447,7 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
           ))}
           {visibleEntries.map((en) => (
             <Boundary key={en.key} name="This message">
-              <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={hit === en.key} from={cu?.from === en.key} />
+              <EntryView en={en} previews={previews} stop={stops.get(en.key)} hit={inEntry(en, hit)} from={inEntry(en, cu?.from)} opened={opened === en.key} />
             </Boundary>
           ))}
           {/* V0.next-step-chips: the optional next steps, under the newest message */}
@@ -544,10 +567,10 @@ export function JumpBar({ can, fresh, onJump, onEnd }: { can: { prev: boolean; n
 
 /**
  * V0.catch-up: what changed since the owner last looked, at the top of the conversation: what the thread asks of them
- * (pointing at the card, never repeating it), the agent's last step, the news, and the jump to where they left off.
+ * (never over a card in the dock, which says it itself), what the agent last said, the news, and the jump to where they left off.
  * The same block on the desktop and the phone; the phone's controls are 44 px (phone.css, touch size).
  */
-export function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onCard(): void; onClose(): void }) {
+export function CatchUpBlock({ cu, since, now, onFrom, onClose }: { cu: CatchUp; since: number; now: number; onFrom(): void; onClose(): void }) {
   const ref = useRef<HTMLElement>(null);
   useEnterExit(ref, "drop");
   return (
@@ -562,21 +585,13 @@ export function CatchUpBlock({ cu, since, now, onFrom, onCard, onClose }: { cu: 
       {cu.asks && (
         <p class="cu-r cu-ask">
           <span class="cu-k">Your move</span>
-          <span class="cu-v">
-            {cu.asks}
-            {cu.where === "dock" && <span class="cu-w"> · in the card below</span>}
-          </span>
-          {cu.where === "conversation" && (
-            <button type="button" class="cu-l" onClick={onCard}>
-              Show
-            </button>
-          )}
+          <span class="cu-v">{cu.asks}</span>
         </p>
       )}
       {cu.last && (
         <p class="cu-r">
-          <span class="cu-k">Last step</span>
-          <span class="cu-v cu-one">{cu.last}</span>
+          <span class="cu-k">Last said</span>
+          <span class="cu-v cu-one"><HumanizedThreads text={cu.last} unknown="another thread" /></span>
         </p>
       )}
       <p class="cu-r">
@@ -598,6 +613,12 @@ function stopAttrs(key: string, kind: StopKind | undefined) {
   return kind ? { "data-stop": kind, "data-jk": key } : {};
 }
 
+/** What the row says of a thread that needs the owner: "Run · Make the old cluster read-only". */
+const moveOf = (t: Thread) => [rowState(t), rowDetail(t)].filter(Boolean).join(" · ");
+
+/** The key, when the entry shows that item or holds it in its fold. */
+const inEntry = (en: Entry, key: string | null | undefined): string | undefined => (key && entryOf([en], key) ? key : undefined);
+
 function sameEntry(a: Entry, b: Entry): boolean {
   if (a === b) return true;
   if (a.kind !== b.kind || a.key !== b.key) return false;
@@ -612,8 +633,8 @@ function sameEntry(a: Entry, b: Entry): boolean {
 
 /** V0.41: one paced entry. Memoized over immutable Item/ToolCall identity so streaming updates only render the changed entry. */
 const EntryView = memo(
-  function EntryView({ en, previews, stop, hit, from }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; hit?: boolean; from?: boolean }) {
-    if (en.kind === "fold") return <div class="cv proc"><Fold en={en} previews={previews} /></div>;
+  function EntryView({ en, previews, stop, hit, from, opened }: { en: Entry; previews: PreviewCard[]; stop?: StopKind; /** the item a jump just marked, here or in this fold */ hit?: string; from?: string; opened?: boolean }) {
+    if (en.kind === "fold") return <Fold en={en} previews={previews} hit={hit} from={from} opened={opened} />;
     const cls = en.role === "outcome" ? (en.item.kind === "user" ? "out own" : "out") : en.role === "end" ? "end" : "proc";
     const hasCp = en.item.kind === "assistant" && !en.item.quiet;
     return (
@@ -627,47 +648,53 @@ const EntryView = memo(
     a.stop === b.stop &&
     a.hit === b.hit &&
     a.from === b.from &&
+    a.opened === b.opened &&
     (a.en.kind !== "item" || a.en.item.kind !== "preview" || a.previews === b.previews),
 );
 
 
 /** V0.41: the agent's steps between two outcomes as one quiet line; a tap shows every step in order. */
-function Fold({ en, previews }: { en: Extract<Entry, { kind: "fold" }>; previews: PreviewCard[] }) {
-  const [open, setOpen] = useState(false);
+function Fold({ en, previews, hit, from, opened }: { en: Extract<Entry, { kind: "fold" }>; previews: PreviewCard[]; hit?: string; from?: string; opened?: boolean }) {
+  // The owner's own press wins over the jump that opened it.
+  const [pressed, setOpen] = useState<boolean | null>(null);
+  const open = pressed ?? !!opened;
   const time = en.durationMs !== null ? duration(en.durationMs) : "";
+  // Closed, the line stands for the first new message in it (V0.catch-up); open, that message does.
   return (
-    <Disclosure
-      variant="row"
-      chevron={false}
-      open={open}
-      onToggle={setOpen}
-      class={`foldw${open ? " open" : ""}`}
-      triggerClass={`tl fold${en.tone === "recovered" ? " rec" : ""}`}
-      bodyClass="foldb"
-      data-keys="self"
-      title={en.text}
-      summary={
-        <>
-          <StateIcon state={TONE_ICON[en.tone]} size={12} />
-          <span class="tlt ell">
-            <HumanizedThreads text={en.text} />
-            {en.failed > 0 && <b class="tlerr"> · {en.failed} failed</b>}
-          </span>
-          <span class="d">
-            <span class="fst">
-              {en.steps} steps{time ? " · " : ""}
+    <div class="cv proc" {...(from && !open ? { "data-ck": from } : {})}>
+      <Disclosure
+        variant="row"
+        chevron={false}
+        open={open}
+        onToggle={setOpen}
+        class={`foldw${open ? " open" : ""}${hit && !open ? " cv-hit" : ""}`}
+        triggerClass={`tl fold${en.tone === "recovered" ? " rec" : ""}`}
+        bodyClass="foldb"
+        data-keys="self"
+        title={en.text}
+        summary={
+          <>
+            <StateIcon state={TONE_ICON[en.tone]} size={12} />
+            <span class="tlt ell">
+              <HumanizedThreads text={en.text} unknown="another thread" />
+              {en.failed > 0 && <b class="tlerr"> · {en.failed} failed</b>}
             </span>
-            {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true"><Chevron /></span>
-          </span>
-        </>
-      }
-    >
-      {en.items.map((it) => (
-        <div class="cv proc" key={it.key}>
-          <ItemView it={it} previews={previews} process />
-        </div>
-      ))}
-    </Disclosure>
+            <span class="d">
+              <span class="fst">
+                {time ? `${en.steps} steps · ` : ""}
+              </span>
+              {time} <span class={`chev${open ? " open" : ""}`} aria-hidden="true"><Chevron /></span>
+            </span>
+          </>
+        }
+      >
+        {en.items.map((it) => (
+          <div class={`cv proc${hit === it.key ? " cv-hit" : ""}`} key={it.key} {...(from === it.key ? { "data-ck": it.key } : {})}>
+            <ItemView it={it} previews={previews} process />
+          </div>
+        ))}
+      </Disclosure>
+    </div>
   );
 }
 
@@ -739,7 +766,7 @@ function ItemView({ it, previews, process }: { it: Item; previews: PreviewCard[]
     case "preview":
       return <PreviewCardView card={it.card} all={previews} />;
     case "task":
-      return <QuietLine icon={it.started ? "working" : TASK_ICON[it.status] ?? "settled"} line={it.text} fail={it.status === "failed"} />;
+      return <QuietLine icon={it.started ? "working" : TASK_ICON[it.status] ?? "settled"} line={it.text} full={it.full} fail={it.status === "failed"} />;
     case "answer":
       // V0.ask-cancel: a cancelled card says so, and its questions are one tap away.
       return it.cancelled ? <QuietLine icon="seen" line="Question cancelled" full={it.text} /> : <QuietLine icon="settled" line={`Answered: ${it.text}`} />;

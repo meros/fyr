@@ -25,7 +25,7 @@ type askOption struct {
 }
 
 type askQuestion struct {
-	Question    string      `json:"question" desc:"The whole question, as one sentence that stands on its own: the owner may read only the card." mcp:"required"`
+	Question    string      `json:"question" desc:"The question itself first, as one sentence that stands on its own and ends with a question mark; then at most two short sentences of background. The inbox and the lock screen show only the start, and the owner may read only the card." mcp:"required"`
 	Header      string      `json:"header" desc:"A label of one or two words."`
 	Options     []askOption `json:"options" maxItems:"4" desc:"The choices, at most 4, the recommended one first and marked recommended. Leave it out for a question the owner answers in their own words."`
 	MultiSelect bool        `json:"multiSelect" desc:"The owner may choose several options."`

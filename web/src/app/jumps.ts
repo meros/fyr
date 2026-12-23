@@ -23,8 +23,8 @@ export function stopOf(it: Item, waiting: ReadonlySet<string>): StopKind | null 
 export const looseKey = (id: string) => `card-${id}`;
 
 /**
- * The stops in the order the conversation draws them: the paced entries (a fold never holds a message or a card, so
- * it stays folded), the loose cards, then the messages the agent has not read. `waiting` are the ids of the run
+ * The stops in the order the conversation draws them: the paced entries (a fold holds the agent's messages
+ * and steps, never the owner's message or a card, so it stays folded), the loose cards, then the messages the agent has not read. `waiting` are the ids of the run
  * requests not yet run.
  */
 export function stopsOf(entries: Entry[], pending: Item[], loose: string[], waiting: ReadonlySet<string>): Stop[] {

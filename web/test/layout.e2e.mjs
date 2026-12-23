@@ -1820,7 +1820,7 @@ for (const [name, w, h, mobile, tabs] of [
 });
 
 // V0.catch-up: a thread that changed since the owner last looked opens with one block over the conversation's top:
-// what it asks (pointing at the card below), the last step, what changed, and the jump to where they left off. It
+// what it asks, what the agent last said, what changed, and the jump to where they left off. It
 // takes no room and no focus: the conversation still opens at its end. The jump lands on the first new message and the
 // block goes; scrolling up past that message makes it go too. Desktop and phone, nothing wider than the screen.
 for (const [name, w, h, mobile, tabs] of [
@@ -1832,7 +1832,7 @@ for (const [name, w, h, mobile, tabs] of [
     if (mobile) await openScreen({ url }, w, h);
     else await navigate(`${origin}/${url}`, "!!document.querySelector('.th #composer')");
     await evaluate(`[...document.querySelectorAll('${tabs}')].find((x) => x.textContent.trim() === 'Conversation')?.click()`);
-    await waitFor("!!document.querySelector('.convo .cu') && !!document.querySelector('.convo [data-ck]')", { what: "the catch-up block" });
+    await waitFor("!!document.querySelector('.convo .cu')", { what: "the catch-up block" });
     await settle();
   };
   try {
@@ -1847,15 +1847,18 @@ for (const [name, w, h, mobile, tabs] of [
     })()`);
     check(r.inside && !r.wide && r.top < 24, `V0.catch-up ${name}: the block is not at the conversation's top, or something is wider than the screen ${JSON.stringify(r)}`);
     check(r.atEnd && !r.focus, `V0.catch-up ${name}: the block moved the conversation off its end or took the focus ${JSON.stringify(r)}`);
-    check(/in the card below/.test(r.rows["Your move"] ?? "") && /^Pushed the fix to #851/.test(r.rows["Last step"] ?? ""), `V0.catch-up ${name}: what it asks or the last step ${JSON.stringify(r.rows)}`);
+    check(/^CI failed/.test(r.rows["Your move"] ?? "") && /^Pushed the fix to #851/.test(r.rows["Last said"] ?? ""), `V0.catch-up ${name}: what it asks or the last step ${JSON.stringify(r.rows)}`);
     check(r.rows.Changed === "3 new messages · PR #848 merged · New PR #851, CI failing", `V0.catch-up ${name}: what changed ${JSON.stringify(r.rows)}`);
     check(r.sizes.length === 2 && r.sizes.every(([bw, bh]) => bw >= (mobile ? 44 : 28) && bh >= (mobile ? 44 : 28)), `V0.catch-up ${name}: a control is too small ${JSON.stringify(r.sizes)}`);
     await shot(`catch-up-${name}.png`);
     // Where you left off: the first new message in view (at the top when the content below it lets the view scroll
     // that far, V0.conversation-jumps (4)), and the block gone.
-    await evaluate("window.__ck = document.querySelector('.convo [data-ck]'); document.querySelector('.cu-b').click()");
+    // The message stands in its run's fold, which the jump opens (V0.runs-fold).
+    check(!(await evaluate("[...document.querySelectorAll('.convo .cv')].some((x) => x.textContent.includes('The runbook has a new section'))")), `V0.catch-up ${name}: the earlier message of an ended run is not folded`);
+    await evaluate("document.querySelector('.cu-b').click()");
     await waitFor(`(() => {
-      const c = document.querySelector('.convo').getBoundingClientRect(), x = window.__ck?.getBoundingClientRect();
+      const m = [...document.querySelectorAll('.convo p')].find((x) => x.textContent.startsWith('The runbook has a new section'));
+      const c = document.querySelector('.convo').getBoundingClientRect(), x = m?.getBoundingClientRect();
       return !document.querySelector('.cu') && !!x && x.top >= c.top - 1 && x.top < c.bottom - 20;
     })()`, { what: "the first new message in view, without the block" });
     // Opened again and scrolled up past where the news starts: the block goes by itself.
@@ -6237,8 +6240,8 @@ try {
   console.log(`V0.38: ${burst.flushes} flushes in ${burst.frames} frames, ${burst.parses} markdown parses; ${burst.long.length} long tasks (${burst.long.slice(0, 8).join(", ")} ms), informational`);
   check(burst.flushes > 0, `V0.38 work: no store flush was counted (${burst.flushes}); the counter is not wired`);
   check(burst.flushes <= burst.frames + 1, `V0.38 work: ${burst.flushes} store flushes in ${burst.frames} animation frames; messages must be applied together, once per frame`);
-  // Each message is parsed once: since V0.messages-never-fold the 300 burst messages all stay in sight (none folds), so
-  // the parses are the messages; without the memo, a render parses the drawn ones again and the count is a multiple.
+  // Each message is parsed at most once. Since V0.runs-fold the run's earlier messages fold, so only the newest of each
+  // flush is drawn; without the memo, or with every message drawn on every flush, the count is a multiple of 300.
   // The slack is a quarter of the flushes and 2, for the newest message parsed again as it turns from outcome to step.
   const parseMax = 300 + Math.ceil(burst.flushes * 0.25) + 2;
   check(burst.parses <= parseMax, `V0.38 work: ${burst.parses} markdown parses over ${burst.flushes} flushes (at most ${parseMax}); a message's markdown must render once`);
@@ -7183,7 +7186,10 @@ try {
   })()`;
   const ok = (m) => m.ids.length === 1 && m.title === m.pane && m.inView;
   await navigate(`${origin}/?mock=rail&open=t_babysit`, "!!document.querySelector('.th .fth')");
+  // V0.owner-words: the line opens the message; the way to its thread stands under it.
   await evaluate(`document.querySelector('.th .fth').click()`);
+  await waitFor("!!document.querySelector('.th .fto')", { what: "the opened message" });
+  await evaluate(`document.querySelector('.th .fto').click()`);
   await waitFor(`${MARK}.pane === 'Map perf'`, { soft: true });
   await settle();
   const a = await evaluate(MARK);

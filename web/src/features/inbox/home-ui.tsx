@@ -81,7 +81,7 @@ export function HomeScreen(p: HomeProps) {
     );
   }
   const mode = homeMode({ conn: p.conn, hosts: p.hosts, needs: needs.length });
-  const down = mode === "off" ? [] : partlyDown(p.hosts);
+  const down = mode === "off" ? [] : partlyDown(p.hosts, p.now);
   const dedup = !phone && !!p.listOn;
   return (
     <div class={`home${phone ? " phone" : ""}`} aria-label="Status" data-mode={mode}>
@@ -105,7 +105,6 @@ export function HomeScreen(p: HomeProps) {
         )}
         {down.length > 0 && (
           <p class="st-down" role="status">
-            <StateIcon state="failed" size={14} />
             {down.join(" · ")}
           </p>
         )}

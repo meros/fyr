@@ -125,18 +125,17 @@ test("Pillar 3.2: single Your move vocabulary across Board, Catch-up, JumpBar, I
   const cu = catchUp({
     since: 100,
     items: [{ kind: "assistant", key: "m1", text: "Done", at: 200 }],
-    attention: { state: "asking", section: "needs", reason: "" },
+    move: "1 question · Which store?",
     changes: [],
-    docked: true,
-    waitingCard: false,
+    docked: false,
   });
-  assert.equal(cu?.asks, "Your move");
+  assert.equal(cu?.asks, "1 question · Which store?");
 
   withMount(h(JumpBar, { can: { prev: false, next: false, own: false, needs: 2 }, fresh: 0, onJump() {}, onEnd() {} }), (m) => {
     assert.equal(m.one(".cv-jn").text, "Your move · 2", "the jump bar's next card");
     assert.doesNotMatch(m.text(), /Needs you/);
   });
-  withMount(h(CatchUpBlock, { cu: cu!, since: 100, now: 200, onFrom() {}, onCard() {}, onClose() {} }), (m) => {
+  withMount(h(CatchUpBlock, { cu: cu!, since: 100, now: 200, onFrom() {}, onClose() {} }), (m) => {
     assert.equal(m.one(".cu-ask .cu-k").text, "Your move", "the catch-up's ask");
     assert.doesNotMatch(m.text(), /Needs you/);
   });

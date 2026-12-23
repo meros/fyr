@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.41: pacing. The outcome reads at full weight; the work folds into one line per stretch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation, pace, roles, liveRun, type Entry } from "../src/features/thread/conversation.ts";
+import { buildConversation, entryOf, pace, roles, liveRun, type Entry } from "../src/features/thread/conversation.ts";
 
 let seq = 0;
 const ev = (type: string, data: unknown, sec?: number) => {
@@ -17,7 +17,7 @@ function shape(entries: Entry[]): string[] {
   return entries.map((e) => (e.kind === "fold" ? `fold(${e.items.map((i) => i.kind).join(",")})` : `${e.role}:${e.item.kind}${e.item.kind === "assistant" ? `:${e.item.text}` : ""}`));
 }
 
-test("a finished run: the last message is the outcome; the earlier ones stay quiet and in sight (V0.messages-never-fold)", () => {
+test("a finished run: the last message is the outcome; the earlier ones fold with the work, and the fold says the time (V0.runs-fold)", () => {
   const items = buildConversation([
     ev("user", { text: "Fix it" }),
     ev("run.started", {}),
@@ -34,16 +34,15 @@ test("a finished run: the last message is the outcome; the earlier ones stay qui
   ]);
   assert.deepEqual(shape(pace(items)), [
     "outcome:user",
-    "process:assistant:I'll look before I touch anything.",
-    "process:tools",
-    "process:assistant:Test first, then the code:",
-    "process:tools",
+    "fold(assistant,tools,assistant,tools)",
     "outcome:assistant:160 tests pass and the typecheck is clean.",
-    "end:run",
   ]);
+  const fold = pace(items)[1] as Extract<Entry, { kind: "fold" }>;
+  assert.equal(fold.text, "Worked 12 s · 2 messages · ran the tests · read 1 file · edited 1 file");
+  assert.equal(fold.durationMs, null, "the time is said once");
 });
 
-test("the steps between two messages fold into one line", () => {
+test("an earlier message folds with the steps after it", () => {
   const items = buildConversation([
     ev("run.started", {}),
     text("Test first."),
@@ -57,12 +56,11 @@ test("the steps between two messages fold into one line", () => {
     text("160 tests pass."),
     ev("run.ended", { durationMs: 12_000 }),
   ]);
-  assert.deepEqual(shape(pace(items)), ["process:assistant:Test first.", "fold(tools,effect,tools)", "outcome:assistant:160 tests pass.", "end:run"]);
+  assert.deepEqual(shape(pace(items)), ["fold(assistant,tools,effect,tools)", "outcome:assistant:160 tests pass."]);
   const fold = pace(items).find((e) => e.kind === "fold") as Extract<Entry, { kind: "fold" }>;
-  assert.equal(fold.text, "Ran the tests · read 1 file · edited 1 file");
-  assert.equal(fold.steps, 4);
+  assert.equal(fold.text, "Worked 12 s · 1 message · ran the tests · read 1 file · edited 1 file");
+  assert.equal(fold.steps, 5);
   assert.equal(fold.failed, 0);
-  assert.ok(fold.durationMs !== null && fold.durationMs > 0);
 });
 
 test("failures are outcomes; a successful effect and an answer are steps", () => {
@@ -99,24 +97,16 @@ test("while the run goes on, the newest message reads as the outcome and the ste
   assert.equal(liveRun(items), 1);
   assert.deepEqual(shape(pace(items)), [
     "outcome:user",
-    "process:assistant:A new deploy went live; not mine.",
-    "process:tools",
-    "process:assistant:Test first:",
-    "process:tools",
+    "fold(assistant,tools,assistant,tools)",
     "outcome:assistant:160 tests pass. I'll check the layout.",
     "process:tools",
     "process:effect",
   ]);
-  // once a newer message arrives, the one before becomes quiet; the steps after it fold, the messages stay
+  // once a newer message arrives, the one before folds too
   const later = pace(buildConversation([...evs, result("c"), text("The layout holds at 700 px."), ev("run.ended", {})]));
   assert.deepEqual(shape(later), [
     "outcome:user",
-    "process:assistant:A new deploy went live; not mine.",
-    "process:tools",
-    "process:assistant:Test first:",
-    "process:tools",
-    "process:assistant:160 tests pass. I'll check the layout.",
-    "fold(tools,effect)",
+    "fold(assistant,tools,assistant,tools,assistant,tools,effect)",
     "outcome:assistant:The layout holds at 700 px.",
     "end:run",
   ]);
@@ -183,8 +173,7 @@ test("the reported run: the answer before the owner's mid-run message and the la
     "outcome:assistant:A: the priced comparison table.",
     "process:tools",
     "outcome:user",
-    "process:assistant:Looking up the cloud prices.",
-    "process:tools",
+    "fold(assistant,tools)",
     "outcome:assistant:B: the cloud comparison.",
     "end:run",
   ]);
@@ -215,12 +204,14 @@ test("a text in an earlier run is not closed by a message read in a later one", 
     text("three"),
     ev("run.ended", {}),
   ]);
-  assert.deepEqual(shape(pace(items)), ["process:assistant:one", "process:tools", "outcome:assistant:two", "end:run", "process:tools", "outcome:user", "outcome:assistant:three", "end:run"]);
+  assert.deepEqual(shape(pace(items)), ["fold(assistant,tools)", "outcome:assistant:two", "end:run", "process:tools", "outcome:user", "outcome:assistant:three", "end:run"]);
 });
 
-test("messages alone never fold (V0.messages-never-fold)", () => {
+test("messages alone fold too (V0.runs-fold)", () => {
   const items = buildConversation([ev("run.started", {}), text("one"), text("two"), text("three"), ev("run.ended", {})]);
-  assert.deepEqual(shape(pace(items)), ["process:assistant:one", "process:assistant:two", "outcome:assistant:three", "end:run"]);
+  assert.deepEqual(shape(pace(items)), ["fold(assistant,assistant)", "outcome:assistant:three", "end:run"]);
+  const fold = pace(items)[0] as Extract<Entry, { kind: "fold" }>;
+  assert.equal(fold.text, "2 messages");
 });
 
 // V0.ask-closes-answer: the text the agent wrote before it asked the owner something is not folded away.
@@ -285,4 +276,56 @@ test("a question in a later run does not close a text from an earlier run", () =
     items.map((it, i) => (it.kind === "assistant" ? `${rs[i]}:${it.text}` : "")).filter(Boolean),
     ["process:First.", "outcome:Earlier answer."],
   );
+});
+
+// V0.runs-fold
+const longRun = (end: object | null) => [
+  ev("run.started", {}),
+  text("First I look."),
+  toolUse("a"),
+  result("a"),
+  text("Now I fix it."),
+  toolUse("b"),
+  result("b"),
+  text("It works."),
+  ...(end ? [ev("run.ended", end)] : []),
+];
+
+test("the fold loses nothing: every item is drawn once, folded or not", () => {
+  for (const end of [null, {}, { durationMs: 60_000 }, { interrupted: true, durationMs: 60_000 }]) {
+    const items = buildConversation(longRun(end));
+    const drawn = pace(items).flatMap((e) => (e.kind === "fold" ? e.items : [e.item])).map((i) => i.key);
+    const want = items.filter((i) => i.kind !== "run" || !(end && "durationMs" in end && !("interrupted" in end))).map((i) => i.key);
+    assert.deepEqual(drawn, want);
+  }
+});
+
+test("a run that was stopped keeps its own end line", () => {
+  assert.deepEqual(shape(pace(buildConversation(longRun({ interrupted: true, durationMs: 60_000 })))), ["fold(assistant,tools,assistant,tools)", "outcome:assistant:It works.", "end:run"]);
+});
+
+test("a message the owner may be reading does not fold; a jump finds the fold that holds a message", () => {
+  const items = buildConversation(longRun({ durationMs: 60_000 }));
+  const second = items.find((i) => i.kind === "assistant" && i.text === "Now I fix it.")!;
+  assert.deepEqual(shape(pace(items, { keep: new Set([second.key]) })), ["fold(assistant,tools)", "process:assistant:Now I fix it.", "process:tools", "outcome:assistant:It works."]);
+  const holder = entryOf(pace(items), second.key);
+  assert.equal(holder?.kind, "fold");
+});
+
+test("a message of another thread, read during a run, folds; one that starts a run stays", () => {
+  const items = buildConversation([
+    ev("user", { text: "Take this over", from: "t_other" }),
+    ev("run.started", {}),
+    toolUse("a"),
+    result("a"),
+    ev("user", { text: "Main moved", from: "t_other", id: "m9" }),
+    ev("message.state", { id: "m9", state: "read" }),
+    toolUse("b"),
+    result("b"),
+    text("Done."),
+    ev("run.ended", {}),
+  ]);
+  const p = pace(items);
+  assert.deepEqual(shape(p), ["outcome:user", "fold(tools,user,tools)", "outcome:assistant:Done.", "end:run"]);
+  assert.match((p[1] as Extract<Entry, { kind: "fold" }>).text, /^1 from another thread · /);
 });

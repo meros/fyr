@@ -178,7 +178,7 @@ function GuestTag({ why }: { why: GuestWhy }) {
  *  delivered (V0.delivered), otherwise nothing. `link`: the phone's row is one tap target, so its delivery is plain
  *  text there (as "started by" is); its details link it on both fronts. */
 function DeliverySlot({ t, short, link }: { t: Thread; short?: boolean; link: boolean }) {
-  const c = changeChip(t, short); // V0.59 (8): a change that is not a PR, when no PR is open
+  const c = rowChange(t, short); // V0.59 (8): a change that is not a PR, when no PR is open
   if (c)
     return (
       <span class={`pr chgchip ${c.cls}`} title={c.title}>
@@ -242,7 +242,7 @@ function RowAge({ host, when }: { host: string | undefined; when: string }) {
           <HostMark name={host} size={look.icon - 2} label />
         </span>
       )}
-      {when}
+      {when === "0 s" ? "now" : when}
     </span>
   );
 }
@@ -270,7 +270,14 @@ function RowFrom({ t, more, name, provider }: { t: Thread; more: boolean; /** a 
 }
 
 function hasChange(t: Thread): boolean {
-  return !!(threadPrs(t).length || changeChip(t));
+  return !!(threadPrs(t).length || rowChange(t));
+}
+
+/** V0.owner-words: a row that moves says so itself; "change open" beside it adds nothing. A change that failed or needs the
+ *  owner still shows. */
+function rowChange(t: Thread, short = false) {
+  const c = changeChip(t, short);
+  return c && (c.urgent || t.attention.section !== "working") ? c : null;
 }
 
 /** V0.ux-inbox-vocabulary-queue, V0.compact-row-title-room: unified inbox thread row shared by desktop and phone across

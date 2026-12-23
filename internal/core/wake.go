@@ -184,7 +184,7 @@ type Wait struct {
 func Waits(t *Thread, now time.Time) []Wait {
 	var out []Wait
 	for _, r := range agentWatches(t) {
-		w := Wait{Rule: r.ID, Text: watchText(t, r.When, now), By: r.CreatedBy}
+		w := Wait{Rule: r.ID, Text: capital(watchText(t, r.When, now)), By: r.CreatedBy}
 		if (r.When.Kind == WhenAt || r.When.Kind == WhenQuota) && r.When.At != nil {
 			at := *r.When.At
 			w.At = &at

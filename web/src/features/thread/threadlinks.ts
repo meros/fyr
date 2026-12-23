@@ -110,15 +110,15 @@ export function resolveThreadLink(raw: string, titles: Record<string, string>, h
 
 /** Replaces every known thread id in plain text with its human-readable title (for labels inside `<button>` where
  *  nested links are invalid HTML). */
-export function humanizeThreads(text: string, titles: Record<string, string>, host?: HostId): string {
+export function humanizeThreads(text: string, titles: Record<string, string>, host?: HostId, unknown?: string): string {
   if (!text || !text.includes("t_")) return text;
   let changed = false;
   const parts = splitThreadRefs(text).map((p) => {
     if (p.kind !== "thread") return p.text;
     const hit = resolveThreadLink(p.raw, titles, host);
-    if (!hit) return p.text;
+    if (!hit && unknown === undefined) return p.text;
     changed = true;
-    return hit.title;
+    return hit ? hit.title : unknown!;
   });
   return changed ? parts.join("") : text;
 }

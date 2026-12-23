@@ -101,7 +101,7 @@ test("V0.home-next-decision: unreachable says who and since when; one host down 
   assert.match(offLine({ conn: "offline", hosts: [] }), /^This browser has no answer from Fyr\./);
   assert.match(offLine({ conn: "live", hosts: [{ name: "desk", online: false, since: at(7) }] }), /^Your host has not answered since \d\d:\d\d\. /);
   assert.match(offLine({ conn: "live", hosts: [{ name: "desk", online: false }, { name: "host-b", online: false }] }), /^desk, host-b have not answered\. /);
-  assert.deepEqual(partlyDown([{ name: "desk", online: true }, { name: "host-b", online: false }]), ["host-b unreachable"]);
+  assert.deepEqual(partlyDown([{ name: "desk", online: true }, { name: "host-b", online: false }]), ["host-b is offline"]);
   assert.deepEqual(partlyDown([{ name: "desk", online: false }]), [], "all down is the whole screen");
 });
 

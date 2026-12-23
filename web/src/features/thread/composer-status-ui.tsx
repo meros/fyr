@@ -148,7 +148,7 @@ export function ComposerStatusBar({
       return (
         <div class="ui-cstatus-rule wtsb-r" key={`watch:${r.rule}`}>
           <span class="ui-cstatus-rule-t wtsb-b">
-            Waiting: {r.text}
+            {r.text}
             {suffix}
           </span>
           <span class="ui-cstatus-rule-acts">

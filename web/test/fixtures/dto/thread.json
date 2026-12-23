@@ -26,6 +26,7 @@
     "activityKind": "x",
     "subagents": 1,
     "summary": "x",
+    "said": "x",
     "tasks": [
       {
         "id": "x",
@@ -982,6 +983,7 @@
     ".activityKind",
     ".subagents",
     ".summary",
+    ".said",
     ".tasks",
     ".tasks[].description",
     ".tasks[].type",

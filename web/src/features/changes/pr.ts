@@ -324,7 +324,7 @@ export function rememberMergeMethod(kv: Pick<Storage, "getItem" | "setItem"> | n
 /** V0.97: the short form of a head commit, as the owner sees it on a Merge button. */
 export const shortHead = (sha?: string) => (sha ?? "").slice(0, 7);
 
-/** V0.97: a Merge button names the head it merges ("Merge a1b2c3d"). */
+/** V0.97: the confirm of a merge without a PR number names the head it merges ("Merge a1b2c3d"). */
 export function headLabel(label: string, head?: string): string {
   return head ? `${label} ${shortHead(head)}` : label;
 }

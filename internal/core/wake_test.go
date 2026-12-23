@@ -73,10 +73,10 @@ func TestQuotaWakeShownCancelledAndFires(t *testing.T) {
 	if len(ws) != 1 || ws[0].Rule != "w_q1" || ws[0].Provider != "claude" || ws[0].Window != "5 h" || !ws[0].At.Equal(at) {
 		t.Fatalf("wakes %+v", ws)
 	}
-	if got := WatchWaitText(th, now); got != "wakes 18:00, when the 5 h window resets" {
+	if got := WatchWaitText(th, now); got != "Wakes 18:00, when the 5 h window resets" {
 		t.Fatalf("WatchWaitText %q", got)
 	}
-	if a := Compute(th, v, now); a.State != Waiting || a.Section != WorkingSec || a.Reason != "wakes 18:00, when the 5 h window resets" {
+	if a := Compute(th, v, now); a.State != Waiting || a.Section != WorkingSec || a.Reason != "Wakes 18:00, when the 5 h window resets" {
 		t.Fatalf("attention %+v", a)
 	}
 	// Owner cancel notifies the agent and mentions the window.
@@ -201,7 +201,7 @@ func TestWaitsAreShownAndCancelled(t *testing.T) {
 	th, v := &Thread{ID: "t_1", ActivityAt: ct0}, &View{}
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_idle", When: When{Kind: WhenIdleFor, Ms: 1_800_000}, Then: "notify"}}, ct0)
 	ws := Waits(th, ct0)
-	if len(ws) != 1 || ws[0].Rule != "w_idle" || ws[0].Text != "wakes after 30 min idle" {
+	if len(ws) != 1 || ws[0].Rule != "w_idle" || ws[0].Text != "Wakes after 30 min idle" {
 		t.Fatalf("waits %+v", ws)
 	}
 	if r := OwnerCommands[KindCancelWait].Available(th, v, ct0); r != "" {

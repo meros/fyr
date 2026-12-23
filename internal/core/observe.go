@@ -14,6 +14,7 @@ func RunStarted(t *Thread, now time.Time) {
 	t.RunStartedAt = &now
 	t.Activity = "Starting"
 	t.ActivityKind = ActStarting
+	t.Said = ""
 	t.Subagents = 0
 	t.Failure = nil
 	t.Stopped = false
@@ -33,6 +34,7 @@ func RunEnded(t *Thread, f *Failure, now time.Time) {
 	t.RunStartedAt = nil
 	t.Activity = ""
 	t.ActivityKind = ""
+	t.Said = ""
 	t.ActivityAt = now
 	t.Failure = f
 	t.RunEnds++

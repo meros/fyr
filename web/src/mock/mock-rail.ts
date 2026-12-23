@@ -218,19 +218,22 @@ export function railFixture(now: number): Fixture {
         attention: { state: "waiting", section: "working", reason: "The provider is overloaded · retrying at " + new Date(Date.now() + 60_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " (2 of 7)" },
       }),
     );
-  const working: [string, string, string, number, number, "working" | "waiting"][] = [
+  // V0.owner-words: `said` is the first sentence of what the agent wrote last in its run; the row shows it before the
+  // tool call. Babysit has said nothing yet, so its row shows the call.
+  const working: [string, string, string, number, number, "working" | "waiting", string?][] = [
     ["t_babysit", "Babysit PR #4170", "Bash git rebase origin/main", 0, 3, "working"],
     ["t_mapperf", "Map perf", "Bash yarn vitest src/map", 2, 12, "working"],
     ["t_deploy", "Deploy check", "waiting on monitor: deploy", 0, 9, "waiting"],
-    ["t_search", "Search index", "Read src/index/build.rs", 1, 22, "working"],
+    ["t_search", "Search index", "Read src/index/build.rs", 1, 22, "working", "The build reads every shard twice; I am moving the check before the first read."],
   ];
-  for (const [id, title, act, subs, m, state] of working) {
+  for (const [id, title, act, subs, m, state, said] of working) {
     const waiting = state === "waiting";
     threads.push(
       base(id, title, now, 0.1, {
         running: !waiting,
         runStartedAt: waiting ? null : min(m),
         activity: waiting ? "" : act,
+        ...(said ? { said } : {}),
         subagents: subs,
         tasks: waiting && MOCK_BGWAIT
           ? [task("dq1", "Wait for both experiments to finish", "running", now, 35.5, { type: "local_bash", background: true, tool: "Bash", quietSince: min(12.5) })] // 35.5 and 12.5: mid-minute, so the front's clock (the host's, less the reply's delay) reads "35 min", not "34" under load (V0.fix-flakes)
@@ -425,10 +428,10 @@ export function railFixture(now: number): Fixture {
         e("msg", toolResult(`j${i}-${k}`));
         if (k === 0) e("msg", assistantText("Checking the cluster next."));
       }
-      // A step after the calls, so each run keeps a stretch that folds (V0.messages-never-fold).
+      // A step after the calls, so each run keeps a stretch that folds beside its messages (V0.runs-fold).
       e("effect.result", { action: "cache.clear", ok: true, text: "Cleared the status cache" });
       e("msg", assistantText(para(i)));
-      if (i === 2) e("run.requested", { on: "thread", action: "ro-1" });
+      if (i === 2 && !MOCK_SINCE) e("run.requested", { on: "thread", action: "ro-1" });
       e("run.ended", { failure: null, interrupted: false, durationMs: 60_000 });
     });
     if (MOCK_SINCE) {
@@ -442,6 +445,9 @@ export function railFixture(now: number): Fixture {
       e("run.ended", { failure: null, interrupted: false, durationMs: 60_000 });
       const at = (ms: number) => new Date(ms).toISOString();
       t.view = { seenAt: at(looked) };
+      // Nothing waits in the dock: over a docked card the block stays away (V0.owner-words).
+      t.offers = [];
+      t.attention = { state: "blocked", section: "needs", reason: "CI failed", group: "unblock", word: "CI failed" };
       t.changes = [
         {
           id: "c_since1", key: "pr:acme/ops#848", kind: "code", title: "Freeze the old cluster before a reindex", phase: "landed", phaseBy: "observed",

@@ -11,6 +11,7 @@ import type { ProjectPatch } from "../features/projects/project-editor.tsx";
 import type { ViewKey } from "../features/projects/project-groups.ts";
 import type { ProviderForm } from "../features/providers/providers.ts";
 import type { PushPrefs, PushStatus } from "../pwa/push.ts";
+import type { StallInfo } from "../features/thread/stall.ts";
 import type { SetupReport } from "../features/hosts/setup.ts";
 import type { Project, ProjectGroup, ProviderPolicy } from "../state/types/project.ts";
 import type { SkinId } from "../ui/theme.ts";
@@ -64,6 +65,8 @@ export interface SettingsProps {
   front: string;
   /** V0.51: the front's hosts with their state, the front's own among them */
   hosts?: HostInfo[];
+  /** V0.owner-words: each host's last stall, which the banner shows only while it is news */
+  stalls?: StallInfo[];
   /** V0.125: the state's user, for How this device gets in */
   user?: string;
   /** the page shown; null is the phone's nav screen (the desktop always shows a page) */

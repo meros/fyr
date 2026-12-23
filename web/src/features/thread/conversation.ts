@@ -39,4 +39,5 @@ export {
   roles,
   liveRun,
   pace,
+  entryOf,
 } from "./conversation/pace.ts";

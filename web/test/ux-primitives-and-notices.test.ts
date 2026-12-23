@@ -32,22 +32,25 @@ test("Global System Slot queues banners by urgency: frozen > stall > deploy acti
   const stall: StallInfo = { host: "host-a", at: "2026-12-17T14:55:00Z", what: "lock held 12s", file: "/tmp/s.txt", exiting: false };
   const deployLine = { text: "The update failed: tests failed", tone: "fail" as const, more: "FAIL" };
 
-  const first = selectSystemBanner({ hosts: [frozenHost, okHost], stalls: [stall], dismissedStall: null, deployOnTop: true, deployLine });
+  const first = selectSystemBanner({ now, hosts: [frozenHost, okHost], stalls: [stall], dismissedStall: null, deployOnTop: true, deployLine });
   assert.equal(first?.kind, "frozen");
   assert.equal(first?.extraCount, 2);
 
-  const second = selectSystemBanner({ hosts: [okHost], stalls: [stall], dismissedStall: null, deployOnTop: true, deployLine });
+  const second = selectSystemBanner({ now, hosts: [okHost], stalls: [stall], dismissedStall: null, deployOnTop: true, deployLine });
   assert.equal(second?.kind, "stall");
   assert.equal(second?.extraCount, 1);
 
-  const third = selectSystemBanner({ hosts: [okHost], stalls: [stall], dismissedStall: stall.at, deployOnTop: true, deployLine });
+  const third = selectSystemBanner({ now, hosts: [okHost], stalls: [stall], dismissedStall: stall.at, deployOnTop: true, deployLine });
   assert.equal(third?.kind, "deploy");
   assert.equal(third?.extraCount, 0);
 
   // Non-urgent update progress (deployOnTop === false) stays off the global slot (handled by DeployMark).
-  const none = selectSystemBanner({ hosts: [okHost], stalls: [], dismissedStall: null, deployOnTop: false, deployLine: { text: "Updating…", tone: "busy" } });
+  const none = selectSystemBanner({ now, hosts: [okHost], stalls: [], dismissedStall: null, deployOnTop: false, deployLine: { text: "Updating…", tone: "busy" } });
   assert.equal(none, null);
-  assert.ok(now > 0);
+
+  // V0.owner-words: a stall that is over leaves by itself; Settings keeps it.
+  const old = selectSystemBanner({ now: now + 3600_000, hosts: [okHost], stalls: [stall], dismissedStall: null, deployOnTop: false, deployLine });
+  assert.equal(old, null);
 });
 
 test("Thread Notice Slot shows at most one priority-ordered bar: undeclared > leftovers > handover > arrived", () => {

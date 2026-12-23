@@ -87,8 +87,10 @@ export async function syncHosts(f: FrontState, reads: SyncReads, run: SyncRun, s
       }
     }),
   );
-  if (todo.length) void backfill(f, results, todo, reads, run, store);
-  return snapshotOf(f, results);
+  const snap = snapshotOf(f, results);
+  if (!todo.length) return snap;
+  void backfill(f, results, todo, reads, run, store);
+  return { ...snap, filling: true };
 }
 
 type Todo = { i: number; id: HostId; want: string[] };
@@ -96,8 +98,11 @@ type Todo = { i: number; id: HostId; want: string[] };
 /** The stale and missing threads of each host, a batch at a time, each merged in and drawn as it arrives, saved every
  *  few batches and at the end. A newer connection or a failed batch ends it; what is stored stays correct. */
 async function backfill(f: FrontState, results: HostResult[], todo: Todo[], reads: SyncReads, run: SyncRun, store: SyncStore) {
+  const open = new Set(todo); // the hosts whose threads still come
+  const draw = () => run.progress({ ...snapshotOf(f, results), ...(open.size ? { filling: true } : {}) });
   await Promise.all(
     todo.map(async (m) => {
+      let left = m.want.length;
       let n = 0;
       let unsaved = false;
       for (const ids of chunks(m.want, BATCH)) {
@@ -106,7 +111,9 @@ async function backfill(f: FrontState, results: HostResult[], todo: Todo[], read
         const b = await reads.batch(m.id, ids);
         if (!b || !run.current()) break;
         results[m.i] = { host: results[m.i].host, state: mergeStateDelta(results[m.i].state, b) };
-        run.progress(snapshotOf(f, results));
+        left -= ids.length;
+        if (left <= 0) open.delete(m);
+        draw();
         unsaved = true;
         if (++n % SAVE_EVERY === 0) {
           void store.saveHostState(m.id, results[m.i].state);
@@ -114,6 +121,8 @@ async function backfill(f: FrontState, results: HostResult[], todo: Todo[], read
         }
       }
       if (unsaved) void store.saveHostState(m.id, results[m.i].state);
+      // A failed batch ends it too: what has not come by now does not.
+      if (open.delete(m) && run.current()) draw();
     }),
   );
 }

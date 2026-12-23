@@ -6,7 +6,7 @@ import type { OwnerMarks } from "../features/hosts/host-mark.ts";
 import type { DeployProgress } from "../features/hosts/deploy.ts";
 import { decodeStall, type StallInfo } from "../features/thread/stall.ts";
 import { decodeTrains, type TrainInfo } from "../features/changes/train.ts";
-import { decodeGoals, type Goal } from "../features/goals/goals.ts";
+import { decodeGoals, type Goal } from "../features/goals/goal-decode.ts";
 import { decodeProject, decodeState, decodeThread } from "../api/decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "../api/hostfeed.ts";
@@ -23,7 +23,7 @@ export type Conn = "connecting" | "live" | "offline";
 /** Decision 0031 2.4, 2.6: the connection is the browser's link to Fyr, the same words through every front: the rail's
  *  foot and the phone's header (short) and their tooltips. Whether a host is reachable is its own line. */
 export function connLabel(c: Conn): string {
-  return c === "live" ? "Connected" : c === "offline" ? "Offline" : "Connecting…";
+  return c === "live" ? "Connected" : c === "offline" ? "Fyr offline" : "Connecting…";
 }
 export function connWords(c: Conn): string {
   return c === "live" ? "Connected to Fyr" : c === "offline" ? "Fyr is not reachable, retrying" : "Connecting…";
@@ -56,6 +56,8 @@ export function emptyHost(): HostState {
 
 export interface Store {
   loaded: boolean;
+  /** V0.owner-words: threads the hosts listed are still being read (sync.ts backfill) */
+  filling: boolean;
   /** The stream's state as it is: what refetches and syncs follow (a drop leaves live at once, see resumeFrom). */
   conn: Conn;
   /** V0.stream-liveness: the connection as the screens show it. It follows conn, but keeps "live" through a drop
@@ -112,6 +114,7 @@ export interface View extends Store {
 export function initialStore(): Store {
   return {
     loaded: false,
+    filling: false,
     conn: "connecting",
     connShown: "connecting",
     clockOffset: 0,
@@ -311,6 +314,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
   return {
     ...s,
     loaded: true,
+    filling: snap.filling === true,
     clockOffset: ts(snap.now) ? ts(snap.now) - clientNow : s.clockOffset,
     user: snap.user ?? "",
     front: { id: snap.front?.id ?? "", name: snap.front?.name ?? "" },
@@ -397,6 +401,10 @@ export function upsertThreads(s: Store, raws: readonly ThreadDTO[]): Store {
   }
   return hosts ? { ...s, hosts } : s;
 }
+
+/** V0.owner-words: a thread that is not here may still come: the first connection is being made, or the hosts' threads are
+ *  still being read. Until then "not here anymore" and "no messages" would be claims nobody checked. */
+export const stillLoading = (s: Pick<Store, "conn" | "filling">): boolean => s.conn === "connecting" || s.filling;
 
 /** V0.stream-liveness: how long a drop from live stays out of sight (Store.connShown). */
 export const CONN_GRACE_MS = 2_500;

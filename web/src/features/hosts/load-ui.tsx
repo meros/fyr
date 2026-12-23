@@ -483,7 +483,7 @@ export function LoadStrip({ hosts, onOpen }: { hosts: StripHost[]; onOpen(): voi
     <button type="button" class="m-load" onClick={onOpen} aria-label={`Host load: ${label}. Show details`}>
       {shown.map((h) => (
         <span class={`mlh${h.load ? "" : " off"}`}>
-          <HostMeters h={h.load} offline={!h.load} name={several ? short.get(h.name) : undefined} full={h.name} dots />
+          <HostMeters h={h.load} offline={!h.load} name={several || !h.load ? short.get(h.name) : undefined /* "offline" alone says nothing of what */} full={h.name} dots />
         </span>
       ))}
       {hosts.length > shown.length && <span class="mlmore mono">+{hosts.length - shown.length}</span>}

@@ -1,5 +1,7 @@
 # V0.messages-never-fold: the agent's messages never fold; an earlier message of a run stays quiet but in sight
 
+*Amended by V0.runs-fold: the messages of a run fold once it has ended, and the agent is told so.*
+
 → V0.41 and decision 0011 (rule 1, Consequences), V0.midrun-answer (3).
 
 (1) **The cause.** V0.41 makes only the agent's last message of a run an outcome, and every earlier one a step that folds with the tools once the run moves on. Position cannot tell narration ("Test first:") from a finding ("The hand-off is sound: the fallback keeps the server cards up"), so findings written mid-run disappeared behind a line like "2 messages · Ran 5 commands". Text the agent writes is written to the owner; it should not take a tap to find.

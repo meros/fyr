@@ -69,6 +69,7 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
       api={api}
       front={store.front.name}
       hosts={fullStore.hostList}
+      stalls={fullStore.stalls}
       user={store.user}
       at={at}
       go={go}

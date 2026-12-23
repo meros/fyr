@@ -10,6 +10,7 @@ import type { HostId } from "../state/hostid.ts";
 import { StateIcon } from "../ui/icons.tsx";
 import { approvalView } from "../features/thread/approval-view.ts";
 import { prForEffect } from "../features/thread/offers.ts";
+import { questionFirst } from "../features/inbox/rows.ts";
 import { answerOf, back, cardHasProgress, goTo, nextOpen, pickSends, pickStay, chooseOther, questionsOf, setOther, settledOf, skip, type CardState } from "../features/thread/question.ts";
 import { ADVANCE_MS, askCommit, stepLabel } from "../app/mobile.ts";
 import { EffectBody, ApprovalBody } from "../features/thread/decision-card.tsx";
@@ -189,7 +190,8 @@ export function MAsk({
           </div>
         ))}
         <div ref={qRef} class={cx("m-q", !readAll && !inRound && "clamp")}>
-          <ThreadText text={q.question} host={hostId} />
+          {/* V0.owner-words: cut on the phone, the sentence that asks stands first; Read all shows it as written */}
+          <ThreadText text={!readAll && !inRound ? questionFirst(q.question) : q.question} host={hostId} />
         </div>
         {!inRound && (clamped || readAll) && (
           <button type="button" class="m-rd" onClick={() => setReadAll(!readAll)}>

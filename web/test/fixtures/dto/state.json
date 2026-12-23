@@ -33,6 +33,7 @@
         "activityKind": "x",
         "subagents": 1,
         "summary": "x",
+        "said": "x",
         "tasks": [
           {
             "id": "x",
@@ -1442,6 +1443,7 @@
     ".threads[].activityKind",
     ".threads[].subagents",
     ".threads[].summary",
+    ".threads[].said",
     ".threads[].tasks",
     ".threads[].tasks[].description",
     ".threads[].tasks[].type",

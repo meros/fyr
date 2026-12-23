@@ -19,7 +19,7 @@ func TestArmedWatchIsWaitingInWorking(t *testing.T) {
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_1", When: When{Kind: WhenAt, At: &at}, Then: "notify", Note: "a long note for the agent itself"}}, ct0)
 	step(t, th, v, Input{Source: FromAgent, Kind: KindRuleArm, Args: RuleArmArgs{ID: "w_2", When: When{Kind: WhenReached, Change: "c_1", Phase: PhaseLive}, Then: "notify"}}, ct0)
 	a := Compute(th, v, ct0)
-	want := "wakes " + at.Local().Format("2 Jan 15:04") + " · waits for PR #1009 to be live"
+	want := "Wakes " + at.Local().Format("2 Jan 15:04") + " · waiting for PR #1009 to go live"
 	if a.State != Waiting || a.Section != WorkingSec || a.Reason != want {
 		t.Fatalf("armed: %+v, want reason %q", a, want)
 	}
@@ -48,7 +48,7 @@ func TestWatchWaitTextToday(t *testing.T) {
 		at := time.Date(2026, 11, 20, h, 0, 0, 0, time.Local)
 		th.Rules = append(th.Rules, Rule{ID: string(rune('a' + i)), Purpose: PurposeWatch, CreatedBy: ByAgent, Status: RuleArmed, When: When{Kind: WhenAt, At: &at}})
 	}
-	if s := WatchWaitText(th, now); s != "wakes 06:00 · wakes 08:00 · +1 more" {
+	if s := WatchWaitText(th, now); s != "Wakes 06:00 · wakes 08:00 · +1 more" {
 		t.Fatalf("%q", s)
 	}
 }

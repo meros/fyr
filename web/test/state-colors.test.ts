@@ -65,7 +65,7 @@ const FAILED = [
   ".sg-sum.bad", ".sg-rval.bad" /* V0.project-settings-summary: the row of a shut section, as .sg-sum */, ".fldfail", ".chg-empty.fail,.chg-note.fail", ".chg-ci.fail", ".chg-rr.dropped .chg-rk",
   ".prv-swb.fail", ".prv-swb.on.fail", ".prv-status.fail", ".prv-status.fail .prv-st", ".prv-note.fail,.prv-sub.fail,.prv-empty.fail",
   ".prv-ck.fail .prv-ckn", ".prv-rv.changes_requested", ".al .err", ".sys.fail", ".toast.err", ".hq-err", ".tile:has(.s-fail)",
-  ":is(.pr,.chip.pr,.m-chip.prc).fail", ".st-off .st-ch", ".st-down" /* the host cannot be reached */, ".bdqp.fail",
+  ":is(.pr,.chip.pr,.m-chip.prc).fail", ".st-off .st-ch", ".bdqp.fail",
 ];
 /** a press that destroys or removes, and a diff's removed lines: red by convention, not a state */
 const DESTROYS = [
