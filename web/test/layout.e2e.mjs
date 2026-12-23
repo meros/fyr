@@ -1426,6 +1426,9 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/?mock=rail&open=t_e2e`, "!!document.querySelector('.th .convo')");
     await evaluate(`document.activeElement?.blur()`);
+    // The Undo toast lives UNDO_MS of wall time; on a loaded host the next thread can open after it is gone. Hold it
+    // (V0.toast-spot-hold): this section checks where the toast stands, not how long it lives.
+    await evaluate(`window.__fyrHoldToast = true`);
     await key("e", "KeyE");
     await waitFor(`/Undo/.test(document.querySelector('.toast')?.textContent ?? '') && !/open=t_e2e/.test(location.search) && !!document.querySelector('.th .convo')`, { soft: true });
     await settle();
@@ -1438,6 +1441,7 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
   }
   try {
     await openScreen({ url: "?mock=rail&open=t_e2e" }, 390, 844);
+    await evaluate(`window.__fyrHoldToast = true`);
     await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
     await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
     await waitFor(`!!document.querySelector('.m-lens') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
