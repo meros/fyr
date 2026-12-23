@@ -1474,6 +1474,7 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 | # | Claim | Side | State | Holds when |
 |---|---|---|---|---|
 | 1 | ask | yours | asking | an open question, approval or effect the owner must answer (not a merge Fyr does by itself) |
+| 1a | run-request | yours | blocked | a command the agent asked the owner to run, not an optional one; also while the agent works on, a background task runs or the provider is out of quota (V0.run-card-surfaces) |
 | 2 | handover | moving | waiting | the thread moves to another provider |
 | 3 | quota | moving | waiting | the provider's quota stopped the run and a reset is still ahead (its own, or its account's when later, V0.quota-account-out), or the owner's message is kept for its account's reset |
 | 4 | failure | yours | failed | the last run failed (and it is not a quota wait) |
@@ -1489,7 +1490,6 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 | 12a | report | moving | waiting | a subagent ended saying it hands back its report later: "Waiting for the report of <task>", then for one turn "No report from <task>: it will not come" once `ReportLostAfter` (1 h) passed with nothing of the thread running (V0.stall-on-row) |
 | 13 | slot | moving | waiting | a heavy job waits for room on the host |
 | 14 | need | yours | blocked | a change is ready to merge, or stopped on a failure |
-| 15 | run-request | yours | blocked | a command the agent asked the owner to run |
 | 16 | command | moving | waiting | that command runs |
 | 16a | merging | moving | waiting | a merge Fyr started on a change's PR that GitHub has not reported yet (V0.merge-in-flight) |
 | 16b | hold | moving | waiting | the owner or an agent put the thread on hold (3.20, V0.hold-and-stopped) |
@@ -1500,7 +1500,7 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 | 21 | rule | moving, quiet | | another armed Rule of the agent's (its own "settle when merged") |
 
 - **One list, three readers.** The attention, "it needs the owner" (`NeedsOwnerAt`: the yours claims but the settle offer) and "its work goes on" (`WorkGoingAt`: any moving claim) read this list. The snooze until work is done and "settle when done" read the last two, so a thread the row shows in Moving without you is never idle for them, and one they count as going on is never Finished for a reason the row could name.
-- **The settle offer** (claim 17) is the last cause of Your move, after a Run card, and has its own group, Settle, with Settle all (V0.settle-offer-your-move, V0.settle-subgroup). The group is a code the host sends, never read from the reason's words (V0.row-group-code). On a project that settles by itself, an agent's delivery is no offer: no claim and no chip (V0.delivered).
+- **The settle offer** (claim 17) is the last cause of Your move and has its own group, Settle, with Settle all (V0.settle-offer-your-move, V0.settle-subgroup). The group is a code the host sends, never read from the reason's words (V0.row-group-code). On a project that settles by itself, an agent's delivery is no offer: no claim and no chip (V0.delivered).
 - **Quiet claims** count as work going on and do not hold the row in Moving without you: the queue of notices is not news for the owner, and an unread message a quota stop left behind must not read as a start.
 - **Words.** A blocked claim carries the row's `word` and `subject` ("Merge" / the change's title, "Run" / the why, "Not responding" / since when). The thread's header chip on both fronts says that word (`web/src/features/thread/state-chip.tsx`), "Failed", "Waiting", "Working" or "Finished"; a wait says its reason above the composer.
 - **Failures in Fyr's voice** (V0.error-voice). A provider, CLI or deploy failure a thread shows is one line: what happened, then what happens next or what the owner can do ("The provider is overloaded · retrying at 18:20 (2 of 7)", "Out of quota until 20:39 · nothing to do", "The provider refused the sign-in · sign in on the host, then Retry"). The line is read from the failure's class (`quota`, `overloaded`, `api`, `auth`, `mcp`, `process`, `restart`; `web/src/features/thread/failure-words.ts`, the host's `QuotaWaitText`, `OverloadWaitText`, `OverloadWhat`), never from the provider's wording; within `overloaded` the HTTP status picks the words. The provider's own text sits behind **Details** (selectable, with Copy), on the run's end and on the status line above the composer, on both fronts. One fact, one line: while the thread waits on the provider, the status line says it and the run end that stopped is not shown above it. Red only for a failure that is the owner's (V0.state-colors).
@@ -1638,7 +1638,7 @@ When the last reason goes, the Rule resumes:
 
 ### 7.5 Snooze, wait, deferred, schedule
 
-- **Snooze (built).** One Rule on the owner's View: id `snooze`, purpose `snooze`, `when: at(until)`, `then: rule.wake`, `after: disarm`. Its firing removes it, which wakes the thread. A new `thread.snooze` replaces it. A View stored before #46 with `snoozeUntil` becomes this Rule when it is read. While the snooze holds, a new question or a new failure still shows the thread (6.1).
+- **Snooze (built).** One Rule on the owner's View: id `snooze`, purpose `snooze`, `when: at(until)`, `then: rule.wake`, `after: disarm`. Its firing removes it, which wakes the thread. A new `thread.snooze` replaces it. A View stored before #46 with `snoozeUntil` becomes this Rule when it is read. While the snooze holds, a new question, a new Run card (V0.run-card-surfaces) or a new failure still shows the thread (6.1).
 - **Wait (post-v1).** Purpose `wait`, `after: disarm`. While armed, it adds a Wait with its reason (3.3). Examples: `runEnded(X)` and `at(resetAt)`.
 - **Deferred (post-v1).** Purpose `deferred`, `after: disarm`. The undo window (U7) creates `at(now + 5 s)` with `then: <the Action>`. `⌘Z` or the toast's Undo disarms it. A rejection produces the derived notification `deferred.rejected`, shown as a toast with the reason.
 - **Schedule (post-v1).** Purpose `schedule`, `after: keep`. It is owned by a module entity, for example `schedule` or `workflow`.

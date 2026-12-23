@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -217,7 +218,7 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time, skip map[string]
 		label = "Run as root"
 	}
 	spec := ActionSpec{ID: id, Label: label, Run: RunScript, Argv: RunArgv(a.Command), Cwd: cwd, TimeoutSec: a.TimeoutSec,
-		Request: true, Command: a.Command, Why: strings.TrimSpace(a.Why), Root: a.Root, Optional: a.Optional,
+		Request: true, Command: a.Command, Why: strings.TrimSpace(a.Why), Root: a.Root, Optional: a.Optional, AskedAt: &now,
 		Settle: a.Settle, SettleAuto: a.Settle && a.SettleAuto}
 	if err := h.declare(spec, true, skip); err != nil {
 		return Result{}, err
@@ -254,6 +255,14 @@ func PendingRequest(t *Thread) *ActionSpec {
 		}
 	}
 	return nil
+}
+
+// requestSince reports a run request that waits on the owner and was asked
+// after since.
+func requestSince(t *Thread, since time.Time) bool {
+	return slices.ContainsFunc(t.Offers, func(a ActionSpec) bool {
+		return a.Request && !a.Optional && a.AskedAt != nil && a.AskedAt.After(since) && lastRunOf(t.Runs, a.ID, OnThread) == nil
+	})
 }
 
 // RunningRequest is the thread's run request whose command is running now, or

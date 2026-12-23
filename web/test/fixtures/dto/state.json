@@ -375,6 +375,7 @@
             "why": "x",
             "root": true,
             "optional": true,
+            "askedAt": "2026-01-01T00:00:00Z",
             "by": "x",
             "digest": "x"
           }
@@ -432,6 +433,7 @@
               "why": "x",
               "root": true,
               "optional": true,
+              "askedAt": "2026-01-01T00:00:00Z",
               "by": "x",
               "digest": "x"
             }
@@ -868,6 +870,7 @@
                 "why": "x",
                 "root": true,
                 "optional": true,
+                "askedAt": "2026-01-01T00:00:00Z",
                 "by": "x",
                 "digest": "x"
               }
@@ -1658,6 +1661,7 @@
     ".threads[].changes[].offers[].why",
     ".threads[].changes[].offers[].root",
     ".threads[].changes[].offers[].optional",
+    ".threads[].changes[].offers[].askedAt",
     ".threads[].changes[].runs",
     ".threads[].changes[].runs[].on",
     ".threads[].changes[].runs[].running",
@@ -1720,6 +1724,7 @@
     ".threads[].offers[].why",
     ".threads[].offers[].root",
     ".threads[].offers[].optional",
+    ".threads[].offers[].askedAt",
     ".threads[].runs",
     ".threads[].runs[].on",
     ".threads[].runs[].running",
@@ -1751,6 +1756,7 @@
     ".threads[].live.offers[].why",
     ".threads[].live.offers[].root",
     ".threads[].live.offers[].optional",
+    ".threads[].live.offers[].askedAt",
     ".threads[].live.runs",
     ".threads[].live.runs[].on",
     ".threads[].live.runs[].running",

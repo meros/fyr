@@ -132,6 +132,7 @@
       "why": "x",
       "root": true,
       "optional": true,
+      "askedAt": "2026-01-01T00:00:00Z",
       "by": "x",
       "digest": "x"
     }

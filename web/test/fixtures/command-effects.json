@@ -2171,6 +2171,7 @@
             "request": true,
             "command": "echo hi",
             "why": "Say hi",
+            "askedAt": "2026-01-01T00:00:39Z",
             "by": "agent",
             "digest": "digest-1"
           }

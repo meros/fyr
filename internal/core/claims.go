@@ -24,6 +24,7 @@ const (
 // The kinds of a Claim, in the order ClaimOrder gives them.
 const (
 	ClaimAsk          = CauseAsk
+	ClaimRunRequest   = "run-request"
 	ClaimHandover     = "handover"
 	ClaimQuota        = "quota"
 	ClaimFailure      = "failure"
@@ -39,7 +40,6 @@ const (
 	ClaimReport       = "report"
 	ClaimSlot         = "slot"
 	ClaimNeed         = "need"
-	ClaimRunRequest   = "run-request"
 	ClaimCommand      = "command"
 	ClaimMerging      = "merging"
 	ClaimHold         = "hold"
@@ -52,10 +52,13 @@ const (
 
 // ClaimOrder is the precedence: the first claim a thread has is its
 // attention. Claims returns them in this order.
+//
+// A Run card stands with the questions, above all work that goes on: the
+// agent works on while it waits, and nobody but the owner can press it.
 var ClaimOrder = []string{
-	ClaimAsk, ClaimHandover, ClaimQuota, ClaimFailure, ClaimUnresponsive, ClaimNoProgress,
+	ClaimAsk, ClaimRunRequest, ClaimHandover, ClaimQuota, ClaimFailure, ClaimUnresponsive, ClaimNoProgress,
 	ClaimRun, ClaimStarting, ClaimMachine, ClaimDelivering, ClaimGate, ClaimFrozen, ClaimTasks, ClaimReport, ClaimSlot,
-	ClaimNeed, ClaimRunRequest, ClaimCommand, ClaimMerging, ClaimHold, ClaimSettleOffer,
+	ClaimNeed, ClaimCommand, ClaimMerging, ClaimHold, ClaimSettleOffer,
 	ClaimCI, ClaimWatch, ClaimWaking, ClaimRule,
 }
 

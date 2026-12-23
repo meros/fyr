@@ -71,9 +71,12 @@ type ActionSpec struct {
 	Root    bool   `json:"root,omitempty"`
 	// Optional is a run request nothing waits on: a
 	// chip under the newest message, never in Your move or the dock.
-	Optional bool   `json:"optional,omitempty"`
-	By       string `json:"by"` // agent or observed
-	Digest   string `json:"digest"`
+	Optional bool `json:"optional,omitempty"`
+	// AskedAt is when a run request was asked: one newer than a snooze ends
+	// it. Nil on a card from before it was kept.
+	AskedAt *time.Time `json:"askedAt,omitempty"`
+	By      string     `json:"by"` // agent or observed
+	Digest  string     `json:"digest"`
 }
 
 // ActionRun is one press of an action and its result. On names the holder
