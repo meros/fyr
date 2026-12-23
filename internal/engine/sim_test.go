@@ -711,7 +711,7 @@ func (r *simRun) restart() {
 func (r *simRun) checkTick() {
 	h := r.h
 	r.e.mu.Lock()
-	short := r.e.load.gs.Short
+	short := r.e.Guard.gs.Short
 	r.e.mu.Unlock()
 	if short && !r.short && r.lastLet >= 0 && h.t-r.lastLet <= guard.GateSettle {
 		r.viol(invReleaseShort, "memory short %s after the gate let %s", h.t-r.lastLet, r.letWhy)
@@ -739,7 +739,7 @@ func (r *simRun) checkTick() {
 	// stay frozen with no other heavy work running.
 	if frozen, n := len(heavyTh)-len(runsTh), len(heavyTh); frozen > max(n-1, 0) {
 		r.e.mu.Lock()
-		trig := r.e.load.guardTrig
+		trig := r.e.Guard.guardTrig
 		r.e.mu.Unlock()
 		sig := h.signals().Fresh(trig, r.e.Now())
 		if crit, _ := sig.Critical(); !crit && !sig.NearOomd() {

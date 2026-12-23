@@ -272,9 +272,9 @@ func TestHeavyQueueCancelBetweenQueueAndLookIsADeny(t *testing.T) {
 	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
-	e.load.afterQueued = func(th string) {
+	e.Guard.afterQueued = func(th string) {
 		if th == b {
-			e.load.afterQueued = nil
+			e.Guard.afterQueued = nil
 			if err := e.HeavyCancel(b); err != nil {
 				t.Errorf("cancel: %v", err)
 			}
@@ -302,9 +302,9 @@ func TestHeavyGateCancelBetweenQueueAndLookRefuses(t *testing.T) {
 	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
-	e.load.afterQueued = func(th string) {
+	e.Guard.afterQueued = func(th string) {
 		if th == b {
-			e.load.afterQueued = nil
+			e.Guard.afterQueued = nil
 			_ = e.HeavyCancel(b)
 		}
 	}
@@ -323,9 +323,9 @@ func TestHeavyQueueGrantBetweenQueueAndLookNotesTheWait(t *testing.T) {
 	t.Parallel()
 	e, _, a, b := heavyEngine(t, 1)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "a1"})
-	e.load.afterQueued = func(th string) {
+	e.Guard.afterQueued = func(th string) {
 		if th == b {
-			e.load.afterQueued = nil
+			e.Guard.afterQueued = nil
 			e.HeavyDone(a, "a1")
 		}
 	}

@@ -24,7 +24,6 @@ import (
 	"github.com/meros/fyr/internal/projicon"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
-	"github.com/meros/fyr/internal/slots"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/stream"
 )
@@ -155,10 +154,7 @@ type Engine struct {
 	AgentDeps
 	OutsideDeps
 	DeployDeps
-	SlotDeps
-	UndeclaredDeps
 	LeftoverDeps
-	RerunDeps
 	QuietDeps
 	FreezeAllDeps // V0.freeze-all
 	// Git reads checkouts for the git observer (#35); nil reads with git.
@@ -209,9 +205,6 @@ type Engine struct {
 	// clock is what Now reads; SetNow swaps it. Effects read the clock on
 	// their own goroutines, so a swap is atomic (V0.engine-tests-race-free).
 	clock atomic.Pointer[func() time.Time]
-	// Logf overrides log.Printf for guard log lines when set (so tests can capture
-	// logs per engine without mutating the global logger).
-	Logf func(format string, args ...any)
 	// ProbeTimeout overrides probeTimeout for stage probes when positive.
 	ProbeTimeout time.Duration
 	// Attach stores files for the show tool (V0.19); Shooter takes screenshots.
@@ -221,9 +214,6 @@ type Engine struct {
 	shotLimit window
 	newLimit  window
 	sendLimit window
-	// Slots is the host's pool of slots for heavy jobs (V0.86); set it with
-	// UseSlots. nil: the slot tools say there are none.
-	Slots *slots.Pool
 	// TrainGate runs a merge train's gate (V0.merge-train); nil runs the
 	// repo's scripts/merge-queue.sh. The train reads a head's statuses and
 	// cancels its redundant runner jobs through Forge.
@@ -236,18 +226,13 @@ type Engine struct {
 	// V0.restart-feed). Load runs before the agents are wired, so
 	// ResumeEffects starts them; under mu.
 	restartFx map[string][]core.Effect
-	// HeavyHoldCap: how long a held call waits before the gate falls back to
-	// a deny; 0 is DefaultHeavyHoldCap.
-	HeavyHoldCap time.Duration
-	// SubagentLive says whether a subagent of the thread's process still runs
-	// (the agent manager knows; V0.subagent-admission). Optional: without it
-	// every subagent counts as ended.
-	SubagentLive func(thread, agent string) bool
-	// load is the heavy gate's, the freeze guard's, the slots', the
-	// subagent admission's, the reruns' and the quiet waits' state
-	// (loadrt.go, V0.engine-loadrt). Each field says its lock: e.mu or
-	// load.heavyMu.
-	load        loadRT
+	// Guard admits heavy work and keeps the host's memory in bounds
+	// (guard.go): the heavy gate, the memory guard, the slots, subagent
+	// admission and reruns. Embedded, so the host's wiring sets its
+	// dependency groups (SlotDeps, UndeclaredDeps, RerunDeps) and settings
+	// (Slots, HeavyHoldCap, SubagentLive, Logf) on the engine.
+	*Guard
+	quietWaits  map[string]*quietWait          // under mu: V0.195, thread → its CPU watch
 	ranks       atomic.Pointer[map[string]int] // V0.project-priority: thread id → its project's rank, the non-zero ones
 	inv         invariants                     // V0.load-invariants: under its own lock
 	titleMu     sync.Mutex
@@ -294,13 +279,15 @@ func (e *Engine) SetNow(f func() time.Time) {
 
 func New(st *store.Store) *Engine {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{}, cold: map[string]*coldRow{}, thawedAt: map[string]time.Time{},
+	e := &Engine{mu: lockwatch.Mutex{Critical: true, Name: "engine.mu"}, st: st, searchSlots: make(chan struct{}, searchCalls), threads: map[string]*core.Thread{}, views: map[string]*core.View{}, cold: map[string]*coldRow{}, thawedAt: map[string]time.Time{},
 		last: map[string]core.State{}, lastWhy: map[string]string{}, revs: map[string]int64{}, usage: map[string]*api.Usage{}, projects: map[string]*core.Project{}, groups: map[string]*core.ProjectGroup{}, goals: map[string]*core.Goal{}, groupProviders: map[string]*core.ProviderPolicy{}, stored: map[string]*storedJSON{}, records: map[string]*core.Change{}, deploySeen: map[string]string{}, cmds: map[string][]core.Command{}, quietSent: map[string]string{},
 		quotaWindows: map[string]time.Time{}, quotaResetSent: map[string]time.Time{}, HostID: hostname(), Hub: stream.NewHub(),
 		bgCtx: ctx, bgCancel: cancel,
 		shotLimit: window{max: 10, span: time.Minute},
 		newLimit:  window{max: 12, span: time.Hour, st: st, key: "engine.newLimit"},
 		sendLimit: window{max: 30, span: time.Hour, st: st, key: "engine.sendLimit"}}
+	e.Guard = newGuard(e)
+	return e
 }
 
 // context returns the engine's lifecycle context, cancelled by Close.

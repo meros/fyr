@@ -27,7 +27,7 @@ func goid() uint64 {
 	return n
 }
 
-// looseDeps are the hook fields set on Engine itself, outside the groups
+// looseDeps are the hook fields set on Engine or its Guard, outside the groups
 // (V0.root-prompt-off-lock): the engine calls them without e.mu too.
 var looseDeps = []string{"SubagentLive", "FolderEnv", "RunProbe", "RootPrompt", "FetchIcon"}
 

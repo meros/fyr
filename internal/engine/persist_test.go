@@ -110,15 +110,15 @@ func TestRerunKillsSurviveRestart(t *testing.T) {
 	e, st, dir := openEngine(t)
 	now := time.Now()
 	e.mu.Lock()
-	e.load.gs.RerunKills = map[string][]time.Time{"make test": {now.Add(-time.Minute), now}, "old": {now.Add(-guard.RerunCapFor - time.Minute)}}
-	e.keepRerunKills(e.load.gs.RerunKills)
+	e.Guard.gs.RerunKills = map[string][]time.Time{"make test": {now.Add(-time.Minute), now}, "old": {now.Add(-guard.RerunCapFor - time.Minute)}}
+	e.keepRerunKills(e.Guard.gs.RerunKills)
 	e.mu.Unlock()
 	e2, st2 := restartEngine(t, dir, st)
 	e2.UseSlots(slots.Open(2, st2)) // as fyrd wires it, after Load (V0.survive-update)
-	if got := e2.load.gs.RerunKills["make test"]; len(got) != 2 {
+	if got := e2.Guard.gs.RerunKills["make test"]; len(got) != 2 {
 		t.Fatalf("kills after restart %v", got)
 	}
-	if _, ok := e2.load.gs.RerunKills["old"]; ok {
+	if _, ok := e2.Guard.gs.RerunKills["old"]; ok {
 		t.Fatal("kills older than RerunCapFor came back")
 	}
 }

@@ -18,60 +18,60 @@ import (
 
 // guardTick runs the memory guard's tick on the pool's snapshot s: the
 // freezes, thaws, wakes, kills and turns, then the memory notice. guard.Tick
-// decides; the engine applies, outside e.mu.
-func (e *Engine) guardTick(s resource.Snapshot) {
-	e.load.guardMu.Lock()
-	defer e.load.guardMu.Unlock()
+// decides; the engine applies, outside g.engineMu.
+func (g *Guard) guardTick(s resource.Snapshot) {
+	g.guardMu.Lock()
+	defer g.guardMu.Unlock()
 	can := guard.Can{
-		Guard:      e.SlotFreeze != nil && e.SlotThaw != nil && e.SlotSignals != nil,
-		Undeclared: e.UndeclaredFreeze != nil && e.UndeclaredThaw != nil,
-		FlagNow:    e.UndeclaredFlagNow != nil,
-		Rerun:      e.RerunMatch != nil,
-		Kill:       e.RerunMatch != nil && e.JobKill != nil,
-		End:        e.JobKill != nil,
-		Memory:     e.SlotSignals != nil && e.SlotGrowth != nil,
+		Guard:      g.SlotFreeze != nil && g.SlotThaw != nil && g.SlotSignals != nil,
+		Undeclared: g.UndeclaredFreeze != nil && g.UndeclaredThaw != nil,
+		FlagNow:    g.UndeclaredFlagNow != nil,
+		Rerun:      g.RerunMatch != nil,
+		Kill:       g.RerunMatch != nil && g.JobKill != nil,
+		End:        g.JobKill != nil,
+		Memory:     g.SlotSignals != nil && g.SlotGrowth != nil,
 	}
 	if !can.Guard && !can.Memory {
 		return
 	}
-	now := e.Now()
-	in := guard.Inputs{Now: now, Policy: e.SlotPolicy, Held: s.Held, Can: can, View: &guardView{e: e}}
-	e.mu.Lock()
-	in.GateHeld, in.GateRan = len(e.load.gateHeld), e.load.gateRan // V0.gate-release-paced
-	e.mu.Unlock()
-	in.GateNext = e.gateNext() // V0.gate-release-room
+	now := g.host.Now()
+	in := guard.Inputs{Now: now, Policy: g.SlotPolicy, Held: s.Held, Can: can, View: &guardView{g: g}}
+	g.engineMu.Lock()
+	in.GateHeld, in.GateRan = len(g.gateHeld), g.gateRan // V0.gate-release-paced
+	g.engineMu.Unlock()
+	in.GateNext = g.gateNext() // V0.gate-release-room
 	if can.Guard {
-		in.Signals = e.SlotSignals()
-		in.Flags = e.flags()
-		in.Running = e.Running()
+		in.Signals = g.SlotSignals()
+		in.Flags = g.flags()
+		in.Running = g.host.Running()
 	}
-	e.mu.Lock()
-	in.Trig = e.load.guardTrig
-	st := e.load.gs
-	e.mu.Unlock()
-	e.load.inGuard.Store(true) // V0.heavy-hold-flake: held calls are signalled after the state is stored
-	defer e.guardDone()
-	next := guard.Run(in, st, func(d guard.Decision) guard.Answer { return e.applyGuard(d, now) })
-	e.mu.Lock()
-	e.load.gs = next
-	e.mu.Unlock()
+	g.engineMu.Lock()
+	in.Trig = g.guardTrig
+	st := g.gs
+	g.engineMu.Unlock()
+	g.inGuard.Store(true) // V0.heavy-hold-flake: held calls are signalled after the state is stored
+	defer g.guardDone()
+	next := guard.Run(in, st, func(d guard.Decision) guard.Answer { return g.applyGuard(d, now) })
+	g.engineMu.Lock()
+	g.gs = next
+	g.engineMu.Unlock()
 }
 
 // applyGuard applies one of the guard's decisions and answers it.
-func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
+func (g *Guard) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 	switch d.Kind {
 	case guard.Log:
 		if d.Key != "" {
-			e.guardOnce(now, d.Key, d.Msg)
+			g.guardOnce(now, d.Key, d.Msg)
 		} else {
-			e.logf("%s", d.Msg)
+			g.logf("%s", d.Msg)
 		}
 	case guard.Record:
-		e.guardRecord(d.Event, d.Signals)
+		g.guardRecord(d.Event, d.Signals)
 	case guard.Notify:
-		e.slotNotice(d.Thread, d.Args)
+		g.slotNotice(d.Thread, d.Args)
 	case guard.NotifyMemory:
-		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotMemory, Thread: d.Thread, Args: core.SlotMemoryArgs{Why: d.Why, Grew: d.Grew}}); err != nil {
+		if _, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotMemory, Thread: d.Thread, Args: core.SlotMemoryArgs{Why: d.Why, Grew: d.Grew}}); err != nil {
 			log.Printf("slot memory %s: %v", d.Thread, err)
 		}
 	case guard.Freeze:
@@ -79,77 +79,77 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 		// reclaims the frozen pages to swap (V0.guard-swap), so read after it
 		// a 3 GB job read 0.4 GB, and the wake rule thawed it as fitting.
 		var mem uint64
-		if e.SlotMem != nil {
-			mem = e.SlotMem(d.Thread)
+		if g.SlotMem != nil {
+			mem = g.SlotMem(d.Thread)
 		}
-		a := guard.Answer{OK: e.SlotFreeze(d.Thread)}
+		a := guard.Answer{OK: g.SlotFreeze(d.Thread)}
 		if a.OK {
 			a.Mem = mem
 		}
 		return a
 	case guard.FreezeUndeclared:
-		return guard.Answer{OK: e.UndeclaredFreeze(d.Thread)}
+		return guard.Answer{OK: g.UndeclaredFreeze(d.Thread)}
 	case guard.Thaw:
 		if d.Undeclared {
-			e.UndeclaredThaw(d.Thread)
+			g.UndeclaredThaw(d.Thread)
 		} else {
-			e.SlotThaw(d.Thread)
+			g.SlotThaw(d.Thread)
 		}
 		// V0.freeze-visible: every thaw ends the record, also one the agent
 		// is not told about (its processes are gone, the hold ended).
-		e.setFrozen(d.Thread, d.Undeclared, "")
+		g.setFrozen(d.Thread, d.Undeclared, "")
 	case guard.Rotate:
-		return guard.Answer{OK: e.UndeclaredRotate(d.Thread, d.Units, d.PID)}
+		return guard.Answer{OK: g.UndeclaredRotate(d.Thread, d.Units, d.PID)}
 	case guard.Kill:
-		return guard.Answer{N: e.JobKill(d.Thread, d.Undeclared)}
+		return guard.Answer{N: g.JobKill(d.Thread, d.Undeclared)}
 	case guard.FlagNow:
-		th := e.UndeclaredFlagNow()
-		return guard.Answer{Thread: th, Flags: e.flags()}
+		th := g.UndeclaredFlagNow()
+		return guard.Answer{Thread: th, Flags: g.flags()}
 	case guard.ReadSignals:
-		return guard.Answer{Signals: e.SlotSignals()}
+		return guard.Answer{Signals: g.SlotSignals()}
 	case guard.ReadGrowth:
-		g := map[string]uint64{}
+		grow := map[string]uint64{}
 		for _, th := range d.Threads {
-			g[th] = e.SlotGrowth(th)
+			grow[th] = g.SlotGrowth(th)
 		}
-		return guard.Answer{Growth: g}
+		return guard.Answer{Growth: grow}
 	case guard.ReadTurn:
-		return guard.Answer{Units: e.workUnits(d.Thread), Faults: e.majorFaults(d.Thread)}
+		return guard.Answer{Units: g.workUnits(d.Thread), Faults: g.majorFaults(d.Thread)}
 	case guard.Raise:
-		if e.RerunRaise != nil {
-			e.RerunRaise(d.Thread)
+		if g.RerunRaise != nil {
+			g.RerunRaise(d.Thread)
 		}
 	case guard.Release:
-		e.dropSlot(d.Thread)
+		g.dropSlot(d.Thread)
 	case guard.Thawed:
-		e.mu.Lock()
-		if e.load.jobThawed == nil {
-			e.load.jobThawed = map[string]time.Time{}
+		g.engineMu.Lock()
+		if g.jobThawed == nil {
+			g.jobThawed = map[string]time.Time{}
 		}
-		e.load.jobThawed[d.Thread] = d.At
-		e.mu.Unlock()
+		g.jobThawed[d.Thread] = d.At
+		g.engineMu.Unlock()
 	case guard.RerunWait:
-		e.mu.Lock()
-		if e.load.rerunWait == nil {
-			e.load.rerunWait = map[string]string{}
+		g.engineMu.Lock()
+		if g.rerunWait == nil {
+			g.rerunWait = map[string]string{}
 		}
-		e.load.rerunWait[d.Thread] = d.Entry
-		e.saveRerunWaitLocked()
-		e.mu.Unlock()
+		g.rerunWait[d.Thread] = d.Entry
+		g.saveRerunWaitLocked()
+		g.engineMu.Unlock()
 	case guard.KeepKills:
-		e.keepRerunKills(d.Kills)
+		g.keepRerunKills(d.Kills)
 	case guard.ReleaseGate:
-		th, killed := e.releaseGate()
+		th, killed := g.releaseGate()
 		if th == "" {
 			return guard.Answer{}
 		}
-		e.setGateHold(th, "") // V0.gate-hold-visible: its turn came
-		if !e.admitReleased(th) {
+		g.setGateHold(th, "") // V0.gate-hold-visible: its turn came
+		if !g.admitReleased(th) {
 			return guard.Answer{} // V0.gate-pool-one-turn: the pool's grant wakes it
 		}
 		return guard.Answer{Threads: []string{th}, Killed: killed}
 	case guard.HoldKilled:
-		e.holdKilled(d.Thread, d.Entry)
+		g.holdKilled(d.Thread, d.Entry)
 	}
 	return guard.Answer{}
 }
@@ -158,19 +158,19 @@ func (e *Engine) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 // the one of the highest project priority (V0.project-priority), then the one
 // that has waited longest. "" when none is held. killed is the job Fyr killed
 // that put it there, "" when the gate held its command (V0.killed-job-wake).
-func (e *Engine) releaseGate() (next, killed string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	next = e.nextGateLocked()
+func (g *Guard) releaseGate() (next, killed string) {
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
+	next = g.nextGateLocked()
 	if next == "" {
 		return "", ""
 	}
-	if e.load.gateReleased == nil {
-		e.load.gateReleased = map[string]gateTurn{}
+	if g.gateReleased == nil {
+		g.gateReleased = map[string]gateTurn{}
 	}
-	turn := e.load.gateHeld[next]
-	e.load.gateReleased[next] = turn
-	delete(e.load.gateHeld, next)
+	turn := g.gateHeld[next]
+	g.gateReleased[next] = turn
+	delete(g.gateHeld, next)
 	return next, turn.killed
 }
 
@@ -180,20 +180,20 @@ func (e *Engine) releaseGate() (next, killed string) {
 // release woke such threads, and their rerun was queued behind four others.
 // Now the release puts the thread in the pool's queue, and the pool's grant is
 // its one wake. false when it is queued: the gate does not wake it.
-func (e *Engine) admitReleased(th string) bool {
-	if e.Slots == nil || e.Slots.Off() {
+func (g *Guard) admitReleased(th string) bool {
+	if g.Slots == nil || g.Slots.Off() {
 		return true
 	}
-	if _, ok := e.Slots.Holding(th); ok {
+	if _, ok := g.Slots.Holding(th); ok {
 		return true
 	}
-	e.mu.Lock()
-	turn := e.load.gateReleased[th]
+	g.engineMu.Lock()
+	turn := g.gateReleased[th]
 	class := turn.class
-	_, rerun := e.load.rerunWait[th]
-	t := e.threads[th]
-	e.mu.Unlock()
-	if class == "" || t == nil || (!rerun && e.HeavySoft != nil && e.HeavySoft(class)) {
+	_, rerun := g.rerunWait[th]
+	t := g.host.threadLocked(th)
+	g.engineMu.Unlock()
+	if class == "" || t == nil || (!rerun && g.HeavySoft != nil && g.HeavySoft(class)) {
 		return true // a learned command never queues: its rerun runs or takes a free share
 	}
 	if turn.killed != "" && !rerun {
@@ -201,24 +201,24 @@ func (e *Engine) admitReleased(th string) bool {
 		// admits, and its rerun does not wait there; it is woken as before.
 		return true
 	}
-	if turn.killed != "" && e.HeldCall(th) {
+	if turn.killed != "" && g.HeldCall(th) {
 		// V0.killed-wake-held-call: another command waits in its call. The
 		// release signals it, and it asks the pool itself; the pool's grant
 		// would go to that call, so the release carries the killed job's wake.
 		return true
 	}
-	held, _ := e.Slots.Acquire(th, heavy.KindOf(class))
-	e.syncSlotQueue()
-	e.checkSlotQueueInvariant() // V0.thread-invariants
+	held, _ := g.Slots.Acquire(th, heavy.KindOf(class))
+	g.syncSlotQueue()
+	g.host.checkSlotQueueInvariant() // V0.thread-invariants
 	if !held {
 		log.Printf("guard: the gate's release of thread=%s class=%q waits in the pool's queue", th, class)
 		return false
 	}
-	e.mu.Lock()
+	g.engineMu.Lock()
 	if !t.Running {
-		e.load.slotIdle[th] = e.Now() // an admission its agent never uses goes back
+		g.slotIdle[th] = g.host.Now() // an admission its agent never uses goes back
 	}
-	e.mu.Unlock()
+	g.engineMu.Unlock()
 	return true
 }
 
@@ -235,64 +235,64 @@ func (e *Engine) admitReleased(th string) bool {
 // the gate still paces, and the gate does not wake it again. The pool
 // admitted it into the room it has now, as it does any other grant.
 // true: the gate holds it, do not wake it.
-func (e *Engine) gateTakesGrant(thread, kind string) bool {
-	e.load.heavyMu.Lock()
-	class := e.load.heavyClass[thread]
-	e.load.heavyMu.Unlock()
+func (g *Guard) gateTakesGrant(thread, kind string) bool {
+	g.heavyMu.Lock()
+	class := g.heavyClass[thread]
+	g.heavyMu.Unlock()
 	if class == "" {
 		class = kind
 	}
-	entry := e.rerunEntry(class) // V0.killed-wake-held-call: outside e.mu
-	e.mu.Lock()
-	turn, held := e.load.gateHeld[thread]
-	if !e.load.gs.Short {
+	entry := g.rerunEntry(class) // V0.killed-wake-held-call: outside g.mu
+	g.engineMu.Lock()
+	turn, held := g.gateHeld[thread]
+	if !g.gs.Short {
 		owed := "" // V0.killed-wake-held-call
 		if held && turn.killed != "" && !rerunOf(turn.killed, class, entry) {
 			owed = turn.killed
 		}
 		turn.killed = ""
-		if held || len(e.load.gateHeld) > 0 {
+		if held || len(g.gateHeld) > 0 {
 			if !held {
-				if t, ok := e.load.gateReleased[thread]; ok {
+				if t, ok := g.gateReleased[thread]; ok {
 					turn = t
 				} else {
-					e.load.gateSeq++
-					turn = gateTurn{at: e.Now(), seq: e.load.gateSeq}
+					g.gateSeq++
+					turn = gateTurn{at: g.host.Now(), seq: g.gateSeq}
 				}
 			}
-			if e.load.gateReleased == nil {
-				e.load.gateReleased = map[string]gateTurn{}
+			if g.gateReleased == nil {
+				g.gateReleased = map[string]gateTurn{}
 			}
-			e.load.gateReleased[thread] = turn
-			delete(e.load.gateHeld, thread)
+			g.gateReleased[thread] = turn
+			delete(g.gateHeld, thread)
 		}
-		e.mu.Unlock()
+		g.engineMu.Unlock()
 		if held {
-			e.setGateHold(thread, "") // V0.gate-hold-visible: its turn came
+			g.setGateHold(thread, "") // V0.gate-hold-visible: its turn came
 		}
 		if owed != "" {
 			// V0.killed-wake-held-call: the grant is for another command; the
 			// job Fyr killed is still owed its wake, and memory has recovered.
-			e.applySlotPause(thread, map[string]any{"retry": true, "rerun": owed})
+			g.applySlotPause(thread, map[string]any{"retry": true, "rerun": owed})
 		}
 		return false
 	}
-	if e.load.gateHeld == nil {
-		e.load.gateHeld = map[string]gateTurn{}
+	if g.gateHeld == nil {
+		g.gateHeld = map[string]gateTurn{}
 	}
 	if !held {
-		t, ok := e.load.gateReleased[thread]
+		t, ok := g.gateReleased[thread]
 		if !ok {
-			e.load.gateSeq++
-			t = gateTurn{at: e.Now(), seq: e.load.gateSeq}
+			g.gateSeq++
+			t = gateTurn{at: g.host.Now(), seq: g.gateSeq}
 		}
 		t.class, t.killed = class, ""
-		e.load.gateHeld[thread] = t
-		delete(e.load.gateReleased, thread)
+		g.gateHeld[thread] = t
+		delete(g.gateReleased, thread)
 	}
-	e.mu.Unlock()
+	g.engineMu.Unlock()
 	log.Printf("guard: the pool admitted thread=%s class=%q while memory is short and the gate holds it: it is woken when memory has recovered and its turn comes", thread, class)
-	e.setGateHold(thread, fmt.Sprintf("memory is short on %s; the %s command runs when it recovers", e.hostName(), class))
+	g.setGateHold(thread, fmt.Sprintf("memory is short on %s; the %s command runs when it recovers", g.host.hostName(), class))
 	return true
 }
 
@@ -302,41 +302,41 @@ func (e *Engine) gateTakesGrant(thread, kind string) bool {
 // queue, so nothing else would wake it, and the thread looked finished. Held
 // here, it shows as waiting on the host, and the gate's release wakes it
 // once, as for a command the gate held. A thread already held keeps its place.
-func (e *Engine) holdKilled(thread, job string) {
-	e.mu.Lock()
-	if !e.known(thread) {
-		e.mu.Unlock()
+func (g *Guard) holdKilled(thread, job string) {
+	g.engineMu.Lock()
+	if !g.host.known(thread) {
+		g.engineMu.Unlock()
 		return
 	}
-	if e.load.gateHeld == nil {
-		e.load.gateHeld = map[string]gateTurn{}
+	if g.gateHeld == nil {
+		g.gateHeld = map[string]gateTurn{}
 	}
-	if _, held := e.load.gateHeld[thread]; held {
-		e.mu.Unlock()
+	if _, held := g.gateHeld[thread]; held {
+		g.engineMu.Unlock()
 		return
 	}
-	turn, released := e.load.gateReleased[thread]
+	turn, released := g.gateReleased[thread]
 	if !released {
-		e.load.gateSeq++
-		turn = gateTurn{at: e.Now(), seq: e.load.gateSeq}
+		g.gateSeq++
+		turn = gateTurn{at: g.host.Now(), seq: g.gateSeq}
 	}
-	delete(e.load.gateReleased, thread)
+	delete(g.gateReleased, thread)
 	turn.class, turn.killed = job, job
-	e.load.gateHeld[thread] = turn
-	e.mu.Unlock()
-	e.setGateHold(thread, fmt.Sprintf("Fyr killed its heavy job (%s) to free memory on %s; it is told to run it again once memory has recovered", job, e.hostName()))
+	g.gateHeld[thread] = turn
+	g.engineMu.Unlock()
+	g.setGateHold(thread, fmt.Sprintf("Fyr killed its heavy job (%s) to free memory on %s; it is told to run it again once memory has recovered", job, g.host.hostName()))
 }
 
 // nextGateLocked is the held thread the gate releases next, dropping the
 // deleted ones. Under mu.
-func (e *Engine) nextGateLocked() string {
+func (g *Guard) nextGateLocked() string {
 	next := ""
-	for th := range e.load.gateHeld {
-		if !e.known(th) { // deleted: no agent to run it again
-			delete(e.load.gateHeld, th)
+	for th := range g.gateHeld {
+		if !g.host.known(th) { // deleted: no agent to run it again
+			delete(g.gateHeld, th)
 			continue
 		}
-		if next == "" || e.gateBefore(th, next) {
+		if next == "" || g.gateBefore(th, next) {
 			next = th
 		}
 	}
@@ -346,15 +346,15 @@ func (e *Engine) nextGateLocked() string {
 // gateNext is the memory the next held command is predicted to take, as
 // admission predicts it (its class's learned peak, else the prior), 0 when
 // none is held or no prediction is wired (V0.gate-release-room).
-func (e *Engine) gateNext() uint64 {
-	e.mu.Lock()
-	th := e.nextGateLocked()
-	class := e.load.gateHeld[th].class
-	e.mu.Unlock()
-	if th == "" || e.SlotClassNeed == nil {
+func (g *Guard) gateNext() uint64 {
+	g.engineMu.Lock()
+	th := g.nextGateLocked()
+	class := g.gateHeld[th].class
+	g.engineMu.Unlock()
+	if th == "" || g.SlotClassNeed == nil {
 		return 0
 	}
-	return e.SlotClassNeed(th, class).Mem
+	return g.SlotClassNeed(th, class).Mem
 }
 
 // gateTurn is a held thread's place at the gate: when it was first held, and
@@ -374,15 +374,15 @@ type gateTurn struct {
 // the owner's Run now (V0.heavy-queue), then the higher project priority
 // (V0.project-priority), then the one that has waited longest, then the one
 // held first. Under mu.
-func (e *Engine) gateBefore(a, b string) bool {
+func (g *Guard) gateBefore(a, b string) bool {
 	// V0.heavy-queue: the owner's Run now first, the latest press first.
-	if fa, fb := e.load.heavyFront[a], e.load.heavyFront[b]; fa != fb {
+	if fa, fb := g.heavyFront[a], g.heavyFront[b]; fa != fb {
 		return fa > fb
 	}
-	if ra, rb := e.ProjectRank(a), e.ProjectRank(b); ra != rb {
+	if ra, rb := g.host.ProjectRank(a), g.host.ProjectRank(b); ra != rb {
 		return ra > rb
 	}
-	ta, tb := e.load.gateHeld[a], e.load.gateHeld[b]
+	ta, tb := g.gateHeld[a], g.gateHeld[b]
 	if !ta.at.Equal(tb.at) {
 		return ta.at.Before(tb.at)
 	}
@@ -391,23 +391,23 @@ func (e *Engine) gateBefore(a, b string) bool {
 
 // keepRerunKills writes the rerunnable classes' kills of the last hour to the
 // store (V0.survive-update).
-func (e *Engine) keepRerunKills(kills map[string][]time.Time) {
-	if e.st == nil {
+func (g *Guard) keepRerunKills(kills map[string][]time.Time) {
+	if g.kv == nil {
 		return
 	}
 	if len(kills) == 0 {
-		e.st.SetKV(rerunKillsKey, "")
+		g.kv.SetKV(rerunKillsKey, "")
 		return
 	}
 	if b, err := json.Marshal(kills); err == nil {
-		e.st.SetKV(rerunKillsKey, string(b))
+		g.kv.SetKV(rerunKillsKey, string(b))
 	}
 }
 
 // guardView answers guard.View from the engine's dependencies, each question
 // once per tick: every call of guard.Tick in one tick reads the same answer.
 type guardView struct {
-	e    *Engine
+	g    *Guard
 	memo map[string]any
 }
 
@@ -436,50 +436,50 @@ type wallRead struct {
 
 func (v *guardView) Growth(th string) uint64 {
 	return once(v, "growth:"+th, func() uint64 {
-		if v.e.SlotGrowth == nil {
+		if v.g.SlotGrowth == nil {
 			return 0
 		}
-		return v.e.SlotGrowth(th)
+		return v.g.SlotGrowth(th)
 	})
 }
 
 func (v *guardView) Mem(th string) uint64 {
 	return once(v, "mem:"+th, func() uint64 {
-		if v.e.SlotMem == nil {
+		if v.g.SlotMem == nil {
 			return 0
 		}
-		return v.e.SlotMem(th)
+		return v.g.SlotMem(th)
 	})
 }
 
 func (v *guardView) Service(th string) bool {
-	return once(v, "service:"+th, func() bool { return v.e.GuardService != nil && v.e.GuardService(th) })
+	return once(v, "service:"+th, func() bool { return v.g.GuardService != nil && v.g.GuardService(th) })
 }
 
 func (v *guardView) Empty(th string, undeclared bool) bool {
 	if undeclared {
-		return once(v, "uempty:"+th, func() bool { return v.e.UndeclaredEmpty != nil && v.e.UndeclaredEmpty(th) })
+		return once(v, "uempty:"+th, func() bool { return v.g.UndeclaredEmpty != nil && v.g.UndeclaredEmpty(th) })
 	}
-	return once(v, "empty:"+th, func() bool { return v.e.SlotEmpty != nil && v.e.SlotEmpty(th) })
+	return once(v, "empty:"+th, func() bool { return v.g.SlotEmpty != nil && v.g.SlotEmpty(th) })
 }
 
 func (v *guardView) RootsMem(th string) (uint64, bool) {
 	r := once(v, "roots:"+th, func() usecRead {
-		if v.e.UndeclaredRootsMem == nil {
+		if v.g.UndeclaredRootsMem == nil {
 			return usecRead{}
 		}
-		m, ok := v.e.UndeclaredRootsMem(th)
+		m, ok := v.g.UndeclaredRootsMem(th)
 		return usecRead{m, ok}
 	})
 	return r.u, r.ok
 }
 
 func (v *guardView) Units(th string) []resource.WorkUnit {
-	return once(v, "units:"+th, func() []resource.WorkUnit { return v.e.workUnits(th) })
+	return once(v, "units:"+th, func() []resource.WorkUnit { return v.g.workUnits(th) })
 }
 
 func (v *guardView) Faults(th string) uint64 {
-	return once(v, "faults:"+th, func() uint64 { return v.e.majorFaults(th) })
+	return once(v, "faults:"+th, func() uint64 { return v.g.majorFaults(th) })
 }
 
 func (v *guardView) FrozenUsec(th string, undeclared bool) (uint64, bool) {
@@ -488,10 +488,10 @@ func (v *guardView) FrozenUsec(th string, undeclared bool) (uint64, bool) {
 		key = "uusec:" + th
 	}
 	r := once(v, key, func() usecRead {
-		if v.e.FrozenUsec == nil {
+		if v.g.FrozenUsec == nil {
 			return usecRead{}
 		}
-		u, ok := v.e.FrozenUsec(th, undeclared)
+		u, ok := v.g.FrozenUsec(th, undeclared)
 		return usecRead{u, ok}
 	})
 	return r.u, r.ok
@@ -499,10 +499,10 @@ func (v *guardView) FrozenUsec(th string, undeclared bool) (uint64, bool) {
 
 func (v *guardView) Wall(th string) (time.Duration, bool) {
 	r := once(v, "wall:"+th, func() wallRead {
-		if v.e.RerunWall == nil {
+		if v.g.RerunWall == nil {
 			return wallRead{}
 		}
-		d, ok := v.e.RerunWall(th)
+		d, ok := v.g.RerunWall(th)
 		return wallRead{d, ok}
 	})
 	return r.d, r.ok
@@ -510,58 +510,58 @@ func (v *guardView) Wall(th string) (time.Duration, bool) {
 
 func (v *guardView) Class(th string) string {
 	return once(v, "class:"+th, func() string {
-		v.e.load.heavyMu.Lock()
-		defer v.e.load.heavyMu.Unlock()
-		return v.e.load.heavyClass[th]
+		v.g.heavyMu.Lock()
+		defer v.g.heavyMu.Unlock()
+		return v.g.heavyClass[th]
 	})
 }
 
 func (v *guardView) Rerunnable(class, command string) string {
-	if v.e.RerunMatch == nil || v.e.JobKill == nil {
+	if v.g.RerunMatch == nil || v.g.JobKill == nil {
 		return ""
 	}
-	return once(v, "rerun:"+class+"\x00"+command, func() string { return v.e.RerunMatch(class, command) })
+	return once(v, "rerun:"+class+"\x00"+command, func() string { return v.g.RerunMatch(class, command) })
 }
 
 func (v *guardView) Exists(th string) bool {
 	return once(v, "exists:"+th, func() bool {
-		v.e.mu.Lock()
-		defer v.e.mu.Unlock()
-		return v.e.known(th)
+		v.g.engineMu.Lock()
+		defer v.g.engineMu.Unlock()
+		return v.g.host.known(th)
 	})
 }
 
 // Rank is the thread's project priority (V0.guard-priority). ProjectRank
 // takes no lock.
-func (v *guardView) Rank(th string) int { return v.e.ProjectRank(th) }
+func (v *guardView) Rank(th string) int { return v.g.host.ProjectRank(th) }
 
 // setFrozen records on the thread that the guard froze its slotted job or its
 // undeclared work (why), or thawed it ("").
-func (e *Engine) setFrozen(thread string, undeclared bool, why string) {
+func (g *Guard) setFrozen(thread string, undeclared bool, why string) {
 	key := "job"
 	if undeclared {
 		key = "work"
 	}
-	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindFrozen, Thread: thread, Args: core.FrozenArgs{Key: key, Why: why}}); err != nil {
+	if _, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindFrozen, Thread: thread, Args: core.FrozenArgs{Key: key, Why: why}}); err != nil {
 		log.Printf("frozen %s: %v", thread, err)
 	}
 }
 
 // slotNotice records a slot event for the thread's agent (decision 0029).
-func (e *Engine) slotNotice(owner string, d map[string]any) {
+func (g *Guard) slotNotice(owner string, d map[string]any) {
 	if k, _ := d["rerun"].(string); k != "" && d["retry"] == true {
 		// V0.killed-wake-held-call: the release of a killed job's thread.
 		// A call held meanwhile is another command: it runs now, and the
 		// killed job is still owed its wake, to the agent the kill told.
-		e.wakeHeld(owner)
-		e.applySlotPause(owner, d)
+		g.wakeHeld(owner)
+		g.applySlotPause(owner, d)
 		return
 	}
-	if d["retry"] == true && e.wakeHeld(owner) {
+	if d["retry"] == true && g.wakeHeld(owner) {
 		return // V0.heavy-hold-in-call: the held call runs the command itself
 	}
 	if d["retry"] == true { // V0.subagent-admission: the held command's actor
-		by, kept := e.routeToSubagent(owner, subWake{retry: true})
+		by, kept := g.routeToSubagent(owner, subWake{retry: true})
 		if kept {
 			return
 		}
@@ -569,15 +569,15 @@ func (e *Engine) slotNotice(owner string, d map[string]any) {
 			d = map[string]any{"retry": true, "agent": by.ID, "agentType": by.Type}
 		}
 	}
-	e.applySlotPause(owner, d)
+	g.applySlotPause(owner, d)
 }
 
-func (e *Engine) applySlotPause(owner string, d map[string]any) {
+func (g *Guard) applySlotPause(owner string, d map[string]any) {
 	if _, ok := d["paused"].(string); ok {
 		// V0.freeze-visible: the row says the work is frozen, not running.
-		e.setFrozen(owner, core.FreezeKey(d["work"]) == "work", fmt.Sprintf("memory is short on %s; it resumes when memory recovers", e.hostName()))
+		g.setFrozen(owner, core.FreezeKey(d["work"]) == "work", fmt.Sprintf("memory is short on %s; it resumes when memory recovers", g.host.hostName()))
 	}
-	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotPause, Thread: owner, Args: d}); err != nil {
+	if _, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotPause, Thread: owner, Args: d}); err != nil {
 		log.Printf("slot pause %s: %v", owner, err)
 	}
 }
@@ -588,8 +588,8 @@ func (e *Engine) applySlotPause(owner string, d map[string]any) {
 // oomd ended the agent and fyrd ended its work (group "cli", by "oomd",
 // ended the processes fyrd killed). class and peak: the job's class and what
 // it learned (bytes), reached its cgroup's memory.peak; 0 when unknown.
-func (e *Engine) MemoryKilled(thread, group, by, class string, peak, reached uint64, ended int) {
-	if _, ok := e.Thread(thread); !ok {
+func (g *Guard) MemoryKilled(thread, group, by, class string, peak, reached uint64, ended int) {
+	if _, ok := g.host.Thread(thread); !ok {
 		return
 	}
 	d := map[string]any{"oom": group, "by": by, "work": group == "undeclared"}
@@ -605,5 +605,5 @@ func (e *Engine) MemoryKilled(thread, group, by, class string, peak, reached uin
 	if ended > 0 {
 		d["procs"] = float64(ended)
 	}
-	e.slotNotice(thread, d)
+	g.slotNotice(thread, d)
 }

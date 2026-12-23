@@ -223,7 +223,7 @@ func TestRerunAClassKilledThreeTimesInAnHourIsFrozenInstead(t *testing.T) {
 	}
 	// An hour after the first kill it may be killed again.
 	setClock(now, now.Add(time.Hour))
-	if len(guard.Recent(e.load.gs.RerunKills["make test"], *now)) >= guard.RerunCap {
+	if len(guard.Recent(e.Guard.gs.RerunKills["make test"], *now)) >= guard.RerunCap {
 		t.Fatal("still capped after the hour")
 	}
 }
