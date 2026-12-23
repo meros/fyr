@@ -1,5 +1,7 @@
 # V0.runs-fold: a run that ended is one line and its last message; everything in it opens with a press
 
+*Amended by V0.remove-catch-up: "Where you left off" (3) is gone; a fold opens only by a press on its line.*
+
 → V0.41, V0.messages-never-fold, V0.midrun-answer, decision 0011, [`INFORMATION.md`](../INFORMATION.md) (principles 9 and 10). SPEC 13.5.
 
 Why: V0.messages-never-fold kept every message of a run in sight, because findings had disappeared behind a fold. Most runs are now started by another thread or by a notice of Fyr, and most of what an agent writes during a run tells how the work goes, so the conversation became a long scroll past it. The owner chose that every run folds, on two conditions: the agent knows it, and all of it can be opened.

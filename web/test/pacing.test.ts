@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.41: pacing. The outcome reads at full weight; the work folds into one line per stretch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation, entryOf, pace, roles, liveRun, type Entry } from "../src/features/thread/conversation.ts";
+import { buildConversation, pace, roles, liveRun, type Entry } from "../src/features/thread/conversation.ts";
 
 let seq = 0;
 const ev = (type: string, data: unknown, sec?: number) => {
@@ -304,12 +304,10 @@ test("a run that was stopped keeps its own end line", () => {
   assert.deepEqual(shape(pace(buildConversation(longRun({ interrupted: true, durationMs: 60_000 })))), ["fold(assistant,tools,assistant,tools)", "outcome:assistant:It works.", "end:run"]);
 });
 
-test("a message the owner may be reading does not fold; a jump finds the fold that holds a message", () => {
+test("a message the owner may be reading does not fold", () => {
   const items = buildConversation(longRun({ durationMs: 60_000 }));
   const second = items.find((i) => i.kind === "assistant" && i.text === "Now I fix it.")!;
   assert.deepEqual(shape(pace(items, { keep: new Set([second.key]) })), ["fold(assistant,tools)", "process:assistant:Now I fix it.", "process:tools", "outcome:assistant:It works."]);
-  const holder = entryOf(pace(items), second.key);
-  assert.equal(holder?.kind, "fold");
 });
 
 test("a message of another thread, read during a run, folds; one that starts a run stays", () => {

@@ -1,5 +1,7 @@
 # V0.owner-words: the owner reads what goes on, never the machine's text for it
 
+*Amended by V0.remove-catch-up: the block of (8) is gone.*
+
 → V0.21 (the activity line), V0.watch-waits, V0.wakeups-via-watch, V0.195, V0.merge-brief, V0.notification-polish, V0.catch-up, V0.stall-dismiss-all, V0.run-cards-in-conversation, V0.merge-label, V0.home-next-decision, [`INFORMATION.md`](../INFORMATION.md). SPEC 6.2a, 13.1 (U17, U27), 13.5.
 
 Why: each screen was looked at with real data, desktop and phone, in the situations the owner meets. The facts were mostly there, but the wrong one stood first or it was in the host's own code. A moving row read "Running SP=/tmp/…"; a wait read "waits for deploy:prod ok on PR #12"; a merge row said "Merge #12" and nothing of what it changes, although the agent's brief says it in one line; "Since you looked" said "effect"; a stall that had ended stayed red on every screen for a day.

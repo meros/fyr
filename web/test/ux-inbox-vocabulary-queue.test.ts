@@ -14,7 +14,6 @@ import { normalizeLoad, syncQueueFromSlots, type HostLoad } from "../src/feature
 import { entryText, hostQueue, threadEntry } from "../src/features/hosts/heavy-queue.ts";
 import { slotQueue } from "../src/features/inbox/slot-queue.ts";
 import { columns } from "../src/features/changes/board.ts";
-import { catchUp } from "../src/features/inbox/catch-up.ts";
 import { invariantRows } from "../src/features/hosts/invariants.ts";
 import { changeChip } from "../src/features/thread/offers.ts";
 import { decodeSectionOpen } from "../src/features/inbox/selection.ts";
@@ -25,7 +24,7 @@ import { mount, withMount } from "./dom.ts";
 import { ApiContext } from "../src/api/api-context.ts";
 import type { Api } from "../src/api/contract.ts";
 import { InboxSections } from "../src/features/inbox/inbox-sections.tsx";
-import { CatchUpBlock, JumpBar } from "../src/features/thread/conversation-ui.tsx";
+import { JumpBar } from "../src/features/thread/conversation-ui.tsx";
 import { HomeScreen } from "../src/features/inbox/home-ui.tsx";
 import { LoadRail, LoadSheetBody } from "../src/features/hosts/load-ui.tsx";
 import type { Thread } from "../src/state/types/thread.ts";
@@ -117,29 +116,15 @@ test("Pillar 3.1: ThreadRow unifies NeedsRowBody and OneRowBody with uniform Pin
   );
 });
 
-test("Pillar 3.2: single Your move vocabulary across Board, Catch-up, JumpBar, Invariants, and chips", () => {
+test("Pillar 3.2: single Your move vocabulary across Board, JumpBar, Invariants, and chips", () => {
   const boardCols = columns([], false);
   assert.equal(boardCols[0].key, "needs");
   assert.equal(boardCols[0].label, "Your move");
-
-  const cu = catchUp({
-    since: 100,
-    items: [{ kind: "assistant", key: "m1", text: "Done", at: 200 }],
-    move: "1 question · Which store?",
-    changes: [],
-    docked: false,
-  });
-  assert.equal(cu?.asks, "1 question · Which store?");
 
   withMount(h(JumpBar, { can: { prev: false, next: false, own: false, needs: 2 }, fresh: 0, onJump() {}, onEnd() {} }), (m) => {
     assert.equal(m.one(".cv-jn").text, "Your move · 2", "the jump bar's next card");
     assert.doesNotMatch(m.text(), /Needs you/);
   });
-  withMount(h(CatchUpBlock, { cu: cu!, since: 100, now: 200, onFrom() {}, onClose() {} }), (m) => {
-    assert.equal(m.one(".cu-ask .cu-k").text, "Your move", "the catch-up's ask");
-    assert.doesNotMatch(m.text(), /Needs you/);
-  });
-
   const invHost: HostLoad = {
     host: "host-a",
     cores: 8,

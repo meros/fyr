@@ -279,8 +279,6 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
   const delivery = useMemo(() => ({ cancel: async (messageId: string) => runLatest("thread.cancelMessage", { messageId }), resend: sendLatest, reads }), [runLatest, sendLatest, reads]);
   const cards = useMemo(() => ({ t, onRun: runLatest }), [t, runLatest]);
   const strip = useMemo(() => <Filmstrip cards={previews} threadRef={t.id} />, [previews, t.id]);
-  // Conversation only shows CatchUpBlock's "N min ago" label, which changes once per minute, not every 15 s tick.
-  const nowMinute = Math.floor(now / 60_000) * 60_000;
   return (
     <>
       {tab === "view" && <LiveViewPanel t={t} now={now} onPress={(text) => send({ text, from: "view" })} onAction={viewAction} />}
@@ -290,7 +288,6 @@ export function ThreadTabBody({ t, tab, setTab, prs, activePr, onSelectPr, event
           // V0.quota-account-out: a kept message is unread too, not read
           outbox={outbox}
           events={events}
-          now={nowMinute}
           onAtEnd={onAtEndLatest}
           threadId={t.id}
           onEarlier={stableOnEarlier}

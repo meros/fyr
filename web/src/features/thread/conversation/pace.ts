@@ -145,11 +145,6 @@ function withTime(entries: Entry[]): Entry[] {
   return drop.size ? out.filter((_, i) => !drop.has(i)) : entries;
 }
 
-/** The entry that shows the item: its own, or the fold that holds it. */
-export function entryOf(entries: readonly Entry[], key: string): Entry | undefined {
-  return entries.find((e) => e.key === key || (e.kind === "fold" && e.items.some((it) => it.key === key)));
-}
-
 /** V0.midrun-answer: a fold that holds the agent's text says so first ("4 messages · ran 5 commands"); messages from
  *  other threads are counted apart. */
 function foldText(s: Item[], calls: ToolCall[], steps: number): string {

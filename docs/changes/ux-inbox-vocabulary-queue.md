@@ -1,5 +1,7 @@
 # V0.ux-inbox-vocabulary-queue: 5-section Finished inbox (g1–g5), Your move vocabulary, interactive Rail host popover and Home de-dup
 
+*Amended by V0.remove-catch-up: the catch-up block is gone, so (4) no longer covers it.*
+
 *Amended by V0.hold-and-stopped: Stopped is a section of its own between Your move and Finished, so the keys are `g1` to `g6`.*
 
 → decision 0049 (Pillar 3), V0.your-move, V0.189, V0.196, V0.heavy-queue, V0.home-next-decision. *Amends V0.189 (merges `Finished, unread` and `Finished, seen` into `Finished` with unread rows sorted first), V0.48 / V0.196 (removes the split 10 s header auto-hide timer), V0.heavy-queue (normalizes legacy slots at decode and makes the desktop Rail host popover interactive), and V0.home-next-decision (de-duplicates desktop `HomeScreen` when the inbox list is open).*
