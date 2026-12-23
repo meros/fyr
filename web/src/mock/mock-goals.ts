@@ -2,6 +2,7 @@
 // its threads and their changes (internal/core/goalview.go); this is that rule in short, so a press in the mock moves
 // the row, the page and the round as it does on a host. It starts with no goals unless the address asks for them.
 import type { ThreadDTO } from "../state/types/thread.ts";
+import { NOT_RUNNING, base } from "./mock-fixtures.ts";
 
 interface Point {
   id: string;
@@ -12,6 +13,9 @@ interface Point {
   threads: string[];
   /** the fixture's word for a point whose changes have landed */
   landed?: boolean;
+  /** V0.goal-progress: how many of the changes behind it landed, and what is missing once nobody works on it */
+  part?: [landed: number, work: number];
+  missing?: string;
 }
 interface Rec {
   id: string;
@@ -32,6 +36,60 @@ type Reply = { ok: boolean; error?: string; threadId?: string; result?: Record<s
 type Args = Record<string, unknown>;
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** V0.goal-progress: ?mock=rail&goals=big: a goal some days old: eleven points, thirty threads, most of them settled. */
+const BIG: { point: number; title: string; at: "done" | "said" | "wait" | "ask"; line?: string }[] = [
+  ...["Read the old importer", "Column types for the reader", "Quoted fields and line breaks", "A fast path for plain files"].map((title) => ({ point: 1, title, at: "done" as const })),
+  ...["Orders move to the new table", "Backfill the orders of last year", "Drop the second index", "Two writes in one transaction", "A check of every shop's totals"].map((title) => ({ point: 2, title, at: "done" as const })),
+  { point: 2, title: "Backfill the largest shops one at a time", at: "said", line: "Two of the five large shops are moved; the third runs now." },
+  { point: 2, title: "Turn off the old orders table", at: "wait", line: "On hold: waits for the backfill" },
+  ...["Currency per shop", "Rounding as the bank does it"].map((title) => ({ point: 3, title, at: "done" as const })),
+  { point: 4, title: "The import page on a phone", at: "ask" },
+  { point: 5, title: "Errors name the row and the column", at: "wait", line: "Waiting for PR #118 to reach prod" },
+  { point: 6, title: "Import a file by mail", at: "done" },
+  { point: 7, title: "A log of every import", at: "said", line: "Writing the test for an import that stops halfway." },
+  ...["Search in the log", "Remove an import again"].map((title) => ({ point: 8, title, at: "done" as const })),
+  ...["A plan for the switch", "Rename the settings", "Fix a flaky upload test"].map((title) => ({ point: 0, title, at: "done" as const })),
+];
+export function bigGoalThreads(now: number): ThreadDTO[] {
+  const lead = base("t_big", "Plan the new importer", now, 6, { running: true, runStartedAt: new Date(now - 6 * 60_000).toISOString(), attention: { state: "working", section: "working", reason: "" }, said: "**8 of 11 points are close:** the orders of two large shops are left, and the phone page waits for your choice of layout.", activity: "Reading another thread" });
+  return [
+    lead,
+    ...BIG.map((x, i): ThreadDTO => {
+      const ago = x.at === "done" ? 300 + i * 70 : 3 + i;
+      const when = new Date(now - ago * 60_000).toISOString();
+      const attention: ThreadDTO["attention"] = x.at === "done" ? { state: "settled", section: "settled", reason: "" } : x.at === "said" ? { state: "working", section: "working", reason: "" } : x.at === "wait" ? { state: "waiting", section: "working", reason: x.line! } : { state: "asking", section: "needs", group: "answer", reason: "" };
+      return base(`t_big${i}`, x.title, now, ago, {
+        unavailable: { ...NOT_RUNNING }, attention, summary: x.line ?? "Merged and checked.",
+        ...(x.at === "done" ? { settledAt: when } : x.at === "said" ? { running: true, runStartedAt: when, said: x.line } : {}),
+        ...(x.at === "ask" ? { decisions: [{ id: `d_big${i}`, kind: "ask", createdAt: when, questions: [{ question: "Should the phone show the errors above the file or below it?", header: "Layout", options: [{ label: "Above", recommended: true }, { label: "Below" }] }] }] } : {}),
+      } as Partial<ThreadDTO>);
+    }),
+  ];
+}
+
+function bigGoal(now: number): Rec {
+  const at = (min: number) => new Date(now - min * 60_000).toISOString();
+  const of = (n: number) => BIG.flatMap((x, i) => (x.point === n ? [`t_big${i}`] : []));
+  const pt = (n: number, text: string, more: Partial<Point> = {}): Point => ({ id: `p${n}`, text, by: "claude", threads: of(n), ...more });
+  return {
+    id: "goal_big", title: "Shops can import their orders without our help", titleBy: "owner", lead: "t_big", threads: ["t_big", ...BIG.map((_, i) => `t_big${i}`)], removed: [], createdAt: at(4200), updatedAt: at(3),
+    rules: { settle: at(4000) }, acts: BIG.flatMap((x, i) => (x.at === "done" ? [{ thread: `t_big${i}`, rule: "settle", at: at(300 + i * 70) }] : [])),
+    points: [
+      pt(1, "A file from any of the three old systems is read without changes to it", { landed: true, part: [4, 4] }),
+      pt(2, "Every order is in the new table, for the large shops too, and the totals are the same as before", { part: [5, 7] }),
+      pt(3, "Prices keep the shop's own currency and rounding", { landed: true, part: [2, 2] }),
+      pt(4, "The import page works on a phone", { part: [0, 1] }),
+      pt(5, "An error names the row and the column", { part: [1, 1] }),
+      pt(6, "A shop can send its file by mail", { missing: "The agent says it landed, but Fyr has seen no merge", part: [0, 1] }),
+      pt(7, "The shop sees what an import did", { part: [2, 3] }),
+      pt(8, "An import can be searched for and taken back", { landed: true, part: [2, 2] }),
+      pt(9, "The old importer is removed", {}),
+      pt(10, "The guide for shops is rewritten", {}),
+      pt(11, "A shop owner did it alone while we watched", { by: "claude", check: true }),
+    ],
+  };
+}
 
 function fixture(now: number): Rec[] {
   const at = (min: number) => new Date(now - min * 60_000).toISOString();
@@ -58,7 +116,7 @@ function fixture(now: number): Rec[] {
 }
 
 export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settle: (thread: string) => void) {
-  let recs = mode ? fixture(Date.now()) : [];
+  let recs = mode === "big" ? [bigGoal(Date.now())] : mode ? fixture(Date.now()) : [];
   let next = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const iso = () => new Date().toISOString();
@@ -72,7 +130,9 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
       const [yours, moves] = [of("needs"), of("working")];
       const state = p.tickedAt || (p.landed && !p.check && !moves) ? "done" : yours ? "yours" : moves ? "moving" : "open";
       const open = yours ?? moves ?? p.threads[0];
-      return { id: p.id, text: p.text, by: p.by, check: !!p.check, tickedAt: p.tickedAt, changes: [], threads: p.threads, state, ...(open ? { open } : {}) };
+      const [landed, work] = p.part ?? (p.landed ? [1, 1] : [0, 0]);
+      const missing = state === "open" && p.threads.length ? (p.missing ?? "Its work ended, but no merged change is linked to it") : undefined;
+      return { id: p.id, text: p.text, by: p.by, check: !!p.check, tickedAt: p.tickedAt, changes: [], threads: p.threads, state, landed, work, begun: p.threads.length > 0, ...(missing ? { missing } : {}), ...(open ? { open } : {}) };
     });
     if (!moving.length && points.every((p) => p.check || p.state === "done")) for (const p of points) if (p.check && p.state === "open" && !p.threads.length) p.state = "yours";
     const needs = { answer: 0, merge: 0, run: 0, allow: 0, unblock: 0, settle: 0, check: points.filter((p) => p.check && p.state === "yours").length };
@@ -88,7 +148,7 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
     const last = mine.map((t) => t.activityAt ?? t.updatedAt).sort().at(-1) ?? g.createdAt;
     return {
       id: g.id, title: g.title, titleBy: g.titleBy, lead: g.lead, threads: g.threads, points, projectId: all.get(g.lead)?.projectId, createdAt: g.createdAt, updatedAt: g.updatedAt, finishedAt: g.finishedAt,
-      done, section: waits ? "needs" : moving.length ? "working" : "seen", needs, moving: moving.length, ready, offer, unread: mine.some((t) => t.attention.state === "done"), activityAt: last,
+      done, section: waits ? "needs" : moving.length ? "working" : "seen", needs, moving: moving.length, waiting: moving.filter((t) => t.attention.state === "waiting").length, ready, offer, unread: mine.some((t) => t.attention.state === "done"), activityAt: last,
       rules: g.rules ?? {}, acts: (g.acts ?? []).map((a, i, acts) => ({ ...a, ...(a.rule === "settle" && acts.findIndex((x) => x.thread === a.thread) === i && all.get(a.thread)?.settledAt ? { undo: true } : {}) })),
     };
   };

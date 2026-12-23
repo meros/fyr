@@ -21,7 +21,7 @@ import { LoadStrip, useLoad } from "../features/hosts/load-ui.tsx";
 import { HomeScreen } from "../features/inbox/home-ui.tsx";
 import { RoundScreen, RoundTools } from "../features/round/round-ui.tsx";
 import { useGoals } from "../app/app-goals.tsx";
-import { GoalBody, GoalMenu } from "../features/goals/goal-ui.tsx";
+import { GoalBody, GoalMenu, goalKicker } from "../features/goals/goal-ui.tsx";
 import { InboxViewSwitch } from "../features/goals/goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "../features/hosts/host-load.ts";
 import { resumeHeld } from "../features/snooze-quiet/hold.ts";
@@ -189,7 +189,7 @@ function MGoal(p: { id: string }) {
   const g = useGoals().goals.find((x) => x.id === p.id);
   return (
     <div class="m-screen m-goal">
-      <MHeader onBack={nav.back} title="Goal" right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} />} />
+      <MHeader onBack={nav.back} title={g ? goalKicker(g, store.threads, store.projects) : "Goal"} right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} />} />
       {g ? <GoalBody g={g} threads={store.threads} projects={store.projects} now={now} commands={commands} renaming={renaming} onRenamed={() => setRenaming(false)} /> : <div class="m-empty">{store.loaded ? "This goal is not here anymore." : "Loading…"}</div>}
     </div>
   );

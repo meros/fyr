@@ -305,6 +305,7 @@ const SCREENS = [
   { name: "round: nothing waits (V0.round)", url: "?mock=rail&calm=1&round", ready: "!!document.querySelector('.rd-end .st-clear')" },
   { name: "inbox with goals (V0.goals-client)", url: "?mock=1&goals=1", ready: "!!document.querySelector('.gbar')" },
   { name: "a goal (V0.goals-client)", url: "?mock=1&goals=1&goal=goal_search", field: ".m-cmp .in", ready: "!!document.querySelector('.gl')" },
+  { name: "a large goal (V0.goal-progress)", url: "?mock=rail&goals=big&goal=goal_big", field: ".m-cmp .in", ready: "!!document.querySelector('.gfold')" },
   { name: "round: finish a goal (V0.goals-client)", url: "?mock=1&calm=1&goals=1&round", ready: "!!document.querySelector('.rd .gbar')" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
@@ -10131,6 +10132,36 @@ section("V0.goals-client", async (h) => {
     }
   } catch (e) {
     failures.push(`V0.goals-client: ${e.message}`);
+  }
+});
+
+// V0.goal-progress: a large goal: finished points and settled threads are one line each until a press, a point with
+// several threads shows them in place, and the lead's words are there; a point that gets done keeps its place.
+section("V0.goal-progress", async (h) => {
+  const { openScreen, navigate, evaluate, waitFor } = h;
+  const url = "?mock=rail&goals=big&goal=goal_big";
+  const ready = "document.querySelectorAll('.gfold').length === 2";
+  const fold = (word) => `[...document.querySelectorAll('.gfold button')].find((b) => b.textContent.includes('${word}'))`;
+  try {
+    for (const phone of [false, true]) {
+      const on = phone ? "phone" : "desktop";
+      await (phone ? openScreen({ url, ready }, 390, 844) : navigate(`${origin}/${url}`, ready));
+      const at = await evaluate("({ points: document.querySelectorAll('.gp [data-point]').length, rows: document.querySelectorAll('.gt [data-id]').length, says: document.querySelector('.gl-say')?.textContent ?? '', head: document.querySelector('.gh-w').textContent, stuck: document.querySelector('[data-point=p6]').textContent, wide: document.querySelector('.gl-b').scrollWidth - document.querySelector('.gl-b').clientWidth, low: [...document.querySelectorAll('.gfold button')].some((b) => b.offsetHeight < 44) })");
+      check(at.points === 8 && at.rows === 6 && at.says.includes("8 of 11 points are close") && at.head.startsWith("3 of 11 done · 1 choice") && at.stuck.includes("Fyr has seen no merge") && at.wide <= 0 && !(phone && at.low), `V0.goal-progress ${on}: ${JSON.stringify(at)}`);
+      await evaluate("document.querySelector('[data-point=p2] .gp-t').click()");
+      await waitFor("document.querySelectorAll('[data-point=p2] .gt li').length === 7", { what: `the threads behind a point on the ${on}` });
+      await evaluate(`${fold("done")}.click()`);
+      await waitFor("document.querySelectorAll('.gp [data-point]').length === 11", { what: `the finished points on the ${on}` });
+      await evaluate(`${fold("settled")}.click()`);
+      await waitFor("document.querySelectorAll('.gt [data-id]').length === 23", { what: `the settled threads on the ${on}` });
+      const order = "[...document.querySelectorAll('[data-point]')].map((x) => x.dataset.point).join()";
+      const before = await evaluate(order);
+      await evaluate("document.querySelector('[data-point=p11] input').click()");
+      await waitFor("document.querySelector('[data-point=p11]').classList.contains('done')", { what: `the ticked check on the ${on}` });
+      check((await evaluate(order)) === before, `V0.goal-progress ${on}: a point that got done moved`);
+    }
+  } catch (e) {
+    failures.push(`V0.goal-progress: ${e.message}`);
   }
 });
 

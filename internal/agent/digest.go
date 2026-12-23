@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/toolname"
 )
 
 type toolInfo struct {
@@ -275,6 +276,37 @@ func taskList(e cli.BackgroundTasks) []core.Task {
 	return out
 }
 
+// fyrDoing says what a call to one of Fyr's own tools is, as the owner reads
+// it: they know the act, not the tool's name.
+var fyrDoing = map[string]string{
+	toolname.Ask:           "Asking you a question",
+	toolname.ChangeList:    "Reading the changes",
+	toolname.ChangeOpen:    "Opening a change",
+	toolname.ChangeRequest: "Asking for a merge",
+	toolname.ChangeUpdate:  "Updating a change",
+	toolname.FyrState:      "Reading the thread's state",
+	toolname.Goal:          "Working on the goal's list",
+	toolname.HostSetup:     "Setting up the host",
+	toolname.IssueLink:     "Linking an issue",
+	toolname.KeepProcess:   "Keeping a process running",
+	toolname.OfferAction:   "Offering a next step",
+	toolname.PRCreate:      "Opening a PR",
+	toolname.ProjectLearn:  "Updating the playbook",
+	toolname.ProjectSetup:  "Setting up the project",
+	toolname.RunRequest:    "Asking you to run a command",
+	toolname.SettleRequest: "Asking to settle",
+	toolname.ThreadHold:    "Changing what is on hold",
+	toolname.ThreadNew:     "Starting a thread",
+	toolname.ThreadRead:    "Reading another thread",
+	toolname.ThreadRename:  "Renaming the thread",
+	toolname.ThreadSend:    "Writing to another thread",
+	toolname.Threads:       "Looking at the threads",
+	toolname.ViewPublish:   "Updating the view",
+	toolname.ViewState:     "Reading the view",
+	toolname.ViewUnchanged: "Checking the view",
+	toolname.Watch:         "Setting a wait",
+}
+
 // activityLabel is the live, human-readable line for a tool call: the agent's own description when there is one, else a short
 // present-tense sentence. Bookkeeping calls return "" and leave the line.
 func activityLabel(name string, in map[string]any) string {
@@ -325,6 +357,9 @@ func activityLabel(name string, in map[string]any) string {
 					return "Showing " + core.TruncHead(t, 60)
 				}
 				return "Showing a preview"
+			}
+			if parts[0] == "fyr" && fyrDoing[parts[1]] != "" {
+				return fyrDoing[parts[1]]
 			}
 			server := parts[0]
 			switch server {
