@@ -134,7 +134,8 @@ export function workingLine(t: Thread, now?: number): string {
   }
   // V0.ci-wait-moves: every row in Moving says why it is there; a run with no activity yet says "Working", a start
   // "Starting" (the host's reason), never the project, which the row's first line already names.
-  const base = t.activity || t.attention.reason || "Working";
+  // V0.owner-words: what the agent says it does, before the one tool call that happens to run.
+  const base = t.said || t.activity || t.attention.reason || "Working";
   return running.length ? `${base} · ${runningLabel(running)}` : base;
 }
 
@@ -147,8 +148,18 @@ export function taskEventText(d: { kind?: string; type?: string; description?: s
   if (d.kind === "quiet") return `No CPU use for ${d.minutes ?? 0} min while waiting for ${what}. The agent was asked to check.`;
   if (d.kind === "reportLost") return `No report from ${what} after ${d.minutes ?? 0} min: it will not come. The agent was told.`;
   const verb = d.status === "failed" ? "failed" : d.status === "stopped" ? "stopped" : "finished";
+  // V0.owner-words: a CLI that ran a command without a name puts the whole command in its report. The line says what became
+  // of it; the command is one press away.
+  const m = /^Background command "([\s\S]*)" (?:was )?(.*)$/.exec(d.summary ?? "");
+  if (m) {
+    const how = /exit code \d+/.exec(m[2])?.[0];
+    return `${noun} ${verb}${how ? ` (${how})` : ""}${isShell(m[1]) ? "" : `: ${m[1]}`}`;
+  }
   return `${noun} ${verb}: ${d.summary || what}`;
 }
+
+/** Whether a task's name is a command line, not words: it assigns, pipes, joins commands or starts with a path. */
+const isShell = (s: string) => /[|;&$`<>{}]|\w=|\n|^\s*(?:cd |[.~/])/.test(s);
 
 /** SPEC 0.5 V0.21: the live line under a working thread, desktop and phone. */
 export function liveLine(t: Thread, now: number): string {

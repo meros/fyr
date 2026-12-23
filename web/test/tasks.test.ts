@@ -63,6 +63,10 @@ test("task events become log lines", () => {
   assert.equal(taskEventText({ kind: "ended", description: "Build", status: "failed" }), "Agent failed: Build");
   // V0.foreground-command-quiet: a background command is a command, never an agent.
   assert.equal(taskEventText({ kind: "ended", type: "local_bash", description: "Build", status: "failed" }), "Command failed: Build");
+  // V0.owner-words: never the command line itself; the CLI's words are one press away.
+  const failed = (name: string) => taskEventText({ kind: "ended", type: "local_bash", status: "failed", summary: `Background command "${name}" failed with exit code 2` });
+  assert.equal(failed("S=/tmp/x; cd /src/app && make test"), "Command failed (exit code 2)");
+  assert.equal(failed("Run the race tests"), "Command failed (exit code 2): Run the race tests");
 });
 
 // SPEC 0.5 V0.21: the live line while a thread works, the same on desktop and phone:

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockedReason, rowMeta, rowProjectName, rowState, stateNamesPr, trimEcho } from "../src/features/inbox/rows.ts";
+import { blockedReason, questionFirst, rowDetail, rowMeta, rowProjectName, rowState, stateNamesPr, trimEcho } from "../src/features/inbox/rows.ts";
 import type { Decision } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
@@ -100,4 +100,24 @@ test("a long project name is cut in the text, short ones stay whole", () => {
   assert.equal(rowProjectName({ name: "acme-platform-infrastructure" }, "", null), "acme-platform…");
   assert.equal(rowProjectName({ name: "dotfiles" }, "", null), "dotfiles");
   assert.equal(rowProjectName({ name: "exactly-14-ch!" }, "", null), "exactly-14-ch!");
+});
+
+// V0.owner-words: internal/notify/text_test.go has the same cases, so the row and the push say the same.
+test("a merge row says what the merge changes, after a risk to stop at", () => {
+  const merge = (effect: object) => asking({ kind: "effect", effect: { action: "pr.merge", args: { pr: "https://github.com/acme/web/pull/12" }, ...effect } } as Partial<Decision>);
+  assert.equal(rowState(merge({})), "Merge #12");
+  assert.equal(rowDetail(merge({ reason: "CI is green" })), "CI is green");
+  assert.equal(rowDetail(merge({ reason: "CI is green", brief: { what: "Orders load in one read", risk: "low" } })), "Orders load in one read");
+  assert.equal(rowDetail(merge({ brief: { what: "Moves every order", risk: "high" } })), "High risk: Moves every order");
+  assert.equal(rowDetail(merge({ args: { pr: "https://github.com/acme/web/pull/12", sensitive: "deploys to production" }, brief: { what: "Moves every order", risk: "high" } })), "Sensitive: Moves every order");
+  assert.equal(rowDetail(merge({ reason: "Follows #12 and #11" })), "Follows #12 and #11", "a reason that names the PR stays whole");
+});
+
+test("a long question shows the sentence that asks first; a short one as written", () => {
+  const bg = "The orders table has two indexes on the same column and the migration takes about ten minutes on the large shop. ";
+  assert.equal(questionFirst(`${bg}Drop the old one now?`), `Drop the old one now? ${bg.trim()}`);
+  assert.equal(questionFirst(`${bg}Drop the old one now? It can be made again.`), `Drop the old one now? ${bg.trim()} It can be made again.`);
+  assert.equal(questionFirst("Two indexes. Drop one?"), "Two indexes. Drop one?");
+  assert.equal(questionFirst(`Drop the old one now? ${bg}`), `Drop the old one now? ${bg.trim()}`);
+  assert.equal(questionFirst(`${bg}Tell me which one to keep.`), `${bg}Tell me which one to keep.`);
 });

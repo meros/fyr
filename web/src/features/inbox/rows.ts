@@ -8,8 +8,9 @@ import { clip, firstLine } from "../../ui/format.ts";
 import { describeEffect } from "../../app/effects.ts";
 import { onHold } from "../snooze-quiet/hold.ts";
 import { headerPrs, prForEffect, threadPrs } from "../thread/offers.ts";
-import type { AttentionState, Thread } from "../../state/types/thread.ts";
+import type { AttentionState, Decision, Thread } from "../../state/types/thread.ts";
 import type { Project } from "../../state/types/project.ts";
+import { deliveryLine, rowDelivery } from "../thread/delivery.ts";
 import { rowSummary } from "../thread/view.ts";
 
 const LABEL: Record<AttentionState, string> = {
@@ -124,8 +125,10 @@ export function stateChip(t: Thread): { word: string; why: string } {
     case "waiting":
       return { word: onHold(t) ? "On hold" : "Waiting", why: a.reason ?? "" };
     case "done":
-    case "seen":
-      return a.group === "stopped" ? { word: "Stopped", why: STOPPED_WHY } : { word: "Finished", why: "" };
+    case "seen": {
+      const delivered = rowDelivery(t);
+      return a.group === "stopped" ? { word: "Stopped", why: STOPPED_WHY } : { word: "Finished", why: delivered ? deliveryLine(delivered, t.runs).title : "" }; // V0.owner-words: what it delivered
+    }
     default:
       return { word: stateLabel(a.state), why: "" };
   }
@@ -166,9 +169,55 @@ export function stateNamesPr(t: Thread): boolean {
  *  out when it names the same PR ("Merge #12" over "Merge pull request #12 · checks are green"), and a detail that
  *  starts with the state word loses that part, or only the word when nothing follows ("API error 529: overloaded" reads "529: overloaded"). */
 export function rowDetail(t: Thread, o: { keys?: boolean } = {}): string {
+  const merge = openMerge(t);
+  // V0.owner-words: what the merge changes; the state word has the number, so without a word from the agent the PR's own title.
+  if (merge) return mergeWhy(merge) || prForEffect(t, merge)?.title || "";
   // A failure's message is never an echo of the word "Failed" ("Failed to connect" must stay whole).
   if (t.attention.state === "failed") return rowMeta(t, o);
   return trimEcho(rowState(t), rowMeta(t, o));
+}
+
+/** The merge ask that is the row's decision, or null. */
+function openMerge(t: Thread): Decision | null {
+  const d = t.attention.state === "asking" ? currentDecision(t) : null;
+  return d?.kind === "effect" && d.effect?.action === "pr.merge" ? d : null;
+}
+
+/** V0.owner-words: what a merge ask changes: the brief's line, else the agent's reason, after the risk when it is one to
+ *  stop at. internal/notify/text.go mergeWhy says the same in a push. */
+export function mergeWhy(d: Decision): string {
+  const e = d.effect;
+  const why = (e?.brief?.what ?? "").trim() || (e?.reason ?? "").trim();
+  if (!why) return "";
+  const sensitive = (e?.args as Record<string, unknown> | undefined)?.sensitive;
+  const risk = typeof sensitive === "string" && sensitive.trim() ? "Sensitive: " : e?.brief?.risk === "high" ? "High risk: " : "";
+  return risk + why;
+}
+
+/** How long a question may be and still show as written. */
+const QUESTION_MAX = 120;
+
+/** V0.owner-words: the parts of a question: the sentence that asks, and what stands before and after it. `ask` is empty
+ *  when the question is short, asks first already or has no question mark. */
+export function questionParts(q: string): { before: string; ask: string; after: string } {
+  const whole = { before: q, ask: "", after: "" };
+  if ([...q].length <= QUESTION_MAX) return whole;
+  let from = 0;
+  for (const m of [...q.matchAll(/[.?!]["')\]]?\s+/g), null]) {
+    const to = m ? m.index + m[0].length : q.length;
+    const s = q.slice(from, to).trim();
+    if (s.replace(/["')\]]+$/, "").endsWith("?")) return from === 0 ? whole : { before: q.slice(0, from).trim(), ask: s, after: q.slice(to).trim() };
+    from = to;
+  }
+  return whole;
+}
+
+/** The question on a row: the sentence that asks before its background, since the end of the line is cut.
+ *  internal/notify/text.go questionFirst says the same in a push. */
+export function questionFirst(q: string): string {
+  const one = q.split(/\s+/).filter(Boolean).join(" ");
+  const p = questionParts(one);
+  return p.ask ? [p.ask, p.before, p.after].filter(Boolean).join(" ") : one;
 }
 
 export function trimEcho(state: string, meta: string): string {
@@ -202,14 +251,15 @@ export function rowMeta(t: Thread, o: { keys?: boolean } = {}): string {
   const d = currentDecision(t);
   if (st === "asking" && d) {
     // The asker is named on the card (U25); the row keeps the question, as the design draws it.
-    if (d.kind === "ask") return d.questions?.[0]?.question ?? "";
+    if (d.kind === "ask") return questionFirst(d.questions?.[0]?.question ?? "");
     if (d.kind === "approval") {
       const a = describeApproval(d, t.cwd);
       return a.subject ? `${a.label} · ${a.subject}` : a.label;
     }
     if (d.kind === "effect") {
       const x = describeEffect(d, prForEffect(t, d));
-      return `${x.title}${x.why ? " · " + x.why : ""}`;
+      const why = d.effect?.action === "pr.merge" ? mergeWhy(d) : x.why;
+      return `${x.title}${why ? " · " + why : ""}`;
     }
   }
   // V0.thread-claims: the host's reason, which rewrites a quota failure's stale countdown; the raw message for an older host.

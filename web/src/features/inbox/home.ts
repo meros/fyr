@@ -3,7 +3,7 @@
 // looked. home-ui.tsx draws it on both fronts.
 
 import { allChanges, COLD_MS, finishedSince } from "../changes/board.ts";
-import { clockTime } from "../../ui/format.ts";
+import { clockTime, whenLabel } from "../../ui/format.ts";
 import { onHold } from "../snooze-quiet/hold.ts";
 import type { HostInfo } from "../hosts/hosts.ts";
 import { wakeChip } from "../thread/offers.ts";
@@ -60,9 +60,9 @@ export function homeRunning(threads: Thread[]): Thread[] {
   return out.sort((a, b) => Number(b.running) - Number(a.running) || since(a) - since(b));
 }
 
-/** The line a running tile shows: the live activity, else why it waits (Waiting for CI), else its state. */
+/** The line a running tile shows: what the agent says it does (V0.owner-words), the live activity, else why it waits (Waiting for CI), else its state. */
 export function runningLine(t: Thread): string {
-  return (t.running && t.activity) || rowState(t);
+  return (t.running && (t.said || t.activity)) || rowState(t);
 }
 
 type LogKind = "merged" | "done" | "settled" | "failed";
@@ -146,11 +146,11 @@ export function offLine(o: { conn: Conn; hosts: Pick<HostInfo, "name" | "online"
   return `${who} ${down.length > 1 ? "have" : "has"} not answered${when}. What you see is the last copy Fyr read and may be out of date. Fyr tries again by itself.`;
 }
 
-/** V0.home-next-decision: hosts that do not answer while others do, for the line under the hero: "host-b unreachable
- *  since 14:07". Empty when every host answers or when all are down (then the whole screen says so). */
-export function partlyDown(hosts: Pick<HostInfo, "name" | "online" | "since">[]): string[] {
+/** V0.home-next-decision: hosts that do not answer while others do, for the line under the hero: "host-b is
+ *  offline since 14:07". V0.owner-words: a fact, not an alarm: a laptop that sleeps is not broken. Empty when every host answers or when all are down (then the whole screen says so). */
+export function partlyDown(hosts: Pick<HostInfo, "name" | "online" | "since">[], now: number = Date.now()): string[] {
   if (hosts.every((h) => !h.online)) return [];
-  return hosts.filter((h) => !h.online).map((h) => `${h.name} unreachable${h.since ? ` since ${clockTime(h.since)}` : ""}`);
+  return hosts.filter((h) => !h.online).map((h) => `${h.name} is offline${h.since ? ` since ${whenLabel(h.since, now)}` : ""}`);
 }
 
 /** Midnight of `now`'s day, local time. */

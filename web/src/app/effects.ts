@@ -2,7 +2,7 @@
 // its arguments stay available as details; the card leads with words.
 import { NOT_YET } from "../features/thread/decline.ts";
 import type { Decision, PullRequest, Thread } from "../state/types/thread.ts";
-import { headLabel, shortHead } from "../features/changes/pr.ts";
+import { shortHead } from "../features/changes/pr.ts";
 
 export interface EffectText {
   /** short name for the card header and the inbox row */
@@ -74,7 +74,7 @@ export function describeEffect(d: Decision, pr?: Pick<PullRequest, "url" | "numb
       title: `Merge pull request${num ? " #" + num : ""}${title ? ": " + title : ""}`,
       why,
       happens: `${METHOD[String(args.method ?? "")] ?? "GitHub merges the branch."}${head ? ` Only commit ${head}: if the branch moved since the agent asked, Fyr refuses.` : ""} The agent gets the result.`,
-      yes: headLabel("Merge", head),
+      yes: "Merge" /* V0.owner-words: the commit it is fixed to stands in `happens` */,
       no: NOT_YET, // V0.decline-reason: Change… stands beside it (approval-view.ts)
       details,
       ...(typeof args.sensitive === "string" && args.sensitive.trim() ? { sensitive: args.sensitive.trim() } : {}),
