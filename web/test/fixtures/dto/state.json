@@ -1252,7 +1252,11 @@
               "x"
             ],
             "state": "x",
-            "open": "x"
+            "open": "x",
+            "landed": 1,
+            "work": 1,
+            "begun": true,
+            "missing": "x"
           }
         ],
         "projectId": "x",
@@ -1268,6 +1272,7 @@
           "check": 1
         },
         "moving": 1,
+        "waiting": 1,
         "ready": true,
         "offer": true,
         "unread": true,
@@ -2058,6 +2063,10 @@
     ".goals[].points[].changes[].off",
     ".goals[].points[].threads",
     ".goals[].points[].open",
+    ".goals[].points[].landed",
+    ".goals[].points[].work",
+    ".goals[].points[].begun",
+    ".goals[].points[].missing",
     ".goals[].projectId",
     ".goals[].needs.answer",
     ".goals[].needs.merge",

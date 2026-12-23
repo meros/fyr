@@ -16,7 +16,8 @@ Every change that adds or alters something the owner reads (a row, a card, a hea
 10. **Fold by default, hide nothing.** What an agent did is folded into a line that says what is inside, and one press opens all of it. No text is dropped, and an agent is told what folds (`promptReport`), so that what matters is in the message the owner sees.
 11. **Not loaded is not empty.** Say that it loads, or that it cannot be read. "No messages yet" is a claim about the thread.
 12. **The question before its background.** The end of a line is cut on a phone, and the start is what the owner reads.
-13. **Real data, before and after.** A screen is judged with long titles, twelve threads, a failed command and a day away, not with the three tidy rows of a fixture. Real data stays on the host: rebuild the case with made-up names for a test, a shot or a pull request.
+13. **Say how far, not only done or not.** Work of days must show before it is finished: "5 of 7 changes landed". Work that ended is never called not started; say what is missing.
+14. **Real data, before and after.** A screen is judged with long titles, twelve threads, a failed command and a day away, not with the three tidy rows of a fixture. Real data stays on the host: rebuild the case with made-up names for a test, a shot or a pull request.
 
 ## The situations
 
@@ -30,6 +31,7 @@ Every change that adds or alters something the owner reads (a row, a card, a hea
 | Is it moving? | On what, and does it need me later? | What the agent says it does, or what it waits for | Each command, each helper |
 | Is it done? | What was delivered, what is left? | The delivery and where it landed, or that it stopped without one | The run |
 | Back after hours | What changed? | What the agent last said, what landed, what is still coming | The messages before it, the run |
+| How far is the goal? | What is done, what holds the rest, and is it my turn? | Points done, what waits for the owner, the lead's last words; per open point how much landed and what happens or is missing | The threads behind a point, finished points, settled threads, the rules |
 | Something is wrong | Is it wrong now, and what can I do? | What fails, on which host, the one action | The log, the time, past trouble |
 
 ## What models say
@@ -39,7 +41,7 @@ Everything a model says or does has one of four levels. A new kind of message or
 | Level | What | Where |
 | --- | --- | --- |
 | **Now** | A question, an approval, a merge, a command to run, an offer to settle, a failure only the owner can clear | Your move, a card, a push |
-| **Headline** | The last message of a run, what was delivered, a preview or a link the owner asked for | Full size in the conversation; its first line on a finished row |
+| **Headline** | The last message of a run (a lead's also on its goal's page, marked as its words), what was delivered, a preview or a link the owner asked for | Full size in the conversation; its first line on a finished row |
 | **One press** | Messages during a run, tool calls, helpers, messages between threads, commands and their results | One line that says what is inside |
 | **Background** | Fyr's notices to an agent, retries, queue places, freezes that thaw, a run that found nothing new | Details and the event log; never a push, never an unread mark |
 

@@ -12,6 +12,15 @@ export interface GoalNews {
   thread: string;
 }
 
+/** V0.goal-progress: one line per piece of work. A thread that merged or failed says that alone; that it also started or
+ *  settled is the same news again. */
+export function newsLines(list: GoalNews[]): GoalNews[] {
+  const rank = (n: GoalNews) => (n.kind === "started" ? 0 : n.kind === "settled" ? 1 : 2);
+  const top = new Map<string, number>();
+  for (const n of list) top.set(n.thread, Math.max(top.get(n.thread) ?? 0, rank(n)));
+  return list.filter((n) => rank(n) === top.get(n.thread));
+}
+
 /** What happened in a goal since the owner last looked: its threads' facts as the status screen words them, and the
  *  threads that were started for it (the lead starts with the goal, so that is no news). Newest first. */
 export function goalNews(g: Goal, threads: Record<string, Thread>, projects: Project[], since: number, now: number): GoalNews[] {

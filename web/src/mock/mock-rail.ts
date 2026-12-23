@@ -7,6 +7,7 @@ import type { Offer } from "../state/types/change.ts";
 import { mockParam } from "./mock-util.ts";
 import { MOCK_UNDECLARED, UNDECLARED_NOTICE } from "./mock-load.ts";
 import { LONG_TITLE, assistantText, calmTurn, ev, iso, simpleEvents, toolResult, toolUse } from "./mock-events.ts";
+import { bigGoalThreads } from "./mock-goals.ts";
 import { type Fixture, NOT_RUNNING, base, task } from "./mock-fixtures.ts";
 
 // V0.195: ?bgwait=1: the waiting thread of ?mock=rail waits for a background command that went quiet.
@@ -437,6 +438,7 @@ export function railFixture(now: number): Fixture {
     ...events.t_babysit,
     ev(events.t_babysit.length + 1, now - 2 * 60_000, "t_babysit", "user", { text: "The map tests pass on map-perf now. Rebase on it before you merge #4170.", from: "t_mapperf" }),
   ];
+  if (mockParam("goals") === "big") threads.push(...bigGoalThreads(now));
   return { threads, events };
 }
 

@@ -61,7 +61,7 @@ func TestDigestActivityMovesToThinkingWhenToolsFinish(t *testing.T) {
 	t.Parallel()
 	d := newDigest()
 	o := d.feed(asst(nil, M{"type": "tool_use", "id": "t1", "name": "mcp__fyr__thread_rename", "input": M{"title": "New"}}))
-	if o.Activity != "Fyr thread rename" {
+	if o.Activity != "Renaming the thread" {
 		t.Fatalf("activity %q", o.Activity)
 	}
 	o = d.feed(result("t1", "renamed"))
@@ -188,6 +188,8 @@ func TestActivityLabels(t *testing.T) {
 		{"Agent", M{"description": "Design mobile"}, "Design mobile"},
 		{"mcp__fyr__show", M{"title": "Chart"}, "Showing Chart"},
 		{"mcp__github__get_pr", M{}, "GitHub get pr"},
+		{"mcp__fyr__thread_read", M{}, "Reading another thread"},
+		{"mcp__fyr__run_request", M{}, "Asking you to run a command"},
 		{"ToolSearch", M{"query": "select:x"}, ""},
 		{"TodoWrite", M{}, ""},
 	}

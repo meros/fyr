@@ -24,7 +24,7 @@ Option 3, in this order.
 
 Rules that hold for all three:
 
-- **They replace reading.** No panel beside the work, no summary written by a model, no model call to build a card.
+- **They replace reading.** No panel beside the work, no summary written by a model, no model call to build a card. *Amended by V0.goal-progress: the start of the lead's own last message shows on the goal's page, marked as its words; still no model call.*
 - **Facts stay apart from claims** (V0.merge-brief): what Fyr read is never mixed with what an agent says.
 - **No new way to approve.** A round calls the same commands as the thread's card. Auto-merge is neither added nor widened here.
 - **Nothing promises an undo it does not have.** A sent answer or merge has none.

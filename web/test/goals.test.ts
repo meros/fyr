@@ -2,8 +2,9 @@
 // it, and the offer to make one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/features/goals/goals.ts";
-import { goalNews } from "../src/features/goals/goal-news.ts";
+import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, donePointsToFold, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/features/goals/goals.ts";
+import { goalNews, newsLines } from "../src/features/goals/goal-news.ts";
+import { leadSays, pointLine, pointThreads, threadLine } from "../src/features/goals/goal-lines.ts";
 import { threadActions } from "../src/features/thread/actions.ts";
 import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/features/round/round.ts";
 import { pickThreadNotice } from "../src/features/thread/thread-notice.ts";
@@ -79,6 +80,62 @@ test("the words: what it needs, else what moves", () => {
   assert.equal(goalLine(goal({ needs: {}, section: "seen" }), {}), "");
   assert.equal(goalDoneText(goal()), "1 of 2 done");
   assert.equal(goalDoneText(goal({ points: [] })), "No list yet");
+});
+
+test("V0.goal-progress: several that move are counted by what they do, and the newest that works is named", () => {
+  const waits = thread("t3", "waiting", "working", { title: "Soak test" });
+  const g = (o: object) => goal({ needs: {}, section: "working", ...o });
+  const works = thread("t4", "working", "working", { title: "Faster orders" });
+  assert.equal(goalLine(g({ moving: 3, waiting: 1, threads: ["t1", "t4", "t3"] }), byId([t1, waits, works])), "2 working, 1 waiting: Faster orders");
+  assert.equal(goalLine(g({ moving: 2, waiting: 2, threads: ["t1", "t3"] }), byId([thread("t1", "waiting", "working"), waits])), "2 waiting: Soak test");
+  assert.equal(goalLine(g({ moving: 1, waiting: 1, threads: ["t1"] }), byId([thread("t1", "waiting", "working", { attention: { state: "waiting", section: "working", reason: "Wakes 17:00" } })])), "Wakes 17:00");
+});
+
+const point = (o: object) => goal({ points: [{ id: "p1", text: "Orders are fast", by: "claude", state: "open", threads: ["t2"], ...o }] });
+const NOW = Date.parse("2026-11-14T10:00:00Z");
+const line = (g: Goal, ts: Thread[] = []) => pointLine(g, g.points[0], byId(ts), NOW).filter(Boolean).join(" · ");
+
+test("V0.goal-progress: a point says how far it is, then what happens or is missing; never that begun work is not started", () => {
+  const run = thread("t2", "working", "working", { title: "Orders", said: "Moving the last shop." });
+  assert.equal(line(point({ state: "moving", open: "t2", begun: true, landed: 3, work: 5 }), [run]), "3 of 5 changes landed · Moving the last shop.");
+  assert.equal(line(point({ state: "moving", open: "t2", begun: true }), [{ ...run, said: undefined, activity: "Thinking" }]), "Working: Orders");
+  assert.equal(line(point({ state: "moving", open: "t2", begun: true }), [thread("t2", "waiting", "working", { attention: { state: "waiting", section: "working", reason: "Waiting for PR #7 to reach prod" } })]), "Waiting for PR #7 to reach prod");
+  assert.equal(line(point({ begun: true, landed: 1, work: 2, missing: "Not landed: Faster totals" })), "1 of 2 changes landed · Not landed: Faster totals");
+  assert.equal(line(point({ threads: [] })), "Not started");
+  assert.equal(line(point({ begun: true })), "Nobody works on it now");
+  assert.match(line(point({ state: "done", begun: true, landed: 2, work: 2, changes: [{ thread: "t2", change: "c", landedAt: "2026-11-14T09:00:00Z" }] })), /^2 changes landed · \S/);
+});
+
+test("V0.goal-progress: a check says whether its turn has come; a finished goal says what was left", () => {
+  assert.equal(line(point({ check: true, state: "yours", begun: true })), "The work is done: only you can tell");
+  assert.equal(line(point({ check: true, threads: [] })), "Only you can tell, once the rest is done");
+  const over = (o: object) => line({ ...point(o), finishedAt: "2026-11-14T09:00:00Z" });
+  assert.equal(over({ threads: [] }), "No work was linked to it");
+  assert.equal(over({ check: true, threads: [] }), "Not ticked");
+  assert.equal(over({ begun: true, missing: "The agent says it landed, but Fyr has seen no merge" }), "The agent says it landed, but Fyr has seen no merge");
+});
+
+test("V0.goal-progress: the threads behind a point are those linked to it and those of its changes, once each", () => {
+  const g = point({ threads: ["t2"], changes: [{ thread: "t2", change: "a" }, { thread: "t1", change: "b" }, { thread: "t3", change: "c", off: true }] });
+  assert.deepEqual(pointThreads(g, g.points[0], byId([t1, t2, t3])).map((t) => t.id), ["t2", "t1"]);
+  assert.equal(threadLine({ ...t1, activity: "Thinking" }), "Working");
+});
+
+test("V0.goal-progress: the lead's words are its last message, without Markdown marks", () => {
+  assert.equal(leadSays({ ...t1, summary: "## **6 of 7** points are done, see [the list](https://example.com/x)" }), "6 of 7 points are done, see the list");
+  assert.equal(leadSays({ ...t1, summary: "old", said: "`main` is green" }), "main is green");
+  assert.equal(leadSays(undefined), "");
+});
+
+test("V0.goal-progress: done points fold when several are done and some are left", () => {
+  const g = (n: number, of: number, o = {}) => goal({ points: Array.from({ length: of }, (_, i) => ({ id: `p${i}`, text: "x", by: "claude", state: i < n ? "done" : "open" })), ...o });
+  assert.equal(donePointsToFold(g(3, 5)).length, 3);
+  assert.deepEqual([g(2, 5), g(5, 5), g(3, 5, { finishedAt: "2026-11-14T09:00:00Z" })].map((x) => donePointsToFold(x).length), [0, 0, 0]);
+});
+
+test("V0.goal-progress: news says a piece of work once", () => {
+  const n = (thread: string, kind: string) => ({ at: "", kind, word: kind, text: "", thread });
+  assert.deepEqual(newsLines([n("a", "settled"), n("a", "merged"), n("a", "merged"), n("a", "started"), n("b", "settled"), n("b", "started"), n("c", "started")]).map((x) => x.thread + x.kind), ["amerged", "amerged", "bsettled", "cstarted"]);
 });
 
 test("in Goals a goal is one row in place of its threads", () => {
@@ -200,9 +257,10 @@ test("its threads: those that wait, what moves, then the rest", () => {
 });
 
 test("a draft says whose words it is in until the owner changes it", () => {
-  assert.match(goalDraftLine(goal()), /your words/);
+  assert.match(goalDraftLine(goal({ points: [{ id: "p1", text: "x", by: "claude", state: "moving" }] })), /your words/);
   assert.match(goalDraftLine(goal({ points: [] })), /lead thread writes/);
   assert.equal(goalDraftLine(goal({ points: [{ id: "p1", text: "x", by: "owner", state: "open" }] })), "");
+  assert.equal(goalDraftLine(goal({ points: [{ id: "p1", text: "x", by: "claude", state: "moving", landed: 1, work: 2 }] })), "", "work has landed: no draft");
 });
 
 test("a thread's goal is the open one before a finished one", () => {

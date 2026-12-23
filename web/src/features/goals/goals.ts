@@ -37,14 +37,17 @@ export function goalNeedsText(g: Pick<Goal, "needs" | "offer">): string {
   return parts.join(", ");
 }
 
+/** The thread of the goal that waits for the owner first. */
+export function goalFirstNeed(g: Goal, threads: Record<string, Thread>): Thread | undefined {
+  return g.threads.flatMap((id) => (threads[id]?.attention.section === "needs" ? [threads[id]] : [])).sort((a, b) => needsGroupRank(a) - needsGroupRank(b))[0];
+}
+
 /** V0.owner-words: a count never stands alone: the needs, then the subject of the first one ("1 choice: Which store?"),
  *  as its own row says it. */
 function goalNeedsLine(g: Goal, threads: Record<string, Thread>): string {
   const text = goalNeedsText(g);
   if (!text || g.offer) return text;
-  const first = g.threads
-    .flatMap((id) => (threads[id]?.attention.section === "needs" ? [threads[id]] : []))
-    .sort((a, b) => needsGroupRank(a) - needsGroupRank(b))[0];
+  const first = goalFirstNeed(g, threads);
   const check = g.needs.check ? g.points.find((p) => p.check && p.state === "yours")?.text : undefined;
   // An approval's subject is a command line: its action says enough here ("Run command").
   const about = first ? (currentDecision(first)?.kind === "approval" ? rowState(first) : rowDetail(first)) || first.title : check;
@@ -56,14 +59,21 @@ export function goalDoneText(g: Pick<Goal, "done" | "points">): string {
   return g.points.length ? `${g.done} of ${g.points.length} done` : "No list yet";
 }
 
-/** The line of a goal's row: what it needs, else what moves (one thread by its title; the lead as such, since its title is often the goal's own), else nothing. */
+/** The line of a goal's row: what it needs, else what moves (one thread by its title; the lead as such, since its title is often the goal's own), else nothing.
+ *  V0.goal-progress: several are counted by what they do, and the newest of them is named: "6 working, 11 waiting: Faster orders". */
 export function goalLine(g: Goal, threads: Record<string, Thread>): string {
   const needs = goalNeedsLine(g, threads);
   if (needs) return needs;
   if (!g.moving) return "";
   const move = g.threads.filter((id) => threads[id]?.attention.section === "working");
-  if (g.moving === 1 && move[0] === g.lead) return "The lead is working";
-  return g.moving === 1 && move.length === 1 ? threads[move[0]].title || "1 thread moving" : g.moving === 1 ? "1 thread moving" : `${g.moving} threads moving`;
+  const works = move.filter((id) => threads[id].attention.state !== "waiting");
+  if (g.moving === 1 && move[0] === g.lead) return works.length ? "The lead is working" : threads[g.lead].attention.reason || "The lead waits";
+  if (g.moving === 1) return (move.length === 1 && threads[move[0]].title) || "1 thread moving";
+  const waiting = g.waiting ?? 0;
+  const working = g.moving - waiting;
+  const count = g.waiting === undefined ? `${g.moving} threads moving` : [working ? `${working} working` : "", waiting ? `${waiting} waiting` : ""].filter(Boolean).join(", ");
+  const about = (works.length ? works : move).filter((id) => id !== g.lead).at(-1);
+  return about ? `${count}: ${threads[about].title || "Untitled"}` : count;
 }
 
 /** The group of Your move a goal's row sits in: the first that any of its threads is in. */
@@ -254,11 +264,21 @@ export function goalThreads(g: Goal, threads: Record<string, Thread>): Thread[] 
   return g.threads.flatMap((id) => (threads[id] ? [threads[id]] : [])).sort((a, b) => rank(a) - rank(b) || Number(b.id === g.lead) - Number(a.id === g.lead) || at(b) - at(a));
 }
 
+/** More finished things than this fold into one line on a goal's page. */
+export const FOLD_OVER = 2;
+
+/** The done points to fold as the page opens: none in a goal that is finished or all done, where they are the answer. */
+export function donePointsToFold(g: Goal): string[] {
+  const done = g.points.flatMap((p) => (p.state === "done" ? [p.id] : []));
+  return !g.finishedAt && done.length > FOLD_OVER && done.length < g.points.length ? done : [];
+}
+
 /** Whose words the list is in, said once over it; "" when the owner has changed it. */
 export function goalDraftLine(g: Goal): string {
   if (g.finishedAt) return "";
   if (!g.points.length) return "The lead thread writes this list from your words. You can start it yourself.";
-  return g.points.every((p) => p.by !== "owner") ? "Written from your words. Change it whenever you like; the work does not wait for it." : "";
+  // Once work has landed the list is no draft any more.
+  return g.points.every((p) => p.by !== "owner" && p.state !== "done" && !p.landed) ? "Written from your words. Change it whenever you like; the work does not wait for it." : "";
 }
 
 /** V0.goals-client: which inbox this device shows once there is a goal: Goals, or All threads (today's, unchanged). */

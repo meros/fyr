@@ -2,6 +2,8 @@
 
 → amends SPEC 3.19 (the points, finishing). Issue #1152.
 
+*Amended by V0.goal-progress: the line to the lead also names points whose threads all settled with no landing Fyr saw.*
+
 A lead wrote points no fact could close ("audited", "ongoing fixes land", "zero stalls across a week"), and left the changes that did the work unlinked. The bar then disagreed with the lead, and the owner asked "done?" in the thread and finished the goal on the lead's word.
 
 1. **What the lead is asked for.** The line that asks a lead for the points says: each point is closed by a change Fyr sees merge, or is the owner's check; a check is judged when the work ends, not after a period; an audit is a check or the lead's own PR; the list is finite.

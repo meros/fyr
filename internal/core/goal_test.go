@@ -109,6 +109,70 @@ func TestPointStates(t *testing.T) {
 	}
 }
 
+// V0.goal-progress: a point says how much of its work landed, and one that
+// nobody works on any more says what keeps it from done.
+func TestPointProgress(t *testing.T) {
+	landed, open := prChange("c_a", PhaseLanded, PRMerged), prChange("c_b", PhaseReview, PROpen)
+	open.Title = "Faster orders"
+	claimed := Change{ID: "c_x", Kind: KindCode, Branch: "x", Phase: PhaseLanded, PhaseBy: ByAgent}
+	on := []string{"t1"}
+	for _, c := range []struct {
+		name         string
+		point        GoalPoint
+		changes      []Change
+		run          bool
+		landed, work int
+		begun        bool
+		missing      string
+	}{
+		{"nothing linked", GoalPoint{}, nil, false, 0, 0, false, ""},
+		{"done", GoalPoint{Threads: on}, []Change{landed}, false, 1, 1, true, ""},
+		{"one is left", GoalPoint{Threads: on}, []Change{landed, open}, false, 1, 2, true, "Not landed: Faster orders"},
+		{"moving says no more", GoalPoint{Threads: on}, []Change{landed, open}, true, 1, 2, true, ""},
+		{"by the agent's word", GoalPoint{Threads: on}, []Change{claimed}, false, 0, 1, true, "The agent says it landed, but Fyr has seen no merge"},
+		{"a dropped one does not count", GoalPoint{Threads: on}, []Change{landed, prChange("c_d", PhaseAbandoned, PRClosed)}, false, 1, 1, true, ""},
+		{"reverted", GoalPoint{Threads: on}, []Change{prChange("c_r", PhaseReverted, PRMerged)}, false, 0, 1, true, "A change behind it was reverted"},
+		{"no change at all", GoalPoint{Threads: on}, nil, false, 0, 0, true, "Its work ended, but no merged change is linked to it"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.point.ID = "p1"
+			g := &Goal{ID: "goal_1", Lead: "t1", Threads: on, Points: []GoalPoint{c.point}}
+			env := goalEnv(goalThread("t1", func(t *Thread) { t.Running, t.Changes = c.run, c.changes }))
+			p := ViewGoal(g, env).Points[0]
+			if p.Landed != c.landed || p.Work != c.work || p.Begun != c.begun || p.Missing != c.missing {
+				t.Fatalf("got %d of %d, begun %v, missing %q", p.Landed, p.Work, p.Begun, p.Missing)
+			}
+		})
+	}
+}
+
+// V0.goal-progress: the lead hears of a point whose threads are settled
+// though nothing Fyr saw landed, not of one a thread may still go on with.
+func TestGoalUnprovenPoints(t *testing.T) {
+	at := goalNow
+	env := func(settled bool) GoalEnv {
+		return goalEnv(goalThread("t1", func(t *Thread) { t.SettleAsk = &SettleAsk{Why: "done"} }), goalThread("t2", func(t *Thread) {
+			if settled {
+				t.Settle.At = &at
+			}
+		}))
+	}
+	g := &Goal{ID: "goal_1", Title: "Shop", Lead: "t1", Threads: []string{"t1", "t2"}, Points: []GoalPoint{{ID: "p1", Text: "Orders are fast", Threads: []string{"t2"}}}}
+	if got := GoalUnlinked(g, env(false)); got != nil {
+		t.Fatalf("told while its thread is open: %v", got)
+	}
+	if got := GoalUnlinked(g, env(true)); !slices.Equal(got, []string{"p1"}) {
+		t.Fatalf("got %v, want [p1]", got)
+	}
+	res, err := reduceGoalUnlinked(Rec{G: g, GoalEnv: env(true)}, Input{Args: GoalUnlinkedArgs{Goal: g.ID, Points: []string{"p1"}}}, goalNow)
+	if err != nil || len(res.Follow) != 1 {
+		t.Fatalf("%v %+v", err, res)
+	}
+	if what := res.Follow[0].Args.(GoalToldArgs).What; !strings.Contains(what, "no merged change is linked to it") {
+		t.Fatalf("the lead's line: %s", what)
+	}
+}
+
 // SPEC 3.19: a thread that serves two points brings its PRs to neither, and
 // a change linked by name counts only there; a lone check waits for the rest.
 func TestPointStatesAcrossPoints(t *testing.T) {
@@ -137,6 +201,11 @@ func TestViewGoal(t *testing.T) {
 	asks := goalThread("t2", question)
 	idle := goalThread("t3", func(t *Thread) { t.Changes = []Change{prChange("c_a", PhaseLanded, PRMerged)} })
 	offers := goalThread("t4", func(t *Thread) { t.SettleAsk = &SettleAsk{Why: "merged"} })
+	waits := goalThread("t6", nil)
+	waits.Att = Attention{State: Waiting, Section: WorkingSec}
+	if v := ViewGoal(&Goal{ID: "goal_1", Lead: "t1", Threads: []string{"t1", "t6"}}, goalEnv(works, waits)); v.Moving != 2 || v.Waiting != 1 {
+		t.Fatalf("moving %d, of them waiting %d; want 2 and 1", v.Moving, v.Waiting)
+	}
 	draft := goalThread("t5", func(t *Thread) { t.Changes = []Change{prChange("c_b", PhaseReview, PROpen)} })
 	env := goalEnv(works, asks, idle, offers, draft)
 	done := []GoalPoint{{ID: "p1", Changes: []GoalLink{{Thread: "t3", Change: "c_a"}}}}

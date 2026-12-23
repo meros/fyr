@@ -9,6 +9,7 @@ import { activityBarModel } from "../src/features/thread/activity-bar.ts";
 import { agentsSummary, liveLine, workingLine } from "../src/features/thread/tasks.ts";
 import { groupSummary } from "../src/features/thread/conversation.ts";
 import { decodeGoals, goalLine } from "../src/features/goals/goals.ts";
+import { pointLine } from "../src/features/goals/goal-lines.ts";
 import { FromThreadMessage } from "../src/features/projects/project-ui.tsx";
 import { RunCardAt, RunCards } from "../src/features/thread/runcard-ui.tsx";
 import { applySnapshot, initialStore, setConn, stillLoading } from "../src/state/store.ts";
@@ -36,6 +37,11 @@ test("principle 4: a goal's count names the first thing that waits", () => {
   const q = needsThread("t2", "asking", "answer", { title: "Checkout", decisions: [{ id: "q", kind: "ask", questions: [{ question: "Which store?", options: [] }] } as Decision] });
   const [g] = decodeGoals([{ id: "goal_1", title: "Shop", lead: q.id, section: "needs", needs: { answer: 1, merge: 1 } }], TH);
   assert.equal(goalLine(g, { [q.id]: q }), "1 choice, 1 to merge: Which store?");
+});
+
+test("principle 4: a goal's point says how far its work is, not only that it is not done", () => {
+  const [g] = decodeGoals([{ id: "goal_1", title: "Shop", lead: "t1", points: [{ id: "p1", text: "Orders are fast", state: "open", begun: true, landed: 5, work: 7, missing: "2 changes have not landed" }] }], TH);
+  assert.deepEqual(pointLine(g, g.points[0], {}, 0), ["5 of 7 changes landed", "2 changes have not landed"]);
 });
 
 test("principle 6: helpers that ended leave the strip, also one that failed", () => {

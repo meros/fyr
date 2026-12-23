@@ -5,6 +5,7 @@
 .gbar i.done{background:var(--calm)}
 .gbar i.moving{background:var(--harbour-border)}
 .gbar i.yours{background:var(--beam)}
+.gbar i.part{background-image:linear-gradient(to right,var(--calm) var(--p),transparent var(--p))}
 .gswitch{flex:none;display:flex;padding:8px 12px 0}
 .gswitch .ui-seg{flex:1}
 .gswitch .ui-seg-btn{flex:1;text-align:center;justify-content:center}
@@ -23,7 +24,6 @@
 .gl-b{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:28px;padding:24px}
 .gl-b>*{width:100%;max-width:720px;margin:0 auto;box-sizing:border-box}
 .gh{display:flex;flex-direction:column;gap:8px;min-width:0}
-.gh-p{margin:0;font:var(--t-meta);color:var(--ink-muted)}
 .gh-t{margin:0;font:var(--t-title);letter-spacing:var(--ls-title);color:var(--ink);overflow-wrap:anywhere}
 .gh .gbar{height:6px}
 .gh .gbar i{border-radius:3px}
@@ -40,6 +40,8 @@
 .gp-r{align-items:flex-start}
 .gp-i,.gp-o,.gp-c{flex:none;display:grid;place-items:center;width:20px;height:20px;margin-top:8px}
 .gp-o::before{content:"";width:12px;height:12px;box-sizing:border-box;border:1.5px solid var(--line-strong);border-radius:50%}
+.gp-o.begun::after{content:"";grid-area:1/1;width:6px;height:6px;border-radius:50%;background:var(--ink-muted)}
+.gp-o::before{grid-area:1/1}
 .gp-c input{width:16px;height:16px;margin:0;accent-color:var(--harbour)}
 .gp-t,.gt-b{flex:1;min-width:0;display:flex;text-align:left;padding:8px;border-radius:var(--ui-radius-s);color:var(--ink)}
 .gp-t{flex-direction:column;gap:2px}
@@ -47,7 +49,20 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gp-t b,.gt-t b{font:var(--t-label);color:var(--ink)}
 .gp-t b{overflow-wrap:anywhere}
 .gp-r.done .gp-t b{color:var(--ink-muted)}
-.gp-t .ell,.gt-t .ell:not(b){font:var(--t-meta);color:var(--ink-muted);max-width:100%}
+.gp-m{flex:1;min-width:0}
+.gp-m .gp-t{width:100%}
+.gp-m>.gt{padding-left:8px}
+.gp-l,.gt-t .ell:not(b){font:var(--t-meta);color:var(--ink-muted);max-width:100%}
+/* two lines at most: the thread has the rest */
+.gp-l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.gp-more{white-space:nowrap;color:var(--harbour)}
+/* finished points and threads: one line that opens */
+.gfold .ui-disc-btn{min-height:36px;padding:6px 8px;gap:8px;font:var(--t-label);color:var(--ink-muted)}
+/* the lead's last words */
+.gl-say{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-left:3px solid var(--harbour-border);border-radius:var(--ui-radius-s);background:var(--sunken);text-align:left;color:var(--ink)}
+.gl-say.live{min-height:72px}
+.gl-say-k{font:var(--t-meta);color:var(--ink-muted)}
+.gl-say-t{font:var(--t-copy);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .gp-r .mmenu,.gt .mmenu{flex:none;margin-top:2px}
 .gt .mmenu{margin-top:0}
 /* a ⋯ per line: no box, so the list reads as a list */
@@ -103,8 +118,11 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gswitch.phone{padding:8px 12px 0}
 .gl.phone .gl-b{padding:16px;gap:24px}
 .gl.phone .gh-t{font:var(--tm-title)}
-.gl.phone .gh-p,.gl.phone .gs-n,.gl.phone .gp-t .ell,.gl.phone .gt-t .ell:not(b),.gl.phone .gn-w,.gl.phone .gl-to,.gk.phone .gt-t .ell:not(b){font:var(--tm-meta)}
+.gl.phone .gl-say-k,.gl.phone .gs-n,.gl.phone .gp-l,.gl.phone .gt-t .ell:not(b),.gl.phone .gn-w,.gl.phone .gl-to,.gk.phone .gt-t .ell:not(b){font:var(--tm-meta)}
 .gl.phone .gh-w{font:var(--tm-meta)}
+.gl.phone .gl-say-t{font:var(--tm-copy);-webkit-line-clamp:3}
+.gl.phone .gl-say.live{min-height:100px}
+.gl.phone .gfold .ui-disc-btn{min-height:44px;font:var(--tm-label)}
 .gl.phone .gh-s{min-height:44px}
 .gl.phone .gs h2{min-height:44px;font:var(--tm-heading)}
 .gl.phone .gp-t b,.gl.phone .gt-t b,.gk.phone .gt-t b{font:var(--tm-label)}

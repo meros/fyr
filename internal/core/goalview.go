@@ -42,6 +42,14 @@ type GoalPointView struct {
 	// Open is the thread to open for the point: the one that waits for the
 	// owner, else one that moves, else the newest behind it; "" for none.
 	Open string `json:"open,omitempty"`
+	// Landed of Work are the changes behind the point that landed, of those
+	// that were not dropped.
+	Landed int `json:"landed,omitempty"`
+	Work   int `json:"work,omitempty"`
+	// Begun: something is linked to the point. An open point that is begun is
+	// not "not started": Missing says in a line what keeps it from done.
+	Begun   bool   `json:"begun,omitempty"`
+	Missing string `json:"missing,omitempty"`
 }
 
 // GoalNeeds counts the member threads that wait for the owner, by move.
@@ -73,6 +81,8 @@ type GoalView struct {
 	Section Section   `json:"section"`
 	Needs   GoalNeeds `json:"needs"`
 	Moving  int       `json:"moving"` // member threads that move by themselves
+	// Waiting are those of Moving that wait: on a machine, a time or a hold.
+	Waiting int `json:"waiting"`
 	// Ready: every point is done and nothing is open in the threads. Offer:
 	// Ready, and the owner did not say Not yet to the goal as it is now.
 	Ready bool `json:"ready,omitempty"`
@@ -237,6 +247,52 @@ func (g *Goal) linkedState(p *GoalPoint, env GoalEnv) (PointState, string) {
 	return PointOpen, newest
 }
 
+// begun reports that something is linked to the point.
+func (p *GoalPoint) begun() bool {
+	return len(p.Threads) > 0 || slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off })
+}
+
+// progress is how much of the work behind a point landed, and what keeps a
+// point nobody works on from being done.
+func (g *Goal) progress(p *GoalPoint, env GoalEnv) (landed, work int, missing string) {
+	claimed, reverted, open := 0, 0, ""
+	for _, x := range g.changesOf(p, env) {
+		switch {
+		case x.landed():
+			landed++
+			work++
+		case x.c != nil && x.c.Phase == PhaseReverted:
+			reverted++
+			work++
+		case x.dropped():
+		default:
+			work++
+			if x.c != nil && x.c.Phase.Reached(PhaseLanded) {
+				claimed++
+			} else if x.c != nil {
+				open = firstOf(open, x.c.Title)
+			}
+		}
+	}
+	left := work - landed - claimed - reverted
+	switch {
+	case !p.begun():
+	case reverted > 0:
+		missing = "A change behind it was reverted"
+	case left > 1:
+		missing = fmt.Sprintf("%d changes have not landed", left)
+	case left == 1 && open != "":
+		missing = "Not landed: " + open
+	case left == 1:
+		missing = "1 change has not landed"
+	case claimed > 0:
+		missing = "The agent says it landed, but Fyr has seen no merge"
+	case landed == 0:
+		missing = "Its work ended, but no merged change is linked to it"
+	}
+	return landed, work, missing
+}
+
 // tickHolds reports that the owner's tick still stands: no change behind the
 // point was opened after it and is still open.
 func (g *Goal) tickHolds(p *GoalPoint, env GoalEnv) bool {
@@ -280,7 +336,11 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 	v := GoalView{Goal: *CloneGoal(g), Points: make([]GoalPointView, len(g.Points)), Section: SeenSec, ActivityAt: g.CreatedAt}
 	states, open := PointStates(g, env)
 	for i, p := range v.Goal.Points {
-		v.Points[i] = GoalPointView{GoalPoint: p, State: states[i], Open: open[i]}
+		v.Points[i] = GoalPointView{GoalPoint: p, State: states[i], Open: open[i], Begun: p.begun()}
+		pv := &v.Points[i]
+		if pv.Landed, pv.Work, pv.Missing = g.progress(&p, env); states[i] != PointOpen {
+			pv.Missing = ""
+		}
 		switch {
 		case states[i] == PointDone:
 			v.Done++
@@ -305,6 +365,9 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 			v.Needs.count(th, env.On)
 		} else if th.moving() {
 			v.Moving++
+			if th.Att.State == Waiting {
+				v.Waiting++
+			}
 		}
 		openWork = openWork || th.moving() || th.yours() && th.Att.Group != GroupSettle || !NothingOpen(th.T)
 	}
@@ -401,6 +464,12 @@ func GoalText(g *Goal, self string, env GoalEnv) string {
 		}
 		if p.By == ByOwner {
 			b.WriteString(" (the owner's words)")
+		}
+		if p.Work > 0 {
+			fmt.Fprintf(&b, " · %d of %d changes landed", p.Landed, p.Work)
+		}
+		if p.Missing != "" {
+			fmt.Fprintf(&b, " · not done: %s", p.Missing)
 		}
 		for _, id := range p.Threads {
 			fmt.Fprintf(&b, " · thread %s", id)
