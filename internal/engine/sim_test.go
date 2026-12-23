@@ -1119,6 +1119,30 @@ func scenarios() []scenario {
 		add(mk("own-limit", nil))
 		add(mk("own-limit-old", func(p *simParams) { p.OwnLimits = false }))
 	}
+	// 23. 23 Dec, a quiet host. One thread runs `nix flake check`, a client
+	// whose compiling runs under nix-daemon (0.5 cores here, learned at
+	// 0.51), then a cargo bench build (7 cores of rustc, 580 core-seconds, as
+	// measured with the cap lifted) and a cargo nextest (4 cores) while it
+	// runs; another thread runs go tests on 3 cores. The -old row is the tree
+	// before V0.job-cpu-uncapped: the flake check's class gave the thread's
+	// job/ a cpu.max of one core, and the build and the tests ran under it.
+	{
+		mk := func(name string, p func(*simParams)) scenario {
+			s := scenario{name: name, idle: 1, params: p, learned: map[string]resource.Learned{
+				"nix flake check": learnedClass(0.51, 0.5, 900), "cargo bench": learnedClass(1.58, 2, 300),
+				"cargo nextest": learnedClass(0.76, 1.5, 300), "go test": learnedClass(3, 1, 120)}}
+			s.units = append(s.units,
+				unit("build", "nix flake check -L", "nix flake check", kAdmitted, 0, 0.5, 0.5, 120),
+				unit("build", "cargo bench --no-run", "cargo bench", kAdmitted, mn, 7, 2, 580),
+				unit("build", "cargo nextest run", "cargo nextest", kAdmitted, 2*mn, 4, 1.5, 300))
+			for i := range 3 {
+				s.units = append(s.units, unit("tests", "go test ./...", "go test", kAdmitted, time.Duration(i)*4*mn, 3, 1, 360))
+			}
+			return s
+		}
+		add(mk("cpu-uncapped", nil))
+		add(mk("cpu-cap-old", func(p *simParams) { p.JobCPUMax = true }))
+	}
 	// a high project's job and a low one's. The low one
 	// starts first, so the oldest hold is the low one.
 	add(rankedScenario("rank-apart", 7, false)) // they do not fit together
@@ -1456,6 +1480,32 @@ func TestSimOwnLimitsFreezeNothingForAJobAtItsOwnLimit(t *testing.T) {
 	}
 	if r := got["own-limit"]; r.freezes != 0 || r.done != r.jobs || len(r.viol) != 0 {
 		t.Fatalf("own-limit: %d freezes, %d/%d done, %v", r.freezes, r.done, r.jobs, r.viol)
+	}
+}
+
+// a job may use the cores nobody uses: a cargo build and a test run
+// that came after a nix client in the same thread finish several times sooner
+// without the one-core cpu.max the client's class gave the thread's job/ in
+// the tree before (V0.job-cpu-uncapped).
+func TestSimAJobMayUseIdleCores(t *testing.T) {
+	t.Parallel()
+	got := map[string]simResult{}
+	for _, sc := range scenarios() {
+		if sc.name == "cpu-uncapped" || sc.name == "cpu-cap-old" {
+			got[sc.name] = runScenario(t, sc)
+		}
+	}
+	free, capped := got["cpu-uncapped"], got["cpu-cap-old"]
+	t.Logf("build thread done at %s uncapped, %s with the cap; makespan %s and %s; serial %s",
+		dur(free.threadEnd["build"]), dur(capped.threadEnd["build"]), dur(free.makespan), dur(capped.makespan), dur(free.serial))
+	if free.done != free.jobs || capped.done != capped.jobs {
+		t.Fatalf("not every job ended: %d/%d uncapped, %d/%d capped", free.done, free.jobs, capped.done, capped.jobs)
+	}
+	if len(free.viol) != 0 {
+		t.Fatalf("cpu-uncapped: %v", free.viol)
+	}
+	if b, c := free.threadEnd["build"], capped.threadEnd["build"]; b <= 0 || c < 2*b {
+		t.Fatalf("the build thread ended at %s uncapped and %s capped: the cap no longer shows its cost", dur(b), dur(c))
 	}
 }
 

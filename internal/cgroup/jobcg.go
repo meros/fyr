@@ -7,7 +7,7 @@ package cgroup
 // check of the whole command): fyrd finds the job's processes in the thread's
 // cli/ leaf by their command line and moves them. the thread's
 // cgroup enables cpu and memory for its children, so job/ and undeclared/
-// carry the job's own memory.high and cpu.max (joblimit.go).
+// carry the job's own memory.high, and a cpu.max of "max" (joblimit.go).
 
 import (
 	"os"

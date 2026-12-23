@@ -252,3 +252,46 @@ func TestThePeakIsTheLeaves(t *testing.T) {
 		t.Fatalf("grew %d, want 250 in cli/ and 4000 in job/", g)
 	}
 }
+
+// a run the guard froze for part of its wall teaches the demand it
+// had while it could run: a freeze is no lower demand, else each freeze
+// teaches a smaller class (V0.job-cpu-uncapped).
+func TestAFrozenRunTeachesItsDemandOverTheTimeItRan(t *testing.T) {
+	j, now, r := ownHost()
+	j.SawCall("t_a", "tu1", "cargo build", false)
+	j.CallStarted("t_a", "tu1")
+	*now = now.Add(100 * time.Second)
+	// 50 s frozen of 100 s: it ran 50 s, on 4 cores.
+	r.CPU, r.Frozen = r.CPU+200e6, r.Frozen+50e6
+	j.CallDone("t_a", "tu1")
+	l, ok := j.Learned("acme: cargo build")
+	if !ok || l.Demand != 4 || l.Walls[0] != 100 {
+		t.Fatalf("learned %+v %v: want demand 4 over the 50 s it ran, wall 100 s", l, ok)
+	}
+	if recs := j.Records(); len(recs) != 1 || recs[0].Cores != 4 {
+		t.Fatalf("records %+v: want 4 cores while it ran", recs)
+	}
+}
+
+// a hold the guard froze for most of its wall still teaches the cores it
+// used while it ran.
+func TestAFrozenHoldTeachesItsDemandOverTheTimeItRan(t *testing.T) {
+	j, now, r := ownHost()
+	p := slots.New(1)
+	p.Now = func() time.Time { return *now }
+	p.Acquire("t_a", resource.Test)
+	tick := func() { j.Tick(nil, map[string]cgroup.Reading{"t_a": *r}, p.Snapshot(), nil, nil, *now) }
+	j.Saw("t_a", "make test")
+	tick()
+	for range 10 {
+		*now = now.Add(10 * time.Second)
+		r.CPU, r.Frozen = r.CPU+20e6, r.Frozen+5e6 // 2 cores for the 5 s of each 10 it ran
+		tick()
+	}
+	p.Release("t_a")
+	tick()
+	recs := j.Records()
+	if len(recs) != 1 || recs[0].Cores != 4 || recs[0].Demand != 4 {
+		t.Fatalf("records %+v: want 4 cores over the 50 s it ran", recs)
+	}
+}

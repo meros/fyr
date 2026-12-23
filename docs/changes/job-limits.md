@@ -21,3 +21,5 @@
 Tests: `internal/cgroup/joblimit_test.go` (TestJL1–TestJL6), `internal/cgroup/joblimit_real_test.go` (TestRealJobLimits: run in a delegated scope with `FYR_REAL_CGROUP_SCOPE=1`), `internal/heavy/hint_test.go`, `internal/agent/onbash_test.go` (TestJobLimitsGateHookNamesTheWorkerFlag).
 
 *Amended by V0.budget-ended-scope: a scope gets its `cli/` only while a process sits in its own cgroup.*
+
+*Amended by V0.job-cpu-uncapped: a job's cgroup gets no `cpu.max` (written `max`), and a run's frozen time is left out of its learned demand.*

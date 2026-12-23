@@ -1707,6 +1707,7 @@ type JobSpec = { id: JobId; kind: string; class: "session" | "heavy" | "browser"
 - **Providers.** The `governor` provides one. The `hours` module (12.8) and a budget module can provide others.
 - **Built: a short job does not wait for a share.** A class whose own runs take a median of at most 30 s, with cheap memory, starts beside the CPU and memory budgets in a lane of half the CPU. The memory protections (a critical stall, oomd's limit, memory really free above the reserve) still hold it. A class learns from each command's own start to its own end (V0.short-class).
 - **Built: an ended thread leaves the queue.** A thread that is settled, archived or cold loses its place in the heavy-job queue, the gate's hold and the rerun wait at the next tick; unsettled, it asks again (V0.settled-leaves-queue).
+- **Built: a heavy job may use idle cores (V0.job-cpu-uncapped).** A job's cgroup gets a `memory.high` and no `cpu.max`: the agents' CPU weight decides who runs when cores are short, and admission decides how many heavy jobs run. A run's cores and demand are counted over its wall less the time the guard kept it frozen, so a freeze never teaches a smaller class.
 
 ### 8.3 Governor
 The `governor` module is the only `ResourcePolicy` (command classes, slots, limits).

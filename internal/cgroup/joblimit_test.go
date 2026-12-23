@@ -1,8 +1,8 @@
 // decision 0036 (C): a job sizes itself. The CLI starts in the
 // thread's cli/ leaf, so the thread's cgroup can enable cpu and memory for its
 // children; a job moved into job/ or undeclared/ gets memory.high from its
-// class's learned peak and cpu.max from its learned demand, both lifted while
-// the agents' swap is nearly full. The cgroupfs and /proc are plain directories.
+// class's learned peak, lifted while the agents' swap is nearly full, and
+// no cpu.max (V0.job-cpu-uncapped). The cgroupfs and /proc are plain directories.
 package cgroup
 
 import (
@@ -57,18 +57,19 @@ func TestJL3AMovedJobGetsItsLimitsTheValveLiftsThemAndAHitRaisesItsClass(t *test
 		},
 		Raise: func(class string) { raised = append(raised, class) }}
 
-	g.Sync("t_a", "make test-go")
 	job := filepath.Join(td, JobDir)
+	write(t, filepath.Join(job, "cpu.max"), "100000 100000") // the cap an older fyrd wrote
+	g.Sync("t_a", "make test-go")
 	if got := read(t, filepath.Join(job, "cgroup.procs")); got != "20" {
 		t.Fatalf("job procs %q", got)
 	}
 	if got := read(t, filepath.Join(job, "memory.high")); got != "1342177280" {
 		t.Fatalf("memory.high %q", got)
 	}
-	if got := read(t, filepath.Join(job, "cpu.max")); got != "300000 100000" {
-		t.Fatalf("cpu.max %q", got)
+	if got := read(t, filepath.Join(job, "cpu.max")); got != "max" {
+		t.Fatalf("cpu.max %q: a job gets no CPU cap, and an older one is lifted", got)
 	}
-	if !l.has("guard: job limit thread=t_a cgroup=job class=\"fyr: make test-go\" high=1280MB cpu=3cores why=learned learned_peak=1024MB") {
+	if !l.has("guard: job limit thread=t_a cgroup=job class=\"fyr: make test-go\" high=1280MB cpu=max why=learned learned_peak=1024MB") {
 		t.Fatalf("log %v", l.lines)
 	}
 
@@ -254,5 +255,33 @@ func TestNoBudgetBoundsJobBudgetFallsBackToTheRAMShare(t *testing.T) {
 	budget, _, _, _ := g.agentsNow()
 	if want := uint64(float64(10240000<<10) * MemoryShare); budget != want {
 		t.Fatalf("budget %d, want %d", budget, want)
+	}
+}
+
+// a thread's reading counts the time its work was frozen
+// (cgroup.stat.local frozen_usec), in the thread's cgroup or its job/ and
+// undeclared/ leaves. A freeze of the thread freezes its leaves too, so the
+// longest counts, not their sum. Throttled time shows as CPU stall and is
+// not counted here.
+func TestReadCgroupCountsFrozenTime(t *testing.T) {
+	dir := t.TempDir()
+	w := func(p, s string) {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w(filepath.Join(dir, "cpu.stat"), "usage_usec 9000000\nthrottled_usec 1000000\n")
+	w(filepath.Join(dir, "cgroup.stat.local"), "frozen_usec 2000000\n")
+	w(filepath.Join(dir, JobDir, "cpu.stat"), "usage_usec 8000000\nthrottled_usec 4000000\n")
+	w(filepath.Join(dir, JobDir, "cgroup.stat.local"), "frozen_usec 3000000\n")
+	w(filepath.Join(dir, undeclaredDir, "cgroup.stat.local"), "frozen_usec 500000\n")
+	if r := ReadCgroup(dir); !r.HasCPU || r.Frozen != 3000000 {
+		t.Fatalf("reading %+v: want the job's 3 s frozen", r)
+	}
+	if r := ReadCgroup(t.TempDir()); r.Frozen != 0 {
+		t.Fatalf("a cgroup without the files froze %d", r.Frozen)
 	}
 }
