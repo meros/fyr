@@ -42,9 +42,11 @@ type Signals struct {
 	// SwapFull: the agents' swap is at its cap, so the
 	// kernel can reclaim only their page cache.
 	SwapFull bool
-	// AgentsMem is what the agents hold now (agents/memory.current, or the
-	// sum of the process trees); 0 when unknown. the guard
-	// wakes a frozen job when it fits under the cap learned from it.
+	// AgentsMem is the agents' working set now (agents/memory.current less
+	// its inactive_file, or the sum of the process trees); 0 when unknown.
+	// The guard wakes a frozen job when it fits under the cap learned from
+	// it. Page cache the kernel can drop counts in neither
+	// (V0.guard-wake-working-set).
 	AgentsMem uint64
 	// Growth is what the admitted jobs may still grow: the sum over the
 	// holders of max(0, predicted peak − what they grew since their grant).
