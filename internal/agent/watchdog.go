@@ -19,6 +19,23 @@ import (
 // RestartAfter. A restart ends the process with its background tasks,
 // resumes the same session in a new one and delivers the unread messages
 // again.
+//
+// A CLI that waits on work Fyr's memory guard holds frozen is not deaf
+// either: Fyr makes it wait, and a restart neither thaws that work nor
+// reliably ends it (it runs in the thread's job group, outside the CLI's
+// process group). While the thread's Frozen record stands the watchdogs do
+// not count and the automatic restart holds; the row shows "Frozen by Fyr"
+// instead of "not responding".
+
+// guardFrozen says whether Fyr's memory guard holds some of the thread's
+// work frozen now, and why. Not under m.mu.
+func (m *Manager) guardFrozen(thread string) (bool, string) {
+	t, ok := m.host.Thread(thread)
+	if !ok || t.Frozen == nil {
+		return false, ""
+	}
+	return true, t.Frozen.Why
+}
 
 // write sends a user message and arms its acknowledgement check.
 func (m *Manager) write(s *session, id string, content []cli.Msg) error {
@@ -27,6 +44,8 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 	s.sentAt[id] = now
 	if s.lifecycle { // an older CLI reports no delivery
 		sent := now
+		from := now // the ack time counts from here: the send, or the guard's thaw
+		frozen := false
 		var check func()
 		check = func() {
 			m.mu.Lock()
@@ -39,6 +58,20 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 			// the owner's freeze holds.
 			if m.holding() {
 				m.afterSession(s, m.cfg.AckTimeout, check)
+				return
+			}
+			// nor is one that waits on the job the guard froze; it gets
+			// a whole AckTimeout again once the job is thawed.
+			if ok, _ := m.guardFrozen(s.thread); ok {
+				frozen = true
+				m.afterSession(s, min(m.cfg.AckTimeout/4, m.poll()), check)
+				return
+			}
+			if frozen { // seen thawed: count from here
+				frozen, from = false, time.Now()
+			}
+			if time.Since(from) < m.cfg.AckTimeout {
+				m.afterSession(s, m.cfg.AckTimeout-time.Since(from), check)
 				return
 			}
 			// on a thrashing host a slow CLI is not a deaf one.
@@ -94,9 +127,16 @@ func (m *Manager) markUnresponsive(s *session, why string) {
 		still := !s.closed && s.unresponsive && m.sessions[s.thread] == s && s.restarting == ""
 		m.mu.Unlock()
 		if still {
-			// no restart into the same thrash; wait for the host.
-			if ok, why := m.pressured(); ok {
-				log.Printf("thread %s: restart held: the host is under %s", s.thread, why)
+			// no restart into the same thrash, nor out from under the
+			// guard's freeze; wait for the host.
+			held, why := m.pressured()
+			if held {
+				why = "the host is under " + why
+			} else if ok, fw := m.guardFrozen(s.thread); ok {
+				held, why = true, "Fyr's memory guard holds its work frozen ("+fw+")"
+			}
+			if held {
+				log.Printf("thread %s: restart held: %s", s.thread, why)
 				m.mu.Lock()
 				if !s.closed && s.unresponsive && m.sessions[s.thread] == s && s.restarting == "" {
 					m.stopSessionTimerLocked(s, s.restartAt)
@@ -132,7 +172,7 @@ func (m *Manager) restart(threadID, why string) error {
 		// session again with what waits.
 		m.mu.Unlock()
 		m.observe(threadID, core.KindRestarted, core.RestartedArgs{Why: why})
-		return m.redeliver(threadID, why, nil)
+		return m.redeliver(threadID, why, nil, "")
 	}
 	if s.restarting != "" {
 		m.mu.Unlock()
@@ -144,8 +184,15 @@ func (m *Manager) restart(threadID, why string) error {
 	delete(m.sessions, threadID)
 	m.mu.Unlock()
 	var tasks []string
+	frozen := ""
 	if t, ok := m.host.Thread(threadID); ok {
 		tasks = runningTasks(t)
+		if t.Frozen != nil {
+			frozen = t.Frozen.Why
+			if frozen == "" {
+				frozen = "memory is short"
+			}
+		}
 	}
 	log.Printf("thread %s: restarting the agent: %s", threadID, why)
 	s.c.Kill()
@@ -155,13 +202,14 @@ func (m *Manager) restart(threadID, why string) error {
 		return fmt.Errorf("the agent process did not end")
 	}
 	m.observe(threadID, core.KindRestarted, core.RestartedArgs{Why: why, Tasks: tasks})
-	return m.redeliver(threadID, why, tasks)
+	return m.redeliver(threadID, why, tasks, frozen)
 }
 
 // redeliver starts the thread's session again and writes its unread
 // messages, the first with Fyr's note of what happened. The conversation
-// already shows them; only their delivery state moves.
-func (m *Manager) redeliver(threadID, why string, tasks []string) error {
+// already shows them; only their delivery state moves. frozen is why the
+// guard held some of the thread's work frozen at the restart, "" for none.
+func (m *Manager) redeliver(threadID, why string, tasks []string, frozen string) error {
 	t, ok := m.host.Thread(threadID)
 	if !ok {
 		return fmt.Errorf("no thread %s", threadID)
@@ -202,9 +250,7 @@ func (m *Manager) redeliver(threadID, why string, tasks []string) error {
 			note = "[Fyr] Fyr restarted your process (" + why + ") because it stopped taking messages."
 		}
 	}
-	if len(tasks) > 0 {
-		note += " Its background tasks ended with it: " + strings.Join(tasks, ", ") + ". Start again only what you still need, detached with a bounded lifetime."
-	}
+	note += tasksNote(tasks, frozen)
 	if len(pending) == 0 {
 		pending = []core.OutMsg{{ID: newUUID()}}
 	}
@@ -258,6 +304,23 @@ func (m *Manager) writeRedelivered(s *session, threadID string, o core.OutMsg, t
 		return err
 	}
 	return nil
+}
+
+// tasksNote is what the restart note says of the old process's work. The
+// kill takes the CLI's process group; work the memory guard froze lives in
+// the thread's job group and may survive it, frozen.
+func tasksNote(tasks []string, frozen string) string {
+	switch {
+	case frozen != "":
+		n := " Fyr's memory guard holds some of your work frozen (" + frozen + "), outside the process: it may not have ended with it"
+		if len(tasks) > 0 {
+			n += ", nor may your background tasks: " + strings.Join(tasks, ", ")
+		}
+		return n + ". Check what still runs before you start any of it again."
+	case len(tasks) > 0:
+		return " Its background tasks ended with it: " + strings.Join(tasks, ", ") + ". Start again only what you still need, detached with a bounded lifetime."
+	}
+	return ""
 }
 
 // runningTasks names the thread's running background tasks.
@@ -318,7 +381,10 @@ func (m *Manager) watchSilence(s *session) {
 			next = after - silent
 		default:
 			ok, why := m.pressured()
-			if !ok {
+			if f, _ := m.guardFrozen(s.thread); f {
+				// the guard froze its work: not deaf; look again later.
+				next = after
+			} else if !ok {
 				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn", short(silent.Round(time.Second))))
 			} else if silent >= after+wait {
 				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn, under %s", short(silent.Round(time.Second)), why))
