@@ -1,25 +1,74 @@
 package engine
 
 import (
+	"iter"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
+	"github.com/meros/fyr/internal/lockwatch"
+	"github.com/meros/fyr/internal/slots"
 )
 
-// loadRT is the engine's state for the host's load (V0.engine-loadrt): the
-// heavy gate (heavygate.go, heavyhold.go, heavyqueue.go), the memory guard
+// Guard is the host's load guard (V0.guard-component): it admits heavy
+// work and keeps the host's memory in bounds. It is the heavy gate
+// (heavygate.go, heavyhold.go, heavyqueue.go), the memory guard
 // (freezeguard.go, guardlog.go), the slots (slots.go), subagent admission
-// (subagent_admission.go), reruns (rerun.go) and quiet waits (quietwait.go).
-// It is a group of fields, not a component: it has no lock of its own
-// beside heavyMu, and the fields marked "under mu" are guarded by e.mu,
-// which they share with the thread maps by design (splitting it is how the
-// #206 deadlock came about).
-type loadRT struct {
-	slotIdle   map[string]time.Time  // under mu: held slots without a live run, since
-	quietWaits map[string]*quietWait // under mu: V0.195, thread → its CPU watch
+// (subagent_admission.go), late admission (latejoin.go) and reruns
+// (rerun.go). internal/guard decides; the Guard gathers its inputs and
+// applies its decisions through the host's controls (SlotDeps,
+// UndeclaredDeps, RerunDeps) and the engine (guardHost).
+//
+// The engine holds it as an embedded pointer (Engine.Guard), so the host's
+// wiring sets e.SlotDeps and calls e.HeavyAdmit as before.
+//
+// Locks, in the order they may nest (an outer one is never taken while an
+// inner one is held):
+//
+//  1. guardMu serializes the guard's tick (guardTick). Never taken under
+//     engineMu or heavyMu.
+//  2. engineMu is the engine's core lock (Engine.mu), shared, not the
+//     guard's own. It guards the fields marked "under mu": they are read
+//     in one step with the thread records (guardHost's ...Locked methods),
+//     and two locks taken in turn are how the #206 deadlock came about
+//     (V0.engine-loadrt).
+//  3. heavyMu guards the fields marked "under heavyMu". It is never held
+//     while engineMu is taken, and engineMu is never held while it is
+//     taken.
+//  4. The slot pool's lock (Slots) may be taken under heavyMu (Take). The
+//     pool calls its grant (OnGrant) outside its own lock; the grant takes
+//     engineMu.
+//
+// Like every dependency group, the host's controls are called without
+// engineMu (V0.147).
+type Guard struct {
+	host     guardHost
+	engineMu *lockwatch.Mutex // the engine's core lock (see above)
+	kv       guardKV          // the host's kv store: the guard's state that survives a restart
+
+	// Slots is the host's pool of slots for heavy jobs (V0.86); set it with
+	// UseSlots. nil: the slot tools say there are none.
+	Slots *slots.Pool
+	// HeavyHoldCap: how long a held call waits before the gate falls back to
+	// a deny; 0 is DefaultHeavyHoldCap.
+	HeavyHoldCap time.Duration
+	// SubagentLive says whether a subagent of the thread's process still runs
+	// (the agent manager knows; V0.subagent-admission). Optional: without it
+	// every subagent counts as ended.
+	SubagentLive func(thread, agent string) bool
+	// Logf overrides log.Printf for guard log lines when set (so tests can capture
+	// logs per engine without mutating the global logger).
+	Logf func(format string, args ...any)
+	// The host's measures and controls (deps.go, rerun.go), called without mu.
+	SlotDeps
+	UndeclaredDeps
+	RerunDeps
+
+	slotIdle map[string]time.Time // under mu: held slots without a live run, since
 	// V0.209: the heavy commands that carry each thread's admission.
 	heavyMu    sync.Mutex
 	heavyCalls map[string]map[string]bool // under heavyMu: thread → its running foreground calls
@@ -52,8 +101,8 @@ type loadRT struct {
 	// heavyOpenN: how many heavy foreground calls each thread has open, published like heavyOpen (V0.freeze-controller).
 	heavyOpenN atomic.Pointer[map[string]int]
 	// guardMu serializes guardTick so concurrent callers (periodic Tick and
-	// GuardNow) cannot race on e.load.gs or e.load.inGuard. Never taken under
-	// e.mu.
+	// GuardNow) cannot race on gs or inGuard. Never taken under
+	// mu.
 	guardMu sync.Mutex
 	// gs is the memory guard's state between ticks (V0.guard-tick: internal/guard
 	// decides; the engine keeps it and applies the decisions), under mu.
@@ -94,3 +143,46 @@ type loadRT struct {
 	// (thread → entry); the kills are gs.RerunKills.
 	rerunWait map[string]string // under mu
 }
+
+// guardHost is what the Guard asks of the engine. *Engine implements it.
+// The ...Locked methods read the thread records and are called with engineMu
+// held; the others are called without it.
+type guardHost interface {
+	Now() time.Time
+	// Apply runs an input through the engine's one path (apply.go).
+	Apply(in core.Input) (any, error)
+	threadLocked(id string) *core.Thread
+	threadsLocked() iter.Seq2[string, *core.Thread]
+	coldLocked() iter.Seq[string]
+	known(id string) bool
+	Thread(id string) (core.Thread, bool)
+	Running() []string
+	ProjectRank(thread string) int
+	allFrozen() bool
+	hostName() string
+	checkInvariants()
+	checkSlotQueueInvariant()
+	invEvent(ev resource.GuardEvent, sig resource.Signals)
+	invariantView() *resource.Invariants
+}
+
+// guardKV is the part of the host's store the guard keeps its state in.
+type guardKV interface {
+	GetKV(key string) (string, error)
+	SetKV(key, value string) error
+}
+
+// newGuard makes the engine's guard; e.mu is its core lock.
+func newGuard(e *Engine) *Guard {
+	g := &Guard{host: e, engineMu: &e.mu}
+	if e.st != nil {
+		g.kv = e.st
+	}
+	return g
+}
+
+func (e *Engine) threadLocked(id string) *core.Thread { return e.threads[id] }
+
+func (e *Engine) threadsLocked() iter.Seq2[string, *core.Thread] { return maps.All(e.threads) }
+
+func (e *Engine) coldLocked() iter.Seq[string] { return maps.Keys(e.cold) }

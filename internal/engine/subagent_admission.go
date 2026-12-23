@@ -28,40 +28,40 @@ type subWake struct {
 
 // noteRefused remembers who was refused c's command: the next grant or
 // recovery on the thread is that actor's.
-func (e *Engine) noteRefused(c HeavyCall) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+func (g *Guard) noteRefused(c HeavyCall) {
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
 	if c.Agent == "" {
-		delete(e.load.heldBy, c.Thread)
+		delete(g.heldBy, c.Thread)
 		return
 	}
-	if e.load.heldBy == nil {
-		e.load.heldBy = map[string]subAgent{}
+	if g.heldBy == nil {
+		g.heldBy = map[string]subAgent{}
 	}
-	e.load.heldBy[c.Thread] = subAgent{c.Agent, c.AgentType}
+	g.heldBy[c.Thread] = subAgent{c.Agent, c.AgentType}
 }
 
 // noteAdmitted forgets what waits for c's actor: it ran its command again.
-func (e *Engine) noteAdmitted(c HeavyCall) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if by, ok := e.load.heldBy[c.Thread]; ok && by.ID == c.Agent {
-		delete(e.load.heldBy, c.Thread)
+func (g *Guard) noteAdmitted(c HeavyCall) {
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
+	if by, ok := g.heldBy[c.Thread]; ok && by.ID == c.Agent {
+		delete(g.heldBy, c.Thread)
 	}
-	if w, ok := e.load.subWake[c.Thread]; ok && w.by.ID == c.Agent {
-		delete(e.load.subWake, c.Thread)
+	if w, ok := g.subWake[c.Thread]; ok && w.by.ID == c.Agent {
+		delete(g.subWake, c.Thread)
 	}
 }
 
 // routeToSubagent takes the subagent a grant or recovery on thread is for.
 // kept: it still runs, and w waits for its next tool call; else by names the
 // subagent that has ended (zero when the thread's own agent was refused).
-func (e *Engine) routeToSubagent(thread string, w subWake) (by subAgent, kept bool) {
-	e.mu.Lock()
-	by, ok := e.load.heldBy[thread]
-	delete(e.load.heldBy, thread)
-	live := e.SubagentLive
-	e.mu.Unlock()
+func (g *Guard) routeToSubagent(thread string, w subWake) (by subAgent, kept bool) {
+	g.engineMu.Lock()
+	by, ok := g.heldBy[thread]
+	delete(g.heldBy, thread)
+	live := g.SubagentLive
+	g.engineMu.Unlock()
 	if !ok {
 		return subAgent{}, false
 	}
@@ -70,27 +70,27 @@ func (e *Engine) routeToSubagent(thread string, w subWake) (by subAgent, kept bo
 		return by, false
 	}
 	w.by = by
-	e.mu.Lock()
-	if e.load.subWake == nil {
-		e.load.subWake = map[string]subWake{}
+	g.engineMu.Lock()
+	if g.subWake == nil {
+		g.subWake = map[string]subWake{}
 	}
-	e.load.subWake[thread] = w
-	e.mu.Unlock()
+	g.subWake[thread] = w
+	g.engineMu.Unlock()
 	log.Printf("slots: held for subagent thread=%s agent=%s kind=%q retry=%t", thread, by.ID, w.kind, w.retry)
 	return by, true
 }
 
 // SubagentNote is the line for a subagent's tool call: its admission or
 // recovery, once; "" for none. The agent manager adds it to the call's result.
-func (e *Engine) SubagentNote(thread, agent string) string {
-	e.mu.Lock()
-	w, ok := e.load.subWake[thread]
+func (g *Guard) SubagentNote(thread, agent string) string {
+	g.engineMu.Lock()
+	w, ok := g.subWake[thread]
 	if !ok || w.by.ID != agent {
-		e.mu.Unlock()
+		g.engineMu.Unlock()
 		return ""
 	}
-	delete(e.load.subWake, thread)
-	e.mu.Unlock()
+	delete(g.subWake, thread)
+	g.engineMu.Unlock()
 	if w.retry {
 		return core.NoticeText([]core.Notice{{What: core.HeldRetryText("", "", "")}})
 	}
@@ -99,57 +99,57 @@ func (e *Engine) SubagentNote(thread, agent string) string {
 
 // SubagentEnded hears that a subagent ended. An admission that waited for it
 // goes to the thread's agent, naming it: nobody else will run the command.
-func (e *Engine) SubagentEnded(thread, agent string) {
-	e.mu.Lock()
-	w, ok := e.load.subWake[thread]
+func (g *Guard) SubagentEnded(thread, agent string) {
+	g.engineMu.Lock()
+	w, ok := g.subWake[thread]
 	if ok && w.by.ID == agent {
-		delete(e.load.subWake, thread)
+		delete(g.subWake, thread)
 	} else {
 		ok = false
 	}
-	e.mu.Unlock()
+	g.engineMu.Unlock()
 	if ok {
-		e.tellEnded(thread, w)
+		g.tellEnded(thread, w)
 	}
 }
 
 // sweepSubWakes hands the waits of subagents that are gone (their process
 // ended, or their stop was never heard) to their threads' agents.
-func (e *Engine) sweepSubWakes() {
-	e.mu.Lock()
-	if len(e.load.subWake) == 0 {
-		e.mu.Unlock()
+func (g *Guard) sweepSubWakes() {
+	g.engineMu.Lock()
+	if len(g.subWake) == 0 {
+		g.engineMu.Unlock()
 		return
 	}
-	waits := make(map[string]subWake, len(e.load.subWake))
-	for th, w := range e.load.subWake {
+	waits := make(map[string]subWake, len(g.subWake))
+	for th, w := range g.subWake {
 		waits[th] = w
 	}
-	live := e.SubagentLive
-	e.mu.Unlock()
+	live := g.SubagentLive
+	g.engineMu.Unlock()
 	for th, w := range waits {
 		if live != nil && live(th, w.by.ID) {
 			continue
 		}
-		e.SubagentEnded(th, w.by.ID)
+		g.SubagentEnded(th, w.by.ID)
 	}
 }
 
 // tellEnded tells the thread's agent what a subagent that ended was waiting for.
-func (e *Engine) tellEnded(thread string, w subWake) {
+func (g *Guard) tellEnded(thread string, w subWake) {
 	if w.retry {
-		e.applySlotPause(thread, map[string]any{"retry": true, "agent": w.by.ID, "agentType": w.by.Type})
+		g.applySlotPause(thread, map[string]any{"retry": true, "agent": w.by.ID, "agentType": w.by.Type})
 		return
 	}
-	e.applySlotGranted(thread, core.SlotGrantedArgs{Kind: w.kind, Agent: w.by.ID, AgentType: w.by.Type})
+	g.applySlotGranted(thread, core.SlotGrantedArgs{Kind: w.kind, Agent: w.by.ID, AgentType: w.by.Type})
 }
 
-func (e *Engine) applySlotGranted(owner string, a core.SlotGrantedArgs) error {
+func (g *Guard) applySlotGranted(owner string, a core.SlotGrantedArgs) error {
 	var args any = a.Kind // the plain kind when the thread's agent was refused
 	if a.Agent != "" {
 		args = a
 	}
-	_, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotGranted, Thread: owner, Args: args})
+	_, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotGranted, Thread: owner, Args: args})
 	if err != nil {
 		log.Printf("slot granted %s: %v", owner, err)
 	}

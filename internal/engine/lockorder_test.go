@@ -6,11 +6,14 @@
 package engine
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -160,4 +163,73 @@ func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 	if !slices.Equal(calls, want) {
 		t.Fatalf("calls %v, want %v", calls, want)
 	}
+}
+
+// V0.guard-component: the guard's locks (guardMu, the engine's mu, heavyMu,
+// the pool's) nest only in the order guard.go states. Every entry point of
+// the guard runs at once beside the engine's tick, the owner's commands and
+// a subagent's end; a pair taken in the wrong order hangs here.
+func TestGuardLocksDoNotDeadlock(t *testing.T) {
+	t.Parallel()
+	e, _, a, b := heavyEngine(t, 1)
+	c := bareThread(t, e)
+	running(e, c)
+	var free atomic.Pointer[float64]
+	half, short := 0.5, 0.04
+	free.Store(&half)
+	e.SlotPolicy = resource.DefaultPolicy
+	e.SlotSignals = func() resource.Signals {
+		f := free.Load()
+		return resource.Signals{Provider: "cgroups", Headroom: f, Stall: shortStall(*f), CPU: 8, Memory: 16 << 30}
+	}
+	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
+	e.SlotFreeze = func(string) bool { return true }
+	e.SlotThaw = func(string) {}
+	e.SlotGrowth = func(string) uint64 { return 1 << 30 }
+	e.SubagentLive = func(string, string) bool { return true }
+	guardDeps(t, e)
+
+	noHang(t, 20*time.Second, func() {
+		stop := time.Now().Add(1500 * time.Millisecond)
+		var wg sync.WaitGroup
+		loop := func(f func(i int)) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := 0; time.Now().Before(stop); i++ {
+					f(i)
+				}
+			}()
+		}
+		loop(func(int) { e.Tick() })
+		loop(func(int) { e.GuardNow() })
+		for _, th := range []string{a, b, c} {
+			loop(func(i int) {
+				tu := th + "-" + strconv.Itoa(i)
+				e.HeavyGate(HeavyCall{Thread: th, Class: "go test ./...", ToolUse: tu})
+				e.HeavyDone(th, tu)
+			})
+		}
+		loop(func(i int) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
+			defer cancel()
+			tu := "held-" + strconv.Itoa(i)
+			e.HeavyAdmit(ctx, HeavyCall{Thread: c, Class: "make test", ToolUse: tu, Subagent: i%2 == 0, Agent: "sub"})
+			e.HeavyDone(c, tu)
+		})
+		loop(func(int) { _ = e.HeavyQueue(); _ = e.GuardView(); _ = e.HeldCall(a) })
+		loop(func(int) { e.SubagentEnded(c, "sub"); _ = e.SubagentNote(c, "sub") })
+		loop(func(i int) {
+			if i%2 == 0 {
+				_ = e.HeavyFront(b)
+			} else {
+				_ = e.HeavyCancel(b)
+			}
+		})
+		loop(func(i int) {
+			free.Store([]*float64{&half, &short}[i%2])
+			_, _ = e.Thread(a)
+		})
+		wg.Wait()
+	})
 }

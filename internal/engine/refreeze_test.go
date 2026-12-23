@@ -42,7 +42,7 @@ func TestGuardFreezeRecordsTheMemoryBeforeTheFreeze(t *testing.T) {
 	guardDeps(t, e)
 	e.Tick()
 	e.mu.Lock()
-	fs := e.load.gs.Frozen
+	fs := e.Guard.gs.Frozen
 	e.mu.Unlock()
 	if len(fs) != 1 || fs[0].Owner != b || fs[0].Mem != 3<<30 {
 		t.Fatalf("frozen %+v, want %s at 3 GB (its memory before the freeze)", fs, b)

@@ -43,9 +43,9 @@ func TestLateAdmissionTakesAFreeShareAndTheQueueSaysSo(t *testing.T) {
 	if len(*seen) != 1 || (*seen)[0] != (lateSeen{a, "yarn smoke", "yarn smoke"}) {
 		t.Fatalf("the job records were not told: %+v", *seen)
 	}
-	e.load.heavyMu.Lock()
-	bg := e.load.heavyBg[a]
-	e.load.heavyMu.Unlock()
+	e.Guard.heavyMu.Lock()
+	bg := e.Guard.heavyBg[a]
+	e.Guard.heavyMu.Unlock()
 	if !bg {
 		t.Fatal("no call carries a late admission: only its CPU may end it")
 	}
@@ -118,22 +118,22 @@ func TestLateAdmissionNotWhileMemoryShortOrFrozen(t *testing.T) {
 	e, u, now, a, seen := lateEngine(t)
 	u.flags = []resource.Undeclared{lateFlag(a, *now, "yarn smoke")}
 	e.mu.Lock()
-	e.load.gs.Short = true
+	e.Guard.gs.Short = true
 	e.mu.Unlock()
 	e.admitLate()
 	if holds(e, a) {
 		t.Fatal("admitted while memory is short")
 	}
 	e.mu.Lock()
-	e.load.gs.Short = false
-	e.load.gs.Frozen = append(e.load.gs.Frozen, guard.Frozen{Owner: a, At: *now, Undeclared: true})
+	e.Guard.gs.Short = false
+	e.Guard.gs.Frozen = append(e.Guard.gs.Frozen, guard.Frozen{Owner: a, At: *now, Undeclared: true})
 	e.mu.Unlock()
 	e.admitLate()
 	if holds(e, a) {
 		t.Fatal("frozen work was admitted")
 	}
 	e.mu.Lock()
-	e.load.gs.Frozen = nil
+	e.Guard.gs.Frozen = nil
 	e.mu.Unlock()
 	f := lateFlag(a, *now, "yarn smoke")
 	f.Paused = true
