@@ -177,6 +177,10 @@ type View interface {
 	// Rank is thread's project priority: 1 high, 0
 	// normal, -1 low.
 	Rank(thread string) int
+	// Elsewhere says thread's job is a client whose heavy work runs outside
+	// the agents' slice (a nix build under nix-daemon): freezing it frees
+	// little of the memory that stalls and stalls the work it waits on.
+	Elsewhere(thread string) bool
 }
 
 // Can says which of the host's controls are wired; the guard skips what it

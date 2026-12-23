@@ -454,6 +454,10 @@ func (v *guardView) Service(th string) bool {
 	return once(v, "service:"+th, func() bool { return v.g.GuardService != nil && v.g.GuardService(th) })
 }
 
+func (v *guardView) Elsewhere(th string) bool {
+	return once(v, "elsewhere:"+th, func() bool { return v.g.JobElsewhere != nil && v.g.JobElsewhere(th) })
+}
+
 func (v *guardView) Empty(th string, undeclared bool) bool {
 	if undeclared {
 		return once(v, "uempty:"+th, func() bool { return v.g.UndeclaredEmpty != nil && v.g.UndeclaredEmpty(th) })

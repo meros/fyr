@@ -9,6 +9,7 @@ import (
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/guard"
+	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/heavy"
 	"github.com/meros/fyr/internal/hostload"
 	"github.com/meros/fyr/internal/roothelper"
@@ -96,6 +97,7 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 		// the wake rule's memory and the time frozen.
 		SlotMem: hp.sampler.ThreadMemory, FrozenUsec: hp.groups.FrozenUsec,
 		GuardService: hp.services.HoldChecker(ctl), // decision 0036 (D)
+		JobElsewhere: jobElsewhere(hp.groups),      // V0.guard-nix-elsewhere
 		// a heavier second command, and the job's baseline at the grant
 		SlotClassNeed: adm.ClassNeed, SlotClassTiny: adm.ClassTinyMemory, SlotBaseline: hp.sampler.Baseline,
 	}
@@ -107,4 +109,18 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	// kill and rerun, for the classes the owner marked.
 	b.eng.RerunDeps = engine.RerunDeps{RerunMatch: hp.rerun.Match, RerunSet: hp.rerun.Set, JobKill: mech.Kill,
 		RerunWall: adm.RerunWall, RerunRaise: adm.RerunRaise}
+}
+
+// jobElsewhere says a thread's job is a nix client whose builds run under
+// nix-daemon, outside the agents' slice: the guard does not freeze it
+// (V0.guard-nix-elsewhere). False without job cgroups (macOS).
+func jobElsewhere(groups *cgroup.JobGroups) func(thread string) bool {
+	return func(thread string) bool {
+		procs := groups.JobProcs(thread)
+		units := make([]resource.WorkUnit, len(procs))
+		for i, p := range procs {
+			units[i] = resource.WorkUnit{PID: p.PID, RSS: p.RSS, Command: p.Cmdline}
+		}
+		return guard.ElsewhereJob(units, heavy.DaemonClient)
+	}
 }
