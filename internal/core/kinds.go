@@ -322,6 +322,9 @@ func init() {
 			}
 			if a.Summary != "" {
 				t.Summary = a.Summary
+				if t.Running {
+					t.Said = a.Summary
+				}
 			}
 			t.Subagents += a.Subagents
 			forgeDigest(t, a, now)

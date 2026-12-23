@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // V0.watch-waits: a thread whose agent has an armed watch of its own (a
@@ -37,8 +39,8 @@ func namedWatch(r Rule) bool {
 }
 
 // WatchWaitText is the Waiting reason of a thread with armed agent watches,
-// or "" when it has none: "wakes 07:00", "waits for #1009 to be live",
-// with "+N more" for the rest. Times are the host's local time, as
+// or "" when it has none: "Wakes 07:00: check the soak test", "Waiting for
+// PR #1009 to go live", with "+N more" for the rest. Times are the host's local time, as
 // UnresponsiveText's; the date shows when it is not today.
 func WatchWaitText(t *Thread, now time.Time) string {
 	return watchWait(t, now, func(Rule) bool { return true })
@@ -54,7 +56,14 @@ func watchWait(t *Thread, now time.Time, counts func(Rule) bool) string {
 	for _, r := range ws[:min(2, len(ws))] {
 		parts = append(parts, watchText(t, r.When, now))
 	}
-	s := strings.Join(parts, " · ")
+	s := capital(strings.Join(parts, " · "))
+	// V0.owner-words: one wake-up says why it comes. The note is a prompt to
+	// the agent, so only its first sentence shows, and only on a lone wait.
+	if len(ws) == 1 && ws[0].When.Kind == WhenAt {
+		if why := noteLine(str(ws[0].Then.Args["note"])); why != "" {
+			s += ": " + why
+		}
+	}
 	if n := len(ws) - len(parts); n > 0 {
 		s += fmt.Sprintf(" · +%d more", n)
 	}
@@ -79,13 +88,13 @@ func watchText(t *Thread, w When, now time.Time) string {
 		}
 		return fmt.Sprintf("wakes %s, when quota resets", when)
 	case WhenReached:
-		return "waits for " + watchedChange(t, w.Change) + " to be " + string(w.Phase)
+		return "waiting for " + watchedChange(t, w.Change) + " to " + phaseVerb(w.Phase)
 	case WhenCondition:
-		return fmt.Sprintf("waits for %s %s on %s", w.Type, w.Status, watchedChange(t, w.Change))
+		return "waiting for " + conditionWords(w.Type, w.Status, watchedChange(t, w.Change))
 	case WhenHeadMoved:
-		return "waits for a push to " + watchedChange(t, w.Change)
+		return "waiting for a push to " + watchedChange(t, w.Change)
 	case WhenRunEnded:
-		return "waits for the run to end"
+		return "waiting for the run to end"
 	case WhenIdleFor:
 		return fmt.Sprintf("wakes after %d min idle", max(1, w.Ms/60_000))
 	}
@@ -109,4 +118,85 @@ func watchedChange(t *Thread, ref string) string {
 		return changeName(c)
 	}
 	return ref
+}
+
+// phaseVerb is a phase as something a change does.
+func phaseVerb(p Phase) string {
+	switch p {
+	case PhaseReview:
+		return "be ready for review"
+	case PhaseLanded:
+		return "merge"
+	case PhaseLive:
+		return "go live"
+	}
+	return "be " + string(p)
+}
+
+// conditionWords is a watched condition in the owner's words (V0.owner-words):
+// "PR #12 to reach prod", never the record's "deploy:prod ok on PR #12".
+func conditionWords(typ CondType, status CondStatus, change string) string {
+	if stage, ok := strings.CutPrefix(string(typ), string(CondDeploy)+":"); ok {
+		switch status {
+		case CondFail:
+			return change + " to fail on " + stage
+		case CondPending:
+			return change + " to start its deploy to " + stage
+		}
+		return change + " to reach " + stage
+	}
+	name := string(typ)
+	switch typ {
+	case CondChecks:
+		name = "CI"
+	case CondReview:
+		switch status {
+		case CondFail:
+			return "review comments on " + change
+		case CondPending:
+			return "a review of " + change
+		}
+		return "an approval on " + change
+	case CondConflict:
+		if status == CondFail {
+			return "a conflict on " + change
+		}
+		return change + " to have no conflict"
+	case CondDeploy:
+		name = "the deploy"
+	default:
+		name = strings.NewReplacer("_", " ", "-", " ", ":", " ").Replace(name)
+	}
+	switch status {
+	case CondFail:
+		return name + " to fail on " + change
+	case CondPending:
+		return name + " to start on " + change
+	}
+	return name + " to pass on " + change
+}
+
+// noteLineMax keeps a wake-up's reason to about one line of a row.
+const noteLineMax = 90
+
+// noteLine is the first sentence of a note, one short line; "" when that
+// sentence is written for a machine (a path, a link, code, a tool).
+func noteLine(note string) string {
+	note, _, _ = strings.Cut(strings.TrimSpace(note), "\n")
+	if i := strings.Index(note, ". "); i > 0 {
+		note = note[:i]
+	}
+	if strings.ContainsAny(note, "`{}<>$_") || strings.Contains(note, " /") || strings.Contains(note, "://") || strings.HasPrefix(note, "/") {
+		return ""
+	}
+	return TruncHeadRunes(strings.TrimRight(strings.TrimSpace(note), ".:"), noteLineMax)
+}
+
+// capital is s with its first letter as a capital.
+func capital(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 || r == utf8.RuneError {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
 }

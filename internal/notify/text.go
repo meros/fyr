@@ -48,7 +48,7 @@ func AttentionDetail(d api.Thread) (meta, detail string) {
 			if n := len(x.Questions); n > 1 {
 				meta = fmt.Sprintf("%d questions", n)
 			}
-			return meta, x.Questions[0].Question
+			return meta, questionFirst(x.Questions[0].Question)
 		case x.Kind == core.DecisionEffect && x.Effect != nil:
 			return effectText(x.Effect)
 		case x.Kind == core.DecisionApproval:
@@ -79,6 +79,55 @@ var prNumber = regexp.MustCompile(`/pull/(\d+)`)
 // homePrefix is a path's home folder, shortened to "~" as approvals.ts shortHome does.
 var homePrefix = regexp.MustCompile(`^(/home/[^/]+|/Users/[^/]+)(/|$)`)
 
+// questionMax is how long a question may be and still show as written.
+const questionMax = 120
+
+var sentenceEnd = regexp.MustCompile(`[.?!]["')\]]?\s+`)
+
+// questionFirst puts the sentence that asks before its background, as
+// web/src/rows.ts questionFirst does (V0.owner-words): a row and a lock screen
+// cut the end, and most long questions ask in their last sentence.
+func questionFirst(q string) string {
+	q = strings.Join(strings.Fields(q), " ")
+	if len([]rune(q)) <= questionMax {
+		return q
+	}
+	from := 0
+	for _, m := range append(sentenceEnd.FindAllStringIndex(q, -1), []int{len(q), len(q)}) {
+		s := strings.TrimSpace(q[from:m[1]])
+		if strings.HasSuffix(strings.TrimRight(s, `"')]`), "?") {
+			if from == 0 {
+				return q
+			}
+			return strings.TrimSpace(s + " " + strings.TrimSpace(q[:from]) + " " + strings.TrimSpace(q[m[1]:]))
+		}
+		from = m[1]
+	}
+	return q
+}
+
+// mergeWhy is what a merge ask changes: the brief's line, else the agent's
+// reason, after the risk when it is one to stop at (V0.owner-words).
+func mergeWhy(e *core.EffectReq) string {
+	why := strings.TrimSpace(e.Reason)
+	risk := ""
+	if e.Brief != nil {
+		if w := strings.TrimSpace(e.Brief.What); w != "" {
+			why = w
+		}
+		if e.Brief.Risk == core.RiskHigh {
+			risk = "High risk: "
+		}
+	}
+	if s, _ := e.Args["sensitive"].(string); strings.TrimSpace(s) != "" {
+		risk = "Sensitive: "
+	}
+	if why == "" {
+		return ""
+	}
+	return risk + why
+}
+
 // effectText is an effect ask in words, as web/src/effects.ts describeEffect
 // has it: the short name, then the agent's reason, or what is asked when it
 // gave none. Never the action's id ("pr.merge").
@@ -94,6 +143,7 @@ func effectText(e *core.EffectReq) (meta, detail string) {
 	case "fyr.deploy":
 		return "Update Fyr", or("Update Fyr to a new version")
 	case "pr.merge":
+		why = mergeWhy(e)
 		url, _ := e.Args["pr"].(string)
 		if m := prNumber.FindStringSubmatch(url); m != nil {
 			return "Merge #" + m[1], or("Merge pull request #" + m[1])

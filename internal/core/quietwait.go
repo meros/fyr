@@ -56,6 +56,9 @@ func waitReason(t *Thread, n int) string {
 	}
 	switch {
 	case len(cmds) == 1 && n == 1 && cmds[0].Description != "":
+		if d := cmds[0].Description; strings.HasPrefix(d, "Running ") { // CommandWords
+			return d + " in the background"
+		}
 		return "Running in background: " + cmds[0].Description
 	case len(cmds) > 0:
 		return fmt.Sprintf("%d background tasks running", n)
@@ -128,7 +131,7 @@ func reduceTaskQuiet(r Rec, in Input, now time.Time) (Result, error) {
 	if r.T.Running {
 		return Result{}, nil // a turn began after the measure
 	}
-	var told []string
+	var told, ids []string
 	for i := range r.T.Tasks {
 		k := &r.T.Tasks[i]
 		if !k.mayStall() || !slices.Contains(a.IDs, k.ID) {
@@ -139,13 +142,13 @@ func reduceTaskQuiet(r Rec, in Input, now time.Time) (Result, error) {
 		}
 		if !k.QuietTold {
 			k.QuietTold = true
-			told = append(told, k.label())
+			told, ids = append(told, k.label()), append(ids, k.ID)
 		}
 	}
 	if len(told) == 0 {
 		return Result{}, nil
 	}
-	return Result{Events: []Event{{"task", map[string]any{"kind": "quiet", "description": strings.Join(told, ", "),
+	return Result{Events: []Event{{"task", map[string]any{"kind": "quiet", "description": strings.Join(told, ", "), "ids": strings.Join(ids, ", "),
 		"minutes": int(now.Sub(*a.Since) / time.Minute)}}}}, nil
 }
 
@@ -166,8 +169,8 @@ func taskQuietNotices(r Reduced) []Notice {
 			continue
 		}
 		m, _ := d["minutes"].(int)
-		out = append(out, Notice{About: "thread", Key: "task.quiet", What: fmt.Sprintf("You are waiting for the background command `%s`, and this thread has used almost no CPU for %d min. "+
-			"If what it waits for is over, its wait is stuck: check the real state yourself, stop it with TaskStop and go on. If it really waits for something outside this host, leave it; Fyr does not ask again about it.", str(d["description"]), m)})
+		out = append(out, Notice{About: "thread", Key: "task.quiet", What: fmt.Sprintf("You are waiting for the background command `%s` (task %s), and this thread has used almost no CPU for %d min. "+
+			"If what it waits for is over, its wait is stuck: check the real state yourself, stop it with TaskStop and go on. If it really waits for something outside this host, leave it; Fyr does not ask again about it.", str(d["description"]), str(d["ids"]), m)})
 	}
 	return out
 }

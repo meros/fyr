@@ -204,7 +204,7 @@ func taskFrom(e cli.TaskChanged) (k core.Task, event string, ok bool) {
 	}
 	switch e.Phase {
 	case cli.TaskStarted:
-		k.Description, k.Type, k.Status = t.Description, t.Type, core.TaskRunning
+		k.Description, k.Type, k.Status = taskWords(t.Type, t.Description), t.Type, core.TaskRunning
 		k.Background = t.Background // V0.195
 		k.ToolUseID = t.ToolUseID   // V0.subagent-timeline
 		return k, "started", true
@@ -236,6 +236,15 @@ func taskFrom(e cli.TaskChanged) (k core.Task, event string, ok bool) {
 	return k, "", false
 }
 
+// taskWords is the CLI's description of a task as the owner reads it: the CLI
+// gives the command itself when the agent described none (V0.owner-words).
+func taskWords(typ, desc string) string {
+	if desc == "" {
+		return ""
+	}
+	return core.TaskWords(core.Task{Type: typ, Description: desc})
+}
+
 // taskStatus maps the CLI's status words to Fyr's: the CLI says killed
 // for a task its interrupt or TaskStop ended (V0.stop-ends-background),
 // which is stopped, never finished.
@@ -262,7 +271,7 @@ func (d *digest) taskCommand(toolUseID string) string {
 func taskList(e cli.BackgroundTasks) []core.Task {
 	var out []core.Task
 	for _, t := range e.Tasks {
-		out = append(out, core.Task{ID: t.ID, Description: t.Description, Type: t.Type, Status: core.TaskRunning, Background: true})
+		out = append(out, core.Task{ID: t.ID, Description: taskWords(t.Type, t.Description), Type: t.Type, Status: core.TaskRunning, Background: true})
 	}
 	return out
 }
@@ -285,7 +294,7 @@ func activityLabel(name string, in map[string]any) string {
 	case "ToolSearch", "TodoWrite", "ListMcpResourcesTool", "ReadMcpResourceTool":
 		return ""
 	case "Bash":
-		return "Running " + core.TruncHead(firstLine(str("command")), 70)
+		return core.CommandWords(str("command")) // V0.owner-words
 	case "Read":
 		return "Reading " + base(str("file_path"))
 	case "Edit", "MultiEdit", "NotebookEdit":

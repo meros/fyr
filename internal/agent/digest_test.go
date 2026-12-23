@@ -37,7 +37,7 @@ func TestDigestActivityAndSubagents(t *testing.T) {
 	t.Parallel()
 	d := newDigest()
 	o := d.feed(asst(nil, M{"type": "tool_use", "id": "a", "name": "Bash", "input": M{"command": "yarn test --watch=false\nmore"}}))
-	if o.Activity != "Running yarn test --watch=false" {
+	if o.Activity != "Running tests" {
 		t.Fatalf("activity %q", o.Activity)
 	}
 	o = d.feed(asst(nil, M{"type": "tool_use", "id": "b", "name": "Task", "input": M{"description": "explore gestures"}}))
@@ -177,7 +177,7 @@ func TestActivityLabels(t *testing.T) {
 		want string
 	}{
 		{"Bash", M{"command": "go test ./...", "description": "Run the Go tests"}, "Run the Go tests"},
-		{"Bash", M{"command": "make build\nmore"}, "Running make build"},
+		{"Bash", M{"command": "make build\nmore"}, "Building"},
 		{"Read", M{"file_path": "/home/u/src/fyr/web/src/app.tsx"}, "Reading app.tsx"},
 		{"Edit", M{"file_path": "/x/thread.tsx"}, "Editing thread.tsx"},
 		{"Write", M{"file_path": "/x/new.go"}, "Writing new.go"},

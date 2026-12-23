@@ -42,6 +42,7 @@ func fullTestThread() *Thread {
 			ActivityKind:   "command",
 			Subagents:      2,
 			Summary:        "summary",
+			Said:           "Reading the failing test",
 			Tasks: []Task{{
 				ID:          "tk_1",
 				Description: "bg",

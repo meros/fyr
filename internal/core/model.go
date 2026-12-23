@@ -162,7 +162,11 @@ type Conversation struct {
 	ActivityKind string `json:"activityKind,omitempty"`
 	Subagents    int    `json:"subagents,omitempty"`
 	Summary      string `json:"summary,omitempty"` // last assistant text, one line
-	Tasks        []Task `json:"tasks,omitempty"`   // subagents and background tasks (V0.16)
+	// Said is the first line of what the agent last wrote in the live run
+	// (V0.owner-words), "" before it wrote and once the run ends: a moving
+	// row says what the work is for, which one tool call does not.
+	Said  string `json:"said,omitempty"`
+	Tasks []Task `json:"tasks,omitempty"` // subagents and background tasks (V0.16)
 	// Plan is the agent's own list of steps as it last reported it
 	// (V0.agent-plan): claude's to-do list, an ACP agent's plan. Settling
 	// the thread clears it.
