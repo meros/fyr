@@ -716,7 +716,7 @@ func GoalPrompt(g *Goal, thread string) string {
 		return ""
 	}
 	if thread == g.Lead {
-		s := fmt.Sprintf("This thread leads the goal %q: a level above threads that the owner sees as one row. goal {} reads its points and threads. Threads you start with thread_new join it; give them the point they work on, or separate: true for work that does not belong to it.", g.Title)
+		s := fmt.Sprintf("This thread leads the goal %q: a level above threads that the owner sees as one row. goal {} reads its points and threads. The goal's page shows the start of your last message to the owner, so begin it with where the goal stands. Threads you start with thread_new join it; give them the point they work on, or separate: true for work that does not belong to it.", g.Title)
 		if len(g.Points) == 0 {
 			s += " It has no points yet. " + leadText
 			if g.TitleBy == "" {
@@ -740,6 +740,24 @@ func (p *GoalPoint) unlinked() bool {
 	return !p.Check && len(p.Threads) == 0 && !slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off })
 }
 
+// unclosable reports a point no fact will close: nothing is linked to it, or
+// what is linked ended without a landing Fyr saw. Its threads are all settled
+// or gone, so nobody is on it.
+func (g *Goal) unclosable(p *GoalPoint, env GoalEnv) bool {
+	if p.Check {
+		return false
+	}
+	if p.unlinked() {
+		return true
+	}
+	if st, _ := g.linkedState(p, env); st != PointOpen {
+		return false
+	}
+	over := func(id string) bool { th := g.member(env, id); return th == nil || th.T.Settle.At != nil }
+	return !slices.ContainsFunc(p.Threads, func(id string) bool { return !over(id) }) &&
+		!slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off && !over(l.Thread) })
+}
+
 // GoalUnlinked are the points to name to the lead now, or nil: those no fact can close, once the goal's work
 // looks finished. That is the lead asking to settle (or settled), or every
 // other point that is not a check done and no member moving. Once per goal.
@@ -749,7 +767,7 @@ func GoalUnlinked(g *Goal, env GoalEnv) []string {
 	}
 	var ids []string
 	for i := range g.Points {
-		if g.Points[i].unlinked() {
+		if g.unclosable(&g.Points[i], env) {
 			ids = append(ids, g.Points[i].ID)
 		}
 	}
@@ -763,7 +781,7 @@ func GoalUnlinked(g *Goal, env GoalEnv) []string {
 	done := false
 	for i := range g.Points {
 		p := &g.Points[i]
-		if p.Check || p.unlinked() {
+		if p.Check || slices.Contains(ids, p.ID) {
 			continue
 		}
 		if states[i] != PointDone {
@@ -790,16 +808,22 @@ func reduceGoalUnlinked(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	var names []string
 	for _, id := range a.Points {
-		if p := g.Point(id); p != nil && p.unlinked() {
-			names = append(names, fmt.Sprintf("%s %q", p.ID, p.Text))
+		if p := g.Point(id); p != nil && g.unclosable(p, r.GoalEnv) {
+			name := fmt.Sprintf("%s %q", p.ID, p.Text)
+			if _, _, why := g.progress(p, r.GoalEnv); why != "" {
+				name += " (" + why + ")"
+			} else {
+				name += " (nothing is linked to it)"
+			}
+			names = append(names, name)
 		}
 	}
 	if names == nil {
 		return Result{}, nil
 	}
 	g.UnlinkedTold = &now
-	what := fmt.Sprintf("In the goal %q nothing is linked to %s, so no fact can show it done. "+
-		"Link the change that did it with goal {point, change}, or rewrite it as a check the owner judges now (goal {points: [{id, check: true}]}); "+
+	what := fmt.Sprintf("In the goal %q no fact can show these points done: %s. "+
+		"Link the change that did it by name with goal {point, change} (a thread linked to two points brings its changes to neither), or rewrite it as a check the owner judges now (goal {points: [{id, check: true}]}); "+
 		"a point the owner wrote is theirs to change, so ask them. Never tick, finish or remove it.", g.Title, strings.Join(names, ", "))
 	res := goalDone(g, in, map[string]any{"points": a.Points})
 	res.Follow = []Input{told(g.Lead, what, true)}

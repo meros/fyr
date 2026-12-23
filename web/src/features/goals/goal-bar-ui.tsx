@@ -5,12 +5,13 @@ import { goalDoneText, type Goal, type InboxView } from "./goals.ts";
 import { SegmentedControl, cx } from "../../ui/index.ts";
 import { useFront } from "../../app/front.ts";
 
-/** One segment per point, in the list's order: done, moving, the owner's, not started. The words beside it say the
- *  same, so it is decoration to a screen reader. */
+/** One segment per point, in the list's order: done, moving, the owner's, not started. V0.goal-progress: a segment fills
+ *  by the changes behind its point that landed, so days of work show before a point is done. The words beside it and on
+ *  the page say the same, so it is decoration to a screen reader. */
 export function GoalBar({ g }: { g: Goal }) {
   return (
     <span class="gbar" title={goalDoneText(g)} aria-hidden="true">
-      {g.points.length ? g.points.map((p) => <i key={p.id} class={p.state} />) : <i />}
+      {g.points.length ? g.points.map((p) => <i key={p.id} class={cx(p.state, p.state !== "done" && p.landed > 0 && "part")} style={p.state !== "done" && p.landed > 0 ? { "--p": `${Math.min(90, Math.round((100 * p.landed) / Math.max(p.work, 1)))}%` } : undefined} />) : <i />}
     </span>
   );
 }

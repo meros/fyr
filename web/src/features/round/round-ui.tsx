@@ -9,6 +9,7 @@ import { ruleOffer, RULE_SUGGEST_ACTION } from "../thread/approval.ts";
 import type { RoundMerge, RoundView } from "../../app/app-round.tsx";
 import { useGoals } from "../../app/app-goals.tsx";
 import { finishPlan, finishText, goalAsk, goalDoneText } from "../goals/goals.ts";
+import { leadSays } from "../goals/goal-lines.ts";
 import { GoalBar } from "../goals/goal-bar-ui.tsx";
 import { ThreadsContext } from "../thread/thread-context.ts";
 import { briefView, prWords, riskLine } from "../thread/decision.ts";
@@ -276,8 +277,12 @@ function FinishBody({ v, t }: BodyProps) {
 function CheckBody({ v, t }: BodyProps) {
   const [busy, setBusy] = useState(false);
   const g = t.goal;
+  const threads = useContext(ThreadsContext);
   const point = g && goalAsk(g)?.point;
   if (!g || !point) return null;
+  // V0.goal-progress: what there is to look at, in the words of the agent that did the work.
+  const did = threads[point.open ?? ""] ?? threads[g.lead];
+  const says = leadSays(did);
   return (
     <PlainCard
       state="asking"
@@ -301,6 +306,11 @@ function CheckBody({ v, t }: BodyProps) {
       ]}
     >
       <p class="rd-why">A point of “{g.title}”, {goalDoneText(g)}. Fyr cannot check it.</p>
+      {says && (
+        <p class="rd-why">
+          {did.title} says: {says}
+        </p>
+      )}
     </PlainCard>
   );
 }

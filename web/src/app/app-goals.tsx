@@ -36,6 +36,8 @@ export interface GoalsShell {
   addPoint(g: Goal, text: string): Promise<boolean>;
   editPoint(g: Goal, p: GoalPoint, patch: { text?: string; check?: boolean }): Promise<boolean>;
   removePoint(g: Goal, p: GoalPoint): Promise<boolean>;
+  /** the owner's word that a point is done, where Fyr saw no merge: it becomes their check, ticked */
+  markDone(g: Goal, p: GoalPoint): Promise<boolean>;
   tick(g: Goal, p: GoalPoint, on: boolean): Promise<boolean>;
   join(g: Goal, threads: readonly string[]): Promise<boolean>;
   leave(g: Goal, thread: string): Promise<boolean>;
@@ -53,7 +55,7 @@ export interface GoalsShell {
 
 const no = () => Promise.resolve(false);
 const NONE: GoalsShell = {
-  goals: [], of: new Map(), view: null, setView: () => {}, open: () => {}, make: () => {}, openThread: () => {}, away: () => false, act: () => {}, create: () => Promise.resolve(null), rename: no, addPoint: no, editPoint: no, removePoint: no, tick: no, join: no, leave: no, finish: no, notYet: no, reopen: no, remove: no, rule: no, unsettle: () => {}, noOffer: () => {},
+  goals: [], of: new Map(), view: null, setView: () => {}, open: () => {}, make: () => {}, openThread: () => {}, away: () => false, act: () => {}, create: () => Promise.resolve(null), rename: no, addPoint: no, editPoint: no, removePoint: no, markDone: no, tick: no, join: no, leave: no, finish: no, notYet: no, reopen: no, remove: no, rule: no, unsettle: () => {}, noOffer: () => {},
 };
 
 export const GoalsContext = createContext<GoalsShell>(NONE);
@@ -208,6 +210,12 @@ export function useGoalActions(
     removePoint: useLatest(async (g: Goal, p: GoalPoint) => {
       const { ok } = await run(g, "goal.points", { points: [{ id: p.id, remove: true }] });
       if (ok) cmds.offerUndo(`Removed “${p.text}”`, () => undoing(() => send(g, "goal.points", { points: [{ id: p.id, restore: true }] })));
+      return ok;
+    }),
+    markDone: useLatest(async (g: Goal, p: GoalPoint) => {
+      if (!(await run(g, "goal.points", { points: [{ id: p.id, check: true }] })).ok) return false;
+      const { ok } = await run(g, "goal.tick", { point: p.id, on: true });
+      if (ok) cmds.offerUndo(`Done: “${p.text}”`, () => undoing(() => send(g, "goal.tick", { point: p.id, on: false }), () => send(g, "goal.points", { points: [{ id: p.id, check: false }] })));
       return ok;
     }),
     tick: useLatest(async (g: Goal, p: GoalPoint, on: boolean) => (await run(g, "goal.tick", { point: p.id, on })).ok),

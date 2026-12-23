@@ -26,6 +26,13 @@ export interface GoalPoint {
   state: PointState;
   /** the thread to open for the point; absent for none */
   open?: string;
+  /** the changes behind it that landed, of those not dropped */
+  landed: number;
+  work: number;
+  /** something is linked to it: an open one that is begun is not "not started" */
+  begun: boolean;
+  /** what keeps an open point from done, in the host's words */
+  missing?: string;
 }
 
 /** V0.goal-rules: what Fyr may do alone in a goal, and one thing it did. `undo`: the thread is still settled by it. */
@@ -65,6 +72,8 @@ export interface Goal {
   section: "needs" | "working" | "seen";
   needs: GoalNeeds;
   moving: number;
+  /** those of `moving` that wait on a machine, a time or a hold; absent from an older host */
+  waiting?: number;
   /** every point is done and nothing is open in its threads */
   ready: boolean;
   /** ready, and the owner did not say Not yet to it as it is now */
@@ -111,6 +120,10 @@ function decodePoint(raw: unknown): GoalPoint[] {
       threads: strings(p.threads),
       state: (STATES.includes(str(p.state)) ? p.state : "open") as PointState,
       ...(str(p.open) ? { open: str(p.open) } : {}),
+      landed: num(p.landed),
+      work: num(p.work),
+      begun: p.begun === true,
+      ...(str(p.missing) ? { missing: str(p.missing) } : {}),
     },
   ];
 }
@@ -145,6 +158,7 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
         section: g.section === "needs" || g.section === "working" ? g.section : "seen",
         needs: Object.fromEntries(NEEDS.map((k) => [k, num(n[k])])) as unknown as GoalNeeds,
         moving: num(g.moving),
+        ...(typeof g.waiting === "number" ? { waiting: num(g.waiting) } : {}),
         ready: g.ready === true,
         offer: g.offer === true,
         unread: g.unread === true,

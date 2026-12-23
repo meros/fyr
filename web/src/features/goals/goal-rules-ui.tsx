@@ -64,7 +64,7 @@ export function GoalActs({ g, threads, now }: { g: Goal; threads: Record<string,
   const goals = useGoals();
   const [upTo, setUpTo] = useState(g.acts[0]?.at ?? "");
   const [whole, setWhole] = useState(false);
-  if (!g.acts.length && !GOAL_RULES.some((r) => g.rules[r.rule])) return null;
+  if (!g.acts.length) return null;
   const list = actsUpTo(g.acts, upTo);
   const later = g.acts.length - list.length;
   return (

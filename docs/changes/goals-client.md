@@ -2,6 +2,8 @@
 
 → step 2 of decision 0050, second part; adds SPEC 13.6b; amends 3.19 (nothing in the record), 13.6a (the round), 13.8 (New). Builds on V0.goals-record.
 
+*Amended by V0.goal-progress: the row, the page's order of facts and what folds; the lead's last words stand on the page.*
+
 Work that belongs together was many rows to read and many things to finish. The host keeps goals since V0.goals-record; now the owner sees them.
 
 1. **One row instead of many.** In the inbox a goal's row stands in for its threads: its title, what it needs or what moves, "4 of 6 done" and a bar with one segment per point. It replaces rows and never adds one. Without an open goal the inbox is as it was and has no new control; with one there is a switch, Goals / All threads, kept per device.
