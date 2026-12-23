@@ -58,11 +58,14 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gp-more{white-space:nowrap;color:var(--harbour)}
 /* finished points and threads: one line that opens */
 .gfold .ui-disc-btn{min-height:36px;padding:6px 8px;gap:8px;font:var(--t-label);color:var(--ink-muted)}
-/* the lead's last words */
-.gl-say{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-left:3px solid var(--harbour-border);border-radius:var(--ui-radius-s);background:var(--sunken);text-align:left;color:var(--ink)}
-.gl-say.live{min-height:72px}
-.gl-say-k{font:var(--t-meta);color:var(--ink-muted)}
+/* the lead's last words: a raised Fyr card with no coloured side stripe (V0.warm-polish) */
+.gl-say{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border:var(--ui-border-w) solid var(--ui-line);border-radius:var(--ui-radius-m);background:var(--ui-raised-bg);box-shadow:var(--ui-shadow-card);backdrop-filter:blur(var(--ui-blur));text-align:left;color:var(--ink);transition:border-color .15s ease}
+@media (hover:hover){.gl-say:hover{border-color:var(--ui-line-strong)}.gl-say:hover .gl-say-k .ui-chev{color:var(--ink)}}
+.gl-say.live{min-height:82px}
+.gl-say-k{display:flex;align-items:center;justify-content:space-between;gap:8px;font:var(--t-meta);color:var(--ink-muted)}
+.gl-say-k .ui-chev{flex:none;transition:color .15s ease}
 .gl-say-t{font:var(--t-copy);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.gl-say,.gl-say-k .ui-chev{transition:none}}
 .gp-r .mmenu,.gt .mmenu{flex:none;margin-top:2px}
 .gt .mmenu{margin-top:0}
 /* a ⋯ per line: no box, so the list reads as a list */
@@ -121,7 +124,7 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gl.phone .gl-say-k,.gl.phone .gs-n,.gl.phone .gp-l,.gl.phone .gt-t .ell:not(b),.gl.phone .gn-w,.gl.phone .gl-to,.gk.phone .gt-t .ell:not(b){font:var(--tm-meta)}
 .gl.phone .gh-w{font:var(--tm-meta)}
 .gl.phone .gl-say-t{font:var(--tm-copy);-webkit-line-clamp:3}
-.gl.phone .gl-say.live{min-height:100px}
+.gl.phone .gl-say.live{min-height:114px}
 .gl.phone .gfold .ui-disc-btn{min-height:44px;font:var(--tm-label)}
 .gl.phone .gh-s{min-height:44px}
 .gl.phone .gs h2{min-height:44px;font:var(--tm-heading)}
