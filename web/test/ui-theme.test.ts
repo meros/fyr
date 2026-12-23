@@ -4,11 +4,12 @@
 // rendered (test/dom.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { posix } from "node:path";
 import { h } from "preact";
 import { useRef } from "preact/hooks";
 import { cssFor, cssRules, declaration, selectorParts, sourceFiles, type CssRule } from "./source.ts";
 import { withMount } from "./dom.ts";
-import { MenuDrop } from "../src/menu-ui.tsx";
+import { MenuDrop } from "../src/ui/menu-ui.tsx";
 import { Disclosure } from "../src/ui/Disclosure.tsx";
 import { Tabs } from "../src/ui/Navigation.tsx";
 import {
@@ -522,7 +523,7 @@ test("CSS cascade layers, view-transition scoping, press motion, select chevron,
   const imports = [...entry.code.matchAll(/@import\s+[^;]+;/g)].map((m) => m[0]);
   for (const imp of imports) assert.match(imp, /layer\((tokens|reset|layout|components|phone|polish|skins|utilities)\);$/, `layered import: ${imp}`);
   const dir = entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/") + 1) : "";
-  const imported = imports.map((imp) => dir + /["']\.\/([^"']+)["']/.exec(imp)![1]).sort();
+  const imported = imports.map((imp) => posix.normalize(dir + /["']([^"']+)["']/.exec(imp)![1])).sort();
   assert.deepEqual(imported, css.filter((f) => f !== entry).map((f) => f.path).sort(), "every stylesheet is imported, once");
 
   // 2. Phone data-nav slide transitions are not clobbered by the desktop's "no page transition".

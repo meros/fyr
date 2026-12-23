@@ -3,11 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "preact";
-import { ApiContext } from "../src/api-context.ts";
-import { Conversation } from "../src/conversation-ui.tsx";
-import type { FyrEvent } from "../src/types/events.ts";
+import { ApiContext } from "../src/api/api-context.ts";
+import { Conversation } from "../src/features/thread/conversation-ui.tsx";
+import type { FyrEvent } from "../src/state/types/events.ts";
 import { withMount } from "./dom.ts";
-import { goneByScroll } from "../src/catch-up.ts";
+import { goneByScroll } from "../src/features/inbox/catch-up.ts";
 import {
   applyScrollLayout,
   captureBackfillAnchor,
@@ -16,7 +16,7 @@ import {
   resetScrollStick,
   syncStickOnScroll,
   type ScrollMetrics,
-} from "../src/scroll-stick.ts";
+} from "../src/features/thread/scroll-stick.ts";
 
 test("V0.catch-up-scroll-race: scroll up before an already-queued backfill rAF preserves offset and dismisses catch-up", () => {
   const state = createScrollStick();

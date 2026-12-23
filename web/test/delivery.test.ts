@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.33: message delivery in the conversation fold.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation, deliveryLabel, type Item } from "../src/conversation.ts";
+import { buildConversation, deliveryLabel, type Item } from "../src/features/thread/conversation.ts";
 
 let seq = 0;
 const ev = (type: string, data: unknown) => ({ seq: ++seq, at: new Date(1_700_000_000_000 + seq * 1000).toISOString(), subject: "t", type, data });

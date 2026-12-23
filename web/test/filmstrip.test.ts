@@ -1,9 +1,9 @@
 // V0.filmstrip-fold (#61): the filmstrip folds on both fronts, hides per device and thread, and the header chip brings it back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bringBackFilmstrip, filmstripHidden, filmstripKey, filmstripOpen, filmstripView, previewsLabel, setFilmstripHidden, setFilmstripOpen, showsPreviewsChip, takeReveal } from "../src/filmstrip.ts";
-import { moveHostKeys } from "../src/host-rotation.ts";
-import { ref } from "../src/hostfeed.ts";
+import { bringBackFilmstrip, filmstripHidden, filmstripKey, filmstripOpen, filmstripView, previewsLabel, setFilmstripHidden, setFilmstripOpen, showsPreviewsChip, takeReveal } from "../src/features/thread/filmstrip.ts";
+import { moveHostKeys } from "../src/features/hosts/host-rotation.ts";
+import { ref } from "../src/api/hostfeed.ts";
 
 const m = new Map<string, string>();
 const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), key: (i: number) => [...m.keys()][i] ?? null, get length() { return m.size; } };

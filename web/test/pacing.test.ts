@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.41: pacing. The outcome reads at full weight; the work folds into one line per stretch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation, pace, roles, liveRun, type Entry } from "../src/conversation.ts";
+import { buildConversation, pace, roles, liveRun, type Entry } from "../src/features/thread/conversation.ts";
 
 let seq = 0;
 const ev = (type: string, data: unknown, sec?: number) => {

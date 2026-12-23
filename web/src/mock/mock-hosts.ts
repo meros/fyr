@@ -1,7 +1,7 @@
 // The mock front's hosts: ?deploy's update in progress (V0.39), ?hosts=2's hosts and their order (V0.54, V0.132),
 // the lab's trust (V0.124) and ?held's held-back release.
 
-import type { ThreadDTO } from "../types/thread.ts";
+import type { ThreadDTO } from "../state/types/thread.ts";
 import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
 
 /** V0.39: ?deploy=<phase> in the mock shows an update in progress (the layout test uses it). */

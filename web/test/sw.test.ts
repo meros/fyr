@@ -3,7 +3,7 @@
 // network. The worker's own script runs here against a fake worker scope.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { networkFirst, type CacheLike } from "../src/sw-fetch.ts";
+import { networkFirst, type CacheLike } from "../src/pwa/sw-fetch.ts";
 
 function basicResponse(body: string, status = 200, headers: Record<string, string> = {}): Response {
   const res = new Response(body, { status, headers });
@@ -133,7 +133,7 @@ async function loadWorker() {
   set("fetch", (...args: unknown[]) => (fetches.push(args), Promise.resolve(basicResponse("fresh"))));
   set("__BUILD_ID__", "test");
   set("__PRECACHE__", []);
-  await import("../src/sw.ts");
+  await import("../src/pwa/sw.ts");
   // The handlers read fetch and caches when they run, so the globals stay until the test calls restore.
   const restore = () => {
     for (const [k, d] of saved) {

@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cssRules, declaration, filesMatching, selectorParts } from "./source.ts";
-import { busiestShare, type Quota } from "../src/quota.ts";
-import { paneTransitionOn } from "../src/pane-transition.ts";
+import { busiestShare, type Quota } from "../src/features/providers/quota.ts";
+import { paneTransitionOn } from "../src/app/pane-transition.ts";
 
 const q = (windows?: { name: string; usedPct: number }[], extra: Partial<Quota> = {}): Quota => ({ profile: "claude", kind: "claude", windows, ...extra }) as Quota;
 

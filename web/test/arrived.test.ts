@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrivalOnOpen, arrivalText, arrive } from "../src/arrived.ts";
+import { arrivalOnOpen, arrivalText, arrive } from "../src/features/inbox/arrived.ts";
 
 test("an arrival counts the threads still needing the owner, past the one answered and the one reached", () => {
   const a = arrive({ id: "a", title: "Fix login" }, "b", ["a", "b", "c", "d"]);

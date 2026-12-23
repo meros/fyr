@@ -10,4 +10,4 @@ Status, 23 Nov: ConnectRPC and tsnet never came. The transport stayed HTTP + JSO
 
 **Decision.** (b). It removes code generation, pairing and certificates from the first version and keeps the command path and the stream semantics the spec defines. The server accepts only loopback Host headers and requires a custom request header on commands, which blocks cross-site requests and DNS rebinding.
 
-**Consequences.** M0 replaces the transport. The client talks to one module (`web/src/api.ts`), so the swap touches one file on the client.
+**Consequences.** M0 replaces the transport. The client talks to one module (`web/src/api/index.ts`), so the swap touches one file on the client.

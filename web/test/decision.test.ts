@@ -2,10 +2,10 @@
 // takes, and only on the focused card (src/decision.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { approvalView } from "../src/approval-view.ts";
-import { briefView, cardEnter, decisionChoices, decisionHead, decisionLead, defaultChoice, factsLine, lookAtRef, optionLook, riskLine, sameAsRunCard, shotPairs } from "../src/decision.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { approvalView } from "../src/features/thread/approval-view.ts";
+import { briefView, cardEnter, decisionChoices, decisionHead, decisionLead, defaultChoice, factsLine, lookAtRef, optionLook, riskLine, sameAsRunCard, shotPairs } from "../src/features/thread/decision.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 
 const approval = { id: "a1", kind: "approval", tool: "Bash", input: { command: "git status" } } as Decision;
 const effect = (action: string, args: Record<string, unknown> = {}) => ({ id: "e1", kind: "effect", effect: { action, args, reason: "" } }) as Decision;

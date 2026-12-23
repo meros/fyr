@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardItems, boardProjects, columnOf, columns, needsCount, stackOrder } from "../src/board.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { boardItems, boardProjects, columnOf, columns, needsCount, stackOrder } from "../src/features/changes/board.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
-import { changeList } from "../src/offers.ts";
+import { changeList } from "../src/features/thread/offers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 15, 9, m)).toISOString();
 const ch = (p: Partial<Change>): Change => ({ id: "c", key: "k", kind: "infra", title: "x", phase: "working", phaseBy: "agent", createdAt: at(0), updatedAt: at(0), ...p });

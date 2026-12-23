@@ -1,8 +1,8 @@
 // SPEC 0.5 V0.147: a host's stall reaches the banner, from its state and from the stream.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeStall, shownStall, stallKey, stallLine } from "../src/stall.ts";
-import { applySnapshot, initialStore, setStall, viewOf } from "../src/store.ts";
+import { decodeStall, shownStall, stallKey, stallLine } from "../src/features/thread/stall.ts";
+import { applySnapshot, initialStore, setStall, viewOf } from "../src/state/store.ts";
 import { TH, hid, snapshot } from "./helpers.ts";
 
 const a = { at: "2026-11-17T11:07:10Z", what: "lock engine.mu held 12s by goroutine 81 at engine.(*Engine).Tick", file: "/d/stalls/x.txt", exiting: false };

@@ -1,7 +1,7 @@
 // V0.157: a revoked device reloads into the signed-out page, once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSignedOut, mayReload } from "../src/signout.ts";
+import { isSignedOut, mayReload } from "../src/features/hosts/signout.ts";
 
 test("only the front's signed-out 401 counts", () => {
   assert.equal(isSignedOut(401, { ok: false, signedOut: true }), true);

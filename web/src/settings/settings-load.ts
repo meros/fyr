@@ -1,18 +1,18 @@
 // The data every Settings page and the nav read (V0.127): each part of each host loads by itself, on open and when the
 // host comes back online. A hook; the pages and the shell are in settings-ui.tsx.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { HostId } from "../hostid.ts";
-import { settingsHosts, type SettingsHost } from "../host-settings.ts";
-import { type AutoMergeRepo } from "../automerge.ts";
-import { type UpdatesView } from "../updates.ts";
-import { type SystemAgentsView } from "../system-agents.ts";
+import type { HostId } from "../state/hostid.ts";
+import { settingsHosts, type SettingsHost } from "../features/hosts/host-settings.ts";
+import { type AutoMergeRepo } from "../features/changes/automerge.ts";
+import { type UpdatesView } from "../features/hosts/updates.ts";
+import { type SystemAgentsView } from "../features/providers/system-agents.ts";
 import { type PageId, type PageRef } from "./settings-nav.ts";
 import {
   loginActive,
   newProviderId,
   type FoundDTO,
   type ProviderDTO,
-} from "../providers.ts";
+} from "../features/providers/providers.ts";
 import { type SettingsProps } from "./settings-types.ts";
 import { failed, type Result } from "../api/contract.ts";
 

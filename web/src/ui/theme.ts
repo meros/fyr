@@ -8,7 +8,7 @@
 // so components stay flexible across distinct aesthetics (sculpted 3D ceramic, frosted glass,
 // calm warm paper) without breaking layout density, contrast, or touch targets.
 
-import { storedGet, storedSet } from "../prefs.ts";
+import { storedGet, storedSet } from "../state/prefs.ts";
 
 export type ColorMode = "system" | "light" | "dark";
 

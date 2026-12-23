@@ -1,12 +1,12 @@
 // SPEC V0.207: the hosts and projects this device never shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NOTHING_HIDDEN, applyHidden, hiddenCount, hostIsHidden, lastShownHost, decodeHidden, pushHiddenOf, setHostShown, setProjectShown, type Hidden } from "../src/hidden.ts";
-import { parseJson } from "../src/decode.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import { initialStore, type View } from "../src/store.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { NOTHING_HIDDEN, applyHidden, hiddenCount, hostIsHidden, lastShownHost, decodeHidden, pushHiddenOf, setHostShown, setProjectShown, type Hidden } from "../src/state/hidden.ts";
+import { parseJson } from "../src/api/decode.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import { initialStore, type View } from "../src/state/store.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { hid, thread } from "./helpers.ts";
 
 const H = (name: string, id?: string): HostInfo => ({ name, online: true, ...(id ? { id: hid(id) } : {}) });

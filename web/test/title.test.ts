@@ -1,8 +1,8 @@
 // V0.108: Regenerate title. The thread says when Fyr could not make a title; the title stays.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildConversation } from "../src/conversation.ts";
-import { threadMenu } from "../src/menu.ts";
+import { buildConversation } from "../src/features/thread/conversation.ts";
+import { threadMenu } from "../src/ui/menu.ts";
 import { thread } from "./helpers.ts";
 
 test("a failed title call becomes a failed line in the thread", () => {

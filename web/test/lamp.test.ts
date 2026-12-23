@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { h } from "preact";
 import { cssFor, cssRules } from "./source.ts";
 import { withMount } from "./dom.ts";
-import { BrandMark } from "../src/icons.tsx";
+import { BrandMark } from "../src/ui/icons.tsx";
 
 const SKINS = ["warm", "ceramic", "botanical", "aurora", "solstice", "meadow"];
 const KEYS = ["surface", "raised", "ink", "ink-muted"] as const;

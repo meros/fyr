@@ -1,8 +1,8 @@
 // #41: one New thread model for desktop and phone, with one remembered-defaults record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseHost, chooseProject, createArgs, forProject, initialForm, loadRemembered, NEW_THREAD_KEY, pickProfile, saveRemembered, settleForm, type FormCtx } from "../src/new-thread.ts";
-import type { Profile, Project } from "../src/types/project.ts";
+import { chooseHost, chooseProject, createArgs, forProject, initialForm, loadRemembered, NEW_THREAD_KEY, pickProfile, saveRemembered, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
 import { hid, TH } from "./helpers.ts";
 
 function memory(init: Record<string, string> = {}) {

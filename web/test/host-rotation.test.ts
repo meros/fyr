@@ -2,11 +2,11 @@
 // to the new one. V0.old-routes-end: the one-time move from bare ids and names is gone; a draft is its ref's only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moveHostKeys, moveRef, rotations, type KVList } from "../src/host-rotation.ts";
-import { draftStore } from "../src/drafts.ts";
-import { moveHostInStore, initialStore, resolveRef, emptyHost, allThreads } from "../src/store.ts";
+import { moveHostKeys, moveRef, rotations, type KVList } from "../src/features/hosts/host-rotation.ts";
+import { draftStore } from "../src/state/drafts.ts";
+import { moveHostInStore, initialStore, resolveRef, emptyHost, allThreads } from "../src/state/store.ts";
 import { hid } from "./helpers.ts";
-import type { Thread } from "../src/types/thread.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 
 function kv(init: Record<string, string> = {}): KVList & { m: Map<string, string> } {
   const m = new Map(Object.entries(init));
@@ -80,7 +80,7 @@ test("C12: a push tap with the host opens that host's thread; an old tap with th
 });
 
 test("moveRefAll: two hosts rotating at once each move what names them, one result", async () => {
-  const { moveRefAll } = await import("../src/host-rotation.ts");
+  const { moveRefAll } = await import("../src/features/hosts/host-rotation.ts");
   const moves = [{ was: "A-OLD", now: "A-NEW" }, { was: "B-OLD", now: "B-NEW" }];
   assert.equal(moveRefAll("B-OLD/t1", moves), "B-NEW/t1");
   assert.equal(moveRefAll("A-OLD/t1", moves), "A-NEW/t1");

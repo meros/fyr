@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stampProject } from "../src/hostfeed.ts";
-import { iconFileError, linkProjects, projectIconUrl, setByAgent, setupLine } from "../src/projects.ts";
-import type { Project } from "../src/types/project.ts";
+import { stampProject } from "../src/api/hostfeed.ts";
+import { iconFileError, linkProjects, projectIconUrl, setByAgent, setupLine } from "../src/features/projects/projects.ts";
+import type { Project } from "../src/state/types/project.ts";
 import { hid } from "./helpers.ts";
 
 test("V0.116: a project with an image has an icon URL with its version, sized for the place", () => {

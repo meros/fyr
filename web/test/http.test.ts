@@ -3,8 +3,8 @@
 import { describe, test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { declaration, filesMatching, sourceFiles } from "./source.ts";
-import { request, replyError } from "../src/http.ts";
-import { createApi, STREAM_STALE_MS } from "../src/api.ts";
+import { request, replyError } from "../src/api/fetch.ts";
+import { createApi, STREAM_STALE_MS } from "../src/api/index.ts";
 import { hid } from "./helpers.ts";
 
 describe("http", () => {

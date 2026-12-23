@@ -1,7 +1,7 @@
 // V0.root-any-host: what a host of the mock says of Run as root (mock-api.ts &root=…&ask=…).
-import type { RootKeyRow } from "../devices.ts";
-import type { HostId } from "../hostid.ts";
-import type { HostRoot, RootSent } from "../root-host.ts";
+import type { RootKeyRow } from "../features/hosts/devices.ts";
+import type { HostId } from "../state/hostid.ts";
+import type { HostRoot, RootSent } from "../features/hosts/root-host.ts";
 
 const PRINT = "ab12 cd34 ef56 7890";
 

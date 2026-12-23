@@ -3,13 +3,13 @@
 // command busy tracking, and navTransition dataset cleanup.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTextTarget, takesActivateKey } from "../src/keys.ts";
-import { shouldStopMenuKey } from "../src/menu.ts";
-import { toastPlaceKey } from "../src/toast-spot.ts";
-import { washVarForSection } from "../src/still-list.ts";
-import { remainingAfterSend } from "../src/compose.ts";
-import { createKeyGuard, isCommandBusy } from "../src/send-guard.ts";
-import { navTransition } from "../src/native.ts";
+import { isTextTarget, takesActivateKey } from "../src/app/keys.ts";
+import { shouldStopMenuKey } from "../src/ui/menu.ts";
+import { toastPlaceKey } from "../src/app/toast-spot.ts";
+import { washVarForSection } from "../src/features/inbox/still-list.ts";
+import { remainingAfterSend } from "../src/features/thread/compose.ts";
+import { createKeyGuard, isCommandBusy } from "../src/features/thread/send-guard.ts";
+import { navTransition } from "../src/app/native.ts";
 
 function fakeEl(tagName: string, o: { type?: string; href?: string; role?: string; contentEditable?: boolean } = {}): EventTarget {
   const attrs = new Map<string, string>();

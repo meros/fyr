@@ -2,10 +2,10 @@
 // a project's default effort, and the note when a project's default provider cannot run.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choiceLabel, handoverPick, mappingLine, modelChoices, modelName, nearestEffort, nearestModel, parseChoice } from "../src/model-choice.ts";
-import { chooseProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
-import { projectDefaults } from "../src/projects.ts";
-import type { Profile, Project } from "../src/types/project.ts";
+import { choiceLabel, handoverPick, mappingLine, modelChoices, modelName, nearestEffort, nearestModel, parseChoice } from "../src/features/providers/model-choice.ts";
+import { chooseProject, initialForm, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import { projectDefaults } from "../src/features/projects/projects.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
 import { TH } from "./helpers.ts";
 
 const E = ["low", "medium", "high", "xhigh", "max"];

@@ -2,15 +2,15 @@
 // and still-list animation tracking.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rowClockEqual } from "../src/row-clock.ts";
-import { findProject, projectOf, recordOf } from "../src/projects.ts";
-import { trackArrivals } from "../src/still-list.ts";
-import { allThreads, initialStore, upsertThread, upsertThreads } from "../src/store.ts";
-import { hideQuiet } from "../src/quiet.ts";
-import { inboxThreads } from "../src/archived.ts";
-import { asHostId } from "../src/hostid.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { rowClockEqual } from "../src/features/inbox/row-clock.ts";
+import { findProject, projectOf, recordOf } from "../src/features/projects/projects.ts";
+import { trackArrivals } from "../src/features/inbox/still-list.ts";
+import { allThreads, initialStore, upsertThread, upsertThreads } from "../src/state/store.ts";
+import { hideQuiet } from "../src/features/snooze-quiet/quiet.ts";
+import { inboxThreads } from "../src/features/inbox/archived.ts";
+import { asHostId } from "../src/state/hostid.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { cssRules, declaration, filesMatching } from "./source.ts";
 
 function mkThread(overrides: Partial<Thread> = {}): Thread {

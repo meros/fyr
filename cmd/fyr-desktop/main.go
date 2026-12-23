@@ -412,7 +412,7 @@ func (a *app) confirm(cookie string) (any, error) {
 	return map[string]any{"ok": true, "until": until}, nil
 }
 
-// bridge answers the page's fyrPush message (web/src/pwa.ts): turning on
+// bridge answers the page's fyrPush message (web/src/pwa/pwa.ts): turning on
 // stores the device on the owner socket. The window answers only Fyr's own
 // page in its main frame.
 func (a *app) bridge(m []byte) (any, error) {

@@ -1,24 +1,24 @@
 // HTTP implementation of the Api contract (docs/API-v0.md).
 
-import { isTransient, sendWithRetry } from "../retry.ts";
-import type { CommandReply } from "../types/state.ts";
-import type { FyrEvent } from "../types/events.ts";
-import type { Profile } from "../types/project.ts";
-import { attachmentUrl, type UploadReply } from "../attach.ts";
-import { previewUrl } from "../previews.ts";
-import { forwardOpenPath, frontPath, hostPath, hostUrl } from "../urls.ts";
-import { addressable, bare, ref, stampEvent, stampLoad, stampSlots, stampThread, unrefDeep } from "../hostfeed.ts";
-import type { HostId } from "../hostid.ts";
-import type { Quota } from "../quota.ts";
-import { decodeOverhead, decodeUsage, decodeUsageQuota, usageSearch } from "../usage.ts";
-import type { HostLoad } from "../host-load.ts";
-import { decodeThreadLoad } from "../thread-load.ts";
-import type { FoundDTO } from "../providers.ts";
-import type { AutoDeploySetting, AutoMergeRepo } from "../automerge.ts";
-import { request, requestText, replyError, upload, type Reply, type RequestOptions } from "../http.ts";
-import { arr, obj, decodeCommands, decodeDirs, decodeFileStats, decodeFsListing, decodeHits, decodeAuthState, decodeObject, decodePeerState, decodePrReply, decodeProviders, decodeSetup, decodeSystemAgents, decodeThread, decodeUpdates } from "../decode.ts";
-import { decodeChanges, decodeFilePatch } from "../changes.ts";
-import { parsePlan } from "../handover.ts";
+import { isTransient, sendWithRetry } from "./retry.ts";
+import type { CommandReply } from "../state/types/state.ts";
+import type { FyrEvent } from "../state/types/events.ts";
+import type { Profile } from "../state/types/project.ts";
+import { attachmentUrl, type UploadReply } from "../features/thread/attach.ts";
+import { previewUrl } from "../features/thread/previews.ts";
+import { forwardOpenPath, frontPath, hostPath, hostUrl } from "./urls.ts";
+import { addressable, bare, ref, stampEvent, stampLoad, stampSlots, stampThread, unrefDeep } from "./hostfeed.ts";
+import type { HostId } from "../state/hostid.ts";
+import type { Quota } from "../features/providers/quota.ts";
+import { decodeOverhead, decodeUsage, decodeUsageQuota, usageSearch } from "../features/providers/usage.ts";
+import type { HostLoad } from "../features/hosts/host-load.ts";
+import { decodeThreadLoad } from "../features/thread/thread-load.ts";
+import type { FoundDTO } from "../features/providers/providers.ts";
+import type { AutoDeploySetting, AutoMergeRepo } from "../features/changes/automerge.ts";
+import { request, requestText, replyError, upload, type Reply, type RequestOptions } from "./fetch.ts";
+import { arr, obj, decodeCommands, decodeDirs, decodeFileStats, decodeFsListing, decodeHits, decodeAuthState, decodeObject, decodePeerState, decodePrReply, decodeProviders, decodeSetup, decodeSystemAgents, decodeThread, decodeUpdates } from "./decode.ts";
+import { decodeChanges, decodeFilePatch } from "../features/changes/changes.ts";
+import { parsePlan } from "../features/thread/handover.ts";
 import { failed, newCommandId, UNREACHABLE, type Api, type PushReply, type Result } from "./contract.ts";
 import { createStreamController } from "./stream.ts";
 

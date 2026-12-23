@@ -2,7 +2,7 @@
 // its column name, so a narrow screen can show each row as a card.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderMarkdown } from "../src/markdown.ts";
+import { renderMarkdown } from "../src/features/thread/markdown.ts";
 
 const src = "| Commit | Change |\n|---|---|\n| `3d0a470` | Finished in **14 min** |\n| a0e8242 | Drafts <b>survive</b> |\n";
 

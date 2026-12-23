@@ -1,10 +1,10 @@
 // SPEC 0.5 V0.37: the live view's fold, headline, staleness and the bridge's message checks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESS_MAX, bridgeMessage, composerAnswers, defaultTab, showsDecision, liveViewOf, rowSummary, staleLabel, stateMessage, viewDimmed, viewHeight } from "../src/view.ts";
-import { threadMenu } from "../src/menu.ts";
-import { buildConversation } from "../src/conversation.ts";
-import { decodeThread } from "../src/decode.ts";
+import { PRESS_MAX, bridgeMessage, composerAnswers, defaultTab, showsDecision, liveViewOf, rowSummary, staleLabel, stateMessage, viewDimmed, viewHeight } from "../src/features/thread/view.ts";
+import { threadMenu } from "../src/ui/menu.ts";
+import { buildConversation } from "../src/features/thread/conversation.ts";
+import { decodeThread } from "../src/api/decode.ts";
 import { TH, thread } from "./helpers.ts";
 
 const live = { pageId: "a1", state: { headline: "Tests pass", steps: ["a"] }, updatedAt: "2026-11-14T09:00:00Z", checkedAt: "2026-11-14T09:00:00Z", headline: "Tests pass" };

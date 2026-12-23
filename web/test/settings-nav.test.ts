@@ -24,7 +24,7 @@ import {
   settingsCounts,
   type HostNeeds,
 } from "../src/settings/settings-nav.ts";
-import { moreSummary } from "../src/new-thread.ts";
+import { moreSummary } from "../src/features/new-thread/new-thread.ts";
 import { declaration, filesMatching, sourceFiles } from "./source.ts";
 
 const ready = { status: "ready" as const };

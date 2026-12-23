@@ -110,8 +110,8 @@ async function loadPopBundle() {
     stdin: {
       contents: `
         export { h, render, options } from "preact";
-        export { Pop } from "./src/motion-ui.tsx";
-        export { placeToast } from "./src/toast-spot.ts";
+        export { Pop } from "./src/ui/motion-ui.tsx";
+        export { placeToast } from "./src/app/toast-spot.ts";
       `,
       resolveDir: webRoot,
       loader: "ts",
@@ -128,8 +128,8 @@ async function loadPopBundle() {
     h: typeof import("preact").h;
     render: typeof import("preact").render;
     options: typeof import("preact").options;
-    Pop: typeof import("../src/motion-ui.tsx").Pop;
-    placeToast: typeof import("../src/toast-spot.ts").placeToast;
+    Pop: typeof import("../src/ui/motion-ui.tsx").Pop;
+    placeToast: typeof import("../src/app/toast-spot.ts").placeToast;
   }>;
 }
 

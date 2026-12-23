@@ -2,8 +2,8 @@
 // the stack of open layers whoever moved it, and a navigation waits until it does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLayers, layerDepth, leftOnLoad, TRAVERSE_MS } from "../src/back-layer.ts";
-import { navFromHistory, seedHistory, type Nav } from "../src/nav.ts";
+import { createLayers, layerDepth, leftOnLoad, TRAVERSE_MS } from "../src/app/back-layer.ts";
+import { navFromHistory, seedHistory, type Nav } from "../src/app/nav.ts";
 
 /** A history whose traversals land later, as a browser's do: go() queues, `land` delivers the popstate. Timers are
  *  the test's to run: `after(0)` is the turn after an event, `after(TRAVERSE_MS)` the give-up timers. */

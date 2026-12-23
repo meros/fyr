@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { presenceTarget, shouldBeat } from "../src/presence.ts";
+import { presenceTarget, shouldBeat } from "../src/features/hosts/presence.ts";
 
 // SPEC 0.5 V0.20: report the open thread only while the page is visible.
 test("presence target", () => {

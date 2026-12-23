@@ -2,22 +2,22 @@
 // Its groups are their own files (V0.web-file-splits): settings-provider-login, -models, -mcp; Add provider is -add.
 
 import { subKey } from "./settings-types.ts";
-import { activeTabId, type HostTabItem } from "../host-tabs.ts";
-import { HostTabs } from "../host-tabs-ui.tsx";
+import { activeTabId, type HostTabItem } from "../features/hosts/host-tabs.ts";
+import { HostTabs } from "../features/hosts/host-tabs-ui.tsx";
 import { useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
 import { Button, Disclosure } from "../ui/index.ts";
-import { groupLine, readOnlyNote } from "../host-settings.ts";
-import { quotaFor } from "../quota.ts";
-import { QuotaLine, useQuotas } from "../quota-ui.tsx";
-import { CARD_WORD, cardState } from "../quota.ts";
-import { removeProviderAsk } from "../confirm.ts";
-import { useAsk } from "../confirm-ui.tsx";
-import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions, type Option, type SystemAgentChoice } from "../system-agents.ts";
+import { groupLine, readOnlyNote } from "../features/hosts/host-settings.ts";
+import { quotaFor } from "../features/providers/quota.ts";
+import { QuotaLine, useQuotas } from "../features/providers/quota-ui.tsx";
+import { CARD_WORD, cardState } from "../features/providers/quota.ts";
+import { removeProviderAsk } from "../ui/confirm.ts";
+import { useAsk } from "../ui/confirm-ui.tsx";
+import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions, type Option, type SystemAgentChoice } from "../features/providers/system-agents.ts";
 import { type PageRef } from "./settings-nav.ts";
 import { Empty, Group, LoadError, Row, SetContext, Skeleton, useSet } from "./settings-rows.tsx";
-import { importable, kindLabel, listLine, withCurrent, removeLine, STATUS_TEXT, usageLine, type ProviderDTO } from "../providers.ts";
-import { groupMembersWord } from "../project-groups.ts";
+import { importable, kindLabel, listLine, withCurrent, removeLine, STATUS_TEXT, usageLine, type ProviderDTO } from "../features/providers/providers.ts";
+import { groupMembersWord } from "../features/projects/project-groups.ts";
 import { type Run, type Data, type AllSettings } from "./settings-load.ts";
 import { KeyRow, LoginGroup } from "./settings-provider-login.tsx";
 import { ModelsGroup } from "./settings-provider-models.tsx";

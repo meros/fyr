@@ -1,9 +1,9 @@
 // SSE reconnect generation race and overlapping hosts reload sequence guard (web/src/api.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createApi } from "../src/api.ts";
-import type { Snapshot } from "../src/hostfeed.ts";
-import type { Conn } from "../src/store.ts";
+import { createApi } from "../src/api/index.ts";
+import type { Snapshot } from "../src/api/hostfeed.ts";
+import type { Conn } from "../src/state/store.ts";
 
 interface Deferred<T> {
   promise: Promise<T>;

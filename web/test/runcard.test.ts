@@ -1,12 +1,12 @@
 // SPEC V0.149: the Run card: a command the agent wants the owner to run, wrapped, with the host, the folder and why.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLook, cardsKey, copyText, dismissArgs, foldOutput, placeCards, pressRootPasskey, pressRunCard, requests, rerunAsk, shortStore, splitProse, stopArgs } from "../src/runcard.ts";
-import { decodeLock, rootAllow } from "../src/unlock.ts";
-import { actionEventLine } from "../src/offers.ts";
-import { buildConversation, roles, type Item } from "../src/conversation.ts";
-import type { FyrEvent } from "../src/types/events.ts";
-import type { Offer, OfferRun } from "../src/types/change.ts";
+import { cardLook, cardsKey, copyText, dismissArgs, foldOutput, placeCards, pressRootPasskey, pressRunCard, requests, rerunAsk, shortStore, splitProse, stopArgs } from "../src/features/thread/runcard.ts";
+import { decodeLock, rootAllow } from "../src/features/hosts/unlock.ts";
+import { actionEventLine } from "../src/features/thread/offers.ts";
+import { buildConversation, roles, type Item } from "../src/features/thread/conversation.ts";
+import type { FyrEvent } from "../src/state/types/events.ts";
+import type { Offer, OfferRun } from "../src/state/types/change.ts";
 
 const at = "2026-11-17T09:00:00Z";
 const req = (p: Partial<Offer>): Offer => ({

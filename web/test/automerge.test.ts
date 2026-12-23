@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoMergeLine, repoKey, sortRepos } from "../src/automerge.ts";
-import { buildConversation } from "../src/conversation.ts";
+import { autoMergeLine, repoKey, sortRepos } from "../src/features/changes/automerge.ts";
+import { buildConversation } from "../src/features/thread/conversation.ts";
 
 // SPEC V0.102: the board says a merge was auto-approved by the repo setting.
 test("a change auto-approved by the repo setting says so", () => {

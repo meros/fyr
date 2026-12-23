@@ -1,7 +1,7 @@
 // V0.app-shell-tidy: settle, archive and snooze leave the thread only once the host took the command, on both fronts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaveAfterHost } from "../src/leave.ts";
+import { leaveAfterHost } from "../src/features/thread/leave.ts";
 
 test("leaveAfterHost: leaves with what the host took, after it answered", async () => {
   const left: string[][] = [];

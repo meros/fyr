@@ -1,9 +1,9 @@
 // SPEC 0.5 V0.66 (7), (8): CI annotations on the diff lines of the Changes tab.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePatch } from "../src/changes.ts";
-import { ciNotes, notesFor, noteText, placeNotes } from "../src/ci-notes.ts";
-import type { Change, CiAnnotation } from "../src/types/change.ts";
+import { parsePatch } from "../src/features/changes/changes.ts";
+import { ciNotes, notesFor, noteText, placeNotes } from "../src/features/changes/ci-notes.ts";
+import type { Change, CiAnnotation } from "../src/state/types/change.ts";
 
 const PATCH = [
   "diff --git a/a.ts b/a.ts",

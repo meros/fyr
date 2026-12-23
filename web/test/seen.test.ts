@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialTracker, markSent, markedUnseen, openView, setAtEnd, setWindowFocus, shouldMarkSeen, SEEN_DELAY_MS } from "../src/seen.ts";
+import { initialTracker, markSent, markedUnseen, openView, setAtEnd, setWindowFocus, shouldMarkSeen, SEEN_DELAY_MS } from "../src/state/seen.ts";
 import { thread } from "./helpers.ts";
 
 const done = thread("a", "done", "needs", { activityAt: "2026-11-14T09:00:00Z" });

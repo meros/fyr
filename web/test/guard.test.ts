@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mockLoad, withGuard } from "../src/mock/mock-load.ts";
-import { GUARD_WINDOW, guardChart, guardLine, guardLog, guardSummary, type GuardEvent } from "../src/guard.ts";
-import { rowUndeclared } from "../src/undeclared.ts";
+import { GUARD_WINDOW, guardChart, guardLine, guardLog, guardSummary, type GuardEvent } from "../src/features/hosts/guard.ts";
+import { rowUndeclared } from "../src/features/hosts/undeclared.ts";
 import { withUndeclared } from "../src/mock/mock-load.ts";
 
 const NOW = Date.parse("2026-11-18T08:00:00");

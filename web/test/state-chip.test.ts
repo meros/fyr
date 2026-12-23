@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rowDetail, rowState, stateChip, stateLine } from "../src/rows.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { rowDetail, rowState, stateChip, stateLine } from "../src/features/inbox/rows.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 // V0.thread-claims: the header chip of both fronts says the row's word, never the state's code name.

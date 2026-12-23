@@ -1,12 +1,12 @@
 // SPEC 0.5 V0.45, V0.trans-host-handover, decision 0039: the handover dialog says which rung runs; the divider says which one ran.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dividerLine, effectivePlan, gitLimitationNote, handoverTargets, handoverTargetsForHost, parsePlan, planGuess, rungDone, rungText, suggestTargetFolder } from "../src/handover.ts";
-import { modelChoices, nearestModel } from "../src/model-choice.ts";
-import { buildConversation } from "../src/conversation.ts";
-import { threadMenu } from "../src/menu.ts";
+import { dividerLine, effectivePlan, gitLimitationNote, handoverTargets, handoverTargetsForHost, parsePlan, planGuess, rungDone, rungText, suggestTargetFolder } from "../src/features/thread/handover.ts";
+import { modelChoices, nearestModel } from "../src/features/providers/model-choice.ts";
+import { buildConversation } from "../src/features/thread/conversation.ts";
+import { threadMenu } from "../src/ui/menu.ts";
 import { hid, thread } from "./helpers.ts";
-import type { Profile, Project } from "../src/types/project.ts";
+import type { Profile, Project } from "../src/state/types/project.ts";
 
 const profiles: Profile[] = [
   { id: "claude", name: "Claude", color: "", models: ["opus", "haiku"], defaultModel: "opus" },

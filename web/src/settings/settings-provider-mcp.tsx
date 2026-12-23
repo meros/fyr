@@ -1,9 +1,9 @@
 // A provider's MCP servers (V0.web-file-splits): the group and its add form, for the provider page (settings-providers.tsx).
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { useAsk } from "../confirm-ui.tsx";
+import { useAsk } from "../ui/confirm-ui.tsx";
 import { Group, Row, Skeleton, useSet } from "./settings-rows.tsx";
-import { loginActive, loginLine, type MCPForm, EMPTY_MCP_FORM, MCP_STATUS, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine, type ProviderDTO } from "../providers.ts";
+import { loginActive, loginLine, type MCPForm, EMPTY_MCP_FORM, MCP_STATUS, mcpAddArgs, mcpCanSignIn, mcpCanSignOut, mcpCheckLine, mcpRemovable, mcpServerLine, mcpSharedLine, type ProviderDTO } from "../features/providers/providers.ts";
 import { type Run } from "./settings-load.ts";
 import { SignInPanel } from "./settings-provider-login.tsx";
 import { Button } from "../ui/index.ts";

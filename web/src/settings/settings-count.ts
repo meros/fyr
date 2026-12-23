@@ -11,11 +11,11 @@
 // mounts on every sheet open). While Settings is open it publishes what its pages show.
 import { useEffect, useState } from "preact/hooks";
 import type { Api } from "../api/contract.ts";
-import { devicesNeed } from "../devices.ts";
-import { updateTrouble, type HostInfo, type HostProfiles } from "../hosts.ts";
-import { settingsHosts, type SettingsHost } from "../host-settings.ts";
+import { devicesNeed } from "../features/hosts/devices.ts";
+import { updateTrouble, type HostInfo, type HostProfiles } from "../features/hosts/hosts.ts";
+import { settingsHosts, type SettingsHost } from "../features/hosts/host-settings.ts";
 import { hostNeeds, settingsCounts, type HostNeeds, type SettingsCounts } from "./settings-nav.ts";
-import { setupBadge, type SetupReport } from "../setup.ts";
+import { setupBadge, type SetupReport } from "../features/hosts/setup.ts";
 
 export type CountApi = Pick<Api, "providers"> & Partial<Pick<Api, "systemAgents" | "authState" | "updates">>;
 

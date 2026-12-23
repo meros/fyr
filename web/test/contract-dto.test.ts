@@ -8,26 +8,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decodeAuthState, decodeCommands, decodeDirs, decodeFileStats, decodeFsListing, decodeHits, decodeObject, decodePeerState, decodePrReply, decodeProviders, decodeSetup, decodeSystemAgents, decodeUpdates } from "../src/decode.ts";
-import { sortRepos, type AutoDeploySetting, type AutoMergeRepo } from "../src/automerge.ts";
-import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions } from "../src/system-agents.ts";
-import { setupBadge, setupCardLabel, setupFoldLine, setupNeedsCard, setupSummary, setupSummaryHosts, stepPill } from "../src/setup.ts";
-import { changeLines, changesLabel, githubPause, githubRows, githubState, releaseSource, updateRow, updateState, versionLabel } from "../src/updates.ts";
-import { checkLine, importable, keySetLine, listLine, loginButton, modelParts, modelsFoot, needsCheck, newCount, startEffort, effortsFor, whereText, type FoundDTO } from "../src/providers.ts";
-import { cardState, quotaCard, quotaSummary, type Quota } from "../src/quota.ts";
-import { cardLines } from "../src/card.ts";
-import { loadCard, normalizeLoad, railBudget, railLabel, threadUse, type HostLoad } from "../src/host-load.ts";
-import { guardChart, guardLine, guardLog, guardSummary } from "../src/guard.ts";
-import { hostLeftovers, leftoverRows, tempRows } from "../src/leftovers.ts";
-import { decodeThreadLoad, headerMeters, procRows, procsEmpty, threadRow } from "../src/thread-load.ts";
-import { groupChecks, mergeStatus, reviewMessage, threadsByFile, type PrDetail } from "../src/pr.ts";
-import { parsePlan } from "../src/handover.ts";
-import { argHint, browseCommands, matchCommands, pickText } from "../src/slash.ts";
-import { decodeChanges, decodeFilePatch, defaultMode, sinceLabel, sinceLine, sortFiles, statusMark, summaryLine } from "../src/changes.ts";
-import { buildQuotaCalib, decodeOverhead, decodeUsage, decodeUsageQuota, estimateQuotaShare, flattenQuotaAccounts, mergeOverhead, mergeUsage, overheadKinds } from "../src/usage.ts";
-import { blockedLine, deviceLine, devicesNeed, devicesSummary, sessionLines, splitDevices } from "../src/devices.ts";
-import { candidateWarn, candidateWords, configNote, memberLink, others, viaWords } from "../src/peers.ts";
-import type { Profile } from "../src/types/project.ts";
+import { decodeAuthState, decodeCommands, decodeDirs, decodeFileStats, decodeFsListing, decodeHits, decodeObject, decodePeerState, decodePrReply, decodeProviders, decodeSetup, decodeSystemAgents, decodeUpdates } from "../src/api/decode.ts";
+import { sortRepos, type AutoDeploySetting, type AutoMergeRepo } from "../src/features/changes/automerge.ts";
+import { jobLine, jobProviderOptions, jobShowsModel, jobsSummary, modelOptions, providerOptions } from "../src/features/providers/system-agents.ts";
+import { setupBadge, setupCardLabel, setupFoldLine, setupNeedsCard, setupSummary, setupSummaryHosts, stepPill } from "../src/features/hosts/setup.ts";
+import { changeLines, changesLabel, githubPause, githubRows, githubState, releaseSource, updateRow, updateState, versionLabel } from "../src/features/hosts/updates.ts";
+import { checkLine, importable, keySetLine, listLine, loginButton, modelParts, modelsFoot, needsCheck, newCount, startEffort, effortsFor, whereText, type FoundDTO } from "../src/features/providers/providers.ts";
+import { cardState, quotaCard, quotaSummary, type Quota } from "../src/features/providers/quota.ts";
+import { cardLines } from "../src/ui/card.ts";
+import { loadCard, normalizeLoad, railBudget, railLabel, threadUse, type HostLoad } from "../src/features/hosts/host-load.ts";
+import { guardChart, guardLine, guardLog, guardSummary } from "../src/features/hosts/guard.ts";
+import { hostLeftovers, leftoverRows, tempRows } from "../src/features/hosts/leftovers.ts";
+import { decodeThreadLoad, headerMeters, procRows, procsEmpty, threadRow } from "../src/features/thread/thread-load.ts";
+import { groupChecks, mergeStatus, reviewMessage, threadsByFile, type PrDetail } from "../src/features/changes/pr.ts";
+import { parsePlan } from "../src/features/thread/handover.ts";
+import { argHint, browseCommands, matchCommands, pickText } from "../src/features/thread/slash.ts";
+import { decodeChanges, decodeFilePatch, defaultMode, sinceLabel, sinceLine, sortFiles, statusMark, summaryLine } from "../src/features/changes/changes.ts";
+import { buildQuotaCalib, decodeOverhead, decodeUsage, decodeUsageQuota, estimateQuotaShare, flattenQuotaAccounts, mergeOverhead, mergeUsage, overheadKinds } from "../src/features/providers/usage.ts";
+import { blockedLine, deviceLine, devicesNeed, devicesSummary, sessionLines, splitDevices } from "../src/features/hosts/devices.ts";
+import { candidateWarn, candidateWords, configNote, memberLink, others, viaWords } from "../src/features/hosts/peers.ts";
+import type { Profile } from "../src/state/types/project.ts";
 
 const NOW = Date.parse("2026-01-01T00:00:00Z");
 
@@ -285,10 +285,10 @@ test("devices (auth state) and hosts (peer state)", () => {
 
 // ---- the lists the host omits when empty (Go omitempty), through the decoders ----
 
-import { changeList, changeChip } from "../src/offers.ts";
-import { decodeThread } from "../src/decode.ts";
+import { changeList, changeChip } from "../src/features/thread/offers.ts";
+import { decodeThread } from "../src/api/decode.ts";
 import { mockLoad } from "../src/mock/mock-load.ts";
-import { stampSlots } from "../src/hostfeed.ts";
+import { stampSlots } from "../src/api/hostfeed.ts";
 import { TH } from "./helpers.ts";
 
 test("changes: a reply with no files, no since.files, null or garbage reads as empty lists", () => {

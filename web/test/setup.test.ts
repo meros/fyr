@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setupBadge, setupCardLabel, setupFoldLine, setupNeedsCard, setupSummary, setupSummaryHosts, stepPill, type SetupReport } from "../src/setup.ts";
+import { setupBadge, setupCardLabel, setupFoldLine, setupNeedsCard, setupSummary, setupSummaryHosts, stepPill, type SetupReport } from "../src/features/hosts/setup.ts";
 
 const make = (over: Partial<SetupReport> = {}): SetupReport => ({
   os: "darwin",

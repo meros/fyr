@@ -1,10 +1,10 @@
 // V0.catch-up: what counts as changed since the owner last looked, what the block says, and when it goes by itself.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catchUp, changeNews, goneByScroll, lastStep, lookedAt, lookedLabel, newMessages, type CatchUpInput } from "../src/catch-up.ts";
-import type { Item } from "../src/conversation.ts";
-import type { Attention } from "../src/types/thread.ts";
-import type { Change } from "../src/types/change.ts";
+import { catchUp, changeNews, goneByScroll, lastStep, lookedAt, lookedLabel, newMessages, type CatchUpInput } from "../src/features/inbox/catch-up.ts";
+import type { Item } from "../src/features/thread/conversation.ts";
+import type { Attention } from "../src/state/types/thread.ts";
+import type { Change } from "../src/state/types/change.ts";
 
 const T = Date.parse("2026-12-08T10:00:00Z");
 const min = (m: number) => T + m * 60_000;

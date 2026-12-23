@@ -1,6 +1,6 @@
 // SPEC 0.5 V0.50: Settings → Providers in mock mode. In memory; no key ever leaves this module either.
-import type { CommandReply } from "../types/state.ts";
-import type { CatalogModel, FoundDTO, MCPServer, ProviderDTO } from "../providers.ts";
+import type { CommandReply } from "../state/types/state.ts";
+import type { CatalogModel, FoundDTO, MCPServer, ProviderDTO } from "../features/providers/providers.ts";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const CLAUDE_MODELS = [

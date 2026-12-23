@@ -1,8 +1,8 @@
 // storedGet/storedSet: one tolerant way into localStorage. Blocked storage reads as nothing and a write says it failed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { browserStorage, storedGet, storedJson, storedSet } from "../src/prefs.ts";
-import { asObject, flags, parseJson, strings } from "../src/decode.ts";
+import { browserStorage, storedGet, storedJson, storedSet } from "../src/state/prefs.ts";
+import { asObject, flags, parseJson, strings } from "../src/api/decode.ts";
 import { memoryStorage, withStorage } from "./helpers.ts";
 
 test("a working storage round-trips and forgets", () => {

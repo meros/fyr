@@ -2,17 +2,17 @@
 
 import type { ComponentChildren } from "preact";
 import type { Api } from "../api/contract.ts";
-import type { ArchiveInfo } from "../archived.ts";
-import type { Hidden } from "../hidden.ts";
-import type { HostId } from "../hostid.ts";
-import type { HostInfo, HostProfiles } from "../hosts.ts";
-import type { Theme } from "../inbox.tsx";
-import type { ProjectPatch } from "../project-editor.tsx";
-import type { ViewKey } from "../project-groups.ts";
-import type { ProviderForm } from "../providers.ts";
-import type { PushPrefs, PushStatus } from "../push.ts";
-import type { SetupReport } from "../setup.ts";
-import type { Project, ProjectGroup, ProviderPolicy } from "../types/project.ts";
+import type { ArchiveInfo } from "../features/inbox/archived.ts";
+import type { Hidden } from "../state/hidden.ts";
+import type { HostId } from "../state/hostid.ts";
+import type { HostInfo, HostProfiles } from "../features/hosts/hosts.ts";
+import type { Theme } from "../features/inbox/inbox.tsx";
+import type { ProjectPatch } from "../features/projects/project-editor.tsx";
+import type { ViewKey } from "../features/projects/project-groups.ts";
+import type { ProviderForm } from "../features/providers/providers.ts";
+import type { PushPrefs, PushStatus } from "../pwa/push.ts";
+import type { SetupReport } from "../features/hosts/setup.ts";
+import type { Project, ProjectGroup, ProviderPolicy } from "../state/types/project.ts";
 import type { SkinId } from "../ui/theme.ts";
 import type { PageRef, SettingsCounts } from "./settings-nav.ts";
 

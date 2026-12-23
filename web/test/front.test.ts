@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "preact";
-import { DESKTOP, FrontContext, PHONE, useFront, type FrontLook } from "../src/front.ts";
-import { ThreadRow } from "../src/row-ui.tsx";
-import { ApiContext } from "../src/api-context.ts";
+import { DESKTOP, FrontContext, PHONE, useFront, type FrontLook } from "../src/app/front.ts";
+import { ThreadRow } from "../src/features/inbox/row-ui.tsx";
+import { ApiContext } from "../src/api/api-context.ts";
 import { thread } from "./helpers.ts";
 import { withMount } from "./dom.ts";
 import { fakeApi } from "./phone-props.ts";

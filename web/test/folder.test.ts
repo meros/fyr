@@ -1,9 +1,9 @@
 // V0.folder-chip (#26): the header's folder chip and the card a click on it opens.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLines } from "../src/card.ts";
-import { folderCard, folderChipText, folderLabel, threadFolder } from "../src/folder.ts";
-import type { Change } from "../src/types/change.ts";
+import { cardLines } from "../src/ui/card.ts";
+import { folderCard, folderChipText, folderLabel, threadFolder } from "../src/features/projects/folder.ts";
+import type { Change } from "../src/state/types/change.ts";
 
 const at = "2026-11-20T10:00:00Z";
 const change = (extra: Partial<Change>): Change => ({ id: "c1", key: "k", kind: "code", title: "Fix the lasso", phase: "working", phaseBy: "agent", createdAt: at, updatedAt: at, ...extra });

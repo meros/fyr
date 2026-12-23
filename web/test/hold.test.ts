@@ -2,17 +2,17 @@
 // and no bulk settle takes what is on hold or stopped.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { threadActions } from "../src/actions.ts";
-import { describeApproval } from "../src/approvals.ts";
-import { callLabel } from "../src/conversation/tools.ts";
-import { glyphOf } from "../src/glyph.ts";
-import { homeRunning } from "../src/home.ts";
-import { resumeHeld } from "../src/hold.ts";
-import { bulkSettle, bulkSettleText, finishedToSettle, sectionOf, sections, selectAllIds, sweptUnread } from "../src/inbox-order.ts";
-import { inboxSectionView } from "../src/inbox-sections.ts";
-import { stateChip, stateLine } from "../src/rows.ts";
-import { workingLine } from "../src/tasks.ts";
-import type { Thread, ThreadDTO } from "../src/types/thread.ts";
+import { threadActions } from "../src/features/thread/actions.ts";
+import { describeApproval } from "../src/features/thread/approvals.ts";
+import { callLabel } from "../src/features/thread/conversation/tools.ts";
+import { glyphOf } from "../src/ui/glyph.ts";
+import { homeRunning } from "../src/features/inbox/home.ts";
+import { resumeHeld } from "../src/features/snooze-quiet/hold.ts";
+import { bulkSettle, bulkSettleText, finishedToSettle, sectionOf, sections, selectAllIds, sweptUnread } from "../src/features/inbox/inbox-order.ts";
+import { inboxSectionView } from "../src/features/inbox/inbox-sections.ts";
+import { stateChip, stateLine } from "../src/features/inbox/rows.ts";
+import { workingLine } from "../src/features/thread/tasks.ts";
+import type { Thread, ThreadDTO } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const at = (m: number) => `2026-11-16T09:${String(m).padStart(2, "0")}:00Z`;

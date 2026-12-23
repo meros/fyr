@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addHosts, sameRepo, projectIconUrl, splitSharedPatch, expandOrder, findProject, linkCandidates, linkProjects, memberOn, projectOf, projectRecords, projectSubtitle, recordOf } from "../src/projects.ts";
-import { applySnapshot, initialStore, setHosts, setProjectOrder, stateForCache, upsertProject, viewOf, type View } from "../src/store.ts";
-import { activeFilters, applyFilters, liveProject } from "../src/filters.ts";
-import { chooseHost, initialForm, settleForm } from "../src/new-thread.ts";
-import { applyHidden, projectIsHidden, pushHiddenOf, setProjectShown } from "../src/hidden.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import type { Project } from "../src/types/project.ts";
+import { addHosts, sameRepo, projectIconUrl, splitSharedPatch, expandOrder, findProject, linkCandidates, linkProjects, memberOn, projectOf, projectRecords, projectSubtitle, recordOf } from "../src/features/projects/projects.ts";
+import { applySnapshot, initialStore, setHosts, setProjectOrder, stateForCache, upsertProject, viewOf, type View } from "../src/state/store.ts";
+import { activeFilters, applyFilters, liveProject } from "../src/features/inbox/filters.ts";
+import { chooseHost, initialForm, settleForm } from "../src/features/new-thread/new-thread.ts";
+import { applyHidden, projectIsHidden, pushHiddenOf, setProjectShown } from "../src/state/hidden.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import type { Project } from "../src/state/types/project.ts";
 import { thread, hid, snapshot } from "./helpers.ts";
 
 const host = (id: string, name: string, online = true) => ({ id: hid(id), name, online }) as HostInfo;

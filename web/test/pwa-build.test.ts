@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { ICON_DIR, ICON_FILES, iconUrl } from "../src/icon-paths.ts";
+import { ICON_DIR, ICON_FILES, iconUrl } from "../src/ui/icon-paths.ts";
 import { manifest } from "../scripts/manifest.ts";
 
 const web = new URL("..", import.meta.url).pathname;

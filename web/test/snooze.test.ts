@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SNOOZE_DONE_ACTION, snoozeChoiceForKey, snoozeChoices, snoozeCommand, snoozedHint, snoozeKeyCount, snoozeLine } from "../src/snooze.ts";
-import { snoozePresets } from "../src/snooze.ts";
-import { undoKindOf } from "../src/undo.ts";
+import { SNOOZE_DONE_ACTION, snoozeChoiceForKey, snoozeChoices, snoozeCommand, snoozedHint, snoozeKeyCount, snoozeLine } from "../src/features/snooze-quiet/snooze.ts";
+import { snoozePresets } from "../src/features/snooze-quiet/snooze.ts";
+import { undoKindOf } from "../src/state/undo.ts";
 import { thread } from "./helpers.ts";
 
 const NOW = new Date(2026, 10, 14, 9, 41);

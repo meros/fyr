@@ -1,7 +1,7 @@
 // V0.api-contract: an upload gives up when it stalls, and its cancel listener goes when it ends.
 import { describe, test, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { upload } from "../src/http.ts";
+import { upload } from "../src/api/fetch.ts";
 
 /** An XMLHttpRequest the test drives: it answers only when told. */
 class FakeXhr {

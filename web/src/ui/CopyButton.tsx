@@ -1,7 +1,7 @@
 // Single copy control built on ui/Button, with copied confirmation state, timer cleanup,
 // and optional inline error fallback when the browser refuses clipboard access.
 import { useEffect, useState } from "preact/hooks";
-import { copyToClipboard } from "../copy.ts";
+import { copyToClipboard } from "./copy.ts";
 import { Button, type ButtonProps } from "./Button.tsx";
 import { cx } from "./cx.ts";
 

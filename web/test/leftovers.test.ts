@@ -2,10 +2,10 @@
 // Settings. Pure texts; the components only print them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { HostLoad } from "../src/host-load.ts";
-import { buildConversation } from "../src/conversation.ts";
-import { cardLines } from "../src/card.ts";
-import { findLeftovers, hostLeftovers, leftoverRows, stripText, tempRows, type Leftover } from "../src/leftovers.ts";
+import type { HostLoad } from "../src/features/hosts/host-load.ts";
+import { buildConversation } from "../src/features/thread/conversation.ts";
+import { cardLines } from "../src/ui/card.ts";
+import { findLeftovers, hostLeftovers, leftoverRows, stripText, tempRows, type Leftover } from "../src/features/hosts/leftovers.ts";
 import { mockLeftoverCommand, withLeftovers, mockLoad } from "../src/mock/mock-load.ts";
 
 const NOW = Date.parse("2026-11-17T14:32:00Z");

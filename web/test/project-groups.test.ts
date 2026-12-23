@@ -17,16 +17,16 @@ import {
   resolveProjectPolicy,
   scopeParts,
   settingOf,
-} from "../src/project-groups.ts";
-import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/new-thread.ts";
-import { handoverTargets, handoverTargetsForHost } from "../src/handover.ts";
-import { effectiveProviders, linkProjects, splitSharedPatch } from "../src/projects.ts";
-import { strictEmptyError } from "../src/provider-policy.ts";
-import { applySnapshot, initialStore, setGroupProviders, setProjectGroups, stateForCache, viewOf } from "../src/store.ts";
-import { decodeFront, snapshotOf } from "../src/hostfeed.ts";
+} from "../src/features/projects/project-groups.ts";
+import { chooseProject, forProject, initialForm, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import { handoverTargets, handoverTargetsForHost } from "../src/features/thread/handover.ts";
+import { effectiveProviders, linkProjects, splitSharedPatch } from "../src/features/projects/projects.ts";
+import { strictEmptyError } from "../src/features/providers/provider-policy.ts";
+import { applySnapshot, initialStore, setGroupProviders, setProjectGroups, stateForCache, viewOf } from "../src/state/store.ts";
+import { decodeFront, snapshotOf } from "../src/api/hostfeed.ts";
 import { escapeTarget, pageUrl, parsePage } from "../src/settings/settings-nav.ts";
-import { backTarget, parseUrl, urlFor } from "../src/nav.ts";
-import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../src/types/project.ts";
+import { backTarget, parseUrl, urlFor } from "../src/app/nav.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../src/state/types/project.ts";
 import { hid, thread } from "./helpers.ts";
 
 const hostA = hid("HOST-A");
@@ -359,7 +359,7 @@ test("V0.multi-project-scope: where each setting comes from, By setting buckets,
 });
 
 test("V0.multi-project-scope: quietKey is the same however a frame ordered a window's keys", async () => {
-  const { quietKey } = await import("../src/quiet.ts");
+  const { quietKey } = await import("../src/features/snooze-quiet/quiet.ts");
   const sent = [{ from: "18:00", to: "08:00", days: ["mon", "tue"] }];
   const forwarded = JSON.parse('[{"days":["mon","tue"],"from":"18:00","to":"08:00"}]');
   assert.equal(quietKey(forwarded), quietKey(sent));
@@ -367,7 +367,7 @@ test("V0.multi-project-scope: quietKey is the same however a frame ordered a win
 });
 
 test("V0.project-settings-summary: the By views cover every project setting", async () => {
-  const { viewValueOf, bySetting } = await import("../src/project-groups.ts");
+  const { viewValueOf, bySetting } = await import("../src/features/projects/project-groups.ts");
   const groups = [personal, acme];
   const ctx = { profilesByHost: { [hostA]: profiles }, groupProvidersByHost: { [hostA]: { [personal.id]: { primary: [{ profile: "claude" }] } } } };
   const blog: Project = { id: "p1", name: "Blog", groupId: personal.id, hostId: hostA, approvalRules: "\nAllow make test.\nMore." };

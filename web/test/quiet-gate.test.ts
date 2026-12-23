@@ -4,10 +4,10 @@
 // each function.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { admitThread, createProjects, hideQuiet, isQuiet, reachable } from "../src/quiet.ts";
-import { flatOrder, sections } from "../src/inbox-order.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { admitThread, createProjects, hideQuiet, isQuiet, reachable } from "../src/features/snooze-quiet/quiet.ts";
+import { flatOrder, sections } from "../src/features/inbox/inbox-order.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { filterByProject, thread } from "./helpers.ts";
 
 const now = Date.parse("2026-11-16T20:00:00Z");

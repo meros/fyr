@@ -2,7 +2,7 @@
 // (`new`, `snooze`, `picker`, `handover`, `folderPicker`, `confirm`, `merge`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialModalStack, modalStackReducer, topModal } from "../src/dialog-state.ts";
+import { initialModalStack, modalStackReducer, topModal } from "../src/app/dialog-state.ts";
 
 test("base modals (new, snooze, picker, handover) replace each other with their targets in one step", () => {
   let s = initialModalStack();

@@ -1,9 +1,9 @@
 // V0.109: the marked row in the thread list is the open thread, whatever path opened it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flatOrder, sections, type SectionKey } from "../src/inbox-order.ts";
-import { afterSettle, cutSection, drawnRows, foldedRow, guestOf, hiddenWhy, decodeSectionOpen, rowAfter, markedRow, stepRow } from "../src/selection.ts";
-import { parseJson } from "../src/decode.ts";
+import { flatOrder, sections, type SectionKey } from "../src/features/inbox/inbox-order.ts";
+import { afterSettle, cutSection, drawnRows, foldedRow, guestOf, hiddenWhy, decodeSectionOpen, rowAfter, markedRow, stepRow } from "../src/features/inbox/selection.ts";
+import { parseJson } from "../src/api/decode.ts";
 import { thread } from "./helpers.ts";
 
 const OPEN: Record<SectionKey, number> = { needs: 500, stopped: 2, seen: 2, working: 500, snoozed: 0, settled: 0 };

@@ -1,8 +1,8 @@
 // SPEC 0.5 V0.44: provider quota words: the summary line, colour from 80 %, the busiest part, details.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLines } from "../src/card.ts";
-import { CARD_WORD, cardState, money, quotaCard, windowName, quotaParts, quotaSummary, quotaWakeOptions, busiestFigure, type Quota } from "../src/quota.ts";
+import { cardLines } from "../src/ui/card.ts";
+import { CARD_WORD, cardState, money, quotaCard, windowName, quotaParts, quotaSummary, quotaWakeOptions, busiestFigure, type Quota } from "../src/features/providers/quota.ts";
 
 const now = Date.parse("2026-11-14T10:00:00Z");
 const claude: Quota = {

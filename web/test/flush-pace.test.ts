@@ -1,7 +1,7 @@
 // V0.fast-thread-switch: the frame that paints an opening leaves the stream's flush to the next frame, once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { takeOpened, threadOpened } from "../src/flush-pace.ts";
+import { takeOpened, threadOpened } from "../src/app/flush-pace.ts";
 
 /** A fake frame clock: run() runs the callbacks queued for the next frame, in order. */
 function frames() {

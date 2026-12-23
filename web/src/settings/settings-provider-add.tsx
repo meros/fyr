@@ -1,10 +1,10 @@
 // Add provider (V0.web-file-splits): the form that adds a provider on a host, opened from the Providers page.
 
 import { useState } from "preact/hooks";
-import type { HostId } from "../hostid.ts";
-import { useFolderPick } from "../folder-picker.tsx";
+import type { HostId } from "../state/hostid.ts";
+import { useFolderPick } from "../features/projects/folder-picker.tsx";
 import { Group, Row, useSet } from "./settings-rows.tsx";
-import { createArgs, EMPTY_FORM, kindChoiceLabel, PI_PLANS, type ProviderForm } from "../providers.ts";
+import { createArgs, EMPTY_FORM, kindChoiceLabel, PI_PLANS, type ProviderForm } from "../features/providers/providers.ts";
 import { Button } from "../ui/index.ts";
 
 /** Add provider (A5): today's fields and validation, as a page. */

@@ -1,7 +1,7 @@
 // V0.composer-focus-reach (1): the composer of both fronts is one hook; what a key does and what the field says are decided here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { composerKey, composerPlaceholder } from "../src/compose.ts";
+import { composerKey, composerPlaceholder } from "../src/features/thread/compose.ts";
 
 const key = (k: string, mods: Partial<{ shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; isComposing: boolean; repeat: boolean }> = {}) => ({ key: k, shiftKey: false, metaKey: false, ctrlKey: false, isComposing: false, repeat: false, ...mods });
 const desk = { enterSends: true, answering: false };

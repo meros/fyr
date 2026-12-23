@@ -2,9 +2,9 @@
 // component), what the guard did to each in the last hour, and the guard's history lines for a kill and a cap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { guardChart, guardLog, rerunRows, type Guard } from "../src/guard.ts";
+import { guardChart, guardLog, rerunRows, type Guard } from "../src/features/hosts/guard.ts";
 import { mockRerunCommand } from "../src/mock/mock-load.ts";
-import type { HostLoad } from "../src/host-load.ts";
+import type { HostLoad } from "../src/features/hosts/host-load.ts";
 
 const clock = (iso: string) => iso.slice(11, 16);
 const NOW = Date.parse("2026-11-19T14:00:00Z");

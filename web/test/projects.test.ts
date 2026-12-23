@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PALETTE, moveToast, PALETTE_NAMES, colorName, lineName, matchProjects, monogram, orderProjects, projectDefaults, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/projects.ts";
-import type { Project } from "../src/types/project.ts";
+import { PALETTE, moveToast, PALETTE_NAMES, colorName, lineName, matchProjects, monogram, orderProjects, projectDefaults, projectName, projectOf, projectSubtitle, resolveIcon } from "../src/features/projects/projects.ts";
+import type { Project } from "../src/state/types/project.ts";
 import { filterByProject, thread, TH, snapshot, view } from "./helpers.ts";
-import { applySnapshot, initialStore, upsertProject } from "../src/store.ts";
+import { applySnapshot, initialStore, upsertProject } from "../src/state/store.ts";
 import { cssFor } from "./source.ts";
 
 test("a thread without a project shows No project (a thread in the home folder, V0.23)", () => {
@@ -108,14 +108,14 @@ test("picking a project fills its folder and default profile and model", () => {
 });
 
 test("SPEC 0.5 V0.55: New project from this thread starts from the host's folder, else a name only", async () => {
-  const { newProjectDraft } = await import("../src/projects.ts");
+  const { newProjectDraft } = await import("../src/features/projects/projects.ts");
   assert.deepEqual(newProjectDraft({ newProject: { name: "Garden", folder: "/home/o/Garden" } }), { name: "Garden", folder: "/home/o/Garden" });
   // A scratch folder, the home folder or a folder a project has: just a name field.
   assert.deepEqual(newProjectDraft({}), { name: "", folder: "" });
 });
 
 test("SPEC 0.5 V0.55: one folder, its words, the scratch default", async () => {
-  const projects = await import("../src/projects.ts");
+  const projects = await import("../src/features/projects/projects.ts");
   const { newThreadFolder, NO_FOLDER_LINE, FOLDER_LINE, localProject } = projects;
   assert.equal(FOLDER_LINE, "Threads started in this folder or below land here.");
   assert.deepEqual(newThreadFolder("", undefined), { label: "A fresh scratch folder", scratch: true });
@@ -130,7 +130,7 @@ test("SPEC 0.5 V0.55: one folder, its words, the scratch default", async () => {
 });
 
 test("SPEC 0.5 V0.30, V0.61: the picker's first row names what it makes", async () => {
-  const { newRowLabel } = await import("../src/projects.ts");
+  const { newRowLabel } = await import("../src/features/projects/projects.ts");
   assert.equal(newRowLabel("", false, true), "New project from this thread");
   assert.equal(newRowLabel("", false, false), "New project");
   assert.equal(newRowLabel("hem", false, true), "New project “hem”", "a partial match still names the new project");
@@ -139,7 +139,7 @@ test("SPEC 0.5 V0.30, V0.61: the picker's first row names what it makes", async 
 });
 
 test("SPEC 0.5 V0.61 as amended by V0.dialogs-review (2): Enter takes the first row; it makes a project only when nothing matches", async () => {
-  const { enterAction, matchProjects } = await import("../src/projects.ts");
+  const { enterAction, matchProjects } = await import("../src/features/projects/projects.ts");
   const list = [{ id: "p1", name: "fyr", folder: "/home/me/git/fyr" }, { id: "p2", name: "Garden" }] as Project[];
   const enter = (q: string, canCreate = true) => enterAction(matchProjects(list, q), q, canCreate);
   assert.deepEqual(enter("fyr2"), { create: "fyr2" });
@@ -151,7 +151,7 @@ test("SPEC 0.5 V0.61 as amended by V0.dialogs-review (2): Enter takes the first 
 });
 
 test("SPEC 0.5 V0.30, V0.121: a new thread starts on the inbox filter, else the last project used, else the first in the owner's order", async () => {
-  const { startProject } = await import("../src/projects.ts");
+  const { startProject } = await import("../src/features/projects/projects.ts");
   const ps = [
     { id: "a", name: "A", lastUsed: "2026-11-10T00:00:00Z" },
     { id: "b", name: "B", lastUsed: "2026-11-14T00:00:00Z" },
@@ -190,7 +190,7 @@ test("projects keep the copy with the higher rev", () => {
 });
 
 test("SPEC 0.5 V0.63: while New project is open, the new-thread chip shows the project being made", async () => {
-  const { projectChip } = await import("../src/projects.ts");
+  const { projectChip } = await import("../src/features/projects/projects.ts");
   const old = { id: "p1", name: "fyr", folder: "/home/me/git/fyr" } as Project;
   assert.equal(projectChip(old, null).name, "fyr");
   assert.equal(projectChip(old, null).isNew, false);
@@ -212,7 +212,7 @@ test("moveToast says where the threads went, or the error", () => {
 });
 
 // V0.119: Settings → Projects and the project page.
-import { nameError, patchFor, projectSearchLine, searchProjects, settingsProjects, splitSharedPatch, toolApprovalOf } from "../src/projects.ts";
+import { nameError, patchFor, projectSearchLine, searchProjects, settingsProjects, splitSharedPatch, toolApprovalOf } from "../src/features/projects/projects.ts";
 
 test("each save sends only its own field", () => {
   assert.deepEqual(patchFor("color", "teal"), { color: "teal" });
@@ -245,8 +245,8 @@ test("V0.121: the Settings list keeps the given order (the owner's), drops unsav
 });
 
 // ---- V0.121: one project order ----
-import { setProjectOrder } from "../src/store.ts";
-import { createProjects } from "../src/quiet.ts";
+import { setProjectOrder } from "../src/state/store.ts";
+import { createProjects } from "../src/features/snooze-quiet/quiet.ts";
 
 const ordered: Project[] = [
   { id: "p1", name: "beta", createdAt: "2026-11-01T00:00:00Z" },
@@ -281,7 +281,7 @@ test("V0.121: hiding quiet projects keeps the order of the rest", () => {
 });
 
 // V0.approval-rules: the owner's approval rules are trimmed, cleared as null, shared across a link, and bounded.
-import { approvalRulesError, MAX_APPROVAL_RULES } from "../src/projects.ts";
+import { approvalRulesError, MAX_APPROVAL_RULES } from "../src/features/projects/projects.ts";
 test("V0.approval-rules: approval rules patch, link split and limit", () => {
   assert.deepEqual(patchFor("approvalRules", "  allow scripts/status.sh \n"), { approvalRules: "allow scripts/status.sh" });
   assert.deepEqual(patchFor("approvalRules", "   "), { approvalRules: null });

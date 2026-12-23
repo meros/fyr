@@ -1,8 +1,8 @@
 // SPEC 0.5 V0.27: decision cards for effects in plain words, details behind a toggle.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeEffect } from "../src/effects.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { describeEffect } from "../src/app/effects.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 
 const eff = (action: string, args: Record<string, unknown>, reason = ""): Decision => ({ id: "d1", kind: "effect", createdAt: "", effect: { action, args, reason } }) as Decision;
 
@@ -39,11 +39,11 @@ test("an unknown effect falls back to its name in words", () => {
 });
 
 test("V0.fresh-ci: a merge card on both fronts says when its green ran on an older main", async () => {
-  const { approvalView } = await import("../src/approval-view.ts");
+  const { approvalView } = await import("../src/features/thread/approval-view.ts");
   const d = eff("pr.merge", { pr: "https://github.com/acme/app/pull/7", change: "c1", head: "abcdef1" });
   const changes = [{ id: "c1", ciStale: "CI ran on an older main" }] as never;
   assert.equal(approvalView(d, { changes }).effect?.ciStale, "CI ran on an older main");
   assert.equal(approvalView(d, { changes: [{ id: "c1" }] as never }).effect?.ciStale, undefined);
-  const { ciStaleLine } = await import("../src/effects.ts");
+  const { ciStaleLine } = await import("../src/app/effects.ts");
   assert.match(ciStaleLine("CI ran on an older main"), /^CI ran on an older main: Fyr does not merge it by itself/);
 });

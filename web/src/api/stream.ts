@@ -1,22 +1,22 @@
 // SSE stream lifecycle, liveness watchdog, reconnect backoff and front/host snapshot sync for the HTTP Api.
 
-import { decodeHostMarks, type Conn, type ThreadPatch } from "../store.ts";
-import type { DeployProgress } from "../deploy.ts";
-import { syncHosts, type Batch, type SyncReads } from "../sync.ts";
-import type { IndexEntry } from "../hostsync.ts";
-import type { FyrEvent } from "../types/events.ts";
-import type { Project } from "../types/project.ts";
-import type { StateDTO } from "../types/state.ts";
-import type { ThreadDTO } from "../types/thread.ts";
-import { decodeGroupProviders, decodeProjectGroups } from "../project-groups.ts";
-import { decodeHosts, type HostInfo } from "../hosts.ts";
-import { frontPath, hostPath } from "../urls.ts";
-import { decodeFront, hostOfFrame, reachabilityChanged, stampDeploy, stampEvent, stampGoals, stampPatch, stampProject, stampThread, stampTrains, type FrontState, type Snapshot } from "../hostfeed.ts";
-import { initialBuildWatch, observeBuildId } from "../buildid.ts";
-import { reloadIfSignedOut } from "../signout.ts";
-import { request, type RequestOptions } from "../http.ts";
-import { decodeObject } from "../decode.ts";
-import { reloadForNewBuild } from "../pwa.ts";
+import { decodeHostMarks, type Conn, type ThreadPatch } from "../state/store.ts";
+import type { DeployProgress } from "../features/hosts/deploy.ts";
+import { syncHosts, type Batch, type SyncReads } from "../state/sync.ts";
+import type { IndexEntry } from "../state/hostsync.ts";
+import type { FyrEvent } from "../state/types/events.ts";
+import type { Project } from "../state/types/project.ts";
+import type { StateDTO } from "../state/types/state.ts";
+import type { ThreadDTO } from "../state/types/thread.ts";
+import { decodeGroupProviders, decodeProjectGroups } from "../features/projects/project-groups.ts";
+import { decodeHosts, type HostInfo } from "../features/hosts/hosts.ts";
+import { frontPath, hostPath } from "./urls.ts";
+import { decodeFront, hostOfFrame, reachabilityChanged, stampDeploy, stampEvent, stampGoals, stampPatch, stampProject, stampThread, stampTrains, type FrontState, type Snapshot } from "./hostfeed.ts";
+import { initialBuildWatch, observeBuildId } from "../features/hosts/buildid.ts";
+import { reloadIfSignedOut } from "../features/hosts/signout.ts";
+import { request, type RequestOptions } from "./fetch.ts";
+import { decodeObject } from "./decode.ts";
+import { reloadForNewBuild } from "../pwa/pwa.ts";
 import type { ApiHandlers, Result } from "./contract.ts";
 
 /** V0.stream-liveness: the stream pings every 15 s (stream.PingEvery); one silent this long is dead though the socket

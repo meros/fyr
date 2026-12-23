@@ -1,9 +1,9 @@
 // The thread fixtures of ?mock=1 (the full stress set) and ?mock=2 (sparse: empty sections), the helpers that
 // make a thread and a task, and &many's padding.
 
-import type { Change } from "../types/change.ts";
-import type { FyrEvent } from "../types/events.ts";
-import type { TaskDTO, ThreadDTO } from "../types/thread.ts";
+import type { Change } from "../state/types/change.ts";
+import type { FyrEvent } from "../state/types/events.ts";
+import type { TaskDTO, ThreadDTO } from "../state/types/thread.ts";
 import { LONG_PROJECT, mockParam } from "./mock-util.ts";
 import { LONG_BRANCH, LONG_TITLE, LONG_URL, askDecision, askEvents, assistantText, ev, iso, mergeFlowEvents, previewEvents, simpleEvents, tallEvents } from "./mock-events.ts";
 

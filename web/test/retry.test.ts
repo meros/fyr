@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTransient, sendWithRetry } from "../src/retry.ts";
+import { isTransient, sendWithRetry } from "../src/api/retry.ts";
 
 // SPEC 0.5 V0.13: a restart gives 502, 503, 504 or a network error; those retry.
 test("transient answers", () => {

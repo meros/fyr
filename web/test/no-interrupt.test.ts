@@ -2,14 +2,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "preact";
-import { answerTakesComposer } from "../src/compose.ts";
-import { BUSY_SELECTOR, createActivity, type ActivityDoc } from "../src/activity.ts";
-import { ARRIVAL_GRACE_MS, TYPING_QUIET_MS, cardTakesKeys, framePage, moveOnAfterAnswer, ownerBusy, pushedValue, unpickedTab } from "../src/no-interrupt.ts";
-import { cardHasProgress, chooseOther, initCard, openOther, pickStay, setOther, skip } from "../src/question.ts";
-import { DecisionCard } from "../src/decision-card.tsx";
-import { MAsk } from "../src/phone-cards.tsx";
-import type { Decision } from "../src/types/thread.ts";
-import { defaultTab } from "../src/view.ts";
+import { answerTakesComposer } from "../src/features/thread/compose.ts";
+import { BUSY_SELECTOR, createActivity, type ActivityDoc } from "../src/features/thread/activity.ts";
+import { ARRIVAL_GRACE_MS, TYPING_QUIET_MS, cardTakesKeys, framePage, moveOnAfterAnswer, ownerBusy, pushedValue, unpickedTab } from "../src/app/no-interrupt.ts";
+import { cardHasProgress, chooseOther, initCard, openOther, pickStay, setOther, skip } from "../src/features/thread/question.ts";
+import { DecisionCard } from "../src/features/thread/decision-card.tsx";
+import { MAsk } from "../src/phone/phone-cards.tsx";
+import type { Decision } from "../src/state/types/thread.ts";
+import { defaultTab } from "../src/features/thread/view.ts";
 import { withMount } from "./dom.ts";
 import { declaration, sourceFiles } from "./source.ts";
 

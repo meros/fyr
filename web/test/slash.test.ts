@@ -1,7 +1,7 @@
 // SPEC 0.5 V0.79: the composer's `/` list: which commands it shows, how its keys move and pick, and what a pick fills.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { argHint, browseCommands, matchCommands, pickInto, pickText, SLASH_MAX, slashKey, slashOpen, slashQuery, type SlashCommand } from "../src/slash.ts";
+import { argHint, browseCommands, matchCommands, pickInto, pickText, SLASH_MAX, slashKey, slashOpen, slashQuery, type SlashCommand } from "../src/features/thread/slash.ts";
 
 const list: SlashCommand[] = [
   { name: "compact", description: "Clear the conversation but keep a summary", argumentHint: "<instructions>" },

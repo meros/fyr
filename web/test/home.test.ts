@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOME_LOOK_DEFAULT_MS, HOME_LOOK_MAX_MS, clearLine, homeLog, homeMode, homeMoves, homeNeeds, homeRunning, lookWindow, nextWake, offLine, partlyDown, runningLine } from "../src/home.ts";
-import { homeUrl } from "../src/desk-history.ts";
-import { parseUrl, urlFor } from "../src/nav.ts";
-import type { Change, Offer } from "../src/types/change.ts";
+import { HOME_LOOK_DEFAULT_MS, HOME_LOOK_MAX_MS, clearLine, homeLog, homeMode, homeMoves, homeNeeds, homeRunning, lookWindow, nextWake, offLine, partlyDown, runningLine } from "../src/features/inbox/home.ts";
+import { homeUrl } from "../src/app/desk-history.ts";
+import { parseUrl, urlFor } from "../src/app/nav.ts";
+import type { Change, Offer } from "../src/state/types/change.ts";
 import { needsThread, thread } from "./helpers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 19, 9, m)).toISOString();
@@ -116,7 +116,7 @@ test("V0.status-home: the phone's Status screen has its own URL", () => {
 });
 
 test("V0.day-chart: the day counts open changes from midnight: one carried over, one opened and merged, one still open", async () => {
-  const { homeDay, openAt, hourTicks } = await import("../src/home.ts");
+  const { homeDay, openAt, hourTicks } = await import("../src/features/inbox/home.ts");
   const now = new Date(2026, 10, 19, 15, 0).getTime();
   const h = (n: number) => new Date(2026, 10, 19, n, 0).toISOString();
   const t = thread("t", "working", "working", {
@@ -140,7 +140,7 @@ test("V0.day-chart: the day counts open changes from midnight: one carried over,
 });
 
 test("V0.day-chart-settled: a change of a settled thread stops counting as open at the settle", async () => {
-  const { homeDay } = await import("../src/home.ts");
+  const { homeDay } = await import("../src/features/inbox/home.ts");
   const now = new Date(2026, 10, 19, 15, 0).getTime();
   const h = (n: number) => new Date(2026, 10, 19, n, 0).toISOString();
   const today = thread("a", "settled", "settled", { createdAt: h(9), settledAt: h(12), changes: [ch({ id: "x", title: "x", createdAt: h(10) })] });

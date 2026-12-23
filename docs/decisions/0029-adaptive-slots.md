@@ -239,7 +239,7 @@ Each slice ships alone and is useful alone.
 | **S4 Adaptive B (#188)** | AIMD on B from PSI. | The bar's capacity moves (for example "2.5"), with the reason in the tooltip. | Oscillation: slow steps, 60 s holds, bounds 1.0–2·N. |
 | **S5 Job cgroups and the freeze (#189)** | The gate hook wraps matched commands in `fyr job run`; the thread cgroup splits into `cli/` and `job-*/`. The memory guard freezes the newest job (Q3). | Exact per-job numbers. A paused job in its thread row ("paused: memory") on desktop and phone. | Changes V0.80's tree on Linux; elsewhere the wrapper only sets a process group. A wrapped command could change behaviour. Required by Q3's freeze; S2's guard sends notices only until then. |
 
-Desktop and phone stay in sync: the phone has no rail ring (V0.99 (3)), but the thread row shows the same cost and wait reason as the desktop row (`web/src/row-ui.tsx`).
+Desktop and phone stay in sync: the phone has no rail ring (V0.99 (3)), but the thread row shows the same cost and wait reason as the desktop row (`web/src/features/inbox/row-ui.tsx`).
 
 ## Risks
 

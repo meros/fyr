@@ -2,10 +2,10 @@
 // unless the project filter picks their project or a search is typed, and re-renders at the nearest end.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { QUIET_HOLD_MS, QUIET_PRESETS, cleanWindow, createProjects, dayText, hasWindow, hideQuiet, isAllDay, isQuiet, nextQuietEnd, quietLine, quietList, quietNote, setAllDay, toggleDay, windowWords } from "../src/quiet.ts";
+import { QUIET_HOLD_MS, QUIET_PRESETS, cleanWindow, createProjects, dayText, hasWindow, hideQuiet, isAllDay, isQuiet, nextQuietEnd, quietLine, quietList, quietNote, setAllDay, toggleDay, windowWords } from "../src/features/snooze-quiet/quiet.ts";
 import { mockQuietUntil } from "../src/mock/mock-projects.ts";
-import { sections } from "../src/inbox-order.ts";
-import type { Project } from "../src/types/project.ts";
+import { sections } from "../src/features/inbox/inbox-order.ts";
+import type { Project } from "../src/state/types/project.ts";
 import { thread } from "./helpers.ts";
 
 const now = Date.parse("2026-11-13T20:00:00Z");
@@ -134,7 +134,7 @@ test("New thread leaves quiet projects out and keeps the picked one", () => {
 
 // V0.quiet-lift: the lift is held for 30 s, from a list of times like snooze's.
 test("lift the quiet: a 30 s hold, a list of times, and the lift's end", async () => {
-  const { endWords, liftUntil, quietLiftChoices } = await import("../src/quiet.ts");
+  const { endWords, liftUntil, quietLiftChoices } = await import("../src/features/snooze-quiet/quiet.ts");
   assert.equal(QUIET_HOLD_MS, 30_000);
   const noon = new Date(2026, 10, 13, 12, 0).getTime();
   const six = new Date(2026, 10, 14, 6, 0).getTime();
@@ -160,7 +160,7 @@ test("lift the quiet: a 30 s hold, a list of times, and the lift's end", async (
 
 // V0.119: quiet hours save 600 ms after the last change, and at once when the page closes.
 import { mock } from "node:test";
-import { QUIET_SAVE_MS, quietSaver } from "../src/quiet.ts";
+import { QUIET_SAVE_MS, quietSaver } from "../src/features/snooze-quiet/quiet.ts";
 
 test("the quiet-hours save keeps only the last value", () => {
   mock.timers.enable({ apis: ["setTimeout"] });
@@ -190,7 +190,7 @@ test("the quiet-hours save keeps only the last value", () => {
 
 // V0.quiet-now: a quiet stretch started by hand.
 test("quiet now by hand: choices, the line, and the mock joins it with a window", async () => {
-  const { manualUntil, nextClock, quietNowChoices, quietNowLine } = await import("../src/quiet.ts");
+  const { manualUntil, nextClock, quietNowChoices, quietNowLine } = await import("../src/features/snooze-quiet/quiet.ts");
   const noon = new Date(2026, 10, 13, 12, 0).getTime(); // a Friday
   assert.equal(nextClock("15:30", noon), new Date(2026, 10, 13, 15, 30).getTime());
   assert.equal(nextClock("08:00", noon), new Date(2026, 10, 14, 8, 0).getTime(), "a time passed today is tomorrow");

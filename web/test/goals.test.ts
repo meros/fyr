@@ -2,15 +2,15 @@
 // it, and the offer to make one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/goals.ts";
-import { goalNews } from "../src/goal-news.ts";
-import { threadActions } from "../src/actions.ts";
-import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/round.ts";
-import { pickThreadNotice } from "../src/thread-notice.ts";
-import { stampGoals } from "../src/hostfeed.ts";
-import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/store.ts";
-import { finishedToSettle, sections, selectAllIds, settleGroupToSettle } from "../src/inbox-order.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/features/goals/goals.ts";
+import { goalNews } from "../src/features/goals/goal-news.ts";
+import { threadActions } from "../src/features/thread/actions.ts";
+import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/features/round/round.ts";
+import { pickThreadNotice } from "../src/features/thread/thread-notice.ts";
+import { stampGoals } from "../src/api/hostfeed.ts";
+import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/state/store.ts";
+import { finishedToSettle, sections, selectAllIds, settleGroupToSettle } from "../src/features/inbox/inbox-order.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { hid, needsThread, snapshot, TH, thread } from "./helpers.ts";
 
 const wire = (o: Record<string, unknown> = {}) => ({

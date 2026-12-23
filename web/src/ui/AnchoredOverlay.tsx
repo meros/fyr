@@ -3,10 +3,10 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
-import { HoverCard, usePopoverDismiss } from "../card-ui.tsx";
-import { BottomSheet, DialogScrim } from "../motion-ui.tsx";
-import type { Side } from "../popover.ts";
-import { useFront } from "../front.ts";
+import { HoverCard, usePopoverDismiss } from "./card-ui.tsx";
+import { BottomSheet, DialogScrim } from "./motion-ui.tsx";
+import type { Side } from "./popover.ts";
+import { useFront } from "../app/front.ts";
 import { CloseIcon } from "./Glyphs.tsx";
 
 export interface AnchoredOverlayProps {

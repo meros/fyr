@@ -2,12 +2,12 @@
  *  Shows live provider quotas with pacing and estimated tokens-per-quota, range KPIs with estimated % of hourly and
  *  weekly quotas, token mix, interactive hourly/daily activity, sortable breakdown, and Fyr's own footprint. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Api } from "../api.ts";
+import type { Api } from "../api/index.ts";
 import { Empty, Group, LoadError, Row, Seg, Skeleton } from "./settings-rows.tsx";
-import { UsageBars } from "../usage-ui.tsx";
+import { UsageBars } from "../features/providers/usage-ui.tsx";
 import { Button } from "../ui/index.ts";
-import { relTime, untilLabel } from "../format.ts";
-import { money } from "../quota.ts";
+import { relTime, untilLabel } from "../ui/format.ts";
+import { money } from "../features/providers/quota.ts";
 import {
   BYS,
   RANGES,
@@ -46,8 +46,8 @@ import {
   type UsageFilter,
   type UsageRange,
   type UsageRow,
-} from "../usage.ts";
-import { useFront } from "../front.ts";
+} from "../features/providers/usage.ts";
+import { useFront } from "../app/front.ts";
 
 interface Loaded {
   by: HostUsage[];

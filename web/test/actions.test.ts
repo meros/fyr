@@ -2,7 +2,7 @@
 // ⋯ menu) and the phone's sheets. An action reachable on one front is reachable on the other, unless it says why not.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DESK_HEADER_BUTTONS, actionGroups, actionsFor, deskThreadMenu, menuKey, runAction, settleRun, settleToast, threadActions, type ActionHandlers, type ActionId, type Front, type ThreadAction, type Where } from "../src/actions.ts";
+import { DESK_HEADER_BUTTONS, actionGroups, actionsFor, deskThreadMenu, menuKey, runAction, settleRun, settleToast, threadActions, type ActionHandlers, type ActionId, type Front, type ThreadAction, type Where } from "../src/features/thread/actions.ts";
 import { thread } from "./helpers.ts";
 
 const states = [

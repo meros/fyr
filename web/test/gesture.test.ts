@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EDGE_PX, idle, longPressCancelled, settleLabel, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart } from "../src/gesture.ts";
+import { EDGE_PX, idle, longPressCancelled, settleLabel, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart } from "../src/ui/gesture.ts";
 import { thread } from "./helpers.ts";
 
 const W = 390;

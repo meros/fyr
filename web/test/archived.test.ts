@@ -2,12 +2,12 @@
 // brings one back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyArchived, archiveBlock, archivedProjects, archiveTargets, inboxThreads, isArchived, isShelved, projectThreads } from "../src/archived.ts";
-import { linkProjects } from "../src/projects.ts";
-import type { HostInfo } from "../src/hosts.ts";
-import { initialStore, type View } from "../src/store.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { applyArchived, archiveBlock, archivedProjects, archiveTargets, inboxThreads, isArchived, isShelved, projectThreads } from "../src/features/inbox/archived.ts";
+import { linkProjects } from "../src/features/projects/projects.ts";
+import type { HostInfo } from "../src/features/hosts/hosts.ts";
+import { initialStore, type View } from "../src/state/store.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { hid, thread } from "./helpers.ts";
 
 const AT = "2026-11-20T10:00:00Z";

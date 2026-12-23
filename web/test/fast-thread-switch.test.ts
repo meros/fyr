@@ -1,7 +1,7 @@
 // V0.fast-thread-switch: a switch from one thread to another does not wait for a frame the browser never draws.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { paneTransition } from "../src/pane-transition.ts";
+import { paneTransition } from "../src/app/pane-transition.ts";
 
 test("the pane transition's update ends without a frame (Chrome draws none while it runs)", async () => {
   const g = globalThis as { requestAnimationFrame?: unknown };

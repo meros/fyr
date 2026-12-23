@@ -3,9 +3,9 @@
 // reorder block has no row for it, but it keeps its place for a reorder. Shared code, so desktop and phone match.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { threadJob, threadSlot, type HostLoad } from "../src/host-load.ts";
-import { slotQueue, withQueue } from "../src/slot-queue.ts";
-import { sections } from "../src/inbox-order.ts";
+import { threadJob, threadSlot, type HostLoad } from "../src/features/hosts/host-load.ts";
+import { slotQueue, withQueue } from "../src/features/inbox/slot-queue.ts";
+import { sections } from "../src/features/inbox/inbox-order.ts";
 import { thread } from "./helpers.ts";
 
 const host: HostLoad = {

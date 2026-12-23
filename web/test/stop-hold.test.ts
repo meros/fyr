@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STOP_HOLD_MS, createStopHold, phoneShowsStop } from "../src/send-guard.ts";
+import { STOP_HOLD_MS, createStopHold, phoneShowsStop } from "../src/features/thread/send-guard.ts";
 
 // V0.stop-after-send (1): for a moment after a send, Stop is held on that thread, so a second tap on the phone's
 // Send (which Stop replaces once the field is empty) or an Esc Esc after Enter does not stop the run.

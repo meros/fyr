@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockedReason, rowMeta, rowProjectName, rowState, stateNamesPr, trimEcho } from "../src/rows.ts";
-import type { Decision } from "../src/types/thread.ts";
+import { blockedReason, rowMeta, rowProjectName, rowState, stateNamesPr, trimEcho } from "../src/features/inbox/rows.ts";
+import type { Decision } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
 
 const asking = (d: Partial<Decision>) => thread("a", "asking", "needs", { decisions: [{ id: "d1", kind: "ask", ...d } as Decision] });

@@ -1,11 +1,11 @@
 // Decision 0047 (PR 5), V0.project-groups-ui: Group sub-pages (`projects/group/new` and `projects/group/<id>`),
 // shared by desktop Settings and the phone's Settings screens.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { HostInfo, HostProfiles } from "../hosts.ts";
-import type { HostId } from "../hostid.ts";
-import type { Project, ProjectGroup, ProviderPolicy, QuietHours } from "../types/project.ts";
-import { activeTabId, type HostTabItem } from "../host-tabs.ts";
-import { HostTabs } from "../host-tabs-ui.tsx";
+import type { HostInfo, HostProfiles } from "../features/hosts/hosts.ts";
+import type { HostId } from "../state/hostid.ts";
+import type { Project, ProjectGroup, ProviderPolicy, QuietHours } from "../state/types/project.ts";
+import { activeTabId, type HostTabItem } from "../features/hosts/host-tabs.ts";
+import { HostTabs } from "../features/hosts/host-tabs-ui.tsx";
 import {
   agentSettleLine,
   agentSettleOf,
@@ -19,18 +19,18 @@ import {
   type AgentSettle,
   type ProjectPriority,
   type ToolApproval,
-} from "../projects.ts";
-import { deleteGroupAsk, differences, findGroup, groupMembers, groupMembersWord, groupNameError, quietWords, resetTargets } from "../project-groups.ts";
-import { policyPatch, type NormalizedPolicy } from "../provider-policy.ts";
-import { ProviderPolicyEditor } from "../provider-policy-ui.tsx";
+} from "../features/projects/projects.ts";
+import { deleteGroupAsk, differences, findGroup, groupMembers, groupMembersWord, groupNameError, quietWords, resetTargets } from "../features/projects/project-groups.ts";
+import { policyPatch, type NormalizedPolicy } from "../features/providers/provider-policy.ts";
+import { ProviderPolicyEditor } from "../features/providers/provider-policy-ui.tsx";
 import { Button } from "../ui/index.ts";
-import { ProjectIcon } from "../project-ui.tsx";
-import { cleanWindow, quietKey, quietList, quietSaver } from "../quiet.ts";
-import { QuietGroup } from "../quiet-ui.tsx";
-import { useAsk } from "../confirm-ui.tsx";
+import { ProjectIcon } from "../features/projects/project-ui.tsx";
+import { cleanWindow, quietKey, quietList, quietSaver } from "../features/snooze-quiet/quiet.ts";
+import { QuietGroup } from "../features/snooze-quiet/quiet-ui.tsx";
+import { useAsk } from "../ui/confirm-ui.tsx";
 import { Empty, Group, Row, SaveField, Seg, SetContext, useSet, type Fold } from "./settings-rows.tsx";
-import { isArchived } from "../archived.ts";
-import { useFront } from "../front.ts";
+import { isArchived } from "../features/inbox/archived.ts";
+import { useFront } from "../app/front.ts";
 
 export interface GroupActions {
   saveGroup(args: Record<string, unknown>): Promise<{ error: string | null; id?: string }>;

@@ -1,9 +1,9 @@
 // SPEC V0.119, V0.125, V0.157, V0.settings-ia, Decision 0049 (Pillar 5): Settings is six pages behind one nav,
 // in two captioned groups (Only on this device / On your hosts). Pure: pages, summaries, unified attention counts,
 // 4-tab Host and Project view mappings, and backward-compatible URL parsing/serialization.
-import type { PushStatus } from "../push.ts";
-import { updateTrouble, type HostInfo } from "../hosts.ts";
-import { setupBadge, type SetupReport } from "../setup.ts";
+import type { PushStatus } from "../pwa/push.ts";
+import { updateTrouble, type HostInfo } from "../features/hosts/hosts.ts";
+import { setupBadge, type SetupReport } from "../features/hosts/setup.ts";
 
 export type PageId = "device" | "devices" | "hosts" | "providers" | "projects" | "usage";
 export interface PageRef {

@@ -6,35 +6,35 @@
 // - A command, a write and an upload answer `{ ok, error }` (CommandReply, PushReply, UploadResult, the mutations).
 // A caller therefore needs no catch for an Api call; the mock Api (mock/mock-api.ts) keeps the same contract.
 
-import type { PushHidden } from "../hidden.ts";
-import type { PushPrefs } from "../push.ts";
-import type { OwnerMarks } from "../host-mark.ts";
-import type { DeployProgress } from "../deploy.ts";
-import type { Conn, ThreadPatch } from "../store.ts";
-import type { CommandReply, FsDir, FsListing } from "../types/state.ts";
-import type { FyrEvent } from "../types/events.ts";
-import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../types/project.ts";
-import type { ThreadDTO } from "../types/thread.ts";
-import type { UploadReply } from "../attach.ts";
-import type { FileStat } from "../filelinks.ts";
-import type { HostInfo } from "../hosts.ts";
-import type { Snapshot } from "../hostfeed.ts";
-import type { HostId } from "../hostid.ts";
-import type { Quota } from "../quota.ts";
-import type { HostOverhead, HostUsage, HostUsageQuota, UsageQuery } from "../usage.ts";
-import type { HostLoad } from "../host-load.ts";
-import type { ThreadLoadReply } from "../thread-load.ts";
-import type { FoundDTO, ProviderDTO } from "../providers.ts";
-import type { AutoDeploySetting, AutoMergeRepo } from "../automerge.ts";
-import type { UpdatesView } from "../updates.ts";
-import type { SetupReport } from "../setup.ts";
-import type { AuthState } from "../devices.ts";
-import type { PeerState } from "../peers.ts";
-import type { SystemAgentsView } from "../system-agents.ts";
-import type { ChangesDTO, FilePatchDTO } from "../changes.ts";
-import type { PrReply } from "../pr.ts";
-import type { SlashCommand } from "../slash.ts";
-import type { HandoverPlan } from "../handover.ts";
+import type { PushHidden } from "../state/hidden.ts";
+import type { PushPrefs } from "../pwa/push.ts";
+import type { OwnerMarks } from "../features/hosts/host-mark.ts";
+import type { DeployProgress } from "../features/hosts/deploy.ts";
+import type { Conn, ThreadPatch } from "../state/store.ts";
+import type { CommandReply, FsDir, FsListing } from "../state/types/state.ts";
+import type { FyrEvent } from "../state/types/events.ts";
+import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../state/types/project.ts";
+import type { ThreadDTO } from "../state/types/thread.ts";
+import type { UploadReply } from "../features/thread/attach.ts";
+import type { FileStat } from "../features/thread/filelinks.ts";
+import type { HostInfo } from "../features/hosts/hosts.ts";
+import type { Snapshot } from "./hostfeed.ts";
+import type { HostId } from "../state/hostid.ts";
+import type { Quota } from "../features/providers/quota.ts";
+import type { HostOverhead, HostUsage, HostUsageQuota, UsageQuery } from "../features/providers/usage.ts";
+import type { HostLoad } from "../features/hosts/host-load.ts";
+import type { ThreadLoadReply } from "../features/thread/thread-load.ts";
+import type { FoundDTO, ProviderDTO } from "../features/providers/providers.ts";
+import type { AutoDeploySetting, AutoMergeRepo } from "../features/changes/automerge.ts";
+import type { UpdatesView } from "../features/hosts/updates.ts";
+import type { SetupReport } from "../features/hosts/setup.ts";
+import type { AuthState } from "../features/hosts/devices.ts";
+import type { PeerState } from "../features/hosts/peers.ts";
+import type { SystemAgentsView } from "../features/providers/system-agents.ts";
+import type { ChangesDTO, FilePatchDTO } from "../features/changes/changes.ts";
+import type { PrReply } from "../features/changes/pr.ts";
+import type { SlashCommand } from "../features/thread/slash.ts";
+import type { HandoverPlan } from "../features/thread/handover.ts";
 
 export interface ApiHandlers {
   /** Slice 2b: the front's state and each host's own, by install id */

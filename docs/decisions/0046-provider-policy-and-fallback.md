@@ -8,7 +8,7 @@ Each project currently names at most one static default (`profile`, `model`, `ef
 
 1. **Piling onto one account until it stops.** A new thread always pre-selects the single default provider even when that account is nearly exhausted or already out of quota, leaving other available subscription accounts idle and wasting rolling 5-hour and 7-day windows.
 2. **Manual recovery when an account runs out (`#761`).** When a provider hits a quota limit with a long reset ahead, `V0.quota-account-out` parks every thread on that account and offers a one-press bulk Hand over, but nothing moves a waiting thread automatically.
-3. **Client-only isolation.** `Provider.Projects` is checked only in `web/src/new-thread.ts`. `internal/engine/submit.go` never validates it, and agent-spawned threads (`mcp__fyr__thread_new`, `childArgs`) blindly copy the parent thread's profile into whatever folder they start in, which can run a personal account on a restricted work repository.
+3. **Client-only isolation.** `Provider.Projects` is checked only in `web/src/features/new-thread/new-thread.ts`. `internal/engine/submit.go` never validates it, and agent-spawned threads (`mcp__fyr__thread_new`, `childArgs`) blindly copy the parent thread's profile into whatever folder they start in, which can run a personal account on a restricted work repository.
 
 ## Options
 
@@ -53,7 +53,7 @@ type ProviderPolicy struct {
 
 ### 2. Wire extensions for pure, synchronous `PickProvider`
 
-Three small, non-secret additions allow Go (`internal/provider` / `internal/core`) and TypeScript (`web/src/provider-pick.ts`) to run the exact same pure selection function:
+Three small, non-secret additions allow Go (`internal/provider` / `internal/core`) and TypeScript (`web/src/features/providers/provider-pick.ts`) to run the exact same pure selection function:
 
 1. `provider.Profile` (`internal/provider/profile.go`): add `AuthKind string` (`json:"authKind,omitempty"`, values `"cli-login" | "api-key" | "none"`), since `Profile.Auth` is `json:"-"`.
 2. `quota.Status` (`internal/quota/quota.go`): add `Account string` (`json:"account,omitempty"`, the same opaque SHA-256 prefix hash already used by `QuotaAccountOf`, never paths or keys) and `OutUntil *time.Time` (`json:"outUntil,omitempty"`, the latest active `QuotaOut.Until` observed on this host for that account).

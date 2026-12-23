@@ -5,13 +5,13 @@
 
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SlideMark } from "../motion-ui.tsx";
-import { haptic } from "../native.ts";
+import { SlideMark } from "../ui/motion-ui.tsx";
+import { haptic } from "../app/native.ts";
 import { foldNow, storedFold, writeFold } from "./settings-fold.ts";
-import { savedClock } from "../saved.ts";
-import { pushedValue } from "../no-interrupt.ts";
+import { savedClock } from "../state/saved.ts";
+import { pushedValue } from "../app/no-interrupt.ts";
 import { Button, cx } from "../ui/index.ts";
-import { useFront } from "../front.ts";
+import { useFront } from "../app/front.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
 /** What every control on a page reads: the page is read-only (no connection), and how to show Saved. The front comes

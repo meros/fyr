@@ -2,14 +2,14 @@
 // ScopeFilterBar / ChangesBoard host+project filtering, ProjectFilter inline search (>= 9), and chrome parity.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOME_ROUTE, parseRoute, routesEqual, routeUrl } from "../src/route.ts";
-import { isDeskEntry, popRouteStep, routeEntry, routeStep } from "../src/desk-history.ts";
-import { navFromHistory, routeOfPhoneScreen, type Screen, type SheetKind } from "../src/nav.ts";
-import { boardFilterView, boardItems } from "../src/board.ts";
-import { activeFilters, filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "../src/filters.ts";
-import type { Change } from "../src/types/change.ts";
-import type { Project } from "../src/types/project.ts";
-import type { Thread } from "../src/types/thread.ts";
+import { HOME_ROUTE, parseRoute, routesEqual, routeUrl } from "../src/app/route.ts";
+import { isDeskEntry, popRouteStep, routeEntry, routeStep } from "../src/app/desk-history.ts";
+import { navFromHistory, routeOfPhoneScreen, type Screen, type SheetKind } from "../src/app/nav.ts";
+import { boardFilterView, boardItems } from "../src/features/changes/board.ts";
+import { activeFilters, filterProjectChips, PROJECT_FILTER_SEARCH_THRESHOLD, type FilterView } from "../src/features/inbox/filters.ts";
+import type { Change } from "../src/state/types/change.ts";
+import type { Project } from "../src/state/types/project.ts";
+import type { Thread } from "../src/state/types/thread.ts";
 import { hid, thread } from "./helpers.ts";
 import { declaration, filesMatching, sourceFiles } from "./source.ts";
 

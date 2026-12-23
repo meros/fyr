@@ -2,7 +2,7 @@
 // import() only when a mock scenario is set, so none of it is in the production bundle (#42).
 
 import { failed, newCommandId, type Api, type Result, type UploadResult } from "../api/contract.ts";
-import { initialBuildWatch, observeBuildId } from "../buildid.ts";
+import { initialBuildWatch, observeBuildId } from "../features/hosts/buildid.ts";
 import { MOCK_COMMANDS, createMockServer } from "./mock.ts";
 import { HELD_COMMIT, MOCK_HELD, mockHosts, setMockHostOrder, trustMockLab } from "./mock-hosts.ts";
 import { MOCK_PREVIEWS, MOCK_SHOTS } from "./mock-previews.ts";
@@ -12,21 +12,21 @@ import { ageUndeclared, mockInvariantCommand, mockHeavyQueueCommand, mockLeftove
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
 import { installRenderCount } from "./mock-renders.ts";
-import { decodeHosts } from "../hosts.ts";
-import type { AuthState } from "../devices.ts";
-import type { PeerState } from "../peers.ts";
-import type { HostLoad } from "../host-load.ts";
-import type { ThreadDTO } from "../types/thread.ts";
-import type { Project, ProjectGroup, ProviderPolicy } from "../types/project.ts";
-import type { CommandReply, StateDTO } from "../types/state.ts";
-import type { HostInfo } from "../hosts.ts";
-import { addressable, bare, ref, stampDeploy, stampEvent, stampGoals, stampLoad, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type Snapshot } from "../hostfeed.ts";
+import { decodeHosts } from "../features/hosts/hosts.ts";
+import type { AuthState } from "../features/hosts/devices.ts";
+import type { PeerState } from "../features/hosts/peers.ts";
+import type { HostLoad } from "../features/hosts/host-load.ts";
+import type { ThreadDTO } from "../state/types/thread.ts";
+import type { Project, ProjectGroup, ProviderPolicy } from "../state/types/project.ts";
+import type { CommandReply, StateDTO } from "../state/types/state.ts";
+import type { HostInfo } from "../features/hosts/hosts.ts";
+import { addressable, bare, ref, stampDeploy, stampEvent, stampGoals, stampLoad, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type Snapshot } from "../api/hostfeed.ts";
 import { mockGoals } from "./mock-goals.ts";
-import { asHostId, type HostId } from "../hostid.ts";
-import { baseName } from "../paths.ts";
+import { asHostId, type HostId } from "../state/hostid.ts";
+import { baseName } from "../features/projects/paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
 import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
-import { setRootReader } from "../root-host.ts";
+import { setRootReader } from "../features/hosts/root-host.ts";
 import { mockRootKeys, mockRootReader, mockRootSend } from "./mock-root.ts";
 
 /** V0.device-add-origin: `?mock=…&noorigin=1` is an install with neither tls nor Tailscale Serve. Read once at load (the
@@ -219,9 +219,9 @@ export function createMockApi(scenario: string): Api {
   // V0.121: the owner's project order, the front's own (&order=p_fyr,p_web sets one; none: by name).
   let order: string[] | null = q.get("order")?.split(",").filter(Boolean) ?? null;
   let onOrder: ((ids: string[]) => void) | undefined;
-  let onHosts: ((hs: import("../hosts.ts").HostInfo[]) => void) | undefined;
+  let onHosts: ((hs: import("../features/hosts/hosts.ts").HostInfo[]) => void) | undefined;
   // V0.171: the owner's host marks by install id, as the front keeps them (&hostMarks=<json> sets some at load).
-  let marks: import("../host-mark.ts").OwnerMarks = (() => {
+  let marks: import("../features/hosts/host-mark.ts").OwnerMarks = (() => {
     try {
       return JSON.parse(new URLSearchParams(typeof location !== "undefined" ? location.search : "").get("hostMarks") ?? "{}");
     } catch {

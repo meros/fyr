@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { INBOX, backTarget, initialEntries, navFromHistory, parseUrl, phoneSettingsScreen, showsBottomBar, urlFor } from "../src/nav.ts";
+import { INBOX, backTarget, initialEntries, navFromHistory, parseUrl, phoneSettingsScreen, showsBottomBar, urlFor } from "../src/app/nav.ts";
 
 test("each screen has a URL and keeps the mock switch", () => {
   assert.equal(urlFor(INBOX), "/");
@@ -41,7 +41,7 @@ test("bottom bar on Inbox and Search only, never while selecting", () => {
 });
 
 test("U8: settle or archive of the open thread returns to the inbox, unless it stays open", async () => {
-  const { leavesThread } = await import("../src/nav.ts");
+  const { leavesThread } = await import("../src/app/nav.ts");
   assert.equal(leavesThread({ running: true }), true, "V0.203: Settle always settles");
   assert.equal(leavesThread({ pr: { state: "OPEN" } }), true);
   assert.equal(leavesThread(undefined), false);
@@ -86,7 +86,7 @@ test("a deep link into settings builds every level under it, so Back goes one le
   assert.deepEqual(backTarget({ screen: { name: "settings" }, sheet: null }), INBOX);
 });
 
-import { listenPopState, seedHistory, type Nav } from "../src/nav.ts";
+import { listenPopState, seedHistory, type Nav } from "../src/app/nav.ts";
 
 function fakeWindow() {
   const ls = new Set<(e: Event) => void>();
