@@ -1,7 +1,7 @@
-// Package server is the v0 HTTP transport (SPEC 0.5 V0.2, decision 0002,
+// Package server is the v0 HTTP transport (decision 0002,
 // docs/API-v0.md): JSON commands, a snapshot, an SSE stream, the agents'
 // MCP endpoint. A front serves the web client and the device data (push,
-// presence) since V0.51 and V0.54.
+// presence).
 package server
 
 import (
@@ -52,60 +52,55 @@ type Server struct {
 	Engine  *engine.Engine
 	MCP     http.Handler // agents' MCP endpoint; optional
 	BuildID string
-	// ID is this install's key id (V0.124, decision 0026), in the state.
+	// ID is this install's key id (decision 0026), in the state.
 	ID   string
 	Host string // host name shown in the rail; default os.Hostname
-	// OwnerLogin is the Tailscale login allowed over the tailnet (V0.14).
-	// OwnerFn supplies the roster's login when OwnerLogin is empty
-	// (V0.owner-without-tailnet); empty in both refuses every tailnet request.
+	// OwnerLogin is the Tailscale login allowed over the tailnet.
+	// OwnerFn supplies the roster's login when OwnerLogin is empty; empty in both refuses every tailnet request.
 	OwnerLogin string
 	OwnerFn    func() string
-	// Attach stores uploaded files (V0.18); optional.
+	// Attach stores uploaded files; optional.
 	Attach   *attach.Store
 	Profiles []provider.Profile
-	// FS serves the host folder picker (V0.42); optional.
+	// FS serves the host folder picker; optional.
 	FS *hostfs.FS
-	// PR reads PR details for the PR tab (V0.43); optional.
+	// PR reads PR details for the PR tab; optional.
 	PR PRDetails
-	// Usage answers a usage rollup (V0.usage-page, decision 0041); nil
+	// Usage answers a usage rollup (decision 0041); nil
 	// answers an empty one.
 	Usage func(q usage.Query) (usage.View, error)
-	// UsageOverhead sums Fyr's overhead inside the turns of a query
-	// (V0.usage-overhead); nil answers none.
+	// UsageOverhead sums Fyr's overhead inside the turns of a query; nil answers none.
 	UsageOverhead func(q usage.Query) (store.OverheadSum, error)
 	// UsageQuota returns live quota pacing and calibrated tokens-per-quota
-	// estimates per account (V0.usage-quota); nil answers none.
+	// estimates per account; nil answers none.
 	UsageQuota func(ctx context.Context) (usage.QuotaView, error)
-	// Quota lists the profiles' provider quota (V0.44); optional.
+	// Quota lists the profiles' provider quota; optional.
 	Quota func(ctx context.Context) []quota.Status
-	// Focus raises or drops the CPU weight of a thread a device shows
-	// (V0.85); optional.
+	// Focus raises or drops the CPU weight of a thread a device shows; optional.
 	Focus func(device, thread string, on bool)
-	// Load reads the machine's and the threads' load (V0.80); optional.
+	// Load reads the machine's and the threads' load; optional.
 	Load *hostload.Sampler
-	// HandoverPlan says which rung a handover would use (V0.45); optional.
+	// HandoverPlan says which rung a handover would use; optional.
 	HandoverPlan func(threadID, profile string) agent.Plan
-	// HandoverExport carries a session to another host (decision 0039,
-	// V0.trans-host-handover); optional. The import side is the engine's
-	// HandIn with its HandoverIn dependency (V0.engine-handin).
+	// HandoverExport carries a session to another host (decision 0039); optional. The import side is the engine's
+	// HandIn with its HandoverIn dependency.
 	HandoverExport func(threadID string, wantBrief bool, targetLabel string) (agent.ExportAgentData, error)
-	// ProfileList is the current profiles (the providers, V0.50); it wins
+	// ProfileList is the current profiles (the providers); it wins
 	// over Profiles. Optional.
 	ProfileList func() []provider.Profile
-	// Providers serves Settings → Providers (V0.50); optional.
+	// Providers serves Settings → Providers; optional.
 	Providers Providers
-	// Updates is the update record and state (V0.126); UpdateLog reads a
+	// Updates is the update record and state; UpdateLog reads a
 	// build's log. Optional.
 	Updates   func() UpdatesView
 	UpdateLog func(build, name string) ([]byte, error)
-	// UpdateState is this host's update state for its fronts
-	// (V0.host-updates); nil sends none.
+	// UpdateState is this host's update state for its fronts; nil sends none.
 	UpdateState func() deploy.HostUpdate
 	// Setup reports this host's setup wizard checks (decision 0037). Optional.
 	Setup func(ctx context.Context) setup.Report
 }
 
-// UpdatesView is GET /api/updates (V0.126): the update record, the pause,
+// UpdatesView is GET /api/updates: the update record, the pause,
 // the bad release, the running build and where releases come from.
 type UpdatesView struct {
 	Updates []deploy.Update    `json:"updates"`
@@ -125,7 +120,7 @@ type BadRelease struct {
 	Why    string `json:"why"`
 }
 
-// ReleaseKey is the key releases verify with (V0.release-without-gh): its
+// ReleaseKey is the key releases verify with: its
 // fingerprint, whether it is built in, and why it is not a key.
 type ReleaseKey struct {
 	Fingerprint string `json:"fingerprint"`
@@ -151,7 +146,7 @@ func (s *Server) ownerLogin() string {
 	return ""
 }
 
-// Handler is the host protocol and /mcp behind the loopback guard (V0.14). fyrd
+// Handler is the host protocol and /mcp behind the loopback guard. fyrd
 // mounts only its /mcp (wire_listen.go): fronts reach a host over the pipe or
 // the peer port, where the channel proved which install speaks (0030 Amendment
 // 2). Fyr-Actor and Fyr-Origin mean nothing here.
@@ -163,7 +158,7 @@ func (s *Server) Handler() http.Handler {
 }
 
 // PipeHandler serves the in-process pipe between a front and its own host
-// (V0.129 (3), decision 0030 3.2): only this process can dial it, so there is
+// (decision 0030 3.2): only this process can dial it, so there is
 // no browser guard, and the request must carry a well-formed Fyr-Actor (a
 // missing or malformed one is 401, never a default). No /mcp: agents use the
 // main port.
@@ -183,14 +178,14 @@ type PeerGate interface {
 	// DeviceKnown: a member signed this device in (a roster device-add).
 	DeviceKnown(id string) bool
 	// ClientReadOnly: the roster says the owner switched the client to
-	// read-only (V0.readonly-client).
+	// read-only.
 	ClientReadOnly(id string) bool
 	// Track registers a request so that removing the install closes it (a stream is
 	// one long request); done unregisters it.
 	Track(install string, cancel context.CancelFunc) (done func())
 }
 
-// LinkHandler serves the host protocol on the peer port (V0.158): the channel
+// LinkHandler serves the host protocol on the peer port: the channel
 // proved which install speaks, so Fyr-Actor says which device it acts for. The
 // header is read as on the pipe; a device the roster says was revoked is
 // refused (401) whichever front forwards it; a call that changes things from an
@@ -232,9 +227,9 @@ func (s *Server) routes(mcp bool) *access.Mux {
 	mux.HandleFunc("GET /api/threads/{id}/events", access.Read, s.events)
 	mux.HandleFunc("GET /api/threads/{id}/events/{seq}", access.Read, s.fullEvent)
 	mux.HandleFunc("GET /api/threads/{id}/changes", access.Read, s.changes)
-	mux.HandleFunc("POST /api/threads/{id}/files/stat", access.Read, s.filesStat) // V0.message-links-files: a stat of paths a message names
+	mux.HandleFunc("POST /api/threads/{id}/files/stat", access.Read, s.filesStat) // a stat of paths a message names
 	mux.HandleFunc("GET /api/threads/{id}/files", access.Read, s.file)
-	mux.HandleFunc("GET /api/threads/{id}/ports", access.Read, s.ports)              // V0.forwarded-ports
+	mux.HandleFunc("GET /api/threads/{id}/ports", access.Read, s.ports)
 	mux.HandleFunc("POST /api/threads/{id}/forward/{port}", access.Write, s.forward) // a dev server can change anything (0042 Amendment 1 (4))
 	mux.HandleFunc("GET /api/threads/{id}/pr", access.Read, s.prDetail)
 	mux.HandleFunc("GET /api/threads/{id}/handover", access.Read, s.handoverPlan)
@@ -244,17 +239,17 @@ func (s *Server) routes(mcp bool) *access.Mux {
 	mux.HandleFunc("POST /api/threads/{id}/focus", access.View, s.focus)
 	mux.HandleFunc("GET /api/commands", access.Read, s.folderCommands)
 	mux.HandleFunc("POST /api/command", access.ByKind, s.command)
-	// V0.root-run: root/begin asks the root helper for a challenge over a Run
+	// root/begin asks the root helper for a challenge over a Run
 	// as root card's script. It runs nothing and changes no record; the press
 	// that carries the passkey's answer is the write (access.RootProof).
 	mux.HandleFunc("POST /api/threads/{id}/root/begin", access.View, s.rootBegin)
-	// V0.root-any-host: an offered key approves nothing until root's password
+	// an offered key approves nothing until root's password
 	// adds it, so a locked phone may send its own; the prompt for that
 	// password shows on this host's screen, so asking for it is a write.
-	mux.HandleFunc("GET /api/root", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.RootInfo()) }) // V0.root-any-host
+	mux.HandleFunc("GET /api/root", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.RootInfo()) })
 	mux.HandleFunc("POST /api/root/offer", access.View, s.rootOffer)
 	mux.HandleFunc("POST /api/root/ask", access.Write, s.rootAsk)
-	mux.HandleFunc("POST /api/root/forget", access.Write, s.rootForget) // V0.root-run: at a client's sign-out
+	mux.HandleFunc("POST /api/root/forget", access.Write, s.rootForget) // at a client's sign-out
 	mux.HandleFunc("GET /api/quota", access.Read, s.quota)
 	mux.HandleFunc("GET /api/usage", access.Read, s.usage)
 	mux.HandleFunc("GET /api/usage/overhead", access.Read, s.usageOverhead)
@@ -264,10 +259,10 @@ func (s *Server) routes(mcp bool) *access.Mux {
 	mux.HandleFunc("POST /api/board/visit", access.View, s.boardVisit)
 	mux.HandleFunc("POST /api/search", access.Write, api.Handle( // runs a model
 		1<<20, api.ShapeError, s.search))
-	// V0.102: the repos and the owner's auto-merge setting of each.
+	// the repos and the owner's auto-merge setting of each.
 	mux.HandleFunc("GET /api/autoMerge", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoMergeRepos()) })
-	mux.HandleFunc("GET /api/systemAgents", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.SystemAgentsView()) }) // V0.115
-	// V0.111: the owner's auto-deploy setting.
+	mux.HandleFunc("GET /api/systemAgents", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.SystemAgentsView()) })
+	// the owner's auto-deploy setting.
 	mux.HandleFunc("GET /api/autoDeploy", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoDeploy()) })
 	// Decision 0037: the host's setup wizard checks (real host state, never a stored flag).
 	mux.HandleFunc("GET /api/setup", access.Read, func(w http.ResponseWriter, r *http.Request) {
@@ -277,7 +272,7 @@ func (s *Server) routes(mcp bool) *access.Mux {
 		}
 		api.WriteJSON(w, 200, s.Setup(r.Context()))
 	})
-	// V0.126 (#151): the update record and the logs kept with each build.
+	// the update record and the logs kept with each build.
 	mux.HandleFunc("GET /api/updates", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		if s.Updates == nil {
 			api.WriteJSON(w, 200, map[string]any{"updates": []any{}})
@@ -304,7 +299,7 @@ func (s *Server) routes(mcp bool) *access.Mux {
 		mux.HandleFunc("GET /api/providers", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Providers.List()) })
 		mux.HandleFunc("GET /api/providers/found", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Providers.Found()) })
 	}
-	// V0.116: a project's image icon.
+	// a project's image icon.
 	mux.HandleFunc("GET /api/projects/{id}/icon", access.Read, s.projectIcon)
 	mux.HandleFunc("POST /api/projects/{id}/icon", access.Write, s.projectIconUpload)
 	if s.Attach != nil {
@@ -373,16 +368,16 @@ func withActor(mode actorMode, self string, next http.Handler) http.Handler {
 				case li.gate.DeviceRevoked(p.ID):
 					api.Fail(w, http.StatusUnauthorized, "that device was revoked")
 					return
-				case !previewRead(r) && !li.gate.DeviceKnown(p.ID): // a preview's 80-bit id is its key (V0.preview-link-gate)
+				case !previewRead(r) && !li.gate.DeviceKnown(p.ID): // a preview's 80-bit id is its key
 					api.Fail(w, http.StatusUnauthorized, "no member signed that device in")
 					return
 				}
 			}
 		}
-		// V0.readonly-client (decision 0042 3.3): a read-only client is refused a
+		// decision 0042 3.3: a read-only client is refused a
 		// write when its front says so, and also when the roster says so and its
 		// front does not: a front that forgot is refused, not believed. A front
-		// that says the client is unlocked (V0.passkey-unlock) checked its
+		// that says the client is unlocked checked its
 		// passkey: it writes, and never changes who is trusted.
 		if p.Kind == principal.KindDevice && !p.IsAnonymous() {
 			li, _ := r.Context().Value(linkKey{}).(linkInfo)
@@ -416,7 +411,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	partial := true
 	switch {
 	case q.Get("index") == "1":
-		// V0.state-index: no thread, every thread's id, rev and state.
+		// no thread, every thread's id, rev and state.
 		index = s.Engine.Index()
 		threads = []api.Thread{}
 	case q.Has("ids"):
@@ -424,10 +419,10 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		if len(ids) > api.MaxStateIDs {
 			ids = ids[:api.MaxStateIDs]
 		}
-		threads = s.Engine.ThreadsByID(ids, false) // V0.cold-threads-engine: a cold thread as its row
+		threads = s.Engine.ThreadsByID(ids, false) // a cold thread as its row
 	default:
 		threads = s.Engine.Snapshot()
-		// V0.38: ?since=REV lists only threads changed after REV (revs grow
+		// ?since=REV lists only threads changed after REV (revs grow
 		// across restarts), for a client with a stored copy.
 		since, _ := strconv.ParseInt(q.Get("since"), 10, 64)
 		partial = since > 0
@@ -445,7 +440,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	for _, a := range core.Ordered() {
 		acts = append(acts, api.Action{Name: a.Name, Label: a.Label, Key: a.Key, Bulk: a.Bulk})
 	}
-	// V0.23, V0.55: projects with their identity and their one folder.
+	// projects with their identity and their one folder.
 	projects := s.Engine.Projects()
 	sort.Slice(projects, func(i, j int) bool { return projects[i].LastUsed.After(projects[j].LastUsed) })
 	profiles := s.profiles()
@@ -459,7 +454,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 }
 
 // profiles are the current profiles as clients see them: ProfileList when
-// set, else Profiles. A profile's env stays on the host (V0.50): it may name
+// set, else Profiles. A profile's env stays on the host: it may name
 // a secret.
 func (s *Server) profiles() []provider.Profile {
 	src := s.Profiles
@@ -523,29 +518,28 @@ func (s *Server) defaultProfile() string {
 	return ""
 }
 
-// CommandsReply is the composer's slash commands of a folder (V0.79).
+// CommandsReply is the composer's slash commands of a folder.
 type CommandsReply struct {
 	Commands []core.Command `json:"commands"`
 }
 
-// ThreadCommandsReply is a thread's slash commands and where they are from
-// (V0.79): "thread", "folder" or "" while it has none yet; always sent.
+// ThreadCommandsReply is a thread's slash commands and where they are from: "thread", "folder" or "" while it has none yet; always sent.
 type ThreadCommandsReply struct {
 	Commands []core.Command `json:"commands"`
 	From     string         `json:"from"`
 }
 
-// DirsReply is a list of folders for the host folder picker (V0.42).
+// DirsReply is a list of folders for the host folder picker.
 type DirsReply struct {
 	Dirs []hostfs.Dir `json:"dirs"`
 }
 
-// SearchReply is the threads the AI search picked (V0.ai-search).
+// SearchReply is the threads the AI search picked.
 type SearchReply struct {
 	Hits []engine.SearchHit `json:"hits"`
 }
 
-// threadCommands serves the composer's slash commands (V0.79 (2)).
+// threadCommands serves the composer's slash commands.
 func (s *Server) threadCommands(w http.ResponseWriter, r *http.Request) {
 	cmds, from, ok := s.Engine.ThreadCommands(r.PathValue("id"), s.defaultProfile())
 	if !ok {
@@ -556,7 +550,7 @@ func (s *Server) threadCommands(w http.ResponseWriter, r *http.Request) {
 }
 
 // folderCommands serves the newest commands of a provider and folder, for
-// New thread (V0.79 (2)).
+// New thread.
 func (s *Server) folderCommands(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	p := q.Get("profile")
@@ -566,12 +560,12 @@ func (s *Server) folderCommands(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, CommandsReply{Commands: s.Engine.FolderCommands(p, q.Get("cwd"))})
 }
 
-// thread returns one thread's DTO (V0.38): a client whose copy does not
+// thread returns one thread's DTO: a client whose copy does not
 // match a patch's base asks for the whole thread.
 func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	// V0.settled-lock-cost: build this one thread, not every one.
-	if ds := s.Engine.ThreadsByID([]string{id}, true); len(ds) > 0 { // V0.cold-threads-engine: whole
+	// build this one thread, not every one.
+	if ds := s.Engine.ThreadsByID([]string{id}, true); len(ds) > 0 { // whole
 		api.WriteJSON(w, 200, ds[0])
 		return
 	}
@@ -591,7 +585,7 @@ func (s *Server) threadOf(w http.ResponseWriter, r *http.Request) (core.Thread, 
 	return t, ok
 }
 
-// fullEvent returns one event whole (V0.38): the stream and the list cut
+// fullEvent returns one event whole: the stream and the list cut
 // large tool output.
 func (s *Server) fullEvent(w http.ResponseWriter, r *http.Request) {
 	seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
@@ -611,7 +605,7 @@ func (s *Server) fullEvent(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, evs[0])
 }
 
-// changes serves the Changes tab (SPEC 0.5 V0.25): the branch diff of the
+// changes serves the Changes tab: the branch diff of the
 // thread's folder, or with ?path= one file's patch.
 func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.threadOf(w, r)
@@ -621,7 +615,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Has("path") {
 		var p git.Patch
 		var err error
-		if r.URL.Query().Has("since") { // V0.65: from the seen head
+		if r.URL.Query().Has("since") { // from the seen head
 			p, err = git.FilePatchSince(r.Context(), t.Cwd, r.URL.Query().Get("path"), r.URL.Query().Get("since"))
 			if errors.Is(err, git.ErrBadSince) {
 				api.Error(w, 400, err.Error())
@@ -646,7 +640,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, map[string]bool{"git": false})
 		return
 	}
-	// V0.65: the owner's Viewed marks and what is new since the last look.
+	// the owner's Viewed marks and what is new since the last look.
 	look := s.Engine.ChangesLook(t.ID)
 	if look != nil {
 		lv := &core.View{ChangesLook: look}
@@ -669,7 +663,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, c)
 }
 
-// prDetail serves the PR tab (SPEC 0.5 V0.43). Optional ?pr=<url> or
+// prDetail serves the PR tab. Optional ?pr=<url> or
 // ?change=<id> selects one of the thread's PRs; absent selects the main PR.
 // Failures are 200 {error}, so the tab can say what went wrong.
 func (s *Server) prDetail(w http.ResponseWriter, r *http.Request) {
@@ -706,7 +700,7 @@ func (s *Server) prDetail(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, d)
 }
 
-// handoverPlan answers which rung a handover to ?profile= would use (V0.45).
+// handoverPlan answers which rung a handover to ?profile= would use.
 func (s *Server) handoverPlan(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.threadOf(w, r); !ok {
 		return
@@ -724,7 +718,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	if !api.DecodeBody(w, r, &c, 64<<20) {
 		return
 	}
-	// V0.root-run: a press that carries a passkey's answer to the root helper
+	// a press that carries a passkey's answer to the root helper
 	// is the one write a locked client may send (decision 0051 2).
 	if !access.RootProof(c.Action, c.Args) && !allowKind(w, r, c.Action) {
 		return
@@ -757,7 +751,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, m)
 }
 
-// projectIcon serves a project's image icon (V0.116): ?size=128 for the
+// projectIcon serves a project's image icon: ?size=128 for the
 // larger square, else 64. The client's URL carries the version (?v=), so
 // the browser may keep it.
 func (s *Server) projectIcon(w http.ResponseWriter, r *http.Request) {
@@ -783,7 +777,7 @@ func (s *Server) projectIcon(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "icon.png", time.Time{}, f)
 }
 
-// projectIconUpload is the owner's upload of a project's icon (V0.116):
+// projectIconUpload is the owner's upload of a project's icon:
 // the body is the picture, at most 2 MB.
 func (s *Server) projectIconUpload(w http.ResponseWriter, r *http.Request) {
 	b, err := io.ReadAll(io.LimitReader(r.Body, projicon.MaxBytes+1))
@@ -815,21 +809,21 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	w.Header().Set("Content-Type", m.MediaType)
-	// V0.download-assets: ?download=1 saves the file under its name instead of showing it.
+	// ?download=1 saves the file under its name instead of showing it.
 	disposition := "inline"
 	if r.URL.Query().Get("download") != "" {
 		disposition = "attachment"
 	}
 	w.Header().Set("Content-Disposition", disposition+"; filename*=UTF-8''"+url.PathEscape(m.Name))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	// V0.attachment-doc-preview: HTML runs scripts but never as Fyr's origin; a PDF is shown by the browser's reader,
+	// HTML runs scripts but never as Fyr's origin; a PDF is shown by the browser's reader,
 	// which a sandbox policy blocks, and a PDF has no markup to run.
 	switch m.MediaType {
 	case "application/pdf":
 	case "text/html":
 		w.Header().Set("Content-Security-Policy", "sandbox allow-scripts allow-popups allow-forms")
 		if disposition == "inline" {
-			// V0.viewer-zoom: shown in the viewer, the page zooms from the gestures this script tells it about.
+			// shown in the viewer, the page zooms from the gestures this script tells it about.
 			if b, err := io.ReadAll(io.LimitReader(f, maxZoomPage+1)); err == nil && len(b) <= maxZoomPage {
 				http.ServeContent(w, r, m.Name, time.Time{}, bytes.NewReader(viewbridge.WithZoom(b)))
 				return
@@ -848,7 +842,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 // previewRead: a GET or HEAD of a preview's page or one of its files. A
 // sandboxed page has no origin, so the browser sends no cookie with its
 // subresources and the front forwards them as the legacy device; the 80-bit id
-// in the URL is the key (V0.19, V0.preview-link-gate), as on the front.
+// in the URL is the key, as on the front.
 func previewRead(r *http.Request) bool {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return false
@@ -866,17 +860,16 @@ func previewRoot(r *http.Request) string {
 	return "/api/previews/"
 }
 
-// previewCDNs may serve scripts, models, decoders and fonts to a preview
-// (V0.47); ajax.googleapis.com hosts model-viewer, www.gstatic.com the Draco
+// previewCDNs may serve scripts, models, decoders and fonts to a preview; ajax.googleapis.com hosts model-viewer, www.gstatic.com the Draco
 // and Basis decoders three.js and model-viewer load by default.
 var previewCDNs = "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://esm.sh https://ajax.googleapis.com https://www.gstatic.com"
 
-// previewCSP is the policy of every preview response (V0.19, V0.47): a
+// previewCSP is the policy of every preview response: a
 // sandbox without allow-same-origin, so the page never has Fyr's origin and
 // cannot call the API; it may load from its own folder and the CDN list.
 // The folder is an absolute prefix: a page without an origin has no 'self'.
 // It is the folder as the browser reads it: under the front's host prefix
-// when the call came by one (V0.preview-host-prefix).
+// when the call came by one.
 func previewCSP(r *http.Request, id string) string {
 	base := ""
 	folder := previewRoot(r) + id + "/ "
@@ -926,8 +919,8 @@ func previewHeaders(w http.ResponseWriter, r *http.Request, id, mediaType string
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 }
 
-// preview serves an HTML preview (V0.19) in a sandbox without an origin; a
-// folder preview (V0.47) redirects to its page, so relative URLs resolve.
+// preview serves an HTML preview in a sandbox without an origin; a
+// folder preview redirects to its page, so relative URLs resolve.
 func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	m, err := s.Attach.Get(id)
@@ -936,7 +929,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if m.Entry != "" {
-		// V0.preview-host-prefix: relative to the page's own URL, so the
+		// relative to the page's own URL, so the
 		// files are read from the host the page came from, by any front.
 		w.Header().Set("Location", url.PathEscape(id)+"/"+(&url.URL{Path: m.Entry}).EscapedPath())
 		w.WriteHeader(http.StatusFound)
@@ -949,7 +942,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	previewHeaders(w, r, id, "text/html; charset=utf-8")
-	// V0.viewer-zoom: the viewer zooms the page from the gestures this script tells it about.
+	// the viewer zooms the page from the gestures this script tells it about.
 	if b, err := io.ReadAll(io.LimitReader(f, maxZoomPage+1)); err == nil && len(b) <= maxZoomPage {
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(viewbridge.WithZoom(b)))
 		return
@@ -961,7 +954,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
-// previewFile serves one file of a folder preview (V0.47).
+// previewFile serves one file of a folder preview.
 func (s *Server) previewFile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	m, err := s.Attach.Get(id)
@@ -989,7 +982,7 @@ func (s *Server) previewFile(w http.ResponseWriter, r *http.Request) {
 	}
 	previewHeaders(w, r, id, mt)
 	if strings.HasPrefix(mt, "text/html") {
-		// V0.viewer-zoom: every page of a folder preview zooms in the viewer, as a one-file preview does.
+		// every page of a folder preview zooms in the viewer, as a one-file preview does.
 		b, err := io.ReadAll(io.LimitReader(f, maxZoomPage+1))
 		if err == nil && len(b) <= maxZoomPage {
 			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(viewbridge.WithZoom(b)))
@@ -1003,10 +996,10 @@ func (s *Server) previewFile(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
-// maxZoomPage: a larger HTML page is served as it is, without the viewer's zoom script (V0.viewer-zoom).
+// maxZoomPage: a larger HTML page is served as it is, without the viewer's zoom script.
 const maxZoomPage = 8 << 20
 
-// fsRoutes are the host folder picker's calls (SPEC 0.5 V0.42): read-only
+// fsRoutes are the host folder picker's calls: read-only
 // except mkdir, confined to the owner's home folder; a refused path is 400.
 func (s *Server) fsRoutes(mux *access.Mux) {
 	mux.HandleFunc("GET /api/fs/list", access.Read, func(w http.ResponseWriter, r *http.Request) {
@@ -1039,8 +1032,8 @@ type mkdirReply struct {
 	Path string `json:"path"`
 }
 
-// quota answers GET /api/quota (V0.44): due providers are read, at most 8 s.
-// search answers POST /api/search (V0.ai-search): the threads of this host
+// quota answers GET /api/quota: due providers are read, at most 8 s.
+// search answers POST /api/search: the threads of this host
 // that fit the owner's words. The request's context ends the model call when
 // the client gives up.
 func (s *Server) search(r *http.Request, q searchReq) (SearchReply, error) {
@@ -1073,7 +1066,7 @@ func (s *Server) quota(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, sts)
 }
 
-// usage answers GET /api/usage (V0.usage-page): this host's token sums by
+// usage answers GET /api/usage: this host's token sums by
 // the asked keys over a day range, with the names of what they count. The
 // sums add up, so a front joins its hosts' answers by key.
 func (s *Server) usage(w http.ResponseWriter, r *http.Request) {
@@ -1094,7 +1087,7 @@ func (s *Server) usage(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, v)
 }
 
-// usageOverhead answers GET /api/usage/overhead (V0.usage-overhead): Fyr's
+// usageOverhead answers GET /api/usage/overhead: Fyr's
 // overhead inside the turns of the range and filters, by part and kind.
 func (s *Server) usageOverhead(w http.ResponseWriter, r *http.Request) {
 	q, err := usage.ParseQuery(r.URL.Query())
@@ -1117,7 +1110,7 @@ func (s *Server) usageOverhead(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, o)
 }
 
-// usageQuota answers GET /api/usage/quota (V0.usage-quota): each account's
+// usageQuota answers GET /api/usage/quota: each account's
 // live quota windows, pacing and calibrated tokens-per-quota estimates.
 func (s *Server) usageQuota(w http.ResponseWriter, r *http.Request) {
 	if s.UsageQuota == nil {
@@ -1134,7 +1127,7 @@ func (s *Server) usageQuota(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, v)
 }
 
-// load answers GET /api/load (V0.80): this host's load as a list of one,
+// load answers GET /api/load: this host's load as a list of one,
 // so a front joins its hosts' lists.
 func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 	if s.Load == nil {
@@ -1146,7 +1139,7 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, []hostload.Load{l})
 }
 
-// threadLoad answers GET /api/threads/{id}/load (V0.thread-load-header): the
+// threadLoad answers GET /api/threads/{id}/load: the
 // thread's CPU and memory over the last ten minutes, its memory peak, and with
 // ?procs=1 the processes in its cgroup (read now, so only when asked).
 type ThreadLoad struct {
@@ -1154,8 +1147,7 @@ type ThreadLoad struct {
 	History []hostload.LoadPoint  `json:"history"`
 	Peak    uint64                `json:"peak,omitempty"`
 	Procs   *hostload.ThreadProcs `json:"procs,omitempty"`
-	// Queue is the thread's entry in the host's heavy-job queue
-	// (V0.heavy-queue), absent when it has none.
+	// Queue is the thread's entry in the host's heavy-job queue, absent when it has none.
 	Queue *resource.QueueEntry `json:"queue,omitempty"`
 }
 
@@ -1190,7 +1182,7 @@ func (s *Server) threadLoad(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, out)
 }
 
-// boardVisit is the owner opening the Changes board (V0.98 (3)): the host
+// boardVisit is the owner opening the Changes board: the host
 // stores the time as boardSeenAt and returns the visit before, null at the
 // first.
 func (s *Server) boardVisit(w http.ResponseWriter, r *http.Request) {
@@ -1201,8 +1193,7 @@ func (s *Server) boardVisit(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, map[string]any{"seenAt": seen})
 }
 
-// focus takes a front's presence beat for one of this host's threads
-// (V0.85): {device} raises its CPU weight, {device, off} drops it.
+// focus takes a front's presence beat for one of this host's threads: {device} raises its CPU weight, {device, off} drops it.
 func (s *Server) focus(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Device string `json:"device"`
@@ -1234,25 +1225,25 @@ func present[T any](v T, ok bool) any {
 	return v
 }
 
-// hostMarks is the host's copy of the owner's host marks (V0.171), or nil.
+// hostMarks is the host's copy of the owner's host marks, or nil.
 func (s *Server) hostMarks() any {
 	m := s.Engine.HostMarks()
 	return present(m, !m.At.IsZero())
 }
 
-// agentMark is what this host's agent set for its mark (V0.208), or nil.
+// agentMark is what this host's agent set for its mark, or nil.
 func (s *Server) agentMark() any {
 	m := s.Engine.AgentMark()
 	return present(m, m != engine.AgentMark{})
 }
 
-// hostOrder is the host's copy of the owner's host order (V0.132), or nil.
+// hostOrder is the host's copy of the owner's host order, or nil.
 func (s *Server) hostOrder() any {
 	o := s.Engine.HostOrder()
 	return present(o, len(o.Names) > 0)
 }
 
-// updateState is this host's update state (V0.host-updates), or nil.
+// updateState is this host's update state, or nil.
 func (s *Server) updateState() any {
 	if s.UpdateState == nil {
 		return nil
@@ -1289,7 +1280,7 @@ func (s *Server) groupProviders() map[string]core.ProviderPolicy {
 }
 
 // freezeOrNil is the host's freeze of all work for GET /api/state, nil when
-// none holds (V0.freeze-all).
+// none holds.
 func freezeOrNil(f engine.FreezeAllState) any {
 	if !f.On {
 		return nil
@@ -1320,7 +1311,7 @@ func (s *Server) rootForget(w http.ResponseWriter, r *http.Request) {
 }
 
 // rootOffer keeps a client's Run as root key until the owner adds it on this
-// host (V0.root-any-host): POST /api/root/offer {key}. It approves nothing.
+// host: POST /api/root/offer {key}. It approves nothing.
 func (s *Server) rootOffer(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Key roothelper.Key `json:"key"`
@@ -1352,7 +1343,7 @@ func (s *Server) rootAsk(w http.ResponseWriter, r *http.Request) {
 }
 
 // rootBegin asks this host's root helper for a challenge over a Run as root
-// card's exact script (V0.root-run, decision 0051 2): POST
+// card's exact script (decision 0051 2): POST
 // /api/threads/{id}/root/begin {on, action, digest}.
 func (s *Server) rootBegin(w http.ResponseWriter, r *http.Request) {
 	var b struct {

@@ -1,6 +1,6 @@
 package core
 
-// V0.merge-brief: a merge ask carries the agent's brief (what, risk, where to
+// a merge ask carries the agent's brief (what, risk, where to
 // look, what it ran, before/after shots) beside the facts Fyr reads of the PR
 // (diff size, kinds of files, sensitive paths). The card keeps the two apart:
 // what Fyr knows and what the agent says.
@@ -250,7 +250,7 @@ func ReadFacts(head string, files []DiffFile, total, add, del int) MergeFacts {
 func (f *MergeFacts) TouchesUI() bool { return f != nil && slices.Contains(f.Kinds, FileUI) }
 
 // UINudge is the hint in change_request's result for a merge ask whose diff
-// touches UI files and carries no picture (V0.merge-brief (3)); it does not
+// touches UI files and carries no picture; it does not
 // block the ask.
 const UINudge = "Tip: this diff touches UI files and the brief has no picture. The owner decides a UI change fastest from before/after shots: take them with show (url of the app running locally, once on main and once on this branch; size phone and desktop), then ask again with brief.evidence [{attachment, label: \"before\"|\"after\", pair: \"desktop\"|\"phone\"}]. The ask is open as it is."
 

@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// SPEC V0.job-class-own-calls: a short foreground helper run inside a hold that a
+// a short foreground helper run inside a hold that a
 // background job of the same thread keeps is not the hold's class: the
 // background job's 380 s and 4 GB are learned under its own class, never the
 // helper's.
@@ -50,7 +50,7 @@ func TestJobsHelperInsideBackgroundHoldNotBlamed(t *testing.T) {
 	}
 }
 
-// V0.job-class-own-calls: a helper mis-learned before (multi-GB peak,
+// a helper mis-learned before (multi-GB peak,
 // multi-minute walls from another job's hold) recovers by its own runs: three
 // instant tiny runs in a row prove tiny memory, without a reset. A real heavy
 // class is not made tiny by one quick run, and a heavy run ends a streak.

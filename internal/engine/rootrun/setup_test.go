@@ -95,7 +95,7 @@ func setupRoot(t *testing.T, version, pkexec string) (*Root, string) {
 	}, dir
 }
 
-// V0.root-any-host: a key a front offered is added with the password on this
+// a key a front offered is added with the password on this
 // host's screen; the prompt's command line names the fingerprint, and the
 // offer is gone once it is added.
 func TestAnOfferedKeyIsAddedWithThePasswordOnThisHostsScreen(t *testing.T) {
@@ -206,7 +206,7 @@ func TestRootInfoListsTheHelpersKeys(t *testing.T) {
 	}
 }
 
-// V0.root-run (0051 3): the front's sign-out takes a client's keys out of a
+// 0051 3: the front's sign-out takes a client's keys out of a
 // host's helper; a key it does not hold, or no helper at all, is no error.
 func TestRootForgetTakesKeysOutOfTheHelper(t *testing.T) {
 	t.Parallel()

@@ -1,4 +1,4 @@
-// V0.oomd-guard (decision 0036 slice 0): fyrd marks server/ for oomd to skip, reads oomd's limit on its unit, shows
+// decision 0036 slice 0: fyrd marks server/ for oomd to skip, reads oomd's limit on its unit, shows
 // the unit's own stall in /api/load and logs when the stall comes near the limit.
 package cgroup
 
@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.oomd-limit-parse: systemd 262 prints the limit as its raw fixed-point value (2^32 = 100 %). The first input is
+// systemd 262 prints the limit as its raw fixed-point value (2^32 = 100 %). The first input is
 // verbatim `systemctl show --value -p ManagedOOMMemoryPressure -p ManagedOOMMemoryPressureLimit fyr-agents.slice` on
 // the host (85 %), the second that of fyr.service there.
 func TestOomdLimitParsesSystemctl(t *testing.T) {

@@ -6,7 +6,7 @@ const (
 	ResMem = "memory"
 	// ResHeadroom: memory, held back by the host's real headroom (memory
 	// outside the budget: the owner's browser, the running jobs' growth),
-	// not by the memory budget. V0.admission-memory: the AIMD controller
+	// not by the memory budget. the AIMD controller
 	// grows the memory budget only for ResMem, since a larger budget does
 	// not make the host's free memory any larger; the snapshot sends it as
 	// ResMem, so the front reads the same two values.

@@ -1,7 +1,6 @@
-// Package stream is the live side of the host protocol (SPEC 0.5 V0.2,
-// V0.38): a hub that fans frames out to subscribers, and the SSE stream that
+// Package stream is the live side of the host protocol: a hub that fans frames out to subscribers, and the SSE stream that
 // writes a subscription with threads as JSON Merge Patches. The host and the
-// front (V0.51) both serve it.
+// front both serve it.
 package stream
 
 import (
@@ -14,28 +13,28 @@ const (
 	FrameThread  = "thread"
 	FrameProject = "project"
 	FrameDeploy  = "deploy"
-	// FrameStall is a stall the watchdog saw (V0.147).
+	// FrameStall is a stall the watchdog saw.
 	FrameStall = "stall"
-	// FrameHostOrder is the owner's host order (V0.132), as a host keeps it.
+	// FrameHostOrder is the owner's host order, as a host keeps it.
 	FrameHostOrder = "hostOrder"
-	// FrameHostMarks are the owner's host marks (V0.171), as a host keeps them.
+	// FrameHostMarks are the owner's host marks, as a host keeps them.
 	FrameHostMarks = "hostMarks"
 	// FrameProjectGroups are the replicated project groups (decision 0047).
 	FrameProjectGroups = "projectGroups"
 	// FrameGroupProviders are this host's host-local group provider policies (decision 0047).
 	FrameGroupProviders = "groupProviders"
-	// FrameAgentMark is this host's own agent's mark (V0.208).
+	// FrameAgentMark is this host's own agent's mark.
 	FrameAgentMark = "agentMark"
-	// FrameUpdate is this host's update state (V0.host-updates).
+	// FrameUpdate is this host's update state.
 	FrameUpdate = "update"
 	// FrameQuotaReset reports that a provider's quota window reset passed for a
-	// thread (V0.quota-reset-wake), so the front can push if it still waits.
+	// thread, so the front can push if it still waits.
 	FrameQuotaReset = "quotaReset"
-	// FrameTrains are the host's merge trains (V0.merge-train).
+	// FrameTrains are the host's merge trains.
 	FrameTrains = "trains"
-	// FrameGoals are the host's goals (V0.goals-record), the whole list.
+	// FrameGoals are the host's goals, the whole list.
 	FrameGoals = "goals"
-	// FrameFreeze is the owner's freeze of all work on the host (V0.freeze-all).
+	// FrameFreeze is the owner's freeze of all work on the host.
 	FrameFreeze = "freeze"
 	FrameEvent  = "event"
 )
@@ -76,7 +75,7 @@ func (h *Hub) Unsubscribe(ch chan Frame) {
 }
 
 // DropAll closes every subscription: each client reconnects and reads a
-// new hello (a client-only deploy's reload, V0.81).
+// new hello (a client-only deploy's reload).
 func (h *Hub) DropAll() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -95,7 +94,7 @@ func (h *Hub) Send(event string, v any) {
 	h.Publish(event, b)
 }
 
-// Publish sends an encoded frame (a front relays its hosts' frames, V0.51).
+// Publish sends an encoded frame (a front relays its hosts' frames).
 func (h *Hub) Publish(event string, b []byte) {
 	var t *Thread
 	if event == FrameThread {

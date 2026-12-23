@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Archive a finished project (V0.project-archive, decision 0017). The
+// Archive a finished project (decision 0017). The
 // project record gets ArchivedAt; each of its threads is shelved in the same
 // write (ShelvedAt), which the fronts read to leave it out of the inbox. A
 // shelved thread is otherwise untouched: its state, its changes and its
@@ -88,7 +88,7 @@ func working(t *Thread) bool {
 
 // returnShelved brings a shelved thread back once it has new work: a run, a
 // message to the agent, a question. Only that thread returns; its project
-// stays archived (V0.project-archive).
+// stays archived.
 func returnShelved(t *Thread) []Event {
 	if t.ShelvedAt == nil || (!working(t) && len(t.Decisions) == 0) {
 		return nil

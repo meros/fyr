@@ -63,7 +63,7 @@ func newProject(t *testing.T, h *harness, args core.Args) string {
 	return r.Result.(map[string]any)["id"].(string)
 }
 
-// SPEC 0.5 V0.116: project_setup reads the icon from a file in the project,
+// project_setup reads the icon from a file in the project,
 // stores it square at 64 and 128 px, takes the colour from it, and sets the
 // name; each value is the agent's.
 func TestProjectSetupToolFromFile(t *testing.T) {
@@ -94,7 +94,7 @@ func TestProjectSetupToolFromFile(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: the default project is the calling thread's; an icon may
+// the default project is the calling thread's; an icon may
 // come from a public URL; a file that is not an image is refused.
 func TestProjectSetupToolFromURL(t *testing.T) {
 	t.Parallel()
@@ -132,7 +132,7 @@ func TestProjectSetupToolFromURL(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: the owner's upload is the owner's icon, the agent keeps
+// the owner's upload is the owner's icon, the agent keeps
 // it; the owner's remove goes back to the glyph and deletes the files, and
 // the agent does not put one back.
 func TestProjectImageOwner(t *testing.T) {
@@ -173,7 +173,7 @@ func TestProjectImageOwner(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: "Set up automatically" starts a thread in the project's
+// "Set up automatically" starts a thread in the project's
 // folder, filed in it, on the system agent's model, with the brief; the
 // project records the run. A project without a folder cannot be set up;
 // a system agent that cannot run is recorded and shown.
@@ -233,7 +233,7 @@ func TestProjectSetupRun(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: with AutoSetup a project made with a folder gets one
+// with AutoSetup a project made with a folder gets one
 // setup run; one without a folder does not.
 func TestAutoSetupOnCreate(t *testing.T) {
 	t.Parallel()
@@ -252,7 +252,7 @@ func TestAutoSetupOnCreate(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: once for each existing project: every project with a
+// once for each existing project: every project with a
 // folder, no image and no setup run gets one; a second pass starts none.
 func TestSetupExisting(t *testing.T) {
 	t.Parallel()
@@ -294,7 +294,7 @@ func TestSetupExistingStopsOnCancel(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: deleting a project deletes its icon files.
+// deleting a project deletes its icon files.
 func TestDeleteProjectRemovesIcon(t *testing.T) {
 	t.Parallel()
 	h := setupHarness(t)
@@ -310,7 +310,7 @@ func TestDeleteProjectRemovesIcon(t *testing.T) {
 	}
 }
 
-// SPEC V0.117: a setup run that could not start (the system agent failed) is
+// a setup run that could not start (the system agent failed) is
 // not done once: the next pass after the fix starts it, and the error goes.
 func TestSetupThatCouldNotStartRunsAgain(t *testing.T) {
 	t.Parallel()
@@ -341,7 +341,7 @@ func TestSetupThatCouldNotStartRunsAgain(t *testing.T) {
 	}
 }
 
-// V0.project-icons-on-demand: from any thread, the owner's own request replaces
+// from any thread, the owner's own request replaces
 // the owner's icon and name; the claim alone does not, and neither does a
 // message Fyr or another agent wrote.
 func TestProjectSetupOwnerAsked(t *testing.T) {
@@ -395,7 +395,7 @@ func TestProjectSetupOwnerAsked(t *testing.T) {
 	}
 }
 
-// V0.project-icons-on-demand, decision 0034: a linked project's new name is
+// decision 0034: a linked project's new name is
 // stamped as the link's newest, which the front passes on; its image is the
 // host's, stamped so that the client shows the newest.
 func TestProjectSetupOwnerAskedLinked(t *testing.T) {
@@ -423,7 +423,7 @@ func TestProjectSetupOwnerAskedLinked(t *testing.T) {
 	}
 }
 
-// V0.linked-values-sync: a run the owner asked for (a new project, Set up
+// a run the owner asked for (a new project, Set up
 // automatically) sets every field, the owner's too, and they stay the owner's;
 // the pass for projects from before keeps them; another thread cannot ride on it.
 func TestProjectSetupRunSetsAll(t *testing.T) {
@@ -482,7 +482,7 @@ func TestProjectSetupRunSetsAll(t *testing.T) {
 	}
 }
 
-// V0.linked-values-sync: a new project with a folder gets a run that sets all.
+// a new project with a folder gets a run that sets all.
 func TestAutoSetupOnCreateSetsAll(t *testing.T) {
 	t.Parallel()
 	h := setupHarness(t)
@@ -503,7 +503,7 @@ func TestAutoSetupOnCreateSetsAll(t *testing.T) {
 	}
 }
 
-// V0.linked-values-sync: project.sharedImage stores the picture it carries with
+// project.sharedImage stores the picture it carries with
 // the source's imageAt; an older stamp stores nothing, "" removes the files.
 func TestProjectSharedImage(t *testing.T) {
 	t.Parallel()

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.versioned-releases: `fyr --version` names the launcher's version (or
+// `fyr --version` names the launcher's version (or
 // build) and asks the current fyrd for its own.
 func TestVersionLines(t *testing.T) {
 	b, v := buildID, version

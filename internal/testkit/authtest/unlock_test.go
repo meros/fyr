@@ -11,8 +11,10 @@ import (
 	"github.com/meros/fyr/internal/webauthn/softkey"
 )
 
-// V0.passkey-unlock (decision 0042 slice 2): a new phone starts read-only
-// (V0.readonly-default) and sets up a passkey in the window its approval opened, and unlocks writes for
+// decision 0042 slice 2: a new phone starts read-only
+//
+//	and sets up a passkey in the window its approval opened, and unlocks writes for
+//
 // 5 minutes on every host, through its front and over the link. It never
 // changes who is trusted, unlocked or not; every write in the window is in
 // the audit trail; an assertion is good once; Lock ends the window; five
@@ -83,7 +85,7 @@ func TestAPasskeyUnlocksAReadOnlyPhoneOnEveryHost(t *testing.T) {
 		}
 	}
 
-	// V0.readonly-default: a new phone starts read-only, and the approval that
+	// a new phone starts read-only, and the approval that
 	// let it in opened its window to set up the unlock.
 	if code, body := phone("GET", "/api/front/state", ""); !strings.Contains(body, `"readOnly":true`) || !strings.Contains(body, `"setupUntil"`) {
 		var st struct {

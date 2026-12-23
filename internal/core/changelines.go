@@ -7,12 +7,12 @@ import (
 )
 
 // ListCap is the most characters change_list, and the changes part of
-// fyr_state, return (SPEC V0.96, decision 0024 section 7): one overflowing
+// fyr_state, return (decision 0024 section 7): one overflowing
 // reply cost an agent about 25,000 tokens.
 const ListCap = 4000
 
 // ListedOpen reports whether a change is open for change_list, fyr_state,
-// handover and compaction (SPEC V0.96 (1)): it has not ended and is not at
+// handover and compaction: it has not ended and is not at
 // landed or live, or it has a failed condition while landed or live.
 func ListedOpen(c *Change) bool {
 	if c.Phase.Ended() {
@@ -29,7 +29,7 @@ func ListedOpen(c *Change) bool {
 	return false
 }
 
-// ChangeLine is one change in one line (SPEC V0.96 (2)): full id, the PR as
+// ChangeLine is one change in one line: full id, the PR as
 // owner/repo#N or else the key, the title, the phase, and the failed or
 // pending facts in a few words.
 func ChangeLine(c *Change) string {
@@ -58,7 +58,7 @@ func ChangeLine(c *Change) string {
 	if c.Parked != nil {
 		facts = append(facts, "parked")
 	}
-	if c.AfterOnLand != "" { // V0.merge-post-intent
+	if c.AfterOnLand != "" {
 		facts = append(facts, "after merge: "+TruncHead(c.AfterOnLand, 80))
 	}
 	if len(facts) > 0 {
@@ -102,7 +102,7 @@ func moreTail(n int) string { return fmt.Sprintf("+%d more; pass id for one chan
 
 // OpenChangesText is one line per open change of the thread (full id,
 // title, phase) for the first message of a handover and the context after
-// a compaction (SPEC V0.96 (4), (5)), or "" when none is open.
+// a compaction, or "" when none is open.
 func OpenChangesText(t *Thread) string {
 	var lines []string
 	for i := range t.Changes {
@@ -117,7 +117,7 @@ func OpenChangesText(t *Thread) string {
 	return CapLines("[Fyr] Open changes of this thread (change_list {id} gives one in full):", lines)
 }
 
-// stateOpenChanges is fyr_state's changes part (SPEC V0.96 (3)): the open
+// stateOpenChanges is fyr_state's changes part: the open
 // changes in fyr_state's own form within ListCap characters, and how many
 // done changes are left out.
 func stateOpenChanges(b *strings.Builder, cs []Change, now time.Time) {

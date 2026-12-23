@@ -1,5 +1,4 @@
-// Package quota reads how much of each profile's provider allowance is left
-// (SPEC 0.5 V0.44): Claude subscription windows through the CLI's stored
+// Package quota reads how much of each profile's provider allowance is left: Claude subscription windows through the CLI's stored
 // OAuth login, DeepSeek and OpenRouter balances through an API key. It reads
 // the logins on the host at runtime; a token or key never leaves this
 // package (not in a log line, an error or a Status).
@@ -47,7 +46,7 @@ type Spec struct {
 	// wins; KeyEnv is looked up in the daemon's environment.
 	KeyEnv  string `json:"keyEnv,omitempty"`
 	KeyFile string `json:"keyFile,omitempty"`
-	// Token (anthropic-oauth, V0.50): the account logs in with a token from
+	// Token (anthropic-oauth): the account logs in with a token from
 	// Fyr's secret store; usage is read with that token, never the folder's login.
 	Token bool `json:"token,omitempty"`
 	// BaseURL overrides the provider's API root.
@@ -71,7 +70,7 @@ type Profile struct {
 	// profiles with one identity share one quota entry and one provider
 	// read. Empty means Identity(spec).
 	Identity string
-	// Key reads the API key from Fyr's secret store (V0.50); it wins over
+	// Key reads the API key from Fyr's secret store; it wins over
 	// keyFile and keyEnv. Optional.
 	Key func() (string, error)
 }
@@ -169,7 +168,7 @@ type Status struct {
 	Error     string     `json:"error,omitempty"`
 	RetryAt   *time.Time `json:"retryAt,omitempty"`
 	// Source is SourceSession when the windows come only from the sessions'
-	// rate_limit_event (a token account, V0.122); UpdatedAt is then the
+	// rate_limit_event (a token account); UpdatedAt is then the
 	// last event's time.
 	Source string `json:"source,omitempty"`
 	// Account is the opaque SHA-256 prefix hash of the provider's quota
@@ -205,7 +204,7 @@ type entry struct {
 	st       Status
 	next     time.Time // no provider read before this
 	limited  int       // consecutive rate limits
-	slow     int       // consecutive CLI reads that ran out of time (V0.agy-quota-background)
+	slow     int       // consecutive CLI reads that ran out of time
 	fetching bool
 }
 
@@ -216,11 +215,11 @@ type Service struct {
 	Getenv func(string) string
 	Logf   func(format string, args ...any)
 	// StatePath keeps each identity's data and rate-limit wait across a
-	// restart (V0.122); empty keeps them in memory only. Set it before the
+	// restart; empty keeps them in memory only. Set it before the
 	// first SetProfiles that should load it.
 	StatePath string
 	// OnUpdate runs outside s.mu whenever a fresh read or stream event updates
-	// quota windows (V0.quota-reset-wake).
+	// quota windows.
 	OnUpdate func([]Status)
 	// Credentials reads a Claude login folder's OAuth credentials for an
 	// anthropic-oauth read (fyrd wires claudecli.Credentials, which also
@@ -231,7 +230,7 @@ type Service struct {
 	// cli.QuotaReader). A kind with no reader here and no reader of its own
 	// in this package reads nothing.
 	Readers map[string]cli.QuotaReader
-	// Place decides where a CLI quota read runs (V0.agy-quota-background):
+	// Place decides where a CLI quota read runs:
 	// fyrd gives a context whose proc.Commands start in a scope of their own
 	// under the agents' slice at background weight, not in fyrd's cgroup.
 	// nil runs it where fyrd runs.
@@ -253,7 +252,7 @@ func New(profiles []Profile, home string) *Service {
 	return s
 }
 
-// SetProfiles replaces the profiles (providers changed, V0.50); the data of
+// SetProfiles replaces the profiles (providers changed); the data of
 // an identity that stays is kept.
 func (s *Service) SetProfiles(profiles []Profile) {
 	s.mu.Lock()
@@ -318,7 +317,7 @@ func (s *Service) Get(ctx context.Context) []Status {
 	for _, t := range s.targets {
 		e := s.ent[t.id]
 		if t.spec.Token {
-			// V0.122: a setup-token token carries only user:inference and the
+			// a setup-token token carries only user:inference and the
 			// usage endpoint needs user:profile, so it is never asked; the
 			// sessions' rate_limit_event fills the windows.
 			tokens = append(tokens, t)
@@ -388,7 +387,7 @@ const (
 	errOther errClass = iota
 	errTransient
 	errLimited
-	// errSlow: a CLI read ran out of its time (V0.agy-quota-background). A
+	// errSlow: a CLI read ran out of its time. A
 	// host so loaded that `agy` cannot answer in cliFetchLimit gets no more
 	// of them a minute later: the wait grows as Backoff, from TTL.
 	errSlow
@@ -625,8 +624,7 @@ func windowHours(name string) float64 {
 	return math.MaxFloat64
 }
 
-// ResetOf resolves the reset time of a profile's quota window for a quota wake
-// (V0.quota-reset-wake). It refreshes due OAuth profiles via Get (never polling
+// ResetOf resolves the reset time of a profile's quota window for a quota wake. It refreshes due OAuth profiles via Get (never polling
 // token accounts or rate-limited profiles) and refuses stale readings, token
 // accounts without a known future reset time, balance providers, and windows
 // with no reset time, never inventing a time.
@@ -883,7 +881,7 @@ const (
 // secretLike is any Anthropic key or token shape, taken out of logged text.
 var secretLike = regexp.MustCompile(`sk-ant-[A-Za-z0-9_\-]+`)
 
-// refusal is a refused read for the log (V0.122): the status, the reply's
+// refusal is a refused read for the log: the status, the reply's
 // error type and message, cut short, with the token and anything shaped like
 // one taken out.
 func refusal(status int, typ, msg, token string) string {
@@ -921,7 +919,7 @@ func (s *Service) fetchAnthropic(ctx context.Context, t target) result {
 		} `json:"claudeAiOauth"`
 	}
 	if t.spec.Token {
-		// A token account is never read (V0.122), and never with the folder's login (V0.50).
+		// A token account is never read, and never with the folder's login.
 		return result{err: &fail{class: errOther, msg: noToken}}
 	} else {
 		read := s.Credentials
@@ -1052,7 +1050,7 @@ func (s *Service) fetchOpenRouter(ctx context.Context, t target) result {
 	return result{err: &fail{class: errOther, msg: "The provider sent no balance"}}
 }
 
-// saved is one identity's entry on disk (V0.122): its data and its wait.
+// saved is one identity's entry on disk: its data and its wait.
 type saved struct {
 	St      Status    `json:"st"`
 	Next    time.Time `json:"next"`

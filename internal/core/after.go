@@ -2,7 +2,7 @@ package core
 
 import "time"
 
-// The steps after a kind's Reduce (V0.after-steps). ReduceIn runs them in
+// The steps after a kind's Reduce. ReduceIn runs them in
 // this order, in the same records and the same transaction; each reads what
 // the steps before it left. The order is the contract: a step's Why says
 // which step it must follow and why. after_test.go pins the order, so a

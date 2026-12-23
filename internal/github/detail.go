@@ -1,7 +1,6 @@
 package github
 
-// The PR tab's detail, the owner's merge and the re-run of failed checks
-// (SPEC 0.5 V0.43).
+// The PR tab's detail, the owner's merge and the re-run of failed checks.
 
 import (
 	"context"
@@ -39,7 +38,7 @@ type Check struct {
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 	URL         string     `json:"url,omitempty"`
-	// V0.fresh-ci: a run's creation and event, a status's description; the
+	// a run's creation and event, a status's description; the
 	// poll reads them, the detail does not serve them.
 	RunCreatedAt *time.Time `json:"-"`
 	RunEvent     string     `json:"-"`
@@ -88,7 +87,7 @@ type Detail struct {
 	ThreadsError   string         `json:"threadsError,omitempty"`
 	FetchedAt      time.Time      `json:"fetchedAt"`
 
-	// Checked is the checks summed up (summarize, V0.112): pending also
+	// Checked is the checks summed up (summarize): pending also
 	// when no check has reported yet on a repo with CI.
 	Checked core.Checks `json:"checked"`
 }

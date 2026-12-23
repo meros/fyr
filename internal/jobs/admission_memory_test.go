@@ -1,4 +1,4 @@
-// V0.admission-memory (decision 0029 section 2): a job sizes itself as admission counts it. Under three runs a
+// decision 0029 section 2: a job sizes itself as admission counts it. Under three runs a
 // class's need is never below the prior, so a first run its memory.high held back cannot teach a low peak that
 // the next limit ratchets down; and an overrun of a class's first run raises the peak that run teaches.
 package jobs

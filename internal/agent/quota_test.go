@@ -39,7 +39,7 @@ func (h *qhHost) runEnded() *core.RunEndedArgs {
 	return nil
 }
 
-// V0.quota-wait: claude ends the run with an error whose text is the
+// claude ends the run with an error whose text is the
 // provider's notice; the failure is classed quota, not api or error, so the
 // thread waits for the reset instead of needing the owner.
 func TestQuotaFailureFromAnErroredResult(t *testing.T) {
@@ -60,7 +60,7 @@ func TestQuotaFailureFromAnErroredResult(t *testing.T) {
 	}
 }
 
-// V0.quota-wait: agy ends the run cleanly and writes the notice as the turn's
+// agy ends the run cleanly and writes the notice as the turn's
 // last words; the same class, so the thread reads the same on both providers.
 func TestQuotaFailureFromACleanResult(t *testing.T) {
 	t.Parallel()
@@ -110,7 +110,7 @@ func TestACleanEndWithAnAgentReportIsNotAQuotaStop(t *testing.T) {
 	}
 }
 
-// V0.quota-wait-midturn: when agy writes prose earlier in a turn, runs tools,
+// when agy writes prose earlier in a turn, runs tools,
 // and then hits quota, its result concatenates the whole turn's text while the
 // final assistant message holds only the quota notice; the run still ends as a
 // quota wait.
@@ -160,7 +160,7 @@ func TestQuotaFailureMidTurnAfterEarlierProseAndTool(t *testing.T) {
 	}
 }
 
-// V0.quota-wait-midturn: a subagent's quota notice or an agent report after a
+// a subagent's quota notice or an agent report after a
 // tool call never marks the main turn as quota-stopped.
 func TestSubagentOrProseAfterToolIsNotAQuotaStop(t *testing.T) {
 	t.Parallel()
@@ -191,7 +191,7 @@ func TestSubagentOrProseAfterToolIsNotAQuotaStop(t *testing.T) {
 	}
 }
 
-// V0.quota-auto-continue: when KindClock auto-continues a quota-stopped thread
+// when KindClock auto-continues a quota-stopped thread
 // and emits EffectFeed, Manager.Do(EffectFeed) takes the waking continue notice
 // and delivers it to the agent to resume the turn.
 type quotaFeedHost struct {

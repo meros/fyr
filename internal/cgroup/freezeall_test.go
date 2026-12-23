@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.freeze-all: the owner's freeze of all work holds every thread's leaves
+// the owner's freeze of all work holds every thread's leaves
 // (its CLI included) frozen, a guard thaw meanwhile does not let them run,
 // and the owner's thaw leaves frozen what the guard holds. The cgroupfs is
 // plain directories here; the process table is a fixed `ps`.

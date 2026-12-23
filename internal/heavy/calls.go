@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.freeze-controller: what an agent ran, kept briefly, so work nobody
+// what an agent ran, kept briefly, so work nobody
 // admitted can be named from it. The detector sees a process command line
 // (`node …/worktrees/<name>/.yarn/releases/yarn-3.5.1.cjs run lint:typecheck`),
 // which the gate, matching the agent's Bash text (`cd web && yarn lint`),
@@ -35,7 +35,7 @@ type Call struct {
 }
 
 // shortFinished reports a finished non-detached foreground command whose wall
-// time was at most resource.InstantWall (V0.instant-gate-hold): such a quick
+// time was at most resource.InstantWall: such a quick
 // helper cannot sustain an undeclared episode and should not be blamed for a
 // peer process's memory spike.
 func (c Call) shortFinished() bool {
@@ -50,7 +50,7 @@ type Calls struct {
 	dir map[string]string
 }
 
-// Dir is the folder thread's shell is in (V0.heavy-detection: where a `yarn
+// Dir is the folder thread's shell is in (where a `yarn
 // smoke` finds its package.json): base, the thread's folder, moved by each
 // `cd` its commands ran. The CLI keeps the shell's folder between calls.
 func (c *Calls) Dir(thread, base string) string {
@@ -83,8 +83,7 @@ func (c *Calls) Moved(thread, from, command string) {
 }
 
 // NoteCall records a Bash tool call the thread ran at at, with its toolUse ID
-// and whether it may outlive its tool call (background or detached,
-// V0.instant-gate-hold).
+// and whether it may outlive its tool call (background or detached).
 func (c *Calls) NoteCall(thread, toolUse, command string, background bool, at time.Time) {
 	if thread == "" || command == "" {
 		return
@@ -104,7 +103,7 @@ func (c *Calls) NoteCall(thread, toolUse, command string, background bool, at ti
 	c.by[thread] = l
 }
 
-// Done records when a thread's Bash tool call finished (V0.instant-gate-hold).
+// Done records when a thread's Bash tool call finished.
 func (c *Calls) Done(thread, toolUse string, at time.Time) {
 	if thread == "" || toolUse == "" {
 		return
@@ -124,7 +123,7 @@ func (c *Calls) Done(thread, toolUse string, at time.Time) {
 // (or CallsAfter after it) that names work of its own: one Suggest would
 // teach. "" when there is none, then the caller keeps the process command.
 //
-// V0.instant-gate-hold: prefers background/detached, still-running, or longer
+// prefers background/detached, still-running, or longer
 // (> InstantWall) commands over a short finished foreground helper; a short
 // finished foreground helper that exited before start or started after start
 // is never blamed for a concurrent process's spike.
@@ -158,7 +157,7 @@ const RepeatWithin = 10 * time.Minute
 
 // Repeat is the class of command when the thread ran the same command (the
 // one Suggest would teach) within RepeatWithin before at, "" when it did not or
-// the command names no work of its own (V0.freeze-controller). Learning
+// the command names no work of its own. Learning
 // happens when an episode ends, and a retry storm is one long episode, so the
 // first storm taught nothing; the repeat is the class at once. The class has
 // no history, so admission charges it the prior (a share of the host) and the
@@ -183,7 +182,7 @@ func (c *Calls) Repeat(thread, command string, at time.Time) string {
 }
 
 // Class is the heavy class of the work flagged on thread since start, and the
-// text its processes are found by (V0.late-admission): the agent's command
+// text its processes are found by: the agent's command
 // behind it (Cause) as the gate would match it in the shell's folder, else the
 // process command as the patterns match it, else the class Suggest would learn
 // from either, as Repeat names it. "" when none names work of its own.

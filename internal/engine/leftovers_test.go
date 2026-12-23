@@ -1,4 +1,4 @@
-// V0.176: the line Fyr leaves when it ends a thread's leftovers, the owner's
+// the line Fyr leaves when it ends a thread's leftovers, the owner's
 // End, Keep and Remove, keep_process, and the look at a run's end and a settle.
 package engine
 
@@ -32,7 +32,7 @@ func TestV176TheEndedLineIsOnTheThreadAndANoticeNotAWake(t *testing.T) {
 	if got := LeftoverLine([]LeftoverItem{{Name: "kubectl port-forward"}}, "idle 30 min after the run ended"); got != "Fyr ended a leftover process (idle 30 min after the run ended): kubectl port-forward" {
 		t.Fatal(got)
 	}
-	// V0.leftovers-strip-cap: repeated names group with ×N and more than 3 groups cap with +M more.
+	// repeated names group with ×N and more than 3 groups cap with +M more.
 	var burst []LeftoverItem
 	for range 196 {
 		burst = append(burst, LeftoverItem{Name: "dbus-daemon", RSS: 2 << 20})

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.59 (3): the host reads branch, base, commits ahead, unpushed
+// the host reads branch, base, commits ahead, unpushed
 // commits and changed files after a run.
 func TestGitFacts(t *testing.T) {
 	dir := t.TempDir()
@@ -139,7 +139,7 @@ func TestGitEnd(t *testing.T) {
 	if gone, merged, _ := g.End(work, "spike", "", spike); !gone || merged {
 		t.Fatalf("deleted without a merge: gone %v merged %v", gone, merged)
 	}
-	// #51, V0.76 (1): a branch behind its base is not merged into it, though its head is an ancestor of it:
+	// #51, a branch behind its base is not merged into it, though its head is an ancestor of it:
 	// Fyr saw no commit of its own on it (lastHead "").
 	lag := git(work, "rev-parse", "--short", "HEAD")
 	git(work, "branch", "-q", "lag", lag)
@@ -148,7 +148,7 @@ func TestGitEnd(t *testing.T) {
 	if gone, merged, _ := g.End(work, "lag", "origin/main", ""); gone || merged {
 		t.Fatalf("behind the base: gone %v merged %v", gone, merged)
 	}
-	// V0.local-merge-landed (1): a branch merged into the base without a PR and left in place is merged: the head
+	// a branch merged into the base without a PR and left in place is merged: the head
 	// Fyr saw ahead of the base is on it, and the branch has nothing of its own beside it.
 	git(work, "checkout", "-q", "-b", "local")
 	git(work, "commit", "-q", "--allow-empty", "-m", "local work")
@@ -170,7 +170,7 @@ func TestGitEnd(t *testing.T) {
 	}
 }
 
-// V0.gitfacts-budget-flake: a git call that hangs is no answer. End does not
+// a git call that hangs is no answer. End does not
 // read a branch it could not look up as gone, and Facts stops at the first
 // call that runs out instead of spending a budget on each.
 func TestGitHangIsNoAnswer(t *testing.T) {
@@ -212,7 +212,7 @@ func TestGitHangIsNoAnswer(t *testing.T) {
 	}
 }
 
-// V0.branch-landed-no-head (1): with no head Fyr saw ahead of the base, a
+// with no head Fyr saw ahead of the base, a
 // branch that has commits made on it and whose work is on the base is
 // merged; a branch made at the base and never committed on is not, however
 // it was moved there.

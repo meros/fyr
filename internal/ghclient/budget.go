@@ -1,6 +1,6 @@
 package ghclient
 
-// V0.178: one budget for a host's GitHub calls. The account's limits are
+// one budget for a host's GitHub calls. The account's limits are
 // shared by every agent, every host and the owner, so fyrd's polls give
 // way: they stop while the account is low or rate limited, and they keep
 // to a steady pace; the updater, merges, re-runs and the owner's PR tab
@@ -19,8 +19,7 @@ import (
 	"time"
 )
 
-// budgetKey is where the budget's state outlives a restart
-// (V0.persist-runtime-state); the name predates the package split and stays.
+// budgetKey is where the budget's state outlives a restart; the name predates the package split and stays.
 const budgetKey = "github.budget"
 
 // Priority orders the callers: Act before Poll.
@@ -65,8 +64,7 @@ type Budget struct {
 	Reserve        int
 	PollsPerMinute int
 	Now            func() time.Time
-	// KV keeps rate-limit waits and low-budget pauses across restarts
-	// (V0.persist-runtime-state); nil keeps them in memory only.
+	// KV keeps rate-limit waits and low-budget pauses across restarts; nil keeps them in memory only.
 	KV kvstore.Table
 
 	mu     sync.Mutex

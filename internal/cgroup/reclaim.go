@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.guard-swap: a freeze stops work but leaves its memory where it is, so on
+// a freeze stops work but leaves its memory where it is, so on
 // 19 Nov a frozen 4 GB dev stack still held its RAM inside agents/ while the
 // others thrashed against memory.high. After a freeze Fyr asks the kernel to
 // move the frozen work's anonymous memory to swap (memory.reclaim, anon only),
@@ -138,7 +138,7 @@ func (g *JobGroups) reclaimFrozen(thread string) uint64 {
 	if len(dirs) == 0 || rss <= held {
 		return moved
 	}
-	// V0.freeze-charge: the kernel leaves a page charged to the cgroup that
+	// the kernel leaves a page charged to the cgroup that
 	// first touched it, so work that grew in cli/ before fyrd moved it holds
 	// its memory there (19 Nov 20:48: 11.6 GB frozen in undeclared/, which
 	// held nothing). cli/ is asked for the frozen work's anonymous memory its
@@ -209,10 +209,9 @@ func (g *JobGroups) anonRSS(ps []int) uint64 {
 
 // nearOomd says the unit oomd watches for the agents stalls within
 // OomdNearMargin of oomd's limit, and logs it once a minute; false while the
-// limit or the stall is unknown. V0.guard-tidy (decision 0036 "Not chosen"):
-// a reclaim raises the cgroup's pgscan, so oomd would pick the work fyrd just
+// limit or the stall is unknown. decision 0036 "Not chosen": a reclaim raises the cgroup's pgscan, so oomd would pick the work fyrd just
 // reclaimed, and with memory.oom.group=1 on the thread's scope kill the
-// paused thread whole. Away from the limit the reclaim stays (V0.guard-swap).
+// paused thread whole. Away from the limit the reclaim stays.
 func (g *JobGroups) nearOomd(thread string) bool {
 	limit := g.Tree.OomdLimit()
 	if limit <= 0 {

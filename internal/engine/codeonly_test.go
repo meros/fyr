@@ -67,7 +67,7 @@ func enumOf(schema map[string]any, prop string) []string {
 	return out
 }
 
-// V0.changes-code-only (3), (5): change_open takes code only, change_request
+// change_open takes code only, change_request
 // merge only; a kind or an ask that went answers with one line that names
 // its replacement; the four aliases are gone.
 func TestChangeToolsCodeOnly(t *testing.T) {

@@ -1,6 +1,6 @@
 package guard
 
-// The slots' side of the guard's tick (V0.guard-finish): the idle sweep that
+// The slots' side of the guard's tick: the idle sweep that
 // gives back admissions nothing uses, the notice that a job is heavier than
 // predicted, the gate's hold while memory is short, and the budget's step.
 // Each is a function of what the engine gathers; the engine applies the
@@ -19,9 +19,9 @@ type SweepThread struct {
 	// Running: its agent runs now.
 	Running bool
 	// Admitted: it runs admitted work that outlives the run (a background
-	// task with the job, V0.201).
+	// task with the job).
 	Admitted bool
-	// Ended: the thread is settled, archived or cold (V0.settled-leaves-queue):
+	// Ended: the thread is settled, archived or cold:
 	// nothing will run the job it waits for.
 	Ended bool
 }
@@ -50,7 +50,7 @@ type SweepIn struct {
 }
 
 // Sweep gives back the admissions of threads that are gone or held one for
-// SlotIdle without work (V0.86 (3), V0.201, V0.209): it returns the threads
+// SlotIdle without work: it returns the threads
 // to release, in the order found, and the next Idle clocks. The input maps
 // are not changed.
 func Sweep(in SweepIn) (drop []string, idle map[string]time.Time) {
@@ -66,7 +66,7 @@ func Sweep(in SweepIn) (drop []string, idle map[string]time.Time) {
 		if h.Priority {
 			continue // the self-deploy releases its own
 		}
-		// V0.sim-fixes (1): a job the guard holds frozen does not move its
+		// a job the guard holds frozen does not move its
 		// SlotActive, so its hold read as idle: a foreground call went stale at
 		// HeavyCallStale, a background job at SlotIdle, and after a restart any
 		// frozen job at SlotIdle (no calls are known). The guard then thawed it
@@ -90,7 +90,7 @@ func Sweep(in SweepIn) (drop []string, idle map[string]time.Time) {
 			drop = append(drop, h.Owner)
 		case t.Running:
 			delete(idle, h.Owner)
-			// V0.209: an admission nothing uses goes back by itself.
+			// an admission nothing uses goes back by itself.
 			if at, ok := active[h.Owner]; ok {
 				gone := in.Now.Sub(at)
 				switch {
@@ -100,7 +100,7 @@ func Sweep(in SweepIn) (drop []string, idle map[string]time.Time) {
 					drop = append(drop, h.Owner)
 				}
 			}
-		case t.Admitted: // V0.201: the idle time starts when it is done
+		case t.Admitted: // the idle time starts when it is done
 			delete(idle, h.Owner)
 		default:
 			since, ok := idle[h.Owner]
@@ -120,7 +120,7 @@ func Sweep(in SweepIn) (drop []string, idle map[string]time.Time) {
 }
 
 // EndedWaiters are the threads that wait in the queue but are settled,
-// archived or cold (V0.settled-leaves-queue): their place goes, so the threads
+// archived or cold: their place goes, so the threads
 // behind them move up and the inbox no longer shows them as moving. A slot such
 // a thread holds is Sweep's (it goes back once idle). Fyr's own tests are not
 // threads and stay.
@@ -135,7 +135,7 @@ func EndedWaiters(in SweepIn) []string {
 }
 
 // Over is a holder's job against its prediction, as admission measures it
-// (V0.163: in percent of the host).
+// (in percent of the host).
 type Over struct {
 	Class           string
 	Live, Predicted float64
@@ -170,7 +170,7 @@ func HeavierThanPredicted(held []resource.Holder, told map[string]time.Time, mea
 }
 
 // InstantBlocked says the host's memory is short enough to hold even an
-// instant or tiny-memory command (V0.admission-blips (5), V0.instant-gate-hold):
+// instant or tiny-memory command:
 // a critical stall, near oomd's limit, or headroom under the reserve with a
 // full swap.
 func InstantBlocked(s resource.Signals, p resource.Policy) bool {
@@ -195,16 +195,15 @@ type GateIn struct {
 }
 
 // GateHolds says whether the gate holds a newly matched heavy command while
-// memory is short or draining after recovery (V0.guard-wake, decision 0036 E1,
-// V0.gate-release-paced): a command that has not started has no timer running,
+// memory is short or draining after recovery (decision 0036 E1): a command that has not started has no timer running,
 // so holding it costs less than freezing a job that runs. The pool already
 // queues a thread that holds no admission (memory short holds every job); the
 // gate holds the rest: a thread that holds a non-priority admission, and a
 // learned (soft) command, which never queues.
 //
-// V0.instant-gate-hold: a tiny-memory / instant command (Tiny) is never held
+// a tiny-memory / instant command (Tiny) is never held
 // during recovery draining (!Short), and during Short is held only under
-// extreme pressure (Extreme, V0.admission-blips (5)).
+// extreme pressure (Extreme).
 func GateHolds(in GateIn) bool {
 	if !in.Short && !in.Draining {
 		return false
@@ -217,7 +216,7 @@ func GateHolds(in GateIn) bool {
 
 // BudgetMove is the budget controller's decision on a tick: Set says the
 // pool's budget becomes F for Why; Log, when not empty, is the line that
-// tells the move (V0.load-tuning).
+// tells the move.
 type BudgetMove struct {
 	Set bool
 	F   resource.Factors

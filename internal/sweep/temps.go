@@ -1,6 +1,6 @@
 package sweep
 
-// V0.176 (3), amended by V0.worktree-sweep (worktrees.go): temporary files threads leave. A layout run's Chrome profile
+// Temporary files threads leave (see also worktrees.go). A layout run's Chrome profile
 // (<tmp>/fyr-layout-*) whose Chrome is gone, and the CLI's scratch folder of
 // a settled or archived thread with no live CLI (<tmp>/claude-<uid>/<project>/
 // <session>/), are removed by the sweep. A worktree of a settled thread (its
@@ -34,9 +34,9 @@ type Temp struct {
 	// Safe: Remove may remove it; Why says what holds it otherwise.
 	Safe bool   `json:"safe"`
 	Why  string `json:"why,omitempty"`
-	// Local: the repository has no git remotes (V0.local-worktree-sweep).
+	// Local: the repository has no git remotes.
 	Local bool `json:"local,omitempty"`
-	// RemoveAt: Fyr removes it then unless someone works in it (V0.worktree-sweep).
+	// RemoveAt: Fyr removes it then unless someone works in it.
 	RemoveAt *time.Time `json:"removeAt,omitempty"`
 }
 
@@ -47,7 +47,7 @@ type TempThread struct {
 	LiveCLI            bool
 	Branches           []string // its changes' branches
 	// Done: worktrees Fyr made for its changes that landed or ended, and
-	// when (V0.change-worktree-cleanup). Such a worktree may go DoneGrace
+	// when. Such a worktree may go DoneGrace
 	// after that, and after its HEAD last moved, also while the thread is
 	// awake.
 	Done map[string]time.Time
@@ -61,7 +61,7 @@ type Temps struct {
 	Cmdlines func() []string     // every process's command line (a profile in use is named there)
 	Logf     func(string, ...any)
 
-	// V0.worktree-sweep. Repos: more folders whose repositories' worktrees
+	// Repos: more folders whose repositories' worktrees
 	// are looked at (the projects'). Auto: remove the ones that may go;
 	// Cwds (every live process's working folder) must be known for it.
 	Repos     func() []string
@@ -149,7 +149,7 @@ func (tp *Temps) sweepFiles() {
 	// Scratch folders of asleep threads.
 	// The temp folder holds a project folder per worktree ever used (thousands),
 	// so it is listed only when a thread fell asleep since the last pass: each
-	// asleep session is handled once, again only after it woke (V0.fyrd-idle-cpu).
+	// asleep session is handled once, again only after it woke.
 	if tp.scratchDone == nil {
 		tp.scratchDone = map[string]bool{}
 	}
@@ -192,7 +192,7 @@ func (tp *Temps) sweepFiles() {
 }
 
 // SweepWorktrees lists the worktrees nobody works in and removes the ones
-// that may go (V0.worktree-sweep). It runs git for every worktree, so it has
+// that may go. It runs git for every worktree, so it has
 // its own lock and returns at once when a sweep runs already.
 func (tp *Temps) SweepWorktrees() {
 	if !tp.wmu.TryLock() {
@@ -262,7 +262,7 @@ func (tp *Temps) SweepWorktrees() {
 			if owner != nil {
 				x.Thread = owner.ID
 			}
-			var doneAt time.Time // V0.change-worktree-cleanup
+			var doneAt time.Time
 			for _, th := range threads {
 				if at, ok := th.Done[w.path]; ok {
 					doneAt = at

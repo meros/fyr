@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/heavy"
 )
 
-// V0.late-admission: heavy work the gate did not see (its command matched no
+// heavy work the gate did not see (its command matched no
 // pattern, or the agent started it some other way) is flagged by the detector
 // once its processes stay over the thresholds. When the pool has room for its
 // class then, it is admitted after the fact, as the gate would have done: it
@@ -78,7 +78,7 @@ func (g *Guard) admitLate() {
 }
 
 // HeavyLate says thread's hold now was taken late, for work that ran before
-// Fyr admitted it (V0.late-admission); the queue's row says so.
+// Fyr admitted it; the queue's row says so.
 func (g *Guard) HeavyLate(thread string) bool {
 	h, ok := g.Slots.Holding(thread)
 	if !ok {

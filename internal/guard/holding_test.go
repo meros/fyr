@@ -2,7 +2,7 @@ package guard
 
 import "testing"
 
-// V0.freeze-cap-holds-memory: a freeze of a small part, or work taking turns,
+// a freeze of a small part, or work taking turns,
 // does not fill a slot of the freeze limit.
 func TestHoldingFreezesCountsOnlyWholeFreezesThatHoldMemory(t *testing.T) {
 	fs := []Frozen{

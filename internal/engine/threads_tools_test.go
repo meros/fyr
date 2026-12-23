@@ -36,7 +36,7 @@ func callAs(t *testing.T, e *Engine, as, tool string, args map[string]any) (stri
 	return out.Result.Content[0].Text, out.Result.IsError
 }
 
-// SPEC 0.5 V0.22: list and read other threads.
+// list and read other threads.
 func TestThreadsListAndRead(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -48,7 +48,7 @@ func TestThreadsListAndRead(t *testing.T) {
 	if isErr || !strings.Contains(list, b) || !strings.Contains(list, "lasso work") || !strings.Contains(list, "done") {
 		t.Fatalf("%v %q", isErr, list)
 	}
-	// V0.104: the tool shows the owner's pin.
+	// the tool shows the owner's pin.
 	if r := h.cmd("thread.pin", b, nil); !r.OK {
 		t.Fatalf("pin: %+v", r)
 	}
@@ -66,7 +66,7 @@ func TestThreadsListAndRead(t *testing.T) {
 	}
 }
 
-// V0.thread-read-messages: last counts messages, so a long run of tool calls
+// last counts messages, so a long run of tool calls
 // after the last words does not hide them, and the result says when older
 // events were left out.
 func TestThreadReadSkipsToolCalls(t *testing.T) {
@@ -106,7 +106,7 @@ func TestThreadReadSkipsToolCalls(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.22: send to another thread starts its run and says who sent it.
+// send to another thread starts its run and says who sent it.
 func TestThreadSend(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -116,8 +116,7 @@ func TestThreadSend(t *testing.T) {
 	if _, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": b, "text": "please rebase"}); isErr {
 		t.Fatal("send failed")
 	}
-	// The run, then Fyr's one question what the thread waits for
-	// (V0.hold-and-stopped), so the words are read in the log.
+	// The run, then Fyr's one question what the thread waits for, so the words are read in the log.
 	h.wait(b, "second turn", func(t core.Thread, _ core.Attention) bool { return t.RunEnds >= 3 })
 	if !hasEvent(h.events(b), "msg", "From thread") || !hasEvent(h.events(b), "msg", "please rebase") {
 		t.Fatalf("the receiving agent cannot tell who sent it: %+v", h.events(b))
@@ -127,7 +126,7 @@ func TestThreadSend(t *testing.T) {
 	}
 	asking := h.create("ask")
 	h.wait(asking, "asking", state(core.Asking))
-	// V0.kept-sends: it is kept for after the owner's answer, not refused.
+	// it is kept for after the owner's answer, not refused.
 	if text, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": asking, "text": "Blue"}); isErr || !strings.Contains(text, "Kept") {
 		t.Fatalf("a send to a thread with an open question is not kept: %v %q", isErr, text)
 	}
@@ -136,7 +135,7 @@ func TestThreadSend(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.kept-sends: a coordinating thread's message to a member whose
+// a coordinating thread's message to a member whose
 // card is open reaches the member's agent after the owner answers, marked as
 // having waited and as the coordinator's, never as the owner's answer.
 func TestThreadSendKeptUntilTheOwnerAnswers(t *testing.T) {
@@ -175,12 +174,12 @@ func TestThreadSendKeptUntilTheOwnerAnswers(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.22: new threads record their parent. V0.202: at most 12 an hour.
+// new threads record their parent. at most 12 an hour.
 func TestThreadNewAndLimit(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
 	a := h.create("parent")
-	// V0.empty-thread-start: only the owner starts a thread with nothing in it.
+	// only the owner starts a thread with nothing in it.
 	if text, isErr := callAs(t, h.e, a, "thread_new", map[string]any{"cwd": h.dir, "text": " ", "title": "Empty"}); !isErr || !strings.Contains(text, "text is required") {
 		t.Fatalf("an agent started an empty thread: %v %q", isErr, text)
 	}
@@ -208,7 +207,7 @@ func TestThreadNewAndLimit(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.69: thread_rename names this thread or a thread it started,
+// thread_rename names this thread or a thread it started,
 // never another of the owner's threads.
 func TestThreadRenameTool(t *testing.T) {
 	t.Parallel()
@@ -295,7 +294,7 @@ func TestAgentThreadToolsAreAgentInputs(t *testing.T) {
 	}
 }
 
-// V0.106: the agent's watch {workDone, then settle} (once settle_when done)
+// the agent's watch {workDone, then settle} (once settle_when done)
 // on a pinned thread says it waits for the owner.
 func TestSettleWhenOnAPinnedThreadSaysItWaits(t *testing.T) {
 	t.Parallel()
@@ -320,7 +319,7 @@ func TestSettleWhenOnAPinnedThreadSaysItWaits(t *testing.T) {
 	}
 }
 
-// V0.thread-issues: issue_link links an issue to the agent's own thread
+// issue_link links an issue to the agent's own thread
 // and unlinks it; a URL that is not an issue is refused.
 func TestIssueLinkTool(t *testing.T) {
 	t.Parallel()

@@ -21,7 +21,7 @@ func mustReduce(t *testing.T, th *Thread, v *View, in Input, min int) (*Thread, 
 	return after, v2, res
 }
 
-// V0.hold-and-stopped: a thread on hold waits in Moving, whatever armed a
+// a thread on hold waits in Moving, whatever armed a
 // settle before: "settle when done", the agent's delivery and a bulk settle
 // leave it alone.
 func TestHoldKeepsAThreadFromSettling(t *testing.T) {
@@ -57,7 +57,7 @@ func TestHoldKeepsAThreadFromSettling(t *testing.T) {
 	}
 }
 
-// V0.hold-and-stopped: who ends a hold. The owner always; an agent never the
+// who ends a hold. The owner always; an agent never the
 // owner's, nor another thread's hold on itself. The owner's message is a go;
 // another thread's is not.
 func TestWhoEndsAHold(t *testing.T) {
@@ -102,7 +102,7 @@ func TestWhoEndsAHold(t *testing.T) {
 	}
 }
 
-// V0.hold-and-stopped: a settled thread put on hold comes back with no turn.
+// a settled thread put on hold comes back with no turn.
 func TestHoldBringsBackASettledThread(t *testing.T) {
 	t.Parallel()
 	th := &Thread{ID: "t1", Settle: Settle{At: ptr(at(0))}}
@@ -133,7 +133,7 @@ func TestHoldReach(t *testing.T) {
 	}
 }
 
-// V0.hold-and-stopped: Finished needs the agent's word. An auto delivery that
+// Finished needs the agent's word. An auto delivery that
 // waits for the owner to read it is finished; a run that just ended stopped.
 func TestFinishedNeedsADelivery(t *testing.T) {
 	t.Parallel()
@@ -149,7 +149,7 @@ func TestFinishedNeedsADelivery(t *testing.T) {
 	}
 }
 
-// V0.hold-and-stopped: an agent another thread wrote to is asked once what it
+// an agent another thread wrote to is asked once what it
 // waits for; one that said so, or that the owner wrote to, is not.
 func TestStopAskOnce(t *testing.T) {
 	t.Parallel()

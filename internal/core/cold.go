@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Cold threads (V0.cold-threads-engine): a thread that settled or was
+// Cold threads: a thread that settled or was
 // archived long ago, with nothing armed, waiting or in flight, is kept in
 // the host's memory as its row only; its full record stays in the store and
 // is read back when it is opened or acted on.

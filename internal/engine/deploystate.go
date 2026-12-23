@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.39: the latest deploy progress, for the state and the stream.
+// the latest deploy progress, for the state and the stream.
 // A finished deploy (done or failed) stays two minutes, so a page that
 // reloads onto the new build still sees how it ended.
 
@@ -20,7 +20,7 @@ func (e *Engine) SetDeploy(v any, phase string) {
 	e.mu.Lock()
 	e.deploy = &deployState{v: v, phase: phase, at: e.Now()}
 	e.mu.Unlock()
-	e.Hub.Send(stream.FrameDeploy, v) // SPEC 0.5 V0.39
+	e.Hub.Send(stream.FrameDeploy, v)
 }
 
 // DeployState is the progress to show at now, or nil.

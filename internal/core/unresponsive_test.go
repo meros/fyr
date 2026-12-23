@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.143: an unresponsive agent puts its thread in Needs you with
+// an unresponsive agent puts its thread in Needs you with
 // one line that says since when and why, ahead of Working.
 func TestUnresponsiveAttention(t *testing.T) {
 	since := time.Date(2026, 11, 17, 8, 58, 0, 0, time.Local)
@@ -22,7 +22,7 @@ func TestUnresponsiveAttention(t *testing.T) {
 	}
 }
 
-// V0.143: Restart is there only while the agent does not respond; a
+// Restart is there only while the agent does not respond; a
 // restart ends the run without a failure, stops the tasks and keeps the
 // unread messages.
 func TestRestartActionAndReduce(t *testing.T) {
@@ -45,7 +45,7 @@ func TestRestartActionAndReduce(t *testing.T) {
 	}
 }
 
-// V0.143 (5): the gate nudges a background Bash of an hour or more, and
+// the gate nudges a background Bash of an hour or more, and
 // nothing else.
 func TestGateNudgesLongBackgroundBash(t *testing.T) {
 	t.Parallel()
@@ -66,7 +66,7 @@ func TestGateNudgesLongBackgroundBash(t *testing.T) {
 	}
 }
 
-// V0.195: an unbounded polling loop in the background gets the note; the job
+// an unbounded polling loop in the background gets the note; the job
 // itself, a loop under timeout and a foreground loop do not.
 func TestGateNudgesUnboundedBackgroundPoll(t *testing.T) {
 	t.Parallel()

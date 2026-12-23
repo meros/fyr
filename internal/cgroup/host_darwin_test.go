@@ -67,7 +67,7 @@ func TestDarwinQueueReadsThisHost(t *testing.T) {
 	}
 }
 
-// V0.mac-swap-stall: the swap traffic is the Mac's memory stall.
+// the swap traffic is the Mac's memory stall.
 func TestDarwinSwapTrafficIsTheStall(t *testing.T) {
 	t.Parallel()
 	const mb = 1 << 20

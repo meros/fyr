@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.136: an agent's merge ask reaches the owner only when the merge can
+// an agent's merge ask reaches the owner only when the merge can
 // run now. While CI has not passed on the asked head Fyr holds the ask: no
 // card, no Needs you, no push; the change shows "Waiting for CI". Green
 // opens the ask (or auto-merges); red, a conflict or a required review
@@ -111,7 +111,7 @@ func TestHeldMergeAskOpensOnGreen(t *testing.T) {
 	if n := ChangeNeed(th, &th.Changes[0]); n == nil || n.Cause != CauseAsk {
 		t.Fatalf("need %+v", n)
 	}
-	// the repo's auto-merge setting (V0.102) sees it as any open merge ask
+	// the repo's auto-merge setting sees it as any open merge ask
 	if asks := AutoMergeAsks(th); len(asks) != 1 || asks[0].Decision != "d_merge" {
 		t.Fatalf("auto-merge asks %+v", asks)
 	}
@@ -187,7 +187,7 @@ func TestMergeAskOnRedOrGreenHead(t *testing.T) {
 	}
 }
 
-// V0.136: GitHub reads the asked head as BLOCKED while its checks are
+// GitHub reads the asked head as BLOCKED while its checks are
 // green. The owner is not asked; the agent hears the rule GitHub enforces
 // and its next step, as for a CI failure.
 func TestBlockedMergeAskTellsTheAgentTheRule(t *testing.T) {
@@ -228,7 +228,7 @@ func TestBlockedMergeAskTellsTheAgentTheRule(t *testing.T) {
 	}
 }
 
-// V0.review-threads: a pull_request rule asks for a review only when it
+// a pull_request rule asks for a review only when it
 // requires approvals. #1008 on 20 Nov: green, BLOCKED, review decision
 // empty, a pull_request rule with 0 approvals and thread resolution on, and
 // one unresolved bot review thread. Fyr said a review was required, twice,
@@ -291,7 +291,7 @@ func TestBlockedMergeAskNamesReviewThreadsOrApproval(t *testing.T) {
 	}
 }
 
-// V0.136: GitHub refuses a merge Fyr runs (here the owner's yes to a green
+// GitHub refuses a merge Fyr runs (here the owner's yes to a green
 // ask). The change carries GitHub's words, so the card shows them and
 // Stopped on a failure applies; the agent hears them once, with the next
 // step. A push clears it.
@@ -331,9 +331,9 @@ func TestRefusedMergeTellsTheAgent(t *testing.T) {
 	}
 }
 
-// V0.merge-pending-held: the ask opened on a green read, the owner pressed
+// the ask opened on a green read, the owner pressed
 // Merge, and the runner's own read found a check still pending on the asked
-// head. That is not a failed merge: the ask goes back to held (V0.136 (3)),
+// head. That is not a failed merge: the ask goes back to held,
 // with no Merge refused on the card and no word to the agent, and the card
 // comes back when the head reads green.
 func TestMergeRefusedForPendingCIIsHeldAgain(t *testing.T) {
@@ -383,7 +383,7 @@ func TestMergeRefusedForPendingCIIsHeldAgain(t *testing.T) {
 	}
 }
 
-// V0.missing-checks-grace (SPEC 5.10, V0.136): a merge ask blocked only by
+// SPEC 5.10: a merge ask blocked only by
 // required checks that have not reported yet waits MissingChecksGrace before
 // closing, so slower workflows have time to queue after a fast check passes.
 func TestMissingChecksGraceWaitsThenCloses(t *testing.T) {
@@ -502,7 +502,7 @@ func TestMissingChecksGraceWaitsThenCloses(t *testing.T) {
 	}
 }
 
-// V0.missing-checks-grace: real blockers close immediately even during the
+// real blockers close immediately even during the
 // grace window and even when MissingChecks is also populated.
 func TestMissingChecksGraceDoesNotDelayOtherBlockers(t *testing.T) {
 	t.Parallel()
@@ -546,7 +546,7 @@ func TestMissingChecksGraceDoesNotDelayOtherBlockers(t *testing.T) {
 	}
 }
 
-// V0.missing-checks-grace: a merge ask never opens while MissingChecks is non-empty,
+// a merge ask never opens while MissingChecks is non-empty,
 // and an already-open ask is pulled back or closed if MissingChecks appears.
 func TestMissingChecksNeverOpens(t *testing.T) {
 	t.Parallel()
@@ -585,7 +585,7 @@ func TestMissingChecksNeverOpens(t *testing.T) {
 	}
 }
 
-// V0.mergeable-unknown-head: after resolving conflicts on head A and pushing
+// after resolving conflicts on head A and pushing
 // head B, an UNKNOWN mergeable snapshot holds a merge ask instead of refusing
 // it with the old head's stale "it conflicts with main", then opens on CLEAN
 // or closes on DIRTY.
@@ -654,7 +654,7 @@ func TestMergeAskHeldAfterConflictRebaseWhileUnknown(t *testing.T) {
 	}
 }
 
-// V0.merge-gate-notice (SPEC 5.10, V0.136): recording a new held or open merge
+// SPEC 5.10: recording a new held or open merge
 // ask drops any queued merge-gate close notice for that same PR or change from
 // Thread.Feed.Queue so a mid-turn re-ask does not wake the agent once the turn
 // ends. Unrelated notices and external pushes with no re-ask are untouched.
@@ -840,7 +840,7 @@ func TestMergeAskDropsStaleGateNotice(t *testing.T) {
 	})
 }
 
-// V0.merge-gate-notice (SPEC 5.10, V0.136): no merge-gate close notice or
+// SPEC 5.10: no merge-gate close notice or
 // immediate refusal repeats "ask again", and a closed PR does not tell the
 // agent to ask again.
 func TestMergeGateCloseDoesNotRepeatAskAgain(t *testing.T) {

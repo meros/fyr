@@ -149,7 +149,7 @@ func TestASpoofedAnswerIsNeverFollowed(t *testing.T) {
 	lan.File(bus)
 	a := lanInstall(t, "a", bus, nil)
 	// b's peer port is fixed (it comes back at its own address): a reserved one, which
-	// no listen on :0 is handed while b is down (V0.port-race)
+	// no listen on:0 is handed while b is down
 	b := lanInstall(t, "b", bus, map[string]any{"peerListen": authtest.ReservedListen(t)})
 	lan.Advertise(a.id, a.addr())
 	lan.Advertise(b.id, b.addr())

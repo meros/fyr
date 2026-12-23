@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.kept-sends: another thread's message to a thread whose agent
+// another thread's message to a thread whose agent
 // waits on the owner is kept, never reaches the agent while a card is open,
 // and goes after the owner's answer (or the card's withdrawal), marked as
 // having waited and as another thread's.
@@ -60,7 +60,7 @@ func TestKeptSendWaitsForTheOwnersCards(t *testing.T) {
 	}
 }
 
-// V0.kept-sends: an agent cannot close or answer the owner's card by keeping
+// an agent cannot close or answer the owner's card by keeping
 // a message, and a direct send while a card is open is still refused.
 func TestKeptSendNeverAnswersTheCard(t *testing.T) {
 	t.Parallel()

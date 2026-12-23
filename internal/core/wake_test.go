@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.wakeups-via-watch (3): an agent's timed watch is a wake-up the owner
+// an agent's timed watch is a wake-up the owner
 // sees and cancels; the agent is told.
 func TestWakeIsShownAndTheOwnerCancelsIt(t *testing.T) {
 	t.Parallel()
@@ -56,7 +56,7 @@ func TestWakeFiresWithoutCancelNotice(t *testing.T) {
 	}
 }
 
-// V0.quota-reset-wake: an agent's quota watch shows as a wake-up with its
+// an agent's quota watch shows as a wake-up with its
 // window, sets the thread's Waiting reason, notifies on owner cancel, and
 // wakes the agent when the reset passes.
 func TestQuotaWakeShownCancelledAndFires(t *testing.T) {
@@ -109,7 +109,7 @@ func TestQuotaWakeShownCancelledAndFires(t *testing.T) {
 	}
 }
 
-// V0.quota-reset-wake: the owner's thread.wakeOnQuota clears a quota failure,
+// the owner's thread.wakeOnQuota clears a quota failure,
 // moves the thread to Waiting, follows a moved reset time (without postponing
 // on a new window jump), and cancels quietly without scolding the agent.
 func TestOwnerWakeOnQuotaClearsFailureAndFollowsMovedReset(t *testing.T) {
@@ -156,7 +156,7 @@ func TestOwnerWakeOnQuotaClearsFailureAndFollowsMovedReset(t *testing.T) {
 	}
 }
 
-// V0.review-correctness (5): a quota wake that is suspended (the thread was
+// a quota wake that is suspended (the thread was
 // settled) follows a moved reset too, so it does not resume with the
 // earlier time and fire before the quota is back.
 func TestQuotaSyncMovesASuspendedWake(t *testing.T) {
@@ -194,7 +194,7 @@ func TestQuotaSyncMovesASuspendedWake(t *testing.T) {
 	}
 }
 
-// V0.waits-strip: every armed watch of the agent's is a wait the owner sees and
+// every armed watch of the agent's is a wait the owner sees and
 // cancels one by one; the agent is told.
 func TestWaitsAreShownAndCancelled(t *testing.T) {
 	t.Parallel()
@@ -223,7 +223,7 @@ func TestWaitsAreShownAndCancelled(t *testing.T) {
 	}
 }
 
-// V0.snooze-until-wake: a wait on a time carries the time, so the owner can
+// a wait on a time carries the time, so the owner can
 // snooze the thread until then; a wait on anything else has none.
 func TestWaitOnATimeCarriesIt(t *testing.T) {
 	t.Parallel()
@@ -244,7 +244,7 @@ func TestWaitOnATimeCarriesIt(t *testing.T) {
 	}
 }
 
-// V0.snooze-every-wait: a wait on anything but a time snoozes the thread
+// a wait on anything but a time snoozes the thread
 // until its watch fires (or is cancelled), at most SnoozeDoneMax; a wait on a
 // time until that time.
 func TestEveryWaitSnoozesUntilItEnds(t *testing.T) {

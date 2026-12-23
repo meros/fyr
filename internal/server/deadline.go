@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/lockwatch"
 )
 
-// SPEC 0.5 V0.147: every request but the long-lived ones runs with a
+// every request but the long-lived ones runs with a
 // deadline. Past it the client gets 503 instead of hanging; the handler's
 // goroutine runs on, watched, so the stall dump names it.
 const (
@@ -41,7 +41,7 @@ func longLived(r *http.Request) bool {
 		((r.Method == http.MethodGet || r.Method == http.MethodHead) && threadSubpath(p, "files"))
 }
 
-// forwardPath: a forwarded connection (V0.forwarded-ports) lives as long as
+// forwardPath: a forwarded connection lives as long as
 // the browser keeps it.
 func forwardPath(p string) bool {
 	rest, ok := strings.CutPrefix(p, "/api/threads/")
@@ -63,7 +63,7 @@ func threadSubpath(p, subpath string) bool {
 }
 
 // DeadlineBody is the 503's body past a deadline. Its code, host-stalled,
-// tells a front that the host is stuck, not gone (V0.181): the front marks it
+// tells a front that the host is stuck, not gone: the front marks it
 // offline and serves its cached state until it answers again.
 const DeadlineBody = `{"ok":false,"error":"Fyr did not answer in time: it is busy or stuck; the stall is logged","code":"` + api.StalledCode + `"}`
 
@@ -100,7 +100,7 @@ func requestDeadline(r *http.Request) time.Duration {
 	}
 }
 
-// withDeadline wraps next as V0.147 says, with route-appropriate deadlines and
+// withDeadline wraps next with route-appropriate deadlines and
 // an explicit JSON + X-Fyr-Stalled 503 on timeout.
 func withDeadline(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

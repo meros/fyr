@@ -55,7 +55,7 @@ func testHelper(t *testing.T) (string, roothelper.Store) {
 	return sock, st
 }
 
-// V0.root-key (decision 0051 3): a read-only phone, locked, makes a Run as
+// decision 0051 3: a read-only phone, locked, makes a Run as
 // root key. The front keeps its public half and shows its fingerprint; the
 // owner socket lists it for fyr root key add; it is "added" once the
 // helper has it; forgetting it takes it out of the helper too.
@@ -140,7 +140,7 @@ func TestAPhoneMakesARootKeyThatTheMachineAdds(t *testing.T) {
 		t.Fatalf("still in the helper: %+v", ks)
 	}
 
-	// V0.root-run (0051 3): signing the phone out takes its keys out of the
+	// 0051 3: signing the phone out takes its keys out of the
 	// helper too, and the front forgets them.
 	code, m = send("POST", "/api/front/root/key/challenge", "{}")
 	if code != 200 {
@@ -163,7 +163,7 @@ func TestAPhoneMakesARootKeyThatTheMachineAdds(t *testing.T) {
 	}
 }
 
-// V0.root-any-host: a phone's key goes to the host it names, from the front's
+// a phone's key goes to the host it names, from the front's
 // own record; a locked phone may offer it and may not ask for the password.
 // A removed key is owed by a host that is away, and leaves it once it is back.
 func TestARootKeyReachesAnotherHostAndLeavesItWhenItIsBack(t *testing.T) {

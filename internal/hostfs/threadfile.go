@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// V0.message-links-files: a file a message names is read from the thread's
+// a file a message names is read from the thread's
 // host, and only from the thread's own folders.
 
 // ErrNoFile is the one answer for a path that is not served: missing, not a
@@ -22,8 +22,8 @@ type File struct {
 	// Abs is the file's real path (symlinks followed).
 	Abs  string
 	Size int64
-	// Kind is "text", "image", "model" (a 3D mesh the client draws:
-	// V0.stl-preview) or "other" (a binary file: saved, not shown).
+	// Kind is "text", "image", "model" (a 3D mesh the client draws) or "other"
+	// (a binary file: saved, not shown).
 	Kind string
 	// MediaType is what the file is served as.
 	MediaType string
@@ -78,7 +78,7 @@ var imageTypes = map[string]string{
 	".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml",
 }
 
-// modelTypes are the 3D files the client draws itself (V0.stl-preview). An
+// modelTypes are the 3D files the client draws itself. An
 // ASCII STL is valid text, so the extension decides before the sniff.
 var modelTypes = map[string]string{".stl": "model/stl"}
 

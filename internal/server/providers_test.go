@@ -24,7 +24,7 @@ func (f *fakeProviders) Run(c api.Cmd) api.Reply {
 	return api.Reply{OK: true}
 }
 
-// SPEC 0.5 V0.50: the provider endpoints, provider.* commands go to the
+// the provider endpoints, provider.* commands go to the
 // registry through the engine (#48), and the state's profiles come from ProfileList without env.
 func TestProviderEndpoints(t *testing.T) {
 	t.Parallel()

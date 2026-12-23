@@ -7,7 +7,7 @@ import (
 
 var t0 = time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 
-// SPEC 0.5 V0.20: which transitions push, and when.
+// which transitions push, and when.
 func TestPlan(t *testing.T) {
 	cases := []struct {
 		prev, next string
@@ -29,7 +29,7 @@ func TestPlan(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.20: a thread is watched for 45 s after a presence beat.
+// a thread is watched for 45 s after a presence beat.
 func TestPresence(t *testing.T) {
 	var p Presence
 	p.Beat("dev1", "t1", t0)
@@ -48,8 +48,8 @@ func TestPresence(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.46: no push while the thread's project is in its quiet hours;
-// the push itself is held for a summary (RouteFor, V0.push-summary-batch).
+// no push while the thread's project is in its quiet hours;
+// the push itself is held for a summary (RouteFor).
 func TestQuietSuppresses(t *testing.T) {
 	until := t0.Add(time.Hour)
 	if Allowed(false, &until, t0) {

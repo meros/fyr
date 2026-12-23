@@ -1,4 +1,4 @@
-// V0.budget-restart: the budget outlives a restart of fyrd when it is young.
+// the budget outlives a restart of fyrd when it is young.
 package guard
 
 import (
@@ -64,7 +64,7 @@ func TestBudgetKeptIsRewrittenWhileItHolds(t *testing.T) {
 	}
 }
 
-// V0.restart-why: a budget kept across two restarts in a row says so once.
+// a budget kept across two restarts in a row says so once.
 func TestBudgetKeptTwiceSaysItOnce(t *testing.T) {
 	t0 := time.Date(2026, 11, 19, 9, 50, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "slot-budget.json")

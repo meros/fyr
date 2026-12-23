@@ -36,7 +36,7 @@ func saidEvent(res Result, typ string) bool {
 var doneAsk = Input{Source: FromAgent, Kind: KindSettleRequest, Args: Args{"why": "done"}}
 var runDone = Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Args: RunEndedArgs{Data: map[string]any{}}}
 
-// V0.goal-rules: only the owner turns a rule on or off; a finished goal has
+// only the owner turns a rule on or off; a finished goal has
 // none, and a reopened one starts with none.
 func TestGoalRuleIsTheOwnersAlone(t *testing.T) {
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestGoalRuleIsTheOwnersAlone(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: the settle rule fires on the agent's own settle_request and
+// the settle rule fires on the agent's own settle_request and
 // only when nothing is left.
 func TestGoalSettleRule(t *testing.T) {
 	t.Parallel()
@@ -130,7 +130,7 @@ func TestGoalSettleRule(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: it waits for the run and stops with the switch; an ask that
+// it waits for the run and stops with the switch; an ask that
 // waited before the rule, or lost it, stays the owner's.
 func TestGoalSettleRuleWaitsAndStops(t *testing.T) {
 	t.Parallel()
@@ -163,7 +163,7 @@ func TestGoalSettleRuleWaitsAndStops(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: the restart rule takes a dead process or Fyr's restart,
+// the restart rule takes a dead process or Fyr's restart,
 // once, and nothing else.
 func TestGoalRestartRule(t *testing.T) {
 	t.Parallel()
@@ -240,7 +240,7 @@ func TestGoalRestartRule(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: a host that stops leaves the restart to its next start, and
+// a host that stops leaves the restart to its next start, and
 // only while the rule covers the stop.
 func TestGoalRestartAfterTheHostStopped(t *testing.T) {
 	t.Parallel()
@@ -264,7 +264,7 @@ func TestGoalRestartAfterTheHostStopped(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: a merged change is done before its deploy ends; a failed
+// a merged change is done before its deploy ends; a failed
 // one is still production down, until the owner marks it done.
 func TestProductionDownAfterTheMerge(t *testing.T) {
 	t.Parallel()
@@ -280,7 +280,7 @@ func TestProductionDownAfterTheMerge(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: the view says what was done and whether the goal stands still.
+// the view says what was done and whether the goal stands still.
 func TestGoalViewActsAndStill(t *testing.T) {
 	t.Parallel()
 	settled := goalNow.Add(-time.Minute)

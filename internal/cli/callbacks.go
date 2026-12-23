@@ -2,7 +2,7 @@ package cli
 
 import "time"
 
-// Decision 0045 (2), V0.typed-events-callbacks: what a session asks Fyr and
+// Decision 0045 (2), what a session asks Fyr and
 // waits for, as typed requests and replies. An adapter maps its protocol's
 // permission request and hooks onto them; only claudecli knows Claude Code's
 // hook names and hookSpecificOutput.
@@ -72,7 +72,7 @@ type Checkpoints struct {
 	BeforeTool []string
 	// BeforeToolTimeout is how long the CLI waits for the check before it
 	// gives up on it; 0 is the CLI's own default. A check may hold a call
-	// until Fyr admits it (V0.heavy-hold-in-call).
+	// until Fyr admits it.
 	BeforeToolTimeout time.Duration
 	// AfterTool, Stop, Compacted and SubagentStop: call those handlers.
 	AfterTool    bool

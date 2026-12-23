@@ -19,7 +19,7 @@ func TestAgentPathNixOS(t *testing.T) {
 	}
 }
 
-// V0.linux-without-nix (2): on a Linux without Nix the login shell's PATH
+// on a Linux without Nix the login shell's PATH
 // joins systemd's default, and no NixOS folder is added when it is missing.
 func TestAgentPathLogin(t *testing.T) {
 	t.Parallel()
@@ -36,7 +36,7 @@ func TestAgentPathLogin(t *testing.T) {
 	}
 }
 
-// V0.linux-without-nix (2): the config's agentPath comes first, `~/` is the
+// the config's agentPath comes first, `~/` is the
 // home folder, and a folder already there is not repeated.
 func TestAgentPathConfig(t *testing.T) {
 	t.Parallel()

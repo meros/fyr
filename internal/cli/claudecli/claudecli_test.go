@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// SPEC 0.5 V0.50: the adapter sets what a wrapper used to set, per auth kind.
+// the adapter sets what a wrapper used to set, per auth kind.
 func TestEnvPerAuth(t *testing.T) {
 	a := Adapter{}
 	env, err := a.Env(cli.Launch{Auth: cli.Auth{Kind: cli.CLILogin}})
@@ -49,7 +49,7 @@ func TestArgs(t *testing.T) {
 	if strings.Contains(strings.Join(Args(cli.Launch{Session: "s"}), " "), "--effort") {
 		t.Fatal("no effort asked")
 	}
-	// V0.wakeups-via-watch: the CLI's own timers are off.
+	// the CLI's own timers are off.
 	got = strings.Join(Args(cli.Launch{Session: "s", DisallowedTools: []string{"CronCreate", "CronDelete", "ScheduleWakeup"}}), " ")
 	if !strings.Contains(got, "--disallowedTools CronCreate,CronDelete,ScheduleWakeup") {
 		t.Fatal(got)
@@ -80,7 +80,7 @@ func TestCaps(t *testing.T) {
 	}
 }
 
-// V0.108: a title call is one print run with no tools, no MCP servers, no
+// a title call is one print run with no tools, no MCP servers, no
 // settings and no saved session; the system prompt replaces Claude Code's.
 func TestPrintArgs(t *testing.T) {
 	got := strings.Join(printArgs("claude-haiku-5-5", "", "SYS"), "|")
@@ -90,7 +90,7 @@ func TestPrintArgs(t *testing.T) {
 	}
 }
 
-// V0.108: Print sends the prompt on stdin and returns the answer; a failed
+// Print sends the prompt on stdin and returns the answer; a failed
 // run returns the end of its stderr.
 func TestPrint(t *testing.T) {
 	dir := t.TempDir()

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.engine-boundaries: the engine's production code links neither the
+// the engine's production code links neither the
 // testing package (the daemon would carry it) nor the agent manager (git and
 // worktree helpers live in internal/gitwt; the manager is reached through the
 // Agents interface).

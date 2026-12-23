@@ -1,6 +1,6 @@
 package learn
 
-// V0.services-not-jobs (decision 0036 (D)): a service's memory is reserved
+// decision 0036 (D): a service's memory is reserved
 // from its learned peak, a decaying max with a 48 h half-life, for as long as
 // it runs. internal/services finds the services and reads what they hold; this
 // is what it learns from that.

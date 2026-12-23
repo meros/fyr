@@ -1,13 +1,13 @@
 // Package cgroup gives every process Fyr starts a cgroup of its own under
-// one budget for agent work (SPEC 0.5 V0.80):
+// one budget for agent work:
 //
-//	fyr.service/          Delegate=cpu memory; holds no process once split
-//	  server/             the launcher and fyrd: cpu.weight 1000, memory.low
-//	  agents/             the budget: cpu.max, memory.high/max/swap.max
-//	    <thread id>/      a thread: no process of its own (V0.job-limits)
-//	      cli/            its agent CLI and everything it starts
-//	      job/, undeclared/  its heavy work, moved out of cli/ by fyrd
-//	    deploy/           a self-deploy's build and tests
+//	fyr.service/ Delegate=cpu memory; holds no process once split
+//	  server/ the launcher and fyrd: cpu.weight 1000, memory.low
+//	  agents/ the budget: cpu.max, memory.high/max/swap.max
+//	    <thread id>/ a thread: no process of its own
+//	      cli/ its agent CLI and everything it starts
+//	      job/, undeclared/ its heavy work, moved out of cli/ by fyrd
+//	    deploy/ a self-deploy's build and tests
 //
 // A child starts directly in its cgroup (clone3 CLONE_INTO_CGROUP, see
 // proc.IntoCgroup), so nothing sweeps PIDs. Without a writable delegated
@@ -15,7 +15,7 @@
 // every process runs in the daemon's cgroup as before.
 //
 // With the module's agents slice the threads run in scopes of their own
-// outside fyrd's unit instead (V0.agents-unit, layout.go).
+// outside fyrd's unit instead (layout.go).
 package cgroup
 
 import (
@@ -44,12 +44,11 @@ type Budget struct {
 	AgentsMemoryHigh    string `json:"agentsMemoryHigh"`
 	AgentsMemoryMax     string `json:"agentsMemoryMax"`
 	AgentsMemorySwapMax string `json:"agentsMemorySwapMax"`
-	// ThreadMemoryHighPercent is the thread share of decision 0032 slice 3,
-	// removed by V0.share-shadow: read only to log that it is ignored.
+	// ThreadMemoryHighPercent is a retired config field; read only to log that it is ignored.
 	ThreadMemoryHighPercent json.RawMessage `json:"threadMemoryHighPercent,omitempty"`
 	// AgentsSlice: the slice the module made for the agents, with their
-	// budget and oomd rule (V0.agents-unit); each thread runs in a scope
-	// under it. Empty keeps the V0.80 layout.
+	// budget and oomd rule; each thread runs in a scope
+	// under it. Empty keeps the unit layout.
 	AgentsSlice string `json:"agentsSlice,omitempty"`
 	// SystemdRun and Systemctl: the binaries; default systemd-run on PATH
 	// and the systemctl beside it.
@@ -63,17 +62,17 @@ type Options struct {
 	Budget
 	FS   string // the cgroup2 mount, default /sys/fs/cgroup
 	Self string // default /proc/self/cgroup
-	Proc string // default /proc: meminfo resolves a budget in percent (V0.agents-budget-share)
+	Proc string // default /proc: meminfo resolves a budget in percent
 	PID  int    // default os.Getpid()
 	Logf func(string, ...any)
 	// Probe starts a process in dir to prove the kernel accepts
 	// CLONE_INTO_CGROUP there; default runs `true`.
 	Probe func(dir string) error
 	// ScopeProbe starts one process in a scope of the agents' slice; default
-	// runs systemd-run (V0.agents-unit).
+	// runs systemd-run.
 	ScopeProbe ScopeProbe
 	// OomdLimit reads oomd's memory pressure limit on a unit, in percent (0:
-	// none), V0.oomd-guard; nil reads none. fyrd passes UnitOomdLimit, which
+	// none), nil reads none. fyrd passes UnitOomdLimit, which
 	// asks systemctl; tests leave it nil.
 	OomdLimit func(unit string) float64
 	move      func(file, pid string) error // tests watch the moves
@@ -86,10 +85,9 @@ const (
 	serverWeight = "1000"
 	agentsWeight = "100"
 	threadWeight = "100"
-	// focusWeight is the cpu.weight of a thread a device shows (V0.85).
+	// focusWeight is the cpu.weight of a thread a device shows.
 	focusWeight = "300"
-	// The weights of a thread of a high and a low project
-	// (V0.project-priority); a focused thread has focusWeight either way.
+	// The weights of a thread of a high and a low project; a focused thread has focusWeight either way.
 	highWeight  = "200"
 	lowWeight   = "50"
 	controllers = "+cpu +memory"
@@ -105,41 +103,41 @@ type Tree struct {
 	agents string
 	legacy string
 	sc     *scopes
-	// curMu guards cur: each thread's newest scope (V0.agents-unit).
+	// curMu guards cur: each thread's newest scope.
 	curMu     sync.Mutex
 	cur       map[string]string
 	pending   map[string]time.Time // under mu: scope names handed out
 	deploySeq atomic.Int64
-	probeSeq  atomic.Int64 // V0.probe-scope: the slowdown probe's scopes
+	probeSeq  atomic.Int64 // the slowdown probe's scopes
 	Logf      func(string, ...any)
-	// cacheMu guards cache: the agents' page-cache reclaim (V0.cache-reclaim).
+	// cacheMu guards cache: the agents' page-cache reclaim.
 	cacheMu sync.Mutex
 	cache   cacheReclaim
 	mu      sync.Mutex
 	refs    map[string]int
 	// focus: per device, the thread (cgroup name) it shows and the last
-	// beat (V0.85); raised: the cgroups written at focusWeight.
+	// beat; raised: the cgroups written at focusWeight.
 	focus  map[string]focusBeat
 	raised map[string]bool
-	// rank is a thread's project priority (V0.project-priority), set by
+	// rank is a thread's project priority, set by
 	// SetRank; weights: what each cgroup was last written.
 	rank    func(thread string) int
 	weights map[string]string
-	// Decision 0032 slice 3, V0.share-shadow: the shadow share's log.
+	// Decision 0032 slice 3, the shadow share's log.
 	budgetSeen    map[string]budgetSeen // under mu: what the guard's log remembers
 	budgetSummary time.Time             // under mu: the last summary line
 	budgetNow     func() time.Time      // tests; nil is time.Now
 	// proc is /proc (Options.Proc): MemTotal sizes the agents' budget when
-	// the agents' cgroup has no memory limit (V0.no-budget-bounds).
+	// the agents' cgroup has no memory limit.
 	proc string
-	// V0.oomd-guard: oomd's pressure limit in percent (0: none) on the unit
+	// oomd's pressure limit in percent (0: none) on the unit
 	// it watches for the agents (fyr.service in the split layout, the agents'
 	// slice in the scope layout), that unit's cgroup, and when the guard last
 	// logged that its stall came near the limit.
 	oomdLimit float64
 	oomdDir   string
 	oomdNoted time.Time
-	// V0.job-limits: the thread cgroups whose split was refused and logged, under mu.
+	// the thread cgroups whose split was refused and logged, under mu.
 	splitFailed map[string]bool
 }
 
@@ -190,7 +188,7 @@ func Setup(o Options) *Tree {
 			if st.legacy != "" {
 				o.Logf("cgroups: threads started before the switch run on in %s/<thread>", st.legacy)
 			}
-			// V0.oomd-guard: fyrd's unit is root-owned with
+			// fyrd's unit is root-owned with
 			// ManagedOOMPreference=omit here; oomd's rule is on the slice.
 			st.watchOomd(o, o.AgentsSlice, st.agentsDir())
 			return st
@@ -202,7 +200,7 @@ func Setup(o Options) *Tree {
 		return nil
 	}
 	o.Logf("cgroups: on, layout unit, in %s (server/, agents/<thread>/, agents/self-deploy/); %s", t.root, budgetLine(t.agentsDir(), o.Proc))
-	// V0.oomd-guard: in the split unit oomd's rule on fyr.service may pick
+	// in the split unit oomd's rule on fyr.service may pick
 	// server/, fyrd itself; oomd honours user.oomd_omit there (same owner).
 	// Best effort: a file system without user xattrs only loses it. Said only
 	// where fyrd reads oomd's limit (a test's directory may take no xattr).
@@ -293,7 +291,7 @@ func setup(o Options, path string, err error) (*Tree, error) {
 	set(server, "cpu.weight", serverWeight)
 	set(server, "memory.low", o.ServerMemoryLow)
 	set(agents, "cpu.weight", agentsWeight)
-	// V0.agents-budget-share: a share of the machine ("55%") is bytes here.
+	// a share of the machine ("55%") is bytes here.
 	mem, swap := procTotals(o.Proc)
 	share := func(file, v string, total uint64) {
 		r, err := resolveShare(v, total)
@@ -368,8 +366,7 @@ func (t *Tree) Root() string {
 
 var UnsafeChars = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 
-// CLIDir is the leaf of a thread's cgroup its agent CLI runs in
-// (V0.job-limits). The thread's cgroup enables cpu and memory for its
+// CLIDir is the leaf of a thread's cgroup its agent CLI runs in. The thread's cgroup enables cpu and memory for its
 // children, so job/ and undeclared/ can carry limits of their own; the
 // kernel then lets no process sit in the thread's cgroup itself.
 const CLIDir = "cli"
@@ -384,8 +381,8 @@ func (t *Tree) Thread(id string) string {
 }
 
 // Launch returns where a thread's process starts: the directory it starts in
-// (made when missing; its cli/ leaf, V0.job-limits), or in the scope layout
-// the command line that starts it in a new scope (V0.agents-unit); both empty
+// (made when missing; its cli/ leaf), or in the scope layout
+// the command line that starts it in a new scope; both empty
 // when off. A scope starts with the CLI in its own cgroup: SplitThreads moves
 // it into cli/ on the next tick. Each Launch is matched by one Release, as
 // Thread.
@@ -444,11 +441,11 @@ func (t *Tree) Hold(id string) {
 
 // split makes thread name's cli/ leaf in its cgroup d, moves the processes
 // left in d itself (a CLI a scope or an older fyrd started there) into it,
-// and enables cpu and memory for d's children (V0.job-limits). A refusal (a
+// and enables cpu and memory for d's children. A refusal (a
 // process forked during the move) is tried again at the next call and logged
 // once: until then the thread's jobs run without limits of their own. false
 // when cli/ cannot be made. A scope without cli/ and without a process gets
-// none (V0.budget-ended-scope): it has not started, or it ended and systemd is
+// none: it has not started, or it ended and systemd is
 // removing it, cli/ first; a cli/ made again then keeps the directory after
 // its unit is gone, and fyrd cannot remove it (the slice is root's). Holds t.mu.
 func (t *Tree) split(name, d string) (string, bool) {
@@ -510,7 +507,7 @@ func threadPids(td string) []int {
 }
 
 // CPUTime is the CPU a thread's cgroup and its children (job/, undeclared/)
-// used so far (V0.195); false when there is no such cgroup.
+// used so far; false when there is no such cgroup.
 func (t *Tree) CPUTime(id string) (time.Duration, bool) {
 	if t == nil {
 		return 0, false
@@ -555,7 +552,7 @@ func (t *Tree) Release(id string) {
 		delete(t.splitFailed, d)
 		// Decision 0029 S5: its job's cgroup first (the kernel keeps a parent
 		// with a child); a job still running keeps both until the next Release.
-		// V0.job-limits: and its cli/ leaf. V0.thaw-at-start: and its
+		// and its cli/ leaf. and its
 		// undeclared/, its units first.
 		ud := filepath.Join(d, undeclaredDir)
 		for _, c := range append(append([]string{filepath.Join(d, JobDir)}, unitDirs(ud)...), ud, filepath.Join(d, CLIDir)) {
@@ -603,10 +600,10 @@ func (t *Tree) make(name string) (string, error) {
 }
 
 // FocusFor is how long a focus beat keeps a thread's weight raised: the
-// window that keeps a thread watched (notify.Watch, V0.20).
+// window that keeps a thread watched (notify.Watch).
 const FocusFor = 45 * time.Second
 
-// Focus records that device shows thread at now (V0.85): the thread's
+// Focus records that device shows thread at now: the thread's
 // cgroup gets focusWeight until the beat is FocusFor old, and the thread
 // the device showed before drops back at once.
 func (t *Tree) Focus(device, thread string, now time.Time) {
@@ -647,7 +644,7 @@ func (t *Tree) Expire(now time.Time) {
 	t.reweight(now)
 }
 
-// SetRank gives the tree each thread's project priority (V0.project-priority):
+// SetRank gives the tree each thread's project priority:
 // 1 high, 0 normal, -1 low. rank runs under the tree's lock, so it must read a
 // published value. The weights follow at once and then on every Expire.
 func (t *Tree) SetRank(rank func(thread string) int) {
@@ -661,7 +658,7 @@ func (t *Tree) SetRank(rank func(thread string) int) {
 }
 
 // weightOf is a thread cgroup's cpu.weight: focusWeight while a device shows
-// it (V0.85), else its project's (V0.project-priority). Holds t.mu.
+// it, else its project's. Holds t.mu.
 func (t *Tree) weightOf(name string, focused bool) string {
 	if focused {
 		return focusWeight

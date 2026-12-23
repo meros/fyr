@@ -1,6 +1,6 @@
 package core
 
-// Open work (decision 0053, V0.open-work): what of a thread's work is still
+// Open work (decision 0053): what of a thread's work is still
 // open, wherever it lives. Core's rules ask one question, "is anything
 // open?", and do not name a pull request or a branch: each source of work
 // (an adapter) says which of its items are open. The forge (GitHub) gives
@@ -32,7 +32,7 @@ func OpenWork(t *Thread) []OpenItem {
 }
 
 // NothingOpen reports that no adapter has open work on the thread: the
-// part of workDone (V0.203) that is not a run, a wait or the owner.
+// part of workDone that is not a run, a wait or the owner.
 func NothingOpen(t *Thread) bool {
 	for _, a := range adapters {
 		if len(a.Open(t)) > 0 {

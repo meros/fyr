@@ -1,9 +1,9 @@
 package session
 
-// Decision 0030 slice 2 (V0.157): what a front stores about who may sign in,
+// Decision 0030 slice 2: what a front stores about who may sign in,
 // besides the devices: the tailnet nodes the owner approved or blocked, an
 // audit trail, and the approval codes of devices that wait. Sign-in is always
-// required (0030 Amendment 2, V0.observe-gone): there are no modes.
+// required (0030 Amendment 2): there are no modes.
 
 import (
 	"crypto/rand"
@@ -34,7 +34,7 @@ type NodeRec struct {
 	Name   string    `json:"name"`
 	Device string    `json:"device,omitempty"` // the device it came with
 	At     time.Time `json:"at"`
-	// V0.one-client-per-device: Was is what a blocked node was here ("approved",
+	// Was is what a blocked node was here ("approved",
 	// or "new" when never approved; "" from an older build); RosterAt is the
 	// time of the roster's last statement on this client that was applied.
 	Was      string    `json:"was,omitempty"`
@@ -179,7 +179,8 @@ func (s *Store) EnrolTailnet(node, nodeName, agent string) (string, *Device, Enr
 }
 
 // ErrNoModes answers a request to change a way in's mode (fyr auth observe or
-// enforce, POST /auth/mode): there are none since V0.observe-gone.
+// enforce, POST /auth/mode): observe mode is removed and sign-in is always
+// required.
 var ErrNoModes = errors.New("observe mode was removed: Fyr always asks for sign-in. To sign in on this machine run `fyr open`; to add another device run `fyr device add`")
 
 // ErrBusy: too many requests a minute, or too many devices waiting.
@@ -341,7 +342,7 @@ func (s *Store) approveLocked(d *Device, by string, n *newPhone) (*Device, error
 		s.approveNodeLocked(d.Node, nameOfNode(d), d.ID)
 	}
 	s.auditLocked("approve", approver(d), d.ID+" ("+d.Name+")")
-	s.startPhoneLocked(n, d) // V0.readonly-default
+	s.startPhoneLocked(n, d)
 	s.saveLocked()
 	go s.clientsChanged() // s.mu is held here
 	c := *d
@@ -405,7 +406,7 @@ func (s *Store) Has(id string) bool {
 }
 
 // DefaultStepUp is how long a passkey's confirmation lets a session change
-// who is trusted (V0.passkey-step-up, stepup.go).
+// who is trusted (stepup.go).
 const DefaultStepUp = 5 * time.Minute
 
 // SetStepUp sets that time; zero or less turns the check off.

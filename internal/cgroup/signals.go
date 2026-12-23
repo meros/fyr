@@ -140,7 +140,7 @@ func Capacity(t *Tree, proc string, cores int, share float64) resource.Capacity 
 }
 
 // SwapFullShare is the share of agents/memory.swap.max at which the agents'
-// swap counts as full (V0.guard-swap).
+// swap counts as full.
 const SwapFullShare = 0.9
 
 // SwapFull says agents holds SwapFullShare of a set memory.swap.max in swap;
@@ -205,5 +205,5 @@ func clamp01(v float64) float64 {
 func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
 
 // RefaultWindow is how far ahead the read-back rate of the agents' page cache
-// is taken as cache in use (V0.admission-tidy), as PSI's avg10.
+// is taken as cache in use, as PSI's avg10.
 const RefaultWindow = 10 * time.Second

@@ -216,7 +216,7 @@ func ghReleaseChecker(tools string, archive []byte, sums string) *Checker {
 	}
 }
 
-// V0.review-hangs (6): a gh download that does not match the release's
+// a gh download that does not match the release's
 // checksum, or that the release does not list, or that is larger than the
 // cap, is refused and nothing is installed.
 func TestInstallGHRefusesBadDownload(t *testing.T) {
@@ -243,7 +243,7 @@ func TestInstallGHRefusesBadDownload(t *testing.T) {
 	}
 }
 
-// V0.forwarded-ports: a front whose forward ports Tailscale Serve does not
+// a front whose forward ports Tailscale Serve does not
 // publish says so on the Phone step, and the fix publishes each to its socket.
 func TestPhoneStepPublishesTheForwardPorts(t *testing.T) {
 	status := `{"Web":{"desk.tail.ts.net:7443":{}}}`
@@ -295,7 +295,7 @@ func TestPhoneStepPublishesTheForwardPorts(t *testing.T) {
 	}
 }
 
-// V0.updater-token-only: a gh login that fails says what gh said, not only
+// a gh login that fails says what gh said, not only
 // its exit status.
 func TestGHLoginFailureSaysWhy(t *testing.T) {
 	dir := t.TempDir()

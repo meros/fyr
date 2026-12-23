@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// writeExec writes an executable script at p that the test then runs
-// (V0.agent-test-etxtbsy). os.WriteFile would hold a write fd on p in this
+// writeExec writes an executable script at p that the test then runs. os.WriteFile would hold a write fd on p in this
 // process; a parallel test that forks then inherits it until its child
 // execs, and running p in that window fails with "text file busy"
 // (golang/go#22315). A short-lived sh writes the file instead, so this

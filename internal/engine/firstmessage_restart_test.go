@@ -10,7 +10,7 @@ import (
 	rnr "github.com/meros/fyr/internal/runner"
 )
 
-// V0.first-message-restart: a message the owner sent while its delivery
+// a message the owner sent while its delivery
 // waited (here the freeze; in the field the process start) dies with the
 // Fyr that held it. The next Fyr adopts the kept process and delivers the
 // message itself, with no second message from the owner, and only once.

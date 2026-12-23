@@ -173,7 +173,7 @@ func TestWorktreeSweepWithoutAutoOrCwdsRemovesNothing(t *testing.T) {
 	}
 }
 
-// V0.change-worktree-cleanup: a worktree Fyr made for a change that landed
+// a worktree Fyr made for a change that landed
 // or ended goes DoneGrace after the end and after its HEAD last moved, also
 // while its thread is awake with a live CLI; not before, never with
 // uncommitted work, and not while another awake thread is on its branch or
@@ -263,7 +263,7 @@ func localSweepRepo(t *testing.T) (root, repo string, wt func(name string) strin
 	return
 }
 
-// V0.local-worktree-sweep: in a local-only repository (no configured remotes),
+// in a local-only repository (no configured remotes),
 // clean idle worktrees (on a local branch or detached HEAD, including
 // regenerable build folders like target/ and node_modules/) are swept, pinned,
 // keep their local branches, and report local retention rather than a remote.
@@ -329,7 +329,7 @@ func TestLocalWorktreeSweepRemovesIdleCleanWorktreesAndPinsThem(t *testing.T) {
 	}
 }
 
-// V0.local-worktree-sweep: in a local-only repository, dirty, untracked,
+// in a local-only repository, dirty, untracked,
 // non-regenerable ignored (.env), locked, in-use, awake-thread, and fresh
 // (< WorktreeIdle) worktrees still stay.
 func TestLocalWorktreeSweepKeepsUnsafeAndFreshWorktrees(t *testing.T) {
@@ -384,7 +384,7 @@ func TestLocalWorktreeSweepKeepsUnsafeAndFreshWorktrees(t *testing.T) {
 	}
 }
 
-// V0.local-worktree-sweep: Restore recreates a removed local-only worktree on
+// Restore recreates a removed local-only worktree on
 // its local branch, or at its pinned HEAD when detached or branch is gone.
 func TestLocalWorktreeSweepRestoreMakesRemovedWorktreeAgain(t *testing.T) {
 	t.Parallel()
@@ -418,7 +418,7 @@ func TestLocalWorktreeSweepRestoreMakesRemovedWorktreeAgain(t *testing.T) {
 	}
 }
 
-// V0.local-worktree-sweep: repoLocalOnly fails closed when git remote errors,
+// repoLocalOnly fails closed when git remote errors,
 // and only returns true when git remote succeeds with empty output.
 func TestWorktreeSafeFailsClosedWhenGitRemoteFails(t *testing.T) {
 	t.Parallel()

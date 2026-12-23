@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.209: TryAcquire admits when there is room and never queues; whoever waits goes first. Take gives a share back
+// TryAcquire admits when there is room and never queues; whoever waits goes first. Take gives a share back
 // without handing it on, until Fill.
 func TestV209TryAcquireAndTake(t *testing.T) {
 	p := New(1)

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.38: a thread update on the stream is a JSON Merge Patch (RFC 7396)
+// a thread update on the stream is a JSON Merge Patch (RFC 7396)
 // against what this connection got before; applying it gives the new DTO exactly.
 func TestMergePatchDiff(t *testing.T) {
 	old := map[string]any{"id": "t1", "rev": 1.0, "title": "a", "running": true, "activity": "Reading x", "tasks": []any{map[string]any{"id": "k", "status": "running"}}, "gone": "x"}

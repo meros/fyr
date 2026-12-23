@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.overload-retry: only the CLI's own passing provider failure is read.
+// only the CLI's own passing provider failure is read.
 func TestOverloadNotice(t *testing.T) {
 	t.Parallel()
 	yes := []string{
@@ -48,7 +48,7 @@ func overloadEnd() Input {
 	}}
 }
 
-// V0.overload-retry: the thread is Waiting in Working with the retry's time,
+// the thread is Waiting in Working with the retry's time,
 // breaks no snooze, and the clock retries it through the feed.
 func TestOverloadStopWaitsAndRetries(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.Local)
@@ -97,7 +97,7 @@ func TestOverloadStopWaitsAndRetries(t *testing.T) {
 	}
 }
 
-// V0.overload-retry: each retry that fails at once waits longer; when the
+// each retry that fails at once waits longer; when the
 // schedule is used up the failure is a plain API failure, the owner's. A
 // retried run that worked for a while starts the schedule over, and so does
 // an owner move.
@@ -178,7 +178,7 @@ func TestOverloadRetrySchedule(t *testing.T) {
 	}
 }
 
-// V0.overload-retry: a settled or archived thread is not retried, and one
+// a settled or archived thread is not retried, and one
 // unarchived after its retry came due shows the failure instead of starting
 // a run nobody expects. A dismiss or a message ends the wait.
 func TestOverloadRetryRespectsLifecycle(t *testing.T) {

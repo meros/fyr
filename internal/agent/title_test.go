@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// V0.title-goal: the title call is asked for the goal of the work, like an
-// issue title, and told not to name the step the agent is at. V0.auto-title:
-// short, in the owner's language, never generic, and kept unless the goal
+// the title call is asked for the goal of the work, like an
+// issue title, and told not to name the step the agent is at. short, in the owner's language, never generic, and kept unless the goal
 // moved.
 func TestTitlePromptAsksForTheGoal(t *testing.T) {
 	t.Parallel()

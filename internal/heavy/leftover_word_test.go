@@ -2,7 +2,7 @@ package heavy
 
 import "testing"
 
-// V0.short-class: a word left over from the line's syntax is no command. A
+// a word left over from the line's syntax is no command. A
 // learned "HEAD" (from `git diff $(git merge-base a b) HEAD`) held any line
 // with such a segment for minutes.
 func TestALeftoverWordIsNoClass(t *testing.T) {

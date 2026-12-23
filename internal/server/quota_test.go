@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.44: GET /api/quota lists the statuses; the state's profiles
+// GET /api/quota lists the statuses; the state's profiles
 // carry only the quota kind, never paths or variable names.
 func TestQuotaEndpointAndProfileKind(t *testing.T) {
 	t.Parallel()

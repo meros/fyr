@@ -67,12 +67,12 @@ func (runAdapter) Open(*Thread) []OpenItem { return nil }
 func (runAdapter) Claims(t *Thread, _ time.Time, _ func(string) bool) []Claim {
 	var out []Claim
 	if a := PendingRequest(t); a != nil {
-		// V0.149 (5): a command the agent asked the owner to run.
+		// a command the agent asked the owner to run.
 		out = append(out, Claim{Kind: ClaimRunRequest, Side: SideYours, State: Blocked, Group: GroupApprove,
 			Reason: "Run: " + a.Why, Word: "Run", Subject: a.Why})
 	}
 	if a := RunningRequest(t); a != nil {
-		// V0.waiting-for-command: the command the owner pressed Run on runs.
+		// the command the owner pressed Run on runs.
 		out = append(out, Claim{Kind: ClaimCommand, Side: SideMoving, State: Waiting, Reason: "Waiting for command: " + a.Why})
 	}
 	return out
@@ -80,7 +80,7 @@ func (runAdapter) Claims(t *Thread, _ time.Time, _ func(string) bool) []Claim {
 
 // openBranch reports a change with no PR whose branch has commits of its
 // own that git has not shown on its base: it follows a host record still in
-// flight (V0.local-merge-landed (4)). In a project that merges without PRs
+// flight. In a project that merges without PRs
 // it is what an open PR is elsewhere: git's part of OpenWork. The agent's
 // own landed does not end it; the owner's done, dismiss or end does, and so
 // does the agent's abandon.

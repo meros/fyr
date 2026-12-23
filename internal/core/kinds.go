@@ -21,28 +21,28 @@ const (
 	KindRunStarted    = "run.started"
 	KindRunEnded      = "run.ended"
 	KindProcessLost   = "process.lost"
-	// V0.143: the agent process stops or starts taking what Fyr writes,
+	// the agent process stops or starts taking what Fyr writes,
 	// and Fyr restarts it.
 	KindUnresponsive = "agent.unresponsive"
 	KindResponsive   = "agent.responsive"
 	KindRestarted    = "agent.restarted"
-	// V0.153: Fyr waits for a thrashing host ("" Why: it no longer waits).
+	// Fyr waits for a thrashing host ("" Why: it no longer waits).
 	KindMachineWait = "agent.machineWait"
-	// V0.session-gone: the CLI no longer has the thread's session (its
+	// the CLI no longer has the thread's session (its
 	// transcript was cleaned up); Fyr started a fresh one.
 	KindSessionGone = "agent.sessionGone"
-	KindGateHold    = "agent.gateHold" // V0.gate-hold-visible
-	KindFrozen      = "agent.frozen"   // V0.freeze-visible
+	KindGateHold    = "agent.gateHold"
+	KindFrozen      = "agent.frozen"
 	KindTask        = "task"
-	KindTaskQuiet   = "task.quiet" // V0.195: a background command waits while the thread uses no CPU
+	KindTaskQuiet   = "task.quiet" // a background command waits while the thread uses no CPU
 	KindSession     = "session"
-	KindPlan        = "agent.plan" // V0.agent-plan: the agent's list of steps
+	KindPlan        = "agent.plan" // the agent's list of steps
 	KindDigest      = "digest"
 )
 
 // The typed args of the kinds that are not a map.
 type (
-	// UnresponsiveArgs: since the process's last output, and why (V0.143).
+	// UnresponsiveArgs: since the process's last output, and why.
 	UnresponsiveArgs struct {
 		Since  time.Time
 		Reason string
@@ -59,12 +59,12 @@ type (
 	// why; "" ends that freeze.
 	FrozenArgs struct{ Key, Why string }
 	// RestartedArgs: why Fyr restarted the process and the background
-	// tasks that ended with it (V0.143).
+	// tasks that ended with it.
 	RestartedArgs struct {
 		Why   string
 		Tasks []string
 	}
-	// RunStartedArgs is run.started's optional payload (V0.agy-reattach-settle).
+	// RunStartedArgs is run.started's optional payload.
 	// Prompted marks a queued prompt that started executing (session/prompt in
 	// flight), distinguishing it from a CLI-initiated reactive wakeup.
 	RunStartedArgs struct {
@@ -73,7 +73,7 @@ type (
 	RunEndedArgs struct {
 		Failure *Failure
 		Git     GitFacts
-		// Summary, when set, is kept as the thread's summary (V0.37).
+		// Summary, when set, is kept as the thread's summary.
 		Summary *string
 		Data    map[string]any
 	}
@@ -81,11 +81,10 @@ type (
 		Task Task
 		Log  []Event
 		// ByStop: the task ended as stopped right after the owner's Stop,
-		// whose interrupt the CLI applies to every background task too
-		// (V0.stop-ends-background).
+		// whose interrupt the CLI applies to every background task too.
 		ByStop bool `json:",omitempty"`
 	}
-	// TaskQuietArgs is task.quiet's (V0.195): the tasks that sit quiet and
+	// TaskQuietArgs is task.quiet's: the tasks that sit quiet and
 	// since when. No Since: the thread uses CPU again.
 	TaskQuietArgs struct {
 		IDs   []string
@@ -97,16 +96,16 @@ type (
 	// DigestArgs is one stream message's digest (agent/digest.go).
 	DigestArgs struct {
 		Activity, Summary string
-		// ActivityKind is Activity's code (V0.state-glyphs).
+		// ActivityKind is Activity's code.
 		ActivityKind string
 		Subagents    int
 		PR           *PR
 		PRs          []PR
-		// Issues are the issue URLs gh issue create printed (V0.thread-issues).
+		// Issues are the issue URLs gh issue create printed.
 		Issues []string
 		Log    []Event
 		// OpenBash is how many Bash calls run now, any agent's; nil: the
-		// message says nothing of it (V0.no-progress).
+		// message says nothing of it.
 		OpenBash *int
 	}
 )
@@ -119,7 +118,7 @@ func init() {
 		}},
 		{Name: KindHostRestarted, From: observed, Untouched: true, Reduce: reduceRestarted},
 		{Name: KindRunStarted, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
-			// V0.settled-self-turn: the CLI of a settled thread lives on for
+			// the CLI of a settled thread lives on for
 			// its background work and can start a turn by itself; that run
 			// is work again, so the thread is not settled any more.
 			if r.T.Settle.At != nil {
@@ -148,7 +147,7 @@ func init() {
 			}
 			RunEnded(r.T, a.Failure, now)
 			if stopped, _ := data["interrupted"].(bool); stopped && a.Failure == nil && r.V != nil {
-				// V0.thread-claims: the owner stopped the run (Stop, or a
+				// the owner stopped the run (Stop, or a
 				// settle), so its end is not news to them: Finished, seen.
 				r.V.SeenAt = now
 			}
@@ -156,7 +155,7 @@ func init() {
 			if a.Summary != nil {
 				r.T.Summary = *a.Summary
 			}
-			// V0.59 (3), #35: the git observer reads the folder and each
+			// #35: the git observer reads the folder and each
 			// change's workspace into host records.
 			git := a.Git
 			return Result{Events: []Event{{"run.ended", data}}, Effects: []Effect{{Kind: EffectGit, GitFx: &GitFx{Git: &git}}}}, nil
@@ -174,16 +173,16 @@ func init() {
 				}
 			}
 			ProcessLost(r.T, "process", msg, now)
-			// V0.idle-exit-ends-tasks: the timeline says which tasks ended
+			// the timeline says which tasks ended
 			// with the process, also when no run did (an idle process killed
 			// while it held background work), so the stop is never silent.
 			var evs []Event
 			for _, k := range ran {
-				if foregroundCommand(k) { // V0.foreground-command-quiet
+				if foregroundCommand(k) {
 					continue
 				}
 				if cur := findTask(r.T, k.ID); cur != nil {
-					cur.EndLogged = true // V0.task-end-once
+					cur.EndLogged = true
 				}
 				evs = append(evs, Event{"task", map[string]any{"kind": "ended", "id": k.ID, "type": k.Type, "description": k.Description, "status": TaskStopped, "summary": "ended with the agent process"}})
 			}
@@ -289,7 +288,7 @@ func init() {
 				prevSummary = prev.Summary
 			}
 			TaskObserved(r.T, a.Task, now)
-			reportObserved(r.T, a, now) // V0.stall-on-row (2)
+			reportObserved(r.T, a, now)
 			return Result{Events: taskLog(r.T, a.Task.ID, prevSummary, a.Log)}, nil
 		}},
 		{Name: KindTaskQuiet, From: observed, Untouched: true, Reduce: reduceTaskQuiet},
@@ -328,7 +327,7 @@ func init() {
 			}
 			t.Subagents += a.Subagents
 			forgeDigest(t, a, now)
-			for _, u := range a.Issues { // V0.thread-issues
+			for _, u := range a.Issues {
 				LinkIssue(t, Issue{URL: u, State: "OPEN", Via: IssueViaCreated}, now)
 			}
 			return Result{Events: a.Log}, nil
@@ -345,7 +344,7 @@ const (
 	planMaxText  = 200
 )
 
-// reducePlan keeps the agent's list of steps (V0.agent-plan): the whole list
+// reducePlan keeps the agent's list of steps: the whole list
 // replaces the one before; an empty list clears it.
 func reducePlan(r Rec, in Input, _ time.Time) (Result, error) {
 	a, err := argsOf[PlanArgs](in)
@@ -372,7 +371,7 @@ func reducePlan(r Rec, in Input, _ time.Time) (Result, error) {
 }
 
 // ProcessLostArgs are process.lost's when Fyr knows more than the message:
-// the host is stopping, or the owner had pressed Stop (V0.goal-rules).
+// the host is stopping, or the owner had pressed Stop.
 type ProcessLostArgs struct {
 	Message      string
 	HostStopping bool
@@ -381,17 +380,15 @@ type ProcessLostArgs struct {
 
 // RestartArgs are the args of host.restarted.
 type RestartArgs struct {
-	// Kept: the launcher's runner still holds the thread's process (V0.90),
+	// Kept: the launcher's runner still holds the thread's process,
 	// so its run, its queue and its questions go on.
 	Kept bool
 }
 
-// reduceRestarted repairs what the last run of the host left behind (SPEC
-// 0.5 V0.6): the agent's queue (V0.33), a handover (V0.45) and live work,
+// reduceRestarted repairs what the last run of the host left behind: the agent's queue, a handover and live work,
 // which becomes failed with class restart. A thread whose process the
-// runner kept loses only its handover (V0.90). A wait for the machine ends
-// either way: the start that waited lived in the last host
-// (V0.machine-wait-restart).
+// runner kept loses only its handover. A wait for the machine ends
+// either way: the start that waited lived in the last host.
 func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	t := r.T
 	var res Result
@@ -399,7 +396,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	// A record saved by an older build may hold PR conditions on a PR that
 	// is no longer open (decision 0018); drop them so the load check is clean.
 	forgeRestartRepair(t)
-	// V0.gate-hold-restart: the hold lived in the last host, and so did the
+	// the hold lived in the last host, and so did the
 	// release that was to wake the agent. An agent that ended its turn on
 	// "Fyr tells you when it is its turn" would wait for a wake that no
 	// longer exists, its row "Finished". Wake it now: if memory is still
@@ -411,14 +408,14 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 		}
 		t.GateHold = nil
 	}
-	// V0.freeze-visible: so did the freeze. The frozen work itself is thawed
-	// at the start (V0.thaw-at-start) and runs on, so no wake is owed.
+	// so did the freeze. The frozen work itself is thawed
+	// at the start and runs on, so no wake is owed.
 	t.Frozen = nil
 	if t.MachineWait != nil {
 		t.MachineWait = nil
 		res.Events = append(res.Events, Event{"agent.machineWait", map[string]any{"done": true}})
 	}
-	// V0.first-message-restart: a message the last host recorded but had not
+	// a message the last host recorded but had not
 	// yet handed to a process (it waited for the start) is delivered again,
 	// to the kept process or a new one; the conversation already shows it.
 	var pending []OutMsg
@@ -428,7 +425,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 			res.Effects = append(res.Effects, Effect{Kind: EffectSend, SendFx: &SendFx{MessageID: m.ID, Text: m.Text, From: m.From, Attachments: m.Attachments, Resend: true}})
 		}
 	}
-	// V0.starting-moves: the start lived in the last host. Without the
+	// the start lived in the last host. Without the
 	// process the message it was to deliver is lost, so the thread fails
 	// (ProcessLost below ends the start). A start whose messages are all
 	// pending is not lost: the resend starts it again.
@@ -462,7 +459,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	live := t.Running || starting
 	for _, d := range t.Decisions {
 		if !d.NeedsProcess() {
-			keep = append(keep, d) // effect Decisions and Fyr's own questions do not need the process (5.10, V0.ask-tool)
+			keep = append(keep, d) // effect Decisions and Fyr's own questions do not need the process (5.10)
 		} else {
 			live = true
 		}

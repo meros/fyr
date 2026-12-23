@@ -1,4 +1,4 @@
-// V0.rerun-classes (decision 0036 (F)): under the guard a job of a class the owner marked rerunnable is killed instead
+// decision 0036 (F): under the guard a job of a class the owner marked rerunnable is killed instead
 // of frozen when it was frozen and could not wake within 2 min, or when it would be frozen and runs under 5 min; its
 // thread is told to run it again, and the gate admits the rerun again; a class killed 3 times in an hour is frozen
 // instead for the hour. Nothing is rerunnable unless the owner says so.
@@ -162,7 +162,7 @@ func TestRerunAShortJobIsKilledInsteadOfFrozenAndItsRerunIsAdmittedAgain(t *test
 	if !holds(e, b) || !told(e, b, "admitted now: run the command again") {
 		t.Fatal("the rerun was not admitted once memory was fine")
 	}
-	// V0.killed-job-wake: the pool's admission is its one wake-up; the gate
+	// the pool's admission is its one wake-up; the gate
 	// no longer holds it for the kill.
 	tickFor(e, now, 3*time.Minute)
 	if told(e, b, "Fyr killed (`") || told(e, b, "Memory has recovered") {
@@ -251,7 +251,7 @@ func TestRerunClassesAreTheOwnersCommand(t *testing.T) {
 	}
 }
 
-// V0.killed-job-wake: the agent ends its turn on the kill notice, as it says.
+// the agent ends its turn on the kill notice, as it says.
 // A killed job is in no queue, so the thread is held at the gate: it shows as
 // waiting on the host meanwhile, and once memory has recovered it is woken
 // exactly once to run the job again.
@@ -299,7 +299,7 @@ func TestKilledJobWakesItsThreadOnceMemoryHasRecovered(t *testing.T) {
 	}
 }
 
-// V0.killed-wake-held-call: on 3 Dec Fyr killed a thread's `yarn check`
+// on 3 Dec Fyr killed a thread's `yarn check`
 // before oomd, and 4 s later the agent ran another heavy command, which the
 // gate held in its tool call. The gate's release went to that call, the
 // killed job's wake was dropped with it, and the agent, told a [Fyr] message

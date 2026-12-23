@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// Decision 0045 (3), V0.typed-events-adapters: agy builds its messages as
+// Decision 0045 (3), agy builds its messages as
 // typed events now. The thread log must keep them as it kept the maps agy
 // emitted before (the JSON below is what the old trimMsg wrote for those
 // maps), so a log reads the same across an upgrade and a rollback.

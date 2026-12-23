@@ -1,7 +1,7 @@
 package guard
 
 // Decision 0029 slice S2 (#186): admission by a budget of costs instead of
-// a count. The pool's queue and order stay (V0.86, V0.137); only "may the
+// a count. The pool's queue and order stay; only "may the
 // head start now" changes. Every threshold is a share or a slowdown, so the
 // same rules hold on any host; a host without a provider keeps the fixed
 // count.
@@ -18,11 +18,11 @@ import (
 const CheapShare = 0.125
 
 // ShortLane is the share of the host's CPU the running short jobs may ask for
-// together beside the budget (V0.short-class).
+// together beside the budget.
 const ShortLane = 0.5
 
 // ShortYield is how long the queue's head waits before the short jobs' CPU no
-// longer counts against it (V0.short-class).
+// longer counts against it.
 const ShortYield = 10 * time.Minute
 
 // IdleShare is the CPU an idle hold counts (no heavy command and no busy
@@ -33,8 +33,8 @@ const IdleShare = 0.05
 const IdleAfter = 3 * time.Minute
 
 // Decide says whether head may start beside held, why not, and which
-// resource binds (V0.163). In order: without a provider (or capacity) the
-// fixed count n; memory short holds every job but a cheap one (V0.sim-fixes)
+// resource binds. In order: without a provider (or capacity) the
+// fixed count n; memory short holds every job but a cheap one
 // and a critical stall every job; with
 // nothing held the head starts (one job always runs); its CPU must fit the
 // free CPU budget and its memory the free memory (the memory budget less
@@ -53,11 +53,11 @@ func DecideWith(p resource.Policy, s resource.Signals, f resource.Factors, n int
 		}
 		return false, fmt.Sprintf("%d of %d heavy jobs run (this host counts jobs: no load measures)", len(held), n), ""
 	}
-	// V0.sim-fixes (2): while memory is short a cheap job still backfills
+	// while memory is short a cheap job still backfills
 	// unless the stall is critical or near oomd's limit (below), or the swap
-	// is full (V0.guard-swap: then what reads as free is the code the agents
+	// is full (then what reads as free is the code the agents
 	// run): decision 0029 section 4, a job of CheapShare or less barely
-	// touches the head's room. The load simulation (V0.load-sim) had a 0.5 GB
+	// touches the head's room. The load simulation had a 0.5 GB
 	// job wait 239 min behind one job larger than the budget.
 	backfill := false
 	if s.Headroom != nil && *s.Headroom < s.Reserve(p) {
@@ -69,7 +69,7 @@ func DecideWith(p resource.Policy, s resource.Signals, f resource.Factors, n int
 	if crit, why := s.Critical(); crit {
 		return false, why, resource.ResMem
 	}
-	if why := s.OomdWhy(); why != "" { // V0.guard-agents-stall: as the guard
+	if why := s.OomdWhy(); why != "" { // as the guard
 		return false, why, resource.ResMem
 	}
 	if len(held) == 0 {
@@ -90,7 +90,7 @@ func DecideWith(p resource.Policy, s resource.Signals, f resource.Factors, n int
 	if head.CPU > cpuFree+1e-9 {
 		return false, fmt.Sprintf("needs ≈ %.0f %% CPU, %.0f %% free", resource.Pct(head.CPU/s.CPU), max(0, resource.Pct(cpuFree/s.CPU))) + undeclaredWhy(others, s, resource.ResCPU), resource.ResCPU
 	}
-	// V0.admission-memory: the budget binds (resource.ResMem) or the real headroom
+	// the budget binds (resource.ResMem) or the real headroom
 	// does (resource.ResHeadroom), less what the running jobs may still grow.
 	memFree, memBind := f.Mem*float64(s.Memory)-float64(used.Mem), resource.ResMem
 	if s.Headroom != nil {
@@ -180,11 +180,11 @@ func EASY(now time.Time, cheap bool, wall float64, ends []time.Time) bool {
 }
 
 // ThrashFactor: the slowdown, as a multiple of the policy's SlowdownMax,
-// at which the host thrashes (V0.153); admission holds new jobs well before.
+// at which the host thrashes; admission holds new jobs well before.
 const ThrashFactor = 2.0
 
 // Thrashing says whether the host is under so much pressure that a slow
-// agent CLI is slow because of it, and why (V0.153): memory stalls at the
+// agent CLI is slow because of it, and why: memory stalls at the
 // critical level, or new jobs run ThrashFactor × SlowdownMax slower.
 func Thrashing(s resource.Signals, p resource.Policy) (bool, string) {
 	if s.Stall == resource.StallCritical {

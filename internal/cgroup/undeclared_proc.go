@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.164 section 4.5: the processes behind an undeclared episode (the
+// the processes behind an undeclared episode (the
 // job's roots and their command).
 
 import (
@@ -60,7 +60,7 @@ func BootTime(proc string) (time.Time, bool) {
 // and still be the episode's.
 const RootGrace = 15 * time.Second
 
-// Elders are the older work an episode's roots also take (V0.freeze-old-work):
+// Elders are the older work an episode's roots also take:
 // a job that started before the episode's window but holds its memory, such
 // as a long build whose memory grew slowly. An older process is a root when
 // its subtree holds at least Min bytes and it is either a Bash shell the CLI
@@ -70,7 +70,7 @@ const RootGrace = 15 * time.Second
 type Elders struct {
 	CLI int
 	Min uint64
-	// Service says a command line is a service (V0.services-not-jobs): a root
+	// Service says a command line is a service: a root
 	// whose subtree holds one is neither a root nor an elder, so the guard
 	// never freezes a service or names one as a part in a turn. nil is none.
 	Service func(cmdline string) bool
@@ -180,7 +180,7 @@ func ReadRootsWith(tr *Tree, proc, thread string, after time.Time, el Elders) []
 		return false
 	}
 	for p := range here {
-		// V0.guard-tidy: a CLI restarted during the episode (a handover) is
+		// a CLI restarted during the episode (a handover) is
 		// new too, but it is never a root: frozen, it would take its MCP
 		// servers with it. Of its children only a Bash shell is work.
 		if start[p].Before(cut) || (el.CLI > 0 && p == el.CLI) {
@@ -239,7 +239,7 @@ func Heaviest(roots []Root) (Root, bool) {
 	return best, ok
 }
 
-// MaxCommand is the longest command text kept (V0.164 4.5).
+// MaxCommand is the longest command text kept.
 const MaxCommand = 300
 
 // CommandOf is the command behind a root: the newest Bash command the gate
@@ -247,7 +247,7 @@ const MaxCommand = 300
 // else the command line itself; cut to MaxCommand characters. A command under
 // four characters matches anything and is not used.
 //
-// V0.201: the CLI runs a command quoted inside its shell wrapper, so the two
+// the CLI runs a command quoted inside its shell wrapper, so the two
 // are compared without quotes, backslashes and white space. A wrapper that
 // matches nothing gives "": its first 300 characters are only the shell's
 // environment and name no command.

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: mergetrain is a pure planning and parsing package;
+// mergetrain is a pure planning and parsing package;
 // it imports only the standard library (never testing or other fyr packages).
 func TestMergetrainImports(t *testing.T) {
 	t.Parallel()

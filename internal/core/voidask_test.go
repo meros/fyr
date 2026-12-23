@@ -14,7 +14,7 @@ import (
 func askMerge(t *testing.T, url string, now time.Time) *Thread {
 	t.Helper()
 	th := prThread(t, url, now)
-	// V0.97: a merge ask binds to the head Fyr read.
+	// a merge ask binds to the head Fyr read.
 	th, _, _, err := Reduce(th, &View{}, Input{Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: "t1",
 		Args: PR{URL: url, Repo: "acme/app", Number: 88, State: "OPEN", Checks: ChecksPass, Head: "abc1234def5678", CheckedAt: &now}}, now)
 	if err != nil {
@@ -65,7 +65,7 @@ func TestMergeAskIsVoidWhenThePRMergesElsewhere(t *testing.T) {
 	}
 }
 
-// V0.void-held-ask-and-prompts: a held merge ask whose PR merges closes as
+// a held merge ask whose PR merges closes as
 // void (not a gate failure telling the agent to ask again).
 func TestHeldMergeAskClosesAsVoidWhenPRMerges(t *testing.T) {
 	t.Parallel()
@@ -92,7 +92,7 @@ func TestHeldMergeAskClosesAsVoidWhenPRMerges(t *testing.T) {
 	}
 }
 
-// V0.136: a failed check closes a merge ask (the agent hears why); an
+// a failed check closes a merge ask (the agent hears why); an
 // open PR whose checks pass keeps it.
 func TestMergeAskStaysWhileThePRIsOpen(t *testing.T) {
 	t.Parallel()

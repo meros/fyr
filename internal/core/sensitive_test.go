@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.sensitive-pr: a sensitive merge is never approved by the repo's
+// a sensitive merge is never approved by the repo's
 // auto-merge setting; the agent's reason and the GitHub label each mark it.
 
 func sensitiveAsk(t *testing.T, url string, now time.Time, args map[string]any) *Thread {
@@ -119,7 +119,7 @@ func TestHasSensitiveLabel(t *testing.T) {
 	}
 }
 
-// V0.sensitive-done: a sensitive merge ask shows to the owner only after the
+// a sensitive merge ask shows to the owner only after the
 // agent did its precondition and said so in args.done.
 func TestSensitiveAskNeedsDone(t *testing.T) {
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
@@ -162,7 +162,7 @@ func TestSensitiveAskNeedsDone(t *testing.T) {
 	}
 }
 
-// V0.sensitive-done: the GitHub label alone keeps today's behaviour, and a
+// the GitHub label alone keeps today's behaviour, and a
 // plain merge ask needs no done.
 func TestSensitiveLabelOrPlainAskNeedsNoDone(t *testing.T) {
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)

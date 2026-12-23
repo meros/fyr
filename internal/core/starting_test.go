@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.starting-moves: a thread whose agent is starting moves without the
+// a thread whose agent is starting moves without the
 // owner; it is not finished until the agent answers.
 func TestStartingMoves(t *testing.T) {
 	t.Parallel()
@@ -63,7 +63,7 @@ func TestStartingMoves(t *testing.T) {
 	}
 }
 
-// V0.stop-while-starting: Stop is available while a thread is Starting, Settle
+// Stop is available while a thread is Starting, Settle
 // interrupts an in-flight start, and bulk settle leaves a starting thread alone.
 func TestStopAndSettleWhileStarting(t *testing.T) {
 	t.Parallel()

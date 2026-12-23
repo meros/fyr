@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.admission-blips: an instant class (a `docker ps`, learned to cost about
+// an instant class (a `docker ps`, learned to cost about
 // nothing) passes the head past the backfill cap and is no pass of it. On 9
 // Dec one waited 20 min behind 18 jobs whose head had waited over 10 min.
 func TestInstantClassBackfillsPastTheCap(t *testing.T) {

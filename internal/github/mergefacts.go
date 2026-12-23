@@ -1,6 +1,6 @@
 package github
 
-// V0.merge-brief: what Fyr reads of a PR when an agent asks to merge it: its
+// what Fyr reads of a PR when an agent asks to merge it: its
 // files (kinds and sensitive paths for the card) and, when the agent named
 // places to look at, its diff to cut those hunks from. Two gh calls at most,
 // once per merge ask.

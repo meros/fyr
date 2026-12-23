@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.prompt-fits-setup: what the agent's setup lacks, said once in its feed.
+// what the agent's setup lacks, said once in its feed.
 
 // KindSetup is the agent manager's word that the thread's agent started in
 // a setup that lacks something it needs: its Args is the [Fyr] line.

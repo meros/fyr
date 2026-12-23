@@ -61,7 +61,7 @@ func version(t *testing.T, s *Store) int {
 	return v
 }
 
-// V0.store-squash: a new store starts at BaseVersion.
+// a new store starts at BaseVersion.
 func TestOpenNewStoreIsCurrent(t *testing.T) {
 	s, _ := open(t)
 	if v := version(t, s); v != SchemaVersion() || v < BaseVersion {
@@ -69,7 +69,7 @@ func TestOpenNewStoreIsCurrent(t *testing.T) {
 	}
 }
 
-// V0.store-squash: a store below BaseVersion, or one with records and no
+// a store below BaseVersion, or one with records and no
 // version, is refused at open with the build that migrates it, and left as
 // it was.
 func TestOpenRefusesOlderStore(t *testing.T) {
@@ -168,7 +168,7 @@ func TestOpenNewerStore(t *testing.T) {
 	}
 }
 
-// V0.providers-one-form: schema 6 moves a project's top-level profile, model
+// schema 6 moves a project's top-level profile, model
 // and effort into its providers, and leaves a project's own providers and
 // every other key as they were.
 func TestMigrateProjectProvidersOneForm(t *testing.T) {
@@ -211,7 +211,7 @@ func TestMigrateProjectProvidersOneForm(t *testing.T) {
 	}
 }
 
-// V0.read-shims-migrated: schema 7 writes quiet hours stored as one window as
+// schema 7 writes quiet hours stored as one window as
 // a list, drops the View tab's mark from messages and the old decline text
 // from results, and leaves everything else as it was.
 func TestMigrateReadShims(t *testing.T) {

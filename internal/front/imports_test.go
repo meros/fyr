@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.183: the front takes its request guards from internal/httpguard
+// the front takes its request guards from internal/httpguard
 // (it once took the host's legacy count by injection); its code imports no host server.
 package front
 

@@ -18,7 +18,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// V0.release-without-gh: the updater reads a release repo over plain HTTPS,
+// the updater reads a release repo over plain HTTPS,
 // with no gh. A public repo needs no login: the API answers anonymously and
 // a release's assets download from github.com. A token, when one is at hand,
 // is sent to the API only (it raises the limit and reads a private fork).
@@ -133,8 +133,7 @@ func (r *Releases) api(ctx context.Context, path string) ([]byte, error) {
 }
 
 // apiSlim is api with slim applied to a 200's body before it is kept and
-// returned, so the cache holds only what the caller reads
-// (V0.deploy-compare-slim): a compare's answer lists every file with its
+// returned, so the cache holds only what the caller reads: a compare's answer lists every file with its
 // patch, megabytes the updater never reads. A 304 returns the slimmed body,
 // so a path must always be asked for with the same slim.
 func (r *Releases) apiSlim(ctx context.Context, path string, slim func([]byte) ([]byte, error)) ([]byte, error) {
@@ -317,7 +316,7 @@ func (r *Releases) save(ctx context.Context, u, token, to string) (int, error) {
 }
 
 // TakeEnvToken returns the token github.env put in GH_TOKEN or GITHUB_TOKEN
-// and takes both out of the environment (V0.updater-token-only). The file
+// and takes both out of the environment. The file
 // holds the updater's token, which may only read the release repo; left in
 // the environment, every gh of fyrd and of the agents would use it over gh's
 // own login, Setup would call the host signed in without repo scope, and

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.82 (1): a PR merged before its checks ended keeps being read
+// a PR merged before its checks ended keeps being read
 // until they settle, for at most 24 hours after the merge; the phase does
 // not move back, and a live change stays live.
 func TestV082MergedPRPolledUntilChecksSettle(t *testing.T) {
@@ -79,7 +79,7 @@ func TestV082MergedPRPolledUntilChecksSettle(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.82 (1): a change that landed before the poller saw its PR
+// a change that landed before the poller saw its PR
 // merged (the git observer landed it) is read until the PR is merged.
 func TestV082LandedChangeWithOpenPRIsPolled(t *testing.T) {
 	t.Parallel()
@@ -95,7 +95,7 @@ func TestV082LandedChangeWithOpenPRIsPolled(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.82 (2): a self-deploy moves the landed code changes of the
+// a self-deploy moves the landed code changes of the
 // deployed repo whose merge commit is in the build to live, observed, with
 // a deploy condition ok and the build as evidence; others stay.
 func TestV082SelfDeployMakesChangesLive(t *testing.T) {

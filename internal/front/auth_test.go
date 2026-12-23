@@ -52,7 +52,7 @@ func serveOne(h http.Handler, r *http.Request) *http.Response {
 	return w.Result()
 }
 
-// SPEC V0.130 (2): the owner socket's one-time link, opened on
+// the owner socket's one-time link, opened on
 // fyr.localhost, sets an HttpOnly, SameSite=Strict session once.
 func TestV130OnceLinkSetsTheSession(t *testing.T) {
 	t.Parallel()
@@ -92,7 +92,7 @@ func TestV130OnceLinkSetsTheSession(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (3): through Serve's socket the owner's login mints a tailnet
+// through Serve's socket the owner's login mints a tailnet
 // session (Secure: the browser is on HTTPS); with it, no second one.
 func TestV130ServeSocketMintsATailnetSession(t *testing.T) {
 	t.Parallel()
@@ -121,7 +121,7 @@ func TestV130ServeSocketMintsATailnetSession(t *testing.T) {
 	}
 }
 
-// V0.one-device-per-browser (1), (2): another install's probe of
+// another install's probe of
 // /.well-known/fyr and a file of the client make no device; the requests a page
 // sends together without a cookie make one.
 func TestServeSocketMakesOneDevicePerBrowser(t *testing.T) {
@@ -152,8 +152,7 @@ func TestServeSocketMakesOneDevicePerBrowser(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (3), (5): the same header over TCP mints nothing, and is refused
-// (V0.observe-gone).
+// the same header over TCP mints nothing, and is refused.
 func TestV130HeaderOverTCPMintsNothing(t *testing.T) {
 	t.Parallel()
 	f, st := authFront(t)
@@ -166,7 +165,7 @@ func TestV130HeaderOverTCPMintsNothing(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (4): fyr.localhost is a loopback name for the guard: a request
+// fyr.localhost is a loopback name for the guard: a request
 // there reaches the sign-in check (401), not the guard's 403.
 func TestV130FyrLocalhostPassesTheGuard(t *testing.T) {
 	t.Parallel()
@@ -198,7 +197,7 @@ func TestSignInPagesHaveDarkModeUpdatedCopyAndRetry(t *testing.T) {
 	}
 }
 
-// V0.sw-navigate-fetch: the front returns the HTML signed-out page for navigations
+// the front returns the HTML signed-out page for navigations
 // and for older service workers that stripped Sec-Fetch-Dest to "empty" while
 // keeping Accept: text/html on a non-API GET, and JSON 401 for API or non-HTML fetches.
 func TestSignedOutHTMLVsJSON(t *testing.T) {
@@ -289,7 +288,7 @@ func TestSignedOutHTMLVsJSON(t *testing.T) {
 	}
 }
 
-// V0.revoke-stream-toctou: if a device is revoked between withAuth's Lookup and
+// if a device is revoked between withAuth's Lookup and
 // serveStream's streams.add, serveStream refuses it instead of leaving an open
 // stream behind.
 func TestServeStreamRefusesRevokedAfterAuth(t *testing.T) {

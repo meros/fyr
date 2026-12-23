@@ -114,7 +114,7 @@ type Checker struct {
 	ToolsDir    string
 	ServeTarget string // "http://127.0.0.1:PORT" on macOS, "unix:<data>/serve.sock" on Linux
 	// ForwardTargets: each forward port of this front and the socket Tailscale
-	// Serve proxies it to (V0.forwarded-ports); none where Serve cannot reach
+	// Serve proxies it to; none where Serve cannot reach
 	// the front's sockets (macOS) or the front forwards nothing.
 	ForwardTargets map[int]string
 	TLSOn          bool
@@ -188,7 +188,7 @@ func (c *Checker) run(ctx context.Context, name string, args ...string) (string,
 	if c.Exec != nil {
 		return c.Exec(ctx, name, args...)
 	}
-	// V0.review-hangs (7): a timeout kills what the command started too
+	// a timeout kills what the command started too
 	// (gh repo clone's git, tailscale's helpers), and a git call gets the
 	// environment every Fyr git call shares (git.Env).
 	cmd := proc.Command(ctx, name, args...)
@@ -503,7 +503,7 @@ func (c *Checker) checkPhone(ctx context.Context) Step {
 		serveOn := c.tailscaleServeActive(ctx)
 		detail["serveOn"] = serveOn
 		if missing := c.serveMissing(ctx, c.forwardPorts()); serveOn && len(missing) > 0 {
-			// V0.forwarded-ports: Fyr is published, its forward ports are not.
+			// Fyr is published, its forward ports are not.
 			detail["forwardMissing"] = missing
 			return Step{
 				ID:       "phone",
@@ -687,7 +687,7 @@ func (c *Checker) Fix(ctx context.Context, action string, args map[string]any) (
 		if err := serve(7443, c.ServeTarget); err != nil {
 			return nil, err
 		}
-		// V0.forwarded-ports: each forward port has its own entry and socket.
+		// each forward port has its own entry and socket.
 		for _, p := range c.forwardPorts() {
 			if err := serve(p, c.ForwardTargets[p]); err != nil {
 				return nil, err
@@ -761,7 +761,7 @@ func (c *Checker) startGHLogin() (GHAuthState, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	// proc.Command: the timeout or a cancel kills gh and what it started, and
-	// Wait gives up on the output pipe WaitDelay later (V0.review-hangs (7)).
+	// Wait gives up on the output pipe WaitDelay later.
 	cmd := proc.Command(ctx, ghPath, "auth", "login", "-h", "github.com", "-p", "https", "-w", "-s", "repo,read:org")
 	cmd.Env = append(os.Environ(), "BROWSER=true", "GH_PROMPT_DISABLED=0")
 	// Send a newline so gh passes "Press Enter to open github.com in your browser..."
@@ -789,7 +789,7 @@ func (c *Checker) startGHLogin() (GHAuthState, error) {
 	var once sync.Once
 	signalCode := func() { once.Do(func() { close(gotCode) }) }
 
-	// V0.updater-token-only: the last line gh printed goes into a failure's
+	// the last line gh printed goes into a failure's
 	// error, so the card says why ("exit status 1" alone said nothing).
 	var last string
 	scanned := make(chan struct{})

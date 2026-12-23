@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.fresh-ci: what a PR's green checks say about the main they tested.
+// what a PR's green checks say about the main they tested.
 
 // trainMain is how a merge train's local/test names the main it built on
 // (scripts/merge-queue.sh: "passed in merge train <sha> on main <sha> …").

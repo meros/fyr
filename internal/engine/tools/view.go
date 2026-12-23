@@ -12,13 +12,13 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// The live view's tools (SPEC 0.5 V0.37): view_publish, view_state and
+// The live view's tools: view_publish, view_state and
 // view_unchanged.
 
 // viewHost is what the view tools need beyond Apply.
 type viewHost interface {
 	// ViewOff refuses a view tool while the thread's live view is off. Every
-	// thread lists the view tools (V0.107): the CLI reads the tool list once,
+	// thread lists the view tools: the CLI reads the tool list once,
 	// when the process starts, so a process that started before the owner
 	// turned the view on could otherwise never fill it.
 	ViewOff(thread string) error

@@ -1,7 +1,7 @@
 package core
 
-// The owner's corrections (SPEC V0.101, decision 0024 section 6, slice 5):
-// Refresh now, Done (V0.98) and Abandon on every card, a thread change or a
+// The owner's corrections (decision 0024 section 6, slice 5):
+// Refresh now, Done and Abandon on every card, a thread change or a
 // host record, each an owner Input with a receipt. An override shows on the
 // card ("abandoned by you", "marked done by you") and blocks later agent
 // writes to that field (rights.go, ReportChange).
@@ -44,7 +44,7 @@ func init() {
 		Apply: changeRefresh})
 }
 
-// recordEnd is the owner's Abandon on a host record (V0.101): the record
+// recordEnd is the owner's Abandon on a host record: the record
 // ends as abandoned by the owner and is done.
 func recordEnd(rs []*Change, in Input, now time.Time) (before, after *Change, err error) {
 	id := strings.TrimSpace(mapArgs(in).Str("change"))

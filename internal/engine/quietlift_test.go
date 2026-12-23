@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.quiet-lift: project.update {quietLift} lifts the quiet of a project in
+// project.update {quietLift} lifts the quiet of a project in
 // its window: the thread and the project carry no quietUntil until the lift
 // ends, the change is sent at once, the tick sends the quiet back when the
 // lift ends, and quiet started by hand ends a lift.

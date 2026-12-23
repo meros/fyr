@@ -26,7 +26,7 @@ func (p *fakeProcs) counts() (int, int) {
 	return p.froze, p.thawed
 }
 
-// V0.freeze-all: the owner's freeze holds a message in the conversation, starts
+// the owner's freeze holds a message in the conversation, starts
 // no agent, says why the thread waits, and the thaw delivers it.
 func TestFreezeAllHoldsMessagesUntilTheThaw(t *testing.T) {
 	t.Parallel()

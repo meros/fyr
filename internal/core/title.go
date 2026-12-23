@@ -9,12 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-// Regenerate title (V0.108): Fyr asks a small model for a new thread title
+// Regenerate title: Fyr asks a small model for a new thread title
 // from the conversation so far. The owner's press replaces any title; the
 // agent's request (thread_rename {regenerate: true}) keeps a name the owner
 // gave. The engine makes the call; its result comes back as KindTitleMade.
 
-// Automatic titles (V0.auto-title): a thread whose title came from its first
+// Automatic titles: a thread whose title came from its first
 // message gets a made title twice, by itself: once early in its first run
 // (TitleAutoStart: StartTitleAfter into it, or at its end if that is
 // sooner), so a vague or image-only first message is named from what the
@@ -30,10 +30,9 @@ const (
 	// TitleAutoDone: both were asked (or the goal came first).
 	TitleAutoDone = "done"
 	// TitleAutoAgain: the goal title found no conversation to read; it is
-	// asked again at the end of the next run (V0.press-thread-title (3)).
+	// asked again at the end of the next run.
 	TitleAutoAgain = "again"
-	// TitleAutoEmpty: the thread started with no message
-	// (V0.empty-thread-start); its first message names it, as
+	// TitleAutoEmpty: the thread started with no message; its first message names it, as
 	// TitleAutoFirst.
 	TitleAutoEmpty = "empty"
 )
@@ -71,7 +70,7 @@ func PressBrief(text string) (label, prompt string, ok bool) {
 
 // PlaceholderTitle is a thread's title until a model makes one: the first
 // message's line (TitleFrom), or the press's label when a press started
-// the thread (V0.press-thread-title (2)).
+// the thread.
 func PlaceholderTitle(text string) string {
 	if label, _, ok := PressBrief(text); ok && label != "" {
 		return TitleFrom(label)
@@ -79,7 +78,7 @@ func PlaceholderTitle(text string) string {
 	return TitleFrom(text)
 }
 
-// ByFyr is the made title Fyr asked for by itself (V0.auto-title).
+// ByFyr is the made title Fyr asked for by itself.
 const ByFyr = "fyr"
 
 // KindTitleMade is the result of a title call the owner or Fyr started.
@@ -100,7 +99,7 @@ type TitleMade struct {
 	// Auto is the moment of an automatic title: TitleAutoStart or TitleAutoGoal.
 	Auto string `json:"auto,omitempty"`
 	// Again: the call failed because the thread had no conversation yet,
-	// so a goal title stays due (V0.press-thread-title (3)).
+	// so a goal title stays due.
 	Again bool `json:"again,omitempty"`
 }
 
@@ -125,9 +124,9 @@ func reduceTitleMade(r Rec, in Input, _ time.Time) (Result, error) {
 		}
 		if x.By == ByFyr {
 			if x.Again && x.Auto == TitleAutoGoal && r.T.TitleBy == "" && r.T.TitleAuto == TitleAutoDone {
-				r.T.TitleAuto = TitleAutoAgain // V0.press-thread-title (3): asked again at the next run's end
+				r.T.TitleAuto = TitleAutoAgain // asked again at the next run's end
 			}
-			return Result{}, nil // V0.auto-title (4): nobody asked, so a failure is quiet; the title stays
+			return Result{}, nil // nobody asked, so a failure is quiet; the title stays
 		}
 		return Result{Events: []Event{{"effect.error", map[string]any{"kind": "title", "error": TitleFailed(why)}}}}, nil
 	}
@@ -141,7 +140,7 @@ func reduceTitleMade(r Rec, in Input, _ time.Time) (Result, error) {
 	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByOwner, "regenerated": true}}}}, nil
 }
 
-// autoTitleMade lands an automatic title (V0.auto-title (3)): only while
+// autoTitleMade lands an automatic title: only while
 // nobody has named the thread, also when they did while the call ran. The
 // title stays Fyr's (titleBy ""), so the agent's and the owner's rename and
 // the next automatic title may still replace it.
@@ -153,12 +152,11 @@ func autoTitleMade(t *Thread, x TitleMade, title string) Result {
 	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByFyr, "auto": x.Auto}}}}
 }
 
-// StartTitleAfter is how far into the first run the start title is asked
-// (V0.auto-title-timely (1)): long enough for the agent to have read and
+// StartTitleAfter is how far into the first run the start title is asked: long enough for the agent to have read and
 // said something, short of the minutes a first run often takes.
 const StartTitleAfter = 45 * time.Second
 
-// titleAutoAfter asks for the automatic titles (V0.auto-title (1), (2)):
+// titleAutoAfter asks for the automatic titles:
 // StartTitleAfter into the thread's first run (on the agent's next message)
 // or at its end, and when its first change appears or it settles. Each is
 // asked once; the goal's makes the start's moot.
@@ -172,7 +170,7 @@ func titleAutoAfter(before, t *Thread, in Input, now time.Time) []Effect {
 		t.TitleAuto = TitleAutoDone
 		return []Effect{{Kind: EffectTitle, TitleFx: &TitleFx{TitleAuto: TitleAutoGoal}}}
 	case t.TitleAuto == TitleAutoAgain && in.Kind == KindRunEnded && before.Running && !t.Running:
-		t.TitleAuto = TitleAutoDone // V0.press-thread-title (3)
+		t.TitleAuto = TitleAutoDone
 		return []Effect{{Kind: EffectTitle, TitleFx: &TitleFx{TitleAuto: TitleAutoGoal}}}
 	case t.TitleAuto == TitleAutoFirst && in.Kind == KindRunEnded && before.Running && !t.Running,
 		t.TitleAuto == TitleAutoFirst && in.Kind == KindDigest && t.Running && t.RunStartedAt != nil && now.Sub(*t.RunStartedAt) >= StartTitleAfter:
@@ -192,7 +190,7 @@ func TitleFailed(why string) string {
 }
 
 // thinkBlock is a reasoning block a model may write before its answer, over
-// several lines; thinkTag is a think tag left anywhere (V0.title-think).
+// several lines; thinkTag is a think tag left anywhere.
 var (
 	thinkBlock = regexp.MustCompile(`(?is)^\s*<think>.*?</think>`)
 	thinkTag   = regexp.MustCompile(`(?i)</?think>`)
@@ -230,13 +228,12 @@ func CleanTitle(s string) string {
 	return line
 }
 
-// placeholderChars is the longest first title before the made one
-// (V0.auto-title (6)).
+// placeholderChars is the longest first title before the made one.
 const placeholderChars = 60
 
 // TitleFrom makes a first title from the first line of a prompt: the line,
 // or its first sentence when the line is long, else the line cut at a word
-// to placeholderChars. It stands until the start title (V0.auto-title).
+// to placeholderChars. It stands until the start title.
 func TitleFrom(text string) string {
 	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(text), "\n", 2)[0])
 	if line == "" {
@@ -270,10 +267,10 @@ func init() {
 		}})
 }
 
-// MaxTitle is the longest thread title in characters (V0.69).
+// MaxTitle is the longest thread title in characters.
 const MaxTitle = 80
 
-// reduceRetitle is the agent's thread_rename (V0.69): one trimmed line of at
+// reduceRetitle is the agent's thread_rename: one trimmed line of at
 // most MaxTitle characters; a name the owner gave is kept.
 func reduceRetitle(r Rec, in Input, _ time.Time) (Result, error) {
 	a, _ := in.Args.(map[string]any)
@@ -291,7 +288,7 @@ func reduceRetitle(r Rec, in Input, _ time.Time) (Result, error) {
 	if r.T.Title == title && r.T.TitleBy == ByAgent {
 		return Result{}, nil
 	}
-	// V0.auto-title (1): the agent's rename to the title Fyr made still
+	// the agent's rename to the title Fyr made still
 	// makes it the agent's, so Fyr's goal title keeps it.
 	r.T.Title, r.T.TitleBy = title, ByAgent
 	return Result{Events: []Event{{"thread.renamed", map[string]any{"title": title, "by": ByAgent}}}}, nil

@@ -150,7 +150,7 @@ func TestEvents(t *testing.T) {
 	}
 }
 
-// SPEC V0.remove-t3 (#68): a thread stored with t3Id and source loads without
+// a thread stored with t3Id and source loads without
 // error, keeps its thread data and Claude session, and saves without those fields.
 func TestStoreDropsT3FieldsOnSave(t *testing.T) {
 	s, _ := open(t)

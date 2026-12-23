@@ -36,7 +36,7 @@ func wakes(e *Engine, id string) int {
 	return n
 }
 
-// SPEC V0.gate-pool-one-turn: once memory is fine, a pool grant is the
+// once memory is fine, a pool grant is the
 // gate's release for that thread. On 1 Dec a thread was told "admitted now",
 // ran the command within seconds, and the gate held it "one at a time
 // (0 ahead)" because other threads still waited for its paced release.
@@ -76,7 +76,7 @@ func TestGatePoolOneTurnAGrantAfterRecoveryIsTheGatesRelease(t *testing.T) {
 	}
 }
 
-// SPEC V0.gate-pool-one-turn: a pool grant while memory is short, when the
+// a pool grant while memory is short, when the
 // gate holds every new heavy command, goes on the gate's hold with the
 // admission kept; the gate's release is the thread's one wake.
 func TestGatePoolOneTurnAGrantWhileShortWaitsAtTheGateAndWakesOnce(t *testing.T) {
@@ -117,7 +117,7 @@ func TestGatePoolOneTurnAGrantWhileShortWaitsAtTheGateAndWakesOnce(t *testing.T)
 	}
 }
 
-// SPEC V0.gate-pool-one-turn: a thread the gate held whose admission ended
+// a thread the gate held whose admission ended
 // meanwhile goes into the pool's queue at its release, not back to its agent
 // to be queued there. On 1 Dec a thread was told "Memory has recovered", ran
 // the command, and the pool queued it with 4 ahead.

@@ -16,7 +16,7 @@ import (
 
 // SocketPath is where an install's socket called name lives: <data>/name,
 // or a short path in the runtime folder when that one is too long for a
-// Unix socket (as the runner's, V0.90).
+// Unix socket (as the runner's).
 func SocketPath(data, name string) string {
 	p := filepath.Join(data, name)
 	if len(p) < 100 {
@@ -30,7 +30,7 @@ func SocketPath(data, name string) string {
 	return filepath.Join(dir, "fyr-"+hex.EncodeToString(sum[:6])+"-"+name)
 }
 
-// OwnerSocket is the owner socket's name (V0.130 (1)).
+// OwnerSocket is the owner socket's name.
 const OwnerSocket = "owner.sock"
 
 // OwnerClient is an HTTP client that reaches the owner socket at sock (see
@@ -43,7 +43,7 @@ func OwnerClient(sock string, timeout time.Duration) *http.Client {
 		}}}
 }
 
-// ServeSocket is where Tailscale Serve proxies the browser (V0.130 (3)).
+// ServeSocket is where Tailscale Serve proxies the browser.
 const ServeSocket = "serve.sock"
 
 // ListenUnix listens on a Unix socket made with mode 0600. A stale socket
@@ -68,7 +68,7 @@ func ListenUnix(path string) (net.Listener, error) {
 }
 
 // OwnerListener accepts only connections whose peer is fyrd's own user or
-// root (V0.130 (1)); any other is closed and logged.
+// root; any other is closed and logged.
 type OwnerListener struct{ net.Listener }
 
 func (l OwnerListener) Accept() (net.Conn, error) {

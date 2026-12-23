@@ -12,14 +12,14 @@ import (
 	"github.com/meros/fyr/internal/fsutil"
 )
 
-// The limits (SPEC 0.5 V0.147).
+// The limits.
 const (
 	// StallAfter: a watched lock held, or an operation running, this long
 	// is a stall: the dump is written and the owner told.
 	StallAfter = 10 * time.Second
 	// ExitAfter: a critical lock (the engine's) held this long ends fyrd
 	// after its dump; the launcher starts it again and the runner keeps
-	// the agents (V0.90). V0.181: a last resort. Until then the front
+	// the agents. a last resort. Until then the front
 	// shows the stuck host offline and keeps serving the other hosts, the
 	// browsers' streams and the peer links (it was 2 minutes).
 	ExitAfter = 10 * time.Minute

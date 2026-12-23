@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// hostName is how the heavy-job answers name this host (V0.163).
+// hostName is how the heavy-job answers name this host.
 func (e *Engine) hostName() string {
 	if e.HostName != "" {
 		return e.HostName
@@ -14,7 +14,7 @@ func (e *Engine) hostName() string {
 	return "this host"
 }
 
-// jobShare is a job's share of the host in words (V0.163): CPU and memory
+// jobShare is a job's share of the host in words: CPU and memory
 // apart, or one share on a host that counts jobs.
 func jobShare(s resource.Snapshot, owner string) string {
 	for _, h := range append(s.Held, s.Waiting...) {

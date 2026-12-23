@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.stop-ends-background, reproduced from thread t_409a8a489de9014b: a
+// reproduced from thread t_409a8a489de9014b: a
 // background subagent kept writing after the main turn ended; Fyr read its
 // messages as a turn of the agent, so the thread showed Running and offered
 // Stop. The owner's Stop then made the CLI kill every background agent, the
@@ -33,7 +33,7 @@ func TestSubagentOutputIsNotARun(t *testing.T) {
 	}
 }
 
-// V0.stop-ends-background: the owner's Stop during a run also ends the
+// the owner's Stop during a run also ends the
 // background agents (the CLI's interrupt kills them). The task reads as
 // stopped, never finished, and the agent is told with its next message
 // which one ended, so it can start it again.
@@ -51,10 +51,10 @@ func TestStopNamesTheBackgroundAgentsItEnded(t *testing.T) {
 	if r := h.cmd("thread.interrupt", id, nil); !r.OK {
 		t.Fatalf("interrupt: %+v", r)
 	}
-	// V0.stop-background-test-flake: V0.task-end-once updates Thread.Tasks on
-	// task_updated but defers the timeline's ended line until task_notification
-	// arrives with the summary (or TaskEndGrace), so wait for both the terminal
-	// status and the notification's summary.
+	// Thread.Tasks updates on task_updated, while the timeline's ended line is
+	// deferred until task_notification arrives with the summary (or
+	// TaskEndGrace), so wait for both the terminal status and the
+	// notification's summary.
 	th := h.wait(id, "the background agent ended with its notification", func(t core.Thread, _ core.Attention) bool {
 		for _, k := range t.Tasks {
 			if k.ID == "ag2" {
@@ -72,7 +72,7 @@ func TestStopNamesTheBackgroundAgentsItEnded(t *testing.T) {
 	if strings.Contains(taskEvents, `"status":"killed"`) {
 		t.Fatal("the timeline carries the CLI's killed, which the strip reads as finished")
 	}
-	// V0.task-end-once: task_updated followed by task_notification emits one
+	// task_updated followed by task_notification emits one
 	// ended timeline line with the summary, never a blank duplicate before it.
 	if n := strings.Count(taskEvents, `"kind":"ended"`); n != 1 || !strings.Contains(taskEvents, `"summary":"Audit sources"`) {
 		t.Fatalf("ended task events = %d, want 1 with summary:\n%s", n, taskEvents)

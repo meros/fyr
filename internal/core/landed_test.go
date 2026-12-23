@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.70 (1): a landed change blocks only for a failure recorded
+// a landed change blocks only for a failure recorded
 // after it landed. The live case (15 Nov): the agent reported claude-review
 // failed and the change landed in the same call; the thread stayed Blocked.
 func TestLandedChangeBlocksOnlyForLaterFailures(t *testing.T) {
@@ -35,7 +35,7 @@ func TestLandedChangeBlocksOnlyForLaterFailures(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.70 (1): a failure reported in the same call as the landing
+// a failure reported in the same call as the landing
 // happened after it (a health check after an apply) and blocks.
 func TestFailureWithTheLandingBlocks(t *testing.T) {
 	t.Parallel()
@@ -50,7 +50,7 @@ func TestFailureWithTheLandingBlocks(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.70 (2): change_open for a code change on a branch that
+// change_open for a code change on a branch that
 // already has a code change in the same repo returns that change.
 func TestOpenCodeChangeJoinsItsBranch(t *testing.T) {
 	t.Parallel()

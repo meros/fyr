@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// V0.quota-account-out: a quota stop with a reset marks the account out on
+// a quota stop with a reset marks the account out on
 // every thread that runs on it, so they read one reset, keep the owner's
 // messages for it, and can be handed over together.
 
@@ -178,8 +178,7 @@ type MoveResult struct {
 	Skipped map[string]string `json:"skipped,omitempty"`
 }
 
-// HandoverThreads moves a set of threads to one provider (V0.quota-account-out
-// (3)): each goes down the one path as its own thread.handover from src, so
+// HandoverThreads moves a set of threads to one provider: each goes down the one path as its own thread.handover from src, so
 // each gets the guard, the rung and the record it would get alone. A thread
 // already on profile stays. cmdID makes each thread's command idempotent.
 // The owner's bulk Hand over calls it; an automatic move to a fallback

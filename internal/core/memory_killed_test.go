@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.oom-group-job: a kill for memory in a thread's job/, undeclared/ or
+// a kill for memory in a thread's job/, undeclared/ or
 // cli/ reaches its agent as one [Fyr] line at its next turn, with the
 // class's peak; a freeze of the killed work ends.
 func TestMemoryKilledTellsTheAgentOnce(t *testing.T) {

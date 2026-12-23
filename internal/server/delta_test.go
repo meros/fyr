@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.38: after the first full thread, the stream sends thread.patch
+// after the first full thread, the stream sends thread.patch
 // against what this connection already has; GET /api/threads/{id} gives the
 // whole thread when a client's copy does not match the patch's base.
 func TestStreamSendsThreadPatches(t *testing.T) {
@@ -80,7 +80,7 @@ func TestStreamSendsThreadPatches(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.38: GET /api/state?since=REV lists only threads changed after REV,
+// GET /api/state?since=REV lists only threads changed after REV,
 // so a client with a stored copy fetches the difference.
 func TestStateSince(t *testing.T) {
 	t.Parallel()
@@ -133,7 +133,7 @@ func TestStateSince(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.39: the deploy's progress is in the state (a reloaded page sees it at
+// the deploy's progress is in the state (a reloaded page sees it at
 // once) and on the stream; a finished one fades from the state after a while.
 func TestDeployProgressInState(t *testing.T) {
 	t.Parallel()
@@ -156,7 +156,7 @@ func TestDeployProgressInState(t *testing.T) {
 	}
 }
 
-// V0.state-index: GET /api/state?index=1 lists every thread as id, rev and
+// GET /api/state?index=1 lists every thread as id, rev and
 // state and no thread; ?ids=a,b answers those threads only, so a device that
 // diffs the index fetches just the threads it lacks or holds out of date.
 func TestStateIndex(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/kvstore"
 )
 
-// V0.rerun-classes (decision 0036 (F)): the command classes the owner marked
+// decision 0036 (F): the command classes the owner marked
 // rerunnable on this host (Settings → Automation). Under the memory guard such
 // a job may be killed instead of frozen and run again. None by default.
 

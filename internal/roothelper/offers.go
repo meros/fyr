@@ -11,7 +11,7 @@ import (
 )
 
 // An offer is a Run as root key a front sent to this host for the owner to
-// add here (V0.root-any-host). It approves nothing: the file is the owner's
+// add here. It approves nothing: the file is the owner's
 // user's, and only root's own proof puts a key in the helper's list.
 
 const (

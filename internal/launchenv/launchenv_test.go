@@ -38,7 +38,7 @@ func TestScrub(t *testing.T) {
 	}
 }
 
-// V0.agent-env: Without drops just the names it is given, keeping the rest.
+// Without drops just the names it is given, keeping the rest.
 func TestWithoutDropsOnlyTheNamesGiven(t *testing.T) {
 	in := []string{"PATH=/bin", "ANTHROPIC_BASE_URL=https://somewhere.example", "ANTHROPIC_MODEL=m", "HOME=/home/me"}
 	got := Without(in, []string{"ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL"})

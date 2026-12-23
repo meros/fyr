@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// Found is a login, endpoint or key found on this host (V0.50). Detection
+// Found is a login, endpoint or key found on this host. Detection
 // reads; it never changes anything, never runs a program and never keeps
 // a secret value: a key is known by where it is (KeyRef), not by value.
 type Found struct {
@@ -51,7 +51,7 @@ type Host struct {
 
 // Detect lists what can be imported: each built-in CLI's logins (its
 // cli.Caps.Logins), then the endpoint keys in fyrd's environment
-// (cli.Caps.EnvKeys) (V0.cli-caps).
+// (cli.Caps.EnvKeys).
 func Detect(h Host) []Found {
 	if h.Getenv == nil {
 		h.Getenv = os.Getenv
@@ -101,7 +101,7 @@ func detectLogins(h Host, ad cli.Adapter) []Found {
 		if st, err := os.Stat(d); err != nil || !st.IsDir() {
 			continue
 		}
-		// The folder under the home: ".claude", or ".pi/agent" (V0.pi-adapter).
+		// The folder under the home: ".claude", or ".pi/agent".
 		base, err := filepath.Rel(h.Home, d)
 		if err != nil {
 			base = filepath.Base(d)

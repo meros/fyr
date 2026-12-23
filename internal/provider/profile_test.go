@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.45: where a profile's CLI keeps its sessions.
+// where a profile's CLI keeps its sessions.
 func TestConfigDirPath(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	h, _ := os.UserHomeDir()
@@ -39,7 +39,7 @@ func TestConfigDirPath(t *testing.T) {
 	}
 }
 
-// Decision 0046, V0.provider-policy: Profile exposes non-secret AuthKind on the
+// Decision 0046, Profile exposes non-secret AuthKind on the
 // wire while keeping Auth (secret name, config details) excluded via json:"-".
 func TestProfileAuthKindJSON(t *testing.T) {
 	t.Parallel()
@@ -66,7 +66,7 @@ func TestProfileAuthKindJSON(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: provider.update accepts groups alongside
+// Decision 0047, provider.update accepts groups alongside
 // projects, and DTO and Profile expose Groups on the wire.
 func TestProviderGroupsUpdateAndDTO(t *testing.T) {
 	t.Parallel()

@@ -26,7 +26,7 @@ func playbookProject(t *testing.T) (*harness, string, string) {
 	return h, pid, th
 }
 
-// V0.project-playbook: project_learn writes the playbook of the thread's
+// project_learn writes the playbook of the thread's
 // project and reads it back; a probe waits for the owner; the owner's entry
 // is kept; ownerAsked makes the entry the owner's, its probe allowed.
 func TestProjectLearnTool(t *testing.T) {
@@ -80,7 +80,7 @@ func TestProjectLearnTool(t *testing.T) {
 	}
 }
 
-// V0.project-playbook: after a merge Fyr runs the stages' probes itself, on
+// after a merge Fyr runs the stages' probes itself, on
 // a settled thread too, each stage until it holds the commit; the change
 // moves through them and is live at the live stage.
 func TestProbesMoveAMergedChange(t *testing.T) {
@@ -124,7 +124,7 @@ func TestProbesMoveAMergedChange(t *testing.T) {
 		}
 		return "not yet", 1, nil
 	}
-	guardDeps(t, h.e) // V0.182: RunProbe runs without e.mu
+	guardDeps(t, h.e) // RunProbe runs without e.mu
 	// GitHub has no deployment for this repo: the watch stays for the probes.
 	PRWatch{E: h.e}.ObserveDeploy(th, firstChange(h, th).ID, core.DeployObs{None: true})
 	if n := h.e.ProbeOnce(context.Background()); n != 2 || len(ran) != 2 || !slices.Contains(ran, "dev "+probeSHA) {
@@ -169,7 +169,7 @@ func firstChange(h *harness, th string) core.Change {
 	return x.Changes[0]
 }
 
-// V0.project-playbook: the owner's "Learn from the repository" starts a
+// the owner's "Learn from the repository" starts a
 // thread in the project's folder with the brief.
 func TestPlaybookRun(t *testing.T) {
 	t.Parallel()
@@ -187,7 +187,7 @@ func TestPlaybookRun(t *testing.T) {
 	}
 }
 
-// V0.playbook-moments: with no model asked, a change that reaches a stage
+// with no model asked, a change that reaches a stage
 // the owner checks puts its thread in Your move with a question; "Looks
 // good" brings the Run card of the next stage's deploy command; an agent's
 // finding on the owner's entry is a suggestion.
@@ -241,7 +241,7 @@ func TestStageMomentsOnTheHost(t *testing.T) {
 	}
 }
 
-// V0.playbook-moments: a merge whose watch ends with the probe never having
+// a merge whose watch ends with the probe never having
 // seen it counts on the stage; the next merge the probe sees clears it.
 func TestProbeMissCountsAndClears(t *testing.T) {
 	t.Parallel()
@@ -289,7 +289,7 @@ func TestProbeMissCountsAndClears(t *testing.T) {
 	}
 }
 
-// V0.playbook-probe-health: a stage keeps what its probe last said, written
+// a stage keeps what its probe last said, written
 // when the answer changes; a probe stopped at the limit or one that cannot
 // run is broken, and one stuck probe does not hold the others back.
 func TestProbeAnswersAreKeptAndRunTogether(t *testing.T) {

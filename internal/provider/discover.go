@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// The limits of a models request (V0.120).
+// The limits of a models request.
 const (
 	fetchTimeout  = 15 * time.Second
 	fetchMaxBytes = 2 << 20

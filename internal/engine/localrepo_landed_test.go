@@ -47,7 +47,7 @@ func phaseOf(e *Engine, th, key string) (core.Phase, string) {
 	return c.Phase, c.PhaseBy
 }
 
-// V0.local-repo-landed (1): in a repo with no remote, a change opened with
+// in a repo with no remote, a change opened with
 // a worktree gets a record of its branch against the local main, follows
 // it, and lands when the branch is merged into main by a command the agent
 // did not run (a Run card, another thread) and the thread's git is read.
@@ -88,7 +88,7 @@ func TestLocalRepoMergeLandsWorktreeChange(t *testing.T) {
 	}
 }
 
-// V0.local-repo-landed (2): a change opened while its repo had no remote
+// a change opened while its repo had no remote
 // (named by its folder, base HEAD) follows its worktree's record once a
 // remote is added (named host/owner/name), and lands when its branch is
 // merged locally and pushed to origin's main.
@@ -128,7 +128,7 @@ func TestRemoteAddedLaterStillLandsWorktreeChange(t *testing.T) {
 	}
 }
 
-// V0.local-repo-landed (3): a change that never followed the record of its
+// a change that never followed the record of its
 // worktree (it was opened before its repo had a remote, and an older Fyr
 // did not match the two) while that record landed, lands at the thread's
 // next git read.

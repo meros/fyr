@@ -14,7 +14,7 @@ import (
 
 // reservePort gives a loopback port that an install keeps across its restarts (its
 // peer port, its host port), and release, called once no process listens on it
-// any more (V0.port-race).
+// any more.
 //
 // A port the kernel chose with :0 cannot be kept that way: between the stop and the
 // next start it is free, and any listen on :0 (the restarted fyrd's own HTTP

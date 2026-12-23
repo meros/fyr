@@ -18,8 +18,7 @@ import (
 type Store struct {
 	db  *sql.DB // writer pool (MaxOpenConns=1, BEGIN IMMEDIATE)
 	rdb *sql.DB // read-only WAL pool (mode=ro, MaxOpenConns=4); equals db for OpenMemory
-	// slim are the threads the engine keeps as their row only
-	// (V0.cold-threads-engine): a write of one is refused, so a row can
+	// slim are the threads the engine keeps as their row only: a write of one is refused, so a row can
 	// never be stored over its full record. Under slimMu, a leaf lock.
 	slimMu sync.Mutex
 	slim   map[string]bool
@@ -45,7 +44,7 @@ type PruneResult struct {
 	UsageSeen int64
 }
 
-// ErrSlim refuses a write of a cold thread's row (V0.cold-threads-engine).
+// ErrSlim refuses a write of a cold thread's row.
 var ErrSlim = errors.New("store: refused to write a cold thread's row over its record")
 
 // MarkSlim records that the engine keeps thread id as its row only, or (on
@@ -102,8 +101,7 @@ CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user TEXT NOT NU
 `
 
 // dsn is the SQLite URI of the database file at path with Fyr's writer pragmas
-// (WAL mode, busy timeout, BEGIN IMMEDIATE transactions). The path is escaped
-// (V0.review-robust (7)): a '?' or '#' in it would otherwise end the file name
+// (WAL mode, busy timeout, BEGIN IMMEDIATE transactions). The path is escaped: a '?' or '#' in it would otherwise end the file name
 // and start the query.
 func dsn(path string) string {
 	u := url.URL{Scheme: "file", Path: path,
@@ -155,7 +153,7 @@ func openDSN(uri string) (*Store, error) {
 		return nil, fmt.Errorf("schema: %w", err)
 	}
 	s := &Store{db: db, rdb: db}
-	if err := s.migrate(time.Now()); err != nil { // V0.versioned-store
+	if err := s.migrate(time.Now()); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -249,7 +247,7 @@ func (tx *Tx) PutThreadJSON(id string, b []byte) error {
 
 // DeleteThread removes a thread, its views and its events. Used only to roll
 // back a freshly imported thread whose target session could not start
-// (decision 0039, V0.trans-host-handover).
+// (decision 0039).
 func (tx *Tx) DeleteThread(id string) error {
 	for _, q := range []string{`DELETE FROM threads WHERE id=?`, `DELETE FROM views WHERE entity=?`, `DELETE FROM events WHERE subject=?`} {
 		if _, err := tx.tx.Exec(q, id); err != nil {
@@ -440,7 +438,7 @@ func (s *Store) Threads() ([]*core.Thread, error) {
 }
 
 // Thread reads one thread as Threads does, or nil when the store has none
-// (V0.cold-threads-engine: a cold thread's full record).
+// (a cold thread's full record).
 func (s *Store) Thread(id string) (*core.Thread, error) {
 	var d string
 	switch err := s.rdb.QueryRow(`SELECT data FROM threads WHERE id=?`, id).Scan(&d); {
@@ -567,7 +565,7 @@ func (s *Store) Snapshot(path string) error {
 	return err
 }
 
-// PushSub is one stored Web Push subscription (SPEC 0.5 V0.15).
+// PushSub is one stored Web Push subscription.
 type PushSub struct {
 	Endpoint, User, Device string
 	Sub                    json.RawMessage
@@ -662,7 +660,7 @@ func (tx *Tx) DeleteProject(id string) error {
 	return err
 }
 
-// PutGoal stores or replaces a goal (V0.goals-record).
+// PutGoal stores or replaces a goal.
 func (tx *Tx) PutGoal(g *core.Goal) error {
 	b, err := json.Marshal(g)
 	if err != nil {
@@ -804,8 +802,7 @@ func (tx *Tx) PutProvider(id string, pos int, data []byte) error {
 	return err
 }
 
-// PutProvider stores a provider's settings as JSON at a position (SPEC 0.5
-// V0.50). The caller passes data without secrets; the table is additive.
+// PutProvider stores a provider's settings as JSON at a position. The caller passes data without secrets; the table is additive.
 func (s *Store) PutProvider(id string, pos int, data []byte) error {
 	_, err := s.db.Exec(`INSERT INTO providers(id,pos,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET pos=excluded.pos, data=excluded.data`, id, pos, string(data))
 	return err

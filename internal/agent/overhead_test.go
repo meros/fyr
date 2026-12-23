@@ -30,7 +30,7 @@ func part(rows []store.OverheadRow, p, k string) int64 {
 	return 0
 }
 
-// V0.usage-overhead: the context's growth between two requests is split by
+// the context's growth between two requests is split by
 // Fyr's share of the bytes added; what is resident is read again by each
 // later request; a compaction empties it; a request counts once.
 func TestOverheadDeltaSplit(t *testing.T) {

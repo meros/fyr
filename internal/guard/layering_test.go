@@ -7,7 +7,7 @@ import (
 )
 
 // The mechanism does not import the policy, and the policy does not import a
-// mechanism (V0.guard-mechanism): each speaks internal/guard/resource.
+// mechanism: each speaks internal/guard/resource.
 func TestLayering(t *testing.T) {
 	const mod = "github.com/meros/fyr/internal/"
 	cases := []struct {
@@ -19,7 +19,7 @@ func TestLayering(t *testing.T) {
 		{"../jobs", []string{"slots", "heavy", "engine", "guard"}},
 		{"../leftovers", []string{"slots", "heavy", "engine", "guard"}},
 		{"../services", []string{"slots", "heavy", "engine", "guard"}},
-		// V0.cgroup-learn: what is learned reads no mechanism.
+		// what is learned reads no mechanism.
 		{"../learn", []string{"cgroup", "slots", "heavy", "engine", "guard"}},
 		{"resource", []string{"slots", "heavy", "engine", "cgroup", "guard"}},
 		{"../slots", []string{"guard", "engine", "cgroup", "heavy"}},

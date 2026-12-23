@@ -1,5 +1,4 @@
-// Package attach stores files the user attaches to a message (SPEC 0.5
-// V0.18): images, documents, logs, photos. Each attachment has its own
+// Package attach stores files the user attaches to a message: images, documents, logs, photos. Each attachment has its own
 // directory under Dir: meta.json, and the file under file/<name> (a folder
 // preview under tree/). Attachments saved before review 2026-11-15 have the
 // file beside meta.json; meta.json's absolute path still finds it.
@@ -33,7 +32,7 @@ type Meta struct {
 	Size      int64  `json:"size"`
 	MediaType string `json:"mediaType"`
 	Path      string `json:"path"`
-	// Entry is set for a folder preview (V0.47): the page, a slash path
+	// Entry is set for a folder preview: the page, a slash path
 	// inside the folder; Path is then that page's stored file.
 	Entry string `json:"entry,omitempty"`
 }
@@ -124,7 +123,7 @@ func (s *Store) Get(id string) (Meta, error) {
 	return m, json.Unmarshal(b, &m)
 }
 
-// Folder previews (SPEC 0.5 V0.47).
+// Folder previews.
 const (
 	TreeMaxFiles = 500
 	TreeMaxBytes = 50 << 20

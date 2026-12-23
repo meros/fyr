@@ -287,7 +287,7 @@ func (e *Engine) setProjectGroups(incoming []core.ProjectGroup) ([]core.ProjectG
 				shows = append(shows, e.dto(t, now))
 			}
 		}
-		for tid, r := range e.cold { // V0.cold-threads-engine: the row shows the quiet hours
+		for tid, r := range e.cold { // the row shows the quiet hours
 			if quietChangedProjects[r.t.ProjectID] {
 				e.bump(tid)
 				shows = append(shows, e.coldDTO(tid, r, now))

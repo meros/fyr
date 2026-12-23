@@ -37,7 +37,7 @@ func (c *acpSession) emit(seq int64, evs ...cli.Event) {
 }
 
 // emitHeld emits a message whose runner seq was already recorded in c.unacked
-// by read() so the runner keeps it until Fyr handles the message (V0.agy-reattach-queue).
+// by read so the runner keeps it until Fyr handles the message.
 // emitAssistant emits a message of the agent: its turn runs from here.
 func (c *acpSession) emitAssistant(seq int64, blocks ...cli.Block) {
 	c.emit(seq, cli.TurnStarted{}, cli.Message{Role: cli.Assistant, Blocks: blocks})
@@ -55,9 +55,9 @@ func (c *acpSession) request(ctx context.Context, method string, params cli.Msg)
 // requestOn is request, with onWritten run once the request is on the agent's
 // pipe and before its answer is waited for: a turn is announced "started"
 // there, so an Interrupt written after that announcement reaches the agent
-// after the prompt it cancels (V0.agy-interrupt-before-prompt). When holdSeq is
-// true, read() records the response's runner seq in c.unacked and returns it so
-// the caller can attach it to the emitted result message (V0.agy-reattach-queue).
+// after the prompt it cancels. When holdSeq is
+// true, read records the response's runner seq in c.unacked and returns it so
+// the caller can attach it to the emitted result message.
 func (c *acpSession) requestOn(ctx context.Context, method string, params cli.Msg, holdSeq bool, onWritten func()) (cli.Msg, int64, error) {
 	wait, err := c.writeRequest(method, params, holdSeq)
 	if err != nil {
@@ -70,7 +70,7 @@ func (c *acpSession) requestOn(ctx context.Context, method string, params cli.Ms
 }
 
 // writeRequest writes a request and returns the wait for its answer, so a
-// caller can order writes under its own lock (V0.agy-prompt-steer).
+// caller can order writes under its own lock.
 func (c *acpSession) writeRequest(method string, params cli.Msg, holdSeq bool) (func(context.Context) (cli.Msg, int64, error), error) {
 	idNum := c.pending.Next()
 	idKey := strconv.FormatInt(idNum, 10)

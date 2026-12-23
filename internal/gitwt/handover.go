@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/git"
 )
 
-// Trans-host handover's git side (decision 0039, V0.trans-host-handover).
+// Trans-host handover's git side (decision 0039).
 
 // ReadHandover reads the checkout's git summary for cross-host handover, or
 // nil when dir is not inside a git repo.

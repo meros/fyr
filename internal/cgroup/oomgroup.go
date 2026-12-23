@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.oom-group-job (#967, decision #970 option A): a thread's heavy work, not
+// #967, decision #970 option A: a thread's heavy work, not
 // its agent, is the unit the kernel's OOM killer ends.
 //
 // A thread's scope starts with OOMPolicy=continue (memory.oom.group=0), and

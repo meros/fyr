@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/learn"
 )
 
-// detect feeds one tick's readings to the detector (V0.164) and names the
+// detect feeds one tick's readings to the detector and names the
 // command behind each flagged thread. The probe and the self-deploy are never
 // read.
 func (s *Sampler) detect(l Load) {
@@ -37,12 +37,12 @@ func (s *Sampler) detect(l Load) {
 		if t.ID == "probe" || t.ID == cgroup.DeployDir {
 			continue
 		}
-		// V0.services-not-jobs: a service's memory is reserved, not undeclared work.
+		// a service's memory is reserved, not undeclared work.
 		work := t.Working - min(t.Working, s.Services.InCgroup(t.ID))
 		in.Reads = append(in.Reads, learn.Reading{Thread: t.ID, CPU: t.CPU, Work: work})
 	}
 	if c := s.control(); c != nil {
-		in.Gone = c.UndeclaredEmpty // V0.episode-frozen
+		in.Gone = c.UndeclaredEmpty
 	}
 	s.Detect.Observe(s.now(), in)
 	names := map[string]string{}
@@ -55,7 +55,7 @@ func (s *Sampler) detect(l Load) {
 		}
 	}
 	s.classify()
-	if s.Project != nil { // V0.services-not-jobs: a service's wait reason names its thread too
+	if s.Project != nil { // a service's wait reason names its thread too
 		for _, id := range s.Services.Threads() {
 			if _, ok := names[id]; !ok {
 				names[id] = s.Project(id)
@@ -65,8 +65,7 @@ func (s *Sampler) detect(l Load) {
 	s.names.Store(&names)
 }
 
-// FlagNow flags the thread whose working set grew most at once (Detector.FlagNow,
-// V0.freeze-fast-class-name) and names its command; "" when none is over the
+// FlagNow flags the thread whose working set grew most at once (Detector.FlagNow) and names its command; "" when none is over the
 // memory threshold.
 func (s *Sampler) FlagNow() string {
 	if s.Detect == nil {
@@ -88,9 +87,9 @@ func (s *Sampler) FlagNow() string {
 }
 
 // Roots are the job roots of flag f's episode: from its cgroup, else from the
-// process tree under its CLI (V0.process-tree-hosts). An episode over its
+// process tree under its CLI. An episode over its
 // memory threshold also takes the older work that holds a quarter of its
-// memory or more (V0.freeze-old-work), so a long job is what is named and
+// memory or more, so a long job is what is named and
 // frozen, not the newest small process.
 func (s *Sampler) Roots(f learn.Flag) []cgroup.Root {
 	var minOld uint64
@@ -103,7 +102,7 @@ func (s *Sampler) Roots(f learn.Flag) []cgroup.Root {
 	}
 	var svc func(string) bool
 	if s.Services != nil {
-		svc = s.Services.IsService // V0.services-not-jobs
+		svc = s.Services.IsService
 	}
 	if s.Tree != nil {
 		return cgroup.ReadRootsWith(s.Tree, s.Proc, f.Thread, f.FirstOver, cgroup.Elders{CLI: cli, Min: minOld, Service: svc})
@@ -119,7 +118,7 @@ func (s *Sampler) Roots(f learn.Flag) []cgroup.Root {
 }
 
 // Undeclared lists the threads that run heavy work Fyr did not admit, for the
-// pool's snapshot and the engine (V0.164); a published view, nothing is read.
+// pool's snapshot and the engine; a published view, nothing is read.
 func (s *Sampler) Undeclared() []resource.Undeclared {
 	if s.Detect == nil {
 		return nil
@@ -145,8 +144,7 @@ func (s *Sampler) Undeclared() []resource.Undeclared {
 	return out
 }
 
-// ServiceExtras are the threads' running services' reservations for admission
-// (V0.services-not-jobs), from the last tick.
+// ServiceExtras are the threads' running services' reservations for admission, from the last tick.
 func (s *Sampler) ServiceExtras() []resource.Extra {
 	return s.Services.Extras(s.nameOf)
 }
@@ -168,7 +166,7 @@ func (s *Sampler) paused(thread string) bool {
 	return false
 }
 
-// flagClass is the class of one flagged episode (V0.late-admission).
+// flagClass is the class of one flagged episode.
 type flagClass struct {
 	since         time.Time
 	class, needle string

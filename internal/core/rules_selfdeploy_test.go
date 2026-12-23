@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.rule-fanout: one deploy.self moves many landed changes at
+// one deploy.self moves many landed changes at
 // once, and each change's built-in Rule fires once for its own move. That is
 // not a loop: no rule.loop, and every Rule has seen its change's new state.
 func TestSelfDeployOfManyChangesIsNoRuleLoop(t *testing.T) {

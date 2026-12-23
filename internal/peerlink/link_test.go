@@ -1,6 +1,6 @@
 package peerlink
 
-// SPEC V0.172 (decision 0030 Amendment 1): one link, both ways.
+// decision 0030 Amendment 1: one link, both ways.
 
 import (
 	"bufio"
@@ -44,7 +44,7 @@ func pair(t *testing.T) (dialer, acceptor *Link, dk, ak *identity.Key) {
 
 // linkBetween makes a link opened by dk to ak over TLS on loopback, each side
 // serving the other's requests with its handler. Both say in the hello that they
-// announce the end of a replaced link (V0.peerlink-replace-drain).
+// announce the end of a replaced link.
 func linkBetween(t *testing.T, dk, ak *identity.Key, dh, ah http.Handler) (dl, al *Link) {
 	t.Helper()
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -181,7 +181,7 @@ func TestOnlyOneTunnelPerLink(t *testing.T) {
 	}
 }
 
-// V0.forwarded-ports: a request whose body and answer both stay open carries
+// a request whose body and answer both stay open carries
 // a connection over the link, in either direction: each line sent is
 // answered before the next is sent.
 func TestALinkCarriesATwoWayStream(t *testing.T) {

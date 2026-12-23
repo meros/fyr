@@ -166,7 +166,7 @@ func (rig *forwardRig) get(t *testing.T, path string, hdr map[string]string) *ht
 	return resp
 }
 
-// V0.forwarded-ports: a press makes a forward of a thread's port, and the
+// a press makes a forward of a thread's port, and the
 // forward port then serves that server: its pages, its posts and a
 // connection it upgrades, with the server seeing its own address.
 func TestForwardServesAThreadsServerThroughTheHostLink(t *testing.T) {
@@ -238,7 +238,7 @@ func TestForwardServesAThreadsServerThroughTheHostLink(t *testing.T) {
 	}
 }
 
-// V0.forwarded-ports: what a forward refuses, and what the front does not
+// what a forward refuses, and what the front does not
 // forward at all.
 func TestForwardRefusals(t *testing.T) {
 	t.Parallel()
@@ -277,7 +277,7 @@ func TestForwardRefusals(t *testing.T) {
 			t.Errorf("%s: %d, want 403", name, resp.StatusCode)
 		}
 	}
-	// V0.forward-cross-site-open: a page opened from another site or app (the
+	// a page opened from another site or app (the
 	// phone's browser tab a link in the Fyr app opens in) gets the page that
 	// opens it again from this origin; nothing reaches the server. A frame of
 	// another site is still refused.
@@ -345,7 +345,7 @@ func TestForwardRefusals(t *testing.T) {
 	}
 }
 
-// V0.forwarded-ports: a forward port serves a signed-in browser only.
+// a forward port serves a signed-in browser only.
 func TestForwardNeedsTheSession(t *testing.T) {
 	t.Parallel()
 	st, err := session.Open(kv{}, nil)
@@ -385,7 +385,7 @@ func TestForwardNeedsTheSession(t *testing.T) {
 	}
 }
 
-// V0.forwarded-ports: the link in a message points at /forward/open, which
+// the link in a message points at /forward/open, which
 // makes the forward and redirects to it; on the thread's own machine it
 // redirects to the server itself.
 func TestForwardOpenRedirectsToTheForwardOrTheServerItself(t *testing.T) {

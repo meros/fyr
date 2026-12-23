@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.86: a pool of N slots for heavy jobs; first come, first
+// a pool of N slots for heavy jobs; first come, first
 // served, a priority waiter ahead of the others, nobody loses a held slot.
 package slots
 
@@ -77,7 +77,7 @@ func TestV086DefaultIsTwo(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.86 (1): slots 0 is off: every acquire holds at once, nothing
+// slots 0 is off: every acquire holds at once, nothing
 // queues, a Wait returns at once.
 func TestV086ZeroIsOff(t *testing.T) {
 	p := New(0)
@@ -120,7 +120,7 @@ func (k *memKV) SetKV(key, v string) error {
 	return nil
 }
 
-// SPEC 0.5 V0.86 (3): the holders and the queue survive a restart: a new
+// the holders and the queue survive a restart: a new
 // Pool on the same store has them, and the next in the queue is told when
 // its turn comes. The deploy's priority wait is not kept.
 func TestV086QueueSurvivesRestart(t *testing.T) {
@@ -154,7 +154,7 @@ func TestV086QueueSurvivesRestart(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.86 (3): a store from a larger pool, loaded into a smaller or
+// a store from a larger pool, loaded into a smaller or
 // larger one, keeps everyone; Fill hands out free slots and tells them.
 func TestV086FillAfterLoad(t *testing.T) {
 	kv := &memKV{m: map[string]string{}}
@@ -244,7 +244,7 @@ func waitFor(t *testing.T, ok func() bool) {
 	t.Fatal("timed out")
 }
 
-// SPEC V0.137: Reorder puts the listed waiters first in the given order and
+// Reorder puts the listed waiters first in the given order and
 // keeps the rest after them; priority waiters stay at the front, an owner
 // that no longer waits is ignored, and the order is stored.
 func TestReorder(t *testing.T) {

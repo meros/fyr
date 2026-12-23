@@ -1,6 +1,5 @@
-// SPEC 0.5 V0.182: the slot admission policy, moved out of fyrd's main.go,
-// keeps decision 0029's rules (S2 admission, S3 learned costs and EASY
-// backfill, V0.163 two resources, V0.164 undeclared work).
+// The slot admission policy implements decision 0029's rules (S2 admission,
+// S3 learned costs and EASY backfill, two resources, and undeclared work).
 package guard
 
 import (
@@ -121,7 +120,7 @@ func TestV182AdmitCountsHoldersAndUndeclaredWork(t *testing.T) {
 		t.Fatalf("an empty host refuses: %s", why)
 	}
 	held := []resource.Holder{{Owner: "a", Kind: resource.Test}}
-	j.live["a"] = use{cores: 4, grew: 8 * gb} // a has grown to its prior: nothing more to come (V0.admission-memory)
+	j.live["a"] = use{cores: 4, grew: 8 * gb} // a has grown to its prior: nothing more to come
 	if ok, why, _ := a.Admit(head, held); !ok {
 		t.Fatalf("half and half refuses: %s", why)
 	}
@@ -154,7 +153,7 @@ func TestV182BackfillPassesAJobThatEndsFirst(t *testing.T) {
 	// One job holds three quarters of the host and ends in an hour.
 	j.learned["a/build"] = resource.Learned{Demand: 6, Peak: 12 * gb, Runs: resource.LearnRuns, Walls: []float64{3600}}
 	held := []resource.Holder{{Owner: "a", Kind: resource.Build, Since: now}}
-	j.live["a"] = use{cores: 6, grew: 12 * gb} // at its peak: nothing more to come (V0.admission-memory)
+	j.live["a"] = use{cores: 6, grew: 12 * gb} // at its peak: nothing more to come
 	head := resource.Holder{Owner: "head", Kind: resource.Build}
 	j.learned["head/build"] = resource.Learned{Demand: 6, Peak: 12 * gb, Runs: resource.LearnRuns, Walls: []float64{3600}}
 	// c fits beside a, is not cheap, and ends in ten minutes: it passes.
@@ -199,7 +198,7 @@ type serviceHost struct {
 
 func (h serviceHost) ServiceExtras() []resource.Extra { return h.svc }
 
-// V0.services-not-jobs: a running service's reservation counts beside the jobs, so a batch job waits for it.
+// a running service's reservation counts beside the jobs, so a batch job waits for it.
 func TestServicesAreReservedInAdmission(t *testing.T) {
 	a, h, _ := setup(4)
 	sh := serviceHost{fakeHost: h, svc: []resource.Extra{{Owner: "t9", Name: "Shop", Need: resource.Need{Mem: 10 * gb}, Service: true}}}
@@ -215,7 +214,7 @@ func TestServicesAreReservedInAdmission(t *testing.T) {
 	}
 }
 
-// V0.admission-memory (decision 0029 section 3 rule 3): what the running jobs may still grow comes off the
+// decision 0029 section 3 rule 3: what the running jobs may still grow comes off the
 // headroom. A job admitted at the start of its run uses little yet; the next admission must not take its room.
 func TestAdmissionMemoryRunningJobsGrowthComesOffTheHeadroom(t *testing.T) {
 	a, _, j := setup(2)
@@ -245,7 +244,7 @@ func holderOf(owner string) resource.Holder {
 	return resource.Holder{Owner: owner, Kind: resource.Test}
 }
 
-// V0.rerun-classes, V0.guard-finish: what a kill costs and the raise after
+// what a kill costs and the raise after
 // it are the policy's (they were closures in fyrd's wiring).
 func TestRerunWallAndRaiseReadTheHeldJobsClass(t *testing.T) {
 	a, _, j := setup(2)

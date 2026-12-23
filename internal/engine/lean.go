@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// SPEC 0.5 V0.38: what the host sends is lean. A tool output over the cap is
+// what the host sends is lean. A tool output over the cap is
 // cut to its head, with a line that says how much is left; the event gets
 // "cut": true, and GET /api/threads/{id}/events/{seq} returns it whole. The
 // store keeps everything. Subagent output (shown folded) gets a smaller cap.
@@ -85,7 +85,7 @@ func LeanAll(evs []store.Event) []store.Event {
 	return out
 }
 
-// dropImages leaves out base64 image data anywhere in a message (V0.38): the
+// dropImages leaves out base64 image data anywhere in a message: the
 // conversation does not draw it, and the full event keeps it. It reports
 // whether it left anything out.
 func dropImages(x any) bool {
@@ -116,7 +116,7 @@ func dropImages(x any) bool {
 }
 
 // sendEvents publishes stored events on the stream; large tool output is cut
-// on the wire (V0.38).
+// on the wire.
 func (e *Engine) sendEvents(evs []store.Event) {
 	for _, ev := range evs {
 		e.Hub.Send(stream.FrameEvent, Lean(ev))

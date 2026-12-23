@@ -30,7 +30,7 @@ func (k *memKV) SetKV(key, v string) error {
 	return nil
 }
 
-// V0.persist-runtime-state: a rate-limit wait outlives a restart; a new
+// a rate-limit wait outlives a restart; a new
 // daemon does not spend its first poll on a refused call.
 func TestBudgetRateLimitSurvivesRestart(t *testing.T) {
 	now := at0

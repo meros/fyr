@@ -25,7 +25,7 @@ func (c *counting) run(_ context.Context, args ...string) ([]byte, error) {
 
 var at0 = time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC)
 
-// V0.178: while the account is low, polls wait for the reset and say so
+// while the account is low, polls wait for the reset and say so
 // once; the updater and merges still run.
 func TestBudgetDefersPollsBeforeTheUpdater(t *testing.T) {
 	now := at0
@@ -61,7 +61,7 @@ func TestBudgetDefersPollsBeforeTheUpdater(t *testing.T) {
 	}
 }
 
-// V0.178: a refusal for the rate limit stops the polls until the reset:
+// a refusal for the rate limit stops the polls until the reset:
 // one failed call, not a storm.
 func TestBudgetRateLimitedStopsTheStorm(t *testing.T) {
 	now := at0
@@ -93,7 +93,7 @@ func TestBudgetRateLimitedStopsTheStorm(t *testing.T) {
 	}
 }
 
-// V0.178: poll REST calls keep a pace (30 a minute by default).
+// poll REST calls keep a pace (30 a minute by default).
 func TestBudgetPacesPolls(t *testing.T) {
 	now := at0
 	b := &Budget{Now: func() time.Time { return now }, PollsPerMinute: 10}
@@ -120,7 +120,7 @@ func TestBudgetPacesPolls(t *testing.T) {
 	}
 }
 
-// V0.178: the rate headers of gh api -i keep the budget current between
+// the rate headers of gh api -i keep the budget current between
 // reads of rate_limit.
 func TestBudgetReadsRateHeaders(t *testing.T) {
 	now := at0

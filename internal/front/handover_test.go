@@ -109,7 +109,7 @@ func (h *handoverHost) createThread(t *testing.T, cwd, text string) core.Thread 
 }
 
 // runGuard bounds a wait for an agent's turn. It is a hang guard, not a
-// speed budget (V0.handover-test-load): the agent is a real process (this
+// speed budget: the agent is a real process (this
 // test binary as the fake CLI), and on a host short on memory its start
 // alone took more than the 5 s that eventually allows. Fyr itself gives a
 // start InitTimeout (1 min) before it calls it stuck and records a Failure,
@@ -163,7 +163,7 @@ func runGitTest(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// SPEC V0.trans-host-handover, decision 0039: Rung 1 transfers the session
+// decision 0039: Rung 1 transfers the session
 // archive across hosts with different cwds, resumes on the target, copies
 // history, settles source with link, and injects host-move + git limitations
 // into the target agent's next turn.
@@ -254,7 +254,7 @@ func TestTransHostHandoverResumeAndInjectNotice(t *testing.T) {
 	})
 }
 
-// SPEC V0.trans-host-handover, decision 0039: Rung 2 (adopt) when target
+// decision 0039: Rung 2 (adopt) when target
 // rejects resume; host-move notice is included in the adopt prompt.
 func TestTransHostHandoverFallbackToAdopt(t *testing.T) {
 	t.Parallel()
@@ -281,7 +281,7 @@ func TestTransHostHandoverFallbackToAdopt(t *testing.T) {
 	})
 }
 
-// SPEC V0.trans-host-handover, decision 0039: if target fails to start, source
+// decision 0039: if target fails to start, source
 // stays active and unsettled and no orphan thread remains on target.
 func TestTransHostHandoverFailureLeavesSourceUntouched(t *testing.T) {
 	t.Parallel()
@@ -309,7 +309,7 @@ func TestTransHostHandoverFailureLeavesSourceUntouched(t *testing.T) {
 	}
 }
 
-// SPEC V0.trans-host-handover, decision 0039: Rung 3 (brief) when neither
+// decision 0039: Rung 3 (brief) when neither
 // transcript nor conversation export is available.
 func TestTransHostHandoverFallbackToBrief(t *testing.T) {
 	t.Parallel()
@@ -340,7 +340,7 @@ func TestTransHostHandoverFallbackToBrief(t *testing.T) {
 	})
 }
 
-// SPEC V0.trans-host-handover, decision 0039: worktree creation for a pushed
+// decision 0039: worktree creation for a pushed
 // branch when useWorktree=true on target host.
 func TestTransHostHandoverCreatesWorktreeForPushedBranch(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,6 @@
 package github
 
-// V0.178: the poller reads the PRs of one repo in one GraphQL query, up to
+// the poller reads the PRs of one repo in one GraphQL query, up to
 // BatchMax at a time, instead of one gh pr view per PR.
 
 import (
@@ -24,7 +24,7 @@ const prFields = `state mergeable reviewDecision title headRefName headRefOid ba
     __typename ... on CheckRun { name status conclusion startedAt checkSuite { workflowRun { event createdAt workflow { name } } } }
     ... on StatusContext { context state description } } } } } } }`
 
-// mainFields read the default branch's tip once per query (V0.fresh-ci).
+// mainFields read the default branch's tip once per query.
 const mainFields = `main: defaultBranchRef { name target { oid ... on Commit { committedDate } } }`
 
 // fetchViews reads the PRs (URLs of one repo) in one query and returns, by
@@ -75,7 +75,7 @@ func fetchViews(ctx context.Context, gh ghclient.Runner, repo string, urls []str
 			continue
 		}
 		pv := p.view()
-		// V0.fresh-ci: main as this read saw it, on a PR that lands on it.
+		// main as this read saw it, on a PR that lands on it.
 		if main.Name != "" && main.Target.Oid != "" && p.BaseRefName == main.Name {
 			pv["main"] = main.Target.Oid
 			if main.Target.CommittedDate != nil {
@@ -121,7 +121,7 @@ type batchPR struct {
 			IsResolved bool `json:"isResolved"`
 		} `json:"nodes"`
 	} `json:"reviewThreads"`
-	// V0.thread-issues: the issues the PR closes.
+	// the issues the PR closes.
 	ClosingIssues *struct {
 		Nodes []batchIssue `json:"nodes"`
 	} `json:"closingIssuesReferences"`
@@ -141,8 +141,7 @@ type batchPR struct {
 	} `json:"commits"`
 }
 
-// moreChecks reports a head with more checks than the query read
-// (V0.merge-pending-held): one past the first 100 may be pending or red, so
+// moreChecks reports a head with more checks than the query read: one past the first 100 may be pending or red, so
 // the PR is left out and the poller reads it alone with gh pr view, which
 // reads every page. Re-runs pile up on one head, so a busy PR gets there.
 func (p *batchPR) moreChecks() bool {
@@ -172,7 +171,7 @@ func (p *batchPR) view() map[string]any {
 		"headRefName": p.HeadRefName, "headRefOid": p.HeadRefOid, "baseRefName": p.BaseRefName, "isDraft": p.IsDraft,
 		"mergeStateStatus": p.MergeStateStatus, "mergeCommit": p.MergeCommit, "autoMergeRequest": p.AutoMergeRequest,
 		"statusCheckRollup": rollup}
-	// V0.sensitive-pr: the labels, as gh pr view prints them.
+	// the labels, as gh pr view prints them.
 	labels := []map[string]any{}
 	if p.Labels != nil {
 		for _, l := range p.Labels.Nodes {
@@ -180,7 +179,7 @@ func (p *batchPR) view() map[string]any {
 		}
 	}
 	v["labels"] = labels
-	// V0.review-threads: the unresolved review threads, which gh pr view
+	// the unresolved review threads, which gh pr view
 	// cannot read. Threads past the first 100 count as unresolved.
 	if t := p.ReviewThreads; t != nil {
 		n := t.TotalCount - len(t.Nodes)
@@ -191,7 +190,7 @@ func (p *batchPR) view() map[string]any {
 		}
 		v["unresolvedThreads"] = n
 	}
-	if p.ClosingIssues != nil { // V0.thread-issues
+	if p.ClosingIssues != nil {
 		v["closingIssues"] = p.ClosingIssues.Nodes
 	}
 	if len(p.MergeCommit) == 0 {
@@ -207,8 +206,8 @@ func (p *batchPR) view() map[string]any {
 }
 
 // flatCheck puts a CheckRun's workflow name where gh pr view prints it
-// (workflowName), which V0.ci-superseded-checks reads to tell two runs of
-// one check from two checks of the same name in different workflows.
+// (workflowName), so superseded-check logic can tell two runs of one check
+// from two checks of the same name in different workflows.
 func flatCheck(n map[string]any) map[string]any {
 	cs, ok := n["checkSuite"].(map[string]any)
 	if !ok {
@@ -221,7 +220,7 @@ func flatCheck(n map[string]any) map[string]any {
 		}
 	}
 	if wr, ok := cs["workflowRun"].(map[string]any); ok {
-		// V0.fresh-ci: when the run was created, and by which event.
+		// when the run was created, and by which event.
 		if v, ok := wr["createdAt"].(string); ok {
 			out["runCreatedAt"] = v
 		}

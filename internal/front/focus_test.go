@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.85: the front forwards each presence beat's thread to the
+// the front forwards each presence beat's thread to the
 // host that runs it, and tells the previous host when the device moves on.
 package front
 

@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.90: the runner keeps an agent process, its open question and
+// the runner keeps an agent process, its open question and
 // its unhandled output across a restart of fyrd.
 package runner_test
 
@@ -52,7 +52,7 @@ func next(t *testing.T, c *streamjson.Client) streamjson.Msg {
 	return nil
 }
 
-// SPEC 0.5 V0.90 (1), (3), (4): fyrd dies with a question open and output
+// fyrd dies with a question open and output
 // unread; the next fyrd attaches, gets the question again and the output,
 // and the turn ends.
 func TestProcessSurvivesRestart(t *testing.T) {
@@ -160,7 +160,7 @@ func TestProcessSurvivesRestart(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.90 (5): a process that exits while no fyrd listens is listed
+// a process that exits while no fyrd listens is listed
 // as exited, and its exit reaches the next link.
 func TestExitWhileDetached(t *testing.T) {
 	t.Parallel()
@@ -219,7 +219,7 @@ func procs(t *testing.T, rc *runner.Client) []runner.Proc {
 	return ps
 }
 
-// SPEC 0.5 V0.90 (1): one live process per key. A second spawn names the
+// one live process per key. A second spawn names the
 // first; once that one exited, the key is free.
 func TestOneProcessPerKey(t *testing.T) {
 	t.Parallel()
@@ -254,7 +254,7 @@ func TestOneProcessPerKey(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.90 (5): a process with no fyrd linked for the abandon time
+// a process with no fyrd linked for the abandon time
 // gets stdin closed, then a kill after the grace; an exited one that no
 // fyrd collected is dropped. A linked process is never abandoned.
 func TestAbandonedProcessEnds(t *testing.T) {
@@ -301,7 +301,7 @@ func TestAbandonedProcessEnds(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.143: the runner says when a process's input is closed. A
+// the runner says when a process's input is closed. A
 // CLI with background work lives on after it, and a fyrd that adopts it
 // must not take it for a process that reads what it writes.
 func TestListSaysInputClosed(t *testing.T) {
@@ -358,7 +358,7 @@ func within(t *testing.T, d time.Duration, what string, ok func() bool) {
 	}
 }
 
-// SPEC 0.5 V0.147: a process that reads nothing fills its stdin pipe; the
+// a process that reads nothing fills its stdin pipe; the
 // runner still reads the link, so fyrd's writes and its kill do not hang.
 func TestV147KillReachesAProcessThatReadsNothing(t *testing.T) {
 	t.Parallel()
@@ -408,7 +408,7 @@ func TestV147KillReachesAProcessThatReadsNothing(t *testing.T) {
 	})
 }
 
-// V0.193: a second launcher on the same data folder learns that one runs.
+// a second launcher on the same data folder learns that one runs.
 func TestListenRefusesALiveRunner(t *testing.T) {
 	t.Parallel()
 	sock := filepath.Join(t.TempDir(), "runner.sock")
@@ -438,7 +438,7 @@ func TestListWaitContextCancel(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.close-then-detach: a fyrd that closes the input and detaches
+// a fyrd that closes the input and detaches
 // at once while the runner still replays stored lines to it. The replay's
 // write fails on the gone link; the close frame that came before the end
 // of the link must still be read, not dropped with the connection.

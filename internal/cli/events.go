@@ -6,12 +6,12 @@ import (
 	"time"
 )
 
-// Decision 0045 (V0.typed-events-define): Fyr's own event types for what it
+// Decision 0045: Fyr's own event types for what it
 // observes of an agent session. An adapter translates its protocol into
 // them; the engine reads no CLI's wire format.
 
 // Batch is the events of one line a session's process wrote, in order.
-// Seq is the runner's number of that line (V0.90), 0 when no runner holds
+// Seq is the runner's number of that line, 0 when no runner holds
 // the process; the consumer acks it when it handled the batch.
 type Batch struct {
 	Events []Event
@@ -91,7 +91,7 @@ type Message struct {
 	ID     string
 	Blocks []Block
 	// Request is what the request that wrote this assistant message used,
-	// nil when the CLI does not say (V0.usage-overhead).
+	// nil when the CLI does not say.
 	Request *tokens.Count
 	// Text is the whole content of a message whose content is a plain
 	// string, not blocks (a synthetic message).
@@ -161,8 +161,7 @@ type Retry struct {
 	Error   string
 }
 
-// Command is one slash command or skill a session offers (SPEC 0.5 V0.79,
-// V0.agy-skills-discovery).
+// Command is one slash command or skill a session offers.
 type Command struct {
 	Name         string
 	Description  string
@@ -170,7 +169,7 @@ type Command struct {
 }
 
 // Commands: the CLI announced its available slash commands and skills,
-// including asynchronously after Initialize (V0.agy-skills-discovery).
+// including asynchronously after Initialize.
 type Commands struct {
 	Commands []Command
 }
@@ -189,7 +188,7 @@ type TurnEnded struct {
 	Usage *tokens.Report
 }
 
-// StepStatus is where one step of the agent's plan stands (V0.agent-plan).
+// StepStatus is where one step of the agent's plan stands.
 type StepStatus string
 
 const (
@@ -204,8 +203,7 @@ type PlanStep struct {
 	Status StepStatus
 }
 
-// Plan: the main agent's own list of steps, whole, as it stands now
-// (V0.agent-plan). A CLI that keeps a to-do list or a plan (claude's
+// Plan: the main agent's own list of steps, whole, as it stands now. A CLI that keeps a to-do list or a plan (claude's
 // TodoWrite, an ACP agent's plan update) reports it this way; no steps
 // clears it.
 type Plan struct {
@@ -303,7 +301,7 @@ func (b Text) JSON() json.RawMessage {
 
 func (b Thinking) JSON() json.RawMessage { return rawOr(b.raw, map[string]any{"type": "thinking"}) }
 
-// A block an adapter builds encodes as agycli's messages always did (V0.typed-events-adapters):
+// A block an adapter builds encodes as agycli's messages always did:
 // a nil input is null, and is_error is always there.
 
 func (b ToolCall) JSON() json.RawMessage {

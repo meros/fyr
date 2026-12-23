@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.149: a command the agent wants the owner to run is a run request,
+// a command the agent wants the owner to run is a run request,
 // a thread action with the exact shell text, why and root.
 
 func requestThread() *Thread { return &Thread{ID: "t", Title: "x", Cwd: "/home/o/src"} }
@@ -49,7 +49,7 @@ func TestRunRequestDeclares(t *testing.T) {
 	}
 }
 
-// V0.run-cards-in-conversation: the log says where the agent asked, so the
+// the log says where the agent asked, so the
 // card can stand there.
 func TestRunRequestLogsWhereItWasAsked(t *testing.T) {
 	t.Parallel()
@@ -202,7 +202,7 @@ func TestProseCommandNudgesOnce(t *testing.T) {
 	}
 }
 
-// V0.149: sudo waits for a password nobody can type in Fyr; the gate names
+// sudo waits for a password nobody can type in Fyr; the gate names
 // run_request instead. sudo -n never asks, so it passes.
 func TestGateSendsSudoToRunRequest(t *testing.T) {
 	t.Parallel()
@@ -223,7 +223,7 @@ func TestGateSendsSudoToRunRequest(t *testing.T) {
 	}
 }
 
-// V0.run-long-notice: action.long on a running request tells the agent it
+// action.long on a running request tells the agent it
 // started, under the result's key so the result replaces it while queued;
 // on one that ended it says nothing.
 func TestRunRequestLongNotice(t *testing.T) {
@@ -250,7 +250,7 @@ func TestRunRequestLongNotice(t *testing.T) {
 	}
 }
 
-// V0.run-long-notice-next: the start notice never starts a turn. An idle
+// the start notice never starts a turn. An idle
 // agent is not woken by it; the result wakes it once and it reads one line.
 // In a live turn it goes out with the next tool call.
 func TestRunRequestLongNoticeWaitsForNext(t *testing.T) {
@@ -282,7 +282,7 @@ func TestRunRequestLongNoticeWaitsForNext(t *testing.T) {
 	}
 }
 
-// V0.run-card-rerun: action.run and action.dismiss record the acting device and
+// action.run and action.dismiss record the acting device and
 // front on their action events, matching command events.
 func TestActionEventsRecordActor(t *testing.T) {
 	t.Parallel()
@@ -318,7 +318,7 @@ func TestActionEventsRecordActor(t *testing.T) {
 	}
 }
 
-// V0.run-cards-new-card: asking with an id that is taken makes a new card; the card the owner sees is not updated.
+// asking with an id that is taken makes a new card; the card the owner sees is not updated.
 func TestRunRequestSameIDIsANewCard(t *testing.T) {
 	t.Parallel()
 	th, _, err := runReq(t, requestThread(), RunRequestArgs{ID: "mount", Command: "true", Why: "first"})
@@ -337,7 +337,7 @@ func TestRunRequestSameIDIsANewCard(t *testing.T) {
 	}
 }
 
-// V0.run-card-replaces: a new card replaces the agent's earlier ones that
+// a new card replaces the agent's earlier ones that
 // never ran, so the dock never offers a command the agent has moved past.
 // One that ran, an optional chip, the playbook's deploy card and a card
 // asked alongside stay.

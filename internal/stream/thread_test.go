@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.fyrd-idle-cpu: the streams share one decode of a thread frame and one
+// the streams share one decode of a thread frame and one
 // patch per previous frame.
 func TestThreadFrameIsDecodedAndDiffedOncePerPrevious(t *testing.T) {
 	h := NewHub()

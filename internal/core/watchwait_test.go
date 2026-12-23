@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.watch-waits: a finished thread whose agent has an armed watch is
+// a finished thread whose agent has an armed watch is
 // Waiting in Working, the watch its reason; when the watch fires and the
 // run ends with none left, it is back in Seen.
 func TestArmedWatchIsWaitingInWorking(t *testing.T) {

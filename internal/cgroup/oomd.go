@@ -10,11 +10,11 @@ import (
 	"time"
 )
 
-// V0.oomd-guard (decision 0036 slice 0): on 18 Nov systemd-oomd, watching
+// decision 0036 slice 0: on 18 Nov systemd-oomd, watching
 // fyr.service, marked fyr.service/server (fyrd itself, its own pressure 0)
 // for killing. In the split unit layout oomd honours user.oomd_omit on a
 // pressure kill when the cgroup has the same owner as the monitored one, so
-// fyrd marks server/. In the scope layout (V0.agents-unit) fyrd's unit is
+// fyrd marks server/. In the scope layout fyrd's unit is
 // root-owned with ManagedOOMPreference=omit and oomd's rule is on the agents'
 // slice, so the guard reads that slice's limit and stall instead.
 
@@ -37,7 +37,7 @@ func UnitOomdLimit(unit string) float64 {
 }
 
 // parseOomdLimit reads systemctl's two lines: the mode, then the limit.
-// V0.oomd-limit-parse: systemd 262 prints the limit as its raw fixed-point
+// systemd 262 prints the limit as its raw fixed-point
 // value, 2^32 for 100 % ("3650722201" is 85 %); a percentage ("70%",
 // "70.00%") is still read. 0 is no limit of the unit's own: oomd then applies
 // its DefaultMemoryPressureLimit from oomd.conf, which this leaves unknown

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.18: save, read back, limit, and names that cannot escape.
+// save, read back, limit, and names that cannot escape.
 func TestSaveGet(t *testing.T) {
 	s := &Store{Dir: t.TempDir(), Max: 10}
 	m, err := s.Save("../../etc/passwd", "text/plain", strings.NewReader("hello"))
@@ -51,7 +51,7 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-// SPEC 0.5 V0.47: a folder preview copies regular files, skips dot names,
+// a folder preview copies regular files, skips dot names,
 // node_modules and links out of the folder, and serves nothing outside it.
 func TestTree(t *testing.T) {
 	root := t.TempDir()
@@ -106,7 +106,7 @@ func TestTree(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.47: at most 500 files and 50 MB.
+// at most 500 files and 50 MB.
 func TestTreeCaps(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i <= TreeMaxFiles; i++ {

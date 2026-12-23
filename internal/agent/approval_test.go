@@ -30,7 +30,7 @@ func (f *fakePrinterAdapter) ID() string            { return f.id }
 func (f *fakePrinterAdapter) DefaultBinary() string { return f.id }
 
 // The fast model is the real adapter's: the judge picks it through the
-// Config.Adapters hook (V0.adapter-registry).
+// Config.Adapters hook.
 func (f *fakePrinterAdapter) DefaultConfigDir() string { return "" }
 func (f *fakePrinterAdapter) FastModel(ms []cli.Model, env map[string]string, endpoint bool) string {
 	real, _ := adapters.Lookup(f.id)
@@ -388,7 +388,7 @@ func TestApprovalJudgeOmitsBypassSandboxFromPromptButKeepsOnCard(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.approval-rule-suggest (2): an approval the judge escalated
+// an approval the judge escalated
 // carries its command's shape, so the owner's answer counts; one the judge
 // never saw carries none, and a command with no shape (rm) carries none.
 func TestApprovalEscalationCarriesShape(t *testing.T) {

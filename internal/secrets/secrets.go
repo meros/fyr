@@ -1,5 +1,5 @@
 // Package secrets keeps Fyr's secrets (API keys, login tokens) on the host
-// (SPEC 0.5 V0.50, decision 0015). Callers name a secret and never touch
+// (decision 0015). Callers name a secret and never touch
 // its storage: the Backend is swappable (files today; age, sops or
 // systemd-creds later). A value never appears in a log line, an error or
 // a reply; clients only learn whether a secret is set and its last 4
@@ -138,7 +138,7 @@ func (f *fileBackend) Delete(name string) error {
 // Ref is a secret kept outside the store that Fyr may read at runtime:
 // "env:NAME" (the daemon's environment) or "file:/abs/path" (such as a
 // systemd or sops secret under /run/secrets). Auto-imported providers
-// point at one until the owner stores a key (V0.50).
+// point at one until the owner stores a key.
 func Ref(ref string, getenv func(string) string) (string, error) {
 	switch {
 	case strings.HasPrefix(ref, "env:"):

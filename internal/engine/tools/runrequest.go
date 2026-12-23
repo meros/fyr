@@ -22,21 +22,21 @@ type runRequestArgs struct {
 	Alongside  bool   `json:"alongside" desc:"Keep your earlier cards that the owner has not run yet. Without it this card replaces them, so the owner never runs a command you have moved past. Set it only when the owner must run both."`
 }
 
-// runRequestTool is run_request (SPEC V0.149).
+// runRequestTool is run_request.
 func runRequestTool(h Host) mcp.Tool {
 	return mcp.Typed(toolname.RunRequest, RunRequestDesc, func(_ context.Context, th string, a runRequestArgs) (string, error) {
 		req := core.RunRequestArgs{ID: a.ID, Command: a.Command, Why: a.Why, Cwd: a.Cwd, Root: a.Root, Optional: a.Optional, Alongside: a.Alongside, Settle: a.Settle, TimeoutSec: a.TimeoutSec}
-		if req.Settle { // V0.delivered: the project's setting, read now as for a merge ask
+		if req.Settle { // the project's setting, read now as for a merge ask
 			req.SettleAuto = h.SettlesOnRequest(th)
 		}
 		if req.Root {
-			h.RootPromptWhy() // V0.root-prompt-off-lock: the DTO the Apply sends reads it
+			h.RootPromptWhy() // the DTO the Apply sends reads it
 		}
 		out, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindRunRequest, Thread: th, Args: req})
 		if err != nil {
 			return "", err
 		}
-		// V0.run-card-replaces: say which earlier cards this one replaced.
+		// say which earlier cards this one replaced.
 		replaced := ""
 		if rep, ok := out.(core.OfferReply); ok && len(rep.Replaced) > 0 {
 			qs := make([]string, len(rep.Replaced))
@@ -62,5 +62,5 @@ func runRequestTool(h Host) mcp.Tool {
 	})
 }
 
-// RunRequestDesc is run_request's description (V0.149).
+// RunRequestDesc is run_request's description.
 const RunRequestDesc = "Ask the owner to run a command: Fyr shows a Run card in this thread (and in Needs you) with the full command, this host, the folder and why. The owner presses Run (or Run as root), Copy or Not now; Fyr runs exactly the command shown with bash -euo pipefail -c on this host, streams the output into the card, and sends you the exit code and the output's tail as a [Fyr] message. Use it whenever you would otherwise write \"run this\" or a `! cmd` block. Put several commands in one command (one script). Never write sudo: pass root: true and Fyr runs the whole script as root through pkexec, whose password prompt shows on this host's screen."

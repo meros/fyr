@@ -20,7 +20,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// V0.merge-train (SPEC 8.4): when PRs pile up on one repo, Fyr tests them in
+// SPEC 8.4: when PRs pile up on one repo, Fyr tests them in
 // one merge train with the repo's gate script, bisects a red train, tells each
 // member's thread through the train condition, cancels the redundant runner
 // jobs only after a green local/test, and lets auto-merge follow train order.
@@ -29,7 +29,7 @@ import (
 const TrainEvery = time.Minute
 
 // TrainMainRedHold is how long a repo forms no train after its gate failed on
-// main alone (V0.train-main-baseline).
+// main alone.
 const TrainMainRedHold = 30 * time.Minute
 
 // TrainGateTimeout bounds one run of the gate script.
@@ -48,7 +48,7 @@ type Train struct {
 	Passed  []int `json:"passed,omitempty"`
 	Left    []int `json:"left,omitempty"`
 	Culprit int   `json:"culprit,omitempty"`
-	// Main is the origin/main the gate built the train on (V0.fresh-ci).
+	// Main is the origin/main the gate built the train on.
 	Main    string    `json:"main,omitempty"`
 	Note    string    `json:"note,omitempty"`
 	Runs    int       `json:"runs"`
@@ -66,14 +66,14 @@ const (
 	TrainError     = "error"
 )
 
-// MergeTrain is the host's merge-train component (V0.engine-state-extract): it
+// MergeTrain is the host's merge-train component: it
 // owns its state, settings, and lock (trainMu) separately from Engine.mu, and
 // reaches Engine only through trainHost. trainMu is never taken under Engine.mu
 // and Engine.mu is never taken under trainMu; auto-merge reads trainOrder
 // lock-free through the atomic pointer.
 type MergeTrain struct {
 	trainEngine trainHost
-	// TrainGate runs a merge train's gate (V0.merge-train); nil runs the
+	// TrainGate runs a merge train's gate; nil runs the
 	// repo's scripts/merge-queue.sh. The train reads a head's statuses and
 	// cancels its redundant runner jobs through Forge.
 	TrainGate TrainGateFunc
@@ -84,7 +84,7 @@ type MergeTrain struct {
 	trainSeen  map[string]bool   // members a train decided, by Member.Key
 	trainRepos map[string]string // folder → owner/name, "" for none
 	// trainHold is, by repo, when trains may start again after the gate failed
-	// on main alone (V0.train-main-baseline): no member was decided, so
+	// on main alone: no member was decided, so
 	// without it the same train would run again each TrainEvery.
 	trainHold map[string]time.Time
 	// trainOrder is, by repo, the passed members of the newest train, in merge
@@ -146,7 +146,7 @@ func (h engineTrainHost) candidates(vouch func(*core.Change) string) (map[string
 		if t.ArchivedAt != nil {
 			continue
 		}
-		// A merge ask whose checks are pending is held (V0.112, HeldAsks).
+		// A merge ask whose checks are pending is held (HeldAsks).
 		for _, d := range slices.Concat(t.HeldAsks, t.Decisions) {
 			if d.Kind != core.DecisionEffect || d.Effect == nil || d.Effect.Action != core.FyrMerge {
 				continue
@@ -156,7 +156,7 @@ func (h engineTrainHost) candidates(vouch func(*core.Change) string) (map[string
 			for i := range t.Changes {
 				c := &t.Changes[i]
 				// A stacked PR lands on its parent, not main: the train's
-				// status would not hold for it (V0.merge-queue (4)).
+				// status would not hold for it.
 				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != core.PROpen || c.PR.Stacked ||
 					!core.SameHead(c.PR.Head, head) {
 					continue
@@ -169,7 +169,7 @@ func (h engineTrainHost) candidates(vouch func(*core.Change) string) (map[string
 				switch {
 				case c.PR.Checks == core.ChecksPending:
 				case e.autoMerge[repo] && core.CIStale(c) != "" && core.SensitiveWhy(c) == "" && vouch(c) == "":
-					// V0.fresh-ci: green on an older main; auto-merge waits for
+					// green on an older main; auto-merge waits for
 					// a green on current main, which the next train gives it.
 					m.Main = c.PR.Main
 					if m.Main == "" {
@@ -223,7 +223,7 @@ type trainOrder struct {
 type TrainGateFunc func(ctx context.Context, dir string, prs []int) mergetrain.Result
 
 // runTrainScript is the default gate: the repo's scripts/merge-queue.sh. No
-// PRs runs it on main alone (--main, V0.train-main-baseline).
+// PRs runs it on main alone (--main).
 func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Result {
 	ctx, cancel := context.WithTimeout(ctx, TrainGateTimeout)
 	defer cancel()
@@ -242,7 +242,7 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 	// bash runs the script; the temp file is never exec'd itself. A fork
 	// fyrd makes while the file's write fd is open keeps that fd until its
 	// child execs, and exec of the file then fails with "text file busy"
-	// (golang/go#22315, V0.train-script-etxtbsy). bash only opens it to read.
+	// (golang/go#22315). bash only opens it to read.
 	cmd := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 30 * time.Second
@@ -266,7 +266,7 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 // and returns its path. The file is not executable: runTrainScript runs it
 // through bash. The project folder's checkout may be on an older
 // commit (detached, or a branch the owner works on), and its copy of the
-// script would then miss the fixes main has (V0.train-script-from-main).
+// script would then miss the fixes main has.
 // A failed fetch falls back to the origin/main this clone already has.
 func mainScript(ctx context.Context, dir string) (string, error) {
 	if err := fetchOriginMain(ctx, dir); err != nil {
@@ -309,7 +309,7 @@ func (m *MergeTrain) TrainLoop(ctx context.Context) {
 
 // TrainOnce runs the first pile-up it finds as a train, to its end.
 func (m *MergeTrain) TrainOnce(ctx context.Context) {
-	if m.trainEngine.allFrozen() { // V0.freeze-all: no train starts; one that runs ends as it would
+	if m.trainEngine.allFrozen() { // no train starts; one that runs ends as it would
 		return
 	}
 	m.nudgeTrainOrder()
@@ -349,7 +349,7 @@ func (m *MergeTrain) trainCandidates() (map[string][]mergetrain.Member, map[stri
 // trainRepoOf is the GitHub repo (owner/name) of a project folder that is a
 // clone whose origin/main holds the gate script, else "". Cached per folder.
 // It checks origin/main, not the working tree, because origin/main's script
-// is what runTrainScript runs (V0.train-script-from-main): a checkout on an
+// is what runTrainScript runs: a checkout on an
 // old commit or another branch neither hides nor adds a repo's train.
 func (m *MergeTrain) trainRepoOf(folder string) string {
 	m.trainMu.Lock()
@@ -404,7 +404,7 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 		}
 		log.Printf("merge train %s: %s → ok=%v left=%v err=%v", tr.Name, what, r.OK, r.Left, r.Err)
 		if !r.OK || r.Err != nil {
-			// The reason, so a red run is not a bare ok=false (V0.train-main-baseline).
+			// The reason, so a red run is not a bare ok=false.
 			log.Printf("merge train %s: %s: the gate's last lines:\n%s", tr.Name, what, lastLines(r.Tail, 20))
 		}
 		return r
@@ -426,7 +426,7 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 		if slices.Contains(res.Left, mem.Number) {
 			edit(func() { tr.Left = append(tr.Left, mem.Number) })
 			if mem.Main != "" {
-				m.markSeen(mem) // V0.fresh-ci: a stale green that conflicts waits for a push or a new main
+				m.markSeen(mem) // a stale green that conflicts waits for a push or a new main
 			}
 			m.tellTrainConflict(mem, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))
 			continue
@@ -462,7 +462,7 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 	}
 	// Bisect takes main alone to pass. When even the first member alone
 	// fails, test that, or a gate that is red on main (or cannot run on this
-	// host) would be blamed on the first PR (V0.train-main-baseline).
+	// host) would be blamed on the first PR.
 	if b.Culprit() == 0 {
 		r := run(nil)
 		if r.Err != nil {
@@ -513,7 +513,7 @@ func (m *MergeTrain) trainPassed(ctx context.Context, tr *Train, ms []mergetrain
 
 // cancelRedundantRuns cancels the runner jobs of mem's head that are queued or
 // running, only when Fyr reads a green local/test on that head (a cancelled
-// test without one fails the PR, V0.merge-queue).
+// test without one fails the PR).
 func (m *MergeTrain) cancelRedundantRuns(ctx context.Context, repo string, mem mergetrain.Member) {
 	f := m.trainEngine.forge()
 	if f == nil {
@@ -563,8 +563,7 @@ func lastLines(s string, n int) string {
 }
 
 // trainError ends the train in error. The Note carries the gate's last lines
-// (tail, its output), so the owner sees why without daemon.log
-// (V0.train-script-from-main).
+// (tail, its output), so the owner sees why without daemon.log.
 func (m *MergeTrain) trainError(tr *Train, ms []mergetrain.Member, why, tail string) {
 	if t := noteTail(tail); t != "" {
 		why += ". The gate's last lines: " + t
@@ -595,7 +594,7 @@ func (m *MergeTrain) tellTrain(ms []mergetrain.Member, st core.CondStatus, why s
 }
 
 // tellTrainConflict tells mem's change that the train left it out for a
-// conflict, which wakes its agent at most once per head (V0.train-notice-wake).
+// conflict, which wakes its agent at most once per head.
 func (m *MergeTrain) tellTrainConflict(mem mergetrain.Member, why string) {
 	in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: mem.Thread,
 		Args: core.TrainObservedArgs{PR: mem.PR, Head: mem.Head, Status: core.CondFail, Reason: why, Conflict: true}}
@@ -641,7 +640,7 @@ const TrainShown = 2 * time.Hour
 
 // TrainState is what the fronts show: the running train, then the ended ones
 // that ended within TrainShown and still have a member open on the head the
-// train tested (V0.train-home): once every member merged, closed or moved on,
+// train tested: once every member merged, closed or moved on,
 // the train has nothing left to say.
 func (m *MergeTrain) TrainState() []Train {
 	m.trainMu.Lock()
@@ -755,7 +754,7 @@ func (m *MergeTrain) nudgeTrainOrder() {
 }
 
 // trainVouchLocked is the main on which the newest passed train of c's repo
-// vouches for c's head (V0.fresh-ci), or "": c passed in that train on its
+// vouches for c's head, or "": c passed in that train on its
 // current head, and main has moved since the train's build only by the
 // merges of the members before c, so main + c is the tree the gate tested.
 // It walks back from main through those members' merge commits (each one's
@@ -808,7 +807,7 @@ func (m *MergeTrain) mergedPRLocked(mem mergetrain.Member) *core.PR {
 }
 
 // trainVouchesLocked are the train observations that vouch for the stale greens
-// of t's merge asks (V0.fresh-ci). Call it with Engine.mu held.
+// of t's merge asks. Call it with Engine.mu held.
 func (m *MergeTrain) trainVouchesLocked(t *core.Thread) []core.Input {
 	var out []core.Input
 	for _, d := range t.Decisions {

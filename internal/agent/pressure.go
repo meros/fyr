@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/runner"
 )
 
-// SPEC 0.5 V0.153: a thrashing host makes everything slow, a CLI's start and
+// a thrashing host makes everything slow, a CLI's start and
 // its answers included. Killing a CLI for being slow then and starting it
 // again only adds work to the same thrash (17 Nov, 14:04–14:11: two starts
 // killed at the 60 s initialize deadline while memory PSI full avg60 was
@@ -32,7 +32,7 @@ func (m *Manager) SetPressure(f func() (bool, string)) {
 
 // pressured says whether the host thrashes now, and why. Not under m.mu.
 func (m *Manager) pressured() (bool, string) {
-	if m.holding() { // V0.freeze-all: the owner froze the work
+	if m.holding() { // the owner froze the work
 		return true, "the owner's freeze"
 	}
 	m.mu.Lock()
@@ -58,7 +58,7 @@ func (m *Manager) poll() time.Duration {
 
 // initialize asks the CLI to start. Past InitTimeout it gives up only on
 // a calm host; under pressure it waits on, up to PressureMaxWait more, and
-// the thread says it waits for the machine. Cancelling parent (V0.stop-while-starting)
+// the thread says it waits for the machine. Cancelling parent
 // or closing m.quit aborts it at once.
 func (m *Manager) initialize(parent context.Context, threadID string, c cli.Session, cp cli.Checkpoints) (cli.Msg, error) {
 	ctx, cancel := context.WithTimeout(parent, m.cfg.InitTimeout+m.cfg.PressureMaxWait)
@@ -117,7 +117,7 @@ func (m *Manager) initialize(parent context.Context, threadID string, c cli.Sess
 // startOrWait starts the thread's process; a start that fails for want of
 // resources while the host is under pressure is tried again with backoff,
 // up to PressureMaxWait, the thread saying it waits for the machine. A
-// session the CLI no longer has starts fresh (V0.session-gone).
+// session the CLI no longer has starts fresh.
 func (m *Manager) startOrWait(ctx context.Context, threadID string, o *as) (*session, error) {
 	s, err := m.start(ctx, threadID, o)
 	if err == nil || o != nil {
@@ -148,7 +148,7 @@ func (m *Manager) startOrWait(ctx context.Context, threadID string, o *as) (*ses
 		case <-time.After(back):
 		case <-m.quit: // shutting down: no further tries
 			return s, err
-		case <-ctx.Done(): // V0.stop-while-starting: owner pressed Stop
+		case <-ctx.Done(): // owner pressed Stop
 			if waited {
 				m.observe(threadID, core.KindMachineWait, core.MachineWaitArgs{})
 			}
@@ -169,8 +169,7 @@ func (m *Manager) startOrWait(ctx context.Context, threadID string, o *as) (*ses
 }
 
 // resourceErr says whether a start failed for want of the machine's
-// resources, the only failure that waiting for the machine can mend
-// (V0.session-gone): the initialize deadline, a process killed by a signal
+// resources, the only failure that waiting for the machine can mend: the initialize deadline, a process killed by a signal
 // (systemd-oomd), a fork the kernel refused. A CLI that exits on its own
 // with its own words ("No conversation found", a missing key) or a binary
 // that is not there fails the same way however long Fyr waits.

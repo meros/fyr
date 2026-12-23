@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// The errors GitHub gave on PR merges Fyr ran (V0.merge-github-trouble).
+// The errors GitHub gave on PR merges Fyr ran.
 const (
 	gql500  = "gh pr merge: exit status 1: GraphQL: Something went wrong while executing your query on 2026-11-25T15:46:20Z. Please include `E0F6:2CE761` when reporting this issue."
 	http502 = "gh pr merge: exit status 1: non-200 OK status code: 502 Bad Gateway body: \"<html>\\r\\n<head><title>502 Bad Gateway</title></head>\""
@@ -58,7 +58,7 @@ func noTroubleWaits(t *testing.T) {
 
 const troubleURL = "https://github.com/acme/app/pull/88"
 
-// SPEC V0.merge-github-trouble (1): a merge GitHub answers with a 5xx but
+// a merge GitHub answers with a 5xx but
 // made anyway is a success, found by reading the PR again; it is not merged twice.
 func TestMergeGitHubTroubleMergedAnywayIsSuccess(t *testing.T) {
 	gc := testClient()
@@ -70,7 +70,7 @@ func TestMergeGitHubTroubleMergedAnywayIsSuccess(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-github-trouble (2): a merge GitHub's trouble stopped, with the
+// a merge GitHub's trouble stopped, with the
 // PR still open, is tried again after a wait and merges.
 func TestMergeGitHubTroubleRetriesAndMerges(t *testing.T) {
 	gc := testClient()
@@ -87,7 +87,7 @@ func TestMergeGitHubTroubleRetriesAndMerges(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-github-trouble (3): when GitHub fails every try, the merge fails
+// when GitHub fails every try, the merge fails
 // after a bounded number of tries, saying GitHub failed, and the agent's next
 // step is to wait and ask again, not to fix the PR.
 func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
@@ -117,7 +117,7 @@ func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-github-trouble (4): a refusal is not GitHub's trouble; it is
+// a refusal is not GitHub's trouble; it is
 // not tried again, and a PR merged by someone else before any trouble is still
 // "already merged".
 func TestMergeGitHubTroubleOnlyForTrouble(t *testing.T) {

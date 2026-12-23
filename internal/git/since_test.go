@@ -25,7 +25,7 @@ func paths(fs []File) string {
 	return strings.Join(p, ",")
 }
 
-// SPEC 0.5 V0.65: the head and every file's blob id; a blob is the content,
+// the head and every file's blob id; a blob is the content,
 // so the same content has the same id committed or not.
 func TestHeadAndBlobs(t *testing.T) {
 	t.Parallel()
@@ -60,7 +60,7 @@ func TestHeadAndBlobs(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.65: since an ancestor look: only files whose content differs
+// since an ancestor look: only files whose content differs
 // from what was seen, with stats from the seen head; commits counted;
 // uncommitted edits count; a file back to its base content counts too.
 func TestSinceAncestor(t *testing.T) {
@@ -127,7 +127,7 @@ func TestSinceAncestor(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.65: after a rebase the seen head is not an ancestor: the
+// after a rebase the seen head is not an ancestor: the
 // range-diff names the rewritten commits, and the files are those whose
 // content differs; a file the rebase only carried over is not new.
 func TestSinceRebased(t *testing.T) {
@@ -169,7 +169,7 @@ func TestSinceRebased(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.65: a seen commit that no longer exists, and a since that is
+// a seen commit that no longer exists, and a since that is
 // not a commit id.
 func TestSinceMissingAndBadIDs(t *testing.T) {
 	t.Parallel()

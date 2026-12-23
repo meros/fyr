@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.short-class: a class that learned another job's wall and memory from its
+// a class that learned another job's wall and memory from its
 // thread's hold is healed by its own runs, without the owner's reset, and is
 // short once they say so.
 func TestOwnRunsHealAPollutedClass(t *testing.T) {
@@ -39,7 +39,7 @@ func TestOwnRunsHealAPollutedClass(t *testing.T) {
 	}
 }
 
-// V0.short-class: one long run ends short at once; it takes LearnRuns runs
+// one long run ends short at once; it takes LearnRuns runs
 // without one to come back.
 func TestALongRunEndsShortAtOnce(t *testing.T) {
 	var c Costs

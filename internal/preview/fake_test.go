@@ -55,7 +55,7 @@ func fakeChrome() {
 	}
 }
 
-// V0.review-hangs (8): a Chrome that never answers closing a shot's tab
+// a Chrome that never answers closing a shot's tab
 // holds up the next shot by closeTimeout at most, not forever, and a call
 // that got no answer leaves no pending entry behind.
 func TestShootSurvivesUnansweredClose(t *testing.T) {

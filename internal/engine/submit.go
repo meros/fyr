@@ -62,13 +62,13 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		// in.Args with an empty map.
 		a = core.Args{}
 	}
-	// V0.cold-threads-engine: the checks below and the reduce read the whole
+	// the checks below and the reduce read the whole
 	// thread.
 	if err := e.warm(in.Thread); err != nil {
 		return api.Reply{Error: err.Error(), Status: 500}
 	}
 	if kind, ok := recordKinds[in.Kind]; ok {
-		// V0.98 (4) Done and V0.101 Abandon on a host record.
+		// Done and Abandon on a host record.
 		if r, ok := e.recordOwner(in, a, kind); ok {
 			return r
 		}
@@ -88,7 +88,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		return r
 	}
-	if k.On == core.RecGoal { // V0.goals-record
+	if k.On == core.RecGoal {
 		return e.applyGoal(in)
 	}
 	var fresh *core.Thread
@@ -98,9 +98,9 @@ func (e *Engine) submit(in core.Input) api.Reply {
 			return r
 		}
 		now := e.Now()
-		// V0.42: thread.create files into projectId; without a cwd it starts
-		// in the project's folder (V0.55), else in a fresh scratch folder.
-		// Decision 0046, V0.provider-policy: resolve target project (explicit
+		// thread.create files into projectId; without a cwd it starts
+		// in the project's folder, else in a fresh scratch folder.
+		// Decision 0046, resolve target project (explicit
 		// projectId, else MatchFolder on cwd) BEFORE checking provider isolation.
 		args := maps.Clone(a)
 		pid := args.Str("projectId")
@@ -123,7 +123,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		fresh = &core.Thread{ID: NewID("t_"), Owner: core.Owner, Visibility: "private", CreatedAt: now}
 		fresh.Profile = profileID
-		fresh.QuotaOut = e.knownOut(fresh.Profile, now) // V0.quota-account-out: a new thread on an out account waits too
+		fresh.QuotaOut = e.knownOut(fresh.Profile, now) // a new thread on an out account waits too
 		if strings.TrimSpace(args.Str("cwd")) == "" {
 			dir, err := e.makeScratch(args.Str("text"), now)
 			if err != nil {
@@ -135,7 +135,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		in.Args = args
 	}
 	dropGoal := func() {}
-	if fresh != nil { // V0.goals-record: before the agent starts, so its prompt names the goal
+	if fresh != nil { // before the agent starts, so its prompt names the goal
 		undo, r := e.goalForNew(fresh.ID, in.Args.(core.Args))
 		if !r.OK {
 			if scratch != "" {
@@ -145,7 +145,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		}
 		dropGoal = undo
 	}
-	tally := e.approvalTally(in) // V0.approval-rule-suggest: before the answer closes the decision
+	tally := e.approvalTally(in) // before the answer closes the decision
 	p, err := e.apply(in, fresh)
 	if scratch != "" && (err != nil || p.replayed) {
 		os.Remove(scratch)
@@ -166,7 +166,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 }
 
 // approvalTally is the count of the owner's answer to an approval the judge
-// escalated with a command shape (V0.approval-rule-suggest (2)), or nil. The
+// escalated with a command shape, or nil. The
 // owner's allow adds one to the shape's allows in a row on the thread's
 // project; a deny sets it back to 0. Call it before the answer applies.
 func (e *Engine) approvalTally(in core.Input) *core.Input {

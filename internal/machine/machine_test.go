@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.170: a host says what kind of machine it is, for its mark.
+// a host says what kind of machine it is, for its mark.
 func TestKindFromBatteryAndOS(t *testing.T) {
 	for _, c := range []struct {
 		goos    string

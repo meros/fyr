@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.guard-tick: Tick's decisions on their own, with a fake host. The engine
+// Tick's decisions on their own, with a fake host. The engine
 // tests (and the load simulation) cover the same rules end to end.
 
 type fakeView struct {
@@ -173,7 +173,7 @@ func TestTickNeverFreezesAServiceOrTheLastJob(t *testing.T) {
 	}
 }
 
-// Undeclared work over its memory goes before any job (V0.164), and is
+// Undeclared work over its memory goes before any job, and is
 // counted per episode (decision 0032).
 func TestTickFreezesUndeclaredWorkFirst(t *testing.T) {
 	v := &fakeView{growth: map[string]uint64{"b": 3e9}}
@@ -192,7 +192,7 @@ func TestTickFreezesUndeclaredWorkFirst(t *testing.T) {
 	}
 }
 
-// V0.late-admission: flagged work that holds a share now (admitted late) is an
+// flagged work that holds a share now (admitted late) is an
 // admitted job, never frozen first as undeclared work: the job that grew most
 // goes, as for any holders.
 func TestTickNeverFreezesAdmittedFlaggedWorkFirst(t *testing.T) {
@@ -299,7 +299,7 @@ func TestTickRetriesTheGateOnRecovery(t *testing.T) {
 			told = append(told, d.Thread)
 		}
 	}
-	if !slices.Equal(told, []string{"t1"}) { // V0.gate-release-paced: one at a time
+	if !slices.Equal(told, []string{"t1"}) { // one at a time
 		t.Fatalf("retry %v", told)
 	}
 }
@@ -342,7 +342,7 @@ func TestTickMemoryNoticeOncePerEpisode(t *testing.T) {
 	}
 }
 
-// V0.ephemeral-slot-notices, decision 0029 S2: memoryGuard requires meaningful
+// decision 0029 S2: memoryGuard requires meaningful
 // growth (at least 100 MB / 0.1 GB, matching %.1f GB) before emitting
 // NotifyMemory so Fyr never blames a job that grew 0.0 GB.
 func TestTickMemoryNoticeIgnoresTinyGrowth(t *testing.T) {
@@ -408,7 +408,7 @@ func TestTickLeavesItsInputAlone(t *testing.T) {
 	}
 }
 
-// V0.freeze-cycle-cap: a thread thawed MaxThawsPerHour times within the hour
+// a thread thawed MaxThawsPerHour times within the hour
 // is not frozen again until the oldest of those thaws is an hour old: each
 // new hold of a job (a pre-push check run again and again) got its own
 // freeze, so a 2 s stall spike froze and thawed one thread a fourth time
@@ -430,10 +430,8 @@ func TestTickDoesNotFreezeAThreadThawedOftenThisHour(t *testing.T) {
 	}
 }
 
-// V0.guard-refreeze: a hold the guard froze and thawed is frozen again when
-// memory stalls critically again. V0.151 froze each hold once, so a background
-// job the wake rule thawed ran unfrozen through an hour of critical stall
-// (load sim "background": 65 min, 3590 s critical).
+// A hold the guard froze and thawed is frozen again when memory stalls
+// critically again.
 func TestTickFreezesAThawedHoldAgain(t *testing.T) {
 	v := &fakeView{growth: map[string]uint64{"a": 1e9, "c": 3e9}}
 	in := inputs(v, critical(), hold("a", time.Hour), hold("c", time.Minute))
@@ -452,7 +450,7 @@ func TestTickFreezesAThawedHoldAgain(t *testing.T) {
 	}
 }
 
-// V0.thaw-cap-oomd: near oomd's limit the cap yields. oomd kills the whole
+// near oomd's limit the cap yields. oomd kills the whole
 // thread, its agent with it, so a fourth freeze is the lesser cost; it is said
 // in the log.
 func TestTickFreezesAThreadThawedOftenNearOomd(t *testing.T) {
@@ -490,7 +488,7 @@ func TestTickCountsEachThaw(t *testing.T) {
 	}
 }
 
-// V0.gate-release-paced (#736): when memory recovers the gate's held threads
+// when memory recovers the gate's held threads
 // are released one at a time, the next GateSettle after the one before ran,
 // or GateRerunWait after its release when it did not run; none while memory
 // is short or on a tick that thawed work.
@@ -548,7 +546,7 @@ func TestTickReleasesTheGateOneThreadAtATime(t *testing.T) {
 	}
 }
 
-// V0.gate-release-room: the next held command is released only when the
+// the next held command is released only when the
 // memory free above the reserve fits what it is predicted to take; a command
 // bigger than all the room still goes when nothing else runs.
 func TestReleaseGateWaitsForRoom(t *testing.T) {

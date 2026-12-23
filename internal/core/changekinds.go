@@ -8,10 +8,10 @@ import (
 )
 
 // The change tools' reducers (change_open, change_update and the change
-// lookups they share), out of the kind table (V0.structure-cost (3)).
+// lookups they share), out of the kind table.
 
 // changeKind is a change tool's reducer: fn finds or makes the change, and
-// the reduce records one `change` event (V0.59 (5)).
+// the reduce records one `change` event.
 func changeKind(op string, fn func(t *Thread, in Input, now time.Time) (*Change, bool, error)) func(Rec, Input, time.Time) (Result, error) {
 	return changeKindNotes(op, func(t *Thread, in Input, now time.Time) (*Change, bool, []string, error) {
 		c, isNew, err := fn(t, in, now)
@@ -20,7 +20,7 @@ func changeKind(op string, fn func(t *Thread, in Input, now time.Time) (*Change,
 }
 
 // changeKindNotes is changeKind for a report whose reply carries notes
-// (V0.101: what Fyr reads instead of an observed value).
+// (what Fyr reads instead of an observed value).
 func changeKindNotes(op string, fn func(t *Thread, in Input, now time.Time) (*Change, bool, []string, error)) func(Rec, Input, time.Time) (Result, error) {
 	return func(r Rec, in Input, now time.Time) (Result, error) {
 		c, isNew, notes, err := fn(r.T, in, now)
@@ -33,7 +33,7 @@ func changeKindNotes(op string, fn func(t *Thread, in Input, now time.Time) (*Ch
 }
 
 // reportChange is change_update: the report, then a revision and proof
-// when given (V0.101).
+// when given.
 func reportChange(t *Thread, in Input, now time.Time) (*Change, bool, []string, error) {
 	a, ok := in.Args.(ChangeUpdateArgs)
 	if !ok {
@@ -61,7 +61,7 @@ func reportChange(t *Thread, in Input, now time.Time) (*Change, bool, []string, 
 	if len(a.Evidence) > 0 {
 		id, group := c.ID, c.Group
 		AttachEvidence(c, a.Evidence, now)
-		c = joinPRWork(t, c, now) // V0.87 (2)
+		c = joinPRWork(t, c, now)
 		if c == nil {
 			c = FindChange(t, id)
 		}
@@ -97,8 +97,7 @@ func reportChange(t *Thread, in Input, now time.Time) (*Change, bool, []string, 
 	return c, added, notes, nil
 }
 
-// codeOnly refuses a change_open that is not code (V0.changes-code-only
-// (3)) with the line that names its replacement; no kind is code. A code
+// codeOnly refuses a change_open that is not code with the line that names its replacement; no kind is code. A code
 // change names its branch or its PR: Fyr reads the rest itself.
 func codeOnly(a *ChangeOpenArgs) error {
 	if a.Open.Kind == "" {
@@ -130,7 +129,7 @@ func findChange(t *Thread, ref string) (*Change, error) {
 
 const (
 	KindChangeOpen   = "change.open"
-	KindChangeUpdate = "change.update" // V0.101: status, revision and proof in one
+	KindChangeUpdate = "change.update" // status, revision and proof in one
 	KindPRObserved   = "pr.observed"
 )
 
@@ -146,10 +145,10 @@ type (
 		Change Change
 		New    bool
 		// Notes are for the agent: the value Fyr reads of an observed field
-		// it sent, or that a PR it abandoned is still open (V0.101).
+		// it sent, or that a PR it abandoned is still open.
 		Notes []string
 	}
-	// ChangeUpdateArgs is change_update (V0.101): the report, a new
+	// ChangeUpdateArgs is change_update: the report, a new
 	// revision and proof, each optional.
 	ChangeUpdateArgs struct {
 		Change   string

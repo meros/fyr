@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-// Package pty starts a program on a pseudo-terminal (SPEC 0.5 V0.53): some
+// Package pty starts a program on a pseudo-terminal: some
 // CLI screens (`claude setup-token`) draw only when they run in a terminal.
 // Linux and macOS, with the standard library (no cgo, no new module).
 package pty

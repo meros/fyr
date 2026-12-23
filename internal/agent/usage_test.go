@@ -62,7 +62,7 @@ func rollup(t *testing.T, st *store.Store, group ...string) map[string]tokens.Co
 	return out
 }
 
-// V0.usage-ledger: a result's usage reaches the ledger with the turn's
+// a result's usage reaches the ledger with the turn's
 // trigger and the thread's dimensions, split into the main agent's part and
 // the rest, and a replayed result counts once.
 func TestResultUsageReachesTheLedger(t *testing.T) {

@@ -1,4 +1,4 @@
-// V0.164 section 4.5 and 12.2 (C1, C2), 12.6 (P): the commands behind an episode, from a fake /proc.
+// The commands behind an undeclared heavy episode, from a fake /proc.
 package cgroup
 
 import (
@@ -140,7 +140,7 @@ func TestP3TheSameTracesGiveTheSameFlags(t *testing.T) {
 	}
 }
 
-// V0.201: the CLI's wrapper quotes the command; a wrapper that matches nothing names none.
+// the CLI's wrapper quotes the command; a wrapper that matches nothing names none.
 func TestV201CommandInsideTheShellWrapper(t *testing.T) {
 	t.Parallel()
 	w := `/bin/zsh -c source /home/u/.claude/shell-snapshots/snapshot-zsh-1.sh 2>/dev/null || true && export A=$'b'; eval 'cd x && grep '\''a b'\'' f

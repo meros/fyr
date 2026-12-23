@@ -80,7 +80,7 @@ func (h *recordingHost) runEndedInterrupted() (count int, failed bool) {
 	return count, failed
 }
 
-// V0.stop-while-starting: Stop during blocked Initialize cancels startup
+// Stop during blocked Initialize cancels startup
 // immediately without burning a turn, leaking the process or cgroup, or
 // turning the Stop into a failure.
 func TestStopDuringInitializeCancelsStartCleanly(t *testing.T) {
@@ -177,7 +177,7 @@ func (a *blockingStartAdapter) Start(l cli.Launch, h cli.Handlers) (cli.Session,
 	return a.stubAdapter.Start(l, h)
 }
 
-// V0.stop-while-starting: Stop while Adapter.Start itself is blocked aborts
+// Stop while Adapter.Start itself is blocked aborts
 // cleanly once Start returns, killing the spawned process and releasing its cgroup.
 func TestStopDuringAdapterStartAbortsCleanly(t *testing.T) {
 	t.Parallel()
@@ -258,7 +258,7 @@ func (a *failOnceStartAdapter) Start(l cli.Launch, h cli.Handlers) (cli.Session,
 	return a.stubAdapter.Start(l, h)
 }
 
-// V0.stop-while-starting: Stop during pressure retry backoff wakes startOrWait
+// Stop during pressure retry backoff wakes startOrWait
 // immediately, clears MachineWait, and does not retry or fail.
 func TestStopDuringPressureBackoffCancelsImmediately(t *testing.T) {
 	t.Parallel()
@@ -329,7 +329,7 @@ func TestStopDuringPressureBackoffCancelsImmediately(t *testing.T) {
 	}
 }
 
-// V0.stop-while-starting: concurrent ensureAs waiters all wake cleanly when
+// concurrent ensureAs waiters all wake cleanly when
 // startup is interrupted, every waiting message is cancelled, and run.ended
 // fires once.
 func TestStopDuringStartWakesAllWaitersAndEndsOnce(t *testing.T) {
@@ -400,7 +400,7 @@ func TestStopDuringStartWakesAllWaitersAndEndsOnce(t *testing.T) {
 	}
 }
 
-// V0.stop-while-starting: Stop arriving in the handoff window between
+// Stop arriving in the handoff window between
 // KindMessageSent(First: true) and SendUser aborts before writing to the CLI.
 func TestStopInDeliverHandoffBeforeWriteDoesNotRunTurn(t *testing.T) {
 	t.Parallel()

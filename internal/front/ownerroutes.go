@@ -18,8 +18,7 @@ import (
 func (f *Front) SetLANOrigin(o string) { f.lanOrigin.Store(&o) }
 
 // SetServeOrigin is the https://<node>.ts.net:port Tailscale Serve publishes
-// serve.sock at; fyr device add links there when no LAN origin is set
-// (V0.device-add-origin). "" is none.
+// serve.sock at; fyr device add links there when no LAN origin is set. "" is none.
 func (f *Front) SetServeOrigin(o string) { f.serveOrigin.Store(&o) }
 
 // phoneOrigin is the HTTPS origin a phone off this machine reaches the front
@@ -34,7 +33,7 @@ func (f *Front) phoneOrigin() string {
 }
 
 // noPhoneOrigin is what fyr device add and Settings → Add a device say when
-// the only link they can make is a loopback one (V0.device-add-origin).
+// the only link they can make is a loopback one.
 const noPhoneOrigin = "No address a phone can reach is set up: Fyr is served on this computer only. " +
 	"Publish it with Tailscale Serve or set `tls` (docs/INSTALL.md, \"The phone\"), " +
 	"or open Fyr on the phone and type the code it shows into `fyr device approve CODE` or Settings → Sign-in."
@@ -57,7 +56,7 @@ func (f *Front) addLink(origin, loopback, name, by string) map[string]any {
 	return out
 }
 
-// OwnerHandler serves the owner socket (V0.130 (1), V0.157): the one local
+// OwnerHandler serves the owner socket: the one local
 // channel, which no mode gates. fyr open, fyr device add|approve|revoke|allow|list
 // and fyr auth status come through it. The device operations are deviceOps,
 // mounted here with the owner socket's guard.
@@ -74,7 +73,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 	mux.HandleFunc("POST "+session.OwnerPathSessionOnce, authed(func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, map[string]any{"url": link(f.opt.Auth.Once(session.HowLocal, "on "+f.opt.Name))})
 	}))
-	// V0.passkey-step-up: a desktop app confirms its own window's session here
+	// a desktop app confirms its own window's session here
 	// instead of with a passkey (its web view has none to use). The phone
 	// confirms with its passkey; the reason for the difference is the web view,
 	// not the owner's choice of device.
@@ -91,7 +90,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 			mux.HandleFunc("POST "+p, op.ownerHandler(f, origin))
 		}
 	}
-	// V0.root-key: the Run as root keys clients made, and whether this
+	// the Run as root keys clients made, and whether this
 	// machine's helper has each (fyr root key add reads it).
 	mux.HandleFunc("GET "+session.OwnerPathRootKeys, authed(func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, f.rootState("", true))
@@ -115,7 +114,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 }
 
 // HostBusy is what runs on this install's own host, not the hosts it
-// follows (V0.owner-host-busy): a local script restarts fyrd only when all
+// follows: a local script restarts fyrd only when all
 // three are zero. Runs: threads whose agent is in a turn or starting. Tasks:
 // threads with a background task or a heavy job running. Deploy: a deploy
 // builds, tests, drains or waits out its probation.
@@ -126,14 +125,13 @@ type HostBusy struct {
 }
 
 // NativePusher is the part of a Pusher that serves native devices
-// (*push.Pusher implements it; V0.mac-notify).
+// (*push.Pusher implements it).
 type NativePusher interface {
 	NewNative(user, endpoint, device string) (string, error)
 	Listen(endpoint string) (<-chan []byte, func())
 }
 
-// nativeRoutes serve Fyr.app on the owner socket (decision 0037,
-// V0.mac-notify): POST /push/native stores the app as a device, keeping the
+// nativeRoutes serve Fyr.app on the owner socket (decision 0037): POST /push/native stores the app as a device, keeping the
 // endpoint it already holds, and GET /push/native/stream?endpoint= sends its
 // pushes as one JSON line each, an empty line every 30 s to show the link
 // lives.

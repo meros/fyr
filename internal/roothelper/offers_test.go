@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/webauthn/softkey"
 )
 
-// V0.root-any-host: offers are the owner's user's file, end after a day, and
+// offers are the owner's user's file, end after a day, and
 // hold only keys the helper could use.
 func TestOffersEndAndDropWhatDoesNotCheck(t *testing.T) {
 	p := filepath.Join(t.TempDir(), OffersFile)

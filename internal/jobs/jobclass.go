@@ -1,7 +1,7 @@
 package jobs
 
 // A job's class, and what it learned (decision 0029 S3): the table itself is
-// learn.Costs (V0.cgroup-learn); Jobs measures the jobs and names their
+// learn.Costs; Jobs measures the jobs and names their
 // classes.
 
 import (
@@ -41,8 +41,7 @@ func (j *Jobs) RaisePeak(class string, f float64) bool {
 	return j.CostTable().RaisePeak(class, f)
 }
 
-// TinyMemory says every learned entry for class proves tiny memory on sig
-// (V0.instant-gate-hold).
+// TinyMemory says every learned entry for class proves tiny memory on sig.
 func (j *Jobs) TinyMemory(class string, sig resource.Signals) bool {
 	if j == nil {
 		return false
@@ -80,7 +79,7 @@ func (j *Jobs) ClassOf(thread, kind string) string {
 }
 
 // Qualify is class as ClassOf names it for thread: its project and class
-// (V0.admission-tidy: the gate asks the need of a command it has not run yet).
+// (the gate asks the need of a command it has not run yet).
 func (j *Jobs) Qualify(thread, class string) string {
 	if j == nil {
 		return class
@@ -109,7 +108,7 @@ func (j *Jobs) RefreshProjects(threads []string) {
 	if j.projects == nil {
 		j.projects = names
 	} else {
-		// V0.instant-gate-hold: keep project names cached by Saw for seen
+		// keep project names cached by Saw for seen
 		// threads not yet in the pool's snapshot.
 		for th := range j.projects {
 			if _, ok := names[th]; !ok && j.seen[th] == "" && j.holds[th] == nil {
@@ -146,11 +145,11 @@ func (j *Jobs) LiveUse(thread string) (cores float64, grew uint64, ok bool) {
 }
 
 // overrunRaise is how much a class's learned peak rises when its job hit the
-// memory.high its peak set (V0.job-limits; VPA raises by ×1.2 after an overrun).
+// memory.high its peak set (VPA raises by ×1.2 after an overrun).
 const overrunRaise = 1.2
 
 // RaiseOverrun raises class's learned peak by overrunRaise: its job hit the
-// limit the peak set, so the peak was too low (V0.job-limits). Nothing for a
+// limit the peak set, so the peak was too low. Nothing for a
 // class not learned yet.
 func (j *Jobs) RaiseOverrun(class string) {
 	if class != "" {
@@ -158,7 +157,7 @@ func (j *Jobs) RaiseOverrun(class string) {
 	}
 }
 
-// SizeOf is what the class of thread's job learned (V0.job-limits): its hold's
+// SizeOf is what the class of thread's job learned: its hold's
 // class, or the heavy command it ran last (ClassOf). No class, or one not
 // learned yet, is not Known. It does no I/O and calls nothing out.
 func (j *Jobs) SizeOf(thread string, _ bool) resource.JobSize {

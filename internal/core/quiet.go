@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Quiet is one window of a project's quiet hours (SPEC 0.5 V0.46): from and
+// Quiet is one window of a project's quiet hours: from and
 // to are HH:MM in the host's local time; a window whose To is not after From
 // crosses midnight, and From equal to To is a whole day (the client's "All
 // day" stores 00:00–00:00). Days are the days a window starts on (mon …
@@ -140,8 +140,7 @@ func QuietUntil(qs QuietHours, t time.Time) (time.Time, bool) {
 	return end, true
 }
 
-// MaxQuietNow bounds how far ahead a quiet stretch started by hand may end
-// (V0.quiet-now).
+// MaxQuietNow bounds how far ahead a quiet stretch started by hand may end.
 const MaxQuietNow = 7 * 24 * time.Hour
 
 // ParseQuietNow reads project.update's quietNow: an RFC 3339 time, or null
@@ -151,8 +150,7 @@ func ParseQuietNow(raw any, now time.Time) (*time.Time, error) {
 	return parseQuietTime("quietNow", raw, now, MaxQuietNow, "7 days")
 }
 
-// MaxQuietLift bounds how far ahead a lift of the quiet may end
-// (V0.quiet-lift): a pause, not a way to turn quiet hours off.
+// MaxQuietLift bounds how far ahead a lift of the quiet may end: a pause, not a way to turn quiet hours off.
 const MaxQuietLift = 24 * time.Hour
 
 // ParseQuietLift reads project.update's quietLift as ParseQuietNow reads
@@ -186,8 +184,7 @@ func parseQuietTime(name string, raw any, now time.Time, max time.Duration, maxT
 	return &t, nil
 }
 
-// QuietUntilNow is QuietUntil with a quiet stretch started by hand
-// (V0.quiet-now): while manual is after t the project is quiet until the
+// QuietUntilNow is QuietUntil with a quiet stretch started by hand: while manual is after t the project is quiet until the
 // later of manual and the windows' stretch, and windows that hold when
 // manual ends join on as they do with each other.
 func QuietUntilNow(qs QuietHours, manual *time.Time, t time.Time) (time.Time, bool) {
@@ -202,7 +199,7 @@ func QuietUntilNow(qs QuietHours, manual *time.Time, t time.Time) (time.Time, bo
 	return end, true
 }
 
-// QuietUntilLifted is QuietUntilNow with a lift (V0.quiet-lift): while lift
+// QuietUntilLifted is QuietUntilNow with a lift: while lift
 // is after t the project is not quiet at all.
 func QuietUntilLifted(qs QuietHours, manual, lift *time.Time, t time.Time) (time.Time, bool) {
 	if lift != nil && lift.After(t) {

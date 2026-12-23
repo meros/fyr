@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.gate-hold-visible: a thread whose heavy command the gate holds back is
+// a thread whose heavy command the gate holds back is
 // Waiting in Moving without you, with the reason, not Finished; ending the
 // hold puts it back.
 func TestGateHoldWaits(t *testing.T) {

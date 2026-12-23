@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// A merge asked in text (V0.settle-merge-fixes (1)): the agent wrote "merge"
+// A merge asked in text: the agent wrote "merge"
 // at the start of a message instead of calling change_request {ask:
 // "merge"}. A word in text asks Fyr for nothing, so the PR waited for the
 // owner's press. At a clean end of a run on a thread with an open PR and no

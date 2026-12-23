@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// The agent's slash commands and skills (SPEC 0.5 V0.79): host facts, not
+// The agent's slash commands and skills: host facts, not
 // thread state. The engine keeps each thread's list from its session's
 // initialize answer in memory, and the newest list per provider and folder
 // in the store, so a thread without a session (and New thread) has one too.
@@ -17,7 +17,7 @@ import (
 
 func commandsKey(profile, cwd string) string { return "commands:" + profile + ":" + cwd }
 
-// newestKey is the newest list of a provider in any folder (V0.new-thread-skills):
+// newestKey is the newest list of a provider in any folder:
 // what New thread lists for a scratch folder or a folder no session of the
 // provider has started in yet. The user's own skills and the CLI's commands are
 // the same in every folder; only a folder's project skills differ.

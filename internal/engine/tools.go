@@ -11,9 +11,9 @@ import (
 	"github.com/meros/fyr/internal/mcp"
 )
 
-// Tools registers the agent tools of SPEC 0.5 V0.12 on an MCP server.
+// Tools registers the agent MCP tools on an MCP server.
 func (e *Engine) Tools(s *mcp.Server) {
-	e.changeTools(s)     // V0.59: change_open, change_update, change_request, pr_create
+	e.changeTools(s)     // change_open, change_update, change_request, pr_create
 	tools.Register(s, e) // every other tool, behind tools.Host
 
 	for name, instead := range Retired {
@@ -21,9 +21,8 @@ func (e *Engine) Tools(s *mcp.Server) {
 	}
 }
 
-// Retired are the tools V0.one-tool-vocabulary removed, each with the line
-// that names its replacement: an agent that read the old list hears it when
-// it calls one.
+// Retired are retired tool names, each with the line that names its
+// replacement so an agent calling an old name is guided to the current one.
 var Retired = map[string]string{
 	"effect_request": `ask with change_request instead: {change: <the PR URL or the change>, ask: "merge", args?: {method, head}} to merge, or {ask: "fyr.deploy", args: {dir?, tests?}} to deploy Fyr from a thread on Fyr's own repo.`,
 	"settle_when":    `arm watch with then "settle" instead: {when: {kind: "workDone"}} for done, {when: {kind: "changeReached", change, phase: "landed"}} for merged or a change's phase. When your work is done, call settle_request.`,
@@ -33,7 +32,7 @@ var Retired = map[string]string{
 }
 
 // PinNote tells the agent that its settle waits: the owner pinned the
-// thread, and only the owner settles a pinned thread (V0.106).
+// thread, and only the owner settles a pinned thread.
 func (e *Engine) PinNote(th string) string {
 	if t, ok := e.Thread(th); ok && t.PinnedAt != nil {
 		return " The owner pinned this thread: it does not settle while pinned, and unpin drops this condition."
@@ -43,7 +42,7 @@ func (e *Engine) PinNote(th string) string {
 
 // ResolveQuotaWhen resolves every WhenQuota node in w against the host's quota
 // service (without e.mu), filling Provider, Window and At or refusing with the
-// reason (V0.quota-reset-wake).
+// reason.
 func (e *Engine) ResolveQuotaWhen(ctx context.Context, th string, w *core.When) error {
 	for i := range w.All {
 		if err := e.ResolveQuotaWhen(ctx, th, &w.All[i]); err != nil {
@@ -75,7 +74,7 @@ func (e *Engine) ResolveQuotaWhen(ctx context.Context, th string, w *core.When) 
 }
 
 // SettlesOnRequest reports that the thread's project settles on the agent's
-// request (V0.settle-request).
+// request.
 func (e *Engine) SettlesOnRequest(th string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -87,7 +86,7 @@ func (e *Engine) SettlesOnRequest(th string) bool {
 func (e *Engine) Clock() time.Time { return e.Now() }
 
 // ReadMessages is the last want messages of a thread as thread_read shows
-// them, and whether older events were left unread (V0.thread-read-messages).
+// them, and whether older events were left unread.
 func (e *Engine) ReadMessages(id string, want int) (string, bool, error) {
 	evs, more, err := e.lastMessages(id, want)
 	if err != nil {

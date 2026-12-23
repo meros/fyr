@@ -1,4 +1,3 @@
-// V0.undeclared-idle-persist (#540, V0.persist-runtime-state, V0.164):
 // each thread's idle baseline outlives a fyrd restart, so undeclared heavy work
 // already running at start is measured against the real baseline instead of
 // becoming the baseline.
@@ -35,7 +34,7 @@ func restartSim(s *sim, db *countingKV) {
 	s.d.OnEnd = func(e Episode) { s.ends = append(s.ends, e) }
 }
 
-// V0.undeclared-idle-persist: undeclared memory-heavy work already running
+// undeclared memory-heavy work already running
 // across a fyrd restart is measured against the persisted idle baseline and
 // flagged, rather than becoming the new baseline.
 func TestIdleBaselineSurvivesRestartAndFlagsHeavyWork(t *testing.T) {
@@ -91,7 +90,7 @@ func TestIdleBaselineSurvivesRestartAndFlagsHeavyWork(t *testing.T) {
 	}
 }
 
-// V0.undeclared-idle-persist: normal idle threads (including flat baselines of
+// normal idle threads (including flat baselines of
 // servers and gradually growing CLIs) keep their idle baseline across restarts
 // and are never falsely flagged; CPU-heavy work at restart does not nudge the
 // restored baseline on tick 1 when CPU is nil.
@@ -138,7 +137,7 @@ func TestIdleBaselineAcrossRestartDoesNotFalseFlagNormalThread(t *testing.T) {
 	}
 }
 
-// V0.undeclared-idle-persist: a thread running an admitted job across a restart
+// a thread running an admitted job across a restart
 // keeps its real idle baseline instead of seeding from the admitted job's memory.
 func TestIdleBaselineAcrossRestartAdmittedThreadPreservesBaseline(t *testing.T) {
 	db := &countingKV{m: kv{}}
@@ -166,7 +165,7 @@ func TestIdleBaselineAcrossRestartAdmittedThreadPreservesBaseline(t *testing.T) 
 	}
 }
 
-// V0.undeclared-idle-persist: ended threads are pruned from KV, expired entries
+// ended threads are pruned from KV, expired entries
 // are dropped, quiet drift writes are throttled, long-lived threads stay fresh,
 // and KV entries are bounded.
 func TestIdleBaselinePruningExpiryThrottleAndBound(t *testing.T) {

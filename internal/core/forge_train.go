@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.merge-train: Fyr tests many PRs of one repo in one merge train (SPEC
+// Fyr tests many PRs of one repo in one merge train (SPEC
 // 8.4). Each member's change carries the observed condition CondTrain, so its
 // thread reads where it stands as a [Fyr] line, and a member that broke the
 // train blocks its thread like a red check.
@@ -23,10 +23,10 @@ type TrainObservedArgs struct {
 	Status CondStatus `json:"status,omitempty"`
 	Reason string     `json:"reason,omitempty"`
 	// Fresh, when set, is the main SHA on which a passed train vouches
-	// for Head (V0.fresh-ci); the condition stays as it is.
+	// for Head; the condition stays as it is.
 	Fresh string `json:"fresh,omitempty"`
 	// Conflict: the train left the PR out because it conflicts with main
-	// or an earlier member (V0.train-notice-wake), not because it broke it.
+	// or an earlier member, not because it broke it.
 	Conflict bool `json:"conflict,omitempty"`
 }
 
@@ -36,7 +36,7 @@ func init() {
 
 // reduceTrainObserved applies a train's read to the change that holds the
 // PR, only while the change is in flight and the PR is still open on the head
-// the train tested (V0.train-late-observed): a push took it out of the train,
+// the train tested: a push took it out of the train,
 // and an old or late train's word on a merged or ended change is not news.
 func reduceTrainObserved(r Rec, in Input, now time.Time) (Result, error) {
 	a, err := argsOf[TrainObservedArgs](in)
@@ -56,7 +56,7 @@ func reduceTrainObserved(r Rec, in Input, now time.Time) (Result, error) {
 		dropObserved(c, CondTrain)
 	} else {
 		setCondition(c, CondTrain, a.Status, a.Reason, ByObserved, now)
-		// V0.train-notice-wake: each wakes the agent once per head.
+		// each wakes the agent once per head.
 		switch {
 		case a.Status == CondOK && !mergeAskAlive(r.T, c) && !SameHead(c.TrainTold.Passed, a.Head):
 			c.TrainTold.Passed = a.Head
@@ -69,7 +69,7 @@ func reduceTrainObserved(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // TrainTold is the head on which Fyr last woke the agent about a merge
-// train (V0.train-notice-wake): a pass while no merge ask was open, and a
+// train: a pass while no merge ask was open, and a
 // left-out for a conflict that nothing else told it.
 type TrainTold struct {
 	Passed  string `json:"passed,omitempty"`
@@ -99,8 +99,7 @@ func leftOutNews(t *Thread, c *Change, head string) bool {
 
 // trainNotices: blocks, a member that broke the train or was left out for a
 // conflict; else joining a train ("do not push to catch up") and passing it.
-// The reason is the line. Only what the agent must act on wakes it
-// (V0.train-notice-wake): breaking the train; a left-out that nothing else
+// The reason is the line. Only what the agent must act on wakes it: breaking the train; a left-out that nothing else
 // told it, once per head; a pass while no merge ask is open, once per head,
 // with the next step. The rest waits for its next turn.
 func trainNotices(r Reduced, blocks bool) []Notice {

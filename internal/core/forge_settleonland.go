@@ -6,11 +6,11 @@ import (
 	"time"
 )
 
-// V0.merge-settle: an agent whose PR is its last work says so with the merge
+// an agent whose PR is its last work says so with the merge
 // ask (change_request {change, ask: "merge", settle: true}). When the change
 // lands, Fyr does what the agent's settle_request would have done then, by
 // the project's "Agent says done" as the engine read it at the ask: Settle
-// arms "settle when done" as the agent's (V0.203), Ask me shows the Settle
+// arms "settle when done" as the agent's, Ask me shows the Settle
 // chip. The merge's success is then no news that needs the agent, so its
 // notice waits for the next turn instead of waking it. A merge that does
 // not happen (refused, failed, declined, void, closed on red CI or a
@@ -75,8 +75,7 @@ func settleOnLand(t *Thread, now time.Time) []Event {
 }
 
 // dropSettleOnLand drops every change's settle intent: the owner's message
-// means more work, as it clears the agent's settle_request (V0.merge-settle
-// (4), V0.merge-settle-send). Only called for owner messages (from == ""),
+// means more work, as it clears the agent's settle_request. Only called for owner messages (from == ""),
 // never for another thread's thread_send.
 func dropSettleOnLand(t *Thread) {
 	for i := range t.Changes {
@@ -86,7 +85,7 @@ func dropSettleOnLand(t *Thread) {
 
 // settlesOnLand reports that the merge effect is for a change that carries the
 // agent's settle intent, or already landed and consumed it before the effect's
-// result arrived (V0.merge-settle-land-race).
+// result arrived.
 func settlesOnLand(t *Thread, ef Effect) bool {
 	req := ef.AsRun().Request
 	if req == nil || req.Action != FyrMerge {
@@ -101,8 +100,7 @@ func settlesOnLand(t *Thread, ef Effect) bool {
 }
 
 // settleOnStart is a chip's or a Run card's settle: true: an in: "new"
-// chip whose press started the thread that has the work
-// (V0.offer-new-settle), or a Run card that exited 0 (V0.delivered: ran).
+// chip whose press started the thread that has the work, or a Run card that exited 0 (ran).
 // The thread does what its agent's settle_request would have done, by the
 // project's setting read at the offer.
 func settleOnStart(t *Thread, a ActionSpec, now time.Time) []Event {

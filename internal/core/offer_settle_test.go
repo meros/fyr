@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.offer-new-settle: an in: "new" chip offered with settle: true settles the
+// an in: "new" chip offered with settle: true settles the
 // offering thread when its thread starts, as settle_request would (the
 // project's setting picks auto or the Settle chip), and its result does not
 // wake the agent. A failed start still wakes it; without settle nothing changes.

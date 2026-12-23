@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// V0.access-classes (decision 0042 rule 2): the routes the lock gate reads
+// decision 0042 rule 2: the routes the lock gate reads
 // classes from (Routes) are the routes a front with every optional part
 // serves, with the same classes.
 func TestRoutesAreTheFullFrontsRoutes(t *testing.T) {
@@ -57,7 +57,7 @@ func TestRoutesGolden(t *testing.T) {
 	}
 }
 
-// V0.access-classes (decision 0042 rule 2): a request no route serves is
+// decision 0042 rule 2: a request no route serves is
 // write, and the method decides nothing: a POST can be a read.
 func TestWhatNoRouteServesIsWrite(t *testing.T) {
 	t.Parallel()
@@ -84,7 +84,7 @@ func TestWhatNoRouteServesIsWrite(t *testing.T) {
 	}
 }
 
-// V0.access-classes: the front's own commands are the ones its command route
+// the front's own commands are the ones its command route
 // takes, and each has a class.
 func TestEveryFrontCommandHasAClass(t *testing.T) {
 	t.Parallel()
@@ -118,7 +118,7 @@ func TestEveryFrontCommandHasAClass(t *testing.T) {
 	}
 }
 
-// V0.access-classes: a browser's call to the front has the class of its
+// a browser's call to the front has the class of its
 // route; a host's call through the front has the class of the host's route.
 func TestTheClassOfACall(t *testing.T) {
 	t.Parallel()

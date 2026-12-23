@@ -1,6 +1,6 @@
 package guard
 
-// V0.job-limits, V0.guard-finish: a job's limits as the policy decides them,
+// a job's limits as the policy decides them,
 // without a cgroup. internal/cgroup's tests write them through the job groups.
 
 import (
@@ -40,7 +40,7 @@ func TestJobLimitsFromTheLearnedClass(t *testing.T) {
 	}
 }
 
-// V0.admission-memory: under three runs a class sizes no smaller than the prior.
+// under three runs a class sizes no smaller than the prior.
 func TestSizeForAClassUnderThreeRunsSizesWithThePrior(t *testing.T) {
 	// 12 GB and 8 cores for the agents, two slots: the prior is half of each.
 	one := resource.JobSize{Class: "fyr: make test-go", Peak: gb, Demand: 0.5, Known: true, Runs: 1}

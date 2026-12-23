@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.195: a thread's CPU time is its cgroup's usage_usec; no cgroup, no reading.
+// a thread's CPU time is its cgroup's usage_usec; no cgroup, no reading.
 func TestTreeCPUTime(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

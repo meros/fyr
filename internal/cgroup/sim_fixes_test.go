@@ -1,4 +1,4 @@
-// V0.sim-fixes (2): a job that hits its memory.high is raised to what it uses
+// a job that hits its memory.high is raised to what it uses
 // × 1.25 at each hit, up to the agents' budget, and a job stalling on its own
 // limit has it lifted while it stalls.
 package cgroup
@@ -47,9 +47,9 @@ func highOf(t *testing.T, job string) uint64 {
 	return n
 }
 
-// The two-growers and background rows of V0.load-sim: a class learned at
-// 1.5 GB whose job grows to 7 GB got ×1.2 on its class once, kept a third of
-// its memory and crawled.
+// A class learned at 1.5 GB whose job grows to 7 GB lifts its limit to its
+// actual use each time it hits memory.high rather than crawling at a third of
+// its memory.
 func TestSimFixesAJobThatHitsItsLimitIsRaisedToItsUseEachTime(t *testing.T) {
 	t.Parallel()
 	g, job, l, raised := simFixJob(t)
@@ -83,9 +83,8 @@ func TestSimFixesAJobThatHitsItsLimitIsRaisedToItsUseEachTime(t *testing.T) {
 	}
 }
 
-// A job whose own memory stall is critical throttles itself into the stall
-// V0.job-limits meant to avoid: its limit lifts while it stalls, and comes
-// back no lower than its use × 1.25.
+// A job whose own memory stall is critical lifts its limit while it stalls,
+// and comes back no lower than its use × 1.25.
 func TestSimFixesAJobStallingOnItsOwnLimitIsLifted(t *testing.T) {
 	t.Parallel()
 	g, job, l, _ := simFixJob(t)

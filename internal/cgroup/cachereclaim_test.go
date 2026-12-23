@@ -1,4 +1,4 @@
-// V0.cache-reclaim: the agents' page cache is dropped ahead of memory.high.
+// the agents' page cache is dropped ahead of memory.high.
 package cgroup
 
 import (

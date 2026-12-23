@@ -10,7 +10,7 @@ func askIn(id string, qs ...Question) Input {
 	return Input{Source: FromAgent, Kind: KindAsk, Args: AskArgs{ID: id, Questions: qs}}
 }
 
-// V0.ask-tool: a question asked with Fyr's tool is an ask Decision nobody
+// a question asked with Fyr's tool is an ask Decision nobody
 // waits on in a tool call: the answer is logged and wakes the agent.
 func TestAskOpensAndAnswerWakes(t *testing.T) {
 	t.Parallel()
@@ -46,7 +46,7 @@ func TestAskOpensAndAnswerWakes(t *testing.T) {
 	}
 }
 
-// V0.ask-tool: the question lives in the thread, not in the process.
+// the question lives in the thread, not in the process.
 func TestAskSurvivesTheProcess(t *testing.T) {
 	t.Parallel()
 	th := feedThread()
@@ -66,7 +66,7 @@ func TestAskSurvivesTheProcess(t *testing.T) {
 	}
 }
 
-// V0.ask-cancel: a question may be sent unanswered, named in skipped: the
+// a question may be sent unanswered, named in skipped: the
 // agent is told which one, so it does not take the gap for an answer.
 func TestAnswerSkipsTheQuestionTheOwnerLeftOut(t *testing.T) {
 	t.Parallel()
@@ -106,7 +106,7 @@ func TestAnswerRefusesABadSkip(t *testing.T) {
 	}
 }
 
-// V0.ask-cancel: cancelling closes the card without an answer, and the
+// cancelling closes the card without an answer, and the
 // agent is told, so it is not left waiting for one.
 func TestCancelAskClosesTheCardAndTellsTheAgent(t *testing.T) {
 	t.Parallel()

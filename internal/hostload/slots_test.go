@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.86: GET /api/load carries the host's slots, read fresh,
+// GET /api/load carries the host's slots, read fresh,
 // with cgroups or without.
 package hostload
 

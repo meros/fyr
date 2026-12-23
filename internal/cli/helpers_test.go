@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.review-structure: the helpers both adapters share.
+// the helpers both adapters share.
 func TestSharedAdapterHelpers(t *testing.T) {
 	if got := (Endpoint{ModelEnv: map[string]string{"B": "2", "A": "1"}}).Env(); !slices.Equal(got, []string{"A=1", "B=2"}) {
 		t.Fatalf("Endpoint.Env %v", got)

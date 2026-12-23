@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// Decision 0045 (3), V0.typed-events-readers: the thread log keeps each
+// Decision 0045 (3), the thread log keeps each
 // message as it always has. testdata/logshape/log.golden.jsonl is what the
 // reader before the change (trimMsg over raw stream-json) wrote for
 // stream.jsonl, a recorded mix of claude and agy messages. The agent now

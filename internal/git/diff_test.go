@@ -56,7 +56,7 @@ func byPath(c Changes) map[string]File {
 	return m
 }
 
-// SPEC 0.5 V0.25: a folder outside git has no changes view.
+// a folder outside git has no changes view.
 func TestNotGit(t *testing.T) {
 	t.Parallel()
 	c, err := Summary(context.Background(), t.TempDir())
@@ -69,7 +69,7 @@ func TestNotGit(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: merge base to working tree: commits, staged, unstaged,
+// merge base to working tree: commits, staged, unstaged,
 // untracked (as added), deleted, renamed, binary; ignored files stay out.
 func TestBranchDiffAgainstMain(t *testing.T) {
 	t.Parallel()
@@ -131,7 +131,7 @@ func TestBranchDiffAgainstMain(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: origin/HEAD is the base when there is one.
+// origin/HEAD is the base when there is one.
 func TestBaseIsOriginHead(t *testing.T) {
 	t.Parallel()
 	up := repo(t, "trunk")
@@ -145,7 +145,7 @@ func TestBaseIsOriginHead(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: without a base the diff is the uncommitted work; a
+// without a base the diff is the uncommitted work; a
 // repository without commits diffs against the empty tree.
 func TestNoBaseAndNoCommits(t *testing.T) {
 	t.Parallel()
@@ -165,7 +165,7 @@ func TestNoBaseAndNoCommits(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: at most maxFiles files, then truncated.
+// at most maxFiles files, then truncated.
 func TestTooManyFiles(t *testing.T) {
 	dir := repo(t, "main")
 	old := maxFiles
@@ -180,7 +180,7 @@ func TestTooManyFiles(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: one file's unified diff, for tracked, renamed, untracked
+// one file's unified diff, for tracked, renamed, untracked
 // and binary files; nothing outside the repository or ignored is read.
 func TestFilePatch(t *testing.T) {
 	t.Parallel()
@@ -221,7 +221,7 @@ func TestFilePatch(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.25: a long patch is cut at a line end.
+// a long patch is cut at a line end.
 func TestPatchCap(t *testing.T) {
 	dir := repo(t, "main")
 	old := maxPatch

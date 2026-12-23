@@ -61,7 +61,7 @@ func TestChangeFollowsRecord(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.76 (1), #51: a branch with nothing ahead of its base has nothing to land. When the base moves on and the
+// #51: a branch with nothing ahead of its base has nothing to land. When the base moves on and the
 // branch is behind it, the branch is not "merged": it is still the branch, and the record stays in flight.
 func TestRecordBehindItsBaseIsNotLanded(t *testing.T) {
 	t.Parallel()
@@ -81,7 +81,7 @@ func TestRecordBehindItsBaseIsNotLanded(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.88 (1): a squash-merged branch that stays checked out is still ahead of its base. Once its record ended,
+// a squash-merged branch that stays checked out is still ahead of its base. Once its record ended,
 // the same head (with or without changed files) makes no new record; a new commit does.
 func TestEndedBranchAtTheSameHeadMakesNoNewRecord(t *testing.T) {
 	t.Parallel()
@@ -105,7 +105,7 @@ func TestEndedBranchAtTheSameHeadMakesNoNewRecord(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.88 (2): a merged PR ends a record only when the record's newest revision is the PR's head.
+// a merged PR ends a record only when the record's newest revision is the PR's head.
 func TestMergedPRCoversOnlyItsHead(t *testing.T) {
 	t.Parallel()
 	pr := &PR{State: "MERGED", Head: "cf50fef89f0123456789abcdef0123456789abcd"}
@@ -124,7 +124,7 @@ func TestMergedPRCoversOnlyItsHead(t *testing.T) {
 	}
 }
 
-// V0.change-worktree (3): a change whose worktree Fyr made stays Fyr's when
+// a change whose worktree Fyr made stays Fyr's when
 // it follows the record the observer reads from that worktree.
 func TestFyrWorktreeStaysFyrsWhenItFollowsARecord(t *testing.T) {
 	t.Parallel()
@@ -141,7 +141,7 @@ func TestFyrWorktreeStaysFyrsWhenItFollowsARecord(t *testing.T) {
 	}
 }
 
-// V0.local-repo-landed: a change opened with a worktree in a repo that had no
+// a change opened with a worktree in a repo that had no
 // remote names the repo by its folder; once a remote is added, the observer
 // names it host/owner/name. The change still follows the record of its own
 // worktree and branch, takes the record's repo, and lands with it. A change
@@ -169,7 +169,7 @@ func TestChangeFollowsRecordOfItsWorktreeAfterTheRepoGotARemote(t *testing.T) {
 	}
 }
 
-// V0.local-repo-landed (3): a landed record is taken late only by a change
+// a landed record is taken late only by a change
 // in its worktree on its branch that follows no record and was opened
 // before the landing; one opened after it, or in another worktree, is not.
 func TestLateFollowerOfALandedRecord(t *testing.T) {

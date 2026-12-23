@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// keychainTimeout bounds one `security` call (V0.review-hangs (4)): a locked
+// keychainTimeout bounds one `security` call: a locked
 // Keychain can make it wait for a dialog nobody answers. securityBin is the
 // tool; both are variables for the test.
 var (

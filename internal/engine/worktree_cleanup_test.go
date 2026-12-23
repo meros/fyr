@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.change-worktree-cleanup: the temp sweep hears of the worktrees Fyr
+// the temp sweep hears of the worktrees Fyr
 // made for changes that landed or ended, with when; their branches no
 // longer keep them in use. A worktree the agent made, and one of a change
 // in flight, stay as before.

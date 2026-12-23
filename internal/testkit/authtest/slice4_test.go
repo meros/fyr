@@ -1,6 +1,6 @@
 package authtest_test
 
-// Decision 0030 slice 4 (V0.159): the owner's invite, tagged installs, Hosts.
+// Decision 0030 slice 4: the owner's invite, tagged installs, Hosts.
 
 import (
 	"net"

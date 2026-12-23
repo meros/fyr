@@ -31,7 +31,7 @@ type Update struct {
 	EndedAt   time.Time `json:"endedAt,omitzero"`
 	Phases    []Phase   `json:"phases,omitempty"`
 	Logs      []string  `json:"logs,omitempty"`
-	// V0.update-changelog: what this update brings over what ran before it: the commits since (newest first, at
+	// what this update brings over what ran before it: the commits since (newest first, at
 	// most changesKeep) and how many there are in all; From is the commit it was counted from.
 	From       string   `json:"from,omitempty"`
 	Changes    []Change `json:"changes,omitempty"`
@@ -96,7 +96,7 @@ func (d *Deployer) edit(build string, mk func() Update, fn func(*Update)) {
 		return
 	}
 	if d.editLocked(build, mk, fn) {
-		d.changed() // V0.host-updates: the last update moved
+		d.changed() // the last update moved
 	}
 }
 

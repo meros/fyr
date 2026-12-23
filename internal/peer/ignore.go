@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Ignored is the owner's list of found installs not to show (#259, V0.lan-candidates):
+// Ignored is the owner's list of found installs not to show (#259):
 // local to this install like Drive, never part of the roster, and reversible. An
 // ignored install is not listed under Not paired; it is never a member, so nothing
 // dials it either way.

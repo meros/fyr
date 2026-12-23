@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/cdp"
 )
 
-// V0.desktop-chromium: the Linux app's window is a Chromium app window
+// the Linux app's window is a Chromium app window
 // (--app), which the app starts and drives over the DevTools pipe (cdp.go).
 // Chromium draws the page on the GPU without the flicker WebKitGTK showed
 // while the owner typed, and runs the web client's script faster.
@@ -75,12 +75,12 @@ type Chrome struct {
 	// again, so the signed-out page is not shown.
 	SignedOut func() bool
 	// Session returns a new session cookie when have is none that works, "" when
-	// it is (V0.app-session-at-start); asked before the window's first page.
+	// it is; asked before the window's first page.
 	Session    func(have, ua string) (string, error)
 	LoadFailed func()                                                                // a main-frame load failed
 	External   func(url string)                                                      // open url in the default browser
 	Bridge     func(msg []byte) (any, error)                                         // a fyrPush message from the page
-	Confirm    func(cookie string) (any, error)                                      // the page's {op: "confirm"}, with the window's session (V0.passkey-step-up)
+	Confirm    func(cookie string) (any, error)                                      // the page's {op: "confirm"}, with the window's session
 	Bounds     func(Geometry)                                                        // the window's size changed
 	Start      func(args []string) (*exec.Cmd, io.ReadCloser, io.WriteCloser, error) // tests replace it
 
@@ -213,7 +213,7 @@ func (w *Chrome) Quit() {
 // It must be an http(s) page (or data: while nothing answers): Chromium
 // honours --app only for a web-safe scheme and opens an ordinary browser
 // window, with tabs and an address bar, for anything else. about:blank did
-// that (V0.desktop-app-boot-origin).
+// that.
 func (w *Chrome) bootURL() string {
 	o := ""
 	if w.Origin != nil {
@@ -492,7 +492,7 @@ func (w *Chrome) setupMain(r *chromeRun, session, target string) {
 }
 
 // setupPopup: a window a page opened. A Fyr page stays in the app; a link off
-// Fyr goes to the default browser and the window closes (V0.desktop-popup-links).
+// Fyr goes to the default browser and the window closes.
 func (w *Chrome) setupPopup(r *chromeRun, session, target, u string) {
 	r.popups[session] = target
 	if u != "" && !ChildWindow(w.origin(), u) {
@@ -588,7 +588,7 @@ func (w *Chrome) bindingCalled(r *chromeRun, session string, raw json.RawMessage
 		err := fmt.Errorf("not available")
 		switch {
 		case op.Op == "confirm" && w.Confirm != nil:
-			// V0.passkey-step-up: the owner socket confirms the window's own
+			// the owner socket confirms the window's own
 			// session, read from the browser's jar (the page cannot read it).
 			var jar struct {
 				Cookies []struct{ Name, Value string } `json:"cookies"`

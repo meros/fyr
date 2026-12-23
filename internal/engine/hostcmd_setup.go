@@ -6,8 +6,8 @@ import (
 	"github.com/meros/fyr/internal/core/hostkinds"
 )
 
-// The host's own setup: the provider registry (3.16), Restart now (V0.83),
-// Update now (V0.126) and the setup wizard's fixes (decision 0037).
+// The host's own setup: the provider registry (3.16), Restart now,
+// Update now and the setup wizard's fixes (decision 0037).
 func init() {
 	for _, name := range hostkinds.ProviderKinds {
 		hostCommand(name, passArgs, func(e *Engine, in core.Input, a core.Args) api.Reply {
@@ -21,7 +21,7 @@ func init() {
 			return r
 		})
 	}
-	// V0.83: a deploy that waits for running threads switches at once.
+	// a deploy that waits for running threads switches at once.
 	hostCommand(hostkinds.KindDeployNow, parseNoArgs, func(e *Engine, _ core.Input, _ noArgs) api.Reply {
 		if e.DeployNow == nil {
 			return failed(409, "This host runs no deploy")
@@ -31,7 +31,7 @@ func init() {
 		}
 		return done(nil)
 	})
-	// V0.126: install the newest CI release at once, ending a local build's
+	// install the newest CI release at once, ending a local build's
 	// pause; an agent asks fyr.deploy instead.
 	hostCommand(hostkinds.KindUpdateNow, parseNoArgs, func(e *Engine, _ core.Input, _ noArgs) api.Reply {
 		if e.UpdateNow == nil {

@@ -1,4 +1,4 @@
-// SPEC V0.101: computed Needs you in the DTO, the owner's corrections on
+// computed Needs you in the DTO, the owner's corrections on
 // both storages, the four change tools and their aliases.
 package engine
 
@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// idle moves the harness clock past the 5-minute rule (V0.101).
+// idle moves the harness clock past the 5-minute rule.
 func idle(h *harness) {
 	h.e.SetNow(func() time.Time { return time.Now().Add(10 * time.Minute) })
 }
@@ -26,7 +26,7 @@ func observePRIn(t *testing.T, e *Engine, id string, p core.PR) {
 
 const needPR = "https://github.com/o/r/pull/7"
 
-// SPEC V0.101 (1): the DTO carries need {cause, head}; the client only
+// the DTO carries need {cause, head}; the client only
 // reads it.
 func TestDTOCarriesNeed(t *testing.T) {
 	t.Parallel()
@@ -44,9 +44,9 @@ func TestDTOCarriesNeed(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (4): the agent's change_update on an observed PR gets the
+// the agent's change_update on an observed PR gets the
 // observed value and no error; abandoned on an open PR is taken;
-// the aliases went (V0.changes-code-only (5)).
+// the aliases went.
 func TestChangeUpdateObserved(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -89,7 +89,7 @@ func TestChangeUpdateObserved(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (3): Refresh now reads GitHub and git now, on a thread change
+// Refresh now reads GitHub and git now, on a thread change
 // and on a host record; Abandon on a host record goes down the record's
 // path and the thread shows it done.
 func TestOwnerCorrectionsOnBothStorages(t *testing.T) {

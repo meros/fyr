@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.change-worktree: change_open {workspace: true} makes a worktree per
+// change_open {workspace: true} makes a worktree per
 // change, so one thread runs two changes without sharing a working tree;
 // the same key finds the same worktree; after starts the branch from the
 // change it builds on; the change carries the workspace with MadeByFyr.
@@ -77,7 +77,7 @@ func TestChangeOpenMakesAWorktreePerChange(t *testing.T) {
 	}
 }
 
-// V0.change-worktree (3): a worktree that went (V0.worktree-sweep) is made
+// a worktree that went is made
 // again on the same key, and the change points at it; a kind that is not
 // code makes no worktree.
 func TestChangeOpenMakesAGoneWorktreeAgain(t *testing.T) {
@@ -122,7 +122,7 @@ func TestChangeOpenMakesAGoneWorktreeAgain(t *testing.T) {
 	}
 }
 
-// V0.worktree-slow-hook: change_open answers with the worktree while the
+// change_open answers with the worktree while the
 // repo's post-checkout hook still runs, records the change, and says so; asked
 // again after the hook, it finds the same change and says nothing of a hook.
 func TestChangeOpenDoesNotWaitForASlowHook(t *testing.T) {

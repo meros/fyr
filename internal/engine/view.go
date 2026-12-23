@@ -10,17 +10,17 @@ import (
 	"github.com/meros/fyr/web/viewbridge"
 )
 
-// viewBridge is put at the top of every view page (SPEC 0.5 V0.37). It
+// viewBridge is put at the top of every view page. It
 // speaks the MCP Apps message names with the host page: state arrives as
 // ui/notifications/state, a press leaves as ui/message, the height as
 // ui/notifications/size-changed. The page reads window.fyr.state, calls
 // fyr.onState(fn), fyr.send(text) and fyr.run(id); an element with
 // data-send="text" sends on a click, one with data-action="id" runs the
-// view's action with that id (V0.60, ui/action), and data-text="a.b" shows
+// view's action with that id (ui/action), and data-text="a.b" shows
 // that state field. A pressed
 // data-send element shows feedback at once (busy, then Sent or Not sent),
-// whatever the page itself does (V0.37). Its one source is web/viewbridge/bridge.html,
-// which the client's mock serves too (V0.single-sources).
+// whatever the page itself does. Its one source is web/viewbridge/bridge.html,
+// which the client's mock serves too.
 var viewBridge = viewbridge.HTML
 
 // viewPage wraps a fragment in the Fyr theme and puts the bridge first.
@@ -43,7 +43,7 @@ func (e *Engine) ViewOff(th string) error {
 }
 
 // PublishView stores the live view's page once by content and publishes it
-// with state (V0.37); it returns the page's id.
+// with state; it returns the page's id.
 func (e *Engine) PublishView(th, html string, state map[string]any) (string, error) {
 	if e.Attach == nil {
 		return "", errors.New("Fyr has no attachment store")

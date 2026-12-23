@@ -22,9 +22,9 @@ var vocabAllow = map[string][]string{
 	"internal/testkit/fakeclaude/verbs_basic.go": {"ok"},
 	// A word searched for in the CLI's login output.
 	"internal/cli/claudecli/login.go": {"fail"},
-	// A word searched for in `claude mcp login` output (V0.provider-mcp).
+	// A word searched for in `claude mcp login` output.
 	"internal/cli/claudecli/mcp.go": {"fail"},
-	// V0.threads-row-pr: the inbox row chip's words, display text that mirrors web/src/pr.ts.
+	// the inbox row chip's words, display text that mirrors web/src/pr.ts.
 	"internal/core/rowpr/rowpr.go": {"review", "running"},
 	// The name of change_request's ask argument.
 	"internal/engine/change_tools.go": {"ask"},

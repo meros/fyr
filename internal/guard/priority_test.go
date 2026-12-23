@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.guard-priority: the memory guard follows the project priority. These
+// the memory guard follows the project priority. These
 // cover each place that picks what to freeze, wake or end; the load
 // simulation's rank rows cover it end to end.
 

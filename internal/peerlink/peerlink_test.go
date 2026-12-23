@@ -41,7 +41,7 @@ func pairGet(d *Dialer, want, addr string) (*http.Response, error) {
 	return (&http.Client{Transport: Once(conn)}).Get("https://peer/x")
 }
 
-// SPEC V0.158: the dialer requires the exact id; the listener learns the
+// the dialer requires the exact id; the listener learns the
 // dialer's key from the handshake.
 func TestLinkPinsTheServerAndLearnsTheClient(t *testing.T) {
 	t.Parallel()

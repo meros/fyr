@@ -2,7 +2,7 @@ package core
 
 import "time"
 
-// The owner's End this change (V0.72).
+// The owner's End this change.
 
 func init() {
 	register(&OwnerCommand{Name: KindChangeEnd, Label: "End this change",
@@ -18,5 +18,5 @@ func init() {
 }
 
 const (
-	KindChangeEnd = "change.end" // the owner's command (V0.72)
+	KindChangeEnd = "change.end" // the owner's command
 )

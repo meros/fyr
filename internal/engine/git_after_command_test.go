@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.open-work (decision 0053): a command the owner runs (a Run card) may
+// decision 0053: a command the owner runs (a Run card) may
 // merge and push a branch, and a Run card that settles wakes no agent, so
 // no run reads git after it. Fyr reads git when the command ends: the branch
 // lands before the command's result reduces, and nothing is left open.

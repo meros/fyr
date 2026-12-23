@@ -48,7 +48,7 @@ var Models = []cli.Model{
 }
 
 // CredentialVars are the variables that name who `agy` talks to and as whom
-// (cli.Caps.CredentialVars, V0.review-hangs (1)): Env sets the key and the
+// (cli.Caps.CredentialVars): Env sets the key and the
 // endpoint of an api-key provider; a cli-login or no-auth provider must not
 // inherit fyrd's.
 var CredentialVars = []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL", "AGY_ADC_AUTH"}
@@ -164,8 +164,7 @@ func Args(l cli.Launch, geminiDir string) []string {
 	return args
 }
 
-// mapPermissionMode is agy's ACP mode for Fyr's permission mode
-// (V0.cli-adapter-contract): plan is agy's plan, every other mode is agy's
+// mapPermissionMode is agy's ACP mode for Fyr's permission mode: plan is agy's plan, every other mode is agy's
 // default, in which agy asks before a command or an edit. Fyr answers those
 // requests by its own mode (clikit.ToolGate), so its Bash gate runs on every
 // command, in every mode, as on claude and pi; auto and the bypass modes are
@@ -279,7 +278,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 }
 
 // Reattach speaks ACP over a runner pipe kept across a restart of fyrd, with
-// the thread's known session state restored (V0.90, V0.agy-reattach-queue).
+// the thread's known session state restored.
 func (Adapter) Reattach(p runner.Pipe, state cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	return openACP(p, acpSpec{
 		Log:                 log,

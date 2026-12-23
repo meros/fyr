@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.guard-finish: the process table's Mechanism, on its own type, serves the
+// the process table's Mechanism, on its own type, serves the
 // guard on a host without cgroups (macOS, Linux without the tree). These tests
 // read a fixed `ps` and record the signals: no cgroup, no real process.
 

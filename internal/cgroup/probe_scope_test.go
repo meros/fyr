@@ -1,4 +1,4 @@
-// V0.probe-scope: in the scope layout the slowdown probe runs in a scope of
+// in the scope layout the slowdown probe runs in a scope of
 // its own under the agents' slice (the slice itself is root's), a probe that
 // cannot start falls back to the burst in fyrd, and the probe's scope is no
 // thread.
@@ -119,7 +119,7 @@ func TestProbeStartFailureFallsBackToTheBurst(t *testing.T) {
 	}
 }
 
-// V0.agy-quota-background: fyrd's background reads (the Antigravity quota
+// fyrd's background reads (the Antigravity quota
 // CLI and the MCP servers it starts) run in a scope of their own under the
 // agents' slice at background weight, a probe scope and no thread.
 func TestBackgroundWrapStartsAProbeScopeAtBackgroundWeight(t *testing.T) {

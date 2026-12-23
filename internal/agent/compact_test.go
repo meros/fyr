@@ -20,7 +20,7 @@ func (compactHost) Thread(id string) (core.Thread, bool) {
 	}}, true
 }
 
-// SPEC V0.96 (5): a process with Fyr's tools registers a SessionStart hook
+// a process with Fyr's tools registers a SessionStart hook
 // with matcher compact, and it returns one line per open change (full id,
 // title, phase) as additionalContext.
 func TestCompactHookListsOpenChanges(t *testing.T) {

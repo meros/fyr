@@ -12,7 +12,7 @@ import (
 )
 
 // The agent's reads of its own records and its rules: fyr_state (#47),
-// watch (SPEC 7, #46) and settle_request (V0.settle-request).
+// watch (SPEC 7, #46) and settle_request.
 
 // stateTool reads the current state of the thread's records (#47): the
 // notices that start with [Fyr] are one sentence each and point here.
@@ -70,17 +70,17 @@ func watchTool(h Host) mcp.Tool {
 				note = h.PinNote(th)
 			}
 			verb := "Armed"
-			if r.ID != id && strings.HasPrefix(r.ID, "w_") { // V0.one-tool-vocabulary: a retry
+			if r.ID != id && strings.HasPrefix(r.ID, "w_") { // a retry
 				verb = "Already armed:"
 			}
 			return verb + " the watch " + r.ID + " (then " + a.Then + "). Remove it with watch {remove: \"" + r.ID + "\"}." + note, nil
 		}, mcp.Describe("when", watchWhenDesc))
 }
 
-// SettleRequestDesc is settle_request's description (V0.settle-request, V0.merge-post-intent, V0.delivered).
+// SettleRequestDesc is settle_request's description.
 const SettleRequestDesc = "Tell Fyr this thread's purpose is delivered, so it can leave the owner's inbox. Say what you delivered and where with kind and ref: merged (a change of this thread landed), pushed (ref: the commit; it is on a remote branch), ran (a Run card exited 0; ref: its id, default the newest), wrote (ref: the file's path), handoff (ref: the thread id or the person who has the rest), sent (a message, post, issue or mail left the host; ref: where), answered (your reply is the deliverable: an answer, a report, findings), cancelled (the owner called it off). Fyr checks what it can (a landed change, a Run card's exit, a commit on a remote, a file) and refuses a claim the facts contradict. Call it at the end of a turn when the work is delivered and nothing is left behind: every ask answered, no run_request or merge waiting, no PR open that still needs you, nothing the owner said they want next. Do not call it when the work is open-ended (you explored, proposed options or are in a discussion the owner will likely continue) or paused, while you wait on CI, a review, the owner or a job of your own, or when you just asked the owner something: the thread then waits for the owner with no Settle offer. Work left to another thread or person is a handoff. A wake-up of yours 4 h or more ahead (watch {kind: \"at\"} or {kind: \"quota\"}, then notify) does not keep the thread open: keep it armed and call this; it stays armed while the thread is settled and brings the thread back when it fires. When your last act is a merge, a Run card or a handoff chip, give settle: true on that call instead. The project decides what happens: on a project set to settle, Fyr settles the thread once the run ends and nothing waits (an answer once the owner has read it); on a project that asks, the owner sees a Settle chip with your why. A new message or run clears it, so call it again when a later turn delivers."
 
-// settleRequestTool is settle_request (V0.settle-request, V0.delivered): the
+// settleRequestTool is settle_request: the
 // agent says what it delivered; the host checks what only it can; the
 // project's AgentSettle decides whether Fyr settles or the owner does.
 type settleRequestArgs struct {

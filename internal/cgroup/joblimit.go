@@ -1,16 +1,16 @@
 package cgroup
 
-// V0.job-limits (decision 0036 (C)): a job sizes itself. When fyrd moves a job
+// decision 0036 (C): a job sizes itself. When fyrd moves a job
 // into job/ or undeclared/, the leaf gets a memory.high from its class's
 // learned peak and a cpu.max from its learned demand. The guard's policy
-// decides the values (guard.JobLimit, V0.guard-finish); this file reads what
+// decides the values (guard.JobLimit); this file reads what
 // it decides from and writes them. Node sizes its heap from
 // the smaller of memory.max and memory.high of its own cgroup; Go 1.25's
 // GOMAXPROCS (and so `go test -p`) and Jest follow cpu.max. There is no
 // memory.max, so the limit never kills. memory.high with no swap room
 // livelocks, so every job limit lifts while the agents' swap is nearly full
 // (the valve of decision 0032 slice 3). Each limit is logged (`guard: job
-// limit ...`); a job that hits its memory.high raises its class's peak.
+// limit...`); a job that hits its memory.high raises its class's peak.
 
 import (
 	"fmt"
@@ -32,9 +32,9 @@ type sizedJob struct {
 	events        uint64 // memory.events high when the limit was set, or at its last hit
 	hit           bool
 	// raised is the least memory.high the job's hits and stalls have earned:
-	// its use × resource.HoldMargin at its last hit or while it stalled (V0.sim-fixes).
+	// its use × resource.HoldMargin at its last hit or while it stalled.
 	raised uint64
-	// V0.joblimit-slice: the limits of a class not learned yet, sized once
+	// the limits of a class not learned yet, sized once
 	// when the job was moved; only the swap valve changes them after.
 	kept *resource.Limit
 }
@@ -42,12 +42,12 @@ type sizedJob struct {
 // agentsNow is the agents' memory budget, its use, its cores and whether the
 // swap valve is open.
 func (g *JobGroups) agentsNow() (budget, used uint64, cores float64, lifted bool) {
-	agents := g.Tree.agentsDir() // fyr-agents.slice in the scope layout (V0.joblimit-slice)
+	agents := g.Tree.agentsDir() // fyr-agents.slice in the scope layout
 	n := g.Cores
 	if n <= 0 {
 		n = runtime.NumCPU()
 	}
-	// V0.no-budget-bounds: without a memory limit on the agents, MemoryShare
+	// without a memory limit on the agents, MemoryShare
 	// of the RAM, as the guard and the thread share count it.
 	c := Capacity(g.Tree, g.proc(), n, MemoryShare)
 	return c.Memory, ReadBytes(filepath.Join(agents, "memory.current")), c.CPU, SwapFull(agents)
@@ -74,7 +74,7 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 	g.mu.Unlock()
 	ask := resource.LimitAsk{Size: s.size, N: g.N, Budget: budget, Used: used, Cores: cores, Lifted: lifted,
 		Undeclared: undeclared, First: !known, Kept: s.kept, Raised: s.raised, Turns: turns, Page: uint64(os.Getpagesize())}
-	// V0.sim-fixes (2): the job's own memory full stall, at which its limit lifts.
+	// the job's own memory full stall, at which its limit lifts.
 	if p, ok := ReadPSI(filepath.Join(dir, "memory.pressure")); ok && p.HasFull && p.Full >= OwnStallLift {
 		ask.Stalled, ask.Current = true, ReadBytes(filepath.Join(dir, "memory.current"))
 	}
@@ -136,21 +136,21 @@ func (g *JobGroups) sizeJob(thread, dir string, undeclared bool) {
 	}
 	g.Tree.Logf("guard: job limit thread=%s cgroup=%s class=%q high=%s cpu=%s why=%s learned_peak=%s learned_demand=%.2f agents_mem=%s/%s was=%s",
 		thread, kind, s.class, mbOr(high), cpuOr(cpu), why, inMB(s.size.Peak), s.size.Demand, inMB(used), inMB(budget), was)
-	if g.Limited != nil { // V0.load-invariants
+	if g.Limited != nil {
 		g.Limited(thread, s.class, why, high, budget, s.size.Runs)
 	}
 }
 
 // LimitSettled is whether a `guard: job limit` decision rests on a class
-// learned from resource.LearnRuns runs (V0.limit-raised-settled): its learned
+// learned from resource.LearnRuns runs: its learned
 // limit, and a raise of it, are not sized below the prior.
 func LimitSettled(why string, runs int) bool {
 	return (why == "learned" || why == "raised") && runs >= resource.LearnRuns
 }
 
 // OwnStallLift is the job's own memory full stall (avg10, percent) at which
-// its memory.high lifts (V0.sim-fixes (2)): the job throttles itself into the
-// stall V0.job-limits meant to avoid. StallCriticalPct, as for the agents.
+// its memory.high lifts, preventing a job from throttling itself into a stall.
+// StallCriticalPct, as for the agents.
 const OwnStallLift = StallCriticalPct
 
 func mbOr(v string) string {
@@ -173,7 +173,7 @@ func cpuOr(v string) string {
 
 // resize follows the swap valve for every sized job and notes a job that hit
 // its memory.high: its class's learned peak is raised once per job, and the
-// job's own limit to its use × resource.HoldMargin at each hit (V0.sim-fixes (2)).
+// job's own limit to its use × resource.HoldMargin at each hit.
 func (g *JobGroups) resize() {
 	if g == nil || g.Tree == nil {
 		return
@@ -219,7 +219,7 @@ func (g *JobGroups) resize() {
 }
 
 // liftForTurns lifts the memory.high of thread's undeclared/ (dir) while its
-// parts take turns (V0.guard-tidy). undeclared/ holds the frozen parts too, so
+// parts take turns. undeclared/ holds the frozen parts too, so
 // its limit counted their memory against the one part that runs, and the
 // work FreezeUndeclared sized was throttled by memory not its own. A rotation
 // never sized undeclared/, so a cgroup it made first has no limit to lift.
@@ -261,8 +261,7 @@ func (g *JobGroups) forgetSize(dir string) {
 	g.mu.Unlock()
 }
 
-// Shares of the agents' capacity for the tools that do not read cgroups
-// (V0.job-limits): a Go process's soft memory target, and the workers of a test
+// Shares of the agents' capacity for the tools that do not read cgroups: a Go process's soft memory target, and the workers of a test
 // runner. Shares, not numbers, so they fit any host (decision 0029 section 0).
 const (
 	goMemShare     = resource.UnknownShare // GOMEMLIMIT: the most an unknown job's memory.high allows

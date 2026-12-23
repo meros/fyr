@@ -73,7 +73,7 @@ func TestSystemAgentsApprovalJob(t *testing.T) {
 	}
 }
 
-// V0.approval-rules: the owner's approval rules are set, trimmed, cleared and
+// the owner's approval rules are set, trimmed, cleared and
 // bounded by project.update, only the owner can set them, and a linked
 // project's members share them.
 func TestProjectApprovalRules(t *testing.T) {

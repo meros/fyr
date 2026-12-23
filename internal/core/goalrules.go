@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Rules per goal (V0.goal-rules, SPEC 3.19, decision 0050): what Fyr may do
+// Rules per goal (SPEC 3.19, decision 0050): what Fyr may do
 // alone for the threads of one goal. Each is off until the owner turns it
 // on, covers only what happens after that, and ends with the goal, with the
 // switch, or when a thread leaves. No rule merges, answers, approves, runs a

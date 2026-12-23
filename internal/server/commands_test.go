@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.79 (2): a thread's commands and a folder's newest list are
+// a thread's commands and a folder's newest list are
 // served on their own routes, not in the thread DTO.
 func TestCommandsRoutes(t *testing.T) {
 	t.Parallel()
@@ -69,7 +69,7 @@ func TestCommandsRoutes(t *testing.T) {
 	if code, out := get("/api/commands?profile=other&cwd=" + url.QueryEscape(dir)); code != 200 || out.Commands == nil || len(out.Commands) != 0 {
 		t.Fatalf("another provider: %d %+v", code, out)
 	}
-	// V0.new-thread-skills: a scratch thread (no folder) and a folder no session
+	// a scratch thread (no folder) and a folder no session
 	// started in list the provider's newest; a provider that never listed any, none.
 	if code, out := get("/api/commands?profile=claude&cwd="); code != 200 || len(out.Commands) != 2 {
 		t.Fatalf("no folder: %d %+v", code, out)

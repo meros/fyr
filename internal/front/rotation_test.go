@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.client-refs, decision 0031 test 6: a host that comes back with a new id
+// decision 0031 test 6: a host that comes back with a new id
 // is listed with idWas, and /api/h/<idWas>/… still reaches it while it is,
 // so a client that has not yet moved its keys is not cut off. An id no host
 // has, or had, is still 404 no-host.

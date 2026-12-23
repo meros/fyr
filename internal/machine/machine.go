@@ -1,4 +1,4 @@
-// Package machine says what kind of machine a host runs on (SPEC V0.170): a
+// Package machine says what kind of machine a host runs on: a
 // laptop (it has a battery), a desktop (a Mac or a Windows PC without one) or
 // a server (anything else). The fronts draw each host's mark from it.
 package machine

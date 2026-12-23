@@ -41,7 +41,7 @@ type spec struct {
 	Cleanup        func()
 	// LoginDir is the pi folder of a login account, "" for a key.
 	LoginDir string
-	// Reattach state (V0.90).
+	// Reattach state.
 	Running bool
 	Queued  []cli.QueuedMessage
 }
@@ -487,7 +487,7 @@ func (c *session) read() {
 		asks = c.openAsks
 	}
 	c.openAsks = map[string]bool{}
-	_ = c.turns.Drain() // the engine reads unread messages as lost when the process ends (V0.33)
+	_ = c.turns.Drain() // the engine reads unread messages as lost when the process ends
 	c.mu.Unlock()
 	c.emitMu.Unlock()
 	if !detached && c.h.Cancel != nil {

@@ -19,7 +19,7 @@ func cum(session string, main *tokens.Count, models map[string]tokens.Count) tok
 
 func ptr(c tokens.Count) *tokens.Count { return &c }
 
-// V0.usage-ledger: the fold of decision 0041.
+// the fold of decision 0041.
 func TestFold(t *testing.T) {
 	const big, small = "claude-big", "claude-small"
 	cases := []struct {
@@ -208,7 +208,7 @@ func TestSeed(t *testing.T) {
 	}
 }
 
-// V0.usage-jobs: a report that names no model (agy) is the thread's model's.
+// a report that names no model (agy) is the thread's model's.
 func TestRecordUnnamedModel(t *testing.T) {
 	m := New(open(t), "test", time.UTC)
 	rows, err := m.Record("r", Dims{Thread: "t", MainModel: "gem"}, tokens.Report{Scope: tokens.PerTurn, Models: map[string]tokens.Count{"": tc(1, 2, 3)}})

@@ -13,12 +13,10 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// ChangeListDesc is change_list's description (decision 0024 section 7,
-// SPEC V0.101).
+// ChangeListDesc is change_list's description (decision 0024 section 7).
 const ChangeListDesc = "Fyr's facts, one line per change, open changes only by default, at most 4,000 characters. id gives one change of this thread in full."
 
-// changeListTool is change_list: Fyr's facts on the changes, one line each
-// (SPEC V0.96 (2)).
+// changeListTool is change_list: Fyr's facts on the changes, one line each.
 type changeListArgs struct {
 	Scope string `json:"scope" enum:"thread|project"`
 	ID    string `json:"id" desc:"One change, by id or key (this thread only), in full."`
@@ -34,7 +32,7 @@ func changeListTool(h Host) mcp.Tool {
 		type row struct {
 			Thread string `json:"thread,omitempty"`
 			core.Change
-			// V0.84: the owner parked it (Not now).
+			// the owner parked it (Not now).
 			Note string `json:"note,omitempty"`
 		}
 		if id := a.ID; id != "" {
@@ -42,8 +40,7 @@ func changeListTool(h Host) mcp.Tool {
 			if c == nil {
 				return "", core.NoChange(id)
 			}
-			// The change as a view (a host record with its threads,
-			// V0.change-view), then the note, as one row of JSON.
+			// The change as a view (a host record with its threads), then the note, as one row of JSON.
 			v := api.ChangeView{Change: *c}
 			for i := range t.Changes {
 				if &t.Changes[i] == c {
@@ -62,7 +59,7 @@ func changeListTool(h Host) mcp.Tool {
 		var rows []row
 		if a.Scope == "project" && t.ProjectID != "" {
 			seen := map[string]bool{}
-			// V0.settled-lock-cost: build the project's threads only.
+			// build the project's threads only.
 			for _, d := range h.SnapshotWhere(func(x *core.Thread) bool { return x.ProjectID == t.ProjectID && x.ArchivedAt == nil }) {
 				for _, c := range d.Changes {
 					if c.Threads != nil { // a host record: once (#35)
@@ -86,7 +83,7 @@ func changeListTool(h Host) mcp.Tool {
 		if len(rows) == 0 {
 			return "No changes yet.", nil
 		}
-		// SPEC V0.96 (2): open changes, one line each, within 4,000
+		// open changes, one line each, within 4,000
 		// characters.
 		all := a.Done
 		var lines []string

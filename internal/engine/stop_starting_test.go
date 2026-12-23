@@ -87,7 +87,7 @@ func (s *blockingInitSession) SendUser(content []cli.Msg, _ string) error {
 	return nil
 }
 
-// V0.stop-while-starting: pressing Stop while a new thread is still Starting
+// pressing Stop while a new thread is still Starting
 // aborts startup cleanly without executing a turn or marking the thread Failed,
 // and a follow-up message runs normally.
 func TestInterruptWhileStartingIsNotAFailure(t *testing.T) {

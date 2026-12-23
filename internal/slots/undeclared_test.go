@@ -1,4 +1,4 @@
-// V0.164 sections 6 and 12.4 (B1–B10): a flagged thread's use is one more Need in admission, beside the admitted jobs
+// a flagged thread's use is one more Need in admission, beside the admitted jobs
 // and not among them; a thread's own undeclared use does not count against its own request.
 package slots
 

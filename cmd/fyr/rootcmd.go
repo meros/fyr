@@ -1,6 +1,6 @@
 package main
 
-// fyr root (decision 0051, V0.root-helper): the owner's side of the
+// fyr root (decision 0051): the owner's side of the
 // root-owned helper fyr-root. Listing and removing a key go over the
 // helper's socket as the owner's user; adding one asks for root's own
 // proof (the password, through sudo or pkexec), because no Fyr page or
@@ -183,7 +183,7 @@ func isFile(p string) bool {
 	return err == nil && fi.Mode().IsRegular()
 }
 
-// madeKey is a Run as root key a client made (V0.root-key), from Fyr's
+// madeKey is a Run as root key a client made, from Fyr's
 // owner socket: the one named by its name, id or fingerprint, else the only
 // one; notAdded skips the ones this machine's helper has.
 func madeKey(data, name string, notAdded bool) (roothelper.Key, error) {
@@ -222,7 +222,7 @@ func madeKeys(data string, notAdded bool) ([]roothelper.Key, error) {
 	return ks, nil
 }
 
-// waitingKey is the key to add here (V0.root-any-host): one a front sent to
+// waitingKey is the key to add here: one a front sent to
 // this host (the offers in the data folder), or one a client made on this
 // machine's own front. have are the ids the helper has already. A host that
 // serves no web page has no owner socket, and an offer is enough.

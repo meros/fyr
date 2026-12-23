@@ -1,4 +1,4 @@
-// V0.budget-ended-scope: a scope that ended is left alone, and a new scope of
+// a scope that ended is left alone, and a new scope of
 // a thread gets its limit whatever the last one held.
 package cgroup
 

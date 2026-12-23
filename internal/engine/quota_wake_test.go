@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// V0.quota-reset-wake: agent watch {when: {kind: "quota"}} and owner
+// agent watch {when: {kind: "quota"}} and owner
 // thread.wakeOnQuota resolve against QuotaReset without e.mu, follow a moved
 // reset time via SyncQuotaResets, wake at reset and emit FrameQuotaReset.
 func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
@@ -155,7 +155,7 @@ func TestWatchQuotaResolvesFollowsResetAndFires(t *testing.T) {
 	}
 }
 
-// V0.quota-auto-continue: Engine.Tick auto-continues a quota-stopped thread
+// Engine.Tick auto-continues a quota-stopped thread
 // after its reset + buffer via KindClock + EffectFeed without ever flickering
 // through Failed or sending a Failed attention notification.
 func TestQuotaAutoContinueViaEngineTick(t *testing.T) {
@@ -220,7 +220,7 @@ func TestQuotaAutoContinueViaEngineTick(t *testing.T) {
 	}
 }
 
-// V0.quota-auto-continue: both thread.wakeOnQuota and watch {when: {kind: "quota"}}
+// both thread.wakeOnQuota and watch {when: {kind: "quota"}}
 // fall back to core.QuotaReset(t.Failure) on providers without quota.Service
 // polling (such as antigravity) when the notice's reset time is in the future,
 // and refuse expired/missing notices, mismatched providers, or unknown windows.
@@ -294,7 +294,7 @@ type fakeAgents func(id string, ef core.Effect) error
 
 func (f fakeAgents) Do(id string, ef core.Effect) error { return f(id, ef) }
 
-// V0.quota-reset-zone: the owner's case. A first limit on a thread, written as
+// the owner's case. A first limit on a thread, written as
 // "resets 4am (Europe/Stockholm)", arms a wait for that clock in that zone and
 // continues the thread without the owner. The variants cover a message the
 // provider refused with the limit (it stays unread in the outbox) and the

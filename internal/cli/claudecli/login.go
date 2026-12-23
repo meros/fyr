@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/hostfs"
 )
 
-// SPEC 0.5 V0.53: the CLI's own login, run by Fyr. Two kinds:
+// the CLI's own login, run by Fyr. Two kinds:
 //   - LoginFolder: `claude auth login` in the account's config folder; the
 //     CLI keeps and refreshes the login there. It runs on plain pipes (it
 //     prints the link and reads the code as lines).

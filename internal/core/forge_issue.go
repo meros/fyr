@@ -1,6 +1,6 @@
 package core
 
-// V0.thread-issues: a thread links the GitHub issues its work is about, the
+// a thread links the GitHub issues its work is about, the
 // way it links its PRs. An issue joins the thread when a PR of the thread
 // closes it (GitHub's closing references, read in the PR poll), when the
 // agent files it with gh issue create, when the owner's message gives its

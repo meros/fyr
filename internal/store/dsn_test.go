@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.review-robust (7): a data folder whose path holds '?', '#', '%' or a
+// a data folder whose path holds '?', '#', '%' or a
 // space opens the database at exactly that path.
 func TestOpenPathWithURISpecialCharacters(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "a?b#c%20 d")

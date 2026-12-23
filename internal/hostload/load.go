@@ -24,7 +24,7 @@ import (
 	"github.com/meros/fyr/internal/sweep"
 )
 
-// Load is what GET /api/load answers for one host (SPEC 0.5 V0.80).
+// Load is what GET /api/load answers for one host.
 type Load struct {
 	Host  string     `json:"host"`
 	At    time.Time  `json:"at"`
@@ -34,15 +34,15 @@ type Load struct {
 	// without PSI.
 	CPUPressure *float64 `json:"cpuPressure,omitempty"`
 	Cgroups     bool     `json:"cgroups"`
-	// CgroupLayout is where the agents run (V0.agents-unit): "unit" is
+	// CgroupLayout is where the agents run: "unit" is
 	// fyr.service/agents/<thread>, "scope" a scope per thread in the
 	// agents' slice; "" without cgroups.
 	CgroupLayout cgroup.Layout `json:"cgroupLayout,omitempty"`
 	Agents       *Use          `json:"agents,omitempty"`
 	Threads      []ThreadLoad  `json:"threads"`
-	// Heavy is the host's heavy jobs (V0.86; V0.163 in percent of the
-	// host), read fresh on each Get; nil without a pool. Slots is the same,
-	// under its old name, for older fronts for one release.
+	// Heavy is the host's heavy jobs (in percent of the host), read fresh on
+	// each Get; nil without a pool. Slots is the same, under its old name, for
+	// older fronts for one release.
 	Heavy *resource.Snapshot `json:"heavy,omitempty"`
 	Slots *resource.Snapshot `json:"slots,omitempty"`
 
@@ -52,8 +52,7 @@ type Load struct {
 	// Headroom is the share of Capacity.Memory left; MemoryPressure is PSI
 	// memory full avg10 and MemoryStall its level (ok, elevated,
 	// critical); AgentsPressure is agents/cpu.pressure some avg10;
-	// AgentsMemoryStall is the level of agents/memory.pressure full avg10
-	// (V0.load-tuning), absent without the tree.
+	// AgentsMemoryStall is the level of agents/memory.pressure full avg10, absent without the tree.
 	Provider          string             `json:"provider,omitempty"`
 	Capacity          *resource.Capacity `json:"capacity,omitempty"`
 	Slowdown          *float64           `json:"slowdown,omitempty"`
@@ -63,34 +62,33 @@ type Load struct {
 	AgentsPressure    *float64           `json:"agentsCpuPressure,omitempty"`
 	AgentsMemoryStall cgroup.Stall       `json:"agentsMemoryStall,omitempty"`
 	// AgentsOwnLimits: cgroups of the agents are held at their own
-	// memory.high, and AgentsMemoryStall is read from the others
-	// (V0.guard-own-limits); nil when none is.
+	// memory.high, and AgentsMemoryStall is read from the others; nil when none is.
 	AgentsOwnLimits *OwnLimits `json:"agentsOwnLimits,omitempty"`
 	// AgentsSwapFull: agents/memory.swap.current is at SwapFullShare of a
-	// set memory.swap.max (V0.guard-swap).
+	// set memory.swap.max.
 	AgentsSwapFull bool `json:"agentsSwapFull,omitempty"`
-	// V0.oomd-guard: the unit's own memory.pressure full avg10 (what oomd
+	// the unit's own memory.pressure full avg10 (what oomd
 	// compares) and oomd's pressure limit on the unit, both in percent;
 	// absent without the tree or without an oomd rule.
 	UnitMemoryStall *float64 `json:"unitMemoryStall,omitempty"`
 	OomdLimit       float64  `json:"oomdLimit,omitempty"`
 	// Jobs: the measured slot holds per class, the newest first.
 	Jobs []jobs.JobClass `json:"jobs,omitempty"`
-	// V0.164: the suggested heavy jobs, the ones the owner added, and the
+	// the suggested heavy jobs, the ones the owner added, and the
 	// thresholds of "undeclared".
 	HeavyAdded         []resource.Added      `json:"heavyAdded,omitempty"`
 	UndeclaredSettings *learn.UndeclaredView `json:"undeclaredSettings,omitempty"`
-	// V0.rerun-classes: the classes the owner marked rerunnable.
+	// the classes the owner marked rerunnable.
 	Rerun *learn.RerunView `json:"rerun,omitempty"`
-	// V0.176: the leftover processes past their grace, and the temporary
+	// the leftover processes past their grace, and the temporary
 	// folders listed for the owner (settled threads' worktrees).
 	Leftovers []leftovers.Leftover `json:"leftovers,omitempty"`
 	Temps     []sweep.Temp         `json:"temps,omitempty"`
-	// ServicePatterns: the host's service patterns (V0.services-not-jobs).
+	// ServicePatterns: the host's service patterns.
 	ServicePatterns []resource.ServicePattern `json:"servicePatterns,omitempty"`
-	// Invariants: load and thread invariants when Slots/Guard is absent (V0.thread-invariants).
+	// Invariants: load and thread invariants when Slots/Guard is absent.
 	Invariants *resource.Invariants `json:"invariants,omitempty"`
-	// Queue is the host's one queue of heavy jobs (V0.heavy-queue): every
+	// Queue is the host's one queue of heavy jobs: every
 	// job that runs, is paused, or waits, with its state, reason, place and
 	// estimated wait; nil without a pool.
 	Queue []resource.QueueEntry `json:"queue,omitempty"`
@@ -113,7 +111,7 @@ type ThreadLoad struct {
 	// memory.peak, and the class of the job its slot runs now.
 	CPUPressure *float64 `json:"cpuPressure,omitempty"`
 	Peak        uint64   `json:"peak,omitempty"`
-	// Working is the working set, memory.current less inactive_file (V0.164):
+	// Working is the working set, memory.current less inactive_file:
 	// what the undeclared-work detector reads; Memory stays the raw reading.
 	Working uint64 `json:"-"`
 	// Used is the process tree's CPU time so far, on a host without cgroups.
@@ -121,11 +119,11 @@ type ThreadLoad struct {
 	Job  string        `json:"job,omitempty"`
 	// Paused: the memory guard froze this thread's job (decision 0029 S5).
 	Paused bool `json:"paused,omitempty"`
-	// Services: its running services (V0.services-not-jobs).
+	// Services: its running services.
 	Services []services.Service `json:"services,omitempty"`
 }
 
-// Pool is the slot pool as the load reads it (V0.guard-mechanism: the
+// Pool is the slot pool as the load reads it (the
 // mechanism names the policy's pool by what it reads, not by its package);
 // *slots.Pool is one.
 type Pool interface {
@@ -154,39 +152,39 @@ type Sampler struct {
 	Proc  string // default /proc
 	Cores int    // default runtime.NumCPU()
 	Now   func() time.Time
-	Slots Pool // V0.86; optional
+	Slots Pool // optional
 	// Decision 0029 S1: the slowdown probe and the job records; optional.
 	Probe *cgroup.Slowdown
 	Jobs  *jobs.Jobs
 	// Groups keeps the holders' jobs in their own cgroups (S5); optional.
 	Groups *cgroup.JobGroups
 	// Control is the job control the sampler ticks and asks what is paused:
-	// Groups with the cgroup tree, ProcStops without (V0.guard-finish); nil
+	// Groups with the cgroup tree, ProcStops without; nil
 	// is Groups.
 	Control cgroup.Control
-	// V0.164: the detector of undeclared heavy work, its settings (nil is the
+	// the detector of undeclared heavy work, its settings (nil is the
 	// defaults) and, on a host without the cgroup tree, the reader of the
 	// process tree under each thread's CLI (CLIs says each thread's pid; each
 	// Tick asks it, so a read of the load calls nothing out).
 	Detect       *learn.Detector
 	DetectConfig func() learn.UndeclaredConfig
 	Settings     *learn.UndeclaredSettings  // GET /api/load shows it
-	Rerun        *learn.RerunClasses        // V0.rerun-classes; GET /api/load shows it
+	Rerun        *learn.RerunClasses        // GET /api/load shows it
 	Book         AddedBook                  // the suggestions and added patterns GET /api/load shows
 	Project      func(thread string) string // a thread's project name, asked outside every lock
 	names        atomic.Pointer[map[string]string]
 	Trees        *cgroup.TreeReader
 	CLIs         func() map[string]int
 	clis         atomic.Pointer[map[string]int]
-	// V0.176: the leftover tracker and the temp sweep; optional.
+	// the leftover tracker and the temp sweep; optional.
 	Leftovers *leftovers.Leftovers
 	Temps     *sweep.Temps
-	// V0.services-not-jobs: the threads' services and the host's patterns; optional.
+	// the threads' services and the host's patterns; optional.
 	Services    *services.Services
 	ServiceBook ServiceBook
-	// V0.thread-invariants: invariant view fallback when slots are off.
+	// invariant view fallback when slots are off.
 	Invariants func() *resource.Invariants
-	// Queue is the host's heavy jobs in one order (V0.heavy-queue: the
+	// Queue is the host's heavy jobs in one order (the
 	// engine's HeavyQueue); Get adds each one's memory and wait estimate.
 	Queue func() []resource.QueueEntry
 	// OnCritical runs when a host without cgroups (macOS, Linux without
@@ -194,7 +192,7 @@ type Sampler struct {
 	// immediately as the PSI trigger does with cgroups. Optional.
 	OnCritical func()
 	// ClassOf is the heavy class of thread's flagged work since start, and the
-	// text its processes are found by (V0.late-admission: heavy.Calls.Class);
+	// text its processes are found by (heavy.Calls.Class);
 	// asked once per episode on the tick, outside every lock, until it names
 	// one. Optional.
 	ClassOf func(thread string, start time.Time, command string) (class, needle string)
@@ -202,20 +200,20 @@ type Sampler struct {
 
 	mu     lockwatch.Mutex
 	pub    atomic.Pointer[Load] // the last read, for readers that must not wait
-	trig   atomic.Int64         // the PSI trigger's last firing, unix ns; 0 for none (V0.freeze-fast-class-name)
+	trig   atomic.Int64         // the PSI trigger's last firing, unix ns; 0 for none
 	at     time.Time
 	last   Load
 	usage  map[string]uint64 // cgroup name ("" is agents/) → usage_usec at `at`
 	cached bool
-	// limits: each cgroup of the agents at the last read (V0.guard-own-limits)
+	// limits: each cgroup of the agents at the last read
 	limits map[string]limitSeen
-	// refaults: the agents' workingset_refault_file at refaultAt (V0.admission-tidy)
+	// refaults: the agents' workingset_refault_file at refaultAt
 	refaults  uint64
 	refaultAt time.Time
 	// critNoted / wasCrit: rate-limit OnCritical to entry into StallWorst or once per TriggerFresh.
 	critNoted time.Time
 	wasCrit   bool
-	// V0.thread-load-header: each thread's last ten minutes, and the last
+	// each thread's last ten minutes, and the last
 	// process read of each thread the header asked about.
 	hist  loadHistory
 	procs procReads
@@ -223,7 +221,7 @@ type Sampler struct {
 
 // Get returns the load, read now or at most MinGap ago; the slots and the
 // live jobs are always the newest the pool and the tracker published.
-// V0.147: Get never waits on a lock another path can hold across I/O or a
+// Get never waits on a lock another path can hold across I/O or a
 // call out: while a read of the machine runs it answers the last one, and
 // the pool and the tracker are read from their published views.
 func (s *Sampler) Get() Load {
@@ -266,7 +264,7 @@ func (s *Sampler) Get() Load {
 	if s.Jobs != nil {
 		v := s.Jobs.View()
 		l.Jobs = v.Classes
-		// Decision 0029 S3, V0.163: each class's need on this host now, as
+		// Decision 0029 S3, each class's need on this host now, as
 		// percentages of it (CPU and memory); Cost is the old one number.
 		if l.Capacity != nil && s.Slots != nil && !s.Slots.Off() {
 			host := resource.Signals{Provider: l.Provider, CPU: l.Capacity.CPU, Memory: l.Capacity.Memory}
@@ -295,7 +293,7 @@ func (s *Sampler) Get() Load {
 }
 
 // queue is the host's heavy jobs with each running one's memory and each
-// waiting one's estimated wait (V0.heavy-queue): the running jobs end after
+// waiting one's estimated wait: the running jobs end after
 // their class's learned wall time, and the waiting ones take the lanes the
 // running ones hold, one after another.
 func (s *Sampler) queue(l Load) []resource.QueueEntry {
@@ -356,7 +354,7 @@ func (s *Sampler) Tick() {
 	}
 	l := s.get()
 	s.hist.add(l.Threads, s.now())
-	if s.Services != nil { // V0.services-not-jobs: before the detector, which leaves them out
+	if s.Services != nil { // before the detector, which leaves them out
 		ids := make([]string, 0, len(l.Threads))
 		for _, t := range l.Threads {
 			ids = append(ids, t.ID)
@@ -375,9 +373,9 @@ func (s *Sampler) Tick() {
 			s.wasCrit = false
 		}
 	}
-	s.Tree.ReclaimCache(s.now())              // V0.cache-reclaim: cache goes before memory.high throttles a task
-	s.Tree.SplitThreads()                     // V0.job-limits: each thread's CLI in its cli/ leaf
-	s.Tree.ApplyThreadBudget(s.threadHolds()) // decision 0032 slice 3, V0.thread-share: a floating share per thread
+	s.Tree.ReclaimCache(s.now())              // cache goes before memory.high throttles a task
+	s.Tree.SplitThreads()                     // each thread's CLI in its cli/ leaf
+	s.Tree.ApplyThreadBudget(s.threadHolds()) // decision 0032 slice 3, a floating share per thread
 	if s.Jobs == nil || s.Slots == nil || s.Slots.Off() {
 		return
 	}
@@ -443,7 +441,7 @@ func (s *Sampler) readTrees(l *Load, now time.Time) {
 }
 
 // TreeCPUTime is thread's process tree's CPU time at the last read; false
-// without one (V0.process-tree-hosts: the quiet wait of a host without cgroups).
+// without one (the quiet wait of a host without cgroups).
 func (s *Sampler) TreeCPUTime(thread string) (time.Duration, bool) {
 	p := s.pub.Load()
 	if p == nil {
@@ -470,7 +468,7 @@ func (s *Sampler) threadHolds() map[string]bool {
 }
 
 // Signals are the measures admission reads (decision 0029 S2): the last
-// published read (V0.147: admission runs under the pool's lock, so it does
+// published read (admission runs under the pool's lock, so it does
 // no I/O; the sampler's tick reads every ProbeEvery). The first call reads.
 func (s *Sampler) Signals() resource.Signals {
 	var l Load
@@ -487,9 +485,9 @@ func (s *Sampler) Signals() resource.Signals {
 	if l.Agents != nil {
 		sig.AgentsMem = l.Agents.Memory
 	}
-	// V0.freeze-fast-class-name: a fresh trigger is a critical stall for
+	// a fresh trigger is a critical stall for
 	// admission's hold and the guard alike, whatever avg10 says yet.
-	if o := l.AgentsOwnLimits; o != nil { // V0.guard-own-limits
+	if o := l.AgentsOwnLimits; o != nil {
 		sig.OwnLimits, sig.AgentsFull = o.HeldNames(), &o.Full
 	}
 	if ns := s.trig.Load(); ns != 0 {
@@ -505,7 +503,7 @@ func (s *Sampler) Triggered() {
 }
 
 // ThreadMemory is thread's memory at the last read (its cgroup, or its
-// process tree); 0 when unknown. V0.guard-wake: the guard keeps what a job
+// process tree); 0 when unknown. the guard keeps what a job
 // held when it froze it.
 func (s *Sampler) ThreadMemory(thread string) uint64 {
 	p := s.pub.Load()
@@ -520,7 +518,7 @@ func (s *Sampler) ThreadMemory(thread string) uint64 {
 	return 0
 }
 
-// Baseline takes thread's job baseline at the gate's grant (V0.admission-tidy):
+// Baseline takes thread's job baseline at the gate's grant:
 // its cgroup read now and its memory.peak reset now, or on a host without the
 // tree its last reading. The tracker's next tick makes the hold from it.
 func (s *Sampler) Baseline(thread string) {

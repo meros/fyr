@@ -1,5 +1,4 @@
-// Package tailnet asks the local tailscaled who owns this machine
-// (SPEC 0.5 V0.14): that Tailscale login is the only one Fyr serves over
+// Package tailnet asks the local tailscaled who owns this machine: that Tailscale login is the only one Fyr serves over
 // the tailnet.
 package tailnet
 
@@ -163,7 +162,7 @@ func (p Peers) Login(ctx context.Context, remoteAddr string) (string, error) {
 
 // ErrTagged: this node is tagged (tag:server), so it has no user. tailscaled
 // still names a user for it, whose login is the node itself, which must not
-// be taken as the owner (SPEC V0.129 (4), decision 0028).
+// be taken as the owner (decision 0028).
 var ErrTagged = errors.New("this node is tagged and has no Tailscale user: set ownerLogin")
 
 // Self returns the login of this node's user and its MagicDNS name. On a
@@ -201,7 +200,7 @@ type NodeInfo struct {
 	// Shared: the node was shared into this tailnet by another (Sharer is set).
 	Shared bool
 	// OS is the node's system as tailscaled says it ("android", "iOS",
-	// "linux"...), "" when it does not (V0.readonly-default).
+	// "linux"...), "" when it does not.
 	OS string
 }
 

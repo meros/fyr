@@ -1,6 +1,6 @@
 package peerwire
 
-// SPEC V0.180 (#261): the owner route passes the inviter's status through; a
+// the owner route passes the inviter's status through; a
 // failure of this install stays 409.
 
 import (
@@ -30,7 +30,7 @@ func TestJoinStatusPassesTheInvitersThrough(t *testing.T) {
 	}
 }
 
-// SPEC V0.180 (#264): fyr host list carries the config note.
+// fyr host list carries the config note.
 func TestHostListCarriesTheConfigNote(t *testing.T) {
 	r := newRig(t)
 	mux := http.NewServeMux()

@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// SystemAgent is where a system job runs (V0.115): the host, the provider
+// SystemAgent is where a system job runs: the host, the provider
 // and the model. Every call Fyr starts itself (a title, a project setup)
 // gets it from SystemAgent and runs it with SystemPrint; none names a model.
 type SystemAgent struct {
@@ -57,7 +57,7 @@ func (m *Manager) SystemAgent(job string) (SystemAgent, error) {
 }
 
 // ResolveApprovalJudge resolves the provider and model for core.JobApproval
-// given a thread's own profile and model (V0.tool-approval-judge). When the
+// given a thread's own profile and model. When the
 // owner has not overridden JobApproval, it uses the thread's own provider with
 // its fast model (Haiku on Claude, Gemini 4 Hydrogen / Flash on Antigravity),
 // falling back to the provider's DefaultModel or the thread's model for custom
@@ -89,13 +89,13 @@ func (m *Manager) ResolveApprovalJudge(threadProfileID, threadModel string) (Sys
 
 // SystemPrint runs one system job: a print run of its provider and model in
 // the system temp folder, so no project instructions load, with system as
-// the whole system prompt (V0.108). The job's error says why it did not run.
+// the whole system prompt. The job's error says why it did not run.
 func (m *Manager) SystemPrint(ctx context.Context, job, system, prompt string) (string, error) {
 	return m.SystemPrintFor(ctx, job, "", system, prompt)
 }
 
 // SystemPrintFor is SystemPrint for a job that serves a thread: the usage
-// ledger files the call under it (V0.usage-jobs).
+// ledger files the call under it.
 func (m *Manager) SystemPrintFor(ctx context.Context, job, thread, system, prompt string) (string, error) {
 	a, err := m.SystemAgent(job)
 	if err != nil {
@@ -150,7 +150,7 @@ func lowEffort(caps []cli.Model, model string) string {
 }
 
 // HaikuModel is a provider's default fast/small model for system jobs:
-// Haiku on Claude (V0.117), Flash on Antigravity, delegated to the adapter's
+// Haiku on Claude, Flash on Antigravity, delegated to the adapter's
 // cli.Defaults.FastModel.
 func (m *Manager) HaikuModel(p provider.Profile) string {
 	seen := map[string]bool{}

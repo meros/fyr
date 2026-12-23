@@ -1,5 +1,4 @@
-// Package preview takes page screenshots for the show tool (SPEC 0.5
-// V0.19) with one long-lived headless Chrome, driven over the DevTools
+// Package preview takes page screenshots for the show tool with one long-lived headless Chrome, driven over the DevTools
 // protocol in pipe mode (fd 3 and 4, messages ending in NUL). It starts on
 // the first shot and stops after Idle without one.
 package preview
@@ -21,7 +20,7 @@ import (
 
 // FindChrome returns the first Chrome or Chromium on PATH, else the macOS
 // app's binary, or "". Chrome comes first here; the desktop window prefers
-// Chromium (V0.cdp-client).
+// Chromium.
 func FindChrome() string {
 	return cdp.Find("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
 		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium")
@@ -116,7 +115,7 @@ func (c *Chrome) Shoot(ctx context.Context, url string, width, height int, full 
 	json.Unmarshal(r, &t)
 	defer func() {
 		// Bounded: a Chrome that never answers must not hold c.mu, and so
-		// every later shot, forever (V0.review-hangs (8)).
+		// every later shot, forever.
 		cctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 		defer cancel()
 		c.call(cctx, "", "Target.closeTarget", map[string]any{"targetId": t.TargetID})

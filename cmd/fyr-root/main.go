@@ -1,5 +1,4 @@
-// Command fyr-root is the root-owned helper of decision 0051
-// (V0.root-helper): it runs one Run as root script once, after the owner
+// Command fyr-root is the root-owned helper of decision 0051: it runs one Run as root script once, after the owner
 // approved exactly that script with a passkey. internal/roothelper is the
 // helper; this is its entry point.
 //
@@ -183,7 +182,7 @@ func key(op string, args []string, stdin io.Reader, stdout, stderr io.Writer) in
 			fmt.Fprintf(stderr, "the key on stdin: %v\n", err)
 			return 1
 		}
-		// V0.root-any-host: the password prompt showed this fingerprint, so
+		// the password prompt showed this fingerprint, so
 		// the key that came on stdin must be that one.
 		if want := fs.Arg(0); want != "" && !roothelper.SameFingerprint(want, roothelper.Fingerprint(k.PublicKey)) {
 			fmt.Fprintf(stderr, "not added: the key's fingerprint is %s, not %s\n", roothelper.Fingerprint(k.PublicKey), want)

@@ -73,7 +73,7 @@ func TestPeerPidIsTheListener(t *testing.T) {
 }
 
 // A question pending across a stray client, the runner's rules and an
-// update (decision 0023 (4), V0.90 (4) and (2)): a fyrd from another
+// update (decision 0023 (4)): a fyrd from another
 // install can neither list, attach to nor end the process; a linked
 // process is never abandoned however long its question waits; the next
 // fyrd gets the question again and its answer reaches the CLI.

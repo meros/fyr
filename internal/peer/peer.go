@@ -1,5 +1,5 @@
 // Package peer is how installs find each other and agree who may talk
-// (decision 0030 3.6, V0.158): the peer port's handler, the pairing of two
+// (decision 0030 3.6): the peer port's handler, the pairing of two
 // installs of the same tailnet user by their Serve endpoints (condition 1), and
 // the roster sync that gives every member the same statements. Discovery
 // proposes; the roster decides; the link proves the key.
@@ -70,7 +70,7 @@ type Env struct {
 
 	// OwnerLogin returns the configured Tailscale owner login (config or roster).
 	// When non-nil, Condition 1 requires it to be set and match this node's user
-	// (V0.owner-without-tailnet, #197).
+	// (#197).
 	OwnerLogin func() string
 
 	kickc   chan struct{}
@@ -611,8 +611,7 @@ func (e *Env) Member(r *http.Request) (string, bool) {
 }
 func (e *Env) DeviceRevoked(id string) bool { return e.Roster.DeviceRevoked(id) }
 
-// ClientReadOnly: the roster says the owner switched the client to read-only
-// (V0.readonly-client), so a host refuses its writes whatever its front says.
+// ClientReadOnly: the roster says the owner switched the client to read-only, so a host refuses its writes whatever its front says.
 func (e *Env) ClientReadOnly(id string) bool { return e.Roster.ClientReadOnly(id) }
 
 // DeviceKnown: a member signed the device in.

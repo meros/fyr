@@ -51,7 +51,7 @@ func waitForBatch(t *testing.T, ch <-chan cli.Batch, timeout time.Duration, pred
 	}
 }
 
-// V0.agy-subagents: invoke_subagent maps Role/TypeName/Prompt to Agent's
+// invoke_subagent maps Role/TypeName/Prompt to Agent's
 // canonical description, subagent_type, prompt, and run_in_background fields.
 func TestTranslateInvokeSubagent(t *testing.T) {
 	t.Parallel()
@@ -77,7 +77,7 @@ func TestTranslateInvokeSubagent(t *testing.T) {
 	}
 }
 
-// V0.agy-subagents: parsers for invoke_subagent result, manage_subagents list,
+// parsers for invoke_subagent result, manage_subagents list,
 // parent SYSTEM_MESSAGE handback, transcript JSON-encoded args, and incremental
 // JSONL reading with partial lines and >64KB lines.
 func TestSubagentTranscriptParsers(t *testing.T) {
@@ -137,7 +137,7 @@ func TestSubagentTranscriptParsers(t *testing.T) {
 	}
 }
 
-// V0.agy-subagents: reproduces the live agy ACP trace where invoke_subagent
+// reproduces the live agy ACP trace where invoke_subagent
 // completes immediately with no rawOutput/content, the parent ends its turn,
 // and the child runs in the background and wakes the parent via SYSTEM_MESSAGE.
 func TestACPSubagentFullLifecycleNoACPOutput(t *testing.T) {
@@ -289,7 +289,7 @@ func TestACPSubagentFullLifecycleNoACPOutput(t *testing.T) {
 	}
 }
 
-// V0.agy-subagents: manage_subagents kill and kill_all mark running subagents
+// manage_subagents kill and kill_all mark running subagents
 // stopped and remove them from BackgroundTasks.
 func TestACPSubagentInlineResultAndManageKill(t *testing.T) {
 	t.Parallel()
@@ -359,7 +359,7 @@ func TestACPSubagentInlineResultAndManageKill(t *testing.T) {
 	}
 }
 
-// V0.agy-subagents: child transcript ERROR marks task failed; child final
+// child transcript ERROR marks task failed; child final
 // PLANNER_RESPONSE without tool calls marks task completed even without a
 // parent SYSTEM_MESSAGE.
 func TestACPSubagentChildErrorAndDirectCompletion(t *testing.T) {
@@ -412,7 +412,7 @@ func TestACPSubagentChildErrorAndDirectCompletion(t *testing.T) {
 	}
 }
 
-// V0.agy-subagents: send_message to a completed subagent re-opens it as running
+// send_message to a completed subagent re-opens it as running
 // and tails its subsequent transcript steps.
 func TestACPSubagentSendMessageReopensSubagent(t *testing.T) {
 	t.Parallel()
@@ -459,7 +459,7 @@ func TestACPSubagentSendMessageReopensSubagent(t *testing.T) {
 	})
 }
 
-// V0.agy-subagents: manage_subagents list updates initial stateDetail and
+// manage_subagents list updates initial stateDetail and
 // reconciles subagents no longer listed as active.
 func TestACPSubagentManageListReconciles(t *testing.T) {
 	t.Parallel()
@@ -497,7 +497,7 @@ func TestACPSubagentManageListReconciles(t *testing.T) {
 	})
 }
 
-// V0.agy-subagents: Reattach restores running subagents, fast-forwards
+// Reattach restores running subagents, fast-forwards
 // pre-restart child transcript steps without duplicating messages, streams new
 // steps with accurate tool counts, and finishes cleanly.
 func TestACPSubagentReattachFastForwardsWithoutDuplicates(t *testing.T) {
@@ -604,7 +604,7 @@ afterFF:
 	})
 }
 
-// V0.agy-subagents: while agy holds session/prompt open waiting for a running
+// while agy holds session/prompt open waiting for a running
 // subagent, usage_update flushes the parent's interim assistant message right
 // away instead of buffering it until the subagent finishes.
 func TestACPSubagentFlushesInterimTextOnUsageUpdate(t *testing.T) {
@@ -637,7 +637,7 @@ func TestACPSubagentFlushesInterimTextOnUsageUpdate(t *testing.T) {
 	})
 }
 
-// V0.agy-subagents: a failed invoke_subagent launch must not start a task, and a
+// a failed invoke_subagent launch must not start a task, and a
 // running subagent must coexist with a background run_command in BackgroundTasks.
 func TestACPSubagentFailedLaunchAndCoexistsWithBackgroundBash(t *testing.T) {
 	t.Parallel()
@@ -697,7 +697,7 @@ func TestACPSubagentFailedLaunchAndCoexistsWithBackgroundBash(t *testing.T) {
 	})
 }
 
-// V0.agy-subagents: a reattached session with no pre-restart running subagents
+// a reattached session with no pre-restart running subagents
 // must skip pre-restart completed subagents in the parent transcript and bind a
 // newly launched subagent (even with the same Role) only to its own birth.
 func TestACPSubagentReattachSkipsPreRestartCompletedSubagents(t *testing.T) {

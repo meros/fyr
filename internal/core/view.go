@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// LiveView is a thread's pinned live view (SPEC 0.5 V0.37, decision 0010):
+// LiveView is a thread's pinned live view (decision 0010):
 // a page stored once by content hash and a small JSON state the agent
 // patches. The client shows the page above the conversation and sends it
 // the full state on load and on every change. Enabled is the owner's switch;
@@ -23,7 +23,7 @@ type LiveView struct {
 	// Headline is state.headline when it is a string.
 	Headline string `json:"headline,omitempty"`
 	Enabled  bool   `json:"enabled,omitempty"`
-	// Actions are the view's actions and their runs (V0.60 (6), #31); they
+	// Actions are the view's actions and their runs (#31); they
 	// go when the owner turns the view off.
 	Actions
 }
@@ -41,8 +41,7 @@ func ViewPublished(t *Thread, pageID string, state map[string]any, now time.Time
 	t.Live = &LiveView{Enabled: on, PageID: pageID, State: state, UpdatedAt: now, CheckedAt: now, Headline: headline(state), Actions: acts}
 }
 
-// SetView turns the live view on or off; off drops the view's actions
-// (V0.60). It reports whether anything changed.
+// SetView turns the live view on or off; off drops the view's actions. It reports whether anything changed.
 func SetView(t *Thread, on bool) bool {
 	if t.ViewOn() == on {
 		return false
@@ -132,7 +131,7 @@ func CheckViewState(s map[string]any) error {
 
 func init() {
 	register(&OwnerCommand{Name: "thread.setView", Label: "Live view", Fields: map[string]Field{"on": FieldThreadView},
-		// SPEC 0.5 V0.37: the agent's prompt and tools change with the next
+		// the agent's prompt and tools change with the next
 		// process, so the host restarts an idle one.
 		Available: notArchived,
 		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
@@ -140,7 +139,7 @@ func init() {
 			if !ok {
 				return Result{}, fmt.Errorf("%w: on must be true or false", ErrBadArgs)
 			}
-			if !SetView(t, on) { // V0.60: off drops the view's actions
+			if !SetView(t, on) { // off drops the view's actions
 				return Result{}, nil
 			}
 			return Result{Effects: []Effect{{Kind: EffectRefresh}}}, nil

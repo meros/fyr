@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	// KindProjectOrder sets the owner's project order (V0.121). It is the
+	// KindProjectOrder sets the owner's project order. It is the
 	// front's own command: no host has the kind, so no agent tool or MCP
 	// call can send it; the browser guard asks for X-Fyr.
 	KindProjectOrder = "front.projectOrder"
@@ -76,7 +76,7 @@ func receiptCode(code int, rep api.Reply) int {
 	return http.StatusOK
 }
 
-// frontCommand runs one of the front's own commands (V0.121, V0.124). A
+// frontCommand runs one of the front's own commands. A
 // commandId that already ran answers its first reply (with its HTTP status)
 // and changes nothing; a retry while the first call is still in flight waits
 // for that execution instead of running the command a second time.

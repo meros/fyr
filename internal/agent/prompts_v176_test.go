@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.176 (6): the prompt asks the agent to clean up, prefer timeouts and
+// the prompt asks the agent to clean up, prefer timeouts and
 // declare a process that must stay.
 func TestV176PromptAsksToCleanUpAndDeclare(t *testing.T) {
 	t.Parallel()

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// V0.forwarded-ports: a thread's ports are the ones its own processes listen
+// a thread's ports are the ones its own processes listen
 // on, read from the real /proc: this test's process is put in a thread's
 // cgroup and listens.
 func TestThreadPortsAreTheListeningPortsOfItsProcesses(t *testing.T) {

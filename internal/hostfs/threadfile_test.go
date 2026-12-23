@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.message-links-files: a path is served only from the thread's folders.
+// a path is served only from the thread's folders.
 func TestThreadFile(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(t.TempDir())
 	home := filepath.Join(root, "home")

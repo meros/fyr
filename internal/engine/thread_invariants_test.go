@@ -1,4 +1,4 @@
-// V0.thread-invariants: engine-level tests for thread state, transition,
+// engine-level tests for thread state, transition,
 // restart, temporal, broadcast-drift, slot-queue-drift, and process-consistency
 // invariants, plus Needs-you card, transition trace, Dismiss, and Fix it.
 package engine
@@ -372,7 +372,7 @@ func TestThreadInvariantFixStartsThreadWithTailoredPrompt(t *testing.T) {
 	}
 }
 
-// V0.thread-self-wake-churn: a thread whose CLI starts turns by itself that
+// a thread whose CLI starts turns by itself that
 // the provider (or the adapter's settle) ends with nothing behind them is a
 // loop the owner must see; a thread the owner or the feed starts is not.
 func TestThreadInvariantSelfWakeChurn(t *testing.T) {
@@ -593,7 +593,7 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 		t.Fatalf("%s fired while a tool was open:\n%s", InvThreadRunSilentStuck, out)
 	}
 
-	// V0.agy-steer-reply-stored: a turn whose last output is the agent's
+	// a turn whose last output is the agent's
 	// answer is not stuck, past the threshold too.
 	snap[tSilent] = AgentState{Live: true, TurnLive: true, LastOut: start, Answered: true}
 	e.Tick()
@@ -611,7 +611,7 @@ func TestThreadInvariantGhostDecisionLiveOutboxGhostBGAndSilentRun(t *testing.T)
 	}
 }
 
-// V0.review-correctness (4): the threads staged by a project command
+// the threads staged by a project command
 // (project.matched) and by a host record's Input (change.observed) pass the
 // thread invariants like any apply.
 func TestThreadInvariantsCheckEveryPath(t *testing.T) {
@@ -637,7 +637,7 @@ func TestThreadInvariantsCheckEveryPath(t *testing.T) {
 	}
 }
 
-// V0.quota-held-wakes: an agent's message to a thread waiting for its quota
+// an agent's message to a thread waiting for its quota
 // is refused, so it cannot start the refused turn again and again.
 func TestAgentSendToQuotaWaitRefused(t *testing.T) {
 	t.Parallel()

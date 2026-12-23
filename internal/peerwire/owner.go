@@ -22,7 +22,7 @@ type Owner struct {
 	// ConfigOwner is config's ownerLogin (wins over the roster when non-empty).
 	ConfigOwner string
 	// ConfigNote is "" while the config file is what fyrd read, else what to do
-	// (V0.180, fyr host list); nil: "".
+	// (fyr host list); nil: "".
 	ConfigNote func() string
 	// Restart restarts fyrd after a key rotation (a SIGHUP: the launcher
 	// restarts it on exit 75, as for a release).
@@ -39,7 +39,7 @@ func OwnerRoutes(p Owner) func(mux *http.ServeMux) {
 				"rounds": p.Env.Rounds.Load(), "ownerLogin": owner,
 				"configChanged": p.configNote()})
 		})
-		// V0.owner-without-tailnet (#197): first-run / owner-socket step to read or
+		// first-run / owner-socket step to read or
 		// set the Tailscale owner login without falling back to tailnet.Self.
 		mux.HandleFunc("GET "+session.OwnerPathAuthOwner, func(w http.ResponseWriter, r *http.Request) {
 			owner, source := p.ownerInfo()
@@ -142,7 +142,7 @@ func (p Owner) configNote() string {
 	return p.ConfigNote()
 }
 
-// joinStatus is the owner route's status for a failed join (V0.180, #261): the
+// joinStatus is the owner route's status for a failed join (#261): the
 // inviter's own when it answered no (a 5xx of its is a bad gateway here), 409 when
 // this install could not get that far.
 func joinStatus(err error) int {

@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// systemAgentsKey is the host kv key of the system agents setting (V0.115):
+// systemAgentsKey is the host kv key of the system agents setting:
 // a JSON core.SystemAgents; absent is Haiku on the host's default provider.
 const systemAgentsKey = "systemAgents"
 

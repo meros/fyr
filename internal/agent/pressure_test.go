@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.153: under pressure a start waits past InitTimeout, but only
+// under pressure a start waits past InitTimeout, but only
 // PressureMaxWait more; the error it then ends with is one startOrWait
 // tries again. The CLI never answers, so no time here can be too short.
 func TestInitializeGivesUpUnderPressure(t *testing.T) {

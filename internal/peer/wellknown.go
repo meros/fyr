@@ -5,17 +5,15 @@ import (
 	"net/http"
 )
 
-// WellKnown is an install's answer at /.well-known/fyr (V0.123, decision 0025),
-// which the pairing reads over the node's Serve endpoint (condition 1). It
-// lived in internal/peers with the tailnet discovery that V0.retire-discovery
-// removed.
+// WellKnown is an install's answer at /.well-known/fyr (decision 0025),
+// which the pairing reads over the node's Serve endpoint (condition 1).
 type WellKnown struct {
 	Fyr   int    `json:"fyr"`
 	Name  string `json:"name"`
 	Role  string `json:"role"`
 	Build string `json:"build"`
 	Owner string `json:"owner"`
-	// ID is the install's key id (V0.124, decision 0026).
+	// ID is the install's key id (decision 0026).
 	ID string `json:"id,omitempty"`
 	// Peer is this install's peer port (decision 0030 3.6): the port other
 	// installs of the same tailnet user dial, pinned to ID, once they have

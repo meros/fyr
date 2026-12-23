@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.typed-events-tokens: from internal/usage, which no longer imports the
+// from internal/usage, which no longer imports the
 // CLI seam (decision 0045 (4)); the ledger stores the word it returns.
 
 // BillingOf is how a provider with this auth and endpoint is billed: a CLI

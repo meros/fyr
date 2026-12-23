@@ -64,7 +64,7 @@ func TestAllowedExternalURIAndFileURI(t *testing.T) {
 	}
 }
 
-// V0.desktop-popup-links: a window the page asks for is Fyr's own when its
+// a window the page asks for is Fyr's own when its
 // link is a Fyr page or an empty, about:, data: or blob: one; every other
 // link leaves for the default browser.
 func TestChildWindowsAreFyrPagesOnly(t *testing.T) {
@@ -209,7 +209,7 @@ func TestServiceStateAndEnsure(t *testing.T) {
 	}
 }
 
-// The native device (V0.mac-notify): it stores itself, reads its stream
+// The native device: it stores itself, reads its stream
 // (empty lines are signs of life), and answers the page's bridge.
 func TestDeviceFollowsItsStream(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "owner.sock")

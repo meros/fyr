@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// SPEC V0.95 (1): an observed "merged" on an idle thread is next and does not
+// an observed "merged" on an idle thread is next and does not
 // wake the agent; CI failed does.
 func TestNextDoesNotWake(t *testing.T) {
 	t.Parallel()
@@ -41,7 +41,7 @@ func TestNextDoesNotWake(t *testing.T) {
 	}
 }
 
-// SPEC V0.95 (2): a fact said on one head is not said again on that head,
+// a fact said on one head is not said again on that head,
 // across runs; a new head is a new notice.
 func TestFactSaidOncePerHead(t *testing.T) {
 	t.Parallel()
@@ -81,7 +81,7 @@ func failOn(t *testing.T, th *Thread, h string, at time.Time) (*Thread, Result) 
 	return observePR(t, th, PR{State: "OPEN", Checks: ChecksFail, Head: h}, at)
 }
 
-// SPEC V0.95 (3): observers wake a thread at most 5 times in 10 minutes; the
+// observers wake a thread at most 5 times in 10 minutes; the
 // sixth wake is queued, its time is the thread's NextCheck, and the clock
 // delivers it. The owner's message resets the budget; a result is not
 // counted.
@@ -155,7 +155,7 @@ func legacyRecord(t *testing.T, js string) *Change {
 	return c
 }
 
-// SPEC V0.95 (4): a record needs commits ahead of its base on a branch that
+// a record needs commits ahead of its base on a branch that
 // is not the default; it stores the head it read, so an ended record is
 // found by its head even without a revision.
 func TestRecordNeedsCommitsAhead(t *testing.T) {

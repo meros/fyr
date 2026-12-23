@@ -1,4 +1,4 @@
-// SPEC V0.101: Needs you is computed on the host (decision 0024 section 5,
+// Needs you is computed on the host (decision 0024 section 5,
 // slice 5): an open ask, Ready, Stopped on a failure; Not now by head.
 package core
 
@@ -45,7 +45,7 @@ func clock(t *testing.T, th *Thread, now time.Time) *Thread {
 	return th
 }
 
-// SPEC V0.101 (1): Ready is a cause with the head; a run in progress takes
+// Ready is a cause with the head; a run in progress takes
 // it away; a done change is never a cause.
 func TestNeedReady(t *testing.T) {
 	t.Parallel()
@@ -68,14 +68,14 @@ func TestNeedReady(t *testing.T) {
 }
 
 // storedAsk opens an ask on a code change as an old record holds it: the
-// agent can no longer make one (V0.changes-code-only), but it may be open.
+// agent can no longer make one, but it may be open.
 func storedAsk(th *Thread, ask, reason string) {
 	c, _, _ := OpenChange(th, ChangeOpen{Key: "git:x", Kind: KindCode, Title: "Design", Branch: "x"}, ByAgent, nt0)
 	DecisionOpened(th, Decision{ID: "d1", Kind: DecisionEffect, Assignee: Owner, CreatedAt: nt0,
 		Effect: &EffectReq{Action: "change." + ask, Args: map[string]any{"change": c.ID, "title": c.Title}, Reason: reason}})
 }
 
-// SPEC V0.101 (1): an open ask is a cause; answering or declining it (Not
+// an open ask is a cause; answering or declining it (Not
 // now on an ask) ends it.
 func TestNeedAsk(t *testing.T) {
 	t.Parallel()
@@ -94,7 +94,7 @@ func TestNeedAsk(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (1): an archived thread voids its asks; a done change voids
+// an archived thread voids its asks; a done change voids
 // its ask.
 func TestAskVoid(t *testing.T) {
 	t.Parallel()
@@ -125,7 +125,7 @@ func eventsText(r Result) string {
 	return b.String()
 }
 
-// SPEC V0.101 (1): a failure is Stopped on a failure only 5 minutes after
+// a failure is Stopped on a failure only 5 minutes after
 // the last run ended, and only through the clock's reduce at NextCheck.
 func TestNeedStoppedOnFailure(t *testing.T) {
 	t.Parallel()
@@ -153,7 +153,7 @@ func TestNeedStoppedOnFailure(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (1): a CI failure while the agent runs is "Agent is fixing
+// a CI failure while the agent runs is "Agent is fixing
 // CI", muted, not in Needs you.
 func TestNeedFixingWhileRunning(t *testing.T) {
 	t.Parallel()
@@ -168,7 +168,7 @@ func TestNeedFixingWhileRunning(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (2): Not now holds until the head changes or a new failure
+// Not now holds until the head changes or a new failure
 // type appears, not before.
 func TestNotNowByHead(t *testing.T) {
 	t.Parallel()
@@ -206,7 +206,7 @@ func TestNotNowByHead(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (1): a finished run whose result the owner has not seen is
+// a finished run whose result the owner has not seen is
 // unread in Seen, not Needs you; a run failure stays a cause.
 func TestUnseenResultInSeen(t *testing.T) {
 	t.Parallel()
@@ -220,7 +220,7 @@ func TestUnseenResultInSeen(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (3): Abandon on a host record ends it as the owner's and
+// Abandon on a host record ends it as the owner's and
 // marks it done; only the owner sends it.
 func TestRecordAbandon(t *testing.T) {
 	t.Parallel()
@@ -234,7 +234,7 @@ func TestRecordAbandon(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (3): Refresh now on a thread change and on a host record the
+// Refresh now on a thread change and on a host record the
 // thread shows reads git and GitHub now.
 func TestRefreshNow(t *testing.T) {
 	t.Parallel()
@@ -251,7 +251,7 @@ func TestRefreshNow(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (4): a change reference is an id, a key, a PR URL,
+// a change reference is an id, a key, a PR URL,
 // owner/repo#N or #N when it is unique in the thread.
 func TestChangeReferences(t *testing.T) {
 	t.Parallel()
@@ -268,7 +268,7 @@ func TestChangeReferences(t *testing.T) {
 	}
 }
 
-// SPEC V0.101 (4): an agent write to an observed field is not refused: the
+// an agent write to an observed field is not refused: the
 // value is ignored and the reply names what Fyr reads; abandoned on an open
 // PR is taken; the owner's Done still refuses.
 func TestReportObservedField(t *testing.T) {

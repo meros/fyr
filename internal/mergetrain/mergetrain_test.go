@@ -13,7 +13,7 @@ func m(n int, ago time.Duration) Member {
 	return Member{PR: fmt.Sprintf("https://github.com/o/r/pull/%d", n), Number: n, Head: "abcdef1", AskedAt: t0.Add(-ago)}
 }
 
-// V0.merge-train: three waiting PRs form a train, oldest ask first, at most
+// three waiting PRs form a train, oldest ask first, at most
 // eight; two do not, and a PR tested on its head does not count again.
 func TestForm(t *testing.T) {
 	if got := Form([]Member{m(1, 0), m(2, 0)}, nil); got != nil {
@@ -55,7 +55,7 @@ func TestParse(t *testing.T) {
 	}
 }
 
-// V0.merge-train: bisecting finds the first member whose prefix fails in
+// bisecting finds the first member whose prefix fails in
 // at most ceil(log2 n) runs after the whole train failed.
 func TestBisect(t *testing.T) {
 	for n := 1; n <= MaxMembers; n++ {
@@ -77,7 +77,7 @@ func TestBisect(t *testing.T) {
 	}
 }
 
-// V0.fresh-ci: the gate names main; a stale green forms a train alone and
+// the gate names main; a stale green forms a train alone and
 // is tried again once main moves.
 func TestFreshCIMainAndStaleMembers(t *testing.T) {
 	r := Parse("merge-queue: main c0ffee0000000000000000000000000000000001\nmerge-queue: train mq/train-5 = main + #5\n", 0)

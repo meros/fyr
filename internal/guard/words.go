@@ -22,13 +22,13 @@ func SignalsLine(sig resource.Signals) string {
 	if sig.AgentsStall != "" {
 		out += " agents_stall=" + string(sig.AgentsStall)
 	}
-	if sig.OwnLimits != "" && sig.AgentsFull != nil { // V0.guard-own-limits
+	if sig.OwnLimits != "" && sig.AgentsFull != nil {
 		out += fmt.Sprintf(" agents_full=%.0f%% own_limits=%s", *sig.AgentsFull, sig.OwnLimits)
 	}
-	if sig.Triggered { // V0.freeze-fast-class-name: critical by the trigger, not avg10
+	if sig.Triggered { // critical by the trigger, not avg10
 		out += " psi_trigger=fresh"
 	}
-	if sig.UnitStall != nil && sig.OomdLimit > 0 { // V0.guard-agents-stall
+	if sig.UnitStall != nil && sig.OomdLimit > 0 {
 		out += fmt.Sprintf(" unit_full=%.0f%% oomd_limit=%.0f%%", *sig.UnitStall, sig.OomdLimit)
 	}
 	if sig.SwapFull {
@@ -38,8 +38,7 @@ func SignalsLine(sig resource.Signals) string {
 }
 
 // Why says why memory is short, for a freeze's notice and log: the
-// headroom first, else the critical stall, the host's or the agents'
-// (V0.guard-agents-stall), else the unit's stall near oomd's limit.
+// headroom first, else the critical stall, the host's or the agents', else the unit's stall near oomd's limit.
 func Why(sig resource.Signals, p resource.Policy) string {
 	if sig.Headroom != nil && *sig.Headroom < sig.Reserve(p) {
 		return sig.MemoryWhy()
@@ -53,7 +52,7 @@ func Why(sig resource.Signals, p resource.Policy) string {
 	return "memory stalls (critical)"
 }
 
-// Stalls says memory stalls at all (V0.sim-fixes (3)): the host's or the
+// Stalls says memory stalls at all: the host's or the
 // agents' stall is elevated or worse. A freeze needs short
 // headroom and at least an elevated stall; admission still holds new jobs on
 // the headroom alone.
@@ -62,12 +61,11 @@ func Stalls(sig resource.Signals) bool {
 		sig.AgentsStall == resource.StallElevated || sig.AgentsStall == resource.StallCritical
 }
 
-// wakeable says whether frozen job f may wake now by Buck2's rule (V0.guard-wake,
-// decision 0036 E3): the agents' memory plus f's memory at its freeze is under
+// wakeable says whether frozen job f may wake now by Buck2's rule (decision 0036 E3): the agents' memory plus f's memory at its freeze is under
 // the cap; without a cap (the stall never went critical) the headroom rule
 // already held. The text says why, for the log.
 //
-// V0.wake-once: resident is the frozen thread's memory now. Its pages stay
+// resident is the frozen thread's memory now. Its pages stay
 // charged to the agents while they are in RAM, so they come out of the
 // agents' memory before the job's memory at the freeze is added: counted
 // twice, a job still in RAM could never fit.
@@ -135,9 +133,8 @@ func turnLength(rss uint64, rate float64) time.Duration {
 	return min(max(d, TurnMin), TurnMax)
 }
 
-// MaxFrozen is how many freezes the guard holds at most (V0.guard-wake,
-// decision 0036 E4): the threads with heavy work (a hold or a flag) less one,
-// so one always runs. V0.sim-fixes (3): it was the running threads less one,
+// MaxFrozen is how many freezes the guard holds at most (decision 0036 E4): the threads with heavy work (a hold or a flag) less one,
+// so one always runs. it was the running threads less one,
 // and an agent with no heavy work let the last heavy work be frozen for it.
 func MaxFrozen(held []resource.Holder, fl []resource.Undeclared) int {
 	ths := map[string]bool{}
@@ -152,8 +149,7 @@ func MaxFrozen(held []resource.Holder, fl []resource.Undeclared) int {
 	return max(len(ths)-1, 0)
 }
 
-// RunningHeavy is the heavy work that runs now, by thread, with since when
-// (V0.sim-fixes (3)): the holds and the flagged undeclared work fs does not
+// RunningHeavy is the heavy work that runs now, by thread, with since when: the holds and the flagged undeclared work fs does not
 // hold frozen. Work taking turns runs (one part has the turn).
 func RunningHeavy(held []resource.Holder, fl []resource.Undeclared, fs []Frozen) map[string]time.Time {
 	out := map[string]time.Time{}

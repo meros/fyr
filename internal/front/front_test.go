@@ -27,7 +27,7 @@ type host struct {
 	hs   *httptest.Server
 	eng  *engine.Engine
 	down atomic.Bool
-	// focus records the host's focus calls (V0.85): "device thread on|off".
+	// focus records the host's focus calls: "device thread on|off".
 	focusMu sync.Mutex
 	focus   []string
 }
@@ -260,7 +260,7 @@ func (s sse) next(t *testing.T) (string, string) {
 	}
 }
 
-// SPEC 0.5 V0.51: a front talks to its host only over the host protocol: a
+// a front talks to its host only over the host protocol: a
 // command sent to the front under the host's prefix reaches the host's engine,
 // and the host's change comes back on the front's stream, named by the host's
 // install id (decision 0031 2.4).
@@ -339,7 +339,7 @@ func TestFrontCommandAndStateRoundTrip(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.51, decision 0031 2.2: with two hosts, a command goes to the
+// decision 0031 2.2: with two hosts, a command goes to the
 // host its path names, and to no other.
 func TestFrontRoutesToTheNamedHost(t *testing.T) {
 	t.Parallel()
@@ -367,7 +367,7 @@ func TestFrontRoutesToTheNamedHost(t *testing.T) {
 	})
 }
 
-// SPEC 0.5 V0.51: when a host goes away the front keeps its last threads
+// when a host goes away the front keeps its last threads
 // (read from its cache) and lists the host offline; commands are refused
 // until it returns.
 func TestFrontMarksOfflineHost(t *testing.T) {
@@ -421,7 +421,7 @@ func TestFrontHostDotSurvivesABlip(t *testing.T) {
 	online(t, fs.URL, 1)
 }
 
-// SPEC 0.5 V0.51: the front serves the web client; the browser guard holds.
+// the front serves the web client; the browser guard holds.
 func TestFrontServesClientAndGuards(t *testing.T) {
 	t.Parallel()
 	h := newHost(t, "x")
@@ -438,7 +438,7 @@ func TestFrontServesClientAndGuards(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.58: project.delete through the front reaches the project's
+// project.delete through the front reaches the project's
 // host, and the front drops the project from its copy of that host's state.
 func TestFrontDropsDeletedProject(t *testing.T) {
 	t.Parallel()
@@ -453,10 +453,10 @@ func TestFrontDropsDeletedProject(t *testing.T) {
 	if code != 200 || pid == "" {
 		t.Fatalf("create via front: %d %v", code, rep)
 	}
-	// While the host is online, projects() is the host's own answer, not the
+	// While the host is online, projects is the host's own answer, not the
 	// front's copy: each step waits for the copy itself, or the host goes down
 	// with a frame still in flight and the front rightly keeps what it last
-	// heard (V0.front-delete-flake).
+	// heard.
 	copied := func() int {
 		fw := testFront(t, fs.URL)
 		fw.mu.Lock()

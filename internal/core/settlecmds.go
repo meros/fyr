@@ -2,11 +2,11 @@ package core
 
 import "time"
 
-// The owner's settle commands (V0.203): settle now, when done, when merged,
+// The owner's settle commands: settle now, when done, when merged,
 // and unsettle.
 
 func init() {
-	// V0.203: Settle settles, now, whatever the thread is doing. A settled
+	// Settle settles, now, whatever the thread is doing. A settled
 	// thread does not run: a live run is stopped and the messages the agent
 	// has not read are withdrawn. Args{"now": true} is the bulk form, which
 	// leaves pinned and running threads alone.
@@ -23,14 +23,14 @@ func init() {
 		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 			bulk, _ := a["now"].(bool)
 			if bulk && t.PinnedAt != nil {
-				// V0.162: a bulk settle skips a pinned thread; only the
+				// a bulk settle skips a pinned thread; only the
 				// thread's own Settle (or unpin) lets it go.
 				return Result{}, reject(RejectConflict, "A pinned thread settles only by its own Settle")
 			}
 			if bulk && (t.Running || t.Starting != nil) {
 				return Result{}, reject(RejectConflict, "A running thread settles only by its own Settle")
 			}
-			if bulk && t.Hold != nil { // V0.hold-and-stopped
+			if bulk && t.Hold != nil {
 				return Result{}, reject(RejectConflict, "A thread on hold settles only by its own Settle")
 			}
 			var fx []Effect
@@ -49,7 +49,7 @@ func init() {
 			return Result{Effects: fx}, nil
 		}})
 
-	// V0.203: the explicit wait. The thread settles when its work is done
+	// the explicit wait. The thread settles when its work is done
 	// (WorkDone). Off with a reason when there is nothing it could wait for.
 	register(&OwnerCommand{Name: "thread.settleWhenDone", Label: "Settle when done",
 		Available: func(t *Thread, v *View, now time.Time) string {
@@ -107,7 +107,7 @@ func init() {
 }
 
 const (
-	KindSettleRequest = "settle.request" // V0.settle-request
+	KindSettleRequest = "settle.request"
 )
 
 func init() {

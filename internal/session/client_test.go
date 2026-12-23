@@ -20,7 +20,7 @@ func phone(t *testing.T, s *Store, c *clock, agent string) (string, *Device) {
 	return sess, d
 }
 
-// V0.one-client-per-device (2): one node enrolled twice with use in between is
+// one node enrolled twice with use in between is
 // one client, and signing out either session ends both.
 func TestSigningOutANodeEndsAllItsSessions(t *testing.T) {
 	for _, by := range []string{"a session's id", "the client's id"} {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.freeze-visible: a job the memory guard froze is the thread's claim,
+// a job the memory guard froze is the thread's claim,
 // above its running tasks, until the freeze ends.
 func TestFrozenWorkWaits(t *testing.T) {
 	t.Parallel()
@@ -60,7 +60,7 @@ func TestFrozenWorkWaits(t *testing.T) {
 	if th.Frozen != nil {
 		t.Fatalf("killed: %+v", th.Frozen)
 	}
-	// V0.oomd-frozen-work: so does the guard's kill before oomd, and the
+	// so does the guard's kill before oomd, and the
 	// agent is told what it was and why.
 	th = freeze(idle(), "work")
 	th = reduce(th, Input{Source: Observer(ObsHost), Kind: KindSlotPause, Thread: th.ID, Args: map[string]any{"ended": "yarn check", "work": true}})

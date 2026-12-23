@@ -16,7 +16,7 @@ import (
 
 const goodCommit = "c0ffee1234567890c0ffee1234567890c0ffee12"
 
-// gate is a fake V0.111 gate: /src/fyr passes, any other dir is held. It
+// gate is a fake auto-deploy gate: /src/fyr passes, any other dir is held. It
 // counts its calls.
 type gate struct {
 	mu sync.Mutex
@@ -36,7 +36,7 @@ func (g *gate) check(_ context.Context, dir string) (string, string) {
 func (g *gate) calls() int { g.mu.Lock(); defer g.mu.Unlock(); return g.n }
 
 // onFyr makes the thread work in a Fyr checkout: only such a thread may ask to
-// deploy Fyr (V0.one-tool-vocabulary).
+// deploy Fyr.
 func onFyr(t *testing.T, h *harness, id string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -74,7 +74,7 @@ func deployCalls(h *harness) []core.EffectReq {
 	return out
 }
 
-// SPEC V0.111 (1)-(3), (6): with the setting on by default, an agent's deploy
+// with the setting on by default, an agent's deploy
 // ask of a clean checkout on origin's main runs with no press, bound to the
 // commit; a held ask waits for the owner with a line that says why; the
 // owner turns the setting off, and it outlives a restart.
@@ -141,7 +141,7 @@ func TestAutoDeployByTheSetting(t *testing.T) {
 	}
 }
 
-// SPEC V0.111 (4): one deploy at a time. While one runs, a second ask gets
+// one deploy at a time. While one runs, a second ask gets
 // the wait line once and runs when the first ends.
 func TestAutoDeployOneAtATime(t *testing.T) {
 	t.Parallel()
@@ -149,7 +149,7 @@ func TestAutoDeployOneAtATime(t *testing.T) {
 	g := &gate{}
 	h.e.DeployGate = g.check
 	// The busy hook is set before any effect runs: a deploy effect reads the
-	// hooks on its own goroutine (V0.engine-tests-race-free).
+	// hooks on its own goroutine.
 	busy := false
 	var mu sync.Mutex
 	h.e.DeployBusy = func() bool { mu.Lock(); defer mu.Unlock(); return busy }
@@ -197,7 +197,7 @@ func TestAutoDeployOneAtATime(t *testing.T) {
 	eventually(t, "the second result landed", func() bool { return hasEvent(h.events(b), "effect.result", "Auto-approved by the auto-deploy setting") })
 }
 
-// V0.one-tool-vocabulary: a thread that is not on Fyr's own repo cannot ask
+// a thread that is not on Fyr's own repo cannot ask
 // to deploy Fyr; the refusal names run_request.
 func TestFyrDeployAskOnlyOnFyrsRepo(t *testing.T) {
 	t.Parallel()
@@ -213,13 +213,13 @@ func TestFyrDeployAskOnlyOnFyrsRepo(t *testing.T) {
 	}
 }
 
-// SPEC V0.deploy-seen-persist (#539): held and waiting deploy asks survive a
+// held and waiting deploy asks survive a
 // fyrd restart without repeating their "Not auto-approved" or wait lines;
 // waiting asks still run once the deployer goes idle, new asks are gated, and
 // closed asks are pruned from kv. A restart closes the engine before the next
 // one loads the same store, as a real fyrd restart ends the old process: an
 // engine left running shares the kv and once wrote its stale deploySeen after
-// the last restart had pruned it (V0.deploy-seen-restart-flake).
+// the last restart had pruned it.
 func TestDeploySeenSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)

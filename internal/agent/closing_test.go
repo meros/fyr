@@ -27,7 +27,7 @@ func (h lostHost) Apply(in core.Input) (any, error) {
 	return nil, nil
 }
 
-// V0.goal-rules: from the moment fyrd begins to stop, before StopAll, an
+// from the moment fyrd begins to stop, before StopAll, an
 // agent that dies is the shutdown's, and a notice waits in the queue for the
 // next fyrd instead of starting an agent.
 func TestClosingMarksALostProcessAndKeepsNotices(t *testing.T) {

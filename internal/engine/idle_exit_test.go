@@ -10,7 +10,7 @@ import (
 	rnr "github.com/meros/fyr/internal/runner"
 )
 
-// V0.idle-exit-ends-tasks (#724): the agent's turn ended on a background
+// the agent's turn ended on a background
 // command, and its idle process is then killed by a signal. Its tasks end
 // with it: they read stopped, the thread has no Waiting claim for them, and
 // the timeline says the process was lost.
@@ -49,8 +49,7 @@ func idleKill(t *testing.T, h *harness) {
 	if a := core.ComputeWith(&th, &v, time.Now(), nil); a.State == core.Waiting {
 		t.Fatalf("still Waiting: %q", a.Reason)
 	}
-	// The stop is in the timeline: an idle loss ends no run, so before
-	// V0.idle-exit-ends-tasks it left no trace and read as never observed.
+	// The stop is recorded in the timeline even though an idle exit ends no run.
 	if !hasEvent(h.events(id), "task", `"summary":"ended with the agent process"`) {
 		t.Fatalf("the timeline does not say the task ended with the process: %v", h.events(id))
 	}

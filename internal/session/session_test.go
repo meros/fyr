@@ -41,7 +41,7 @@ func newTest(t *testing.T) (*Store, *memKV, *clock) {
 	return s, kv, c
 }
 
-// SPEC V0.130 (2): a one-time link works once, within 60 s.
+// a one-time link works once, within 60 s.
 func TestOnceWorksOnceWithinAMinute(t *testing.T) {
 	s, _, c := newTest(t)
 	tok := s.Once(HowLocal, "this machine")
@@ -62,7 +62,7 @@ func TestOnceWorksOnceWithinAMinute(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (2): a browser that already holds a session keeps it; the
+// a browser that already holds a session keeps it; the
 // link is used up and no second device appears.
 func TestRedeemKeepsAValidSession(t *testing.T) {
 	s, _, _ := newTest(t)
@@ -76,7 +76,7 @@ func TestRedeemKeepsAValidSession(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (2): the session names its device; only the hash is kept; a
+// the session names its device; only the hash is kept; a
 // session unseen for 90 days ends.
 func TestLookupStoresOnlyTheHashAndExpires(t *testing.T) {
 	s, kv, c := newTest(t)
@@ -102,7 +102,7 @@ func TestLookupStoresOnlyTheHashAndExpires(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (2): sessions survive a restart.
+// sessions survive a restart.
 func TestSessionsSurviveARestart(t *testing.T) {
 	s, kv, c := newTest(t)
 	cookie, _ := s.Mint(HowLocal, "this machine")
@@ -115,7 +115,7 @@ func TestSessionsSurviveARestart(t *testing.T) {
 	}
 }
 
-// SPEC V0.130 (1): the owner socket takes fyrd's own user and root only.
+// the owner socket takes fyrd's own user and root only.
 func TestPeerAllowed(t *testing.T) {
 	if !PeerAllowed(1000, 1000) || !PeerAllowed(0, 1000) || PeerAllowed(1001, 1000) {
 		t.Fatal("peer rule")
@@ -131,7 +131,7 @@ func contains(s, sub string) bool {
 	return false
 }
 
-// SPEC V0.130 (1): the owner socket is mode 0600 and takes this user.
+// the owner socket is mode 0600 and takes this user.
 func TestOwnerSocketTakesThisUser(t *testing.T) {
 	path := SocketPath(t.TempDir(), OwnerSocket)
 	ln, err := ListenUnix(path)
@@ -164,7 +164,7 @@ func TestOwnerSocketTakesThisUser(t *testing.T) {
 	}
 }
 
-// V0.survive-update: a one-time link made before a restart still works after
+// a one-time link made before a restart still works after
 // it, once and until it ends; the token itself is never stored.
 func TestOnceLinkSurvivesRestart(t *testing.T) {
 	s, kv, c := newTest(t)

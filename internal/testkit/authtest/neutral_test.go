@@ -71,7 +71,7 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 		}
 		return hs, online
 	}
-	// Sign-in is always required (V0.observe-gone): the other host
+	// Sign-in is always required: the other host
 	// serves this device once the roster brought it there, so wait for that.
 	knownOn := func(hs []neutralHost) bool {
 		for _, h := range hs {
@@ -170,7 +170,7 @@ func neutralFlow(t *testing.T, n *authtest.MeshNode, cookie string) map[string]a
 	var nh struct{ Code string }
 	json.Unmarshal(b, &nh)
 	out["unknown host"] = []any{code, nh.Code}
-	code, _ = call("GET", "/api/state", "", nil) // an old route: 404 (V0.old-routes-end), through either front
+	code, _ = call("GET", "/api/state", "", nil) // an old route: 404, through either front
 	out["old route"] = code
 
 	// 3. Reorder the hosts: the order in the front's state is the order the owner set.

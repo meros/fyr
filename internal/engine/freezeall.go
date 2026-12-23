@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// V0.freeze-all: the owner freezes all work on this host with one press and
+// the owner freezes all work on this host with one press and
 // thaws it with another. While it holds:
 //   - every thread's processes are frozen, the agent CLIs with their jobs
 //     (FreezeAllDeps.Procs: the cgroup freezer, or SIGSTOP without cgroups);

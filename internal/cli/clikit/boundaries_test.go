@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: clikit is the shared CLI turn driver
-// (V0.clikit-turn-driver); its only internal import is internal/cli.
+// clikit is the shared CLI turn driver; its only internal import is internal/cli.
 func TestClikitImports(t *testing.T) {
 	t.Parallel()
 	const mod = "github.com/meros/fyr/internal/"

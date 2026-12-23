@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.workflow-scope: a PR that edits .github/workflows/ cannot be merged
+// a PR that edits.github/workflows/ cannot be merged
 // by a gh login without the workflow scope; GitHub refuses it. Three merge
 // asks on 8 Dec each got a Merge button whose press always failed. The
 // ask still reaches the owner, whose decision it is, but no press, yes or
@@ -64,7 +64,7 @@ func TestRefusedForWorkflowScopeNamesGitHub(t *testing.T) {
 	}
 }
 
-// V0.github-merge-recheck: on a missingScope merge ask, change.refresh emits
+// on a missingScope merge ask, change.refresh emits
 // EffectChangeRefresh without marking merged on trust or dropping
 // SettleOnLand / ThenOnLand; when the poller then observes the PR merged on
 // GitHub, the ask closes as quiet void (done: true, no wake) and the land

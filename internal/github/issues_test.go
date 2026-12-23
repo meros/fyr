@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.thread-issues: the batched PR read carries the issues the PR closes.
+// the batched PR read carries the issues the PR closes.
 func TestBatchViewClosingIssues(t *testing.T) {
 	gc := testClient()
 	const pr = `{"state":"OPEN","headRefOid":"h1","closingIssuesReferences":{"nodes":[
@@ -44,7 +44,7 @@ func (s *issueSrc) ObserveIssue(_ string, is core.Issue) {
 	s.got = append(s.got, is)
 }
 
-// V0.thread-issues: the issues of one repo are read in one query, reported
+// the issues of one repo are read in one query, reported
 // only when they changed, and read again only after IssueWatchEvery.
 func TestPollIssues(t *testing.T) {
 	calls := 0

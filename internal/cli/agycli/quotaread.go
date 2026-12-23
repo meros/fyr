@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// Antigravity's quota (V0.agy-quota): `agy -p /usage --output-format json`
+// Antigravity's quota: `agy -p /usage --output-format json`
 // lists an account's buckets in groups (Gemini, Claude & GPT); each bucket is
 // a window Fyr names "<span> <scope>". The read spends no quota and starts no
 // turn. Package quota keeps the windows; this file only reads them.

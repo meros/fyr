@@ -1,6 +1,5 @@
 // Package rowpr is the PR a thread's inbox row shows, for the agent's threads
-// list (V0.threads-row-pr). It reads core's records; core never imports it
-// (V0.core-hostkinds).
+// list. It reads core's records; core never imports it.
 package rowpr
 
 import (
@@ -9,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.threads-row-pr: the core.PR an agent's `threads` list names for a thread is
+// the core.PR an agent's `threads` list names for a thread is
 // the one its inbox row shows (web/src/pr.ts prUrgency, web/src/offers.ts
 // headerPrs): of the open PRs of changes still in flight, the most urgent
 // (failing > conflicts > changes requested > review required > ready >

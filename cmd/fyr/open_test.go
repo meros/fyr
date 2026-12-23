@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.130 (1): fyr open asks the owner socket for a one-time link.
+// fyr open asks the owner socket for a one-time link.
 func TestOnceURLAsksTheOwnerSocket(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "owner.sock")
 	ln, err := net.Listen("unix", sock)

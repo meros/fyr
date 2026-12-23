@@ -1,6 +1,6 @@
-// V0.multi-freeze: while memory stays short the guard freezes one more thread
+// while memory stays short the guard freezes one more thread
 // each guard.AddFreezeAfter; and the turns of a frozen thread go to its heavy parts.
-// V0.guard-wake: at most the running threads less one, the oldest wakes first
+// at most the running threads less one, the oldest wakes first
 // by Buck2's rule, and the thaw says how long the work was frozen.
 package engine
 
@@ -23,7 +23,7 @@ func tickFor(e *Engine, now *time.Time, d time.Duration) {
 	}
 }
 
-// third adds a thread that runs and does no heavy work: with three running, two may be frozen (V0.guard-wake).
+// third adds a thread that runs and does no heavy work: with three running, two may be frozen.
 func third(t *testing.T, e *Engine) string {
 	c := bareThread(t, e)
 	running(e, c)
@@ -35,7 +35,7 @@ func TestMultiStillShortAMinuteLaterASecondThreadIsFrozen(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := third(t, e)
-	e.Slots.Acquire(c, resource.Test) // V0.sim-fixes (3): a third thread with heavy work, so two may be frozen
+	e.Slots.Acquire(c, resource.Test) // a third thread with heavy work, so two may be frozen
 	u.flags = []resource.Undeclared{flagFor(a, *now), flagFor(b, now.Add(time.Second))}
 	z.free = 0.04
 	e.Tick()
@@ -67,7 +67,7 @@ func TestMultiNoSecondFreezeOnceMemoryIsFine(t *testing.T) {
 	}
 }
 
-// V0.guard-wake (decision 0036 E4): at most the running threads less one are frozen; it was 3.
+// decision 0036 E4: at most the running threads less one are frozen; it was 3.
 func TestMultiAtMostTheRunningThreadsLessOne(t *testing.T) {
 	t.Parallel()
 	for _, n := range []int{2, 4, 6} {
@@ -88,13 +88,13 @@ func TestMultiAtMostTheRunningThreadsLessOne(t *testing.T) {
 	}
 }
 
-// V0.guard-wake (decision 0036 E3): the oldest freeze wakes first, then the next at most guard.WakeEvery later.
+// decision 0036 E3: the oldest freeze wakes first, then the next at most guard.WakeEvery later.
 func TestMultiWakeOldestFirstOnePerWakeEvery(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := third(t, e)
-	e.Slots.Acquire(c, resource.Test) // V0.sim-fixes (3): a third thread with heavy work, so two may be frozen
+	e.Slots.Acquire(c, resource.Test) // a third thread with heavy work, so two may be frozen
 	u.flags = []resource.Undeclared{flagFor(a, *now), flagFor(b, now.Add(time.Second))}
 	z.free = 0.04
 	e.Tick() // b, the newest episode, is frozen first
@@ -120,7 +120,7 @@ func TestMultiWakeOldestFirstOnePerWakeEvery(t *testing.T) {
 	}
 }
 
-// V0.guard-wake (decision 0036 E3, Buck2's rule): the cap is the agents' memory when the stall first went critical; a
+// decision 0036 E3, Buck2's rule: the cap is the agents' memory when the stall first went critical; a
 // frozen job wakes only when the agents' memory plus its own at the freeze is under it, and the stall has been below
 // elevated for 30 s.
 func TestWakeRuleTheCapFromTheFirstCriticalStall(t *testing.T) {
@@ -169,7 +169,7 @@ func TestWakeRuleTheCapFromTheFirstCriticalStall(t *testing.T) {
 	}
 }
 
-// V0.guard-wake (decision 0036 E6): the thaw notice names how long the work was frozen, from frozen_usec where the
+// decision 0036 E6: the thaw notice names how long the work was frozen, from frozen_usec where the
 // kernel has it, else the wall time.
 func TestThawSaysHowLongItWasFrozen(t *testing.T) {
 	t.Parallel()

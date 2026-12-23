@@ -1,5 +1,4 @@
-// Package front is the part of fyrd that serves the client (decision 0016,
-// SPEC 0.5 V0.51). A front is configured with a list of hosts only. It talks
+// Package front is the part of fyrd that serves the client (decision 0016). A front is configured with a list of hosts only. It talks
 // to each over the host protocol (the v0 HTTP API without the web client:
 // state, stream, commands, thread calls), merges their state, sends each
 // command to the host that owns the record, and keeps the last state of a
@@ -53,28 +52,26 @@ type HostConfig struct {
 	// headers are not passed on; the host checks the front's tailnet identity.
 	Remote bool `json:"-"`
 	// Found: it is not in the config; the roster brought it (UsePeerLink).
-	// V0.123's tailnet discovery set it too, until V0.retire-discovery.
 	Found bool `json:"-"`
-	// Dial, when set, connects to the host in-process (V0.129 (3)): the
+	// Dial, when set, connects to the host in-process: the
 	// both role's own host, reached at LocalURL with no port open.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error) `json:"-"`
-	// Peer is the host's peer link (decision 0030 3.6, V0.158); a host that has
+	// Peer is the host's peer link (decision 0030 3.6); a host that has
 	// one is reached over it alone, and has the link's address as its URL.
 	Peer *PeerEndpoint `json:"-"`
 }
 
-// LocalURL is the URL of a host the front dials in-process (V0.129 (3)). It
+// LocalURL is the URL of a host the front dials in-process. It
 // names loopback, so the host's guard and the route ("this machine") read it
 // as local.
 const LocalURL = "http://localhost"
 
 type Options struct {
 	Name string // this machine, shown in the rail
-	// ForwardPorts are the ports this front forwards a thread's servers on
-	// (V0.forwarded-ports); none: no forwarding.
+	// ForwardPorts are the ports this front forwards a thread's servers on; none: no forwarding.
 	ForwardPorts []int
-	BuildID      string // the client's build (V0.13 reload)
-	OwnerLogin   string // the browser guard's tailnet owner (V0.14)
+	BuildID      string // the client's build (for reload detection)
+	OwnerLogin   string // the browser guard's tailnet owner
 	// OwnerFn is the owner's login when OwnerLogin is empty: a tagged install has
 	// none of its own and takes the one its roster carries (decision 0030 3.4),
 	// which it learns by sync once it is paired.
@@ -82,12 +79,11 @@ type Options struct {
 	// Peer is this install's peer side: the roster, the invite, the candidates
 	// (Settings → Hosts); nil keeps none.
 	Peer *peer.Env
-	// ConfigNote is "" while the config file is what fyrd read, else what to do
-	// (V0.180): Settings → Hosts shows it.
+	// ConfigNote is "" while the config file is what fyrd read, else what to do: Settings → Hosts shows it.
 	ConfigNote func() string
-	// Auth keeps the browser sessions (V0.130); nil keeps none.
+	// Auth keeps the browser sessions; nil keeps none.
 	Auth *session.Store
-	// RootSocket is this machine's fyr-root helper (V0.root-key); empty is
+	// RootSocket is this machine's fyr-root helper; empty is
 	// roothelper.DefaultSocket.
 	RootSocket string
 	Web        fs.FS // the built client
@@ -97,7 +93,7 @@ type Options struct {
 	// stream is long-lived).
 	Client *http.Client
 	Logf   func(format string, args ...any)
-	// Push sends this front's notifications to its devices (V0.54); nil
+	// Push sends this front's notifications to its devices; nil
 	// sends none.
 	Push Pusher
 	// HostRoutes are the host protocol's routes and their classes
@@ -107,27 +103,27 @@ type Options struct {
 	// NotifyDelay is how long done and blocked wait before they push;
 	// default notify.Delay.
 	NotifyDelay time.Duration
-	// CacheDir keeps the last state per host across a restart (V0.54);
+	// CacheDir keeps the last state per host across a restart;
 	// empty keeps it in memory only.
 	CacheDir string
-	// Store keeps the owner's settings that span the hosts (V0.121: the
+	// Store keeps the owner's settings that span the hosts (the
 	// project order); nil keeps none.
 	Store kvstore.Table
-	// WellKnown is this install's /.well-known/fyr answer (V0.123, decision
+	// WellKnown is this install's /.well-known/fyr answer (decision
 	// 0025), which the pairing reads (condition 1); nil serves none.
 	WellKnown func() peer.WellKnown
 	// Tailnet asks tailscaled which node a Serve request came from (decision
-	// 0030 3.4); nil enrols a tailnet browser by its login alone, as V0.130 did.
+	// 0030 3.4); nil enrols a tailnet browser by its login alone.
 	Tailnet NodeAuth
 	// OwnerRoutes adds calls to the owner socket (the roster's: fyr host …).
 	OwnerRoutes func(mux *http.ServeMux)
 	// HostBusy tells what runs on this install's own host now, for GET
-	// /host/busy on the owner socket (V0.owner-host-busy); nil (a front with
+	// /host/busy on the owner socket; nil (a front with
 	// no host) serves no such route.
 	HostBusy func() HostBusy
 	// AuthTick is how often unused tailnet sessions are dropped; default 10 minutes.
 	AuthTick time.Duration
-	// ID is this install's key id (V0.124, decision 0026), in the merged
+	// ID is this install's key id (decision 0026), in the merged
 	// state's hostId.
 	ID string
 }
@@ -135,16 +131,16 @@ type Options struct {
 type Front struct {
 	lanOrigin   atomic.Pointer[string] // see SetLANOrigin
 	serveOrigin atomic.Pointer[string] // see SetServeOrigin
-	fwd         forwards               // V0.forwarded-ports
-	fwConns     forwardConns           // V0.readonly-client: their open connections, by client
+	fwd         forwards
+	fwConns     forwardConns // their open connections, by client
 	opt         Options
 	streams     streams
-	rootRemMu   sync.Mutex     // V0.root-any-host: the kept removals
-	rootView    rootHelperView // V0.root-key: what this machine's fyr-root said
+	rootRemMu   sync.Mutex     // the kept removals
+	rootView    rootHelperView // what this machine's fyr-root said
 	// authTicks counts rule 3's looks at the modes (a test waits for some).
 	authTicks atomic.Int64
 	// links: the hosts followed, copy on write (a found host joins while the
-	// front runs, V0.123); read with all().
+	// front runs); read with all.
 	links atomic.Pointer[[]*link]
 	// run: the context and wait group of Run, so a host added later and
 	// background syncs are tracked as long as Run is active. runMu is a leaf
@@ -164,15 +160,15 @@ type Front struct {
 	refusedMu   sync.Mutex
 	refusedLast map[string]time.Time
 	unboundAt   map[string]time.Time // by session: when its node was last asked for and was not the owner's (refusedMu)
-	// client is the web client served and its build (V0.13); a client-only
-	// deploy swaps it (V0.81).
+	// client is the web client served and its build; a client-only
+	// deploy swaps it.
 	client atomic.Pointer[clientBuild]
 
 	// notes sends the pushes (notify.go); its lock is below mu.
 	notes *notifier
 
 	mu sync.Mutex // guards the caches of every link
-	// order is the owner's project order (V0.121); receipts the replies of
+	// order is the owner's project order; receipts the replies of
 	// the front's own commands by commandId (bounded FIFO ring), and inflight
 	// deduplicates concurrent retries of slow front commands.
 	order        []string
@@ -180,13 +176,11 @@ type Front struct {
 	receiptOrder []string
 	receiptHead  int
 	inflight     map[string]*inflightCmd
-	// pins: the key id the front first saw for each host, by name (V0.124,
-	// decision 0026), stored under front.hostIds.
+	// pins: the key id the front first saw for each host, by name (decision 0026), stored under front.hostIds.
 	pins map[string]string
-	// hosts: the owner's host order as this front last set or kept it
-	// (V0.132); the newest of it and the hosts' copies wins.
+	// hosts: the owner's host order as this front last set or kept it; the newest of it and the hosts' copies wins.
 	hosts hostOrder
-	// marks are the owner's host marks as this front last set them (V0.171).
+	// marks are the owner's host marks as this front last set them.
 	marks hostMarks
 	// groups is the front's copy of the replicated project groups
 	// (projectgroups.go, decision 0047).
@@ -210,14 +204,14 @@ type link struct {
 	cancel context.CancelFunc
 	gone   bool
 	// ctx is the following's context, under f.mu; probing is set while the
-	// front asks a stalled host for its state (V0.181).
+	// front asks a stalled host for its state.
 	ctx     context.Context
 	probing atomic.Bool
 
-	raw      map[string]*threadDoc // the host's thread DTOs, host revs (V0.front-raw-threads)
+	raw      map[string]*threadDoc // the host's thread DTOs, host revs
 	projects []map[string]any
 	env      map[string]any  // the rest of the host's state: actions, profiles, deploy, user, host
-	goals    []core.GoalView // env["goals"], read for the pushes (V0.goal-rules)
+	goals    []core.GoalView // env["goals"], read for the pushes
 	// reported is the name the host reports (env["host"]), kept apart so
 	// name() needs no lock: the proxy's error handler calls it (#40).
 	reported atomic.Pointer[string]
@@ -230,9 +224,9 @@ type link struct {
 	// most every saveGap).
 	savedSum [sha256.Size]byte
 	savedAt  time.Time
-	// idWas: the pinned id, when the host now reports another (V0.124).
+	// idWas: the pinned id, when the host now reports another.
 	idWas string
-	// settings: the last answer of each settings read (V0.127), served
+	// settings: the last answer of each settings read, served
 	// while the host is offline.
 	settings map[string]settingsRead
 }
@@ -264,7 +258,7 @@ func New(opt Options, hosts []HostConfig) *Front {
 	f.loadOrder()
 	f.loadPins()
 	f.loadHostOrder()
-	f.loadHostMarks() // V0.171
+	f.loadHostMarks()
 	f.groups = groupStore{store: opt.Store, logf: opt.Logf}
 	f.groups.load() // decision 0047
 	for _, h := range hosts {
@@ -376,7 +370,7 @@ func (f *Front) newLink(h HostConfig) *link {
 	lt := &linkTransport{direct: client.Transport}
 	if h.Peer == nil {
 		// Its own URL: in fyrd only this process's host, over the pipe (the
-		// configured hosts and the whois link are gone, V0.observe-gone).
+		// configured hosts and the whois link are gone).
 		lt.directBase = u
 	}
 	if h.Peer != nil {
@@ -401,7 +395,7 @@ func (f *Front) newLink(h HostConfig) *link {
 			if o := originOf(pr.In); o != "" {
 				pr.Out.Header.Set(principal.OriginHeader, o)
 			}
-			// V0.preview-host-prefix: the prefix hostRoute took off, so the
+			// the prefix hostRoute took off, so the
 			// host names a preview's folder where the browser reads it.
 			if p := principal.PrefixFrom(pr.In.Context()); p != "" {
 				pr.Out.Header.Set(principal.PrefixHeader, p)
@@ -409,7 +403,7 @@ func (f *Front) newLink(h HostConfig) *link {
 		},
 		Transport:     lt,
 		FlushInterval: -1,
-		// V0.181: the host's 503 past a deadline means it is stuck: the
+		// the host's 503 past a deadline means it is stuck: the
 		// front checks it and, while it does not answer, marks it offline.
 		ModifyResponse: func(resp *http.Response) error {
 			if stalledAnswer(resp) {
@@ -453,7 +447,7 @@ func (f *Front) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case now := <-t.C:
-				f.notes.flushHeld(now) // V0.push-summary-batch
+				f.notes.flushHeld(now)
 			}
 		}
 	}()
@@ -520,7 +514,7 @@ func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
 			ctx, cancel := context.WithCancel(r.Context())
 			defer cancel()
 			defer f.streams.add(p.ID, cancel)()
-			// V0.revoke-stream-toctou: close the window where a revoke ran between
+			// close the window where a revoke ran between
 			// withAuth's Lookup and streams.add, so streams.close missed this stream.
 			if f.opt.Auth != nil && !f.opt.Auth.Has(sessionID(r)) {
 				f.signedOut(w, r, false, nil)
@@ -536,16 +530,16 @@ func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
 
 // mux is the browser API's routes: a host's calls by its install id in the
 // path, the front's own under /api/front/, and nothing else under /api/
-// (decision 0031 2.8, V0.old-routes-end): there is no default host.
+// (decision 0031 2.8): there is no default host.
 func (f *Front) mux() *access.Mux {
 	mux := access.NewMux()
 	mux.HandleFunc("GET /api/front/stream", access.Read, f.serveStream(f.hub))
 	mux.HandleFunc("GET /api/front/state", access.Read, f.frontState)
 	mux.HandleFunc("POST /api/front/command", access.ByKind, f.frontCommandRoute)
-	// V0.54, V0.85: device data lives on the front: presence (the shown
+	// device data lives on the front: presence (the shown
 	// thread's host raises its weight) and push.
 	mux.HandleFunc("POST /api/front/presence", access.View, f.presenceRoute2)
-	mux.HandleFunc("POST /api/front/forward", access.Write, f.forwardGrant) // V0.forwarded-ports; a write (0042 Amendment 1 (4))
+	mux.HandleFunc("POST /api/front/forward", access.Write, f.forwardGrant) // a write (0042 Amendment 1 (4))
 	mux.HandleFunc("GET /forward/open", access.Write, f.forwardOpen)
 	mux.HandleFunc(hostPrefix+"{id}/{rest...}", access.ByHost, f.hostRoute) // decision 0031: the one handler of a host's calls
 	if f.opt.Push != nil {
@@ -559,7 +553,7 @@ func (f *Front) mux() *access.Mux {
 	f.peerAPI(mux)                                      // Settings → Hosts: the roster, the invite (3.6)
 	mux.HandleFunc("/api/", access.Read, notAHostRoute) // answers that it is not a host's route
 	mux.HandleFunc("/mcp", access.Read, http.NotFound)  // agents talk to their host
-	if f.opt.WellKnown != nil {                         // V0.123: who this install is, for the pairing
+	if f.opt.WellKnown != nil {                         // who this install is, for the pairing
 		mux.Handle("GET /.well-known/fyr", access.Read, peer.WellKnownHandler(f.opt.WellKnown))
 	}
 	if f.opt.Web != nil {

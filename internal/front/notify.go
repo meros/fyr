@@ -15,14 +15,14 @@ import (
 	"github.com/meros/fyr/internal/push"
 )
 
-// Notifications (SPEC 0.5 V0.54, decision 0016): the front holds the device
+// Notifications (decision 0016): the front holds the device
 // data (push subscriptions, presence) and sends the push for a thread on any
 // of its hosts. It sees each host's threads on the host's stream and applies
-// the same plan a host used to (V0.20): asking and failed push at once, done
+// the same plan a host used to: asking and failed push at once, done
 // and blocked after notify.Delay if still true; never for a thread a device
-// of this front is watching. A push in its project's quiet hours (V0.46) is
+// of this front is watching. A push in its project's quiet hours is
 // held for one summary when they end, and done and blocked while the owner
-// is away are batched (V0.push-summary-batch). Hosts send no push.
+// is away are batched. Hosts send no push.
 //
 // The notifier does this work. It reads the hosts only through notifyHosts,
 // which Front implements (notifyhosts.go), and its own lock guards only the
@@ -39,16 +39,15 @@ type notifier struct {
 	hosts notifyHosts
 
 	presence *notify.Presence
-	// held: the pushes held for quiet hours and the away batch
-	// (V0.push-summary-batch).
+	// held: the pushes held for quiet hours and the away batch.
 	held *notify.Queue
 
 	// mu guards pending and stopped. It is a leaf: nothing is locked while it
 	// is held, and notifyHosts is never called with it held.
 	mu sync.Mutex
 	// pending: delayed done/blocked and quota-reset pushes waiting for their
-	// NotifyDelay deadline, keyed by pendingPush.key(); persisted under
-	// front.pendingPushes (V0.persist-delayed-pushes, V0.persist-runtime-state).
+	// NotifyDelay deadline, keyed by pendingPush.key; persisted under
+	// front.pendingPushes.
 	pending map[string]*pendingEntry
 	stopped bool
 
@@ -67,7 +66,7 @@ type notifyHosts interface {
 	// such thread.
 	threadNamed(host, id string) (hostID string, m map[string]any, ok bool)
 	// holding tells whether a goal's rule on host holds a push about thread
-	// that came up at at (V0.goal-rules).
+	// that came up at at.
 	holding(host, thread string, at time.Time) bool
 	// stillGoal is a goal on host while its rule holds and it stands still:
 	// its title, the time its rule was turned on and the DTO of the thread it
@@ -101,8 +100,7 @@ func attentionOf(m map[string]any) string {
 
 const (
 	// pendingPushesKey is the KV key of delayed done/blocked and quota-reset
-	// pushes waiting for NotifyDelay (V0.persist-delayed-pushes,
-	// V0.persist-runtime-state).
+	// pushes waiting for NotifyDelay.
 	pendingPushesKey = "front.pendingPushes"
 	// pendingPushKeep drops a delayed push that is still waiting this long
 	// past its deadline.
@@ -110,7 +108,7 @@ const (
 
 	pendingAttention = "attention"
 	pendingQuota     = "quota"
-	pendingGoal      = "goal" // V0.goal-rules: Thread is the goal's id
+	pendingGoal      = "goal" // Thread is the goal's id
 )
 
 type pendingPush struct {
@@ -396,12 +394,12 @@ func (n *notifier) firePending(k string, entry *pendingEntry) {
 // notice plans a push for a change of one thread's attention from prev to
 // next (both DTOs as the host sent them) on host, whose install id is hostID.
 // prev nil is a thread the front has not seen before: no push for old
-// states, as on a host (V0.20). The send runs on its own goroutine.
+// states, as on a host. The send runs on its own goroutine.
 //
-// V0.notification-polish: every change of state cancels any waiting attention
+// every change of state cancels any waiting attention
 // push for the thread (and moving to working/settled/archived cancels any
 // waiting quota-reset push too). So done, working, done inside the wait is one
-// push, not two. V0.persist-delayed-pushes: pending waits are kept in KV so a
+// push, not two. pending waits are kept in KV so a
 // front restart within NotifyDelay does not lose them.
 func (n *notifier) notice(host, hostID string, prev, next map[string]any) {
 	if n.push == nil || prev == nil {
@@ -460,10 +458,10 @@ func (n *notifier) cancel(k string) {
 
 // send pushes one thread's state to this front's devices. host is the
 // host's name (shown, and what a device hides by); hostID its install id,
-// which the tap opens the thread by (V0.client-refs). A push for a thread in
+// which the tap opens the thread by. A push for a thread in
 // its project's quiet hours is held for the summary when they end, and done
 // and blocked while the owner is away go into the batch
-// (V0.push-summary-batch, notify.RouteFor).
+// (notify.RouteFor).
 func (n *notifier) send(host, hostID string, m map[string]any) {
 	n.sendSince(host, hostID, m, time.Now())
 }
@@ -475,11 +473,11 @@ func (n *notifier) sendSince(host, hostID string, m map[string]any, at time.Time
 		n.logf("front: push: %v", err)
 		return
 	}
-	if d.PushQuiet { // V0.200: an auto-merge at work is not news
+	if d.PushQuiet { // an auto-merge at work is not news
 		return
 	}
 	now := time.Now()
-	if n.hosts.holding(host, d.ID, at) { // V0.goal-rules
+	if n.hosts.holding(host, d.ID, at) {
 		return
 	}
 	state := string(d.Attention.State)
@@ -503,7 +501,7 @@ func (n *notifier) sendSince(host, hostID string, m map[string]any, at time.Time
 // payloadOf is the push of one thread's state.
 func (n *notifier) payloadOf(host, hostID string, d api.Thread) push.Payload {
 	meta, detail := notify.AttentionDetail(d)
-	// V0.140: with several hosts a push says which one the thread runs on.
+	// with several hosts a push says which one the thread runs on.
 	if host != "" && n.hosts.hostCount() > 1 {
 		if meta == "" {
 			meta = host
@@ -513,11 +511,11 @@ func (n *notifier) payloadOf(host, hostID string, d api.Thread) push.Payload {
 	}
 	pl := push.PayloadFor(d.ID, d.Title, string(d.Attention.State), meta, detail)
 	pl.Host = hostID
-	pl.Origin = &push.Origin{Host: host, ProjectID: d.ProjectID} // V0.207: a device may hide either
+	pl.Origin = &push.Origin{Host: host, ProjectID: d.ProjectID} // a device may hide either
 	return pl
 }
 
-// flushHeld sends the held pushes that are due at now (V0.push-summary-batch):
+// flushHeld sends the held pushes that are due at now:
 // one summary per project whose quiet hours ended, and the away batch.
 func (n *notifier) flushHeld(now time.Time) {
 	if n.push == nil {
@@ -551,7 +549,7 @@ type heldNow struct {
 func (n *notifier) summarise(hs []notify.Held, quiet bool, now time.Time) {
 	var items []heldNow
 	for _, h := range hs {
-		if h.State == notify.HeldGoal || h.State == notify.HeldDeploy { // V0.goal-rules: a push of its own
+		if h.State == notify.HeldGoal || h.State == notify.HeldDeploy { // a push of its own
 			n.sendAfterQuiet(h)
 			continue
 		}
@@ -567,7 +565,7 @@ func (n *notifier) summarise(hs []notify.Held, quiet bool, now time.Time) {
 		if d.PushQuiet || n.presence.Watched(d.ID, now) || !notify.Summarised(state, quiet) {
 			continue
 		}
-		if n.hosts.holding(h.Host, d.ID, h.At) { // V0.goal-rules
+		if n.hosts.holding(h.Host, d.ID, h.At) {
 			continue
 		}
 		if d.QuietUntil != nil && now.Before(*d.QuietUntil) {
@@ -607,7 +605,7 @@ func (n *notifier) summarise(hs []notify.Held, quiet bool, now time.Time) {
 		}
 		body := notify.Counts(states)
 		if quiet && several {
-			body = mine[0].host + " · " + body // V0.140
+			body = mine[0].host + " · " + body
 		}
 		return push.Payload{Title: title, Body: body, State: "summary"}, true
 	}})
@@ -620,7 +618,7 @@ func (n *notifier) sendQuotaReset(host, hostID string, m map[string]any, window 
 		return
 	}
 	now := time.Now()
-	if n.hosts.holding(host, d.ID, at) { // V0.goal-rules
+	if n.hosts.holding(host, d.ID, at) {
 		return
 	}
 	if !notify.Allowed(n.presence.Watched(d.ID, now), d.QuietUntil, now) {

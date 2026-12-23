@@ -114,8 +114,7 @@ func (c *Checker) installGH(ctx context.Context) (string, error) {
 	return dst, nil
 }
 
-// maxGHArchive bounds the gh release archive and the binary in it (V0.review-hangs
-// (6)): one larger is refused, not cut short.
+// maxGHArchive bounds the gh release archive and the binary in it: one larger is refused, not cut short.
 const maxGHArchive = 64 << 20
 
 // download GETs url and returns its body, at most limit bytes.

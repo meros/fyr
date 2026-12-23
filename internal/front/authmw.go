@@ -1,6 +1,6 @@
 package front
 
-// Browser sessions (SPEC V0.130, V0.157, decision 0030 3.4, 5.1): every
+// Browser sessions (decision 0030 3.4, 5.1): every
 // browser is a device with a session cookie. Ways to get one: a one-time link
 // (fyr open, fyr device add, Add a device), the owner's tailnet node through
 // Serve's socket (the node is looked up, approved or blocked), an approval
@@ -60,7 +60,7 @@ func signedIn(r *http.Request) (principal.Principal, bool) {
 // exempt: what a request without a session may still reach.
 // The client's own files (a page that says how to sign in must load), the
 // sign-in routes, the well-known answer, and a preview's files: a sandboxed
-// page has no cookie, and the 80-bit id in its URL is its key (V0.19).
+// page has no cookie, and the 80-bit id in its URL is its key.
 func exempt(r *http.Request) bool {
 	p := r.URL.Path
 	switch {
@@ -106,7 +106,7 @@ func isDocument(r *http.Request) bool {
 		if d == "document" || d == "iframe" {
 			return true
 		}
-		// V0.sw-navigate-fetch: an older service worker that refetched a navigation
+		// an older service worker that refetched a navigation
 		// with a RequestInit resets Sec-Fetch-Dest to "empty" while keeping
 		// Accept: text/html; non-API GETs still get the sign-in page instead of JSON.
 		if d != "empty" {
@@ -143,7 +143,7 @@ func (f *Front) browserRules(next http.Handler) http.Handler {
 			// A preview's page and its files are read by a sandboxed frame,
 			// which has no origin: its requests say cross-site (and a module
 			// script's Origin is "null"). They carry no cookie and change
-			// nothing; the 80-bit id in the URL is the key (V0.19, V0.47).
+			// nothing; the 80-bit id in the URL is the key.
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -190,7 +190,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 		if pending {
 			ok = false
 		}
-		// V0.one-client-per-device: a page opened from another site or app comes
+		// a page opened from another site or app comes
 		// without the cookie, which is SameSite=Strict, also when the browser holds
 		// one. Signing it in here would replace that session with a new one, each
 		// time. The page opens itself again from this origin instead; that request
@@ -199,7 +199,7 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 			bounce(w, http.StatusUnauthorized, "Opening Fyr.")
 			return
 		}
-		// V0.one-device-per-browser: a request that is served without a session
+		// a request that is served without a session
 		// (another install's probe of /.well-known/fyr, a file of the client) makes
 		// no device.
 		if !ok && !exempt(r) && httpguard.IsViaServe(r) && f.ownerLogin() != "" && r.Header.Get("Tailscale-User-Login") == f.ownerLogin() {
@@ -209,8 +209,8 @@ func (f *Front) withAuth(next http.Handler) http.Handler {
 				d, ok, pending = nd, !p, p
 			}
 		} else if ok && httpguard.IsViaServe(r) && d.Node == "" && d.How != session.HowLocal && f.opt.Tailnet != nil {
-			// A session with no node (a V0.130 record, a link or a code): it goes under its
-			// node's client. One the tailnet made (V0.130, observe) came through Serve as the
+			// A session with no node (a legacy record, a link or a code): it goes under its
+			// node's client. One the tailnet made (observe) came through Serve as the
 			// owner's node, so that node is approved (5.2): the owner's phone is not asked
 			// for a code after the update. A local session's cookie is fyr.localhost's: it
 			// is not a browser on the tailnet.
@@ -257,7 +257,7 @@ func (f *Front) signedOut(w http.ResponseWriter, r *http.Request, pending bool, 
 func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request) (d *session.Device, pending, refused bool) {
 	st := f.opt.Auth
 	agent := BrowserName(r.UserAgent())
-	if f.opt.Tailnet == nil { // no tailscaled to ask: the V0.130 way
+	if f.opt.Tailnet == nil { // no tailscaled to ask: enrol by login alone
 		token, nd := st.Mint(session.HowTailnet, agent)
 		setSession(w, token, true)
 		log.Printf("auth: %s signed in through the tailnet as %s", nd.Name, f.ownerLogin())
@@ -282,7 +282,7 @@ func (f *Front) enrolTailnet(w http.ResponseWriter, r *http.Request) (d *session
 		f.refuseBlocked(w, r)
 		return nil, false, true
 	case session.EnrolPending:
-		if session.MobileOS(node.OS) { // V0.readonly-default: tailscaled knows a phone better than its browser's name
+		if session.MobileOS(node.OS) { // tailscaled knows a phone better than its browser's name
 			st.MarkPhone(nd.ID)
 		}
 		setSession(w, token, true)

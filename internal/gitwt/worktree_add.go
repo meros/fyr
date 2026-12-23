@@ -1,6 +1,6 @@
 package gitwt
 
-// V0.worktree-slow-hook: `git worktree add` runs the repo's post-checkout hook
+// `git worktree add` runs the repo's post-checkout hook
 // before it returns. A hook that fills node_modules took 38 s on a loaded
 // host, the tool call gave up, git was killed with the hook half done, and the
 // worktree was left with no change. Here git runs on by itself, and the call

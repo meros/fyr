@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.slot-queue-drift-race: a heavy command that joins the pool's queue
+// a heavy command that joins the pool's queue
 // between another caller's syncSlotQueue and its checkSlotQueueInvariant is
 // not drift: its own sync follows the Acquire. The check flagged it on a
 // laptop as thread.slotQueued=false pool.waiting=true.

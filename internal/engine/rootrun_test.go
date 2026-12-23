@@ -63,7 +63,7 @@ func assertionArgs(r softkey.Response) map[string]any {
 	return map[string]any{"id": r.ID, "clientDataJSON": r.ClientDataJSON, "authenticatorData": r.AuthenticatorData, "signature": r.Signature}
 }
 
-// V0.root-run (decision 0051 2): a Run as root card approved with a passkey
+// decision 0051 2: a Run as root card approved with a passkey
 // runs through the root helper, once, and never through pkexec. The token is
 // good for one press; a passkey approves only a root card; an answer the
 // helper refuses runs nothing.

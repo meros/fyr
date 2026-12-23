@@ -1,6 +1,6 @@
 package server
 
-// SPEC V0.156 (decision 0030 slice 1): the host reads Fyr-Actor on the pipe
+// decision 0030 slice 1: the host reads Fyr-Actor on the pipe
 // and the peer listener only; the peer listener also refuses a browser.
 
 import (
@@ -90,7 +90,7 @@ func (g fakeGate) DeviceKnown(id string) bool              { return id == "dev_x
 func (g fakeGate) ClientReadOnly(id string) bool           { return g.readOnly[id] }
 func (g fakeGate) Track(string, context.CancelFunc) func() { return func() {} }
 
-// SPEC V0.158 (decision 0030 3.3, 3.7): the host's peer-port handler. A key that
+// decision 0030 3.3, 3.7: the host's peer-port handler. A key that
 // is not in the roster is 403; the principal comes from Fyr-Actor and is
 // required; a device the roster says was revoked is 401 whichever front forwards
 // it; a call that changes things from an install switched off here is 403; the
@@ -149,10 +149,10 @@ func TestLinkHandler(t *testing.T) {
 	}
 }
 
-// V0.preview-link-gate: a folder preview's files are read by a sandboxed page,
+// a folder preview's files are read by a sandboxed page,
 // which has no origin and so sends no cookie: the front forwards them as the
 // anonymous principal. Over a link they are still served (the 80-bit id is the
-// key, V0.19, as on the front); nothing else is (V0.observe-gone).
+// key, as on the front); nothing else is.
 func TestLinkGateServesPreviewReads(t *testing.T) {
 	t.Parallel()
 	probe := withActor(actorLink, "", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
@@ -183,7 +183,7 @@ func TestLinkGateServesPreviewReads(t *testing.T) {
 	}
 }
 
-// V0.observe-gone: on the pipe too, a request without a session reaches the
+// on the pipe too, a request without a session reaches the
 // host only to read a preview.
 func TestPipeServesTheAnonymousPrincipalOnlyAPreview(t *testing.T) {
 	t.Parallel()

@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/cgroup"
 )
 
-// V0.thread-load-header: the breakdown lists the processes of the thread's cgroup and its child cgroups, one row per
+// the breakdown lists the processes of the thread's cgroup and its child cgroups, one row per
 // command and leaf, with the cores each used between two reads and the memory each holds.
 func TestThreadLoadHeaderProcs(t *testing.T) {
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
@@ -60,7 +60,7 @@ func TestThreadLoadHeaderProcsWithoutCgroups(t *testing.T) {
 	}
 }
 
-// V0.thread-load-header: the history keeps one point per HistoryEvery (the mean CPU of its reads, the last memory),
+// the history keeps one point per HistoryEvery (the mean CPU of its reads, the last memory),
 // at most HistoryKeep of them, and forgets a thread no longer read.
 func TestThreadLoadHeaderHistory(t *testing.T) {
 	var h loadHistory

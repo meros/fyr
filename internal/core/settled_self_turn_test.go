@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.settled-self-turn: a settled thread whose CLI still lives on for its
+// a settled thread whose CLI still lives on for its
 // background work can start a turn by itself (a task notice wakes it). That
 // run is real work, so it revives the thread; it must not leave it settled
 // (thread-settled-run-started).
@@ -23,7 +23,7 @@ func TestSelfStartedTurnRevivesSettledThread(t *testing.T) {
 	}
 }
 
-// V0.settled-message-first: a first message sent by the process observer
+// a first message sent by the process observer
 // (the CLI restarted and took a queued message) starts a run; on a settled
 // thread that run revives it, like a self-started turn.
 func TestFirstMessageSentRevivesSettledThread(t *testing.T) {

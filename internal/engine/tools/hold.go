@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// thread_hold (V0.hold-and-stopped): the agent's way to pause threads and to
+// thread_hold: the agent's way to pause threads and to
 // let them go on, instead of a message that says "pause".
 
 // holdHost is what thread_hold does on the engine.

@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.local-merge-landed (4): a change with no PR whose branch has commits of
+// a change with no PR whose branch has commits of
 // its own that git has not shown on its base holds "settle when done" as an
 // open PR would, also when the agent said it landed. Once git shows the merge
 // (its record ended) it holds nothing.

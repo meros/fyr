@@ -209,7 +209,7 @@ func busyDay() []replayJob {
 	return out
 }
 
-// V0.short-class: through the real pool, a day's checks of seconds wait about
+// through the real pool, a day's checks of seconds wait about
 // nothing, the long jobs finish no later than a tenth, and memory stalls no
 // more. FYR_REPLAY=<file> (a JSON list of replayJob) replays a host's own day.
 func TestShortJobsDoNotWaitInABusyDay(t *testing.T) {

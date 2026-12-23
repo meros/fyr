@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/principal"
 )
 
-// SPEC V0.132: the owner's host order. It is the owner's, not this front's:
+// the owner's host order. It is the owner's, not this front's:
 // front.hostOrder writes it, with the time, to every host the front follows
 // (host.hostOrder, newest wins), and every front reads the newest from its
 // hosts and from its own copy. hosts[] in the state and the hosts event come
@@ -27,9 +27,9 @@ const (
 	hostOrderKey  = "front.hostOrder"
 )
 
-// hostOrder names the hosts by install id (V0.host-ids, decision 0031 F17: a
-// renamed host keeps its place) and by name, which an order set before the ids
-// has alone and a host older than V0.host-ids keeps alone.
+// hostOrder names the hosts by install id (decision 0031 F17: a
+// renamed host keeps its place) and by name, which an order set before ids
+// existed or an older host keeps alone.
 type hostOrder struct {
 	Names []string  `json:"names"`
 	IDs   []string  `json:"ids,omitempty"`
@@ -83,7 +83,7 @@ func (f *Front) newestLocked() hostOrder {
 	return o
 }
 
-// orderedLocked is the hosts in the owner's order, by id (V0.host-ids), else
+// orderedLocked is the hosts in the owner's order, by id, else
 // by name for an order set before the ids or a host with no id yet; a host
 // the order does not name keeps its place after them, in the config's order.
 func (f *Front) orderedLocked() []*link {
@@ -113,7 +113,7 @@ func (f *Front) pushOrder(ctx context.Context, l *link, actor principal.Principa
 		names[i] = n
 	}
 	args := map[string]any{"names": names, "at": o.At.UTC().Format(time.RFC3339Nano)}
-	if len(o.IDs) > 0 { // V0.host-ids; a host before it ignores them and keeps the names
+	if len(o.IDs) > 0 { // a host before it ignores them and keeps the names
 		args["ids"] = o.IDs
 	}
 	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": "host.hostOrder", "args": args})

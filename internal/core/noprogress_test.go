@@ -15,7 +15,7 @@ func noProgressQueued(th *Thread) int {
 	return n
 }
 
-// V0.no-progress (#448): a live run silent for NoProgressAfter is blocked
+// a live run silent for NoProgressAfter is blocked
 // at the clock, told once, and cleared by its next progress.
 func TestNoProgressMarksAndClears(t *testing.T) {
 	t0 := time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)
@@ -57,7 +57,7 @@ func TestNoProgressMarksAndClears(t *testing.T) {
 	}
 }
 
-// V0.no-progress: waits Fyr knows are long do not count as silence, and the
+// waits Fyr knows are long do not count as silence, and the
 // silence after one counts from its end.
 func TestNoProgressLongWaits(t *testing.T) {
 	t0 := time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)

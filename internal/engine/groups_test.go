@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// Decision 0047, V0.project-groups: server-side enforcement of StrictProviders
+// Decision 0047, server-side enforcement of StrictProviders
 // fail-closed on an unconfigured host (gp == nil) blocks thread.create and
 // agent thread_new, and unlocks once projectGroup.setProviders configures one.
 func TestEngineStrictGroupFailClosedOnUnconfiguredHost(t *testing.T) {
@@ -84,7 +84,7 @@ func TestEngineStrictGroupFailClosedOnUnconfiguredHost(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: runtime consumers (SettlesOnRequest,
+// Decision 0047, runtime consumers (SettlesOnRequest,
 // ApprovalContext, ProjectRank, quietUntil) resolve through ResolveProject,
 // and host.projectGroupsSet invalidates e.ranks, e.quietSent, FrameProject and
 // affected FrameThreads.
@@ -187,7 +187,7 @@ func TestEngineGroupRuntimeConsumersAndInvalidation(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: deleting a group via host.projectGroupsSet
+// Decision 0047, deleting a group via host.projectGroupsSet
 // atomically materializes effective cross-host fields (including StrictProviders)
 // and host-local group_providers onto every local member project AND replaces
 // g.ID in local Provider.Groups with those member projects' IDs in Provider.Projects.

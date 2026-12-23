@@ -179,7 +179,7 @@ func (g *JobGroups) unitDir(thread string, pid int) string {
 // active is thawed, so two units never run together. False when no cgroup
 // could be made or nothing is frozen.
 //
-// V0.guard-tidy: a rotation of a thread whose episode ended (Live false) does
+// a rotation of a thread whose episode ended (Live false) does
 // nothing: the end (EndUndeclared) may have thawed and removed the units
 // between the engine's read of the flags and this call. While the parts take
 // turns, undeclared/'s memory.high is lifted (liftForTurns).
@@ -189,7 +189,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	g.umu.Lock()
 	defer g.umu.Unlock()
-	// V0.freeze-all: no process moves while the owner's freeze holds.
+	// no process moves while the owner's freeze holds.
 	if g.Live != nil && !g.Live(thread) || !g.moving() {
 		return false
 	}
@@ -242,7 +242,7 @@ func (g *JobGroups) RotateUndeclared(thread string, units []Unit, active int) bo
 	}
 	g.ufrozen[thread] = true
 	g.mu.Unlock()
-	g.ReclaimFrozen(thread) // V0.guard-swap: the units that wait give up their RAM
+	g.ReclaimFrozen(thread) // the units that wait give up their RAM
 	return true
 }
 

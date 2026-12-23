@@ -12,7 +12,7 @@ import (
 // The verbs of one turn that end it themselves: a reply, a question, a
 // permission, a hook, a failure.
 
-// launch: V0.50: what the adapter launched with (the key only as set or not).
+// launch: what the adapter launched with (the key only as set or not).
 func (f *fake) launch() {
 	tok := "unset"
 	if os.Getenv("ANTHROPIC_AUTH_TOKEN") != "" {
@@ -57,7 +57,7 @@ func (f *fake) approve() {
 
 func (f *fake) fail() {
 	f.assistant(msg{"type": "text", "text": "Trying"})
-	f.result(true, "success", "API Error: 400 invalid_request_error") // a failure that does not pass by itself (V0.overload-retry)
+	f.result(true, "success", "API Error: 400 invalid_request_error") // a failure that does not pass by itself
 }
 
 func (f *fake) hang() {
@@ -86,7 +86,7 @@ func (f *fake) sub() {
 	f.result(false, "success", "done")
 }
 
-// sayMerge: V0.settle-merge-fixes (1): "merge" written in text, no call.
+// sayMerge: "merge" written in text, no call.
 func (f *fake) sayMerge() {
 	f.assistant(msg{"type": "text", "text": "merge\n\nCI is green on the PR."})
 	f.result(false, "success", "merge")
@@ -109,7 +109,7 @@ func (f *fake) gate() {
 	f.result(false, "success", "done")
 }
 
-// heavy: V0.heavy-hold-in-call: one Bash call whose gate hook may be held;
+// heavy: one Bash call whose gate hook may be held;
 // the reply says how it was answered.
 func (f *fake) heavy() {
 	f.assistant(msg{"type": "tool_use", "id": "tu_heavy", "name": "Bash", "input": msg{"command": "make test"}})
@@ -131,13 +131,13 @@ func (f *fake) mcpStatus() {
 }
 
 // silent: a turn the CLI took (acknowledged) and never answers: no output,
-// no result, no open tool (V0.silent-turn-watchdog).
+// no result, no open tool.
 func (f *fake) silent() {
 	select {}
 }
 
 // repliedSilent: a turn that answered and then holds itself open, as agy
-// does while a command Fyr never saw start runs (V0.agy-steer-reply-stored).
+// does while a command Fyr never saw start runs.
 func (f *fake) repliedSilent() {
 	f.assistant(msg{"type": "text", "text": "the gate still runs"})
 	select {}

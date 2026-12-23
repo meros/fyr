@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.forwarded-ports: the host lists a thread's ports and carries a
+// the host lists a thread's ports and carries a
 // connection to one of them, both ways at once, and to no other port.
 func TestForwardCarriesAConnectionToAThreadsPortOnly(t *testing.T) {
 	t.Parallel()

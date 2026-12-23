@@ -1,10 +1,8 @@
-// Admission is a host's slot admission policy (decision 0029 S2–S4,
-// V0.163, V0.164): what a heavy job costs, whether the queue's head may start
+// Admission is a host's slot admission policy (decision 0029 S2–S4): what a heavy job costs, whether the queue's head may start
 // beside the jobs that hold slots, whether a later waiter may pass it (EASY
 // backfill), and whether a holder is heavier than predicted. The rules
 // themselves are DecideWith and EASY (admit.go) and resource.NeedOf; Admission
-// feeds them the host's measures and the job tracker's learned classes. It was fyrd's
-// main.go until V0.182, and internal/admission until V0.guard-tick.
+// feeds them the host's measures and the job tracker's learned classes.
 //
 // Locks: Cost, Admit and Backfill run under the pool's lock (slots.Pool
 // calls them so); they call Host and Jobs, which take their own locks and
@@ -21,8 +19,7 @@ import (
 // Host is the host's measures: *hostload.Sampler.
 type Host interface {
 	Signals() resource.Signals
-	// Undeclared lists the threads that run heavy work Fyr did not admit
-	// (V0.164), from a published view.
+	// Undeclared lists the threads that run heavy work Fyr did not admit, from a published view.
 	Undeclared() []resource.Undeclared
 }
 
@@ -30,11 +27,11 @@ type Host interface {
 type Jobs interface {
 	Learned(class string) (resource.Learned, bool)
 	ClassOf(thread, kind string) string
-	// Qualify is class as thread's project names it (V0.admission-tidy).
+	// Qualify is class as thread's project names it.
 	Qualify(thread, class string) string
 	LiveUse(thread string) (cores float64, grew uint64, ok bool)
 	Active(thread string) (time.Time, bool)
-	// RaisePeak raises class's learned peak by the factor f (V0.rerun-classes).
+	// RaisePeak raises class's learned peak by the factor f.
 	RaisePeak(class string, f float64) bool
 }
 
@@ -53,12 +50,10 @@ type Admission struct {
 	N      int
 	Pool   Pool
 	Now    func() time.Time
-	// Open says a thread has a heavy call open (the engine's published view,
-	// V0.admission-tidy); nil is none. Under the pool's lock, so it must take
+	// Open says a thread has a heavy call open (the engine's published view); nil is none. Under the pool's lock, so it must take
 	// no lock the engine holds while it calls the pool.
 	Open func(thread string) bool
-	// OpenCalls is how many heavy foreground calls a thread has open
-	// (V0.freeze-controller); nil is none. Same lock rule as Open.
+	// OpenCalls is how many heavy foreground calls a thread has open; nil is none. Same lock rule as Open.
 	OpenCalls func(thread string) int
 }
 
@@ -95,7 +90,7 @@ func (a *Admission) now() time.Time {
 }
 
 // Predict is a job's need and its class's p90 wall time in seconds
-// (decision 0029 S3, V0.163): CPU and memory apart, the class's learned
+// (decision 0029 S3): CPU and memory apart, the class's learned
 // demand (cores) and peak (bytes); the prior (1/N of the host) and no wall
 // time until the class is learned.
 func (a *Admission) Predict(h resource.Holder) (need resource.Need, wall float64) {
@@ -107,8 +102,7 @@ func (a *Admission) Predict(h resource.Holder) (need resource.Need, wall float64
 	return resource.NeedOfLearned(l, sig, a.N), l.WallP90()
 }
 
-// Instant says h's class is instant (resource.Learned.Instant,
-// V0.admission-blips): a priority hold never is.
+// Instant says h's class is instant (resource.Learned.Instant): a priority hold never is.
 func (a *Admission) Instant(h resource.Holder) bool {
 	if h.Priority {
 		return false
@@ -117,7 +111,7 @@ func (a *Admission) Instant(h resource.Holder) bool {
 	return ok && l.Instant(a.Host.Signals())
 }
 
-// Short says h's class is short (resource.Learned.Short, V0.short-class) and
+// Short says h's class is short (resource.Learned.Short) and
 // its memory cheap, so it may use the short lane (shortFits). A priority hold
 // and a second run at once never are, nor is a class one of whose jobs in held
 // has run past ShortLost: it is turning out long now, before it can teach it.
@@ -145,7 +139,7 @@ func (a *Admission) inLane(o resource.Holder) bool {
 }
 
 // shortFits says whether a Short job may start beside held whatever the
-// budgets and the slowdown say (V0.short-class). It ends in seconds, so it
+// budgets and the slowdown say. It ends in seconds, so it
 // neither waits for a share nor keeps one from the head for long. What still
 // holds it: a critical stall, oomd's limit, memory that is not really free
 // now (above the reserve, less what the lane's jobs may still grow), and the
@@ -196,7 +190,7 @@ func (a *Admission) Cost(h resource.Holder) resource.Need {
 }
 
 // cost is Cost and what the holder may still grow: its need's memory less
-// what it grew since the grant (V0.admission-memory); all of it without a
+// what it grew since the grant; all of it without a
 // reading yet, nothing for an idle hold (its need is what it holds).
 func (a *Admission) cost(h resource.Holder) (need resource.Need, grow uint64) {
 	sig := a.Host.Signals()
@@ -208,7 +202,7 @@ func (a *Admission) cost(h resource.Holder) (need resource.Need, grow uint64) {
 		return resource.Need{CPU: IdleShare * sig.CPU, Mem: l.Mem}, 0
 	default:
 		need, _ = a.Predict(h)
-		// V0.freeze-controller: a thread that runs several heavy commands at
+		// a thread that runs several heavy commands at
 		// once holds the need of each; the hold was one need however many ran
 		// (on 26 Nov a thread's lint run started every 30 s and the pool
 		// counted one).
@@ -226,7 +220,7 @@ func (a *Admission) cost(h resource.Holder) (need resource.Need, grow uint64) {
 }
 
 // ClassNeed is the need of thread's heavy command of class (the gate's
-// match, before its project), as Predict counts it (V0.admission-tidy).
+// match, before its project), as Predict counts it.
 func (a *Admission) ClassNeed(thread, class string) resource.Need {
 	sig := a.Host.Signals()
 	l, ok := a.Jobs.Learned(a.Jobs.Qualify(thread, class))
@@ -237,14 +231,14 @@ func (a *Admission) ClassNeed(thread, class string) resource.Need {
 }
 
 // ClassTinyMemory says thread's heavy command of class proves tiny memory
-// (resource.Learned.TinyMemory, V0.instant-gate-hold).
+// (resource.Learned.TinyMemory).
 func (a *Admission) ClassTinyMemory(thread, class string) bool {
 	l, ok := a.Jobs.Learned(a.Jobs.Qualify(thread, class))
 	return ok && l.TinyMemory(a.Host.Signals())
 }
 
 // idle: no heavy command or busy reading for IdleAfter, and no heavy
-// call open. V0.admission-tidy: a quiet call (a test waiting on a server) kept
+// call open. a quiet call (a test waiting on a server) kept
 // its hold for up to HeavyCallStale but counted as idle after 3 min.
 func (a *Admission) idle(h resource.Holder) bool {
 	if a.Open != nil && a.Open(h.Owner) {
@@ -255,9 +249,8 @@ func (a *Admission) idle(h resource.Holder) bool {
 }
 
 // heldNeeds is the holders' needs, and sig with their growth still to come
-// (V0.admission-memory: decision 0029 section 3 rule 3 takes it off the
-// headroom; V0.163 had dropped it). One pass over the holders, under the
-// pool's lock like Cost.
+// (decision 0029 section 3 rule 3 takes it off the headroom). One pass over
+// the holders, under the pool's lock like Cost.
 func (a *Admission) heldNeeds(held []resource.Holder) ([]resource.Need, resource.Signals) {
 	sig := a.Host.Signals()
 	out := make([]resource.Need, len(held))
@@ -269,10 +262,9 @@ func (a *Admission) heldNeeds(held []resource.Holder) ([]resource.Need, resource
 	return out, sig
 }
 
-// extras is the use of the threads that run heavy work Fyr did not admit
-// (V0.164); it counts beside the admitted jobs, except the head's own (its
+// extras is the use of the threads that run heavy work Fyr did not admit; it counts beside the admitted jobs, except the head's own (its
 // request stands in for it, which DecideWith handles), and a holder's own
-// (V0.admission-tidy: a thread just admitted keeps its flag until the
+// (a thread just admitted keeps its flag until the
 // detector's next reading, and its held need already stands for that use).
 func (a *Admission) extras(held []resource.Holder) []resource.Extra {
 	var out []resource.Extra
@@ -282,7 +274,7 @@ func (a *Admission) extras(held []resource.Holder) []resource.Extra {
 		}
 		out = append(out, resource.Extra{Owner: u.Thread, Name: u.Name, Need: resource.Need{CPU: u.CPU, Mem: u.Mem}})
 	}
-	// V0.services-not-jobs: a running service's memory is reserved from its
+	// a running service's memory is reserved from its
 	// learned peak while it runs.
 	if sv, ok := a.Host.(interface{ ServiceExtras() []resource.Extra }); ok {
 		out = append(out, sv.ServiceExtras()...)
@@ -302,7 +294,7 @@ func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, s
 		return true, "", ""
 	}
 	needs, sig := a.heldNeeds(held)
-	// V0.short-class: a stream of short jobs beside the budget must not keep
+	// a stream of short jobs beside the budget must not keep
 	// the queue's head out of it, so a head that has waited ShortYield does not
 	// count their CPU. Their memory always counts.
 	if a.now().Sub(head.Since) >= ShortYield {
@@ -312,7 +304,7 @@ func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, s
 			}
 		}
 	}
-	// V0.freeze-controller: a grow for another run at once is decided for one
+	// a grow for another run at once is decided for one
 	// more run beside the ones that go now. They are held need, so the pool's
 	// "one job always runs" does not wave through the thread that is the only
 	// holder: its first run runs, the others fit or wait (on 26 Nov the thread
@@ -324,7 +316,7 @@ func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, s
 			running := scaled(need, n)
 			needs = append(needs, running)
 			// What they may still grow counts against the headroom as it does
-			// for any holder (V0.admission-memory): all of it without a
+			// for any holder: all of it without a
 			// reading, else less what the thread grew since its grant.
 			grew := uint64(0)
 			if l, ok := a.Live(head); ok {
@@ -338,7 +330,7 @@ func (a *Admission) Admit(head resource.Holder, held []resource.Holder) (bool, s
 	return DecideWith(a.Policy, sig, a.Pool.Budget(), a.N, needs, a.extras(held), head.Owner, need)
 }
 
-// instant decides an Instant class's job (V0.admission-blips) as if nothing
+// instant decides an Instant class's job as if nothing
 // held a slot: it costs about nothing, so no budget holds it back, but memory
 // short with a full swap, a critical stall and oomd's limit still do.
 func (a *Admission) instant(need resource.Need) (bool, string, string) {
@@ -371,7 +363,7 @@ func (a *Admission) Backfill(head, c resource.Holder, held []resource.Holder) bo
 }
 
 // Over says whether owner's job is heavier than predicted, in either
-// resource, by more than an eighth of the host (V0.163), with its class and
+// resource, by more than an eighth of the host, with its class and
 // its live and predicted use in percent of the host.
 func (a *Admission) Over(owner string) (class string, live, predicted float64, over bool) {
 	h, ok := a.Pool.Holding(owner)
@@ -388,7 +380,7 @@ func (a *Admission) Over(owner string) (class string, live, predicted float64, o
 }
 
 // RerunWall is how long a run of thread's held job's class takes (its p90
-// wall), false when the class has none learned (V0.rerun-classes): a kill
+// wall), false when the class has none learned: a kill
 // costs at most that.
 func (a *Admission) RerunWall(thread string) (time.Duration, bool) {
 	hd, ok := a.Pool.Holding(thread)
@@ -403,7 +395,7 @@ func (a *Admission) RerunWall(thread string) (time.Duration, bool) {
 }
 
 // RerunPeakRaise is the factor a killed job's class's learned peak is raised
-// by (V0.rerun-classes): it was killed for its memory.
+// by: it was killed for its memory.
 const RerunPeakRaise = 1.2
 
 // RerunRaise raises the learned peak of thread's held job's class, before
@@ -414,7 +406,7 @@ func (a *Admission) RerunRaise(thread string) {
 	}
 }
 
-// Thrashing: the host thrashes, so agents wait (V0.153).
+// Thrashing: the host thrashes, so agents wait.
 func (a *Admission) Thrashing() (bool, string) {
 	return Thrashing(a.Host.Signals(), a.Policy)
 }

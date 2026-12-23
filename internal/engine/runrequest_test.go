@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// SPEC V0.149: run_request shows a Run card; the press runs the command
+// run_request shows a Run card; the press runs the command
 // on this host, streams its output, Stop stops it, and root goes through
 // pkexec.
 func TestRunRequestTool(t *testing.T) {
@@ -86,7 +86,7 @@ func TestRunRequestTool(t *testing.T) {
 	}
 }
 
-// V0.149 (4): the thread says why a root request cannot ask for a
+// the thread says why a root request cannot ask for a
 // password on this host.
 func TestRootPromptOnTheThread(t *testing.T) {
 	t.Parallel()
@@ -96,7 +96,7 @@ func TestRootPromptOnTheThread(t *testing.T) {
 	var why atomic.Value
 	why.Store("no polkit agent runs here")
 	h.e.RootPrompt = func() string { return why.Load().(string) }
-	// V0.root-prompt-off-lock: the DTO is built under e.mu and must not
+	// the DTO is built under e.mu and must not
 	// read the host there (it read /proc under the engine's lock).
 	guardDeps(t, h.e)
 	if d := dtoOf(h.e, id); d.RootPrompt != "" {
@@ -156,7 +156,7 @@ func TestLiveScriptStreams(t *testing.T) {
 	}
 }
 
-// V0.run-long-notice: a run request that still runs after LongRunAfter
+// a run request that still runs after LongRunAfter
 // tells the agent it started; one that ends before says only its result.
 func TestRunRequestLongRunTellsStart(t *testing.T) {
 	t.Parallel()
@@ -200,7 +200,7 @@ func TestRunRequestLongRunTellsStart(t *testing.T) {
 	}
 }
 
-// V0.run-card-rerun: action.run and action.dismiss sent through CommandAs
+// action.run and action.dismiss sent through CommandAs
 // record the acting device and front on their stored action events.
 func TestActionEventsRecordDeviceThroughEngine(t *testing.T) {
 	t.Parallel()
@@ -243,7 +243,7 @@ func TestActionEventsRecordDeviceThroughEngine(t *testing.T) {
 	}
 }
 
-// V0.run-card-replaces: a new card replaces the agent's earlier one that
+// a new card replaces the agent's earlier one that
 // never ran, and the tool's reply names it.
 func TestRunRequestToolSaysWhatItReplaced(t *testing.T) {
 	t.Parallel()
@@ -264,7 +264,7 @@ func TestRunRequestToolSaysWhatItReplaced(t *testing.T) {
 	}
 }
 
-// SPEC V0.run-card-keeps-run (3), I7: a press sent again with the same
+// I7: a press sent again with the same
 // commandId (a retry, a resend) runs its card once, also after the run ended
 // and the double-press window has passed. The press event records the id.
 func TestRunRequestPressOncePerCommandID(t *testing.T) {
@@ -284,7 +284,7 @@ func TestRunRequestPressOncePerCommandID(t *testing.T) {
 		return "no\n", 1, nil
 	}
 	h.e.FolderEnv = func(_ string, a []string) []string { return a } // the folder's environment changes nothing here
-	guardDeps(t, h.e)                                                // V0.182: FolderEnv runs without e.mu
+	guardDeps(t, h.e)                                                // FolderEnv runs without e.mu
 	th, _ := h.e.Thread(id)
 	o := findOffer(th.Offers, "run-1")
 	args := core.Args{"on": "thread", "action": "run-1", "digest": o.Digest}

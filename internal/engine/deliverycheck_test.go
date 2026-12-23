@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// V0.delivered: the host's checks. A push is a commit that a remote-tracking
+// the host's checks. A push is a commit that a remote-tracking
 // branch contains; a commit only on a local branch is refused. A file
 // written is found relative to the thread's folder, with its size and
 // digest.

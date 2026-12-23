@@ -1,6 +1,6 @@
 package engine
 
-// Done changes on the host (SPEC V0.98, decision 0024 slice 4): the owner's
+// Done changes on the host (decision 0024 slice 4): the owner's
 // Done on a host record and the board's visit time.
 
 import (
@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// boardSeenKey holds the owner's boardSeenAt (V0.98 (3)).
+// boardSeenKey holds the owner's boardSeenAt.
 const boardSeenKey = "owner.boardSeenAt"
 
 // BoardVisit is a visit of the board: it stores now as the owner's
@@ -26,7 +26,7 @@ func (e *Engine) BoardVisit() time.Time {
 }
 
 // recordKinds are the owner's commands on a change that a host record takes
-// as its own kind: Done (V0.98 (4)) and Abandon (V0.101).
+// as its own kind: Done and Abandon.
 var recordKinds = map[string]string{core.KindChangeDone: core.KindRecordDone, core.KindChangeEnd: core.KindRecordEnd}
 
 // recordOwner sends the owner's change.done or change.end on a host record
@@ -42,7 +42,7 @@ func (e *Engine) recordOwner(in core.Input, a core.Args, kind string) (api.Reply
 	if t == nil || rec == nil || mine {
 		return api.Reply{}, false
 	}
-	// V0.review-correctness (3): the receipt is checked and written with the
+	// the receipt is checked and written with the
 	// record, under one lock (applyRecord).
 	ps, reply, err := e.applyRecord(core.Input{Source: in.Source, Kind: kind, Thread: in.Thread, CmdID: in.CmdID, Args: core.Args{"change": id, "reason": a.Str("reason")}})
 	for _, p := range ps {

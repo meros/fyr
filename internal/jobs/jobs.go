@@ -28,7 +28,7 @@ import (
 const jobsKey = "slot-jobs"
 
 // seenKey is where the threads' newest heavy-command classes are kept in
-// the store's KV table (V0.job-class-restart, V0.persist-runtime-state).
+// the store's KV table.
 const seenKey = "slot-seen"
 
 type savedSeen struct {
@@ -77,7 +77,7 @@ type JobClass struct {
 	Peak   uint64    `json:"peak"`
 	Wall   float64   `json:"wall"`
 	At     time.Time `json:"at"`
-	// Decision 0029 S3, V0.163: the class's need on this host now as
+	// Decision 0029 S3, the class's need on this host now as
 	// percentages (CPU, memory) and how many runs it is learned from; 0
 	// when not learned. Cost is the old one-number form for one release.
 	CPUPct  float64 `json:"cpuPct,omitempty"`
@@ -102,8 +102,8 @@ type hold struct {
 	sSum              float64
 	sN                int
 	hasStall, hasPeak bool
-	// calls: the heavy commands run in the hold (V0.job-class-own-calls),
-	// oldest first; owner() names the hold's class from them.
+	// calls: the heavy commands run in the hold,
+	// oldest first; owner names the hold's class from them.
 	calls []jobCall
 	busy  bool // a reading above its baseline was seen
 	// waited: a command at the gate was in it when it ended; carried: its
@@ -111,7 +111,7 @@ type hold struct {
 	waited, carried bool
 }
 
-// jobCall is one heavy command a thread ran (V0.job-class-own-calls): its
+// jobCall is one heavy command a thread ran: its
 // class, and when its tool call started and ended. A background or detached
 // command, or one with no tool call (a late admission), never ends here: it
 // may outlive its call.
@@ -119,8 +119,8 @@ type jobCall struct {
 	id, class string
 	at, end   time.Time
 	bg        bool
-	waits     bool    // it waits at the gate, or was denied there: it runs nothing (V0.own-run-peak)
-	own       *ownRun // set once it runs, when it can be measured (V0.short-class)
+	waits     bool    // it waits at the gate, or was denied there: it runs nothing
+	own       *ownRun // set once it runs, when it can be measured
 }
 
 // keepCalls bounds the commands kept per hold or waiting thread.
@@ -129,7 +129,7 @@ const keepCalls = 16
 // live says c may still run: it has no end (background, untracked or open).
 func (c jobCall) live() bool { return c.bg || c.end.IsZero() }
 
-// owner is the class h's measures belong to (V0.job-class-own-calls): the
+// owner is the class h's measures belong to: the
 // oldest command that may still run (a background job that kept the hold,
 // the command it was granted for), else the longest finished one. A short
 // foreground helper run beside a longer job is never its owner: on host-a a
@@ -151,7 +151,7 @@ func (h *hold) ownerCall() *jobCall {
 	for i := range h.calls {
 		c := &h.calls[i]
 		switch {
-		case c.waits: // V0.own-run-peak
+		case c.waits:
 		case c.live():
 			return c
 		case best == nil || c.end.Sub(c.at) >= best.end.Sub(best.at):
@@ -167,12 +167,12 @@ type Jobs struct {
 	KV      kvstore.Table
 	Project func(thread string) string
 	// Meter reads a thread now, with a meter of its memory peak from now (nil
-	// without one), for a command's own start and end (V0.short-class); nil, or false,
+	// without one), for a command's own start and end; nil, or false,
 	// where a thread cannot be read at any moment: then the hold's measures
 	// teach the class. It is called without j.mu.
 	Meter func(thread string, peak bool) (cgroup.Reading, *peakMeter, bool)
 	// OnLearn hears the unqualified class names whose learned costs just
-	// updated, outside j.mu (V0.instant-gate-hold). Optional.
+	// updated, outside j.mu. Optional.
 	OnLearn func(classes []string)
 	// Now is the clock of Saw; default time.Now.
 	Now func() time.Time
@@ -185,13 +185,12 @@ type Jobs struct {
 	seenAt map[string]time.Time // and when
 	recs   []JobRecord
 	// pending: per thread without a hold, the heavy commands it ran, for the
-	// hold its grant makes (V0.job-class-own-calls).
+	// hold its grant makes.
 	pending map[string][]jobCall
-	costs   learn.Costs // decision 0029 S3: per class (V0.cgroup-learn)
+	costs   learn.Costs // decision 0029 S3: per class
 	// projects: the pool's owners' project names, cached by RefreshProjects
 	projects map[string]string
-	// marks: per thread, the baseline the gate took at its grant
-	// (V0.admission-tidy), for the hold the next tick makes.
+	// marks: per thread, the baseline the gate took at its grant, for the hold the next tick makes.
 	marks  map[string]mark
 	loaded bool
 }
@@ -208,8 +207,7 @@ type mark struct {
 const markFor = 30 * time.Second
 
 // Mark keeps r, read at the gate's grant at at, as thread's job baseline, and
-// peak, its memory.peak fd reset then (nil without one). V0.admission-tidy:
-// the hold was made at the first tick after the grant, up to 5 s late, so a
+// peak, its memory.peak fd reset then (nil without one). the hold was made at the first tick after the grant, up to 5 s late, so a
 // job's first seconds went into its baseline and a job of a few seconds
 // learned about 0 cores.
 func (j *Jobs) Mark(thread string, r cgroup.Reading, peak *os.File, at time.Time) {
@@ -302,13 +300,13 @@ func (j *Jobs) saveSeen(now time.Time) {
 
 // Saw tells the tracker that thread ran a heavy command of class (the gate
 // hook's match); it names the thread's hold, if it has one now or gets one
-// within the run. V0.instant-gate-hold: when thread's project is not cached
+// within the run. when thread's project is not cached
 // yet, it asks Project outside j.mu so Qualify and ClassOf resolve
 // "Project: class" before the next tick. A command named this way has no
 // tool call, so it is taken as one that may still run (SawCall).
 func (j *Jobs) Saw(thread, class string) { j.SawCall(thread, "", class, true) }
 
-// SawCall is Saw for a Bash tool call toolUse (V0.job-class-own-calls):
+// SawCall is Saw for a Bash tool call toolUse:
 // background says it may outlive its call. CallDone says when a foreground
 // call ended, so a short helper beside a longer job does not take the job's
 // hold as its own.
@@ -346,7 +344,7 @@ func (j *Jobs) SawCall(thread, toolUse, class string, background bool) {
 	j.saveSeen(now)
 }
 
-// CallDone says thread's tool call toolUse ended (V0.job-class-own-calls),
+// CallDone says thread's tool call toolUse ended,
 // also one the gate denied.
 func (j *Jobs) CallDone(thread, toolUse string) {
 	if j == nil || toolUse == "" {
@@ -445,7 +443,7 @@ func (j *Jobs) Live(thread string) string {
 	return ""
 }
 
-// LiveThreads are the threads that hold a job now (V0.owner-host-busy).
+// LiveThreads are the threads that hold a job now.
 func (j *Jobs) LiveThreads() []string {
 	if j == nil {
 		return nil
@@ -499,10 +497,10 @@ type ended struct {
 // Tick follows the pool: a new holder gets its baseline, a holder still
 // there its newest reading, a holder gone its record. rates are the
 // threads' cores over the last read (the baseline); s is the host's
-// slowdown now. V0.147: the cgroup files are read, the project asked and
+// slowdown now. the cgroup files are read, the project asked and
 // the records stored without j.mu, so j.mu is never held across I/O or a
 // call out of the tracker (the engine's Tick asks Active under e.mu). Without
-// a tree, trees are the threads' readings from their process trees (V0.process-tree-hosts).
+// a tree, trees are the threads' readings from their process trees.
 func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resource.Snapshot, rates map[string]*float64, s *float64, now time.Time) {
 	now = now.UTC()
 	dirOf := func(owner string) string {
@@ -558,7 +556,7 @@ func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resour
 				cls = s
 			}
 			h = &hold{kind: sh.Kind, since: sh.Since, last: now, active: now, class: cls}
-			// V0.job-class-own-calls: the commands run since the grant (or
+			// the commands run since the grant (or
 			// still running) are the hold's.
 			for _, c := range j.pending[sh.Owner] {
 				if (c.live() || !c.end.Before(sh.Since)) && now.Sub(c.at) < SeenFor {
@@ -574,7 +572,7 @@ func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resour
 			}
 			j.holds[sh.Owner] = h
 			if m, ok := j.marks[sh.Owner]; ok && j.markedLocked(sh) {
-				// V0.admission-tidy: the baseline the gate took at the grant;
+				// the baseline the gate took at the grant;
 				// this tick's reading is the job's first.
 				delete(j.marks, sh.Owner)
 				h.baseline(m.r)
@@ -697,8 +695,8 @@ func (j *Jobs) finish(done []ended) {
 		r, ok := j.record(e.owner, e.h)
 		o := e.h.ownerCall()
 		closeOwn(e.h.calls)
-		// V0.short-class: a command measured by itself has taught its class.
-		// V0.own-run-peak: nor does a hold whose command goes on in the next one,
+		// a command measured by itself has taught its class.
+		// nor does a hold whose command goes on in the next one,
 		// or that only had commands waiting at the gate.
 		if !ok || (o != nil && o.own != nil && o.own.done) || e.h.carried || (o == nil && e.h.waited) {
 			continue
@@ -774,7 +772,7 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 	// when it was released, and a late tick would add idle time.
 	end := h.last.UTC()
 	if o := h.ownerCall(); o != nil && o.bg && o.own != nil && h.busy {
-		// V0.short-class: the pool keeps a background job's hold up to
+		// the pool keeps a background job's hold up to
 		// idleHold after its last work, which is not the job's wall.
 		end = end.Add(-idleHold)
 		if h.active.After(end) {
@@ -793,7 +791,7 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 		stalled := float64(h.stall-h.stall0) / 1e6 / wall
 		demand = cores / max(1-clamp01(stalled), 1/demandMax)
 	} else if h.sN > 0 {
-		// V0.admission-tidy, decision 0029 section 0 (d): without the cgroup's
+		// decision 0029 section 0 (d): without the cgroup's
 		// CPU stall, what it got times the run's mean slowdown s, capped at 4×
 		// (learn takes a factor over 3 at half weight).
 		demand = cores * min(max(1, h.sSum/float64(h.sN)), demandMax)
@@ -829,7 +827,7 @@ func (j *Jobs) HoldLock() (release func()) {
 }
 
 // JobsView is what GET /api/load shows of the tracker, published after
-// each change so a read takes no lock (V0.147).
+// each change so a read takes no lock.
 type JobsView struct {
 	Classes []JobClass
 	Live    map[string]string // thread → the class of its hold now

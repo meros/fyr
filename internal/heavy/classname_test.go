@@ -1,4 +1,4 @@
-// V0.freeze-fast-class-name: a learned class is named after the command that
+// a learned class is named after the command that
 // does the work, never a filter or a wrapper at the end of the line; a filter
 // learned before is dropped when the book is read.
 package heavy

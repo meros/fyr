@@ -18,7 +18,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// V0.preview-host-prefix: a folder preview on a host that is not the front's
+// a folder preview on a host that is not the front's
 // first (a phone reads the laptop's thread through the server's front) opens:
 // the redirect to its page stays under the host's prefix, the page's files
 // are read there, and the CSP names that folder. Before, the redirect went to

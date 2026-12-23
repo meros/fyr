@@ -31,12 +31,12 @@ func (m *Manager) take(s *session, threadID string, at core.Point) []core.Notice
 // starts a turn, when one of them may wake it (not on a settled or archived
 // thread). A running agent takes them in its hooks, or here after its run.
 func (m *Manager) feed(threadID string) error {
-	if m.holdFeed(threadID) { // V0.freeze-all: the notices wait for the thaw
+	if m.holdFeed(threadID) { // the notices wait for the thaw
 		return nil
 	}
 	m.mu.Lock()
 	s := m.sessions[threadID]
-	// V0.goal-rules: at shutdown the notices stay queued for the next fyrd; a
+	// at shutdown the notices stay queued for the next fyrd; a
 	// start now would fail and hide how the run ended.
 	busy := m.closing || m.starting[threadID] != nil || (s != nil && (s.live || len(s.out) > 0))
 	m.mu.Unlock()
@@ -53,8 +53,7 @@ func (m *Manager) feed(threadID string) error {
 // handlers are the callbacks of s's process. The feed's notices are for
 // the thread's own agent (#49): a callback that names a subagent (the CLI
 // names the subagent of a tool call made inside one) takes nothing and
-// leaves the queue as it is; it gets only what waits for that subagent
-// (V0.subagent-admission). The check covers the Stop too. A subagent's stop
+// leaves the queue as it is; it gets only what waits for that subagent. The check covers the Stop too. A subagent's stop
 // is SubagentStop.
 func (m *Manager) handlers(s *session) cli.Handlers {
 	return cli.Handlers{
@@ -97,7 +96,7 @@ func (m *Manager) beforeTool(s *session, c cli.ToolCheck) cli.Verdict {
 	cmd, _ := c.Input["command"].(string)
 	if c.Tool == "Bash" && cmd != "" && onBash != nil && s != nil {
 		bg, _ := c.Input["run_in_background"].(bool)
-		// V0.heavy-hold-in-call: the answer may wait until the command is
+		// the answer may wait until the command is
 		// admitted; the owner's message, Stop or the process's end ends it.
 		held := c.ToolUseID
 		if c.Agent != "" {
@@ -113,11 +112,11 @@ func (m *Manager) beforeTool(s *session, c cli.ToolCheck) cli.Verdict {
 			notes = append(notes, a.Note)
 		}
 	}
-	if n := core.GateNudge(c.Tool, c.Input); n != "" { // V0.143
+	if n := core.GateNudge(c.Tool, c.Input); n != "" {
 		notes = append(notes, n)
 	}
 	if c.Tool == "Bash" && cmd != "" && jobHint != nil && s != nil {
-		if n := jobHint(s.thread, cmd); n != "" { // V0.job-limits
+		if n := jobHint(s.thread, cmd); n != "" {
 			notes = append(notes, n)
 		}
 	}
@@ -138,7 +137,7 @@ func (m *Manager) subagentSeen(s *session, agent string) {
 }
 
 // subagentStopped hears a SubagentStop: what waited for it goes to the
-// thread's agent (V0.subagent-admission).
+// thread's agent.
 func (m *Manager) subagentStopped(s *session, agent string) {
 	if s == nil || agent == "" {
 		return
@@ -163,7 +162,7 @@ func (m *Manager) subagentNote(s *session, agent string) string {
 	return f(s.thread, agent)
 }
 
-// stopHook answers the Stop hook (SPEC 0.5 V0.37): the feed's stop notices
+// stopHook answers the Stop hook: the feed's stop notices
 // (the upkeep of the view and the changes) block the Stop once per run, in
 // one reason, never while background work runs.
 func (m *Manager) stopHook(s *session, c cli.StopCheck) string {
@@ -196,31 +195,32 @@ func (m *Manager) stopHook(s *session, c cli.StopCheck) string {
 }
 
 // toolHook answers the PostToolUse hook: the notices due at a tool call
-// (the wake and next ones, and the upkeep reminders, V0.52) as context.
+// (the wake and next ones, and the upkeep reminders) as context.
 func (m *Manager) toolHook(s *session) string {
 	ns := m.take(s, s.thread, core.AtTool)
 	if len(ns) == 0 {
 		return ""
 	}
 	nt := core.NoticeText(ns)
-	m.ovInject(s, len(nt), len(nt)) // V0.usage-overhead
+	m.ovInject(s, len(nt), len(nt))
 	return nt
 }
 
 // checkpoints are what a process asks its CLI for at start: the merge
 // gate before a Bash call and the subagents' stop always, and the agent
 // feed's Stop and after-tool checks and the context after a compaction
-// (V0.96) only for a process with Fyr's tools, so other processes get no
+//
+//	only for a process with Fyr's tools, so other processes get no
+//
 // extra round trip.
 func checkpoints(feed bool) cli.Checkpoints {
-	// V0.heavy-hold-in-call: the gate may hold a call until it is admitted;
+	// the gate may hold a call until it is admitted;
 	// the CLI's own timeout for it is longer.
 	return cli.Checkpoints{BeforeTool: []string{"Bash"}, BeforeToolTimeout: GateHookTimeout * time.Second,
 		SubagentStop: true, Stop: feed, AfterTool: feed, Compacted: feed}
 }
 
-// compactHook answers the SessionStart hook after a compaction (SPEC V0.96
-// (5)): one line per open change, so the agent keeps the changes' ids.
+// compactHook answers the SessionStart hook after a compaction: one line per open change, so the agent keeps the changes' ids.
 func (m *Manager) compactHook(s *session) string {
 	t, ok := m.host.Thread(s.thread)
 	if !ok {

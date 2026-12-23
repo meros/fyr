@@ -1,4 +1,4 @@
-// V0.guard-swap: a full agents swap cap reads as full, and a freeze moves the
+// a full agents swap cap reads as full, and a freeze moves the
 // frozen work's anonymous memory to swap within the room the cap leaves.
 package cgroup
 

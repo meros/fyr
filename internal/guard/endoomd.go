@@ -1,6 +1,6 @@
 package guard
 
-// V0.oomd-frozen-work: past oomd's limit the guard ends work before oomd ends
+// past oomd's limit the guard ends work before oomd ends
 // a thread. On 27 Nov the agents' swap was full from 11:15 (10.1 of 10.1 GB),
 // so freezing freed no memory (frozen pages had nowhere to go), and oomd
 // killed six thread scopes in 13 minutes, each with its agent. It picks by
@@ -13,11 +13,11 @@ package guard
 // the guard kills one thread's heavy work, never its agent: the frozen work
 // that holds most (it makes no progress, and ending it frees its swap too),
 // else the running heavy work that holds most, the oldest last, never a
-// service (V0.guard-priority: the lowest project rank first, and the oldest
+// service (the lowest project rank first, and the oldest
 // of the highest rank last). The thread is told, and its agent can run it
 // again.
 //
-// V0.oomd-oldest: the oldest was never ended, so one always runs. On 30 Nov
+// the oldest was never ended, so one always runs. On 30 Nov
 // at 11:21 the only heavy work was one thread's pre-push check, which grew to
 // 7.8 GB; the guard logged that it had nothing to end but the oldest for 23 s,
 // and oomd then killed that thread's scope, its agent with it. oomd takes the
@@ -51,7 +51,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 		return false
 	}
 	owner, und, cmd, frozen, best := "", false, "", -1, uint64(0)
-	// V0.guard-priority: the lowest project rank first, then the most memory.
+	// the lowest project rank first, then the most memory.
 	lower := func(th string, m uint64) bool {
 		if owner == "" {
 			return true
@@ -76,7 +76,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 			ths = append(ths, th)
 		}
 		slices.Sort(ths)
-		oldest := keeper(heavy, t.rank) // V0.guard-priority: the oldest of the highest rank
+		oldest := keeper(heavy, t.rank) // the oldest of the highest rank
 		pick := func(th string) {
 			owner, best = th, v.Mem(th)
 			held := slices.ContainsFunc(t.in.Held, func(h resource.Holder) bool { return h.Owner == th && !h.Priority })
@@ -99,7 +99,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 			}
 		}
 		if owner == "" && oldest != "" && !v.Service(oldest) {
-			pick(oldest) // V0.oomd-oldest: else oomd takes its agent too
+			pick(oldest) // else oomd takes its agent too
 		}
 	}
 	if owner == "" {
@@ -140,7 +140,7 @@ func (t *tick) endBeforeOomd(sig resource.Signals) bool {
 	st.OverOomd = time.Time{} // the next one waits OomdEndAfter again, for this kill to free memory
 	t.log("guard: ended %s thread=%s before oomd: over its limit for %s cmd=%q frozen=%t procs=%d mem=%s %s", kind, owner, over, cmd, frozen >= 0, n, resource.GB(float64(best)), SignalsLine(sig))
 	t.record(resource.GuardEvent{At: now, Kind: "ended", Work: work, Thread: owner}, sig)
-	t.emit(Decision{Kind: HoldKilled, Thread: owner, Entry: cmd}) // V0.killed-job-wake
+	t.emit(Decision{Kind: HoldKilled, Thread: owner, Entry: cmd})
 	t.notify(owner, map[string]any{"ended": cmd, "work": und})
 	return true
 }

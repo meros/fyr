@@ -1,7 +1,7 @@
-// Package mergetrain is the plan of a merge train (V0.merge-train, SPEC 8.4):
+// Package mergetrain is the plan of a merge train (SPEC 8.4):
 // which PRs of a repo form one, in what order, and how a red train is halved
 // until the PR that breaks it is found. It runs nothing: the engine runs the
-// repo's gate (scripts/merge-queue.sh, V0.merge-queue) and asks this package
+// repo's gate (scripts/merge-queue.sh) and asks this package
 // what to run next.
 package mergetrain
 
@@ -32,7 +32,7 @@ type Member struct {
 	Thread  string    `json:"thread"`
 	AskedAt time.Time `json:"askedAt"`
 	// Main is set on a PR that joins because its green ran on an older
-	// main (V0.fresh-ci): the main it is stale against.
+	// main: the main it is stale against.
 	Main string `json:"main,omitempty"`
 }
 
@@ -47,8 +47,7 @@ func (m Member) Key() string {
 
 // Form picks the next train of one repo from its candidates: the ones not
 // already tested on their head (seen), oldest ask first, at most MaxMembers.
-// nil when fewer than MinPile are left, unless one of them is a stale green
-// (V0.fresh-ci): it has no runner job to wait for, so it never waits for a
+// nil when fewer than MinPile are left, unless one of them is a stale green: it has no runner job to wait for, so it never waits for a
 // pile-up.
 func Form(cands []Member, seen func(Member) bool) []Member {
 	var out []Member
@@ -101,7 +100,7 @@ type Result struct {
 	// Left are the PRs the script left out for a conflict.
 	Left []int
 	// Skipped are the PRs the script did not try, with why (a base that is
-	// not main, V0.merge-queue (4)): not tested, and not to blame.
+	// not main): not tested, and not to blame.
 	Skipped map[int]string
 	// NoneMerged: no PR merged cleanly, or none was left to test, so no
 	// gate ran.
@@ -110,7 +109,7 @@ type Result struct {
 	Err error
 	// Tail is the end of its output, for the owner.
 	Tail string
-	// Main is the origin/main the train was built on (V0.fresh-ci).
+	// Main is the origin/main the train was built on.
 	Main string
 }
 
@@ -119,7 +118,7 @@ var prNum = regexp.MustCompile(`#(\d+)`)
 var mainLine = regexp.MustCompile(`(?m)^merge-queue: main ([0-9a-f]{40})\s*$`)
 var skipLine = regexp.MustCompile(`(?m)^merge-queue: left out #(\d+): (.*)$`)
 
-// Parse reads the script's output and exit code (V0.merge-queue's lines).
+// Parse reads the merge-queue script's output and exit code.
 func Parse(out string, exit int) Result {
 	r := Result{OK: exit == 0, NoneMerged: strings.Contains(out, "merge-queue: no PR merged cleanly") || strings.Contains(out, "merge-queue: no PR to test")}
 	for _, m := range skipLine.FindAllStringSubmatch(out, -1) {

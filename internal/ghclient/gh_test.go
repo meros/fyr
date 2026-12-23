@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// V0.review-hangs (5): gh's stderr (an update notice) never reaches the
+// gh's stderr (an update notice) never reaches the
 // output a caller parses as JSON or as an HTTP head; it is in the error of
 // a failed run.
 func TestGhKeepsStderrOutOfOutput(t *testing.T) {

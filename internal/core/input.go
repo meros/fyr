@@ -164,7 +164,7 @@ type InputKind struct {
 	// happened. It never does work: work is an Effect.
 	Reduce func(r Rec, in Input, now time.Time) (Result, error)
 	// Touch marks the thread updated even when only the view changed (the
-	// owner's commands, V0.5).
+	// owner's commands).
 	Touch bool
 	// Untouched keeps the thread's UpdatedAt even when it changes: a
 	// repair, not news.

@@ -1,4 +1,4 @@
-// Package resource is the resource guard's vocabulary (V0.guard-mechanism):
+// Package resource is the resource guard's vocabulary:
 // the host's signals, a job's need, the pool's holders and the guard's
 // published view. The mechanism (internal/cgroup, the process table) and the
 // policy (slots, admission, the engine's guard) both speak it, so the
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Signals are the host's measures the rules read (V0.142).
+// Signals are the host's measures the rules read.
 type Signals struct {
 	// Provider is "" without one: then the fixed count holds.
 	Provider string
@@ -25,44 +25,42 @@ type Signals struct {
 	// Stall is the memory stall level; "" when unknown.
 	Stall Stall
 	// AgentsStall is the level of the agents' own memory stall; "" where it
-	// cannot be read apart from the host's (V0.load-tuning).
+	// cannot be read apart from the host's.
 	AgentsStall Stall
 	// Triggered: the PSI trigger on the agents' memory.pressure fired
-	// within TriggerFresh, so AgentsStall reads critical whatever avg10 says
-	// (V0.freeze-fast-class-name).
+	// within TriggerFresh, so AgentsStall reads critical whatever avg10 says.
 	Triggered bool
 	// OwnLimits names the cgroups held at their own memory.high whose stall
 	// AgentsStall leaves out, and AgentsFull is the agents' full stall
-	// (avg10, percent) before it did (V0.guard-own-limits); "" and nil when
+	// (avg10, percent) before it did; "" and nil when
 	// none is held.
 	OwnLimits  string
 	AgentsFull *float64
-	// CPU and Memory are the agents' capacity (V0.142); 0 when unknown.
+	// CPU and Memory are the agents' capacity; 0 when unknown.
 	CPU    float64
 	Memory uint64
-	// SwapFull: the agents' swap is at its cap (V0.guard-swap), so the
+	// SwapFull: the agents' swap is at its cap, so the
 	// kernel can reclaim only their page cache.
 	SwapFull bool
 	// AgentsMem is what the agents hold now (agents/memory.current, or the
-	// sum of the process trees); 0 when unknown. V0.guard-wake: the guard
+	// sum of the process trees); 0 when unknown. the guard
 	// wakes a frozen job when it fits under the cap learned from it.
 	AgentsMem uint64
 	// Growth is what the admitted jobs may still grow: the sum over the
 	// holders of max(0, predicted peak − what they grew since their grant).
-	// Admission fills it, not the host (V0.admission-memory): decision 0029
+	// Admission fills it, not the host: decision 0029
 	// section 3 rule 3 takes it off the headroom, so a job admitted at 3 % of
 	// its 45 % peak does not leave the other 42 % to the next one.
 	Growth uint64
 	// UnitStall is the full memory stall (avg10, percent) on the unit
 	// systemd-oomd watches, nil when unread; OomdLimit is oomd's limit on it
-	// in percent, 0 for none or unknown (V0.oomd-guard). V0.guard-agents-stall:
-	// near the limit the guard does not wait to freeze more.
+	// in percent, 0 for none or unknown. near the limit the guard does not wait to freeze more.
 	UnitStall *float64
 	OomdLimit float64
 }
 
 // Reserve is the share of the agents' memory that must stay free: twice
-// p's while their swap is full (V0.guard-swap). Then nothing they hold can
+// p's while their swap is full. Then nothing they hold can
 // move to swap and what reads as free is the code they run; on 19 Nov the
 // agents re-read it at 2.4 GB/s with 12 % "free".
 func (s Signals) Reserve(p Policy) float64 {
@@ -73,10 +71,9 @@ func (s Signals) Reserve(p Policy) float64 {
 }
 
 // Critical says the host's memory stall or the agents' own is critical, and
-// why. V0.guard-agents-stall: the agents' stall is what systemd-oomd compares
+// why. the agents' stall is what systemd-oomd compares
 // against its limit (decision 0032: the agents at 53 % while the desktop read
-// 0.1 %), so it counts on its own; the host's stays a trigger too
-// (V0.load-tuning).
+// 0.1 %), so it counts on its own; the host's stays a trigger too.
 func (s Signals) Critical() (bool, string) {
 	switch {
 	case s.Stall == StallCritical:
@@ -89,13 +86,12 @@ func (s Signals) Critical() (bool, string) {
 
 // TriggerFresh is how long a firing of the PSI trigger (10 % full stall in
 // 2 s, the critical level) counts as the agents' critical stall, whatever
-// avg10 says: avg10 lags it by tens of seconds (V0.freeze-fast-class-name; on
+// avg10 says: avg10 lags it by tens of seconds (on
 // 20 Nov the trigger fired at 07:32:12 and avg10 read critical at 07:33:01).
 const TriggerFresh = 20 * time.Second
 
 // Fresh applies a trigger that fired at at: within TriggerFresh of now the
-// agents' stall is critical. A zero at is no trigger. V0.guard-own-limits:
-// nor is a trigger while the read taken on it (fyrd reads the signals again
+// agents' stall is critical. A zero at is no trigger. nor is a trigger while the read taken on it (fyrd reads the signals again
 // when the trigger fires) finds the stall in cgroups held at their own
 // memory.high (OwnLimits): the trigger watches the slice, and their stall is
 // the slice's.
@@ -107,8 +103,7 @@ func (s Signals) Fresh(at, now time.Time) Signals {
 }
 
 // OomdNearMargin is how close (percentage points) the unit's stall may come
-// to oomd's limit before the guard stops waiting between freezes
-// (V0.guard-agents-stall); the same as cgroup.OomdNearMargin, at which it logs.
+// to oomd's limit before the guard stops waiting between freezes; the same as cgroup.OomdNearMargin, at which it logs.
 const OomdNearMargin = 10.0
 
 // NearOomd says the unit's stall is within OomdNearMargin of oomd's limit;
@@ -138,7 +133,7 @@ func (s Signals) MemoryWhy() string {
 	return why
 }
 
-// Stall is a memory stall level (V0.142).
+// Stall is a memory stall level.
 type Stall string
 
 // The levels.
@@ -159,9 +154,9 @@ type Policy struct {
 // DefaultPolicy is decision 0029's: 1.5× and 10 %.
 var DefaultPolicy = Policy{SlowdownMax: 1.5, MemoryReserve: 0.10}
 
-// V0.163: a job needs two things of its host, CPU and memory, checked
+// a job needs two things of its host, CPU and memory, checked
 // separately, so a CPU-heavy job runs next to a memory-heavy one. Every
-// share is of what the host gives its agents (its capacity, V0.142 (1)).
+// share is of what the host gives its agents (its capacity).
 
 // Need is a job's learned (or live) use: demand in cores, peak in bytes.
 type Need struct {
@@ -196,7 +191,7 @@ func Prior(s Signals, n int) Need {
 }
 
 // Factors are the budget per resource as a share of the host's capacity
-// (1 is all of it); the AIMD controller moves them (V0.154, V0.163).
+// (1 is all of it); the AIMD controller moves them.
 type Factors struct {
 	CPU float64 `json:"cpu"`
 	Mem float64 `json:"mem"`
@@ -211,21 +206,19 @@ func Pct(share float64) float64 { return float64(int(share*100 + 0.5)) }
 // GB is bytes as "2.6 GB".
 func GB(b float64) string { return fmt.Sprintf("%.1f GB", b/1e9) }
 
-// Extra is the use of a thread that runs heavy work Fyr did not admit
-// (V0.164): one more Need in the budget beside the admitted jobs, and not one
+// Extra is the use of a thread that runs heavy work Fyr did not admit: one more Need in the budget beside the admitted jobs, and not one
 // of them: "one job always runs" looks at the admitted jobs only. A thread's
 // own use does not count against its own request (Owner is the thread).
 type Extra struct {
 	Owner string
 	Name  string // what the wait reason calls it: the thread's title
 	Need  Need
-	// Service: a running service's reservation (V0.services-not-jobs), not
+	// Service: a running service's reservation, not
 	// undeclared work; the wait reason says so.
 	Service bool
 }
 
-// DecideWith is Decide with the undeclared use of other threads counted
-// (V0.164): added to what the held jobs use, except headOwner's own, which its
+// DecideWith is Decide with the undeclared use of other threads counted: added to what the held jobs use, except headOwner's own, which its
 
 // LearnRuns is how many runs a class needs before its need may fall under
 // the prior (decision 0029 S3).
@@ -236,7 +229,7 @@ const MinShare = 0.02
 
 // NeedOf is a class's need from its learned measures (demand in cores, peak
 // in bytes): bounded to MinShare–1 of the host per resource, and under
-// LearnRuns runs never below the prior (V0.163; was CostOf's one number).
+// LearnRuns runs never below the prior (was CostOf's one number).
 func NeedOf(demand float64, peak uint64, runs int, s Signals, n int) Need {
 	if s.CPU <= 0 || s.Memory == 0 {
 		return Prior(s, n)

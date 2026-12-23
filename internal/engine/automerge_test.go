@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// SPEC V0.102: the owner opts a repo in to auto-merge; then an agent's merge
+// the owner opts a repo in to auto-merge; then an agent's merge
 // ask merges with no press once its head is green, and the setting outlives
 // a restart. A repo not in the setting waits for the owner as before.
 func TestAutoMergeByRepoSetting(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAutoMergeByRepoSetting(t *testing.T) {
 		t.Fatalf("ran %+v", call)
 	}
 	eventually(t, "the thread says it", func() bool { return hasEvent(h.events(id), "effect.result", "Auto-approved") })
-	// V0.200: the merge sends no push, whatever state it leaves.
+	// the merge sends no push, whatever state it leaves.
 	eventually(t, "the merged thread is quiet", func() bool {
 		for _, d := range h.e.Snapshot() {
 			if d.ID == id {
@@ -95,7 +95,7 @@ func TestAutoMergeByRepoSetting(t *testing.T) {
 	}
 }
 
-// SPEC V0.205 (1), (2): while the agent runs, an ask in a repo of the setting
+// while the agent runs, an ask in a repo of the setting
 // is not in Needs you, and it is the owner's again when the repo is turned off.
 func TestSelfMergingAskReadsWorking(t *testing.T) {
 	t.Parallel()

@@ -38,7 +38,7 @@ func TestLiveFixtureLoads(t *testing.T) {
 	}
 }
 
-// A scratch fyrd gets no FYR_* variable (#167, V0.131), whatever the test
+// A scratch fyrd gets no FYR_* variable (#167), whatever the test
 // process has: a scratch fyrd that inherited FYR_RUNNER once killed the live
 // threads.
 func TestScratchEnvironmentHasNoFYRVariables(t *testing.T) {

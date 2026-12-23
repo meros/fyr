@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.thread-claims: the precedence, written out. A change of ClaimOrder is a
+// the precedence, written out. A change of ClaimOrder is a
 // change of where threads stand, so it is made here too.
 func TestClaimOrderIsPinned(t *testing.T) {
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestEachClaimAloneAgrees(t *testing.T) {
 		if got := NeedsOwnerAt(th, now); got != needs {
 			t.Errorf("%s: NeedsOwnerAt %v, want %v", c.kind, got, needs)
 		}
-		if a.Section == WorkingSec && a.Kind != c.kind { // V0.state-glyphs: the client draws the claim
+		if a.Section == WorkingSec && a.Kind != c.kind { // the client draws the claim
 			t.Errorf("%s: attention kind %q", c.kind, a.Kind)
 		}
 		if a.Section == WorkingSec && a.Reason == "" && a.State == Waiting {

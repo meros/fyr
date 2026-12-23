@@ -58,7 +58,7 @@ exit 1
 	}
 }
 
-// V0.agy-quota-background: when the read's time is up, what agy started (its
+// when the read's time is up, what agy started (its
 // MCP servers) goes with it, not only agy.
 func TestReadUsageTimeoutEndsWhatAgyStarted(t *testing.T) {
 	t.Parallel()
@@ -75,7 +75,7 @@ func TestReadUsageTimeoutEndsWhatAgyStarted(t *testing.T) {
 	}
 	// Expire the context only after the script has atomically recorded its
 	// child's pid, instead of racing a fixed wall-time timeout against /bin/sh
-	// startup under load (V0.agycli-quota-test-flake).
+	// startup under load.
 	ctx := newLimitCtx()
 	defer ctx.expire()
 	stopWatch := make(chan struct{})

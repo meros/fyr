@@ -1,6 +1,6 @@
 package main
 
-// SPEC V0.180 (#264): fyrd remembers the config it loaded and says when the file
+// fyrd remembers the config it loaded and says when the file
 // changed under it: in daemon.log, /healthz and Settings → Hosts.
 
 import (

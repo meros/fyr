@@ -17,7 +17,7 @@ const (
 	AtTool Point = "tool" // after a tool call: context
 	AtStop Point = "stop" // the run's end: the Stop hook's reason
 	// AtTurn: a message that starts a turn (the owner's, another thread's)
-	// carries every pending notice but the stop ones (V0.95 (1)).
+	// carries every pending notice but the stop ones.
 	AtTurn Point = "turn"
 )
 
@@ -45,7 +45,7 @@ type NoticeRule struct {
 	Urgency Urgency
 	// Budget: the rule speaks for observers or Rules, so its wakes count
 	// against the wake budget when its Input is not the owner's or the
-	// agent's (V0.95 (3)).
+	// agent's.
 	Budget   bool
 	OnReduce func(r Reduced) []Notice
 	OnTake   func(x Taking) []Notice
@@ -54,9 +54,9 @@ type NoticeRule struct {
 // NoticeRules is the table; each row has a test (feed_test.go).
 var NoticeRules = []NoticeRule{
 	{Name: "result", Urgency: Wake, OnReduce: resultNotices},
-	{Name: "result.long", Urgency: Next, OnReduce: longRunNotices}, // V0.run-long-notice-next
+	{Name: "result.long", Urgency: Next, OnReduce: longRunNotices},
 	{Name: "watch", Urgency: Wake, Budget: true, OnReduce: watchNotices},
-	{Name: "watch.dropped", Urgency: Next, OnReduce: watchDroppedNotices}, // V0.settled-overdue-wake
+	{Name: "watch.dropped", Urgency: Next, OnReduce: watchDroppedNotices},
 	{Name: "fact.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return factNotices(r, true) }},
 	{Name: "fact.moves", Urgency: Next, Budget: true, OnReduce: func(r Reduced) []Notice { return factNotices(r, false) }},
 	{Name: "record", Urgency: Next, Budget: true, OnReduce: recordNotices},
@@ -64,30 +64,30 @@ var NoticeRules = []NoticeRule{
 	{Name: "upkeep.reminder", Urgency: Next, OnTake: upkeepReminder},
 	{Name: "owner", Urgency: Next, OnReduce: ownerNotices},
 	{Name: "slot", Urgency: Wake, OnReduce: slotNotices},
-	{Name: "task.quiet", Urgency: Wake, Budget: true, OnReduce: taskQuietNotices},   // V0.195
-	{Name: "task.stopped", Urgency: Next, OnReduce: taskStopNotices},                // V0.stop-ends-background
-	{Name: "task.lost", Urgency: Wake, Budget: true, OnReduce: taskLostNotices},     // V0.lost-process-names-tasks
-	{Name: "task.report", Urgency: Wake, Budget: true, OnReduce: reportLostNotices}, // V0.stall-on-row (2)
+	{Name: "task.quiet", Urgency: Wake, Budget: true, OnReduce: taskQuietNotices},
+	{Name: "task.stopped", Urgency: Next, OnReduce: taskStopNotices},
+	{Name: "task.lost", Urgency: Wake, Budget: true, OnReduce: taskLostNotices},
+	{Name: "task.report", Urgency: Wake, Budget: true, OnReduce: reportLostNotices},
 	{Name: "runrequest", Urgency: Next, OnReduce: runRequestNotices},
-	{Name: "mergetext", Urgency: Wake, OnReduce: mergeTextNotices},                                                           // V0.settle-merge-fixes (1)
-	{Name: "overload.retry", Urgency: Wake, OnReduce: overloadRetryNotices},                                                  // V0.overload-retry
-	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices},                                                  // V0.quota-auto-continue
-	{Name: "goal.restart", Urgency: Wake, OnReduce: goalRestartNotices},                                                      // V0.goal-rules
-	{Name: "hold", Urgency: Wake, OnReduce: holdNotices},                                                                     // V0.hold-and-stopped
-	{Name: "stop.ask", Urgency: Wake, Budget: true, OnReduce: stopAskNotices},                                                // V0.hold-and-stopped
-	{Name: "setup", Urgency: Next, OnReduce: setupNotices},                                                                   // V0.prompt-fits-setup
-	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},                                                         // V0.no-progress
-	{Name: "goal", Urgency: Next, OnReduce: goalNotices},                                                                     // V0.goals-record
-	{Name: "split", Urgency: Next, OnReduce: splitNotices},                                                                   // V0.thread-focus
-	{Name: "train.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, true) }}, // V0.merge-train
+	{Name: "mergetext", Urgency: Wake, OnReduce: mergeTextNotices},
+	{Name: "overload.retry", Urgency: Wake, OnReduce: overloadRetryNotices},
+	{Name: "quota.continue", Urgency: Wake, OnReduce: quotaContinueNotices},
+	{Name: "goal.restart", Urgency: Wake, OnReduce: goalRestartNotices},
+	{Name: "hold", Urgency: Wake, OnReduce: holdNotices},
+	{Name: "stop.ask", Urgency: Wake, Budget: true, OnReduce: stopAskNotices},
+	{Name: "setup", Urgency: Next, OnReduce: setupNotices},
+	{Name: "noprogress", Urgency: Next, OnReduce: noProgressNotices},
+	{Name: "goal", Urgency: Next, OnReduce: goalNotices},
+	{Name: "split", Urgency: Next, OnReduce: splitNotices},
+	{Name: "train.blocks", Urgency: Wake, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, true) }},
 	{Name: "train.moves", Urgency: Next, Budget: true, OnReduce: func(r Reduced) []Notice { return trainNotices(r, false) }},
 }
 
 // EventSlot is the event of a slot for a heavy job that became the
-// thread's (V0.86).
+// thread's.
 const EventSlot = "slot"
 
-// frozenFor names how long the work was frozen (V0.guard-wake, decision 0036
+// frozenFor names how long the work was frozen (decision 0036
 // E6), so the agent can tell a timeout the freeze caused from a real failure.
 func frozenFor(d map[string]any) string {
 	f := str(d["frozen"])
@@ -106,16 +106,16 @@ func slotNotices(r Reduced) []Notice {
 		if ev.Type != EventSlot {
 			continue
 		}
-		if txt, ok := d["leftovers"].(string); ok { // V0.176
+		if txt, ok := d["leftovers"].(string); ok {
 			out = append(out, Notice{About: "thread", Key: "leftovers", Urgency: Next, What: txt + ". Clean up what you start, prefer a timeout, and for a process that must stay call mcp__fyr__keep_process."})
 			continue
 		}
 		if why, ok := d["paused"].(string); ok && str(d["work"]) != "" {
-			// V0.admission-tidy: no "ask with slot_acquire": V0.209 admits by itself.
+			// No "ask with slot_acquire": the gate admits automatically.
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr paused your undeclared heavy work (`%s`): memory is short on this host (%s). Its processes are frozen, not killed, and resume when memory has recovered for 30 s, or after 10 min unless memory still stalls critically then. A timeout inside the job may fire after it resumes; check its result.", str(d["work"]), why)})
 			continue
 		}
-		if d["waits"] == true { // V0.oomd-guard (decision 0036 E2)
+		if d["waits"] == true { // decision 0036 E2
 			what := "Your heavy job"
 			if d["work"] == true {
 				what = "Your heavy work"
@@ -123,7 +123,7 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: what + " stays frozen past 10 min: memory still stalls critically on this host, and thawing it now would make that worse. It resumes when the stall eases, and its own end reports its result; no other message comes for it."})
 			continue
 		}
-		if class, ok := d["killed"].(string); ok { // V0.rerun-classes (decision 0036 (F))
+		if class, ok := d["killed"].(string); ok { // decision 0036 (F)
 			what := "heavy job"
 			if d["work"] == true {
 				what = "heavy work"
@@ -131,7 +131,7 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`) to free memory on this host: the owner marked it rerunnable. Its failure or exit 137 came from that, not from your change. Fyr tells you in a [Fyr] message when memory has recovered and it fits; run the command again then. Do other work meanwhile or end your turn.", what, class)})
 			continue
 		}
-		if cmd, ok := d["ended"].(string); ok { // V0.oomd-frozen-work
+		if cmd, ok := d["ended"].(string); ok {
 			what := "heavy job"
 			if d["work"] == true {
 				what = "heavy work"
@@ -139,15 +139,15 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: fmt.Sprintf("Fyr killed your %s (`%s`): the agents' memory stalled past systemd-oomd's limit, and oomd would have ended this whole thread, you with it, within seconds. Its failure or exit 137 came from that, not from your change. Fyr tells you in a [Fyr] message when memory has recovered and it fits; run it again then if you need it. Do other work meanwhile or end your turn.", what, cmd)})
 			continue
 		}
-		if group, ok := d["oom"].(string); ok { // V0.oom-group-job
+		if group, ok := d["oom"].(string); ok {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: MemoryKilledText(group, str(d["by"]), str(d["class"]), str(d["peak"]), str(d["reached"]), d["procs"])})
 			continue
 		}
-		if why, ok := d["restarted"].(string); ok && d["retry"] == true { // V0.gate-hold-restart
+		if why, ok := d["restarted"].(string); ok && d["retry"] == true {
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: RestartHeldText(why)})
 			continue
 		}
-		if d["retry"] == true { // V0.guard-wake (decision 0036 E1)
+		if d["retry"] == true { // decision 0036 E1
 			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Wake, What: HeldRetryText(str(d["agent"]), str(d["agentType"]), str(d["rerun"]))})
 			continue
 		}
@@ -174,7 +174,7 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.memory", Urgency: Next, Ephemeral: true, What: fmt.Sprintf("Memory is short on this host (%s); your job grew %.1f GB since its slot was granted, the most of the running jobs. New heavy jobs wait until memory recovers; nothing is stopped. If you can, finish or shrink the job.", why, float64(grew)/1e9)})
 			continue
 		}
-		if class, ok := d["cancelled"].(string); ok { // V0.heavy-queue: the owner's Cancel
+		if class, ok := d["cancelled"].(string); ok { // the owner's Cancel
 			out = append(out, Notice{About: "thread", Key: "slot", Urgency: Wake, What: CancelledText(class)})
 			continue
 		}
@@ -190,7 +190,7 @@ func slotNotices(r Reduced) []Notice {
 // agent it is for the actor that was refused, the thread's own agent or the
 // subagent itself at its next tool call; with one it tells the thread's agent
 // that the subagent it names was refused the job and has ended without
-// running it (V0.subagent-admission).
+// running it.
 func AdmittedText(kind, agent, agentType string) string {
 	if agent == "" {
 		return "Your " + kind + " job is admitted now: run the command again."
@@ -199,9 +199,8 @@ func AdmittedText(kind, agent, agentType string) string {
 }
 
 // HeldRetryText is the line that memory has recovered for a heavy command
-// the gate held, worded as AdmittedText (V0.subagent-admission). killed names
-// the job Fyr killed when that, not a held command, is what waits
-// (V0.killed-job-wake).
+// the gate held, worded as AdmittedText. killed names
+// the job Fyr killed when that, not a held command, is what waits.
 func HeldRetryText(agent, agentType, killed string) string {
 	if killed != "" {
 		return "Memory has recovered on this host: run the heavy job Fyr killed (`" + killed + "`) again if you still need it."
@@ -213,7 +212,7 @@ func HeldRetryText(agent, agentType, killed string) string {
 }
 
 // RestartHeldText wakes an agent whose heavy command the gate held (why)
-// when Fyr restarted (V0.gate-hold-restart): the hold and the wake it
+// when Fyr restarted: the hold and the wake it
 // promised ended with the last host, so no other message comes.
 func RestartHeldText(why string) string {
 	what := "Fyr restarted while it held your heavy command back"
@@ -234,13 +233,13 @@ func SubagentName(agent, agentType string) string {
 // project runs the reduce rules on one reduce and queues their notices. It
 // returns the effect that wakes the agent when a notice may start a turn:
 // a new one, a pending one on a thread that was just revived, or one the
-// wake budget held back, at the clock (V0.95 (3)). It also returns a
-// milestone event for each fact it tells (V0.thread-milestones): the thread's
+// wake budget held back, at the clock. It also returns a
+// milestone event for each fact it tells: the thread's
 // log shows the owner what the agent heard (merged, reached dev, CI failed).
 func project(r Reduced) ([]Effect, []Event) {
 	t, now := r.After, r.Now
 	if r.In.Source == FromOwner && r.In.Kind == "thread.send" {
-		t.Feed.Woke = nil // V0.95 (3): the owner's message resets the budget
+		t.Feed.Woke = nil // the owner's message resets the budget
 	}
 	budget := r.In.Source != FromOwner && r.In.Source != FromAgent
 	added := false
@@ -257,12 +256,12 @@ func project(r Reduced) ([]Effect, []Event) {
 				continue
 			}
 			// The loop guard: the agent's own Input. Another thread's agent (a
-			// resume, V0.hold-and-stopped) is not this one.
+			// resume) is not this one.
 			n.Self = n.Self || r.In.Source == FromAgent && (r.In.From == "" || r.In.From == t.ID)
 			n.Budget = rule.Budget && budget
 			n.At = now
 			if t.Feed.said(n, now) {
-				continue // V0.95 (2): said on this head already
+				continue // said on this head already
 			}
 			if ev, ok := milestone(rule.Name, n); ok {
 				evs = append(evs, ev)
@@ -279,7 +278,7 @@ func project(r Reduced) ([]Effect, []Event) {
 	return []Effect{{Kind: EffectFeed}}, evs
 }
 
-// milestone is the log's line of a fact notice (V0.thread-milestones): a
+// milestone is the log's line of a fact notice: a
 // change merged, reached a stage, or its CI, review or deploy moved. Only
 // the fact rules make one; the rest of the feed is the agent's business.
 func milestone(rule string, n Notice) (Event, bool) {
@@ -300,9 +299,8 @@ func milestone(rule string, n Notice) (Event, bool) {
 }
 
 // result.long: a pressed run request still runs after LongRunAfter. It
-// never starts a turn (V0.run-long-notice-next): it goes with the next
-// delivery, and the result, under the same key, replaces it while queued
-// (V0.run-long-notice (3)).
+// never starts a turn: it goes with the next
+// delivery, and the result, under the same key, replaces it while queued.
 func longRunNotices(r Reduced) []Notice {
 	var out []Notice
 	for _, ev := range r.Events {
@@ -318,10 +316,10 @@ func longRunNotices(r Reduced) []Notice {
 }
 
 // result: the result of an effect the agent asked for, or of an action
-// anyone pressed on its records (V0.60 (4)).
+// anyone pressed on its records.
 func resultNotices(r Reduced) []Notice {
 	var out []Notice
-	refused := false // V0.136: merge.refused is the one notice of a failed merge
+	refused := false // merge.refused is the one notice of a failed merge
 	for _, ev := range r.Events {
 		refused = refused || ev.Type == "merge.refused"
 	}
@@ -349,7 +347,7 @@ func resultNotices(r Reduced) []Notice {
 			root, _ := d["root"].(bool)
 			n := Notice{About: "thread", Key: fmt.Sprintf("result:thread:%v", d["action"]),
 				What: requestResultText(str(d["why"]), root, ok, exit, str(d["output"]))}
-			if d["settles"] == true { // V0.delivered: the card was the agent's last step
+			if d["settles"] == true { // the card was the agent's last step
 				n.Urgency = Next
 			}
 			out = append(out, n)
@@ -358,15 +356,15 @@ func resultNotices(r Reduced) []Notice {
 			exit, _ := d["exit"].(int)
 			n := Notice{About: aboutOn(d["on"]), Key: fmt.Sprintf("result:%v:%v", d["on"], d["action"]),
 				What: ranText(fmt.Sprint(d["label"]), fmt.Sprint(d["title"]), ok, exit, str(d["output"]))}
-			if d["settles"] == true || str(d["then"]) != "" { // V0.merge-settle, V0.merge-then-stage
+			if d["settles"] == true || str(d["then"]) != "" {
 				n.Urgency = Next
 			}
 			out = append(out, n)
-		case ev.Type == "decision.closed" && d["cancelled"] == true && d["asked"] == true: // V0.ask-cancel
+		case ev.Type == "decision.closed" && d["cancelled"] == true && d["asked"] == true:
 			out = append(out, Notice{About: "thread", Key: "result:ask:" + str(d["id"]), What: askCancelText(str(d["answer"]))})
-		case ev.Type == "decision.closed" && d["asked"] == true: // V0.ask-tool
+		case ev.Type == "decision.closed" && d["asked"] == true:
 			out = append(out, Notice{About: "thread", Key: "result:ask:" + str(d["id"]), What: askAnswerText(str(d["answer"]))})
-		case ev.Type == "decision.closed" && d["gate"] == true: // V0.136, V0.merge-gate-notice
+		case ev.Type == "decision.closed" && d["gate"] == true:
 			args, _ := d["args"].(map[string]any)
 			n := Notice{About: "thread", Key: "result:" + str(d["action"]) + ":" + target(args),
 				What: fmt.Sprintf("%s%s: %s. Next: %s.", mergeGateNoticePrefix, target(args), str(d["reason"]), mergeGateNext(str(d["next"]), true))}
@@ -379,14 +377,14 @@ func resultNotices(r Reduced) []Notice {
 			args, _ := d["args"].(map[string]any)
 			landedWake := d["landed"] == true && d["settles"] != true && str(d["then"]) == ""
 			what := fmt.Sprintf("Your request %s on %s is void: %s. Do not ask again.", action, target(args), str(d["reason"]))
-			if landedWake { // V0.external-merge-void-wake: match Fyr-executed pr.merge
+			if landedWake { // match Fyr-executed pr.merge
 				what = fmt.Sprintf("Your request %s on %s is void: %s (merged outside Fyr). Do not ask again; continue any post-merge work or call settle_request if nothing is left.", action, target(args), str(d["reason"]))
 			}
 			n := Notice{About: "thread", Key: "result:" + action + ":" + target(args), What: what}
 			if c, _ := args["change"].(string); c != "" {
 				n.About = "change:" + c
 			}
-			if d["done"] == true && !landedWake { // V0.quiet-void-notyet (1), V0.external-merge-void-wake
+			if d["done"] == true && !landedWake {
 				n.Urgency = Next
 			}
 			out = append(out, n)
@@ -408,10 +406,10 @@ func resultNotices(r Reduced) []Notice {
 				declined, _ := d["declined"].(bool)
 				n.What = requestText(action, args, ok, declined, str(d["text"]))
 			}
-			if stage := str(d["then"]); stage != "" { // V0.merge-then-stage
+			if stage := str(d["then"]); stage != "" {
 				n.What += " " + thenWakeText(stage)
 			}
-			if d["settles"] == true || str(d["then"]) != "" || d["notYet"] == true { // V0.merge-settle: the agent said nothing is left; V0.quiet-void-notyet (2): the owner said wait
+			if d["settles"] == true || str(d["then"]) != "" || d["notYet"] == true { // the agent said nothing is left; the owner said wait
 				n.Urgency = Next
 			}
 			out = append(out, n)
@@ -442,7 +440,7 @@ func ranText(label, title string, ok bool, exit int, out string) string {
 
 // requestText is the sentence for the result of the agent's request.
 func requestText(action string, args map[string]any, ok, declined bool, text string) string {
-	what := action // V0.one-tool-vocabulary: every ask is a change_request
+	what := action // every ask is a change_request
 	if ask, isAsk := strings.CutPrefix(action, "change."); isAsk {
 		what = ask
 	}
@@ -450,10 +448,10 @@ func requestText(action string, args map[string]any, ok, declined bool, text str
 	switch {
 	case ok:
 		status = "succeeded"
-	case declined && text != "": // V0.decline-reason: the owner's reason, whole
+	case declined && text != "": // the owner's reason, whole
 		return text
 	case declined:
-		// V0.decline-reason: a plain decline (an older client) has no reason; asking why costs the owner a press.
+		// a plain decline (an older client) has no reason; asking why costs the owner a press.
 		wait := "wait for the owner's message"
 		if action == FyrMerge {
 			wait += ", or for a new head that needs a new ask"
@@ -505,7 +503,7 @@ func watchNotices(r Reduced) []Notice {
 }
 
 // watch.dropped: a wake-up that came due while the thread was settled was
-// dropped (V0.settled-overdue-wake); the agent reads it at its next run.
+// dropped; the agent reads it at its next run.
 func watchDroppedNotices(r Reduced) []Notice {
 	var out []Notice
 	for _, ev := range r.Events {
@@ -528,7 +526,7 @@ func watchDroppedNotices(r Reduced) []Notice {
 }
 
 // quota.continue: Fyr automatically continued a quota-stopped thread after its
-// reset time passed (V0.quota-auto-continue).
+// reset time passed.
 func quotaContinueNotices(r Reduced) []Notice {
 	var out []Notice
 	for _, ev := range r.Events {
@@ -545,8 +543,7 @@ func quotaContinueNotices(r Reduced) []Notice {
 	return out
 }
 
-// overload.retry: Fyr retried a thread a passing provider failure stopped
-// (V0.overload-retry).
+// overload.retry: Fyr retried a thread a passing provider failure stopped.
 func overloadRetryNotices(r Reduced) []Notice {
 	var out []Notice
 	for _, ev := range r.Events {
@@ -621,11 +618,11 @@ func factNotices(r Reduced, blocks bool) []Notice {
 			}
 			said := state
 			if threadsOnly(&k) {
-				// V0.review-thread-notice: name the count; threads resolved
+				// name the count; threads resolved
 				// and new ones left on the same head are news again.
 				state, said = k.Reason, k.Reason+"@"+k.At.UTC().Format(time.RFC3339Nano)
 			}
-			// V0.project-playbook: a stage reached says where to look at it.
+			// a stage reached says where to look at it.
 			if env, ok := strings.CutPrefix(string(k.Type), condDeployPrefix); ok && k.Status == CondOK {
 				for _, ev := range c.Evidence {
 					if ev.Kind == "deployment" && ev.Title == env && ev.URL != "" {
@@ -661,7 +658,7 @@ func factNotices(r Reduced, blocks bool) []Notice {
 		}
 		if state != "" {
 			// One key per change: "PR #12: merged → live" is one line. An
-			// end is done, not a failure: next (V0.95 (1)).
+			// end is done, not a failure: next.
 			key := "phase:" + c.ID
 			out = append(out, Notice{About: about, Key: key, Subject: changeName(c), States: []string{state}, Urgency: Next, said: key + "@" + changeHead(c), state: state})
 		}
@@ -731,7 +728,7 @@ func ownerNotices(r Reduced) []Notice {
 		return "not settled"
 	}
 	if s := settle(a); s != settle(b) {
-		// V0.89: a settle needs nothing from the agent, so it never wakes it
+		// a settle needs nothing from the agent, so it never wakes it
 		// (settle when merged leaves the thread awake). Unsettle wakes.
 		out = append(out, Notice{About: "thread", Key: "owner:settle", Subject: "The owner set this thread", States: []string{s}, Self: s != "not settled"})
 	}
@@ -745,14 +742,14 @@ func ownerNotices(r Reduced) []Notice {
 			}
 			add("end:"+c.ID, what+". Fyr no longer watches it; open a new change with another key if the work goes on.")
 		}
-		// V0.84: Not now and its Undo.
+		// Not now and its Undo.
 		switch {
 		case c.Parked != nil && (was == nil || was.Parked == nil):
 			add("park:"+c.ID, fmt.Sprintf("The owner set %s to Not now: it is not in Needs you now. It comes back by itself when its head changes or a new failure appears; do not ask about it again until then.", changeName(c)))
 		case c.Parked == nil && was != nil && was.Parked != nil && r.In.Kind == KindChangeUnpark:
 			add("park:"+c.ID, fmt.Sprintf("The owner took back Not now on %s; it needs the owner again.", changeName(c)))
 		}
-		// V0.merge-settle-send: tell the agent when the owner's message cleared
+		// tell the agent when the owner's message cleared
 		// settle: true on a merge ask that is still alive or in flight.
 		if r.In.Kind == "thread.send" && was != nil && was.SettleOnLand != nil && c.SettleOnLand == nil && (mergeAskAlive(a, c) || c.InMerge()) {
 			out = append(out, Notice{
@@ -762,10 +759,10 @@ func ownerNotices(r Reduced) []Notice {
 			})
 		}
 	}
-	if r.In.Kind == KindCancelWake { // V0.wakeups-via-watch; a firing in the same reduce is not a cancel
+	if r.In.Kind == KindCancelWake { // a firing in the same reduce is not a cancel
 		out = append(out, cancelledWakes(b, a)...)
 	}
-	if r.In.Kind == KindCancelWait { // V0.waits-strip
+	if r.In.Kind == KindCancelWait {
 		out = append(out, cancelledWaits(b, a, r.Now)...)
 	}
 	if (a.ArchivedAt != nil) != (b.ArchivedAt != nil) {
@@ -778,12 +775,11 @@ func ownerNotices(r Reduced) []Notice {
 	return out
 }
 
-// The upkeep sentences (SPEC 0.5 V0.37, V0.52). They name what to update
-// and never dictate a reply. V0.101: the
+// The upkeep sentences. They name what to update
+// and never dictate a reply. the
 // changes are not upkeep any more; Fyr reads them.
 const (
-	// ViewOnText tells a running agent that the owner turned the view on
-	// (V0.107): the view tools work at once; the view's prompt comes with
+	// ViewOnText tells a running agent that the owner turned the view on: the view tools work at once; the view's prompt comes with
 	// the next process, so the sentence carries the essentials.
 	ViewOnText       = "The owner turned the live view on: publish it now with mcp__fyr__view_publish {html or path, state} (a small page pinned above the conversation that shows where your work stands; state.headline is its one-line status), then keep it current with view_state {patch} as items start and finish."
 	ViewStopText     = "Update this thread's live view (view_state or view_publish), or call view_unchanged with a reason, then stop."
@@ -793,8 +789,7 @@ const (
 	ReminderAfter = 4 * time.Minute
 )
 
-// upkeep.stop: the view the agent keeps was not touched in this run
-// (V0.37).
+// upkeep.stop: the view the agent keeps was not touched in this run.
 func upkeepStop(x Taking) []Notice {
 	if x.At != AtStop {
 		return nil
@@ -807,7 +802,7 @@ func upkeepStop(x Taking) []Notice {
 }
 
 // upkeep.reminder: a running turn went ReminderAfter since the latest of the
-// run start, the last touch and the last reminder (V0.52, V0.62).
+// run start, the last touch and the last reminder.
 func upkeepReminder(x Taking) []Notice {
 	t := x.T
 	if x.At != AtTool || t.RunStartedAt == nil {
@@ -865,12 +860,12 @@ func reduceFeedTake(r Rec, in Input, now time.Time) (Result, error) {
 			return Result{}, nil
 		}
 		out = f.take(func(Notice) bool { return true })
-		// V0.95 (3): a turn that only an observer's or a Rule's notice
+		// a turn that only an observer's or a Rule's notice
 		// started is one wake of the budget.
 		if !slices.ContainsFunc(out, func(n Notice) bool { return n.Urgency == Wake && !n.Self && !n.Budget }) {
 			f.Woke = append(f.woke(now), now)
 		}
-		// V0.thread-claims: the notices start a turn, so the thread moves
+		// the notices start a turn, so the thread moves
 		// from the take, not from the turn's first report; until now the row
 		// read Finished in between.
 		markStarting(t, now)
@@ -909,7 +904,7 @@ func reduceFeedTake(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // MemoryKilledText is the one line an agent gets when a kill for memory hit
-// its thread's cgroup (V0.oom-group-job): group is job, undeclared or cli, by
+// its thread's cgroup: group is job, undeclared or cli, by
 // kernel or oomd; class, peak and reached may be empty.
 func MemoryKilledText(group, by, class, peak, reached string, procs any) string {
 	killer := "the kernel's OOM killer"

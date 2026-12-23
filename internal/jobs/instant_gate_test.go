@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.instant-gate-hold: Saw caches the thread's project outside j.mu so
+// Saw caches the thread's project outside j.mu so
 // Qualify resolves "Project: class" on the first call before any sampler tick,
 // and OnLearn reports finished unqualified class names outside j.mu.
 func TestJobsSawCachesProjectAndOnLearnFires(t *testing.T) {

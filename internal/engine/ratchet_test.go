@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/engine/rootrun"
 )
 
-// V0.engine-state-extract: ceilings on Engine's direct struct fields and
+// ceilings on Engine's direct struct fields and
 // declared methods. Lower these whenever another component is extracted; do
 // not raise them to accommodate a new subsystem — extract a self-contained
 // component or subpackage (like Guard, MergeTrain, or internal/engine/rootrun)
@@ -62,7 +62,7 @@ func TestEngineFieldAndMethodCeilings(t *testing.T) {
 	}
 }
 
-// V0.engine-state-extract: Engine embeds *MergeTrain and *rootrun.Root so
+// Engine embeds *MergeTrain and *rootrun.Root so
 // wiring and callers set e.TrainGate / e.RootSocket and call e.TrainLoop /
 // e.RootBegin directly. A field on Engine with the same name would shadow
 // the embedded component's field silently.

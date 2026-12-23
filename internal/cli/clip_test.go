@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// V0.review-robust (8): a cut line never splits a character.
+// a cut line never splits a character.
 func TestClipIsRuneSafe(t *testing.T) {
 	s := strings.Repeat("é", 300)
 	got := Clip(s, 240)

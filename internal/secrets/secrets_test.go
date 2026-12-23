@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.50: a secret is a 0600 file in a 0700 folder, written
+// a secret is a 0600 file in a 0700 folder, written
 // atomically; names cannot leave the folder; clients see only the last 4.
 func TestFileStore(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "secrets")

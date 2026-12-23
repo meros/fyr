@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// hostMarksKey is the host kv key of the owner's host marks (V0.171).
+// hostMarksKey is the host kv key of the owner's host marks.
 const hostMarksKey = "hostMarks"
 
 // HostMark is one host's icon and colour as the owner set them; empty is
@@ -18,7 +18,7 @@ const hostMarksKey = "hostMarks"
 type HostMark struct {
 	Icon  string `json:"icon,omitempty"`
 	Color string `json:"color,omitempty"`
-	// By: the fields the owner set, a cleared one too (V0.208).
+	// By: the fields the owner set, a cleared one too.
 	By hostkinds.HostMarkBy `json:"by,omitzero"`
 }
 

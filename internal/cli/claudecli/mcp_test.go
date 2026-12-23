@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.provider-mcp: `claude mcp list` as 2.1.327 prints it, with made-up
+// `claude mcp list` as 2.1.327 prints it, with made-up
 // servers: a claude.ai connector, a plugin's server, user servers over
 // HTTP, SSE and stdio, one failing with a long reason, one pending.
 const listOut = "Checking MCP server health\u2026\n\n" +

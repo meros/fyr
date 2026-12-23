@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// V0.thread-focus: one thread is one topic and about one PR. A thread that
+// one thread is one topic and about one PR. A thread that
 // grows into many unrelated changes or across repos is told once to start
 // the next topic in a thread of its own (mcp__fyr__thread_new). Changes
 // that belong together are one piece of work: a stack (after) or a group.
@@ -170,7 +170,7 @@ func SplitNudgeText(why, pieces string) string {
 		"A change that belongs with another one is not a new topic: open it with after (a stack) or the same group. Fyr says this once."
 }
 
-// split: the one-time nudge (V0.thread-focus).
+// split: the one-time nudge.
 func splitNotices(r Reduced) []Notice {
 	for _, ev := range r.Events {
 		d, _ := ev.Data.(map[string]any)

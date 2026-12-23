@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.heavy-hold-in-call: the gate hook may hold a heavy Bash command until
+// the gate hook may hold a heavy Bash command until
 // Fyr admits it. The call's context ends that wait: the owner's message or
 // Stop, or the end of the process.
 
@@ -31,7 +31,7 @@ type BashAnswer struct {
 
 // holdCall registers a gate hook's wait on s for the call toolUse; done
 // unregisters it. A call that did not run stays out of the owner's
-// move-to-background (V0.background-on-message) until its result: it runs
+// move-to-background until its result: it runs
 // nothing to move.
 func (m *Manager) holdCall(s *session, toolUse string) (ctx context.Context, done func(ran bool)) {
 	ctx, cancel := context.WithCancelCause(context.Background())

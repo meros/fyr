@@ -1,4 +1,4 @@
-// V0.freeze-old-work: an episode's roots also take the older work that holds its memory, so the freeze names and
+// an episode's roots also take the older work that holds its memory, so the freeze names and
 // holds a long job, not the newest small process (#344).
 package cgroup
 

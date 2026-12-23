@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/mergetrain"
 )
 
-// SPEC 8.4, V0.merge-train: four PRs of one repo wait for CI with open merge
+// SPEC 8.4, four PRs of one repo wait for CI with open merge
 // asks. Fyr runs them as one train; #4 conflicts and is left out, the train
 // is red, bisecting finds #3, so #1 and #2 pass, #3 blocks its thread, and
 // only #1 and #2 have their runner jobs cancelled, after their green
@@ -151,7 +151,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	h.e.nudgeTrainOrder()
 	eventually(t, "#2 merged after #1", func() bool { return h.r.n() == 2 })
 
-	// V0.train-home: the ended train stays on the fronts while a member is
+	// the ended train stays on the fronts while a member is
 	// open on its tested head, and goes once all have merged or closed; the
 	// merged culprit's "breaks merge train" goes with its PR.
 	observe(2, core.PRMerged, core.ChecksPass)
@@ -168,7 +168,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	}
 }
 
-// V0.fresh-ci: auto-merge needs a green that saw current main. A stale green
+// auto-merge needs a green that saw current main. A stale green
 // (its pull_request run was created before main's tip) does not merge; it
 // joins a train of its own, and merges on that train's green, which names
 // main. A fresh green merges at once. In a passed train, main moving by an
@@ -278,7 +278,7 @@ func TestAutoMergeNeedsFreshCI(t *testing.T) {
 	}
 }
 
-// V0.train-main-baseline: a gate that fails on every train, even the one-PR
+// a gate that fails on every train, even the one-PR
 // prefix, is tested on main alone before any PR is blamed. When main fails
 // too, no PR breaks the train: none is marked seen or told it fails, and the
 // train ends in error, and the repo forms no train for TrainMainRedHold.

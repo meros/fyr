@@ -25,7 +25,7 @@ func noGh(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "")
 }
 
-// V0.release-without-gh: a public release is listed, downloaded and
+// a public release is listed, downloaded and
 // verified over plain HTTPS with no gh on PATH and no token: the assets come
 // from their download URLs, with no API call and no Authorization header.
 func TestFetchWithoutGh(t *testing.T) {
@@ -56,7 +56,7 @@ func TestFetchWithoutGh(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh: the key comes from the config; a release signed
+// the key comes from the config; a release signed
 // with it verifies, and the built-in key refuses it.
 func TestFetchVerifiesWithTheConfiguredKey(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
@@ -85,7 +85,7 @@ func TestFetchVerifiesWithTheConfiguredKey(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh: a 403 that says the limit is spent holds every API
+// a 403 that says the limit is spent holds every API
 // call until GitHub's reset, without a request; a 429's Retry-After too.
 func TestRateLimitHoldsUntilReset(t *testing.T) {
 	_, k, _ := ed25519.GenerateKey(rand.Reader)
@@ -147,7 +147,7 @@ func TestRateLimitHoldsUntilReset(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh: an answer with an ETag is asked for again with
+// an answer with an ETag is asked for again with
 // If-None-Match, and a 304 gives the kept answer.
 func TestAPIAsksAgainWithETag(t *testing.T) {
 	_, k, _ := ed25519.GenerateKey(rand.Reader)
@@ -175,7 +175,7 @@ func TestAPIAsksAgainWithETag(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh: a token, when there is one, goes to the API only;
+// a token, when there is one, goes to the API only;
 // a private repo's assets (404 on the download URL) come from the API's
 // asset endpoint with it. Without a token that is an error.
 func TestTokenGoesToTheAPIOnly(t *testing.T) {
@@ -226,7 +226,7 @@ func TestTokenGoesToTheAPIOnly(t *testing.T) {
 	}
 }
 
-// V0.release-without-gh, V0.updater-token-only: the token comes from
+// the token comes from
 // GH_TOKEN or GITHUB_TOKEN, which TakeEnvToken takes out of the environment
 // so that gh and the agents never see it; with neither and no gh, none.
 func TestTokenFromEnv(t *testing.T) {

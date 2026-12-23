@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/learn"
 )
 
-// V0.compose-persist: detached compose projects keep their thread ownership,
+// detached compose projects keep their thread ownership,
 // memory reservation, and hourly notice cadence across a fyrd restart.
 func TestComposeProjectsSurviveRestart(t *testing.T) {
 	t.Parallel()

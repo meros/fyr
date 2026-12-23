@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// Actions (SPEC 0.5 V0.60, #31; the model is in core/actionspec.go): the agent
+// Actions (#31; the model is in core/actionspec.go): the agent
 // declares them on a change, the thread or its live view; the owner presses
 // them (the Input action.run, core/kinds.go); Fyr runs them as effects
 // (effects.go). Three ways: a Fyr effect, an exact script, or a prompt for an

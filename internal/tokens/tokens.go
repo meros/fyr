@@ -1,9 +1,9 @@
 // Package tokens is what a turn used, in Fyr's own shape (decision 0041), in
 // a leaf package so the store and the meter need not import the CLI seam
-// (decision 0045, V0.typed-events-tokens).
+// (decision 0045).
 package tokens
 
-// V0.usage-ledger (decision 0041): what a CLI says a turn used, in one
+// decision 0041: what a CLI says a turn used, in one
 // shape, so the meter never reads a CLI's own JSON.
 
 // Count is the tokens of one model, by kind.

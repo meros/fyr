@@ -9,10 +9,10 @@ import (
 // The owner's and other agents' messages to a thread: thread.create and
 // thread.send, and what any message does to the thread it reaches.
 
-// FromView marks a message sent by a press in the live view (V0.37).
+// FromView marks a message sent by a press in the live view.
 const FromView = "view"
 
-// FromHandover marks the messages Fyr sends during a handover (V0.45).
+// FromHandover marks the messages Fyr sends during a handover.
 const FromHandover = "handover"
 
 // Image is a pasted image, base64 encoded, sent to the agent as a content block.
@@ -43,7 +43,7 @@ func revive(t *Thread, v *View, now time.Time) {
 	t.FallbackVisited = nil
 	t.Settle = Settle{}
 	dropSettleDone(t) // a new run: "when done" was for the last one
-	t.SettleAsk = nil // V0.settle-request: so was the agent's word
+	t.SettleAsk = nil // so was the agent's word
 	Unsnooze(v)
 	v.SeenAt = now
 }
@@ -83,7 +83,7 @@ func noteAsker(t *Thread, a Args, now time.Time) {
 	if personSent(a) {
 		t.LastAsker = a.Str(ArgActor)
 	}
-	if a.Str(ArgSentBy) == ByOwner { // V0.thread-issues: an issue the owner's message gives
+	if a.Str(ArgSentBy) == ByOwner { // an issue the owner's message gives
 		for _, u := range IssueURLsIn(a.Str("text")) {
 			LinkIssue(t, Issue{URL: u, Via: IssueViaOwner}, now)
 		}
@@ -103,13 +103,13 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 		text := strings.TrimSpace(a.Str("text"))
 		imgs := images(a)
 		atts := AttachmentIDs(a)
-		// V0.empty-thread-start: a thread may start with no message; it
+		// a thread may start with no message; it
 		// is made idle, and its agent starts with the first send.
 		empty := text == "" && len(imgs) == 0 && len(atts) == 0
 		if empty && name != "thread.create" {
 			return Result{}, fmt.Errorf("%w: empty message", ErrBadArgs)
 		}
-		t.QuietMerge = "" // V0.200: whoever wrote wants to hear the answer
+		t.QuietMerge = "" // whoever wrote wants to hear the answer
 		if name == "thread.create" {
 			t.Cwd = a.Str("cwd")
 			if t.Cwd == "" {
@@ -128,9 +128,9 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 			case empty:
 				t.Title, t.TitleAuto = EmptyTitle, TitleAutoEmpty // named by its first message
 			default:
-				t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, V0.press-thread-title (2)
+				t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst
 			}
-			// V0.42: the engine checked that the project exists.
+			// the engine checked that the project exists.
 			if pid := a.Str("projectId"); pid != "" {
 				t.ProjectID, t.ProjectManual = pid, true
 			}
@@ -140,31 +140,31 @@ func sendApply(name string) func(t *Thread, v *View, a Args, now time.Time) (Res
 			return Result{}, nil
 		}
 		if t.TitleAuto == TitleAutoEmpty && t.TitleBy == "" {
-			t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // V0.auto-title, from the first message
+			t.Title, t.TitleAuto = PlaceholderTitle(text), TitleAutoFirst // from the first message
 		}
 		settled := t.Settle.At != nil
 		if a.Str("from") == "" {
-			dropNotYet(t)      // V0.quiet-void-notyet (2): the owner's message may be the go-ahead; another thread's is not
-			if personSent(a) { // V0.hold-and-stopped: the owner's word is the go-ahead
+			dropNotYet(t)      // the owner's message may be the go-ahead; another thread's is not
+			if personSent(a) { // the owner's word is the go-ahead
 				t.Hold, t.StopAsked = nil, false
 			}
-			dropSettleOnLand(t) // V0.merge-settle (4), V0.merge-settle-send: only the owner's message drops settle: true; another thread's does not
-			// V0.quota-account-out: the owner's message to a thread whose
+			dropSettleOnLand(t) // only the owner's message drops settle: true; another thread's does not
+			// the owner's message to a thread whose
 			// account is out is kept for the reset, not sent to a run the
 			// provider refuses.
 			if id, held := holdSend(t, v, text, imgs, atts, now); held {
-				return Result{Events: []Event{heldEvent(t, id)}}, nil // V0.quota-account-out: kept, not sent
+				return Result{Events: []Event{heldEvent(t, id)}}, nil // kept, not sent
 			}
 		}
 		revive(t, v, now)
 		if settled && a.Str("from") != "" {
-			// V0.settle-merge-fixes (4): another agent's message to a
+			// another agent's message to a
 			// settled thread is answered, and the thread settles again
 			// once its work is done; its own settle Rule fired already.
 			SettleWhenDone(t, ByAgent, now)
 		}
 		if !t.Running && t.Starting == nil {
-			// V0.starting-moves: the agent starts for this message;
+			// the agent starts for this message;
 			// the thread moves from the press, not from its first turn.
 			t.Starting = &now
 		}
@@ -201,11 +201,11 @@ type (
 		ID    string
 		First bool
 		Log   []Event
-		// Text is what went to the CLI (V0.143), kept in the outbox.
+		// Text is what went to the CLI, kept in the outbox.
 		Text string
 		// Attachments are stored file ids attached to the message (decision 0046 §5).
 		Attachments []string
-		// Pending: recorded before the process has it (V0.first-message-restart);
+		// Pending: recorded before the process has it;
 		// From is the sending thread, kept for a resend.
 		Pending bool
 		From    string
@@ -224,7 +224,7 @@ func init() {
 			return Result{}, err
 		}
 		if a.First {
-			// V0.settled-message-first: a run is work again.
+			// a run is work again.
 			if r.T.Settle.At != nil {
 				r.T.Settle = Settle{}
 				dropSettleDone(r.T)
@@ -257,7 +257,7 @@ func init() {
 		if err != nil {
 			return Result{}, err
 		}
-		// V0.thread-invariants: clear any message marked lost/cancelled/read in the failure log.
+		// clear any message marked lost/cancelled/read in the failure log.
 		for _, ev := range a.Log {
 			if ev.Type != "message.state" {
 				continue

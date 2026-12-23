@@ -1,18 +1,18 @@
-// fyr is the launcher (SPEC 0.5 V0.13). It runs ~/.local/share/fyr/current/fyrd,
+// fyr is the launcher. It runs ~/.local/share/fyr/current/fyrd,
 // switches to a new build when the daemon exits with 75, and rolls back when
 // the new build does not come up. Keep it small: it is the part that cannot
 // replace itself.
 //
 //	fyr [-data DIR] [fyrd flags…]
 //	fyr install BUILD_DIR   make BUILD_DIR/fyrd the current build
-//	fyr --version           the launcher's version and the current build's (V0.versioned-releases)
-//	fyr open [-app]         sign this machine's browser in and open Fyr (V0.130)
-//	fyr auth status|owner [LOGIN]   sign-in and the Tailscale owner login (V0.157, V0.owner-without-tailnet)
-//	fyr device add|approve CODE|revoke ID|list   the signed-in devices (V0.157)
-//	fyr pair [CODE [-addr host:port]]   open an invite, or join with one (V0.159)
-//	fyr host list|busy|remove ID|drive ID on|off   (V0.158, V0.160, V0.owner-host-busy)
-//	fyr rotate-key          move this install to a new key (V0.160)
-//	fyr host list|drive ID on|off   the installs this one is paired with (V0.158)
+//	fyr --version the launcher's version and the current build's
+//	fyr open [-app] sign this machine's browser in and open Fyr
+//	fyr auth status|owner [LOGIN] sign-in and the Tailscale owner login
+//	fyr device add|approve CODE|revoke ID|list the signed-in devices
+//	fyr pair [CODE [-addr host:port]] open an invite, or join with one
+//	fyr host list|busy|remove ID|drive ID on|off
+//	fyr rotate-key move this install to a new key
+//	fyr host list|drive ID on|off the installs this one is paired with
 package main
 
 import (
@@ -98,7 +98,7 @@ func runSubcommand(args []string, stdout, stderr io.Writer) (handled bool, code 
 			return true, die(stderr, 1, err)
 		}
 		return true, 0
-	case "auth", "device", "host", "pair", "rotate-key": // V0.157: through the owner socket
+	case "auth", "device", "host", "pair", "rotate-key": // through the owner socket
 		if err := authCommand(args[0], args[1:]); err != nil {
 			if errors.Is(err, errPrintedHelp) {
 				return true, 0
@@ -106,7 +106,7 @@ func runSubcommand(args []string, stdout, stderr io.Writer) (handled bool, code 
 			return true, die(stderr, 1, err)
 		}
 		return true, 0
-	case "root": // V0.root-helper: the root-owned helper fyr-root
+	case "root": // the root-owned helper fyr-root
 		if err := rootCommand(args[1:], os.Stdin, stdout, stderr); err != nil {
 			if errors.Is(err, errPrintedHelp) {
 				return true, 0
@@ -165,12 +165,12 @@ func main() {
 		os.Exit(die(os.Stderr, 2, fmt.Errorf("unknown command %q (run \"fyr --help\" for usage)", fl.Arg(0))))
 	}
 	l := &deploy.Launcher{Data: *data, Seed: *seed, Args: append([]string{"serve", "-data", *data}, fl.Args()...)}
-	// V0.90: the runner holds the agent processes for as long as the
+	// the runner holds the agent processes for as long as the
 	// launcher lives, so a new fyrd (a deploy, a crash) takes them over.
 	// #167: only the fyrd this launcher starts may use it.
 	srv, err := l.ServeRunner(log.Printf)
 	if errors.Is(err, runner.ErrListening) {
-		// V0.193: a second launcher's fyrd can only fail on the port, six times
+		// a second launcher's fyrd can only fail on the port, six times
 		// into the live install's log.
 		log.Fatalf("fyr: Fyr already runs on %s (%v); not starting a second one. `fyr open` opens it.", *data, err)
 	}
@@ -181,7 +181,7 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
 		for s := range sig {
-			// V0.180 (#264): SIGHUP (systemctl reload) restarts fyrd on its new
+			// SIGHUP (systemctl reload) restarts fyrd on its new
 			// config; the runner and the agents stay. The others stop.
 			if s == syscall.SIGHUP {
 				log.Printf("fyr: SIGHUP: restarting fyrd; the agents keep running")

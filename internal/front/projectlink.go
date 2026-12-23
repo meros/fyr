@@ -178,7 +178,7 @@ func (f *Front) projectLinkCommand(w http.ResponseWriter, r *http.Request, comma
 		var last error
 		// Every named host is written, also one this front already shows with
 		// the link: its copy of the record is a frame behind the host, so the
-		// host may not have it (V0.link-writes-through-a-stale-copy). The
+		// host may not have it. The
 		// write is the same reduce for a record that has the link already.
 		for _, t := range targets {
 			if err := f.writeLink(context.Background(), t, actor, origin, link, commandID+":"+t.host); err != nil {
@@ -227,7 +227,7 @@ func (f *Front) projectUnlinkCommand(w http.ResponseWriter, r *http.Request, com
 			return refusal(code, err)
 		}
 		// Written even when this front shows the record without a link: its
-		// copy is a frame behind the host (V0.link-writes-through-a-stale-copy).
+		// copy is a frame behind the host.
 		if err := f.writeLink(context.Background(), t, actor, origin, "", commandID+":"+t.host); err != nil {
 			return refusal(502, err)
 		}
@@ -290,7 +290,7 @@ func (f *Front) noteShared(l *link, id string, vals map[string]any, at time.Time
 }
 
 // noteLink puts the link a host just stored into this front's copy of its
-// project, as noteShared does for the values (V0.shared-edit-after-link): a
+// project, as noteShared does for the values: a
 // shared edit that follows at once reaches the member this front just linked,
 // instead of skipping it until the host's next frame carries the link. The
 // event, when it comes, is the same record.
@@ -319,7 +319,7 @@ func (f *Front) noteLink(l *link, id, link string) {
 }
 
 // noteMember puts a record a host just made, with its link and shared
-// values, into this front's copy of that host's projects (V0.project-add-notes).
+// values, into this front's copy of that host's projects.
 // When the host's frame already brought it, only the link and the values are
 // noted. The host's event, when it comes, is the same record.
 func (f *Front) noteMember(l *link, id, link, folder string, vals map[string]any, at time.Time) {
@@ -468,7 +468,7 @@ func (f *Front) syncGroupsLocked() {
 }
 
 // syncPlaybooksLocked gives each online member of a link the playbook that
-// was written last (V0.project-playbook): what an agent learned or the owner
+// was written last: what an agent learned or the owner
 // corrected on one host is known on the others. The playbook has its own
 // stamp, playbookAt, as the image has; the member whose stamp is newest is
 // the source, and its record as this front last saw it is what is sent, so
@@ -507,7 +507,7 @@ func (f *Front) syncPlaybooksLocked() {
 }
 
 // syncImagesLocked gives each online member of a link the image that was set
-// last (V0.linked-values-sync): the member whose imageAt is newest is the
+// last: the member whose imageAt is newest is the
 // source, and an online member with an older imageAt gets its picture (read
 // from the source's host, so that host must be online) or its removal, with
 // the source's imageAt. The image has its own stamp, so a name edit copies no
@@ -781,7 +781,7 @@ func (f *Front) projectAddCommand(w http.ResponseWriter, r *http.Request, comman
 		if err := f.writeShared(ctx, to, actor, origin, id, link, vals, at, commandID+":shared"); err != nil {
 			return refusal(502, err)
 		}
-		// V0.project-add-notes: the front's copy holds the link on both
+		// the front's copy holds the link on both
 		// members once the add is answered, so a second add right after
 		// finds b already a member (409) instead of making a new link.
 		f.noteMember(to, id, link, folder, vals, at)

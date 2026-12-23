@@ -1,4 +1,4 @@
-// V0.agents-budget-share (#198): a budget in percent is a share of the machine, and fyrd says the budget it runs with.
+// a budget in percent is a share of the machine, and fyrd says the budget it runs with.
 package cgroup
 
 import (

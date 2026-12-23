@@ -1,4 +1,4 @@
-// V0.one-tool-vocabulary: every Fyr tool an agent is told to call exists, and
+// every Fyr tool an agent is told to call exists, and
 // a removed tool is named nowhere an agent reads, but answers with its
 // replacement when an agent that read the old list calls it.
 package engine
@@ -129,7 +129,7 @@ func TestWatchRetryAnswersTheArmedWatch(t *testing.T) {
 // with the tool's name.
 var specToolRow = regexp.MustCompile("^\\| `([a-z_]+)[ `]")
 
-// TestSpecListsTheTools (V0.spec-from-code): SPEC 5.12 has one row per
+// TestSpecListsTheTools: SPEC 5.12 has one row per
 // registered tool, no more and no fewer, so the table cannot drift from the
 // tools again.
 func TestSpecListsTheTools(t *testing.T) {

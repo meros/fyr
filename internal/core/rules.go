@@ -61,8 +61,8 @@ const (
 	RuleSuspended  = "suspended"
 	SuspendSettle  = "settle"
 	SuspendArchive = "archive"
-	SuspendHold    = "hold"   // V0.hold-and-stopped: a settle Rule waits while the thread is on hold
-	SuspendPin     = "pinned" // V0.106: a settle Rule the owner did not arm waits while the thread is pinned
+	SuspendHold    = "hold"   // a settle Rule waits while the thread is on hold
+	SuspendPin     = "pinned" // a settle Rule the owner did not arm waits while the thread is pinned
 	maxFirings     = 8
 	maxRejections  = 10
 	maxAgentRules  = 20
@@ -121,7 +121,7 @@ type Observe struct {
 	Since    time.Time `json:"since"`
 	Read     bool      `json:"read,omitempty"`
 	// NoRemote: the repo has no GitHub deployment, and the watch stays for
-	// the project's stage probes (V0.project-playbook): GitHub is not read
+	// the project's stage probes: GitHub is not read
 	// again.
 	NoRemote bool `json:"noRemote,omitempty"`
 }
@@ -150,25 +150,23 @@ const (
 	WhenReached     = "changeReached" // {change, phase}: the change got at least that far
 	WhenCondition   = "condition"     // {change, type, status}: a condition of the change has that status
 	WhenAt          = "at"            // anchored: {at}: now ≥ at
-	WhenQuota       = "quota"         // anchored: {provider, window, at}: now ≥ the provider window's reset time (V0.quota-reset-wake)
+	WhenQuota       = "quota"         // anchored: {provider, window, at}: now ≥ the provider window's reset time
 	WhenIdleFor     = "idleFor"       // {ms}: nothing happened on the thread for ms
 	WhenIdle        = "idle"          // no run is live and the last one did not fail
 	WhenMoved       = "changeMoved"   // anchored: {change}: the change's phase, conditions or evidence moved since the last firing
 	WhenEnded       = "changeEnded"   // {change}: the change ended (abandoned or reverted)
-	WhenHeadMoved   = "headMoved"     // anchored: {change}: the change's PR head differs from the head at arming, whoever pushed (V0.watch-head-moved)
-	WhenWorkOver    = "workOver"      // V0.185: no work goes on, or the thread needs the owner
-	WhenWorkDone    = "workDone"      // V0.203: no work goes on, nothing waits for the owner, nothing is open
-	WhenNothingOpen = "nothingOpen"   // V0.open-work: no adapter has open work on the thread (NothingOpen)
-	WhenWatchGone   = "watchGone"     // V0.snooze-every-wait: {rule}: the thread's watch with that id is no longer armed (it fired or was cancelled)
+	WhenHeadMoved   = "headMoved"     // anchored: {change}: the change's PR head differs from the head at arming, whoever pushed
+	WhenWorkOver    = "workOver"      // no work goes on, or the thread needs the owner
+	WhenWorkDone    = "workDone"      // no work goes on, nothing waits for the owner, nothing is open
+	WhenNothingOpen = "nothingOpen"   // no adapter has open work on the thread (NothingOpen)
+	WhenWatchGone   = "watchGone"     // {rule}: the thread's watch with that id is no longer armed (it fired or was cancelled)
 )
 
-// whenNoOpenPR is the name nothingOpen had before V0.open-work
-// (V0.settle-merge-fixes (2)). A stored Rule may still read it, and it
-// means the same.
+// whenNoOpenPR is a legacy alias for nothingOpen kept for stored Rules.
 const whenNoOpenPR = "noOpenPR"
 
 // AgentWhens are the kinds the agent may use in its own Rules.
-// workDone only alone and with then settle (V0.one-tool-vocabulary: it was
+// workDone only alone and with then settle (it was
 // settle_when done).
 var AgentWhens = []string{WhenRunEnded, WhenReached, WhenCondition, WhenAt, WhenQuota, WhenIdleFor, WhenHeadMoved, WhenWorkDone}
 
@@ -238,7 +236,7 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 	case WhenIdleFor:
 		return truth(now.Sub(t.ActivityAt) >= time.Duration(w.Ms)*time.Millisecond)
 	case WhenIdle:
-		// V0.settle-waits-unread-message, V0.handover-revives-settled: a
+		// a
 		// message the agent has not read or a handover in progress is work
 		// about to run, so the thread is not idle yet.
 		return truth(!t.Running && t.Starting == nil && t.Handover == nil && t.Failure == nil && len(t.Outbox) == 0)
@@ -263,7 +261,7 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 		return truth(c.Phase.Ended())
 	case WhenCondition:
 		if forgeUnread(c, w, armed) {
-			// V0.checks-follow-head: not known until GitHub is read again.
+			// not known until GitHub is read again.
 			return unknown
 		}
 		k := condition(c, w.Type)
@@ -278,8 +276,7 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 }
 
 // walk calls f on w and then on every Condition it holds (All, Any, Not),
-// depth first, and reports true at the first f that does
-// (V0.one-predicate (2)): the one way to look through a Condition's
+// depth first, and reports true at the first f that does: the one way to look through a Condition's
 // structure, so no reader skips a branch.
 func (w When) walk(f func(When) bool) bool {
 	if f(w) {
@@ -360,7 +357,7 @@ func prFact(typ CondType) bool {
 func changeDigest(c *Change) string {
 	// An empty list is nil: dropConditions leaves an empty slice, a record
 	// saved and loaded again (omitempty) holds nil, and the digest of a
-	// change that did not move must not differ (V0.rule-digest-stable).
+	// change that did not move must not differ.
 	conds, ev := c.Conditions, c.Evidence
 	if len(conds) == 0 {
 		conds = nil
@@ -434,7 +431,7 @@ func DropRules(t *Thread, match func(Rule) bool) {
 
 // unwatchable reports a Rule whose Condition its change can no longer make
 // true: a checks, review or conflict condition of a change that has left the
-// in-flight phases (V0.watch-stale), because landing or ending drops those
+// in-flight phases, because landing or ending drops those
 // conditions (decision 0018). Compound All/Any conditions (such as a settle
 // rule wrapping WhenCondition with WhenIdle) are checked recursively. Every
 // other Condition kind is readable after landing (a phase, a move, the run
@@ -481,7 +478,7 @@ func RulesOf(t *Thread, purpose string) []Rule {
 
 // suspendOn are the reasons that suspend a Rule (7.4): the agent's watches
 // wait while the thread is settled or archived, except a wake-up, which
-// waits only while it is archived (V0.settle-keeps-wake); the deploy watch
+// waits only while it is archived; the deploy watch
 // and the built-in actions only while it is archived. A settle Rule is
 // cleared by settling, a snooze by settling and archiving.
 func suspendOn(r Rule) []string {
@@ -522,7 +519,7 @@ func suspend(r *Rule, t *Thread, now time.Time) {
 	}
 	r.Status = RuleArmed
 	if oneShotWatch(*r) {
-		// V0.settle-merge-fixes (3): a watch that fires once fires when it
+		// a watch that fires once fires when it
 		// resumes on a state that came true in the pause. A firing drops it
 		// and a rejection clears the value, so an armed one never keeps a
 		// true value: one stored with it (the old resume) fires now.
@@ -542,7 +539,7 @@ func oneShotWatch(r Rule) bool { return r.Purpose == PurposeWatch && r.After == 
 // with time alone, or when the wake budget frees for a held wake, or nil.
 // The engine's clock sends an Input then.
 func NextCheck(t *Thread, v *View, now time.Time) *time.Time {
-	// V0.95 (3): a wake the budget holds back is delivered when it frees.
+	// a wake the budget holds back is delivered when it frees.
 	out := t.Feed.FreeAt(now)
 	for _, rs := range [][]Rule{t.Rules, viewRules(v)} {
 		for i := range rs {
@@ -559,30 +556,30 @@ func NextCheck(t *Thread, v *View, now time.Time) *time.Time {
 			}
 		}
 	}
-	// V0.101: a failure waits StopAfter after the last run; the clock
+	// a failure waits StopAfter after the last run; the clock
 	// re-reduces then, and the reduce turns Stopped on.
 	if at := stopCheck(t); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
-	// V0.quota-wait: the clock re-reduces at the reset the notice names, so
+	// the clock re-reduces at the reset the notice names, so
 	// a thread Waiting for quota becomes the owner's again by itself.
 	if at := quotaCheck(t, now); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
-	// V0.quota-account-out: kept messages go, and a passed record goes, at the reset.
+	// kept messages go, and a passed record goes, at the reset.
 	if at := quotaOutCheck(t); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
-	// V0.merge-in-flight: a started merge with no news ends after MergingFor.
+	// a started merge with no news ends after MergingFor.
 	if at := mergingCheck(t); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
-	// V0.no-progress: the clock re-reduces a live run when its silence
+	// the clock re-reduces a live run when its silence
 	// reaches NoProgressAfter.
 	if at := noProgressCheck(t, now); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
-	// V0.stall-on-row (2): a subagent's report due, at its bound.
+	// a subagent's report due, at its bound.
 	if at := reportCheck(t); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
@@ -590,11 +587,11 @@ func NextCheck(t *Thread, v *View, now time.Time) *time.Time {
 }
 
 // quotaCheck is when the clock must re-reduce a thread Waiting for quota so
-// Fyr automatically continues it after the reset + buffer (V0.quota-auto-continue),
+// Fyr automatically continues it after the reset + buffer,
 // or nil when auto-continue does not apply.
 func quotaCheck(t *Thread, _ time.Time) *time.Time {
 	if OverloadCanRetry(t) {
-		return OverloadRetryAt(t) // V0.overload-retry
+		return OverloadRetryAt(t)
 	}
 	if !QuotaCanAutoContinue(t) {
 		return nil
@@ -620,14 +617,14 @@ func EvalRules(r Rec, now time.Time) Result {
 		r.V = &View{}
 	}
 	r.T.Rules = slices.DeleteFunc(r.T.Rules, func(x Rule) bool { return x.About != "" && FindChange(r.T, x.About) == nil })
-	// V0.watch-stale: a watch on a condition its change no longer reports can
+	// a watch on a condition its change no longer reports can
 	// never fire (the condition is dropped when the change lands or ends, as
 	// checks, review and conflict are, decision 0018). Drop it rather than
 	// leave it armed forever. The watcher's own thread is told; a dropped Rule
 	// does not act.
 	r.T.Rules = slices.DeleteFunc(r.T.Rules, func(x Rule) bool { return unwatchable(r.T, x) })
 	res.Events = append(res.Events, dropOverdueWakes(r.T, now)...)
-	// V0.rule-fanout: the limit counts one Rule's firings, not all of them, so
+	// the limit counts one Rule's firings, not all of them, so
 	// an Input that moves many changes fires each one's Rule once; a loop
 	// between Rules still stops, as each of them reaches the limit.
 	fired := map[string]int{}
@@ -657,11 +654,11 @@ func due(r Rec, now time.Time) (string, bool) {
 		for i := range rules {
 			x := &rules[i]
 			if view && x.When.workBound() {
-				continue // V0.185: wakeWhenDone, at the end of Reduce
+				continue // wakeWhenDone, at the end of Reduce
 			}
 			suspend(x, r.T, now)
 			if !view && x.When.doneBound() {
-				continue // V0.203: settleWhenWorkDone, at the end of Reduce
+				continue // settleWhenWorkDone, at the end of Reduce
 			}
 			if x.Status != RuleArmed || (x.RetryAt != nil && now.Before(*x.RetryAt)) {
 				continue
@@ -781,7 +778,7 @@ func SnoozeOf(v *View) (until, at *time.Time) {
 	if r == nil {
 		return nil, nil
 	}
-	// V0.185: until work is done, the end is the Condition's maximum time.
+	// until work is done, the end is the Condition's maximum time.
 	for _, w := range append([]When{r.When}, r.When.Any...) {
 		if w.At != nil {
 			u, a := *w.At, r.ArmedAt
@@ -850,7 +847,7 @@ func checkAgentWhen(t *Thread, w *When, depth int) error {
 		if w.Kind == WhenReached && !w.Phase.Valid() {
 			return fmt.Errorf("phase must be %s", OrList(Phases()))
 		}
-		// V0.watch-stale: a change that has landed or ended drops checks,
+		// a change that has landed or ended drops checks,
 		// review and conflict (decision 0018), so a watch on one of those can
 		// never fire. Refuse it rather than arm a watch that only looks armed.
 		if w.Kind == WhenCondition && prFact(w.Type) && !c.Phase.InFlight() {
@@ -913,7 +910,7 @@ func reduceRuleArm(r Rec, in Input, now time.Time) (Result, error) {
 	if n >= maxAgentRules {
 		return Result{}, fmt.Errorf("at most %d watches; remove one first", maxAgentRules)
 	}
-	if a.When.Kind == WhenWorkDone { // V0.one-tool-vocabulary: settle_when done
+	if a.When.Kind == WhenWorkDone { // settle_when done
 		if a.Then != "settle" {
 			return Result{}, fmt.Errorf("%w: workDone is for then settle", ErrBadArgs)
 		}
@@ -943,7 +940,7 @@ func reduceRuleArm(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // sameRule is the agent's armed Rule that watches the same condition with
-// the same outcome as r, or nil (V0.one-tool-vocabulary): an agent that
+// the same outcome as r, or nil: an agent that
 // retries a watch whose reply it lost gets the watch it armed.
 func sameRule(t *Thread, r Rule) *Rule {
 	key := func(x Rule) string {
@@ -1004,8 +1001,7 @@ func quotaWhen(w When) *When {
 	return nil
 }
 
-// QuotaUpdate is one provider window's freshly observed reset time
-// (V0.quota-reset-wake).
+// QuotaUpdate is one provider window's freshly observed reset time.
 type QuotaUpdate struct {
 	Provider string
 	Window   string
@@ -1053,7 +1049,7 @@ func reduceQuotaSync(r Rec, in Input, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	// V0.review-correctness (5): a suspended rule follows too, so it does not
+	// a suspended rule follows too, so it does not
 	// resume with an earlier reset and fire early.
 	for i := range r.T.Rules {
 		for _, u := range a.Updates {
@@ -1081,7 +1077,7 @@ func init() {
 		{Name: KindRuleRemove, From: agentOnly, Reduce: reduceRuleRemove},
 		// The clock: Rules due at their NextCheck are evaluated after it.
 		{Name: KindClock, From: observed, Untouched: true, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }},
-		// V0.quota-reset-wake: follow a moving quota window reset time.
+		// follow a moving quota window reset time.
 		{Name: KindQuotaSync, From: observed, Untouched: true, Reduce: reduceQuotaSync},
 		{Name: KindRuleSettle, From: fromRule, Reduce: func(r Rec, _ Input, now time.Time) (Result, error) {
 			settleNow(r.T, now)
@@ -1092,7 +1088,7 @@ func init() {
 		{Name: KindRuleWake, From: fromRule, Reduce: func(Rec, Input, time.Time) (Result, error) { return Result{}, nil }},
 		// The agent feed's watch rule (feed.go) turns this firing into a
 		// notice for the thread's agent; the rule.fired event carries the note.
-		// V0.settle-keeps-wake: a wake-up that fires on a settled thread
+		// a wake-up that fires on a settled thread
 		// brings it back, so its notice wakes the agent.
 		{Name: KindRuleNotify, From: fromRule, Reduce: func(r Rec, _ Input, _ time.Time) (Result, error) {
 			if r.T.Settle.At != nil && r.T.ArchivedAt == nil {

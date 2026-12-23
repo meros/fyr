@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/usage"
 )
 
-// V0.usage-page: GET /api/usage sums the ledger by the asked keys over a
+// GET /api/usage sums the ledger by the asked keys over a
 // day range and names what it counts; a bad key is a 400.
 func TestUsageEndpoint(t *testing.T) {
 	t.Parallel()
@@ -55,7 +55,7 @@ func TestUsageEndpoint(t *testing.T) {
 	}
 }
 
-// V0.usage-overhead: GET /api/usage/overhead takes the range and filters of
+// GET /api/usage/overhead takes the range and filters of
 // /api/usage, and no groups.
 func TestUsageOverheadEndpoint(t *testing.T) {
 	t.Parallel()
@@ -81,7 +81,7 @@ func TestUsageOverheadEndpoint(t *testing.T) {
 	}
 }
 
-// V0.usage-quota: GET /api/usage/quota returns each account's live quota
+// GET /api/usage/quota returns each account's live quota
 // windows, pacing and calibrated tokens-per-quota estimates.
 func TestUsageQuotaEndpoint(t *testing.T) {
 	t.Parallel()

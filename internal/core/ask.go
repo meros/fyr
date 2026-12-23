@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// A question asked with Fyr's ask tool (SPEC V0.ask-tool). It is the same
+// A question asked with Fyr's ask tool. It is the same
 // ask Decision the CLI's AskUserQuestion opens, with one difference: the
 // agent is not waiting in a tool call. The Decision lives in the thread, not
 // in the process, so it survives a restart and the agent can go on with
@@ -19,8 +19,7 @@ import (
 const (
 	// KindAsk is the agent's ask {questions}.
 	KindAsk = "ask.open"
-	// SkippedAnswer is the answer logged for a question the owner skipped
-	// (V0.ask-cancel): no answer, and the agent is told so.
+	// SkippedAnswer is the answer logged for a question the owner skipped: no answer, and the agent is told so.
 	SkippedAnswer = "(skipped)"
 
 	// The limits of one ask: the card shows one question at a time with its
@@ -127,7 +126,7 @@ func stringsOf(v any) []string {
 
 // answered logs the owner's answer to a question asked with Fyr's tool. A
 // question the owner skipped is logged as skipped, so the agent does not
-// take it for an answer (V0.ask-cancel).
+// take it for an answer.
 func answered(res *Result, d Decision, answers map[string]string, skipped []string) {
 	skip := map[string]bool{}
 	for _, q := range skipped {
@@ -148,8 +147,7 @@ func answered(res *Result, d Decision, answers map[string]string, skipped []stri
 	res.Events = append(res.Events, Event{"decision.closed", data})
 }
 
-// cancelled logs a question card the owner closed without answering it
-// (V0.ask-cancel): the agent is told, since it waits on no tool call.
+// cancelled logs a question card the owner closed without answering it: the agent is told, since it waits on no tool call.
 func cancelled(res *Result, d Decision) {
 	var qs []string
 	for _, q := range d.Questions {
@@ -182,12 +180,12 @@ func askCancelText(questions string) string {
 
 // canRequest checks an agent's request of a Fyr effect: its args, and the
 // effect's guard, the same one the owner's command and press use (#31).
-// A merge is bound to the head Fyr reads when the agent asks (V0.97); the
+// A merge is bound to the head Fyr reads when the agent asks; the
 // guard comes first, so a blocked PR says why before a missing head does.
 func canRequest(t *Thread, fx *FyrEffect, args map[string]any) error {
 	if fx.ID == FyrMerge {
 		fixHead(t, args)
-		if why := notYetHeld(t, args); why != "" { // V0.quiet-void-notyet (2)
+		if why := notYetHeld(t, args); why != "" {
 			return errors.New(why)
 		}
 	}
@@ -198,13 +196,13 @@ func canRequest(t *Thread, fx *FyrEffect, args map[string]any) error {
 		return err
 	}
 	if fx.ID == FyrMerge {
-		return checkSensitiveDone(t, args) // V0.sensitive-done
+		return checkSensitiveDone(t, args)
 	}
 	return nil
 }
 
 // openRequest opens the owner's Decision for an agent's request; a merge
-// ask goes through the CI gate first (V0.136).
+// ask goes through the CI gate first.
 func openRequest(t *Thread, id string, req EffectReq, now time.Time) (Result, error) {
 	d := Decision{ID: id, Kind: DecisionEffect, Assignee: Owner, Effect: &req, CreatedAt: now}
 	if req.Action == FyrMerge {
@@ -215,7 +213,7 @@ func openRequest(t *Thread, id string, req EffectReq, now time.Time) (Result, er
 }
 
 // NotFyrRepoText is why a thread that is not on Fyr's own repo cannot ask
-// to deploy Fyr (V0.one-tool-vocabulary).
+// to deploy Fyr.
 const NotFyrRepoText = "Only a thread that works on Fyr's own repository may ask to deploy Fyr. For a deploy the owner must approve, call run_request with the command and the why."
 
 func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
@@ -223,7 +221,7 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if line, gone := goneAsks[a.Ask]; gone { // V0.changes-code-only (3)
+	if line, gone := goneAsks[a.Ask]; gone {
 		return Result{}, errors.New(line)
 	}
 	if !slices.Contains(ChangeAsks(), a.Ask) {
@@ -261,7 +259,7 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	reply := ChangeRequestReply{ID: a.ID}
 	if c != nil {
 		if why, _ := a.Args["sensitive"].(string); why != "" && action == FyrMerge && c.Sensitive != why {
-			c.Sensitive = why // V0.sensitive-pr: the change keeps the mark
+			c.Sensitive = why // the change keeps the mark
 			c.UpdatedAt = now
 		}
 		a.Args["change"] = c.ID
@@ -281,7 +279,7 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, errors.New("after goes only with ask \"merge\" on a change")
 	}
 	var after string
-	if action == FyrMerge { // V0.merge-post-intent: require exactly one of settle, then, or after
+	if action == FyrMerge { // require exactly one of settle, then, or after
 		after = cleanAfterOnLand(a.After)
 		n := 0
 		if a.Settle {
@@ -314,13 +312,13 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 		}
 		c.SettleOnLand, c.ThenOnLand, c.AfterOnLand = nil, nil, ""
 		switch {
-		case a.Settle: // V0.merge-settle
+		case a.Settle:
 			c.SettleOnLand = &SettleOnLand{At: now, Why: settleOnLandWhy(c), Auto: a.SettleAuto}
-		case a.Then != nil: // V0.merge-then-stage
+		case a.Then != nil:
 			w := *a.Then
 			w.At = now
 			c.ThenOnLand = &w
-		default: // V0.merge-post-intent
+		default:
 			c.AfterOnLand = after
 		}
 		cp := *c
@@ -331,10 +329,10 @@ func reduceChangeRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if id != "" { // a retry: the ask is open already
 		setPostMergeIntent()
 		reply.ID, reply.Again = id, true
-		reply.Rebriefed = rebrief(r.T, id, a.Brief, a.Facts) // V0.merge-brief: the same ask with a newer brief
+		reply.Rebriefed = rebrief(r.T, id, a.Brief, a.Facts) // the same ask with a newer brief
 		return Result{Events: linked, Reply: reply}, nil
 	}
-	if o := askElsewhere(a.Elsewhere, req); o != nil { // V0.merge-ask-one-per-pr (5)
+	if o := askElsewhere(a.Elsewhere, req); o != nil {
 		reply.ID, reply.Elsewhere = o.ID, o
 		return Result{Events: linked, Reply: reply}, nil
 	}
@@ -376,9 +374,9 @@ func rebrief(t *Thread, id string, b *MergeBrief, f *MergeFacts) bool {
 
 // requestedChange is the change a change_request names. A PR URL the thread
 // does not track yet becomes its change, so Fyr watches the PR (it was
-// effect_request's pr.merge, V0.136): the thread's one open change on that
+// effect_request's pr.merge): the thread's one open change on that
 // repo that has a branch and no PR yet takes it, else Fyr makes a change for
-// it (V0.merge-ask-one-per-pr (3)).
+// it.
 func requestedChange(t *Thread, ref string, now time.Time) (*Change, []Event, error) {
 	if c := FindChange(t, ref); c != nil {
 		return c, nil, nil
@@ -414,9 +412,8 @@ func trackingChange(t *Thread, repo string) *Change {
 }
 
 // openAskLike is the id of the thread's open or held ask for the same effect
-// with the same args, or "" (V0.one-tool-vocabulary): an agent that retries a
-// call whose reply it lost gets the ask it made. A merge ask is one per PR
-// (V0.merge-ask-one-per-pr): one on the same PR and head (a short SHA names
+// with the same args, or "": an agent that retries a
+// call whose reply it lost gets the ask it made. A merge ask is one per PR: one on the same PR and head (a short SHA names
 // the same commit) with the same method is the same ask, whatever change
 // record it names; the other merge asks on that PR are older, and the new
 // ask replaces them.
@@ -478,8 +475,7 @@ func sameMerge(a, b map[string]any) bool {
 	return rest(a) == rest(b)
 }
 
-// replaceAsks closes the thread's older asks that the ask by replaced
-// (V0.merge-ask-one-per-pr (2)). The owner sees the new ask instead; the
+// replaceAsks closes the thread's older asks that the ask by replaced. The owner sees the new ask instead; the
 // agent made it, so nothing is told.
 func replaceAsks(t *Thread, ids []string, by string) []Event {
 	if len(ids) == 0 {
@@ -531,7 +527,7 @@ func init() {
 			e := Effect{Kind: EffectAnswer, AnswerFx: &AnswerFx{DecisionID: id}}
 			if d.Kind == DecisionAsk {
 				raw, _ := a["answers"].(map[string]any)
-				// V0.ask-cancel: a question may be sent unanswered, named in skipped.
+				// a question may be sent unanswered, named in skipped.
 				skip := map[string]bool{}
 				for _, s := range stringsOf(a["skipped"]) {
 					skip[s] = true
@@ -571,7 +567,7 @@ func init() {
 				}
 			}
 			if d.Kind == DecisionEffect {
-				// V0.112: a yes whose effect must wait (a merge on pending
+				// a yes whose effect must wait (a merge on pending
 				// checks) is refused, and the ask stays open.
 				if fx := FyrEffects[d.Effect.Action]; e.Allow && fx != nil && fx.Gate != nil {
 					if why := fx.Gate(t, d.Effect.Args); why != "" {
@@ -590,19 +586,19 @@ func init() {
 				// SPEC 5.10: the agent is not waiting; the owner's answer
 				// settles here, or becomes the Fyr effect it approved.
 				req := *d.Effect
-				req.Ask = d.ID // V0.merge-pending-held
+				req.Ask = d.ID
 				answerEffect(t, &res, req, e.Allow, decline, now)
 			case d.Kind == DecisionAsk && d.Async:
-				// V0.ask-tool: nobody waits in a tool call; the answer is logged.
+				// nobody waits in a tool call; the answer is logged.
 				answered(&res, d, e.AnswerFx.Answers, e.AnswerFx.Skipped)
-				stageAnswered(t, d, e.AnswerFx.Answers) // V0.playbook-moments
+				stageAnswered(t, d, e.AnswerFx.Answers)
 			default:
 				res.Effects = []Effect{e}
 			}
 			return res, nil
 		}})
 
-	// V0.ask-cancel: the owner closes a question card without answering it.
+	// the owner closes a question card without answering it.
 	// The agent hears it, so it is not left waiting; a run that waits in the
 	// tool call hears a deny.
 	register(&OwnerCommand{Name: "thread.cancelAsk", Label: "Cancel question",
@@ -652,27 +648,26 @@ const (
 type (
 	// ChangeRequest is the agent's change_request: a Decision for the
 	// owner. FyrRepo: the thread works on Fyr's own repo (the engine reads
-	// it), the only place a fyr.deploy may be asked (V0.one-tool-vocabulary).
+	// it), the only place a fyr.deploy may be asked.
 	ChangeRequest struct {
 		ID, Change, Reason string
 		Ask                ChangeAsk
 		Args               map[string]any
 		FyrRepo            bool
-		// Settle: the agent says nothing is left once the merge lands
-		// (V0.merge-settle); SettleAuto is the project's "Agent says done"
+		// Settle: the agent says nothing is left once the merge lands; SettleAuto is the project's "Agent says done"
 		// read by the engine at the ask, as settle_request's auto.
 		Settle, SettleAuto bool
 		// Then: the agent waits for this playbook stage after the merge
-		// lands (V0.merge-then-stage), resolved by the engine.
+		// lands, resolved by the engine.
 		Then *ThenOnLand
 		// After: the agent's short description of what it will do right
-		// after the merge lands (V0.merge-post-intent).
+		// after the merge lands.
 		After string
 		// Elsewhere are the open and held merge asks of the host's other
-		// threads, read by the engine at the ask (V0.merge-ask-one-per-pr).
+		// threads, read by the engine at the ask.
 		Elsewhere []OtherAsk
 		// Brief is the agent's account of a merge ask and Facts what Fyr
-		// read of the PR at the ask (V0.merge-brief); both may be nil.
+		// read of the PR at the ask; both may be nil.
 		Brief *MergeBrief
 		Facts *MergeFacts
 	}
@@ -683,17 +678,15 @@ type (
 	}
 	// ChangeRequestReply is what change_request returns: the change it asks
 	// about (nil for a deploy that names none), the ask's id, and Again when
-	// an identical ask was still open, so a retry adds nothing
-	// (V0.one-tool-vocabulary).
+	// an identical ask was still open, so a retry adds nothing.
 	ChangeRequestReply struct {
 		Change *Change
 		ID     string
 		Again  bool
 		// Elsewhere is the other thread's ask on the same PR and head that
-		// stands for this one: no second card (V0.merge-ask-one-per-pr).
+		// stands for this one: no second card.
 		Elsewhere *OtherAsk
-		// Rebriefed: Again, and the open ask took the newer brief
-		// (V0.merge-brief).
+		// Rebriefed: Again, and the open ask took the newer brief.
 		Rebriefed bool
 	}
 )

@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.quiet-remote-wait: the shapes of the 25 Nov waits, and local waits that
+// the shapes of the 25 Nov waits, and local waits that
 // keep the short count.
 func TestRemoteWait(t *testing.T) {
 	t.Parallel()
@@ -39,7 +39,7 @@ func TestRemoteWait(t *testing.T) {
 	}
 }
 
-// V0.quiet-nix-daemon: background Nix commands delegate builds to nix-daemon
+// background Nix commands delegate builds to nix-daemon
 // in a separate cgroup, so they get QuietRemoteAfter; local loops and paths
 // that merely contain nix-build or nh keep QuietAfter.
 func TestRemoteWaitNixDaemon(t *testing.T) {

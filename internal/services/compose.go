@@ -7,8 +7,8 @@ import (
 )
 
 // The compose project a thread runs, so its services can be named and
-// stopped (V0.services-not-jobs); moved from internal/heavy, which only
-// classifies commands (V0.guard-mechanism).
+// stopped; moved from internal/heavy, which only
+// classifies commands.
 
 var (
 	composeCmd  = regexp.MustCompile(`(^|[\s/;&|(])(docker\s+compose|docker-compose)\b`)

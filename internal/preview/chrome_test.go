@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.19: one long-lived Chrome takes screenshots at a size; a
+// one long-lived Chrome takes screenshots at a size; a
 // second shot reuses the browser and is fast.
 func TestShootRealChrome(t *testing.T) {
 	t.Parallel()
@@ -44,7 +44,7 @@ func TestShootRealChrome(t *testing.T) {
 	}
 	// The second shot reuses the browser: the same process, still running.
 	// The proof is the process, not a wall-time budget, which a busy host
-	// broke (V0.fix-flakes).
+	// broke.
 	first := c.cmd
 	full, err := c.Shoot(ctx, page.URL, 1280, 800, true)
 	if err != nil {

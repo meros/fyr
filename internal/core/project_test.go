@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.23: the default colour is stable for a name and never the beam.
+// the default colour is stable for a name and never the beam.
 func TestDefaultColor(t *testing.T) {
 	t.Parallel()
 	if DefaultColor("acme") != DefaultColor("acme") {
@@ -27,7 +27,7 @@ func TestDefaultColor(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.55: a thread lands in the project whose folder is its folder
+// a thread lands in the project whose folder is its folder
 // or contains it; the longest folder wins, ties by id; a folder never
 // covers a sibling with the same prefix.
 func TestMatchFolder(t *testing.T) {
@@ -43,7 +43,7 @@ func TestMatchFolder(t *testing.T) {
 		"/home/me/git/fyr":     "p_fyr",
 		"/home/me/git/fyr/":    "p_fyr",
 		"/home/me/git/fyr/cmd": "p_fyr",
-		// V0.change-worktree (4): a worktree Fyr made is under the main checkout.
+		// a worktree Fyr made is under the main checkout.
 		"/home/me/git/fyr/.claude/worktrees/feat-x": "p_fyr",
 		"/home/me/git/fyr/web/src":                  "p_a",
 		"/home/me/git/fyr-projcut":                  "p_home",
@@ -73,9 +73,9 @@ func reduceP(t *testing.T, p *Project, src Source, kind string, args Args) (*Pro
 	return after, res, err
 }
 
-// SPEC 0.5 V0.116: who set each field. A name equal to the folder's last
+// who set each field. A name equal to the folder's last
 // element and the default colour are placeholders, open to the setup
-// agent; a typed name is the owner's. Projects from before V0.116 derive it.
+// agent; a typed name is the owner's. Legacy projects without By derive it.
 func TestProjectSetBy(t *testing.T) {
 	t.Parallel()
 	p, _, err := reduceP(t, nil, FromOwner, KindProjectCreate, Args{"folder": "/src/fyr"})
@@ -99,7 +99,7 @@ func TestProjectSetBy(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: project.setup fills only the fields the owner has not
+// project.setup fills only the fields the owner has not
 // set; each value it sets is marked the agent's, and the reply says what
 // it set and what it kept.
 func TestProjectSetupKeepsTheOwners(t *testing.T) {
@@ -144,7 +144,7 @@ func TestProjectSetupKeepsTheOwners(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.116: the setup run is recorded on the project: its thread,
+// the setup run is recorded on the project: its thread,
 // when, and why it could not start.
 func TestProjectSetupRunRecorded(t *testing.T) {
 	t.Parallel()
@@ -221,7 +221,7 @@ func projectMap(ps ...*Project) map[string]*Project {
 	return m
 }
 
-// V0.review-correctness (2): Filed is the one filing rule, and the reduce applies
+// Filed is the one filing rule, and the reduce applies
 // it, so the rules and the invariants of that reduce see where the thread
 // lands.
 func TestFiled(t *testing.T) {
@@ -260,7 +260,7 @@ func TestFiled(t *testing.T) {
 	}
 }
 
-// V0.handover-filed: a handed-in thread is filed from the Input's Project,
+// a handed-in thread is filed from the Input's Project,
 // not from a project the received thread carries: a chosen project is a
 // filing by hand, no choice files it by its folder.
 func TestHandedInFiledFromTheInput(t *testing.T) {

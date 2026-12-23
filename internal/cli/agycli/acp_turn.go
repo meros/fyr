@@ -13,7 +13,7 @@ import (
 
 // defaultUnsolicitedSettle is how long an unsolicited (reactive-wakeup) ACP
 // turn waits after a text step's usage_update before flushing buffered text
-// and closing the turn with a synthetic result (V0.agy-reactive-wakeup).
+// and closing the turn with a synthetic result.
 // Live agy sessions emit any subsequent tool_call or JSON-RPC stopReason
 // response within ~250ms of usage_update; 1.5s leaves generous headroom while
 // settling reactive wakeups promptly.
@@ -29,7 +29,7 @@ type promptAnswer struct {
 
 // SendUser enqueues a user message for the session's prompt worker and emits
 // command_lifecycle ("queued") immediately when a turn is already running.
-// An agent that steers (V0.agy-prompt-steer) gets a message sent during a
+// An agent that steers gets a message sent during a
 // turn at once, as another prompt: it is accepted, and read when the step
 // the agent is on ends.
 func (c *acpSession) SendUser(content []cli.Msg, uuid string) error {
@@ -86,7 +86,7 @@ func (c *acpSession) beginPromptLocked(uuid string, steer bool) uint64 {
 	c.promptGen++
 	c.newest = c.promptGen
 	if uuid != "" && steer {
-		// V0.agy-steer-read-idle: a model that waits on its tools
+		// a model that waits on its tools
 		// reads the steer at once, so its next output is the step
 		// that read it; one writing a reply reads it after that step.
 		c.stepEnded = c.betweenSteps
@@ -98,7 +98,7 @@ func (c *acpSession) beginPromptLocked(uuid string, steer bool) uint64 {
 // caller holds promptMu from numbering the prompt to here, so the newest
 // number is the last prompt the agent got. onWritten runs once it is out: a
 // turn is announced there, so an Interrupt reaches the agent after the
-// prompt it cancels (V0.agy-interrupt-before-prompt).
+// prompt it cancels.
 func (c *acpSession) writePrompt(gen uint64, sid string, content []cli.Msg, onWritten func()) {
 	wait, err := c.writeRequest("session/prompt", cli.Msg{
 		"sessionId": sid,
@@ -120,7 +120,7 @@ func (c *acpSession) writePrompt(gen uint64, sid string, content []cli.Msg, onWr
 }
 
 // releaseAccepted: the agent ended the step it was on and goes on, so it has
-// read the steers it was given (V0.agy-prompt-steer).
+// read the steers it was given.
 func (c *acpSession) releaseAccepted() {
 	c.mu.Lock()
 	if !c.stepEnded || !c.turns.Accepted() {
@@ -205,7 +205,7 @@ func (c *acpSession) signalWorker() {
 }
 
 // openToolLocked reports a tool of the current turn that has not finished:
-// agy is waiting on it, not done (V0.agy-open-tool-settle).
+// agy is waiting on it, not done.
 func (c *acpSession) openToolLocked() bool {
 	for id := range c.emittedTools {
 		if !c.finishedTools[id] {
@@ -271,9 +271,9 @@ func (c *acpSession) promptWorker() {
 				a.err = fmt.Errorf("process exited")
 			}
 			if a.err != nil && clikit.IsClosed(c.readDone) {
-				// The process exited: read() closes Out and reports Err. A
-				// result here would be a made-up one, and read() waits for this
-				// worker before it closes Out (V0.review-hangs (9)).
+				// The process exited: read closes Out and reports Err. A
+				// result here would be a made-up one, and read waits for this
+				// worker before it closes Out.
 				c.mu.Lock()
 				c.turns.End()
 				c.mu.Unlock()
@@ -354,7 +354,7 @@ func (c *acpSession) promptWorker() {
 			return
 		}
 		// Number and write the turn's prompt under promptMu (lock order
-		// promptMu -> emitMu -> mu), as a steer is (V0.agy-prompt-steer).
+		// promptMu -> emitMu -> mu), as a steer is.
 		c.mu.Unlock()
 		c.promptMu.Lock()
 		c.mu.Lock()
@@ -482,7 +482,7 @@ func (c *acpSession) flushAssistantText(seq int64) {
 
 // finishUnsolicitedTurn closes a reactive-wakeup turn (or a reattached
 // reactive-wakeup turn) after its settle timer fires with no further ACP
-// notifications or JSON-RPC stopReason response (V0.agy-reactive-wakeup).
+// notifications or JSON-RPC stopReason response.
 func (c *acpSession) finishUnsolicitedTurn(gen uint64) {
 	c.emitMu.Lock()
 	c.mu.Lock()
@@ -508,7 +508,7 @@ func (c *acpSession) finishUnsolicitedTurn(gen uint64) {
 }
 
 // finishReattachedTurn completes an in-flight session/prompt that was started
-// before fyrd restarted (V0.90) when its JSON-RPC response arrives on a
+// before fyrd restarted when its JSON-RPC response arrives on a
 // reattached pipe with no local waiter in c.pending.
 func (c *acpSession) finishReattachedTurn(resp rpcResp, seq int64) bool {
 	stopReason, hasStop := resp.result["stopReason"].(string)
@@ -533,7 +533,7 @@ func (c *acpSession) finishReattachedTurn(resp rpcResp, seq int64) bool {
 	c.mu.Unlock()
 	c.closeTurn(end)
 	// Release promptWorker only after the result is on c.out, so any queued
-	// follow-up turn starts strictly after it (V0.agy-reattach-queue).
+	// follow-up turn starts strictly after it.
 	c.mu.Lock()
 	c.turns.Release(clikit.Reattached)
 	c.mu.Unlock()

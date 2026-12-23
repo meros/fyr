@@ -45,7 +45,7 @@ func backgroundHarness(t *testing.T, env ...string) *harness {
 	})
 }
 
-// SPEC 0.5 V0.background-on-message (#19): the owner's message during a long
+// the owner's message during a long
 // foreground command moves it to the background; the agent reads the
 // message, with one line naming the command, before the command ends, and
 // the command's end still arrives.
@@ -73,7 +73,7 @@ func TestMessageMovesLongCommandToBackground(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.background-on-message: a CLI that cannot move the command
+// a CLI that cannot move the command
 // (before 2.1.327) keeps today's delivery: the message waits for the
 // command's end and the agent gets no line.
 func TestMessageWaitsWhenCLICannotBackground(t *testing.T) {

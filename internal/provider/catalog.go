@@ -6,10 +6,10 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// NewFor is how long a model the provider newly reports stays New (V0.120).
+// NewFor is how long a model the provider newly reports stays New.
 const NewFor = 14 * 24 * time.Hour
 
-// CatalogModel is one model a provider reports (V0.120). Whether it is on
+// CatalogModel is one model a provider reports. Whether it is on
 // is not here: Provider.Models is the list that is on, in the owner's order.
 type CatalogModel struct {
 	ID      string   `json:"id"`
@@ -29,9 +29,9 @@ type CatalogModel struct {
 func isNew(m CatalogModel, now time.Time) bool { return m.New && now.Sub(m.FirstSeen) < NewFor }
 
 // mergeCatalog takes a successful check's list. Models never moves. The
-// first check marks nothing New; an on model it does not list was typed
-// into V0.50's text area and becomes Manual. Later, an unlisted on model is
-// Gone and an unlisted off one leaves.
+// first check marks nothing New; an enabled model it does not list was
+// manually entered and becomes Manual. Later, an unlisted enabled model is
+// Gone and an unlisted disabled one leaves.
 func mergeCatalog(p Provider, found []cli.Model, now time.Time) Provider {
 	first := p.CheckedAt.IsZero()
 	on := map[string]bool{}

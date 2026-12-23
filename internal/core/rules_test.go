@@ -136,8 +136,7 @@ func TestSnoozeIsARule(t *testing.T) {
 
 // #46, SPEC 7.4: the agent's watches are suspended while the thread is
 // settled; on resume an event (an anchored kind) fires once, and so does a
-// state that became true during the pause, as the agent's watches fire once
-// (V0.settle-merge-fixes (3)).
+// state that became true during the pause, as the agent's watches fire once.
 func TestWatchSuspendedWhileSettled(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
@@ -162,7 +161,7 @@ func TestWatchSuspendedWhileSettled(t *testing.T) {
 	}
 }
 
-// #120, V0.checks-follow-head: a watch on checks ok armed right after a
+// #120, a watch on checks ok armed right after a
 // push, before the poller has read the new head, does not fire on the
 // previous head's result. It holds only on a PR read after it was armed,
 // and arming it reads the PR at once.
@@ -256,7 +255,7 @@ func TestWatchOnChecksOfAnUnpolledPRIsNotAnchored(t *testing.T) {
 	}
 }
 
-// V0.rule-fanout: one Input that moves more changes than maxFirings fires each
+// one Input that moves more changes than maxFirings fires each
 // change's built-in rule once; the firing limit is for a loop, not a fan-out.
 func TestRuleFanoutIsNotALoop(t *testing.T) {
 	t.Parallel()
@@ -286,7 +285,7 @@ func TestRuleFanoutIsNotALoop(t *testing.T) {
 	}
 }
 
-// SPEC 7.2, V0.watch-head-moved (#725): a watch armed on head A does not
+// SPEC 7.2, a watch armed on head A does not
 // fire on the change's other facts (checks, review), fires once when Fyr
 // reads head B, whoever pushed it, and is then removed.
 func TestWatchHeadMovedFiresOnceOnANewHead(t *testing.T) {
@@ -315,7 +314,7 @@ func TestWatchHeadMovedFiresOnceOnANewHead(t *testing.T) {
 	}
 }
 
-// V0.watch-head-moved: with no head read yet there is nothing to compare
+// with no head read yet there is nothing to compare
 // with, so the watch is refused rather than fire on the first read.
 func TestWatchHeadMovedNeedsAKnownHead(t *testing.T) {
 	t.Parallel()

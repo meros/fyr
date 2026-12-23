@@ -97,7 +97,7 @@ func Cleanup() {
 	}
 }
 
-// cleanEnv is env without any FYR_* variable (#167, V0.131): a scratch fyrd
+// cleanEnv is env without any FYR_* variable (#167): a scratch fyrd
 // that inherited the live install's FYR_RUNNER once killed the live threads.
 func cleanEnv(env []string) []string {
 	var out []string
@@ -204,7 +204,7 @@ func Start(o Options) (*Fyrd, error) {
 	cfg := map[string]any{"listen": "127.0.0.1:0", "role": orDefault(o.Role, "both"), "stepUpMinutes": 0, "discovery": map[string]any{"mdns": false},
 		// no forward ports unless a test asks: the default 7450 to 7453 are fixed
 		// ports, which parallel scratch installs (and a Fyr running on the machine)
-		// would all bind (V0.authtest-link-backoff)
+		// would all bind
 		"forwardPorts": []int{}} // a test names the step-up it wants
 	if o.Name != "" {
 		cfg["name"] = o.Name

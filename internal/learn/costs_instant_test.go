@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// V0.admission-blips: a run that ended before the sampler read it (instant)
+// a run that ended before the sampler read it (instant)
 // teaches a near-zero cost; a long run that measured nothing still teaches
 // nothing new but its wall, so the class stops being instant.
 func TestInstantRunsTeachANearZeroCost(t *testing.T) {
@@ -49,7 +49,7 @@ func TestInstantRunsTeachANearZeroCost(t *testing.T) {
 	}
 }
 
-// V0.instant-gate-hold: TinyMemory holds for an instant class from its first
+// TinyMemory holds for an instant class from its first
 // run, or any class with at least LearnRuns runs whose peak is at most MinShare
 // of host memory; Costs.TinyMemory checks every project entry for the class.
 func TestTinyMemoryAcrossProjects(t *testing.T) {

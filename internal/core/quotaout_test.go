@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.quota-account-out: a thread whose own notice named an earlier reset waits
+// a thread whose own notice named an earlier reset waits
 // for its account's later one, and the invariant reads that time too.
 func TestQuotaWaitReadsTheAccountsReset(t *testing.T) {
 	at := time.Date(2026, 11, 28, 13, 29, 0, 0, time.Local)
@@ -27,7 +27,7 @@ func TestQuotaWaitReadsTheAccountsReset(t *testing.T) {
 	}
 }
 
-// V0.quota-account-out (2): an idle thread on an out account holds its
+// an idle thread on an out account holds its
 // notices until the reset, then takes them.
 func TestAccountOutHoldsNotices(t *testing.T) {
 	at := time.Date(2026, 11, 28, 13, 29, 0, 0, time.Local)

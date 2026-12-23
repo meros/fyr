@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.approval-rule-suggest (2, 3): the owner's answers to escalated
+// the owner's answers to escalated
 // approvals count per project and shape; the fifth allow in a row offers the
 // line, and Add rule puts it in the project's approval rules. An approval
 // without a shape (the judge did not run) counts for nothing.

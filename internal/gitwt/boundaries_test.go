@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: internal/gitwt is the git checkout and worktree
+// internal/gitwt is the git checkout and worktree
 // adapter; it never imports engine, agent, server, front, store, github,
 // ghclient, guard, slots, or testing.
 func TestGitwtImports(t *testing.T) {

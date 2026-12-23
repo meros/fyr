@@ -8,8 +8,8 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.guard-refreeze: the frozen job's memory is read before the freeze. The
-// freeze reclaims its pages to swap (V0.guard-swap), so read after it a job of
+// the frozen job's memory is read before the freeze. The
+// freeze reclaims its pages to swap, so read after it a job of
 // 3 GB read 0.4 GB, and the wake rule thawed it as fitting under the cap.
 func TestGuardFreezeRecordsTheMemoryBeforeTheFreeze(t *testing.T) {
 	t.Parallel()

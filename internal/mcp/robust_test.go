@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// V0.review-robust (1): a body over the cap is answered 413, a body that is
+// a body over the cap is answered 413, a body that is
 // not JSON 400.
 func TestBodyOverCapIs413(t *testing.T) {
 	s := newServer()
@@ -28,7 +28,7 @@ func TestBodyOverCapIs413(t *testing.T) {
 	}
 }
 
-// V0.review-robust (1): the tokens of ended sessions do not stay in the map
+// the tokens of ended sessions do not stay in the map
 // of who read the tool list.
 func TestListedTokensOfEndedSessionsArePruned(t *testing.T) {
 	var mu sync.Mutex

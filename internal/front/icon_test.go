@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/projicon"
 )
 
-// SPEC 0.5 V0.116: a project's icon is read from and uploaded to the host
+// a project's icon is read from and uploaded to the host
 // the project lives on, which the path names (decision 0031).
 func TestFrontProjectIconOnItsHost(t *testing.T) {
 	t.Parallel()

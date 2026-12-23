@@ -18,10 +18,10 @@ func (f *Front) noticeLocked(l *link, prev, next map[string]any) {
 }
 
 // quotaResetLocked plans a push when a provider's quota window resets for a
-// thread (V0.quota-reset-wake): after NotifyDelay, if the thread still waits
+// thread: after NotifyDelay, if the thread still waits
 // (not working, settled or archived) and push is allowed, the front notifies
 // every device that asked for quota reset pushes (push.Prefs.QuotaReset).
-// V0.persist-delayed-pushes: persisted in KV so a front restart within
+// persisted in KV so a front restart within
 // NotifyDelay does not lose the reset after the host recorded quotaResetSent.
 // Called with f.mu held.
 func (f *Front) quotaResetLocked(l *link, d map[string]any) {
@@ -42,7 +42,7 @@ func (f *Front) quotaResetLocked(l *link, d map[string]any) {
 // goalsLocked plans a push for each goal that came to stand still since was,
 // after the same wait as a thread's: a goal that moves again inside it sends
 // none. A goal that stood still already when the rule was turned on, or that
-// the front never saw, sends none (V0.goal-rules). Called with f.mu held.
+// the front never saw, sends none. Called with f.mu held.
 func (f *Front) goalsLocked(l *link, was []core.GoalView) {
 	if f.opt.Push == nil {
 		return

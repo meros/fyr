@@ -6,7 +6,7 @@ package main
 // instance; a second start shows the first one's window), an Ayatana
 // AppIndicator (StatusNotifierItem) tray item, and
 // org.freedesktop.Notifications over GDBus. The window is Chromium, which
-// the Go side starts and drives (V0.desktop-chromium, internal/desktop/chrome.go). Everything here runs on the
+// the Go side starts and drives (internal/desktop/chrome.go). Everything here runs on the
 // GTK main thread; Go reaches it through the shell_* calls, which queue an
 // idle callback, and GTK reaches Go through the go* exports in main.go.
 // What it decides lives in internal/desktop.

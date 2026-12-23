@@ -1,4 +1,4 @@
-// V0.agents-unit (#221): an oomd kill under the agents' slice never reaches
+// an oomd kill under the agents' slice never reaches
 // fyrd. oomdCandidates walks a cgroup tree as systemd-oomd does
 // (oomd-manager.c, recursively_get_cgroup_context, v262): below a monitored
 // cgroup every leaf is a candidate, and so is any cgroup with
@@ -70,7 +70,7 @@ func TestAgentsUnitOomdKillOfTheSliceNeverTakesFyrd(t *testing.T) {
 	if tr == nil || tr.Layout() != LayoutScope {
 		t.Fatal("no scope layout")
 	}
-	// What systemd and fyrd make (V0.oom-group-job): the scope with
+	// What systemd and fyrd make: the scope with
 	// OOMPolicy=continue (memory.oom.group=0), the CLI in its cli/, a job and
 	// undeclared work beside it with memory.oom.group=1, a deploy.
 	sd := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope")
@@ -108,8 +108,8 @@ func TestAgentsUnitOomdKillOfTheSliceNeverTakesFyrd(t *testing.T) {
 	}
 }
 
-// The V0.80 layout, for contrast: oomd on fyr.service has server/ (fyrd) as
-// a candidate, which is what it took on 18 Nov at 15:30:18.
+// The unit layout, for contrast: oomd on fyr.service has server/ (fyrd) as
+// a candidate.
 func TestAgentsUnitUnitLayoutLetsOomdTakeServer(t *testing.T) {
 	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")

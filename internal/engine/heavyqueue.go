@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// The host's one queue of heavy jobs (V0.heavy-queue). Four places kept their
+// The host's one queue of heavy jobs. Four places kept their
 // own wait: the pool's queue, the gate's hold, a killed job waiting to rerun,
 // and the guard's frozen work. HeavyQueue reads them all into one list with
 // one state per thread and one order, for GET /api/load; the owner's Run now
@@ -33,12 +33,12 @@ func (g *Guard) HeavyQueue() []resource.QueueEntry {
 	for th, c := range g.heavyClass {
 		class[th] = c
 	}
-	// V0.heavy-hold-in-call: the threads whose tool call waits at the gate,
+	// the threads whose tool call waits at the gate,
 	// read under heavyMu alone (never nested in mu).
 	late := maps.Clone(g.heavyLate)
 	inCall := make(map[string]bool, len(g.heldCalls))
 	for th := range g.heldCalls {
-		inCall[th] = g.heldCallLocked(th) // V0.heavy-hold-flake: waiting, not just asking
+		inCall[th] = g.heldCallLocked(th) // waiting, not just asking
 	}
 	g.heavyMu.Unlock()
 
@@ -137,7 +137,7 @@ func (g *Guard) HeavyQueue() []resource.QueueEntry {
 		q := entry(h.Owner, st)
 		q.Priority, q.Since, q.Why = h.Priority, h.Since, why
 		if at, ok := late[h.Owner]; ok && at.Equal(h.Since) {
-			q.Late = true // V0.late-admission
+			q.Late = true
 		}
 		if h.Priority {
 			q.Class = h.Kind
@@ -158,12 +158,12 @@ func (g *Guard) HeavyQueue() []resource.QueueEntry {
 			q.Class = ""
 		}
 		if u.Class != "" {
-			q.Class = u.Class // V0.late-admission: the class of the flagged work, when one is known
+			q.Class = u.Class // the class of the flagged work, when one is known
 		}
 		rest = append(rest, q)
 	}
 
-	// V0.heavy-queue: a Run now lasts while its thread waits.
+	// a Run now lasts while its thread waits.
 	for th := range g.heavyFront {
 		if !seen[th] {
 			delete(g.heavyFront, th)
@@ -190,7 +190,7 @@ func (g *Guard) queued(thread string) bool {
 	return false
 }
 
-// HeavyFront is the owner's Run now (V0.heavy-queue): thread's waiting job
+// HeavyFront is the owner's Run now: thread's waiting job
 // goes to the front of the pool's queue and of the gate's hold, ahead of the
 // project order. It still waits for room and for memory: the pool admits it
 // only when it fits, and the guard releases the gate one at a time only once
@@ -222,10 +222,10 @@ func (g *Guard) HeavyFront(thread string) error {
 }
 
 // cancelledText is the reason a held tool call is ended with on the owner's
-// Cancel; the hook's deny adds "; it did not run" (V0.heavy-hold-in-call).
+// Cancel; the hook's deny adds "; it did not run".
 const cancelledText = "cancelled by the owner"
 
-// HeavyCancel is the owner's Cancel (V0.heavy-queue): thread's waiting job
+// HeavyCancel is the owner's Cancel: thread's waiting job
 // leaves every place it waits in, and its agent is told once that the owner
 // cancelled it and it did not run. A job that runs or is paused is not
 // cancelled here.
@@ -274,8 +274,7 @@ func (g *Guard) HeavyCancel(thread string) error {
 	return nil
 }
 
-// endHeldCalls ends the thread's tool calls that wait inside the gate hook
-// (V0.heavy-hold-in-call), answering them with reason; the thread already
+// endHeldCalls ends the thread's tool calls that wait inside the gate hook, answering them with reason; the thread already
 // left every place it waited in, and drop says so to the hook. It says how
 // many it ended.
 func (g *Guard) endHeldCalls(thread, reason string) int { return g.EndHeldCalls(thread, reason, true) }

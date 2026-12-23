@@ -13,9 +13,9 @@ import (
 
 const tagObj = "fedcba9876543210fedcba9876543210fedcba98"
 
-// V0.173: the updater reads deployable with git ls-remote and spends no
+// the updater reads deployable with git ls-remote and spends no
 // GitHub API call; an annotated tag is its peeled commit.
-// V0.release-without-gh: with no credential helper, so no gh.
+// with no credential helper, so no gh.
 func TestDeployableByGitCostsNoAPICall(t *testing.T) {
 	t.Parallel()
 	_, k, _ := ed25519.GenerateKey(rand.Reader)
@@ -38,7 +38,7 @@ func TestDeployableByGitCostsNoAPICall(t *testing.T) {
 	}
 }
 
-// V0.173: when git cannot say, the API answers: one call for a tag that
+// when git cannot say, the API answers: one call for a tag that
 // names a commit, a second for an annotated tag's commit.
 func TestDeployableFallsBackToAPI(t *testing.T) {
 	t.Parallel()

@@ -235,7 +235,7 @@ func runFakeACP() {
 				}})
 				write(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"stopReason": "end_turn"}})
 			case text == "steerable":
-				// V0.agy-prompt-steer, as agy 1.5.26 does: a prompt sent
+				// as agy 1.5.26 does: a prompt sent
 				// during the turn answers this one end_turn at once; the agent
 				// ends the step it is on (usage_update), follows the steer in
 				// its next reply, and answers the steer's prompt at the end.
@@ -272,7 +272,7 @@ func runFakeACP() {
 					break
 				}
 			case text == "steer-while-tool":
-				// V0.agy-steer-read-idle, as agy 1.5 did on 11 Dec: the agent
+				// as agy 1.5 did on 11 Dec: the agent
 				// ended its step (usage_update) and waits on a command it
 				// started. A steer then is read at once: the next output is
 				// its answer, with no usage_update before it.
@@ -316,7 +316,7 @@ func runFakeACP() {
 					break
 				}
 			case text == "steer-quiet":
-				// V0.agy-steer-reply-stored, as agy 1.5 did on 16 Dec: a
+				// as agy 1.5 did on 16 Dec: a
 				// command runs that Fyr never saw start (it began before a
 				// fyrd restart adopted the process), the owner steers, the
 				// open prompt answers end_turn, and the agent checks the
@@ -371,7 +371,7 @@ func runFakeACP() {
 }
 
 // fakeVersion is the agy release the fake plays (FYR_FAKE_AGY_VERSION):
-// 1.5 and later steer with a prompt sent during a turn (V0.agy-prompt-steer).
+// 1.5 and later steer with a prompt sent during a turn.
 func fakeVersion() string {
 	if v := os.Getenv("FYR_FAKE_AGY_VERSION"); v != "" {
 		return v
@@ -511,7 +511,7 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 	t.Parallel()
 	l := fakeLaunch(t)
 	l.AllowedTools = []string{"mcp__fyr__*"}
-	l.PermissionMode = "default" // Fyr's mode asks the owner before a command (V0.cli-adapter-contract)
+	l.PermissionMode = "default" // Fyr's mode asks the owner before a command
 	var asked []string
 	var gated []string
 	sess, err := Adapter{}.Start(l, cli.Handlers{
@@ -640,7 +640,7 @@ func TestACPQueueCancelAndInterrupt(t *testing.T) {
 	}
 }
 
-// V0.agy-interrupt-before-prompt: a turn is announced "started" only once its
+// a turn is announced "started" only once its
 // prompt is on the agent's pipe. Announced first, an Interrupt could reach the
 // agent before the prompt it cancels, and a real agent cancels no turn it has
 // not received: both sides waited forever (CI hit it once in 10 minutes, and
@@ -723,7 +723,7 @@ func TestPrintAndListModels(t *testing.T) {
 	}
 }
 
-// V0.review-hangs (1): a credential or endpoint variable in fyrd's own
+// a credential or endpoint variable in fyrd's own
 // environment never reaches an agy process; only the profile's own (its
 // key, its endpoint, its legacy env) does.
 func TestAgentEnvDropsAmbientCredentials(t *testing.T) {
@@ -900,7 +900,7 @@ func (p *fakePipe) Kill()             {}
 func (p *fakePipe) Wait() error       { return nil }
 func (p *fakePipe) Pid() int          { return 42 }
 
-// V0.agy-adapter: a reattached ACP process finishing an in-flight pre-restart
+// a reattached ACP process finishing an in-flight pre-restart
 // turn must flush buffered text and emit a result carrying its runner seq.
 func TestACPReattachFinishesMidTurn(t *testing.T) {
 	t.Parallel()
@@ -949,7 +949,7 @@ func TestACPReattachFinishesMidTurn(t *testing.T) {
 	}
 }
 
-// V0.agy-adapter: tool completion must not invoke the viewnudge hook and
+// tool completion must not invoke the viewnudge hook and
 // discard returned feed notices (turn.go handles toolDone via tool_result).
 func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
 	t.Parallel()
@@ -1076,7 +1076,7 @@ func (p *chanPipe) Kill()             { p.closeRead() }
 func (p *chanPipe) Wait() error       { return nil }
 func (p *chanPipe) Pid() int          { return 42 }
 
-// V0.agy-reattach-queue: reattaching mid-turn restores queued messages, holds
+// reattaching mid-turn restores queued messages, holds
 // them until the in-flight pre-restart turn ends, allows cancelling them before
 // they run, queues new messages behind them, and holds prompt response runner
 // seqs until Fyr handles the result.
@@ -1252,7 +1252,7 @@ func nextWritten(t *testing.T, p *chanPipe, timeout time.Duration) cli.Msg {
 	}
 }
 
-// V0.agy-reactive-wakeup: a turn ending with an open tool promotes it to a
+// a turn ending with an open tool promotes it to a
 // background task; when the tool later finishes and agy runs a reactive-wakeup
 // turn without a session/prompt RPC, acpSession wakes immediately on
 // agent_thought_chunk, settles after usage_update, flushes the final text, and
@@ -1383,7 +1383,7 @@ func TestACPReactiveWakeupSettlesAndTracksBackgroundTool(t *testing.T) {
 	}
 }
 
-// V0.agy-reactive-wakeup: a usage_update without assistant text (context
+// a usage_update without assistant text (context
 // compaction) must not settle an unsolicited turn, and a tool_call arriving
 // after text+usage_update cancels the settle timer and keeps the turn open.
 func TestACPReactiveWakeupCompactionAndMidTurnToolDoNotPrematurelySettle(t *testing.T) {
@@ -1440,7 +1440,7 @@ func TestACPReactiveWakeupCompactionAndMidTurnToolDoNotPrematurelySettle(t *test
 	}
 }
 
-// V0.agy-reactive-wakeup: a user message sent while a reactive-wakeup turn is
+// a user message sent while a reactive-wakeup turn is
 // active is queued, the reactive turn's reply is flushed intact (never wiped),
 // and the queued prompt starts immediately afterward.
 func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
@@ -1509,13 +1509,11 @@ func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
 	}
 }
 
-// V0.agy-open-tool-settle, V0.agy-settle-final-text: a reactive turn whose
+// a reactive turn whose
 // model wrote a note and then started a command is still running: its
 // usage_update must not settle the turn while the tool is open. After the
 // command ends the turn is still the model's to end — a completed tool does
 // not arm the settle — so it closes only when the model's answer arrives.
-// Before V0.agy-open-tool-settle, a 1.5 s settle over a five-minute command
-// ended the turn mid-flight and promoted the command to background work.
 func TestACPUnsolicitedTurnWaitsForItsOpenTool(t *testing.T) {
 	t.Parallel()
 	p := newChanPipe()
@@ -1583,7 +1581,7 @@ func TestACPUnsolicitedTurnWaitsForItsOpenTool(t *testing.T) {
 	}
 }
 
-// V0.agy-settle-final-text: a completed tool is not the end of a reactive
+// a completed tool is not the end of a reactive
 // turn, so it must not arm the settle. The live streams finish a tool batch,
 // then think for seconds or minutes before the next tool batch or the final
 // answer (2026-11-21: one continuous answer ran from 14:16 to 14:29 and was
@@ -1664,7 +1662,7 @@ func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
 	expectNoResult("again after the final answer was delivered")
 }
 
-// V0.agy-reactive-wakeup: Interrupt during an unsolicited turn sends
+// Interrupt during an unsolicited turn sends
 // session/cancel and settles as interrupted without waiting forever for a
 // JSON-RPC stopReason response; an unsolicited message without usage_update
 // (such as a quota notice) settles via the fallback window.
@@ -1704,7 +1702,7 @@ func TestACPReactiveWakeupInterruptAndFallbackSettle(t *testing.T) {
 	}
 }
 
-// V0.review-hangs (9): when the agy process exits mid-turn, the worker makes
+// when the agy process exits mid-turn, the worker makes
 // up no result for the running prompt, starts none of the queued ones, and
 // Out and Done close.
 func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
@@ -1749,7 +1747,7 @@ func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.79 (1), V0.agy-skills-discovery: agy sends
+// agy sends
 // available_commands_update asynchronously after session/new returns; the
 // adapter emits a cli.Commands event so Fyr updates the thread and folder
 // command lists instead of dropping late updates.
@@ -1786,7 +1784,7 @@ func TestACPLateAvailableCommandsUpdateEmitsEvent(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-settle: a reattached prompted turn (session/prompt still in
+// a reattached prompted turn (session/prompt still in
 // flight across a fyrd restart) must NOT arm the unsolicited settle timer on
 // interim assistant text + usage_update. It flushes the status note so the
 // owner can read it while the thread stays Working, and closes only when the
@@ -1871,7 +1869,7 @@ sendStop:
 	}
 }
 
-// V0.agy-reattach-settle: a stale pre-restart JSON-RPC stopReason response
+// a stale pre-restart JSON-RPC stopReason response
 // arriving after a new session/prompt has already started must be ignored and
 // must never end the new turn mid-flight.
 func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
@@ -1924,7 +1922,7 @@ func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-settle: an unsolicited turn that launched a subagent must not
+// an unsolicited turn that launched a subagent must not
 // settle on its interim "waiting for subagent" status note while that subagent
 // is still running.
 func TestACPUnsolicitedTurnWaitsForRunningSubagent(t *testing.T) {
@@ -1961,7 +1959,7 @@ func TestACPUnsolicitedTurnWaitsForRunningSubagent(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-settle: a reattached reactive-wakeup turn (no session/prompt
+// a reattached reactive-wakeup turn (no session/prompt
 // in flight before fyrd restarted) still settles cleanly via usage_update.
 func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
 	t.Parallel()
@@ -1999,7 +1997,7 @@ func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
 	}
 }
 
-// V0.agy-reattach-settle: Reattach restores pre-restart promoted
+// Reattach restores pre-restart promoted
 // background commands so their completion emits task_notification + updated
 // background_tasks_changed without duplicating tool_use.
 func TestACPReattachRestoresBackgroundToolTask(t *testing.T) {

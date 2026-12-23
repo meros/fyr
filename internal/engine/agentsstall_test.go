@@ -1,4 +1,4 @@
-// V0.guard-agents-stall: the agents' own memory stall, the figure oomd
+// the agents' own memory stall, the figure oomd
 // compares against its limit, makes memory short on its own; and near
 // oomd's limit the next freeze does not wait guard.AddFreezeAfter.
 package engine
@@ -56,7 +56,7 @@ func TestNearOomdsLimitTheNextFreezeDoesNotWait(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	c := third(t, e)
-	e.Slots.Acquire(c, resource.Test) // V0.sim-fixes (3): a third thread with heavy work, so two may be frozen
+	e.Slots.Acquire(c, resource.Test) // a third thread with heavy work, so two may be frozen
 	u.flags = []resource.Undeclared{flagFor(a, *now), flagFor(b, now.Add(time.Second))}
 	unit := 30.0
 	z.free, z.agents, z.unit, z.oomd = 0.30, resource.StallCritical, &unit, 60

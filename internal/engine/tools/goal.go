@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// goal is the agent's one tool for its goal (V0.goals-record).
+// goal is the agent's one tool for its goal.
 
 // goalHost is what goal reads and does on the engine.
 type goalHost interface {

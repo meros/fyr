@@ -1,6 +1,6 @@
 package notify
 
-// The words of a push (V0.notification-polish). This file mirrors
+// The words of a push. This file mirrors
 // web/src/approvals.ts and the inbox row's words in web/src/rows.ts: a change
 // to one goes to the other, so the lock screen and the list say the same.
 
@@ -16,24 +16,24 @@ import (
 
 // AttentionDetail is the meta word and the text of a push. They are the
 // inbox row's bold word and line (web/src/rows.ts rowState and rowMeta,
-// design/mobile rule 12, SPEC 0.5 V0.20), so the owner reads the same words
-// on the lock screen and in the list (V0.notification-polish).
+// design/mobile rule 12), so the owner reads the same words
+// on the lock screen and in the list.
 func AttentionDetail(d api.Thread) (meta, detail string) {
 	switch d.Attention.State {
 	case core.Failed:
-		// V0.thread-claims: the row's words, which rewrite a quota failure's
+		// the row's words, which rewrite a quota failure's
 		// stale countdown; the raw message when there is no reason.
 		if d.Attention.Reason == "" && d.Failure != nil {
 			return "Failed", d.Failure.Message
 		}
 		return "Failed", d.Attention.Reason
 	case core.Done:
-		if d.Attention.Group == core.GroupStopped { // V0.hold-and-stopped
+		if d.Attention.Group == core.GroupStopped {
 			return "Stopped", d.Summary
 		}
-		return "Finished", d.Summary // V0.thread-claims: the section's word
+		return "Finished", d.Summary // the section's word
 	case core.Waiting:
-		// V0.quota-wait: the reason says what it waits on, as Blocked's does.
+		// the reason says what it waits on, as Blocked's does.
 		return "", d.Attention.Reason
 	case core.Blocked:
 		// Every cause is its own sentence ("Add login: Merge", "Run: …",
@@ -60,8 +60,7 @@ func AttentionDetail(d api.Thread) (meta, detail string) {
 }
 
 // firstAsk is the decision a push is about: a question when there is one,
-// since a thread with a question and a merge ask is in Answer
-// (V0.your-move), else the oldest.
+// since a thread with a question and a merge ask is in Answer, else the oldest.
 func firstAsk(ds []core.Decision) *core.Decision {
 	for i := range ds {
 		if ds[i].Kind == core.DecisionAsk {
@@ -85,7 +84,7 @@ const questionMax = 120
 var sentenceEnd = regexp.MustCompile(`[.?!]["')\]]?\s+`)
 
 // questionFirst puts the sentence that asks before its background, as
-// web/src/rows.ts questionFirst does (V0.owner-words): a row and a lock screen
+// web/src/rows.ts questionFirst does: a row and a lock screen
 // cut the end, and most long questions ask in their last sentence.
 func questionFirst(q string) string {
 	q = strings.Join(strings.Fields(q), " ")
@@ -107,7 +106,7 @@ func questionFirst(q string) string {
 }
 
 // mergeWhy is what a merge ask changes: the brief's line, else the agent's
-// reason, after the risk when it is one to stop at (V0.owner-words).
+// reason, after the risk when it is one to stop at.
 func mergeWhy(e *core.EffectReq) string {
 	why := strings.TrimSpace(e.Reason)
 	risk := ""
@@ -158,7 +157,7 @@ func effectText(e *core.EffectReq) (meta, detail string) {
 }
 
 // approvalDetail formats an approval decision as human-readable words matching
-// web/src/approvals.ts describeApproval (V0.readable-approvals).
+// web/src/approvals.ts describeApproval.
 func approvalDetail(tool string, in map[string]any, cwd string) string {
 	str := func(k string) string {
 		if in == nil {

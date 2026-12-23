@@ -4,16 +4,16 @@ import (
 	"slices"
 )
 
-// System agents (V0.115): the model calls Fyr itself starts, not the owner's
-// threads: a thread title (V0.108) and a project setup. The owner picks the
+// System agents: the model calls Fyr itself starts, not the owner's
+// threads: a thread title and a project setup. The owner picks the
 // provider and the model they run on, for all jobs and per job, on each host;
 // the setting is the owner's alone (host.systemAgents, a host command the
 // engine declares). No agent tool sends it.
 const (
-	JobTitle    = "title"                  // V0.108: Regenerate title
+	JobTitle    = "title"                  // Regenerate title
 	JobSetup    = "setup"                  // the project setup run: icon, colour and name
-	JobSearch   = "search"                 // V0.ai-search: which threads fit the owner's words
-	JobApproval = string(DecisionApproval) // V0.tool-approval-judge: allow or escalate a tool approval
+	JobSearch   = "search"                 // which threads fit the owner's words
+	JobApproval = string(DecisionApproval) // allow or escalate a tool approval
 
 	// ProfileSystemDefault is a sentinel profile value on a thread-defaulting
 	// job (JobApproval) that makes it follow SystemAgents.Default instead of

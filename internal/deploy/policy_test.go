@@ -17,7 +17,7 @@ func launched(d *Deployer) *[]core.EffectReq {
 	return &got
 }
 
-// V0.111, #159: an ask without a checkout runs by itself with the channel's
+// #159: an ask without a checkout runs by itself with the channel's
 // newest release; a local build of a checkout waits for the owner's press,
 // and so does an ask on a host that reads no releases.
 func TestDeployerGate(t *testing.T) {
@@ -34,7 +34,7 @@ func TestDeployerGate(t *testing.T) {
 	}
 }
 
-// V0.126, V0.host-updates, V0.update-now-fresh: Update now ends a local
+// Update now ends a local
 // build's pause, forgets the bad mark, starts the newest release (no commit:
 // the channel's newest at install time) and kicks the watcher.
 func TestUpdateNow(t *testing.T) {
@@ -67,7 +67,7 @@ func TestUpdateNow(t *testing.T) {
 	}
 }
 
-// V0.126: while an update runs, Update now starts nothing and changes nothing.
+// while an update runs, Update now starts nothing and changes nothing.
 func TestUpdateNowWhileBusy(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
 	got := launched(d)

@@ -30,7 +30,7 @@ func projectOn(t *testing.T, front string, h *settingsHost, id, name string) str
 	pid, _ := rep["result"].(map[string]any)["id"].(string)
 	ref := id + "/" + pid
 	// The link command resolves the ref in the front's own copy, which the
-	// host's stream fills a moment after the host answers (V0.old-routes-end).
+	// host's stream fills a moment after the host answers.
 	eventually(t, "the front has "+name, func() bool { return frontSees(t, front, ref, "") && frontKnows(front, ref) })
 	return ref
 }
@@ -117,8 +117,7 @@ func TestProjectLink(t *testing.T) {
 	// The other front knows the link from the hosts' frames: a second member
 	// on a host that has one is refused there too. frontSees reads the live
 	// host through front b; the refusal reads front b's own copy, which its
-	// frames fill a frame later, so the wait covers both
-	// (V0.flaky-project-link).
+	// frames fill a frame later, so the wait covers both.
 	eventually(t, "front b sees the link", func() bool {
 		return frontSees(t, fb.URL, onA, link) && frontSees(t, fb.URL, onB, link) &&
 			copyLink(t, fb.URL, onA) == link && copyLink(t, fb.URL, onB) == link
@@ -146,10 +145,10 @@ func TestProjectLink(t *testing.T) {
 	}
 }
 
-// V0.link-writes-through-a-stale-copy: a link is written to every named host,
+// a link is written to every named host,
 // also one this front already shows with the link. The front's copy of a
 // record is a frame behind the host, so trusting it skipped a write to a host
-// whose record had lost the link (CI: "relink ... stored:[TEST-A TEST-B]",
+// whose record had lost the link (CI: "relink... stored:[TEST-A TEST-B]",
 // b "").
 func TestProjectLinkThroughAStaleCopy(t *testing.T) {
 	t.Parallel()
@@ -296,7 +295,7 @@ func TestProjectSharedValues(t *testing.T) {
 	eventually(t, "b catches up", func() bool { n, c := projectNamed(b, onB); return n == "While away" && c == "teal" })
 }
 
-// V0.project-icons-on-demand: values a host stamps by itself (an agent asked by
+// values a host stamps by itself (an agent asked by
 // the owner) reach the link's other members through the front.
 func TestProjectSharedFromAHost(t *testing.T) {
 	t.Parallel()
@@ -351,7 +350,7 @@ func TestProjectAdd(t *testing.T) {
 	if ts := b.eng.Snapshot(); len(ts) != 0 {
 		t.Fatalf("a setup thread started: %d", len(ts))
 	}
-	// V0.project-add-notes: the second add reads the link from the front's
+	// the second add reads the link from the front's
 	// own copy, which holds it on both members as soon as the add is answered.
 	for _, r := range []string{onA, ref} {
 		if got := copyLink(t, f.URL, r); got != link {
@@ -363,7 +362,7 @@ func TestProjectAdd(t *testing.T) {
 	}
 }
 
-// V0.project-priority: a linked project's priority is shared: an edit reaches
+// a linked project's priority is shared: an edit reaches
 // every member, normal clears it on each, and a bad value reaches none.
 func TestProjectSharedPriority(t *testing.T) {
 	t.Parallel()
@@ -376,7 +375,7 @@ func TestProjectSharedPriority(t *testing.T) {
 		t.Fatalf("link: %d %v", code, rep)
 	}
 	link, _ := rep["result"].(map[string]any)["link"].(string)
-	// V0.shared-edit-after-link: the front's own copy holds the link as soon
+	// the front's own copy holds the link as soon
 	// as the link is answered, not a frame later, so the edit below reaches b.
 	for _, ref := range []string{onA, onB} {
 		if got := copyLink(t, f.URL, ref); got != link {
@@ -410,7 +409,7 @@ func TestProjectSharedPriority(t *testing.T) {
 	if code, _ := shared("normal", `"priority":null`); code != 200 || prio(a, onA) != "" || prio(b, onB) != "" {
 		t.Fatalf("normal: a=%q b=%q", prio(a, onA), prio(b, onB))
 	}
-	// V0.linked-agent-settle: what an agent's settle_request does is shared
+	// what an agent's settle_request does is shared
 	// the same way; null is ask.
 	ags := func(h *settingsHost, ref string) string {
 		for _, p := range h.eng.Projects() {
@@ -443,7 +442,7 @@ func projectRecord(h *settingsHost, ref string) (image string, at time.Time) {
 	return "?", time.Time{}
 }
 
-// V0.linked-values-sync: the image set last reaches every member, a removal
+// the image set last reaches every member, a removal
 // too, and a member that was offline catches up when it is back.
 func TestProjectSharedImageReachesEveryHost(t *testing.T) {
 	t.Parallel()
@@ -488,7 +487,7 @@ func TestProjectSharedImageReachesEveryHost(t *testing.T) {
 	eventually(t, "b drops the image", func() bool { im, _ := projectRecord(b, onB); return im == "" })
 }
 
-// V0.project-playbook: what one host learned reaches every member of the
+// what one host learned reaches every member of the
 // link, the owner's yes for a probe too; a member that was offline catches
 // up when it is back.
 func TestProjectPlaybookReachesEveryHost(t *testing.T) {

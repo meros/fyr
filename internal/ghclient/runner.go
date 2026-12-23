@@ -1,6 +1,6 @@
-// Package ghclient is how fyrd calls GitHub (V0.github-split): the gh CLI
-// runner, the meter that counts every call (V0.173), the budget that holds
-// polls back while the account is low (V0.178) and the conditional REST
+// Package ghclient is how fyrd calls GitHub: the gh CLI
+// runner, the meter that counts every call, the budget that holds
+// polls back while the account is low and the conditional REST
 // reads by ETag. What fyrd reads and does with a PR is internal/github,
 // whose Client owns one of each.
 package ghclient
@@ -31,7 +31,7 @@ var ghBin = "gh"
 
 // runGh runs gh in dir ("" for fyrd's own) and returns its standard output
 // only: a notice gh prints on stderr (an update, a deprecation) would break
-// the JSON or the HTTP head the caller reads (V0.review-hangs (5)). Stderr
+// the JSON or the HTTP head the caller reads. Stderr
 // goes into the error.
 func runGh(ctx context.Context, dir string, args []string) ([]byte, error) {
 	cmd := proc.Command(ctx, ghBin, args...)

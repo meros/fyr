@@ -1,4 +1,4 @@
-// V0.163: the owner and the agents see heavy jobs as percentages of what the host gives its agents, CPU and memory,
+// the owner and the agents see heavy jobs as percentages of what the host gives its agents, CPU and memory,
 // not slots.
 package slots
 

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// SPEC 8.4, V0.train-late-observed: late train.observed ignores changes that
+// SPEC 8.4, late train.observed ignores changes that
 // are not in flight or whose PR is not open.
 func TestTrainObservedIgnoresNotInFlightOrClosedPR(t *testing.T) {
 	t.Parallel()
@@ -112,7 +112,7 @@ func TestTrainObservedIgnoresNotInFlightOrClosedPR(t *testing.T) {
 	})
 }
 
-// SPEC 8.4, V0.train-late-observed: any transition out of InFlight drops
+// SPEC 8.4, any transition out of InFlight drops
 // observed CondTrain, while preserving agent/owner-set conditions and deploy
 // conditions.
 func TestLeavingInFlightDropsObservedTrain(t *testing.T) {
@@ -293,7 +293,7 @@ func TestLeavingInFlightDropsObservedTrain(t *testing.T) {
 	})
 }
 
-// V0.train-notice-wake (#995): a member that passes a train with no merge
+// a member that passes a train with no merge
 // ask open is woken once to ask again on that head; one with an ask open is
 // not. A member left out for a conflict wakes its agent at most once per
 // head, and not when an open merge ask or a conflict fact tells it already.

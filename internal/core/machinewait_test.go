@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.153: an idle thread whose start waits for the machine is
+// an idle thread whose start waits for the machine is
 // Working as waiting, with the reason; a live process gone ends the wait.
 func TestMachineWaitAttention(t *testing.T) {
 	t.Parallel()
@@ -22,7 +22,7 @@ func TestMachineWaitAttention(t *testing.T) {
 	}
 }
 
-// V0.machine-wait-restart: the wait belongs to a start in the host's memory.
+// the wait belongs to a start in the host's memory.
 // A host that dies during the start leaves an idle thread with the wait
 // saved, and no one is left to end it.
 func TestMachineWaitEndsWithTheHost(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// V0.app-session-at-start: the app has a session before its first page, and
+// the app has a session before its first page, and
 // does not wait for a 401 to learn that it has none (an install that observes
 // answers no 401, so the app ran there without a session for ever).
 

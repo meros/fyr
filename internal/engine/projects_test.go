@@ -51,7 +51,7 @@ func gitRemote(t *testing.T, dir, url string) {
 	}
 }
 
-// SPEC 0.5 V0.28, V0.55: Fyr makes no project by matching. A thread in a
+// Fyr makes no project by matching. A thread in a
 // folder that no project has gets "No project" and newProject {name,
 // folder}; project.create {folder} makes the project and every unfiled
 // thread in that folder or below joins it.
@@ -97,7 +97,7 @@ func TestNoAutoProjectAndCreate(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.23: project.update changes the identity; the beam amber is
+// project.update changes the identity; the beam amber is
 // refused.
 func TestProjectUpdate(t *testing.T) {
 	t.Parallel()
@@ -126,7 +126,7 @@ func TestProjectUpdate(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.55: at start a thread not filed by hand lands in the project
+// at start a thread not filed by hand lands in the project
 // whose folder covers it, and a thread whose project is gone loses it.
 func TestMatchAtLoad(t *testing.T) {
 	t.Parallel()
@@ -158,7 +158,7 @@ func TestMatchAtLoad(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.23, V0.55: a project needs no folder; threads are filed into
+// a project needs no folder; threads are filed into
 // it by hand, and folder matching keeps the choice.
 func TestProjectWithoutFolderAndManualFiling(t *testing.T) {
 	t.Parallel()
@@ -192,7 +192,7 @@ func TestProjectWithoutFolderAndManualFiling(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.28: a git repository in the home folder has no rule of its
+// a git repository in the home folder has no rule of its
 // own: it makes no project.
 func TestHomeGitRootMakesNoProject(t *testing.T) {
 	h := newHarness(t, time.Minute)
@@ -207,7 +207,7 @@ func TestHomeGitRootMakesNoProject(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.23, V0.55: a folder must exist on the host and be a full
+// a folder must exist on the host and be a full
 // path; a change of folder matches threads again at once, the longest folder
 // wins, a hand-filed thread stays, and a thread that nothing covers keeps
 // its project. (Found
@@ -257,7 +257,7 @@ func TestFolderChecksAndRematch(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.23, V0.28: a thread in the home folder has no project, and none is made.
+// a thread in the home folder has no project, and none is made.
 func TestHomeFolderThreadHasNoProject(t *testing.T) {
 	h := newHarness(t, time.Minute)
 	home := filepath.Join(h.dir, "home")
@@ -277,7 +277,7 @@ func TestHomeFolderThreadHasNoProject(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.30: project.create with threadId makes the project and files
+// project.create with threadId makes the project and files
 // that thread by hand; other unfiled threads in the same folder join it by
 // matching. An unknown thread is a 404 and makes nothing.
 func TestCreateAndFile(t *testing.T) {
@@ -310,7 +310,7 @@ func TestCreateAndFile(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.30: thread.setProject with an empty projectId unfiles the
+// thread.setProject with an empty projectId unfiles the
 // thread; it counts as filed by hand, so matching leaves it unfiled.
 func TestUnfile(t *testing.T) {
 	t.Parallel()
@@ -333,7 +333,7 @@ func TestUnfile(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.58: project.delete removes the project; its threads lose it and
+// project.delete removes the project; its threads lose it and
 // the filed-by-hand mark, then matching runs, so a thread inside another
 // project's folder lands there. The stream says {id, deleted: true}.
 func TestProjectDelete(t *testing.T) {
@@ -488,7 +488,7 @@ func TestProjectRepo(t *testing.T) {
 	}
 }
 
-// V0.project-archive: archiving a project shelves its idle threads in the
+// archiving a project shelves its idle threads in the
 // same write and is refused, with the thread named, while one of them asks;
 // a new message brings only that thread back; unarchive brings the rest.
 func TestProjectArchive(t *testing.T) {

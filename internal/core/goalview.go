@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// What a goal's points are at (V0.goals-record, SPEC 3.19). It is worked out
+// What a goal's points are at (SPEC 3.19). It is worked out
 // from the member threads' records and attention each time it is read: no
 // agent's claim and no model's words take part.
 
@@ -83,7 +83,7 @@ type GoalView struct {
 	ActivityAt time.Time `json:"activityAt"`
 	// Still is the thread to open when something in the goal waits for the
 	// owner and nothing in it moves; Acts is what Fyr did under the goal's
-	// rules, newest first (V0.goal-rules).
+	// rules, newest first.
 	Still string        `json:"still,omitempty"`
 	Acts  []GoalActView `json:"acts,omitempty"`
 }
@@ -123,7 +123,7 @@ func (g *Goal) member(env GoalEnv, id string) *GoalThread {
 
 // changesOf are the changes behind a point: those linked to it, and the PRs
 // and branches of a thread linked to it when that thread works on this
-// point only (V0.branch-landed-no-head (2)). A change linked to a point by
+// point only. A change linked to a point by
 // name counts there and nowhere else.
 func (g *Goal) changesOf(p *GoalPoint, env GoalEnv) []goalChange {
 	var out []goalChange

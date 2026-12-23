@@ -1,4 +1,4 @@
-// V0.rerun-classes (decision 0036 (F)): the owner's rerunnable classes, kept per host; the kill of a job's cgroup; the
+// decision 0036 (F): the owner's rerunnable classes, kept per host; the kill of a job's cgroup; the
 // learned peak raised after a kill.
 package cgroup
 
@@ -12,7 +12,7 @@ func TestKillJobWritesCgroupKill(t *testing.T) {
 	t.Parallel()
 	o, _ := fakeFS(t, "0::/"+unit+"\n")
 	tr := Setup(o)
-	tr.Thread("t_a") // the CLI's cli/ leaf (V0.job-limits); the job sits beside it
+	tr.Thread("t_a") // the CLI's cli/ leaf; the job sits beside it
 	g := &JobGroups{Tree: tr}
 	td := g.threadDir("t_a")
 	if n := g.KillJob("t_a", false); n != 0 {

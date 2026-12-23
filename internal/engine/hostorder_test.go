@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC V0.132: host.hostOrder is the owner's; the newest write wins, so a
+// host.hostOrder is the owner's; the newest write wins, so a
 // front that set an older order cannot undo a newer one; it survives a restart.
 func TestHostOrderNewestWins(t *testing.T) {
 	t.Parallel()

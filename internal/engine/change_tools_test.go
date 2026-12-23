@@ -20,15 +20,15 @@ func changeOf(h *harness, id, ref string) *core.Change {
 	return core.FindChange(&th, ref)
 }
 
-// SPEC 0.5 V0.59 (5): the change tools open, report, revise, attach and
-// list; facts beat claims; settle_when change. Code only since
-// V0.changes-code-only (TestChangeToolsCodeOnly has the refusals).
+// The change tools open, report, revise, attach and list; facts beat claims;
+// settle_when change. Code changes only (TestChangeToolsCodeOnly has the
+// refusals).
 func TestChangeTools(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
 	id := h.create("x")
 	h.wait(id, "done", state(core.Done))
-	idle(h) // V0.101: a failure is the owner's 5 minutes after the run
+	idle(h) // a failure is the owner's 5 minutes after the run
 	call := func(tool string, a map[string]any) (string, bool) { return callAs(t, h.e, id, tool, a) }
 
 	out, isErr := call("change_open", map[string]any{"key": "api:replicas", "kind": "code", "branch": "feat/replicas", "title": "Raise api replicas to 4", "targets": []any{"repo:github.com/o/r"}})
@@ -65,7 +65,7 @@ func TestChangeTools(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.60: a script action on a change runs only on the owner's press with the
+// a script action on a change runs only on the owner's press with the
 // digest they saw, binds to its revision, and records its result; a failed
 // one blocks the thread.
 func TestChangeActions(t *testing.T) {
@@ -88,7 +88,7 @@ func TestChangeActions(t *testing.T) {
 		return "applied 3 resources", 0, nil
 	}
 	call("change_open", map[string]any{"key": "tf:prod", "kind": "code", "branch": "feat/net", "title": "Prod network", "revision": map[string]any{"id": "sha256:p1"}})
-	// V0.next-step-chips (5): the agent no longer declares an action on a change; the model under it stays.
+	// the agent no longer declares an action on a change; the model under it stays.
 	if _, isErr := call("offer_action", map[string]any{"on": "tf:prod", "id": "apply", "label": "Apply plan", "run": "script", "argv": []any{"terraform", "apply", "plan.out"}}); !isErr {
 		t.Fatal("offer_action accepted an action on a change")
 	}
@@ -132,11 +132,10 @@ func TestChangeActions(t *testing.T) {
 	if r := h.cmdID("r3", "action.run", id, core.Args{"on": c.ID, "action": "rollback", "digest": rb.Digest}); !r.OK {
 		t.Fatalf("rollback: %+v", r)
 	}
-	// V0.101: the failure wakes the agent; it is the owner's 5 minutes
+	// the failure wakes the agent; it is the owner's 5 minutes
 	// after that run, when the clock re-reduces the thread. The clock moves
 	// only once the woken run has ended: a run that ends after the move is
-	// stamped on the new clock, and its 5 minutes never pass in the test
-	// (V0.fix-flakes).
+	// stamped on the new clock, and its 5 minutes never pass in the test.
 	eventually(t, "the rollback and the run it woke ended", func() bool {
 		th, _ := h.e.Thread(id)
 		c := core.FindChange(&th, c.ID)
@@ -154,7 +153,7 @@ func TestChangeActions(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.60: a PR change gets Fyr's own actions from what was observed.
+// a PR change gets Fyr's own actions from what was observed.
 func TestBuiltinActions(t *testing.T) {
 	t.Parallel()
 	th := &core.Thread{}
@@ -216,7 +215,7 @@ func findOffer(list []core.ActionSpec, id string) *core.ActionSpec {
 	return nil
 }
 
-// SPEC 0.5 V0.60: the same action model on the thread and its live view; a
+// the same action model on the thread and its live view; a
 // view's actions need a view and go away with it; change-only fields are
 // refused elsewhere.
 func TestThreadAndViewActions(t *testing.T) {
@@ -226,7 +225,7 @@ func TestThreadAndViewActions(t *testing.T) {
 	h.wait(id, "done", state(core.Done))
 	call := func(tool string, a map[string]any) (string, bool) { return callAs(t, h.e, id, tool, a) }
 	h.e.Scripts = func(_ context.Context, dir string, argv []string) (string, int, error) { return "42 passed", 0, nil }
-	// V0.next-step-chips (5): a command on the thread is a Run card; a script from before this version still runs.
+	// a command on the thread is a Run card; a script from before this version still runs.
 	if out, isErr := call("offer_action", map[string]any{"on": "thread", "id": "e2e", "label": "Run e2e", "run": "script", "argv": []any{"make", "e2e"}}); !isErr || !strings.Contains(out, "run_request") {
 		t.Fatalf("a thread script was accepted, or the refusal does not name run_request: %s", out)
 	}
@@ -261,14 +260,14 @@ func TestThreadAndViewActions(t *testing.T) {
 	if th.Live != nil {
 		view = th.Live.Offers
 	}
-	// The thread's own actions do not depend on the view; V0.next-step-chips (3) drops them when a run starts,
+	// The thread's own actions do not depend on the view; starting a run drops them,
 	// which the script's result may already have done, so only the view's are checked here.
 	if findOffer(view, "approve") != nil {
 		t.Fatalf("after the view closed: %+v", view)
 	}
 }
 
-// SPEC 0.5 V0.60 (3): two presses at the same time (two devices) run a
+// two presses at the same time (two devices) run a
 // script once; the second gets "It is running".
 func TestConcurrentPressRunsOnce(t *testing.T) {
 	t.Parallel()
@@ -317,7 +316,7 @@ func TestConcurrentPressRunsOnce(t *testing.T) {
 	})
 }
 
-// SPEC 0.5 V0.12, review 2026-11-15: change_open and a merge ask store the PR
+// review 2026-11-15: change_open and a merge ask store the PR
 // in the one canonical form, whatever page of it the agent passed.
 func TestPRLinkStoresCanonicalURL(t *testing.T) {
 	t.Parallel()
@@ -342,7 +341,7 @@ func TestPRLinkStoresCanonicalURL(t *testing.T) {
 // #31: merge has one guard. The owner's PR-tab command, the press of a
 // change's built-in Merge, and the agent's change_request (by the change or
 // by the PR URL) all refuse a PR with a conflict with the same reason; once it clears, the
-// press merges the change's PR and the agent hears the result (V0.60 (4)).
+// press merges the change's PR and the agent hears the result.
 func TestMergeOneGuard(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
@@ -380,9 +379,8 @@ func TestMergeOneGuard(t *testing.T) {
 		t.Fatalf("press: %+v", r)
 	}
 	// A slow machine sends the conflict notice and the merge result in one
-	// message, so look for the line in any message the agent got. V0.merge-guard-flake:
-	// when the result comes while that message waits for the process, the
-	// turn takes it in front of the message's words (V0.95 (1)), after the
+	// message, so look for the line in any message the agent got. when the result comes while that message waits for the process, the
+	// turn takes it in front of the message's words, after the
 	// user event was logged; the fake CLI's echo is what the agent read.
 	eventually(t, "the agent heard the merge", func() bool {
 		heard := func(text string) bool {
@@ -419,7 +417,7 @@ func TestMergeOneGuard(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.71: a thread that an action starts (in: "new") follows the
+// a thread that an action starts (in: "new") follows the
 // pressing thread's provider, model and effort and names it as its parent;
 // a second press while the first runs starts nothing (the live case, 15 Nov:
 // two threads per press, on the owner's personal account instead of
@@ -473,15 +471,14 @@ func TestNewThreadActionFollowsParent(t *testing.T) {
 	}
 }
 
-// declareOffer declares an action as the agent did before V0.next-step-chips
-// took scripts and change actions out of offer_action: the model under it
-// still runs them (a stored script, Fyr's own actions on a change).
+// declareOffer declares a raw action (script or change action) directly on the
+// model to exercise legacy stored scripts and Fyr's own change actions.
 func declareOffer(e *Engine, th, on string, a core.ActionSpec) error {
 	_, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindActionOffer, Thread: th, Args: core.OfferArgs{On: on, Spec: a}})
 	return err
 }
 
-// SPEC V0.next-step-chips (5): offer_action is a prompt chip on the thread;
+// offer_action is a prompt chip on the thread;
 // each field that went is refused with the way now, and run_request takes
 // optional for a command nothing waits on.
 func TestOfferActionIsAChip(t *testing.T) {

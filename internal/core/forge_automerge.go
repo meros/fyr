@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Auto-merge (V0.102): in a repo the owner opted in, Fyr approves an agent's
+// Auto-merge: in a repo the owner opted in, Fyr approves an agent's
 // merge ask itself once the PR is ready on the head the ask named. The
 // setting is the owner's alone (KindAutoMergeSet, a host command with a
 // receipt); the approval is an observer's Input (KindAutoMerge) that the
@@ -28,9 +28,9 @@ type AutoMergeArgs struct {
 }
 
 // AutoApproval is on a change whose merge Fyr approved by the repo setting:
-// the board and the thread say so (V0.102).
+// the board and the thread say so.
 // A deploy Fyr approved by the auto-deploy setting has Deploy and no Repo;
-// Head is the commit it builds (V0.111).
+// Head is the commit it builds.
 type AutoApproval struct {
 	Repo   string    `json:"repo,omitempty"`
 	Deploy bool      `json:"deploy,omitempty"`
@@ -51,8 +51,7 @@ func RepoKey(s string) string {
 }
 
 // autoMergeable is the repo of the PR that the open merge ask d acts on when
-// Fyr may merge it now with no press, or why not: the PR is ready ("Merge",
-// V0.97 (3), which needs green checks and an idle thread) on the head the
+// Fyr may merge it now with no press, or why not: the PR is ready ("Merge", which needs green checks and an idle thread) on the head the
 // ask named, and the merge guard passes.
 func autoMergeable(t *Thread, d Decision) (repo, why string) {
 	return mergeableByFyr(t, d, t.Running || t.RunningTasks() > 0)
@@ -64,8 +63,7 @@ func mergeableByFyr(t *Thread, d Decision, running bool) (repo, why string) {
 	return mergeableBy(t, d, running, true)
 }
 
-// mergeableBy is mergeableByFyr; fresh false leaves out the fresh-CI rule
-// (V0.fresh-ci).
+// mergeableBy is mergeableByFyr; fresh false leaves out the fresh-CI rule.
 func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) {
 	if d.Kind != DecisionEffect || d.Effect == nil || d.Effect.Action != FyrMerge {
 		return "", "not a merge ask"
@@ -81,20 +79,20 @@ func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) 
 		return "", HeadMoved
 	case Ready(c.PR, running) != ReadyMerge:
 		return "", "The PR is not ready to merge"
-	case fresh && CIStale(c) != "": // V0.fresh-ci: the green must have seen today's main
+	case fresh && CIStale(c) != "": // the green must have seen today's main
 		return "", CIStaleWhy + ": Fyr merges it after a green on current main"
 	}
 	if why := FyrEffects[FyrMerge].Blocked(t, a); why != "" {
 		return "", why
 	}
-	if why := askSensitive(t, a); why != "" { // V0.sensitive-pr: the owner's press only
+	if why := askSensitive(t, a); why != "" { // the owner's press only
 		return "", "The PR is sensitive (" + why + "): the owner merges it"
 	}
 	return c.PR.Repo, ""
 }
 
 // selfMerges reports a merge ask Fyr will merge by itself once the thread's
-// run and tasks are over, in a repo of the setting (V0.205).
+// run and tasks are over, in a repo of the setting.
 func selfMerges(t *Thread, d Decision, on func(repo string) bool) bool {
 	if on == nil {
 		return false
@@ -103,7 +101,7 @@ func selfMerges(t *Thread, d Decision, on func(repo string) bool) bool {
 	if why != "" || !on(repo) {
 		return false
 	}
-	// V0.fresh-ci: a stale green merges by itself only on the green of the
+	// a stale green merges by itself only on the green of the
 	// merge train that holds it now (or just passed it, until the poll reads
 	// that green); else it is the owner's to press.
 	c := changeByPR(t, mergeAskURL(d))
@@ -120,7 +118,7 @@ func mergeAskURL(d Decision) string {
 }
 
 // ownerAsks are the open decisions that wait on the owner: all but the merges
-// Fyr will do by itself (V0.205).
+// Fyr will do by itself.
 func ownerAsks(t *Thread, on func(repo string) bool) []Decision {
 	var out []Decision
 	for _, d := range t.Decisions {
@@ -191,13 +189,13 @@ func reduceAutoMerge(r Rec, in Input, now time.Time) (Result, error) {
 	req := *d.Effect
 	req.Args = maps.Clone(req.Args)
 	req.Args["auto"] = repo
-	req.Ask = d.ID // V0.merge-pending-held
+	req.Ask = d.ID
 	head, _ := req.Args["head"].(string)
 	if id, _ := req.Args["change"].(string); id != "" {
 		if c := FindChange(t, id); c != nil {
 			c.AutoApproved = &AutoApproval{Repo: repo, Head: head, At: now}
 			c.UpdatedAt = now
-			t.QuietMerge = c.ID // V0.200
+			t.QuietMerge = c.ID
 		}
 	}
 	answer := fmt.Sprintf("Auto-approved: %s merges without a press (head %s).", repo, shortSHA(head))
@@ -210,7 +208,7 @@ func reduceAutoMerge(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // PushQuiet reports that the thread's attention state is only an auto-merge
-// at work (V0.200) or a question Fyr read in text (V0.210), so it sends no push; on says whether a repo is in the
+// at work or a question Fyr read in text, so it sends no push; on says whether a repo is in the
 // setting. Three states qualify: an ask Fyr approves itself, the PR that
 // reads Ready while its approved merge runs, and done after that merge (the
 // ask closing, or the turn the merge's result woke). A refused merge, a new
@@ -227,7 +225,7 @@ func PushQuiet(t *Thread, state State, on func(repo string) bool) bool {
 	case Done:
 		return autoMerged(t) != nil
 	case Waiting:
-		// V0.merge-in-flight: the approved merge is in flight.
+		// the approved merge is in flight.
 		c := autoMerged(t)
 		return c != nil && c.InMerge()
 	case Blocked:
@@ -259,7 +257,7 @@ func autoMerged(t *Thread) *Change {
 
 // autoLine is the first sentence of an auto-approved effect's result.
 func autoLine(req EffectReq) string {
-	if on, _ := req.Args["autoDeploy"].(bool); on && req.Action == FyrDeploy { // V0.111
+	if on, _ := req.Args["autoDeploy"].(bool); on && req.Action == FyrDeploy {
 		commit, _ := req.Args["commit"].(string)
 		return fmt.Sprintf("Auto-approved by the auto-deploy setting (%s).", shortSHA(commit))
 	}

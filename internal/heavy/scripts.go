@@ -1,12 +1,12 @@
 package heavy
 
-// V0.heavy-detection: most heavy work the guard froze unadmitted ran behind a
+// most heavy work the guard froze unadmitted ran behind a
 // name the gate cannot judge, a package.json script (`yarn smoke`, `yarn
 // check`, `npm run typecheck`) or a make target. The gate looks inside: it
 // reads the script or the recipe where the command runs and matches the heavy
 // tools it starts (tsc, vitest, jest, turbo, playwright, eslint, go test,
-// cargo, ...). Files are read once per change (path, mtime and size), never
-// run; `make -n` is not used, since it evaluates $(shell ...).
+// cargo,...). Files are read once per change (path, mtime and size), never
+// run; `make -n` is not used, since it evaluates $(shell...).
 
 import (
 	"encoding/json"

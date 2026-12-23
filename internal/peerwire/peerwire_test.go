@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.183: the peer side, moved out of fyrd, keeps decision 0030's
+// the peer side, moved out of fyrd, keeps decision 0030's
 // wiring: the peer way in's mode starts and stops the old listeners (5.1), a
 // front follows each member over its link and drops a removed one (3.6,
 // Amendment 1), the devices stay in step with the roster, and the owner
@@ -344,7 +344,7 @@ func TestV183TheOwnerRoutesAnswerWithTheirCodes(t *testing.T) {
 	}
 }
 
-// V0.owner-without-tailnet (#197): Start does not take OwnerLogin from tailnet.Self;
+// Start does not take OwnerLogin from tailnet.Self;
 // config's OwnerLogin is written to the roster, and /auth/owner reads and sets it.
 func TestOwnerLoginComesFromConfigOrOwnerRouteNotTailnetSelf(t *testing.T) {
 	// 1. Self returns a Tailscale user, config has no OwnerLogin: roster stays empty.
@@ -410,7 +410,7 @@ func TestOwnerLoginComesFromConfigOrOwnerRouteNotTailnetSelf(t *testing.T) {
 	}
 }
 
-// V0.one-client-per-device: a node's sessions are one statement of each kind; a
+// a node's sessions are one statement of each kind; a
 // sign-out and an allow are the roster's; a session that is over is no longer
 // listed elsewhere, a node is.
 func TestAClientIsOneStatementHoweverManySessions(t *testing.T) {

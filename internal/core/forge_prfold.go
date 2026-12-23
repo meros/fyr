@@ -1,6 +1,6 @@
 package core
 
-// One work item, one card (V0.87 (2), issue 69). Fyr makes a change keyed
+// One work item, one card (issue 69). Fyr makes a change keyed
 // pr:<repo>#<n> for a PR it finds before the agent names it. When the
 // agent's own change for the same work gets that PR, or opens on that PR's
 // branch, Fyr's change folds into the agent's: the agent's change keeps its
@@ -53,10 +53,9 @@ func onePRChange(t *Thread, url string, now time.Time) *Change {
 	return findByID(t, keep)
 }
 
-// joinPRWork folds into c the changes Fyr made for c's PR, and, for a change
-// on a branch that is not code (code joins by V0.70 (2)), the in-flight
-// change Fyr made for a PR on that branch and repo. It returns c after the
-// fold.
+// joinPRWork folds into c the changes Fyr made for c's PR, and, for a non-code
+// change on a branch, the in-flight change Fyr made for a PR on that branch
+// and repo. It returns c after the fold.
 func joinPRWork(t *Thread, c *Change, now time.Time) *Change {
 	if c == nil {
 		return nil
@@ -83,7 +82,7 @@ func joinPRWork(t *Thread, c *Change, now time.Time) *Change {
 }
 
 // FoldSamePR is the repair for two changes that hold one PR when neither is
-// the change Fyr made for it (two agent keys on one PR, V0.thread-change-pr-twins):
+// the change Fyr made for it (two agent keys on one PR):
 // the first change not made for the PR keeps it, the others fold into it as
 // aliases. It reports whether the thread changed.
 func FoldSamePR(t *Thread, now time.Time) bool {
@@ -150,7 +149,7 @@ func findByID(t *Thread, id string) *Change {
 // unless c's are the owner's, its evidence, revisions, actions and Rules,
 // and the thread's main change.
 func foldChange(t *Thread, c, x *Change, now time.Time) {
-	moveAsks(t, x, c) // V0.merge-ask-one-per-pr (4)
+	moveAsks(t, x, c)
 	c.Aliases = union(c.Aliases, append([]string{x.Key}, x.Aliases...))
 	c.Targets = union(c.Targets, x.Targets)
 	c.After = union(c.After, x.After)
@@ -236,7 +235,7 @@ func moveRules(t *Thread, from, to string) {
 }
 
 // moveAsks points the thread's open and held asks on x at c, which x folds
-// into (V0.merge-ask-one-per-pr (4)): the owner's answer then reaches the
+// into: the owner's answer then reaches the
 // agent about the change it knows, under that change's title.
 func moveAsks(t *Thread, x, c *Change) {
 	for _, ds := range [][]Decision{t.Decisions, t.HeldAsks} {

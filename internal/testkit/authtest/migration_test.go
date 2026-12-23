@@ -30,7 +30,7 @@ type step struct {
 var migMac *authtest.Mac
 
 var steps = []step{
-	// V0.observe-gone: the build that removes observe mode starts on an install
+	// the build that removes observe mode starts on an install
 	// that stored observe for both ways in and still names the old link in its
 	// config. Sign-in is required at once; the stored modes mean nothing; fyr auth
 	// observe says what to do instead; the old static host is not followed.
@@ -233,8 +233,7 @@ func checks(t *testing.T, l *authtest.Live, n int) {
 	} else if r, err := l.Laptop.Get("/api/front/state", session); err != nil || r.Status != 200 {
 		t.Errorf("the session fyr open minted: %v %d", err, r.Status)
 	}
-	// 5. The desktop app signs in at its start, before its first page
-	//    (V0.app-session-at-start), and that session works.
+	// 5. The desktop app signs in at its start, before its first page, and that session works.
 	app := desktop.Owner{Socket: l.Laptop.Sock(session.OwnerSocket)}
 	origin := strings.Replace(l.Laptop.URL(), "127.0.0.1", "fyr.localhost", 1)
 	if c, err := app.Session(origin, "", "Mozilla/5.0 (X11; Linux x86_64) FyrDesktop/linux"); err != nil || c == "" {

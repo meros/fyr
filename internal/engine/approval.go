@@ -8,8 +8,7 @@ import (
 const approvalContextEvents = 200
 
 // ApprovalContext reads the project, thread metadata, and recent owner-authored
-// and parent-thread messages for the tool approval judge (V0.tool-approval-judge,
-// V0.approval-judge-context). It releases e.mu before reading the event log (V0.147).
+// and parent-thread messages for the tool approval judge. It releases e.mu before reading the event log.
 func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	e.mu.Lock()
 	t := e.threads[threadID]
@@ -32,7 +31,7 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	if p != nil {
 		ac.ProjectName = p.Name
 		ac.ProjectFolder = p.Folder
-		ac.Rules = p.ApprovalRules // V0.approval-rules: the owner's, never an agent's
+		ac.Rules = p.ApprovalRules // the owner's, never an agent's
 	}
 	if ac.AutoJudge {
 		ac.Changes = approvalChanges(t.Changes)
@@ -55,7 +54,7 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 		if tr.From == "" {
 			ac.Messages = append(ac.Messages, approval.Message{Text: tr.Text})
 		} else if parent != "" && tr.From == "thread:"+parent {
-			// V0.approval-judge-context: include follow-up parent messages (not only
+			// include follow-up parent messages (not only
 			// the initial brief) so later greenlights/instructions reach the judge.
 			ac.Messages = append(ac.Messages, approval.Message{Text: tr.Text, FromParent: true})
 		}
@@ -63,8 +62,7 @@ func (e *Engine) ApprovalContext(threadID string) approval.Context {
 	return ac
 }
 
-// approvalChanges are the thread's code changes as the judge sees them
-// (V0.approval-rules): the repo, branch, worktree and PR of each change that
+// approvalChanges are the thread's code changes as the judge sees them: the repo, branch, worktree and PR of each change that
 // is not ended, done or dismissed. Newest last; FormatPrompt keeps the last few.
 func approvalChanges(cs []core.Change) []approval.Change {
 	var out []approval.Change

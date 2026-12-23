@@ -1,4 +1,4 @@
-// V0.services-not-jobs (decision 0036 (D)): a thread's services are found in its cgroup and among the compose
+// decision 0036 (D): a thread's services are found in its cgroup and among the compose
 // projects it started; their memory is reserved from a decaying peak, left out of the undeclared work, and never
 // a root of a freeze. The cgroupfs, /proc and docker are fakes.
 package services
@@ -155,7 +155,7 @@ func TestSvc5TheWaitReasonNamesAService(t *testing.T) {
 	}
 }
 
-// V0.mac-load-parity: when container cgroups are absent (macOS Docker VM),
+// when container cgroups are absent (macOS Docker VM),
 // Docker.Memory falls back to docker stats and caches it for dockerEvery.
 func TestSvc6DockerStatsFallbackWithoutHostCgroups(t *testing.T) {
 	t.Parallel()

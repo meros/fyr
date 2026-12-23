@@ -1,6 +1,6 @@
 package engine
 
-// Run requests (SPEC V0.149): run_request, the live runner that streams a
+// Run requests: run_request, the live runner that streams a
 // script's output into its run, Stop, and root through pkexec.
 
 import (
@@ -79,8 +79,7 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 	return w.b.Write(p)
 }
 
-// defaultPressLimit is a press's time limit when its action names none
-// (V0.60 (2)).
+// defaultPressLimit is a press's time limit when its action names none.
 const defaultPressLimit = 10 * time.Minute
 
 // pressKey names one running press.
@@ -102,7 +101,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	argv := sc.Argv
-	if !sc.Root && e.FolderEnv != nil { // V0.run-folder-env
+	if !sc.Root && e.FolderEnv != nil {
 		argv = e.FolderEnv(sc.Dir, argv)
 	}
 	if sc.Root && sc.Approval == nil {
@@ -126,7 +125,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 			e.pressMu.Unlock()
 		}()
 	}
-	if ef.Press != nil && ef.Press.Action.Request { // V0.run-long-notice
+	if ef.Press != nil && ef.Press.Action.Request {
 		after := e.LongRunAfter
 		if after == 0 {
 			after = core.LongRunAfter
@@ -142,7 +141,7 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	var err error
 	switch {
 	case sc.Approval != nil:
-		// V0.root-run: approved with a passkey, through the root helper only.
+		// approved with a passkey, through the root helper only.
 		var feed func(string)
 		if ef.Press != nil {
 			feed = func(s string) {

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.thread-load-header: each thread's CPU and memory over the last ten
+// each thread's CPU and memory over the last ten
 // minutes, kept by the host so the thread header's sparklines are whole after
 // a reload and on a phone that just opened the thread.
 

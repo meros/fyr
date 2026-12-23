@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.deploy-cancelled-not-failed: a deployment whose run GitHub cancelled
+// a deployment whose run GitHub cancelled
 // (a newer merge superseded it in the environment's concurrency group) is
 // not a failure: it reads as cancelled, and the run is read once.
 func TestCancelledRunIsNotAFailure(t *testing.T) {
@@ -27,7 +27,7 @@ func TestCancelledRunIsNotAFailure(t *testing.T) {
 	}
 }
 
-// V0.deploy-cancelled-not-failed: a later deployment to the environment that
+// a later deployment to the environment that
 // contains the change decides it: its success is the change's, and once
 // it is known nothing more is read for it.
 func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
@@ -51,7 +51,7 @@ func TestCancelledThenLaterDeploySucceeds(t *testing.T) {
 	}
 }
 
-// V0.deploy-cancelled-not-failed: a later deployment that does not contain
+// a later deployment that does not contain
 // the change does not decide it.
 func TestCancelledLaterDeployWithoutTheChange(t *testing.T) {
 	gc := testClient()
@@ -74,7 +74,7 @@ func TestCancelledLaterDeployWithoutTheChange(t *testing.T) {
 	}
 }
 
-// V0.deploy-cancelled-not-failed: a run that failed stays a failure, and so
+// a run that failed stays a failure, and so
 // does an error whose log is not an Actions run.
 func TestFailedRunStaysAFailure(t *testing.T) {
 	gc := testClient()
@@ -95,7 +95,7 @@ func TestFailedRunStaysAFailure(t *testing.T) {
 	}
 }
 
-// V0.deploy-cancelled-not-failed: a log URL that names only the job (a check
+// a log URL that names only the job (a check
 // run) reaches the run through the job.
 func TestCancelledRunThroughTheJob(t *testing.T) {
 	gc := testClient()

@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.153. The evidence (17 Nov, 14:04–14:11): systemd-oomd killed
+// The evidence (17 Nov, 14:04–14:11): systemd-oomd killed
 // three running agents for fyr.service's memory pressure, and both restarts
 // were killed by Fyr's own 60 s initialize deadline in the same thrash, so
 // the thread said "Could not start the agent". Under pressure Fyr waits.
@@ -78,7 +78,7 @@ func TestSlowStartFailsOnCalmHost(t *testing.T) {
 // (2): a start that fails under pressure is tried again; once the host
 // recovers the message is read.
 //
-// V0.failed-start-retry-flake: the pressure signal, not a short budget, ends
+// the pressure signal, not a short budget, ends
 // the first start, so the retry has the whole minute however slowly the host
 // starts a process. That a start also fails when its stretched deadline runs
 // out is TestInitializeGivesUpUnderPressure (internal/agent).
@@ -116,7 +116,7 @@ func TestFailedStartRetriesUnderPressure(t *testing.T) {
 // (3): an unresponsive agent is not restarted while the host thrashes;
 // the restart comes once it is calm.
 //
-// V0.pressure-restart-flake: the pressure is on before the turn is marked
+// the pressure is on before the turn is marked
 // unresponsive, so the restart timer (armed at the mark) can never find a
 // calm host, however long the test itself is stalled. A tiny
 // PressureMaxWait lets the ack check still mark the turn. The test waits
@@ -149,7 +149,7 @@ func TestNoAutoRestartUnderPressure(t *testing.T) {
 	})
 }
 
-// V0.machine-wait-restart: the host dies while a start waits for the machine
+// the host dies while a start waits for the machine
 // (18 Nov, 15:30: systemd-oomd killed it). The next host shows no wait, and
 // the thread is not left in Working with nothing going on.
 func TestMachineWaitDoesNotOutliveTheHost(t *testing.T) {
@@ -190,7 +190,7 @@ func TestMachineWaitDoesNotOutliveTheHost(t *testing.T) {
 	}
 }
 
-// V0.message-before-start: the owner's message is in the conversation while
+// the owner's message is in the conversation while
 // the start waits for the machine, not only once the process answers.
 func TestMessageShowsWhileStartWaits(t *testing.T) {
 	t.Parallel()
@@ -231,7 +231,7 @@ func TestMessageShowsWhileStartWaits(t *testing.T) {
 	}
 }
 
-// V0.silent-watchdog-pressure (t_e1fcff67924ad2fc, 11 Dec): after a host
+// Silent-turn watchdog under sustained pressure: after a host
 // restart a turn went silent while the host thrashed for its whole quarter
 // hour. The watchdog skipped its mark under pressure and looked again only
 // SilentAfter later, so thread-run-silent-stuck fired at 15 min with no

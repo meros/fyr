@@ -1,8 +1,8 @@
 package peer
 
-// SPEC V0.180 (#261): a joiner without a peer port is paired as one that dials out
-// only (the mesh is two-way since V0.174); a refusal names the bad field, and the
-// joiner says which side refused, with the inviter's status.
+// A joiner without a peer port is paired as one that dials out only (the mesh
+// is two-way); a refusal names the bad field, and the joiner says which side
+// refused, with the inviter's status.
 
 import (
 	"context"
@@ -127,7 +127,7 @@ func TestARefusedJoinCarriesTheInvitersStatusAndWords(t *testing.T) {
 	}
 }
 
-// An inviter older than V0.180 refuses port 0 with a bare "bad request": the joiner
+// An older inviter refuses port 0 with a bare "bad request": the joiner
 // explains it.
 func TestAnOlderInviterRefusingPortZeroIsExplained(t *testing.T) {
 	a := newInstall(t, "a", false)

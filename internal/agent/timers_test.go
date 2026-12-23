@@ -27,7 +27,7 @@ func (a *mcpAdapter) lastArgs() string {
 	return strings.Join(a.args, " ")
 }
 
-// V0.wakeups-via-watch (1): a process with Fyr's tools starts without the
+// a process with Fyr's tools starts without the
 // CLI's own timers.
 func TestTimersOffWithFyrTools(t *testing.T) {
 	t.Parallel()
@@ -57,7 +57,7 @@ func TestTimersOnWithoutFyrTools(t *testing.T) {
 	}
 }
 
-// V0.wakeups-via-watch (1): the owner's /loop starts a process that keeps
+// the owner's /loop starts a process that keeps
 // the timers; an idle process without them ends first.
 func TestLoopKeepsTimers(t *testing.T) {
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestIsLoop(t *testing.T) {
 	}
 }
 
-// V0.wakeups-via-watch (2): the prompt names the watch as the only snooze.
+// the prompt names the watch as the only snooze.
 func TestFyrPromptSaysWakeUpIsAWatch(t *testing.T) {
 	t.Parallel()
 	for _, want := range []string{"A wake-up, a reminder or \"check back at T\" is mcp__fyr__watch", `kind: "at"`, "the prompt to run then", "CronCreate, CronDelete and ScheduleWakeup are off"} {

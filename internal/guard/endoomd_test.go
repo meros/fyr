@@ -21,7 +21,7 @@ func endInputs(v *fakeView, sig resource.Signals, held ...resource.Holder) Input
 	return in
 }
 
-// V0.oomd-frozen-work: past oomd's limit for OomdEndAfter the guard kills the
+// past oomd's limit for OomdEndAfter the guard kills the
 // frozen work that holds most, not the agent, and tells its thread.
 func TestEndBeforeOomdKillsTheFrozenWorkFirst(t *testing.T) {
 	v := &fakeView{mem: map[string]uint64{"b": 3e9, "c": 6e9}}
@@ -41,7 +41,7 @@ func TestEndBeforeOomdKillsTheFrozenWorkFirst(t *testing.T) {
 	if n := h.notices("b"); len(n) != 1 || n[0]["ended"] != "yarn check" || n[0]["work"] != true {
 		t.Fatalf("notice %+v", n)
 	}
-	// V0.killed-job-wake: the thread waits at the gate, which wakes it once
+	// the thread waits at the gate, which wakes it once
 	// memory has recovered.
 	if !slices.ContainsFunc(h.applied, func(d Decision) bool { return d.Kind == HoldKilled && d.Thread == "b" && d.Entry == "yarn check" }) {
 		t.Fatalf("b not held for its rerun: %v", h.kinds())
@@ -84,7 +84,7 @@ func TestEndBeforeOomdKillsTheLargestRunningWorkButTheOldest(t *testing.T) {
 	}
 }
 
-// V0.oomd-oldest: when the oldest is the only heavy work its job is ended,
+// when the oldest is the only heavy work its job is ended,
 // not left for oomd, which would kill its whole scope with the agent (30 Nov
 // 11:21). A service is still never ended.
 func TestEndBeforeOomdEndsTheOldestWhenItIsAllThereIs(t *testing.T) {

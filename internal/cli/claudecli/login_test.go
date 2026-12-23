@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.53: the login's output as setup-token draws it (an OSC 8
+// the login's output as setup-token draws it (an OSC 8
 // link whose visible text wraps, spaces as cursor moves).
 func TestParseLogin(t *testing.T) {
 	link := "https://claude.com/cai/oauth/authorize?code=true&client_id=x&scope=user%3Ainference&state=abc"

@@ -1,6 +1,6 @@
 package peer
 
-// SPEC V0.158 (decision 0030 3.6): condition 1, case by case.
+// decision 0030 3.6: condition 1, case by case.
 
 import (
 	"errors"
@@ -57,7 +57,7 @@ func TestCondition1(t *testing.T) {
 			t.Errorf("accepted %q", bad)
 		}
 	}
-	// V0.owner-without-tailnet (#197): when OwnerLogin is wired, Condition 1
+	// when OwnerLogin is wired, Condition 1
 	// requires a configured owner matching self.Login.
 	owner := ""
 	e.OwnerLogin = func() string { return owner }

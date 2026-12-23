@@ -27,7 +27,7 @@ func allRoutes() *Server {
 	}
 }
 
-// V0.access-classes (decision 0042 rule 2): the routes the gate reads
+// decision 0042 rule 2: the routes the gate reads
 // classes from (Routes) are the routes a host with every optional part
 // serves, with the same classes, and a host with fewer parts serves some of
 // them with the same classes.
@@ -44,7 +44,7 @@ func TestRoutesAreTheFullHostsRoutes(t *testing.T) {
 	}
 }
 
-// V0.access-classes, 0042 Amendment 1 (5): an install the owner switched off
+// 0042 Amendment 1 (5): an install the owner switched off
 // on this host reads and changes its own view, by the class of the route and
 // of the command, not by the HTTP method. A write is 403 and changes no
 // record.
@@ -111,7 +111,7 @@ func TestTheDriveSwitchGoesByClass(t *testing.T) {
 	}
 }
 
-// V0.readonly-client (decision 0042 3.2, 3.3): a host refuses a read-only
+// decision 0042 3.2, 3.3: a host refuses a read-only
 // client's write when its front says access=read, and also when the roster
 // says the client is read-only and its front says nothing: a front that
 // forgot is refused, not believed. Reads and its own view are served; a

@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// V0.versioned-releases: `fyrd --version` names the version and the build,
+// `fyrd --version` names the version and the build,
 // or the build on main.
 func TestVersionLine(t *testing.T) {
 	b, v := buildID, version

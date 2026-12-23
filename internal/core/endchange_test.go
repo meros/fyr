@@ -8,7 +8,7 @@ import (
 )
 
 // prThread is a thread whose code change follows an open PR, with the
-// built-in Merge it offers (the live case of V0.72: a fixture URL).
+// built-in Merge it offers.
 func prThread(t *testing.T, url string, now time.Time) *Thread {
 	t.Helper()
 	th := &Thread{ID: "t1"}
@@ -24,7 +24,7 @@ func prThread(t *testing.T, url string, now time.Time) *Thread {
 	return th
 }
 
-// V0.72 (1): GitHub answers that the PR does not exist: the change ends as
+// GitHub answers that the PR does not exist: the change ends as
 // abandoned (observed) with that note, nothing polls the URL, and the
 // built-in Merge goes away.
 func TestMissingPREndsTheChange(t *testing.T) {
@@ -64,7 +64,7 @@ func TestMissingPREndsTheChange(t *testing.T) {
 	}
 }
 
-// V0.72 (2): the owner ends an observed change; the agent cannot, and
+// the owner ends an observed change; the agent cannot, and
 // cannot move it again afterwards; a later fact does not move it either.
 func TestOwnerEndsAnObservedChange(t *testing.T) {
 	t.Parallel()
@@ -111,7 +111,7 @@ func TestOwnerEndsAnObservedChange(t *testing.T) {
 	}
 }
 
-// V0.72 (2): the default end is abandoned, and the thread offers the
+// the default end is abandoned, and the thread offers the
 // command only while a change has not ended.
 func TestOwnerEndDefaultsToAbandoned(t *testing.T) {
 	t.Parallel()

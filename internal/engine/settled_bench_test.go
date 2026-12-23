@@ -19,7 +19,7 @@ import (
 
 // manyThreads is an engine with settled threads, each with two PRs that
 // landed and a reference to a host record, and live ones with open PRs, as
-// a host after months of use (V0.settled-lock-cost).
+// a host after months of use.
 func manyThreads(tb testing.TB, settled, live int) *Engine {
 	tb.Helper()
 	SerialCheckEveryApply = false
@@ -81,7 +81,7 @@ func manyThreads(tb testing.TB, settled, live int) *Engine {
 	return e
 }
 
-// V0.settled-lock-cost: the readers that need no DTO (the GitHub poller's
+// the readers that need no DTO (the GitHub poller's
 // lists, the self-deploy pass) and the tick build none for a settled thread;
 // only the threads that changed are built.
 func TestSettledThreadsBuildNoDTO(t *testing.T) {
@@ -108,7 +108,7 @@ func TestSettledThreadsBuildNoDTO(t *testing.T) {
 	}
 }
 
-// V0.settled-lock-cost: a DTO holds the thread's record, not a JSON clone
+// a DTO holds the thread's record, not a JSON clone
 // made under the lock: a record is never changed in place.
 func TestSnapshotHoldsTheRecord(t *testing.T) {
 	e := manyThreads(t, 3, 2)
@@ -134,7 +134,7 @@ func TestSnapshotHoldsTheRecord(t *testing.T) {
 	}
 }
 
-// V0.settled-lock-cost: referencing reads an index that follows every
+// referencing reads an index that follows every
 // change of a thread's references, its archive and its removal.
 func TestReferencingFollowsRefs(t *testing.T) {
 	e := manyThreads(t, 25, 2)
@@ -229,13 +229,12 @@ func (h *lockHolds) get(name string) time.Duration {
 
 // BenchmarkSettledLockHold is how long, on the mean, Tick, Snapshot, the
 // poller's list and an apply hold e.mu on a host with 2,000 settled threads
-// and 30 live ones, against one with the live ones alone
-// (V0.settled-lock-cost). Its budget, per settled thread: 20 µs more for a
+// and 30 live ones, against one with the live ones alone. Its budget, per settled thread: 20 µs more for a
 // Snapshot, which builds every thread as it returns them all, and 2 µs more
 // for Tick, the poller's list and an apply, which only walk the records
 // (before the fix: 60 µs and more, a JSON clone of every thread). Wall time
 // is no gate on a loaded runner, so make test does not run it:
-// go test -run X -bench SettledLockHold ./internal/engine.
+// go test -run X -bench SettledLockHold./internal/engine.
 func BenchmarkSettledLockHold(b *testing.B) {
 	const settled = 2000
 	type row struct{ tick, snap, watch, apply time.Duration }

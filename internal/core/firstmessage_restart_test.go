@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.first-message-restart: a restart that kept no process loses the
+// a restart that kept no process loses the
 // messages a process had, but sends again the ones no process ever got,
 // and a start that waited only for those does not fail.
 func TestRestartResendsPendingMessages(t *testing.T) {

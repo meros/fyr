@@ -39,7 +39,7 @@ func onIDs(p Provider) []string {
 	return out
 }
 
-// V0.120 (1)(2)(3): the first check fills the catalog and marks nothing
+// the first check fills the catalog and marks nothing
 // New; a later check marks a new model New and an on model it no longer
 // lists Gone; an off model that is gone leaves; Models never moves; an on
 // model the first check does not list was typed by hand (the old text area)
@@ -99,7 +99,7 @@ func TestCatalogMerge(t *testing.T) {
 	}
 }
 
-// V0.120 (1): a failed check keeps the last list and stores the reason.
+// a failed check keeps the last list and stores the reason.
 func TestFailedCheckChangesNothing(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -134,7 +134,7 @@ func TestFailedCheckChangesNothing(t *testing.T) {
 	}
 }
 
-// V0.120 (2): provider.update keeps its meaning; a hand-typed id joins the
+// provider.update keeps its meaning; a hand-typed id joins the
 // catalog as Manual and forget drops it once it is off; the default cannot
 // be turned off; switching a New model clears New.
 func TestUpdateOnListAndManual(t *testing.T) {
@@ -179,7 +179,7 @@ func TestUpdateOnListAndManual(t *testing.T) {
 	}
 }
 
-// V0.120 (1): a provider that needs a login or a key is not checked, by
+// a provider that needs a login or a key is not checked, by
 // the owner's Refresh or by the daily check; the daily check runs once a day.
 func TestCheckSkipsUnready(t *testing.T) {
 	t.Parallel()
@@ -207,10 +207,8 @@ func TestCheckSkipsUnready(t *testing.T) {
 	}
 }
 
-// Found live 16 Nov (after the V0.120 deploy): the stored Claude logins had
-// a catalog of the 4 known models and no error, because the CLI answered
-// with its aliases only and Fyr took that quietly. A check that only has
-// Fyr's known list says so (checkNote), on the DTO, and the check is logged.
+// When the CLI answers with aliases only and Fyr falls back to its known
+// model list, the check reports a checkNote on the DTO and logs it.
 func TestCheckSaysWhenTheCLIListsOnlyAliases(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -249,7 +247,7 @@ func TestCheckSaysWhenTheCLIListsOnlyAliases(t *testing.T) {
 	}
 }
 
-// V0.survive-update: the once-a-day model check (V0.120) counts from the last
+// the once-a-day model check counts from the last
 // try in the store, so a restart does not check every provider again, and a
 // failed check is not retried each hour either.
 func TestDailyCheckSurvivesRestart(t *testing.T) {
@@ -282,7 +280,7 @@ func TestDailyCheckSurvivesRestart(t *testing.T) {
 	}
 }
 
-// V0.provider-projects: update sets and clears the project limit.
+// update sets and clears the project limit.
 func TestUpdateProjects(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

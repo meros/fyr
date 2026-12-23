@@ -7,8 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// releaseGate lets the gate's held commands run again one thread at a time
-// (V0.gate-release-paced): the first once memory is fine (the wake rule's
+// releaseGate lets the gate's held commands run again one thread at a time: the first once memory is fine (the wake rule's
 // test) and nothing thawed on this tick, each next one GateSettle after the
 // one before it ran, or GateRerunWait after it was released when it did not
 // run. Releasing every held thread at the first tick memory was no longer
@@ -38,15 +37,15 @@ func (t *tick) releaseGate(sig resource.Signals, short, fine bool, thawed int) {
 	for _, th := range a.Threads {
 		st.GateReleased = now
 		t.log("guard: released the gate's hold on thread=%s, %d still held: memory is fine %s", th, t.in.GateHeld-1, SignalsLine(sig))
-		args := map[string]any{"retry": true} // V0.guard-wake (E1)
+		args := map[string]any{"retry": true} // decision 0036 E1
 		if a.Killed != "" {
-			args["rerun"] = a.Killed // V0.killed-job-wake
+			args["rerun"] = a.Killed
 		}
 		t.notify(th, args)
 	}
 }
 
-// gateRoom says whether the next held command fits (V0.gate-release-room):
+// gateRoom says whether the next held command fits:
 // the memory free above the reserve is at least what it is predicted to take.
 // With a wake cap the stall alone says memory is fine, and on 1 Dec the gate
 // let a 3 GB smoke run go at 23 % of 12 GB free, then the next a minute later

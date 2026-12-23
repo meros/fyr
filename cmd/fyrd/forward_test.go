@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/front"
 )
 
-// V0.forwarded-ports: each forward port has a loopback listener and a socket
+// each forward port has a loopback listener and a socket
 // for Tailscale Serve; the default is four ports, an empty list none.
 func TestForwardPortsAreServedOnLoopbackAndASocket(t *testing.T) {
 	if got := (config{}).forwardPorts(); len(got) != 4 || got[0] != 7450 || got[3] != 7453 {

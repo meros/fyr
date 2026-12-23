@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Sensitive PRs (V0.sensitive-pr): a PR whose merge needs the owner's own,
+// Sensitive PRs: a PR whose merge needs the owner's own,
 // deliberate press, such as a promotion to production. Two marks make a PR
 // sensitive, and either is enough: the agent's reason on its merge ask
 // (change_request {ask: merge, args: {sensitive: "<why>"}}), which the
@@ -64,9 +64,10 @@ func checkSensitive(a map[string]any) error {
 
 // checkSensitiveDone refuses a merge ask the agent marked sensitive, by its
 // args or on its change, until args.done says what it did for the
-// precondition, with proof (V0.sensitive-done). The card then shows the
+// precondition, with proof. The card then shows the
 // reason and the done line together, so the owner presses on a done
-// precondition. A PR with only the GitHub label keeps V0.sensitive-pr.
+// precondition. A PR with only the GitHub "sensitive" label stays sensitive
+// without requiring args.done.
 func checkSensitiveDone(t *Thread, a map[string]any) error {
 	why, _ := a["sensitive"].(string)
 	if why == "" {

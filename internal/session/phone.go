@@ -1,6 +1,6 @@
 package session
 
-// V0.readonly-default (decision 0042 Amendment 1 (2)): a new phone or tablet
+// decision 0042 Amendment 1 (2): a new phone or tablet
 // starts read-only. What it is is read from its tailnet node's system when
 // tailscaled says, else from its browser's name; either can be faked, so it
 // sets the default and nothing else. The press that let it in (an approval,
@@ -71,7 +71,7 @@ func (s *Store) newPhone() *newPhone {
 // other session of it is signed in here or on another install (the roster says
 // so), and nothing was switched for it before. It runs in the step that lets d
 // in, under the same hold of s.mu and before d is saved, so no request and no
-// listener ever finds the new phone full (V0.readonly-from-the-start).
+// listener ever finds the new phone full.
 //
 // A session the owner socket made (HowLocal: fyr open, and the desktop apps on
 // the laptop and the Mac) is never a new phone: it was made on the machine

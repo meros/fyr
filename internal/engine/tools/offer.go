@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// offer_action (SPEC 0.5 V0.60, #31; V0.next-step-chips): the agent declares an
+// offer_action (#31): the agent declares an
 // optional next step on the thread or its live view.
 
 type offerArgs struct {
@@ -39,7 +39,7 @@ func offerTool(h Host) mcp.Tool {
 			return "", err
 		}
 		o := core.ActionSpec{ID: a.ID, Label: a.Label, Run: core.RunKind(a.Run), Argv: a.Argv, Cwd: a.Cwd, Prompt: a.Prompt, In: a.In, TimeoutSec: a.TimeoutSec}
-		if a.Settle { // V0.offer-new-settle: the project's setting, read now as for a merge ask
+		if a.Settle { // the project's setting, read now as for a merge ask
 			o.Settle, o.SettleAuto = true, h.SettlesOnRequest(th)
 		}
 		if o.Run == "" {
@@ -60,11 +60,10 @@ func offerTool(h Host) mcp.Tool {
 	}, mcp.Enum("on", core.OnThread, core.OnView), mcp.Enum("run", core.RunAgent, core.RunScript))
 }
 
-// OfferActionDesc is offer_action's description (V0.next-step-chips).
+// OfferActionDesc is offer_action's description.
 const OfferActionDesc = "Offer the owner an optional next step: a chip under your newest message that sends a prompt when pressed, to you (in: \"this\") or to a new thread in the same folder (in: \"new\"; add settle: true when handing the work to that thread is your last step, and its start settles this thread as settle_request would). Use it for an obvious next move the owner may want (fix the failing test, write the release notes); it never puts the thread in the owner's Your move, and it goes when the next turn starts. For a command use run_request (with optional: true when nothing waits on it); when you are blocked on the owner use ask or run_request. on: \"view\" declares an action your live view runs (data-action=\"<id>\" or fyr.run(\"<id>\")), a prompt or a script. The same id again replaces it; remove: true removes it. Fyr adds Merge, Re-run failed checks, Fix CI, Address review and Rebase to PRs itself."
 
-// offerAllowed refuses what offer_action no longer takes (V0.next-step-chips
-// (5)), each with the line that names the way now.
+// offerAllowed refuses what offer_action no longer takes, each with the line that names the way now.
 func offerAllowed(a offerArgs) error {
 	if a.On != core.OnThread && a.On != core.OnView {
 		return errors.New(`on is "thread" or "view": an action on a change is Fyr's own (Merge, Fix CI, …); for a command use run_request`)

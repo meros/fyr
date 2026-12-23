@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.ci-superseded-checks: a cancelled run that a newer run of the same
+// a cancelled run that a newer run of the same
 // check replaced, and a red local/test after the runner's test passed, do
 // not count; a red runner check always does.
 func TestFetchSupersededAndFallbackChecks(t *testing.T) {
@@ -98,7 +98,7 @@ func TestFetchSupersededAndFallbackChecks(t *testing.T) {
 	}
 }
 
-// V0.ci-superseded-checks: the batched read carries a run's workflow and
+// the batched read carries a run's workflow and
 // start, so the poll reads the superseded run as gh pr view does.
 func TestBatchViewKeepsWorkflowOfARun(t *testing.T) {
 	gc := testClient()
@@ -121,7 +121,7 @@ func TestBatchViewKeepsWorkflowOfARun(t *testing.T) {
 	}
 }
 
-// V0.ci-superseded-checks: the host's last look before it merges reads the
+// the host's last look before it merges reads the
 // checks as the merge ask does.
 func TestMergeBlockSupersededAndFallback(t *testing.T) {
 	d := Detail{State: "OPEN", MergeState: "UNSTABLE", HeadSha: "abcdef0", Checks: []Check{

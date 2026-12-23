@@ -95,7 +95,7 @@ func TestSettleNotOnAFailedRun(t *testing.T) {
 	}
 }
 
-// SPEC V0.remove-t3 (#68): a thread JSON carrying the removed t3Id and source
+// a thread JSON carrying the removed t3Id and source
 // fields loads without error, keeps its history identity, and saves without them.
 func TestDecodeThreadDropsT3Fields(t *testing.T) {
 	t.Parallel()
@@ -118,7 +118,7 @@ func TestDecodeThreadDropsT3Fields(t *testing.T) {
 	}
 }
 
-// V0.203: "settle when done" waits for the work itself: the run, an open
+// "settle when done" waits for the work itself: the run, an open
 // question and every open PR. It fires in the Reduce that ends the last one.
 func TestSettleWhenDoneWaitsForTheWork(t *testing.T) {
 	t.Parallel()
@@ -148,7 +148,7 @@ func TestSettleWhenDoneWaitsForTheWork(t *testing.T) {
 	}
 }
 
-// V0.203: with nothing to wait for the action is off, with the reason.
+// with nothing to wait for the action is off, with the reason.
 func TestSettleWhenDoneNeedsSomethingToWaitFor(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{ID: "t_1"}, &View{}
@@ -161,7 +161,7 @@ func TestSettleWhenDoneNeedsSomethingToWaitFor(t *testing.T) {
 	}
 }
 
-// V0.settle-waits-unread-message: a message the process took but the agent has
+// a message the process took but the agent has
 // not read yet is a run about to start; a settle condition that holds in that
 // gap waits, so the run is not born on a settled thread
 // (thread-settled-run-started).

@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// V0.watch-waits: a thread whose agent has an armed watch of its own (a
+// a thread whose agent has an armed watch of its own (a
 // wake-up at a time, a wait for a change to go live) still has work coming:
 // Attention puts it in Working as Waiting, with the watch as the reason,
 // instead of in Seen as if it were finished. workGoing already counts it.
@@ -58,7 +58,7 @@ func watchWait(t *Thread, now time.Time, counts func(Rule) bool) string {
 		parts = append(parts, watchText(t, r.When, now))
 	}
 	s := capital(strings.Join(parts, " · "))
-	// V0.owner-words: one wake-up says why it comes. The note is a prompt to
+	// one wake-up says why it comes. The note is a prompt to
 	// the agent, so only its first sentence shows, and only on a lone wait.
 	if len(ws) == 1 && ws[0].When.Kind == WhenAt {
 		if why := noteLine(str(ws[0].Then.Args["note"])); why != "" {
@@ -134,7 +134,7 @@ func phaseVerb(p Phase) string {
 	return "be " + string(p)
 }
 
-// conditionWords is a watched condition in the owner's words (V0.owner-words):
+// conditionWords is a watched condition in the owner's words:
 // "PR #12 to reach prod", never the record's "deploy:prod ok on PR #12".
 func conditionWords(typ CondType, status CondStatus, change string) string {
 	if stage, ok := strings.CutPrefix(string(typ), string(CondDeploy)+":"); ok {

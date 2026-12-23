@@ -1,4 +1,4 @@
-// V0.load-sim: a deterministic simulation of the load Fyr manages. It runs
+// a deterministic simulation of the load Fyr manages. It runs
 // the real decision code (slots.Pool with internal/admission's policy, the
 // AIMD budget, HeavyGate, the engine's freezeGuard, turns, the wake rule and
 // memoryGuard) against the host model of simhost_test.go, over scenarios the
@@ -40,27 +40,27 @@ import (
 const (
 	invOomd       = "oomd-kill"     // oomd killed a thread while another thread's heavy work could have been frozen
 	invThawCrit   = "thaw-critical" // a thaw into the agents' critical stall, before the 30 min ceiling, of work that had not ended
-	invMaxFrozen  = "max-frozen"    // more threads frozen than the threads with heavy work less one (V0.sim-fixes)
-	invOldest     = "oldest-frozen" // the oldest running hold of the highest project rank was frozen (V0.guard-priority)
+	invMaxFrozen  = "max-frozen"    // more threads frozen than the threads with heavy work less one
+	invOldest     = "oldest-frozen" // the oldest running hold of the highest project rank was frozen
 	invService    = "service-frozen"
 	invAllFrozen  = "all-frozen"  // live heavy work and none of it ran for 60 s
 	invStarved    = "starved"     // a job had not finished at the horizon
 	invOscillates = "oscillation" // a part was frozen more than 10 times outside turns
-	// V0.thaw-cap-oomd: the agents stalled critically longer with Fyr than
+	// the agents stalled critically longer with Fyr than
 	// with no Fyr at all (by a tenth and a minute): the guard made it worse.
 	invWorse = "worse-than-none"
-	// V0.gate-release-paced (#736): the gate held a thread's command while
+	// the gate held a thread's command while
 	// memory was short within 10 min of letting that thread's held command
 	// run: releasing what it held put memory back over the line.
 	invRehold = "rehold"
-	// V0.oomd-oldest: oomd killed a thread (its agent with it) whose own heavy
+	// oomd killed a thread (its agent with it) whose own heavy
 	// work ran unfrozen: the guard could have ended that work alone first.
 	invOomdOwn = "oomd-own-work"
-	// V0.gate-release-room: the gate let a held command run into less room
+	// the gate let a held command run into less room
 	// above the reserve than its class's peak, beside other running heavy
 	// work, and memory was short within GateSettle.
 	invReleaseShort = "release-short"
-	// V0.gate-pool-one-turn: a held heavy command's thread was told to run it
+	// a held heavy command's thread was told to run it
 	// again more than once, or ran it on its wake and was refused again: the
 	// pool's queue and the gate's release each held it in turn.
 	invDoubleWake = "double-wake"
@@ -75,7 +75,7 @@ type scenario struct {
 	desktop func(t time.Duration) float64
 	restart time.Duration   // fyrd restarts at this time; 0 never
 	soft    map[string]bool // classes the gate takes as learned commands (HeavySoft): they never queue
-	// ranks: a thread's project priority (V0.guard-priority), 1 high, -1 low;
+	// ranks: a thread's project priority, 1 high, -1 low;
 	// the thread is filed in a project of that priority.
 	ranks map[string]int
 	// expect: the violations the current code makes, with the reason.
@@ -247,7 +247,7 @@ func (r *simRun) newEngine() {
 				}
 			}
 			for _, u := range h.threadUnits(th, kUndeclared) {
-				u.turns = true // V0.guard-tidy: liftForTurns
+				u.turns = true // liftForTurns
 			}
 			if len(stop) > 0 {
 				r.checkFreeze(o, th, false)
@@ -269,7 +269,7 @@ func (r *simRun) newEngine() {
 	if r.sc.soft != nil {
 		e.HeavySoft = func(class string) bool { return r.sc.soft[class] }
 	}
-	// The guard's kill (V0.rerun-classes's, and V0.oomd-frozen-work's before oomd).
+	// The guard's kill (rerunnable classes, and frozen work before oomd).
 	e.JobKill = func(o string, undeclared bool) int {
 		kind := kAdmitted
 		if undeclared {
@@ -330,7 +330,7 @@ type simSampler struct{ r *simRun }
 func (s simSampler) Signals() resource.Signals         { return s.r.h.signals() }
 func (s simSampler) Undeclared() []resource.Undeclared { return s.r.flags() }
 
-// ServiceExtras reserves a running service's peak (V0.services-not-jobs).
+// ServiceExtras reserves a running service's peak.
 func (s simSampler) ServiceExtras() []resource.Extra {
 	var out []resource.Extra
 	for _, u := range s.r.h.units {
@@ -385,7 +385,7 @@ func (j simJobs) Active(thread string) (time.Time, bool) {
 var thawLine = regexp.MustCompile(`guard: thawed .* thread=(\S+) after=(\S+) .*reason="([^"]*)"`)
 
 // checkFreeze: never a service, never the oldest running hold of the
-// highest project rank (V0.guard-priority: of all ranks alike, the oldest).
+// highest project rank (of all ranks alike, the oldest).
 func (r *simRun) checkFreeze(o, th string, job bool) {
 	if len(r.h.threadUnits(th, kService)) > 0 {
 		r.viol(invService, "froze thread %s, which runs a service", th)
@@ -472,7 +472,7 @@ func (r *simRun) gate(u *simUnit) {
 		}
 	}
 	if why != "" {
-		// the gate's hold, not the pool's queue (V0.gate-release-room)
+		// the gate's hold, not the pool's queue
 		u.gateHeld = !strings.Contains(why, "so it is queued")
 	}
 	if why == "" {
@@ -504,7 +504,7 @@ func (r *simRun) gatedUnits(th string) int {
 }
 
 // takeWakes takes the thread's pending "run it again" wakes out of its feed,
-// as its agent would read them, and counts them (V0.gate-pool-one-turn).
+// as its agent would read them, and counts them.
 func (r *simRun) takeWakes(th string) int {
 	n := 0
 	coretest.Patch(r.e, r.ids[th], func(t *core.Thread, _ time.Time) []core.Event {
@@ -694,7 +694,7 @@ func (r *simRun) allDone() bool {
 }
 
 // restart is fyrd restarting mid-freeze: the engine's state is gone, what
-// was frozen thaws at start (V0.thaw-at-start), the pool and the budget are
+// was frozen thaws at start, the pool and the budget are
 // read back from the store.
 func (r *simRun) restart() {
 	var frozen []*simUnit
@@ -732,10 +732,10 @@ func (r *simRun) checkTick() {
 	}
 	// A thread is frozen when none of its heavy work runs (taking turns, one
 	// part does).
-	// V0.sim-fixes (3): frozen work left alone wakes at once unless memory
+	// frozen work left alone wakes at once unless memory
 	// stalls critically or near oomd's limit, as the guard reads it (a fresh
-	// PSI trigger is critical, V0.freeze-fast-class-name): no thaw into a
-	// critical stall (decision 0036 E2, V0.load-invariants). Only then may it
+	// PSI trigger is critical): no thaw into a
+	// critical stall (decision 0036 E2). Only then may it
 	// stay frozen with no other heavy work running.
 	if frozen, n := len(heavyTh)-len(runsTh), len(heavyTh); frozen > max(n-1, 0) {
 		r.e.mu.Lock()
@@ -797,7 +797,7 @@ func scenarios() []scenario {
 		}
 		add(s)
 		s2 := s
-		s2.name = "turns-old-reclaim" // the reclaim before V0.freeze-charge
+		s2.name = "turns-old-reclaim" // legacy reclaim that does not reach cli/
 		s2.params = func(p *simParams) { p.ReclaimReachesCLI = false }
 		s2.units = cloneUnits(s.units)
 		add(s2)
@@ -874,8 +874,7 @@ func scenarios() []scenario {
 		unit("c", "tsc -b", "", kUndeclared, 40*time.Second, 2, 5, 900),
 	}})
 	// 13. Undeclared work of an unknown command is frozen while memory is
-	// short: V0.job-limits sizes it from the free budget at the move (the
-	// 73 MB limit of 19 Nov).
+	// short: job limits size it from the free budget at the move.
 	{
 		mk := func() []*simUnit {
 			a := unit("a", "vite build", "", kUndeclared, mn, 2, 5.5, 1500)
@@ -884,7 +883,7 @@ func scenarios() []scenario {
 		}
 		l := map[string]resource.Learned{"build": learnedClass(2, 7, 750)}
 		add(scenario{name: "unknown-limit", idle: 1, units: mk(), learned: l})
-		add(scenario{name: "unknown-limit-old", idle: 1, params: func(p *simParams) { p.LimitFloor = false }, units: mk(), learned: l}) // the limits before V0.freeze-charge
+		add(scenario{name: "unknown-limit-old", idle: 1, params: func(p *simParams) { p.LimitFloor = false }, units: mk(), learned: l}) // legacy move limits without floor
 	}
 	// 14. Near oomd's limit: oomd at 50 %, three heavy undeclared threads.
 	add(scenario{name: "near-oomd", idle: 1, params: func(p *simParams) { p.OomdLimit = 50 }, units: []*simUnit{
@@ -899,7 +898,7 @@ func scenarios() []scenario {
 		a.Background, b.Background = true, true
 		add(scenario{name: "background", idle: 1, units: []*simUnit{a, b}, learned: map[string]resource.Learned{"make check": learnedClass(2, 1.5, 300)}})
 	}
-	// 16. V0.freeze-controller: the 26 Nov laptop. One thread's lint run of
+	// 16. the 26 Nov laptop. One thread's lint run of
 	// four heavy parts (7.5 GB with the stack), a 5 GB smoke run of another,
 	// and six threads with small jobs, nine agents in all, swap cap 10 GB.
 	{
@@ -956,7 +955,7 @@ func scenarios() []scenario {
 		s.learned = map[string]resource.Learned{"go test": learnedClass(2, 1.2, 150), "yarn lint": learnedClass(1.2, 2.2, 240)}
 		add(s)
 	}
-	// 16d. V0.freeze-controller: one thread starts n heavy 3 GB commands of
+	// 16d. one thread starts n heavy 3 GB commands of
 	// one class at once (an agent running its lint in several shells or
 	// retrying what timed out), beside two small threads. Old is the tree
 	// that counted the thread's open calls as one need.
@@ -996,7 +995,7 @@ func scenarios() []scenario {
 		s.learned = map[string]resource.Learned{"go test": learnedClass(2, 1.2, 150)}
 		add(s)
 	}
-	// 17. V0.freeze-controller: one law from light to heavy. n threads each
+	// 17. one law from light to heavy. n threads each
 	// run an undeclared 3 GB, 2 core job; the budget is 12 GB.
 	for _, n := range []int{2, 4, 6, 8} {
 		s := scenario{name: fmt.Sprintf("ladder-%d", n), idle: 1}
@@ -1016,13 +1015,11 @@ func scenarios() []scenario {
 		}
 		add(s)
 	}
-	// 18. V0.thaw-cap-oomd: the 27 Nov laptop. A thread's short commands (a
-	// yarn install, a formatter) are frozen, and its agent kills them while
-	// they are frozen; with one wake that makes three thaws in the hour, so
-	// V0.freeze-cycle-cap let the same thread's smoke run go unfrozen while
-	// the agents' stall neared oomd's limit, beside a check, an e2e run and a
-	// make check of other threads. On the host oomd killed it four times; in
-	// the model the agents stalled critically longer than with no Fyr at all.
+	// 18. A thread's short commands (a yarn install, a formatter) are frozen,
+	// and its agent kills them while frozen; with one wake that makes three
+	// thaws in the hour, so the freeze-cycle cap would let the same thread's
+	// smoke run go unfrozen while the agents' stall nears oomd's limit, beside
+	// a check, an e2e run and a make check of other threads.
 	{
 		mk := func() []*simUnit {
 			chk := unit("check", "yarn check", "", kUndeclared, 2*mn, 3, 3.5, 2400)
@@ -1045,14 +1042,13 @@ func scenarios() []scenario {
 		pp := func(p *simParams) { p.SwapCap = 10 * gb; p.Budget = 12 * gb; p.RAM = 30 * gb; p.CLI = 0.6 * gb }
 		add(scenario{name: "incident-27nov", idle: 3, params: pp, units: mk(), learned: l,
 			desktop: func(time.Duration) float64 { return 9 * gb }})
-		// The same hour with the swap the host's other agents already held
-		// (6.7 GB of the 10 GB cap at 11:08): the swap fills, and
-		// V0.job-limits's valve lifts the e2e job's and the make check's
-		// limits, as at 11:15:31 and 11:20:15.
+		// The same hour with pre-existing swap held by other agents (6.7 GB of
+		// the 10 GB cap): the swap fills, and the swap valve lifts the e2e job's
+		// and the make check's limits.
 		add(scenario{name: "incident-27nov-swap", idle: 3, params: func(p *simParams) { pp(p); p.SwapBase = 6.5 * gb }, units: mk(), learned: l,
 			desktop: func(time.Duration) float64 { return 9 * gb }})
 	}
-	// 19. V0.gate-release-paced (#736): the desktop takes memory for 4 min
+	// 19. the desktop takes memory for 4 min
 	// while six threads start a learned check (it never queues; 2.5 GB
 	// learned, 3 GB real), so the gate holds all six; each thread runs its
 	// check again twice later on. When memory recovered the gate let all six
@@ -1074,14 +1070,14 @@ func scenarios() []scenario {
 		}
 		add(s)
 	}
-	// 20. V0.oomd-oldest: the 30 Nov laptop. One thread's pre-push check, a
+	// 20. the 30 Nov laptop. One thread's pre-push check, a
 	// class nothing was learned of, grows past the agents' room while the
 	// other agents sit idle. It is the only heavy work, so it is the oldest;
 	// the guard spared it, and oomd killed its thread's scope, agent and all.
 	add(scenario{name: "oomd-oldest", idle: 4, params: func(p *simParams) { p.SwapCap = 2 * gb }, units: []*simUnit{
 		unit("push", "yarn pre-push:check", "yarn pre-push:check", kAdmitted, 0, 3, 14, 900),
 	}})
-	// 21. V0.gate-release-room: the 1 Dec laptop. A 4 GB dev stack runs as a
+	// 21. the 1 Dec laptop. A 4 GB dev stack runs as a
 	// service and another thread's long check beside it; the desktop takes
 	// memory for 3 min while five threads start a learned 3 GB smoke run, so
 	// the gate holds them. Once the stall was calm the gate let one run every
@@ -1103,7 +1099,7 @@ func scenarios() []scenario {
 		}
 		add(s)
 	}
-	// 22. V0.guard-own-limits: 21 Dec. A cargo nextest whose class was
+	// 22. 21 Dec. A cargo nextest whose class was
 	// learned at 2.3 GB grows to 5.7 GB and stalls at its own memory.high,
 	// while four other threads run small learned test jobs and the host has
 	// room. The -old row reads the slice's stall as the agents', as before.
@@ -1123,7 +1119,7 @@ func scenarios() []scenario {
 		add(mk("own-limit", nil))
 		add(mk("own-limit-old", func(p *simParams) { p.OwnLimits = false }))
 	}
-	// V0.guard-priority: a high project's job and a low one's. The low one
+	// a high project's job and a low one's. The low one
 	// starts first, so the oldest hold is the low one.
 	add(rankedScenario("rank-apart", 7, false)) // they do not fit together
 	add(rankedScenario("rank-bg", 7, true))     // the same as background jobs
@@ -1133,18 +1129,18 @@ func scenarios() []scenario {
 		s.units[1].At = 5 * time.Minute
 		add(s)
 	}
-	// V0.sim-fixes fixed the rest of V0.load-sim's list: a violation of
-	// those scenarios now fails the test.
+	// Known-baseline scenarios kept only for contrast; any violation of active
+	// scenarios fails the test.
 	known := map[string]map[string]string{
-		// The trees before V0.freeze-controller, kept to show what it changed.
+		// Legacy concurrency model, kept for contrast.
 		"concurrent-8-old":  {invWorse: whyOldConcurrency},
 		"concurrent-16-old": {invWorse: whyOldConcurrency},
-		// V0.gate-release-paced: one thread starts a new lint every 30 s, and
+		// one thread starts a new lint every 30 s, and
 		// the agents' stall goes critical again from the work that runs; the
 		// gate never holds more than that one thread, so no release paces it.
 		"incident-retry-class": {invRehold: whyOneThreadRetries},
-		// V0.guard-own-limits: with the job limit lifted at the resize, as
-		// fyrd does, the tree before V0.freeze-charge stalls longer than none.
+		// With the job limit lifted at the resize, as fyrd does, the legacy
+		// move-limit model stalls longer than none.
 		"unknown-limit-old": {invWorse: whyOldMoveLimit},
 	}
 	for i := range out {
@@ -1153,7 +1149,7 @@ func scenarios() []scenario {
 	return out
 }
 
-// Why the current code makes the violations the table lists (V0.load-sim).
+// Why the current code makes the violations the table lists.
 // Each is a finding to fix; remove its line when the fix lands.
 const (
 	whyOldConcurrency   = "the tree before V0.freeze-controller counted a thread's runs at once as one need"
@@ -1162,7 +1158,7 @@ const (
 )
 
 // rankedScenario is a low project's job ("home", at 0) and a high one's
-// ("work", 20 s later), each of peakGB learned at 1.5 GB (V0.guard-priority).
+// ("work", 20 s later), each of peakGB learned at 1.5 GB.
 func rankedScenario(name string, peakGB float64, background bool) scenario {
 	home := unit("home", "pytest", "pytest", kAdmitted, 0, 2, peakGB, 1200)
 	work := unit("work", "pytest", "pytest", kAdmitted, 20*time.Second, 2, peakGB, 1200)
@@ -1186,7 +1182,8 @@ func alone(sc scenario, p simParams, thread string) time.Duration {
 }
 
 // rankedThread is a new thread, filed in a project of priority rank
-// (V0.guard-priority) when rank is not 0.
+//
+//	when rank is not 0.
 func rankedThread(t *testing.T, e *Engine, rank int) string {
 	t.Helper()
 	if rank == 0 {
@@ -1443,7 +1440,7 @@ func TestSimLoad(t *testing.T) {
 	}
 }
 
-// V0.guard-own-limits: a job held at its own memory.high while the host has
+// a job held at its own memory.high while the host has
 // room is not memory short: the guard freezes nothing for it, where the
 // slice's reading froze a job beside it.
 func TestSimOwnLimitsFreezeNothingForAJobAtItsOwnLimit(t *testing.T) {
@@ -1462,7 +1459,7 @@ func TestSimOwnLimitsFreezeNothingForAJobAtItsOwnLimit(t *testing.T) {
 	}
 }
 
-// V0.guard-priority: when a high project's job and a low one's do not fit in
+// when a high project's job and a low one's do not fit in
 // memory together, the high one finishes close to its time alone and the low
 // one waits; when they fit, both run at once. Each runs with the ranks and
 // without them (both normal), and the test logs what the low one pays.

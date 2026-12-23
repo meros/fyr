@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/usage"
 )
 
-// V0.usage-ledger (decision 0041): each result's usage goes to the meter
+// decision 0041: each result's usage goes to the meter
 // with the dimensions it has now.
 
 // triggerOf names what a message starts when it starts a turn.
@@ -108,11 +108,11 @@ func (m *Manager) meterResult(s *session, res cli.TurnEnded, seq int64) {
 		Adapter: ad.ID(), MainModel: model, Effort: effort}
 	if m.cfg.ThreadSource != nil {
 		if src := m.cfg.ThreadSource(t.ID); src != "" {
-			d.Source = src // V0.usage-jobs: a project's setup run is Fyr's job
+			d.Source = src // a project's setup run is Fyr's job
 		}
 	}
 	if rows := m.record(id, d, r); len(rows) > 0 {
-		// V0.usage-overhead: the turn's overhead, beside the report that counted it.
+		// the turn's overhead, beside the report that counted it.
 		m.mu.Lock()
 		dis := s.disallowed
 		m.mu.Unlock()
@@ -133,8 +133,7 @@ func (m *Manager) record(id string, d usage.Dims, r tokens.Report) []store.Usage
 	return rows
 }
 
-// jobResult is the Launch.Result of a system job's print run
-// (V0.usage-jobs): it records the call as Fyr's own, for the thread it
+// jobResult is the Launch.Result of a system job's print run: it records the call as Fyr's own, for the thread it
 // served ("" for none, as a search).
 func (m *Manager) jobResult(job, thread string, a SystemAgent, ad cli.Adapter, effort string) func(cli.TurnEnded) {
 	if m.cfg.Meter == nil {

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.kept-sends: another thread's agent may write to a thread whose agent
+// another thread's agent may write to a thread whose agent
 // waits on the owner's question or approval. Its message is kept on the
 // thread (Thread.Kept), never shown to that agent while a card is open, and
 // goes to it as an ordinary message from the sending thread once no card is
@@ -58,7 +58,7 @@ func keptReleaseAfter(t *Thread, v *View, now time.Time) ([]Event, []Effect) {
 		return nil, nil
 	}
 	if QuotaWaitText(t, now) != "" || (AccountOut(t, now) && !t.Running) {
-		return nil, nil // V0.quota-held-wakes: it goes at the reset, at the reduce that clears the wait
+		return nil, nil // it goes at the reset, at the reduce that clears the wait
 	}
 	send := sendApply("thread.send")
 	var evs []Event

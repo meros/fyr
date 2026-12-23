@@ -32,7 +32,7 @@ const (
 //     keeps no sessions answers 503.
 //   - the browser (authAPI): a signed-in session; one that widens trust
 //     (approve, allow, add, unlock-setup, readonly off) also needs the passkey
-//     step-up (V0.passkey-step-up). The front's lock gate runs before either
+//     step-up. The front's lock gate runs before either
 //     and refuses a read-only client by the route's access class.
 //
 // Where the two sides answer differently (who is in the audit trail, a status
@@ -93,7 +93,7 @@ var deviceOps = []deviceOp{
 			// A phone is far from the owner socket's own origin: its link is an
 			// HTTPS one. The browser links at its own origin when a phone can
 			// reach it too (Serve, LAN); on fyr.localhost at the phone's origin,
-			// as fyr device add (V0.device-add-origin).
+			// as fyr device add.
 			origin, loopback := "", c.origin
 			if !c.owner {
 				origin = originOf(r)
@@ -105,7 +105,7 @@ var deviceOps = []deviceOp{
 			return f.addLink(origin, loopback, b.Name, c.client), nil
 		},
 	},
-	// V0.readonly-client: the owner socket is the way back from read-only
+	// the owner socket is the way back from read-only
 	// that needs no other device (decision 0042, Threats: lockout). A browser
 	// switches a client to read-only with its session; back to full, which
 	// widens trust, with the step-up (0030 Amendment 2 (4)). A read-only
@@ -127,7 +127,7 @@ var deviceOps = []deviceOp{
 			return readOnlyReply(f.opt.Auth, cl, *b.On), nil
 		},
 	},
-	// V0.passkey-unlock: a read-only client may set up its unlock, or loses it.
+	// a read-only client may set up its unlock, or loses it.
 	deviceRoute[struct{ ID string }]{
 		owner: session.OwnerPathDeviceUnlockSetup, browser: browserPathUnlockSetup, step: stepAlways,
 		do: func(f *Front, r *http.Request, c deviceCaller, b struct{ ID string }) (any, error) {
@@ -148,7 +148,7 @@ var deviceOps = []deviceOp{
 			return map[string]any{"ok": true, "device": cl.Name}, nil
 		},
 	},
-	// V0.observe-gone: there are no modes to set; fyr auth observe and enforce
+	// there are no modes to set; fyr auth observe and enforce
 	// and an old client hear so.
 	deviceRoute[struct{}]{
 		owner: session.OwnerPathAuthMode, browser: browserPathMode, step: stepNever, noBody: true,

@@ -1,4 +1,4 @@
-// V0.heavy-queue: every heavy job that waits for, runs under or was stopped by Fyr is one entry of one queue, in one
+// every heavy job that waits for, runs under or was stopped by Fyr is one entry of one queue, in one
 // order, and the owner's Run now and Cancel act on it.
 package engine
 
@@ -233,7 +233,7 @@ func TestHeavyQueueIsOwnerOnly(t *testing.T) {
 	}
 }
 
-// V0.heavy-hold-in-call: a call that waits inside the gate hook shows as inCall, and the owner's Cancel ends it with
+// a call that waits inside the gate hook shows as inCall, and the owner's Cancel ends it with
 // one deny that names the owner, and no second [Fyr] notice.
 func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
 	t.Parallel()
@@ -265,7 +265,7 @@ func TestHeavyQueueCancelEndsAHeldCall(t *testing.T) {
 	}
 }
 
-// V0.heavy-gate-queued-race: the owner cancels a held call's wait right after
+// the owner cancels a held call's wait right after
 // the gate's Acquire queued it and before the gate looks at the queue. The
 // command must not run: the call gets the cancel's deny and holds nothing.
 func TestHeavyQueueCancelBetweenQueueAndLookIsADeny(t *testing.T) {
@@ -296,7 +296,7 @@ func TestHeavyQueueCancelBetweenQueueAndLookIsADeny(t *testing.T) {
 	}
 }
 
-// V0.heavy-gate-queued-race: the same cancel against the plain gate (no held
+// the same cancel against the plain gate (no held
 // call) is a refusal, not "let it run".
 func TestHeavyGateCancelBetweenQueueAndLookRefuses(t *testing.T) {
 	t.Parallel()
@@ -317,7 +317,7 @@ func TestHeavyGateCancelBetweenQueueAndLookRefuses(t *testing.T) {
 	}
 }
 
-// V0.heavy-gate-queued-race: a grant that lands between the queueing and the
+// a grant that lands between the queueing and the
 // look runs the held call on it, and its answer says it waited.
 func TestHeavyQueueGrantBetweenQueueAndLookNotesTheWait(t *testing.T) {
 	t.Parallel()

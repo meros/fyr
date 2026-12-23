@@ -9,15 +9,13 @@ import (
 	"unicode/utf8"
 )
 
-// The owner's host marks (V0.171): an icon and a colour per host, keyed by
+// The owner's host marks: an icon and a colour per host, keyed by
 // the host's install id (decision 0031: the id is the one key of a host). It
 // belongs to the owner, so every front writes the whole set to every host it
-// follows and reads the newest back (`at` decides), as the host order
-// (V0.132). An entry with neither leaves the host its automatic mark. Owner
+// follows and reads the newest back (`at` decides), as the host order. An entry with neither leaves the host its automatic mark. Owner
 // only (a host command with a receipt); no agent tool sends it.
 //
-// V0.208: an agent fills in what the owner has not set, as for a project
-// (V0.116). Its choice is not in this set: the set is one newest-wins value,
+// an agent fills in what the owner has not set, as for a project. Its choice is not in this set: the set is one newest-wins value,
 // and two hosts writing it would lose each other's. Each host keeps its own
 // agent's choice and the fronts lay it under the owner's marks.
 const (
@@ -32,7 +30,7 @@ var hostColor = regexp.MustCompile(`^[a-z]{1,16}$`)
 // HostIcons are the glyph names of a host's icon, as the clients draw them.
 var HostIcons = []string{"laptop", "monitor", "server", "house", "cloud", "cpu", "database", "terminal", "box"}
 
-// HostMarkBy says who set a mark's icon and colour (V0.208): core.ByOwner, core.ByAgent
+// HostMarkBy says who set a mark's icon and colour: core.ByOwner, core.ByAgent
 // or "". In the owner's set an empty value with core.ByOwner is the owner's choice
 // of the automatic one, which an agent does not replace.
 type HostMarkBy struct {
@@ -65,7 +63,7 @@ func (b HostMarkBy) Map() map[string]any {
 }
 
 // HostMarkOwned is who set an entry of the owner's set: a value there is the
-// owner's (marks from before V0.208 have no by), and so is a cleared field.
+// owner's (legacy marks have no by), and so is a cleared field.
 func HostMarkOwned(icon, color string, by HostMarkBy) HostMarkBy {
 	var o HostMarkBy
 	if icon != "" || by.Icon == core.ByOwner {

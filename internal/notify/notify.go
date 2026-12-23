@@ -1,5 +1,4 @@
-// Package notify decides which attention changes become a push and when
-// (SPEC 0.5 V0.20), and tracks which threads the user is watching.
+// Package notify decides which attention changes become a push and when, and tracks which threads the user is watching.
 package notify
 
 import (
@@ -42,7 +41,7 @@ type Presence struct {
 	mu    sync.Mutex
 	shows map[string]beat
 	// seen is the newest beat of any device, or the start (Seen): the owner
-	// is away AwayAfter later (V0.push-summary-batch).
+	// is away AwayAfter later.
 	seen time.Time
 }
 
@@ -52,7 +51,7 @@ type beat struct {
 }
 
 // Beat records that device shows thread (or nothing, with "") at now, and
-// returns the thread its last beat named (V0.85).
+// returns the thread its last beat named.
 func (p *Presence) Beat(device, thread string, now time.Time) (prev string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -104,8 +103,8 @@ func (p *Presence) Watched(thread string, now time.Time) bool {
 
 // Allowed reports whether a planned push may go out at now: not for a
 // thread a device is watching, and not while the thread's project is in its
-// quiet hours (quietUntil in the future, SPEC 0.5 V0.46). A thread's push
-// refused for quiet hours is held (RouteFor, V0.push-summary-batch); this is
+// quiet hours (quietUntil in the future). A thread's push
+// refused for quiet hours is held (RouteFor); this is
 // for a push that is not held (a quota reset).
 func Allowed(watched bool, quietUntil *time.Time, now time.Time) bool {
 	return RouteFor("", watched, quietUntil, false, now) == Send

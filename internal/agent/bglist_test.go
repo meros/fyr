@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// V0.bg-list-after-ended: a background_tasks_changed that still names a task
+// a background_tasks_changed that still names a task
 // whose end the agent already saw (the CLI's list was cut before the end and
 // arrives after it) does not bring the task back into the count. It left bg
 // at 1 with the engine at 0 running tasks: thread-phantom-tasks.

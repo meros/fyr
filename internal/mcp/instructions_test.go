@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.prompt-fits-setup: the initialize answer carries the key rules, so a
+// the initialize answer carries the key rules, so a
 // subagent, which never sees the appended system prompt, has them too.
 func TestInstructionsCarryTheKeyRules(t *testing.T) {
 	_, out := rpc(t, newServer(), "tok", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize"})

@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// ListArgs start the CLI for its initialize answer only (V0.120): stream
+// ListArgs start the CLI for its initialize answer only: stream
 // JSON in and out, no tools, no MCP servers, no settings files (so none of
 // the owner's hooks run) and no saved session. No prompt is ever sent.
 func ListArgs() []string {
@@ -32,7 +32,7 @@ var (
 	listWait = 12 * time.Second
 )
 
-// ListModels asks the CLI which models its login offers (V0.120). The
+// ListModels asks the CLI which models its login offers. The
 // installed claude (2.1.322, checked 16 Nov 2026) has no models command and
 // no flag for it; its stream-json initialize answer lists models[] with
 // value, resolvedModel, displayName and supportedEffortLevels.
@@ -85,7 +85,7 @@ func (a Adapter) ask(ctx context.Context, l cli.Launch, wait time.Duration) ([]c
 	if cmd.Dir == "" {
 		cmd.Dir = os.TempDir()
 	}
-	cmd.Env = streamjson.Env(env...) // #167, V0.agent-env
+	cmd.Env = streamjson.Env(env...) // #167
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, false, err

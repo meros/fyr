@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// V0.usage-overhead: the overhead sums by the turn's dimensions; the fixed
+// the overhead sums by the turn's dimensions; the fixed
 // context is the calibrated tokens times the requests, written on a cold
 // request and read on a warm one, and counted as uncalibrated until then.
 func TestUsageOverhead(t *testing.T) {

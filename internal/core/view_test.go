@@ -16,7 +16,7 @@ func js(s string) any {
 	return v
 }
 
-// SPEC 0.5 V0.37: view_state applies an RFC 7396 merge patch.
+// view_state applies an RFC 7396 merge patch.
 func TestMergePatch(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ target, patch, want string }{
@@ -47,7 +47,7 @@ func TestMergePatch(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: the DTO's view folds from the events; the headline is
+// the DTO's view folds from the events; the headline is
 // state.headline when it is a string.
 func TestViewFold(t *testing.T) {
 	t.Parallel()
@@ -76,7 +76,7 @@ func TestViewFold(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.37: view_state needs a page first.
+// view_state needs a page first.
 func TestViewStateNeedsAPage(t *testing.T) {
 	t.Parallel()
 	th := &Thread{ID: "t", Live: &LiveView{Enabled: true}}

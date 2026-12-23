@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.fresh-ci: when a PR's green counts as fresh.
+// when a PR's green counts as fresh.
 func TestCIStale(t *testing.T) {
 	t.Parallel()
 	t0 := time.Now()

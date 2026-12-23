@@ -35,7 +35,7 @@ func (f *fake) subtool() {
 	f.result(false, "success", line)
 }
 
-// slow N runs a tool for N ms, then takes in every queued message (V0.33).
+// slow N runs a tool for N ms, then takes in every queued message.
 func (f *fake) slow(text string) []queued {
 	ms := num(text, 500)
 	f.assistant(msg{"type": "tool_use", "id": "tu_s", "name": "Bash", "input": msg{"command": "sleep 1"}})
@@ -46,8 +46,7 @@ func (f *fake) slow(text string) []queued {
 	return took
 }
 
-// long N runs a foreground Bash call that background_tasks can move
-// (V0.background-on-message).
+// long N runs a foreground Bash call that background_tasks can move.
 func (f *fake) long(text string) []queued {
 	ms := num(text, 2000)
 	end := time.Now().Add(time.Duration(ms) * time.Millisecond)
@@ -100,7 +99,7 @@ func (f *fake) long(text string) []queued {
 
 // hold is like slow, but the tool runs until a message "release" waits in
 // the queue, so a test orders its steps without timing. stall's tool is no
-// command: a WebFetch that hangs (V0.no-progress).
+// command: a WebFetch that hangs.
 func (f *fake) hold(word string) []queued {
 	if word == "stall" {
 		f.assistant(msg{"type": "tool_use", "id": "tu_h", "name": "WebFetch", "input": msg{"url": "https://example.com/"}})

@@ -2,7 +2,7 @@ package core
 
 import "testing"
 
-// V0.settle-offer-your-move: a settle offer puts the thread in Your move once
+// a settle offer puts the thread in Your move once
 // its run ended, as the last cause; a settle clears it.
 func TestSettleOfferIsYourMove(t *testing.T) {
 	t.Parallel()
@@ -17,7 +17,7 @@ func TestSettleOfferIsYourMove(t *testing.T) {
 		t.Fatalf("running: %+v", a)
 	}
 	th.Running = false
-	// V0.settle-subgroup: a settle offer carries GroupSettle in Your move.
+	// a settle offer carries GroupSettle in Your move.
 	if a := Compute(th, v, at(10)); a.State != Blocked || a.Section != NeedsYou || a.Group != GroupSettle || a.Reason != "Settle: PR #12 merged" {
 		t.Fatalf("offer: %+v", a)
 	}

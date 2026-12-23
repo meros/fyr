@@ -9,7 +9,7 @@ import (
 )
 
 // anchorPR anchors each PR fact the agent's watch reads to the PR read the
-// change holds now (V0.checks-follow-head, #120): the watch holds only on a
+// change holds now (#120): the watch holds only on a
 // later read: one GitHub was asked for after now, and after the read the
 // change holds. A watch armed right after a push would otherwise fire on
 // the previous head's checks before the poller has read the new head. Only
@@ -44,8 +44,7 @@ func readAfter(p *PR, at string) bool {
 }
 
 // forgeUnread reports a condition on a PR fact that is not known yet: the
-// watch was anchored to a read of the PR, and GitHub has not been read since
-// (V0.checks-follow-head).
+// watch was anchored to a read of the PR, and GitHub has not been read since.
 func forgeUnread(c *Change, w When, armed map[string]string) bool {
 	at, ok := armed["pr:"+c.ID]
 	return ok && prFact(w.Type) && c.PR.Open() && !readAfter(c.PR, at)

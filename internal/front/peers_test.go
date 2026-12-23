@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/peer"
 )
 
-// V0.retire-discovery: the old tailnet discovery is gone, so a host comes into a
+// the old tailnet discovery is gone, so a host comes into a
 // front's list from the config or from the roster (UsePeerLink). An install that
 // has a peer link to its host keeps following it when the host's old listener
 // (the whois port, the loopback hostListen) is gone: the front reaches the host
@@ -41,7 +41,7 @@ func TestAPairedHostIsFollowedOverThePeerLinkWithTheOldListenerGone(t *testing.T
 	f := New(Options{Name: "front", MinBackoff: 20 * time.Millisecond}, []HostConfig{{Name: "server", URL: old.URL, Remote: true}})
 	f.UsePeerLink(hostKey.ID(), "server", PeerEndpoint{ID: hostKey.ID(), Addr: host.addr, Mesh: front.mesh})
 	f.UsePeerLink(cKey.ID(), "paired", PeerEndpoint{ID: cKey.ID(), Addr: paired.addr, Mesh: front.mesh})
-	old.Close() // the old listener is gone (V0.observe-gone)
+	old.Close() // the old listener is gone
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go f.Run(ctx)

@@ -5,11 +5,11 @@ import (
 	"time"
 )
 
-// V0.quota-account-out: a quota stop is the account's fact, not one
+// a quota stop is the account's fact, not one
 // thread's. When a run on an account meets the provider's limit and the
 // notice names a reset, the engine marks every thread on that account out
 // until the reset (KindQuotaOut). A thread on an out account starts no run:
-// notices and other agents wait (V0.quota-held-wakes), and the owner's
+// notices and other agents wait, and the owner's
 // message is kept (Thread.Held) and goes to the agent at the reset, or to the
 // new agent when the owner hands the thread over.
 
@@ -63,12 +63,11 @@ func accountOut(t *Thread, now time.Time) *QuotaOut {
 	return out
 }
 
-// AccountOut reports whether the account t runs on is out of quota now
-// (V0.quota-account-out): a run started now would meet the limit.
+// AccountOut reports whether the account t runs on is out of quota now: a run started now would meet the limit.
 func AccountOut(t *Thread, now time.Time) bool { return accountOut(t, now) != nil }
 
 // quotaUntil is when the quota of a quota-stopped thread comes back: the
-// later of its own notice's reset and its account's (V0.quota-account-out),
+// later of its own notice's reset and its account's,
 // so every thread on one account reads the same time.
 func quotaUntil(t *Thread) *time.Time {
 	r := QuotaReset(t.Failure)
@@ -113,7 +112,7 @@ func heldWaitText(t *Thread, now time.Time) string {
 	return "Out of quota until " + wakeClock(t.QuotaOut.Until, now) + " · " + n
 }
 
-// QuotaAccountOf is the account a thread waits on (V0.quota-account-out):
+// QuotaAccountOf is the account a thread waits on:
 // the key the fronts group threads by for one Hand over, or "" when the
 // thread does not wait for quota.
 func QuotaAccountOf(t *Thread, now time.Time) string {
@@ -174,7 +173,7 @@ func releaseHeld(t *Thread, now time.Time) []Effect {
 }
 
 // heldReleaseAfter runs inside Reduce on KindClock: past the account's reset
-// it sends the kept messages (V0.quota-account-out), and it forgets an
+// it sends the kept messages, and it forgets an
 // account record whose time has gone by.
 func heldReleaseAfter(t *Thread, in Input, now time.Time) ([]Event, []Effect) {
 	if in.Kind != KindClock {

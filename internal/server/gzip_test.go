@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.38: text responses are gzipped when the client accepts it, the
+// text responses are gzipped when the client accepts it, the
 // event stream too (flushed per event); other bodies pass unchanged.
 func TestGzipJSONAndStream(t *testing.T) {
 	t.Parallel()
@@ -73,7 +73,7 @@ func TestGzipJSONAndStream(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.38: GET /api/threads/{id}/events/{seq} returns one event whole.
+// GET /api/threads/{id}/events/{seq} returns one event whole.
 func TestFullEvent(t *testing.T) {
 	t.Parallel()
 	hs, e := newServer(t)

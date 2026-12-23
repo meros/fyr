@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// Trans-host handover support in the engine (decision 0039, V0.trans-host-handover).
+// Trans-host handover support in the engine (decision 0039).
 
 // MaxHandoverEvents caps how many newest lean events are copied to the target
 // host so huge threads stay bounded on the wire.
@@ -54,8 +54,7 @@ type ThreadExport struct {
 	Events    []ExportedEvent `json:"events,omitempty"`
 }
 
-// The handover's errors, by kind; the server maps each kind to its status
-// (V0.engine-handin). Each wraps the reason the caller shows.
+// The handover's errors, by kind; the server maps each kind to its status. Each wraps the reason the caller shows.
 var (
 	// ErrHandoverNoThread: no thread has that id.
 	ErrHandoverNoThread = errors.New("no such thread")
@@ -86,7 +85,7 @@ func handoverError(kind error, why string) error { return &handoverErr{kind: kin
 // the thread when available, or ErrHandoverNoThread / ErrHandoverUnavailable
 // with the reason.
 func (e *Engine) CanHandover(id string) (core.Thread, error) {
-	if err := e.warm(id); err != nil { // V0.cold-threads-engine
+	if err := e.warm(id); err != nil {
 		return core.Thread{}, err
 	}
 	e.mu.Lock()
@@ -305,7 +304,7 @@ func (e *Engine) rollbackHandIn(id string) {
 	}
 	e.mu.Lock()
 	e.dropThread(id)
-	if e.cold[id] != nil { // V0.cold-threads-engine
+	if e.cold[id] != nil {
 		delete(e.cold, id)
 		e.st.MarkSlim(id, false)
 	}
@@ -330,7 +329,7 @@ type HandInResult struct {
 	NeedBrief bool
 }
 
-// HandIn is the whole hand-in on the target host (V0.engine-handin): it
+// HandIn is the whole hand-in on the target host: it
 // creates the linked thread (prepareHandIn), starts its session through the
 // HandoverIn dependency, and removes the thread again when the session could
 // not start or needs a Brief first. in carries the session half;

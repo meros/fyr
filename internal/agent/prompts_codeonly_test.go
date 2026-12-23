@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.changes-code-only (6): the Fyr block no longer says to open a change
+// the Fyr block no longer says to open a change
 // before the first write to something Fyr cannot see; a write the owner must
 // approve is a Run card.
 func TestPromptCodeOnly(t *testing.T) {

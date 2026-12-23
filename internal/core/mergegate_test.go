@@ -6,10 +6,10 @@ import (
 	"time"
 )
 
-// V0.112: a merge waits for CI. The owner's Merge on the PR tab does not run
+// a merge waits for CI. The owner's Merge on the PR tab does not run
 // while Fyr reads the PR's checks as pending (running, or none reported
-// yet on a repo with CI). Since V0.136 an agent's merge ask on pending
-// checks is held and never shown, so the owner's yes cannot meet one.
+// yet on a repo with CI). An agent's merge ask on pending checks is held
+// and never shown, so the owner's yes cannot meet one.
 
 const gateHead = "029f9c7640b795c9e9edcd8e875f6490e753b593"
 const gateURL = "https://github.com/meros/fyr/pull/126"
@@ -27,7 +27,7 @@ func TestOwnerPressWaitsForPendingChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the PR tab's Merge… (V0.43); since V0.136 the card has no Merge while CI runs
+	// the PR tab's Merge…; the card has no Merge while CI runs
 	press := func(th *Thread, at time.Time) error {
 		_, _, _, err := Reduce(th, &View{}, Input{Source: FromOwner, Kind: FyrMerge, Thread: "t1",
 			Args: Args{"method": "squash", "head": gateHead}}, at)

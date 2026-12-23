@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.action-result: the sender an Apply reads (ArgSentBy, ArgActor) is the
+// the sender an Apply reads (ArgSentBy, ArgActor) is the
 // Input's, set by the command's reduce over whatever the client sent.
 func TestSendArgsSenderIsNotTheClients(t *testing.T) {
 	t.Parallel()
@@ -31,7 +31,7 @@ func TestSendArgsSenderIsNotTheClients(t *testing.T) {
 	}
 }
 
-// V0.action-result: an answer to an async question is an event of the
+// an answer to an async question is an event of the
 // command, after its "command" event; no effect carries it.
 func TestAsyncAnswerIsAnEvent(t *testing.T) {
 	t.Parallel()

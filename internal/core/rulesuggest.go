@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// V0.approval-rule-suggest: after the owner allowed the same command shape
+// after the owner allowed the same command shape
 // RuleSuggestAfter times in a row on a project, Fyr offers one line for the
 // project's approval rules. It never adds one by itself.
 
@@ -78,7 +78,7 @@ var (
 )
 
 // ApprovalShape is the shape of a tool call's command, or nil when it has
-// none (V0.approval-rule-suggest (1)): one simple command, with no other
+// none: one simple command, with no other
 // host and no secret in it, of a program that runs no other code, and the
 // plain words after it, at most three and at least one. One leading
 // `cd <path> &&` (or `cd <path>;`) into roots (the thread's folder and its

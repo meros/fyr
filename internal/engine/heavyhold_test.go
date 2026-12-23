@@ -1,4 +1,4 @@
-// V0.heavy-hold-in-call: a heavy command that must wait waits in its tool
+// a heavy command that must wait waits in its tool
 // call, and runs when it is admitted: no deny, no wake, no rerun.
 package engine
 

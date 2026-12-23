@@ -1,4 +1,4 @@
-// V0.load-sim: the host model the load simulation (sim_test.go) runs Fyr's
+// the host model the load simulation (sim_test.go) runs Fyr's
 // real admission and guard against. Every figure is a share or a rate of a
 // host like the owner's laptop (decision 0029 section 0); the curves are
 // loosely fitted to decision 0032's measurements and are a model, not a
@@ -9,8 +9,7 @@
 //     gets its share (cores/demand). The probe's slowdown is demand/cores.
 //   - Memory: the agents may hold Budget (memory.high), less what the desktop
 //     takes past RAM. A frozen part keeps its pages until the kernel moves the
-//     cold ones to swap (ColdReclaim a second) or Fyr's reclaim does
-//     (V0.guard-swap). When the running parts want more than fits, each keeps
+//     cold ones to swap (ColdReclaim a second) or Fyr's reclaim does. When the running parts want more than fits, each keeps
 //     the same share phi of what it wants and the rest goes to swap (anon) or
 //     is dropped (page cache). Anon that swap cannot take is a livelock: no
 //     progress, a full stall (decision 0032: memory.high with no swap room
@@ -26,9 +25,9 @@
 //     averaged over 10 s. The host's adds the desktop's own pressure near RAM.
 //   - oomd: the agents' slice's full avg10 over OomdLimit for OomdFor kills
 //     the thread with the most pages scanned lately (memory.oom.group).
-//   - V0.job-limits: a job's memory.high is 1.25 × its class's peak (at least
+//   - job limits: a job's memory.high is 1.25 × its class's peak (at least
 //     the prior under 3 runs), or for an unknown class the free budget, at
-//     most half; it lifts while swap is at 90 % of its cap. V0.sim-fixes: a
+//     most half; it lifts while swap is at 90 % of its cap. a
 //     hit raises it to the job's use × 1.25, and it lifts while the job's
 //     own stall is critical.
 package engine
@@ -62,25 +61,25 @@ type simParams struct {
 	Evict       float64 // bytes a second the kernel takes from one running part over its share
 	OomdLimit   float64 // percent
 	OomdFor     time.Duration
-	JobLimits   bool // V0.job-limits
+	JobLimits   bool
 	// ReclaimReachesCLI: Fyr's reclaim of frozen undeclared work also reaches
-	// the pages still charged to the thread's cli/ (V0.freeze-charge (4); off
+	// the pages still charged to the thread's cli/ (off
 	// is the tree before it).
 	ReclaimReachesCLI bool
-	// LimitFloor: V0.freeze-charge (2, 3): undeclared work the guard moves
+	// LimitFloor: undeclared work the guard moves
 	// gets no memory.high, and an unknown job's is never below the prior, half
 	// the budget. Off is the tree before it, which sized both from the free
 	// budget at the move (73 MB on 19 Nov).
 	LimitFloor bool
-	// OldConcurrency: V0.freeze-controller off, a thread's open heavy calls
-	// count as one need (the tree before it).
+	// OldConcurrency: freeze-controller off, a thread's open heavy calls
+	// count as one need (legacy model).
 	OldConcurrency bool
-	// OwnLimits: V0.guard-own-limits, the agents' stall leaves out the parts
+	// OwnLimits: the agents' stall leaves out the parts
 	// held at their own memory.high while the slice is not at its own (off
 	// is the tree before it).
 	OwnLimits bool
 	// HeldModel: a part held at its own memory.high is modelled as fyrd and
-	// the kernel treat it (V0.guard-own-limits): its limit lifts on its own
+	// the kernel treat it: its limit lifts on its own
 	// stall's avg10 at the resize (every 10 s), not on the second's stall at
 	// once; and its stall is its own, not the host's (21 Dec: the host's
 	// stall read ok in 254 of the 264 episodes the agents' read critical).
@@ -128,7 +127,7 @@ type simUnit struct {
 	Work                float64 // core-seconds; 0 for a service
 	// Abandon: the agent kills the part this long after it started, frozen
 	// or not (its Bash call timed out, or the agent gave up on it); 0 never.
-	// The guard then thaws a freeze whose processes are gone (V0.thaw-cap-oomd).
+	// The guard then thaws a freeze whose processes are gone.
 	Abandon time.Duration
 
 	pid             int
@@ -156,15 +155,15 @@ type simUnit struct {
 	m               float64
 	lastReclaim     time.Duration
 	reclaimed       bool
-	hit             bool    // its memory.high was hit (V0.job-limits)
-	held            bool    // over its own memory.high this second (V0.guard-own-limits)
-	ownAvg          float64 // its own full stall, avg10 (V0.sim-fixes (2) lifts on it)
+	hit             bool    // its memory.high was hit
+	held            bool    // over its own memory.high this second
+	ownAvg          float64 // its own full stall, avg10 (lifts memory.high on critical stall)
 	stuck           bool    // over its memory.high with no swap room for the rest: no progress (decision 0032)
-	turns           bool    // its thread's parts take turns: undeclared/'s limit is lifted (V0.guard-tidy)
+	turns           bool    // its thread's parts take turns: undeclared/'s limit is lifted
 	abandoned       bool    // its agent killed it (Abandon)
 	byFyr           bool    // the guard killed it before oomd could (its agent lives on)
 	gateHeld        bool    // its last refusal was the gate's hold, not the pool's queue
-	wakes           int     // the "run it again" wakes its thread had while it waited (V0.gate-pool-one-turn)
+	wakes           int     // the "run it again" wakes its thread had while it waited
 }
 
 func (u *simUnit) live() bool { return u.state == sRunning }
@@ -207,8 +206,7 @@ func slow(phi float64) float64 {
 // the time every task waits, which is less.
 func stalled(m float64) float64 { return 1 - 1/math.Sqrt(m) }
 
-// simFlag is the detector's flag of a thread's undeclared work (V0.164:
-// 8 % of the agents' memory or a quarter of their cores for 45 s).
+// simFlag is the detector's flag of a thread's undeclared work (8 % of the agents' memory or a quarter of their cores for 45 s).
 type simFlag struct {
 	overSince time.Duration
 	over      bool
@@ -231,7 +229,7 @@ type simHost struct {
 	livelock bool
 
 	agentsInst, agentsAvg, hostAvg float64
-	othersAvg                      float64       // the agents' stall without the parts held at their own limit (V0.guard-own-limits)
+	othersAvg                      float64       // the agents' stall without the parts held at their own limit
 	heldAt                         time.Duration // when a part was last held at its own limit while the slice was not at its own, -1 never
 	inst2                          []float64     // the last two seconds, for the PSI trigger
 	agentsRes, swapUsed, cpuSlow   float64
@@ -282,8 +280,8 @@ func (h *simHost) start(u *simUnit) {
 	}
 }
 
-// limitFor is V0.job-limits's memory.high for a part of class (V0.joblimit
-// sizeFor and jobLimits), 0 for none; undeclared: the guard moved it.
+// limitFor is the job memory.high for a part of class (matching sizeFor and
+// jobLimits), 0 for none; undeclared: the guard moved it.
 func (h *simHost) limitFor(class string, undeclared bool) float64 {
 	l, ok := h.learned[class]
 	if ok && l.Peak > 0 {
@@ -331,7 +329,7 @@ func (h *simHost) threadMem(th string) float64 {
 }
 
 // freeze stops units; move is undeclared work moved into undeclared/ (what
-// it allocated before stays charged to cli/, and V0.job-limits sizes it now).
+// it allocated before stays charged to cli/, and job limits size it).
 func (h *simHost) freeze(us []*simUnit, move bool) {
 	for _, u := range us {
 		if !u.frozen {
@@ -356,9 +354,8 @@ func (h *simHost) thaw(us []*simUnit) {
 	}
 }
 
-// reclaim is V0.guard-swap: the frozen parts' anonymous memory goes to swap,
-// within 90 % of the cap, at most once per 30 s a thread, and not near oomd's
-// limit (V0.guard-tidy).
+// reclaim moves frozen parts' anonymous memory to swap, within 90 % of the
+// cap, at most once per 30 s a thread, and not near oomd's limit.
 func (h *simHost) reclaim(th string) {
 	if h.p.OomdLimit > 0 && h.agentsAvg*100 >= h.p.OomdLimit-resource.OomdNearMargin {
 		return
@@ -413,7 +410,7 @@ func (h *simHost) step() {
 		u.ws = u.want()
 		u.peakSeen = max(u.peakSeen, u.ws)
 		u.allowed = u.ws
-		// V0.sim-fixes (2): while the part's own stall is critical its limit
+		// while the part's own stall is critical its limit
 		// lifts, and its use × 1.25 is the least it comes back at.
 		ownStall := u.m > 1 && stalled(u.m)*100 >= cgroup.OwnStallLift
 		if h.p.HeldModel {
@@ -424,8 +421,8 @@ func (h *simHost) step() {
 		}
 		if h.p.JobLimits && u.high > 0 && !h.lifted && !u.turns && !ownStall {
 			u.allowed = min(u.ws, u.cli+u.high)
-			// V0.job-limits: a job that hits its memory.high raises its
-			// class's peak by 1.2 once. V0.sim-fixes (2): and the resize (every
+			// a job that hits its memory.high raises its
+			// class's peak by 1.2 once. and the resize (every
 			// 10 s) raises its limit to its use × 1.25 at each hit, none at
 			// or past the budget.
 			if u.ws > u.allowed && h.t%(10*time.Second) == 0 {
@@ -639,7 +636,7 @@ func (h *simHost) learn(u *simUnit) {
 	h.learned[u.Class] = l
 }
 
-// detect is the undeclared-work detector (V0.164): a thread whose undeclared
+// detect is the undeclared-work detector: a thread whose undeclared
 // parts hold 8 % of the budget or use a quarter of the cores for 45 s is
 // flagged until they end.
 func (h *simHost) detect() {
@@ -740,7 +737,7 @@ func (h *simHost) signals() resource.Signals {
 	sig := resource.Signals{Provider: "cgroups", Slowdown: &s, Headroom: &hr, Stall: level(h.hostAvg), AgentsStall: level(h.agentsAvg),
 		CPU: h.p.Cores, Memory: uint64(h.p.Budget), SwapFull: h.swapUsed >= cgroup.SwapFullShare*h.p.SwapCap,
 		AgentsMem: uint64(h.agentsRes), UnitStall: &unit, OomdLimit: h.p.OomdLimit}
-	// V0.guard-own-limits: within hostload.OwnLimitWindow of a part held at its
+	// within hostload.OwnLimitWindow of a part held at its
 	// own limit (the slice not at its own), with hostload.OwnLimitRoom of
 	// headroom, the agents' stall is the others'.
 	if h.p.OwnLimits && h.heldAt >= 0 && h.t-h.heldAt < hostload.OwnLimitWindow && hr >= hostload.OwnLimitRoom {
@@ -762,7 +759,7 @@ func level(avg float64) resource.Stall {
 }
 
 // psiTrigger is fyrd's trigger: 200 ms of full stall in 2 s, the critical
-// level (V0.freeze-fast-class-name (3); V0.guard-wake set it at 150 ms).
+// level.
 func (h *simHost) psiTrigger() bool {
 	s := 0.0
 	for _, v := range h.inst2 {

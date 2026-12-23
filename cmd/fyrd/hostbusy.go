@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/jobs"
 )
 
-// hostBusy is GET /host/busy on the owner socket (V0.owner-host-busy): what
+// hostBusy is GET /host/busy on the owner socket: what
 // runs on this host now, so a local script can restart fyrd when nothing does.
 func hostBusy(mgr *agent.Manager, jobs *jobs.Jobs, dep *deploy.Deployer) func() front.HostBusy {
 	return func() front.HostBusy {

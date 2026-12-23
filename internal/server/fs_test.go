@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC 0.5 V0.42: the folder picker's calls go through the same guard (the
+// the folder picker's calls go through the same guard (the
 // POST needs X-Fyr), list inside home, refuse paths outside with 400, list
 // repos and recent folders, and make a folder.
 func TestFolderEndpoints(t *testing.T) {

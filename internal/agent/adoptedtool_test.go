@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/runner"
 )
 
-// V0.adopted-open-tool: a fyrd restart in the middle of a long tool call (a
+// a fyrd restart in the middle of a long tool call (a
 // full test suite) adopted the process with a fresh digest, so the open call
 // was forgotten: agent.openTools 0 while the CLI waited on the command. The
 // silence watchdog and thread-run-silent-stuck then took the quiet command
@@ -103,7 +103,7 @@ func adoptRunning(t *testing.T, conv core.Conversation) (*Manager, *session) {
 	return m, s
 }
 
-// V0.silent-stuck-result-order: a long command's result is output. The
+// a long command's result is output. The
 // read loop applied its digest (which closes the open tool) before it
 // stamped the session's last output, so a check that ran in between saw a
 // live turn with no open tool and the silence of the whole command:

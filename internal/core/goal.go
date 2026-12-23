@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-// Goals (V0.goals-record, SPEC 3.19): a level above threads. A goal is the
+// Goals (SPEC 3.19): a level above threads. A goal is the
 // owner's: a title, a lead thread, the threads that work on it and its
 // points, "done when". It is a record of the host its threads live on. What
 // a point is at is worked out from facts each time it is read (goalview.go)
@@ -44,10 +44,9 @@ type Goal struct {
 	// NotYet is what the goal looked like when the owner said Not yet to
 	// finishing it (goalPrint): it is offered again only once that moved.
 	NotYet string `json:"notYet,omitempty"`
-	// Rules are what Fyr may do alone in the goal (V0.goal-rules).
+	// Rules are what Fyr may do alone in the goal.
 	Rules GoalRules `json:"rules,omitzero"`
-	// UnlinkedTold is when the lead was told which points no fact can close
-	// (V0.goal-closable-points): once per goal.
+	// UnlinkedTold is when the lead was told which points no fact can close: once per goal.
 	UnlinkedTold *time.Time `json:"unlinkedTold,omitempty"`
 }
 
@@ -101,8 +100,7 @@ const (
 	KindGoalStart  = "goal.start"
 	KindGoalJoin   = "goal.join"
 	KindGoalLanded = "goal.landed"
-	// KindGoalUnlinked tells the lead which points no fact can close
-	// (V0.goal-closable-points).
+	// KindGoalUnlinked tells the lead which points no fact can close.
 	KindGoalUnlinked = "goal.unlinked"
 	// KindGoalTold tells a thread's agent about its goal.
 	KindGoalTold = "goal.told"
@@ -295,7 +293,7 @@ func init() {
 		{Name: KindGoalFinish, From: ownerOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 			if r.G.FinishedAt == nil {
 				r.G.FinishedAt = &now
-				r.G.Rules = GoalRules{} // V0.goal-rules: finishing ends them
+				r.G.Rules = GoalRules{} // finishing ends them
 			}
 			return goalDone(r.G, in, nil), nil
 		}},
@@ -482,7 +480,7 @@ func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 	return res, nil
 }
 
-// leadText asks the lead for the points (V0.goal-closable-points): each one
+// leadText asks the lead for the points: each one
 // closed by a fact or by the owner's judgement.
 const leadText = "Write what must be true for it to be done as 3 to 7 short points with the tool goal {points: [{text}]}, in the owner's terms. Each point is closed by a change Fyr sees merge (link it with goal {point, change}), or is a check: true that the owner judges when the work ends, not after a period. An audit is a check or your own PR. Keep the list finite. The owner sees the points as a draft and may change them; do not wait for that, go on with the work."
 
@@ -737,13 +735,12 @@ func GoalPrompt(g *Goal, thread string) string {
 }
 
 // unlinked reports a point no fact can close: not a check, and no change or
-// thread behind it (V0.goal-closable-points).
+// thread behind it.
 func (p *GoalPoint) unlinked() bool {
 	return !p.Check && len(p.Threads) == 0 && !slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off })
 }
 
-// GoalUnlinked are the points to name to the lead now, or nil
-// (V0.goal-closable-points): those no fact can close, once the goal's work
+// GoalUnlinked are the points to name to the lead now, or nil: those no fact can close, once the goal's work
 // looks finished. That is the lead asking to settle (or settled), or every
 // other point that is not a check done and no member moving. Once per goal.
 func GoalUnlinked(g *Goal, env GoalEnv) []string {

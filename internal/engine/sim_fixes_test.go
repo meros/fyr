@@ -1,4 +1,4 @@
-// V0.sim-fixes: the violations the load simulation (V0.load-sim) found in the
+// the violations the load simulation found in the
 // guard and admission, each as a focused case.
 package engine
 
@@ -81,10 +81,9 @@ func (g *simFixGuard) holds(o string) bool {
 	return ok
 }
 
-// The two-growers, background and restart-frozen rows of V0.load-sim: b was
-// frozen in the agents' critical stall, its SlotActive stood still, and
-// sweepSlots dropped its hold (15 min for a call, 2 min for a background job or
-// after a restart); the guard then thawed it as "episode or hold ended" into the
+// Frozen heavy work keeps its slot hold while frozen: when b is frozen in the
+// agents' critical stall and its SlotActive stands still, sweepSlots must not
+// drop its hold and let the guard thaw it as "episode or hold ended" into the
 // same critical stall.
 func TestSimFixesAFrozenJobKeepsItsHold(t *testing.T) {
 	t.Parallel()
@@ -141,10 +140,8 @@ func TestSimFixesAHoldThatEndsWhileFrozenThawsByTheStallRule(t *testing.T) {
 	}
 }
 
-// The leak and swap-full rows of V0.load-sim: maxFrozen counted agents that
-// run no heavy work, so the only heavy work was frozen for their sake and
-// nothing ran until the 10 min thaw. The cap is now the threads with heavy
-// work less one, and the last heavy work that runs is never frozen.
+// maxFrozen counts only threads with heavy work (less one), so the last
+// running heavy work is never frozen for the sake of idle agents.
 func TestSimFixesTheLastRunningHeavyWorkIsNeverFrozen(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th := fzEngine(t)
@@ -195,10 +192,8 @@ func TestSimFixesTheTimedThawCountsTheMemoryThatComesBack(t *testing.T) {
 	}
 }
 
-// The near-oomd and unknown-limit rows of V0.load-sim: the guard froze on the
-// headroom alone while nothing stalled. The kernel was coping (page cache,
-// swap); the frozen memory stayed charged and held the host short. Short
-// headroom with no stall now holds new heavy commands at the gate and freezes
+// Short headroom with no memory stall holds new heavy commands at the gate
+// and freezes nothing while the kernel is coping (page cache, swap).
 // nothing; a stall (elevated, the agents' or the host's) freezes as before.
 func TestSimFixesNoFreezeOnTheHeadroomAloneWhileNothingStalls(t *testing.T) {
 	t.Parallel()
@@ -218,10 +213,8 @@ func TestSimFixesNoFreezeOnTheHeadroomAloneWhileNothingStalls(t *testing.T) {
 	}
 }
 
-// The turns-4x4GB row of V0.load-sim: the wake rule of work taking turns
-// counted the thread's memory at the freeze, the part whose turn it is and the
-// parts that ended since included ("agents=0.8 GB + its 11.2 GB >= cap=12.0 GB"
-// with one part left). It counts the frozen parts' memory only.
+// The wake rule of work taking turns counts the frozen parts' memory only,
+// excluding the part whose turn it is and parts that have ended.
 func TestSimFixesTheWakeRuleOfTurnsCountsTheFrozenPartsOnly(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
@@ -282,7 +275,7 @@ func TestSimFixesFrozenWorkLeftAloneWakesAtOnce(t *testing.T) {
 }
 
 // shortStall is the host's stall a test reports with free headroom: elevated
-// under the 10 % reserve, else ok (V0.sim-fixes: a freeze needs a stall).
+// under the 10 % reserve, else ok (a freeze needs a stall).
 func shortStall(free float64) resource.Stall {
 	if free < resource.DefaultPolicy.MemoryReserve {
 		return resource.StallElevated

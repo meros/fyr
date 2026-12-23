@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.row-group-code (#454): every Needs you attention carries the code of
+// every Needs you attention carries the code of
 // the owner's move, and a reason a row splits carries its word and subject,
 // so no client parses the reason's words.
 func TestAttentionGroupCodes(t *testing.T) {
@@ -49,7 +49,7 @@ func TestAttentionGroupCodes(t *testing.T) {
 
 	settle := &Thread{ID: "t", SettleAsk: &SettleAsk{At: at(1)}}
 	a = Compute(settle, v, at(10))
-	// V0.settle-subgroup: explicit settle offers get their own Settle group.
+	// explicit settle offers get their own Settle group.
 	check("a settle offer", a, want{Blocked, GroupSettle, "Settle", "the agent is done"})
 	if a.Reason != "Settle: the agent is done" {
 		t.Fatalf("settle reason %q", a.Reason)
@@ -67,7 +67,7 @@ func TestAttentionGroupCodes(t *testing.T) {
 		t.Fatalf("a change stopped on a failure: %+v", a)
 	}
 
-	// V0.hold-and-stopped: with no claim and no delivery the thread stopped;
+	// with no claim and no delivery the thread stopped;
 	// an auto delivery that waits for the owner to read it is finished.
 	if a := Compute(&Thread{ID: "t"}, nil, at(10)); a.Group != GroupStopped || a.Section != SeenSec || a.Word != "" || a.Subject != "" {
 		t.Fatalf("done: %+v", a)

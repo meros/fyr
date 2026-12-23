@@ -2,7 +2,7 @@ package push
 
 import "testing"
 
-// V0.persist-runtime-state: pushes waiting for a native device that is not
+// pushes waiting for a native device that is not
 // listening survive a restart and are sent once when it listens.
 func TestNativeQueueSurvivesRestart(t *testing.T) {
 	p, _ := newPusher(t, nil)

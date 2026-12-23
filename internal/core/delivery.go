@@ -1,6 +1,6 @@
 package core
 
-// Delivery (V0.delivered, decision 0052): a thread is done when its purpose
+// Delivery (decision 0052): a thread is done when its purpose
 // is delivered, wherever the work landed. A merged pull request is one place
 // work lands; a push, a command the owner ran, a file, a handoff, something
 // sent and an answer are others. The agent says what it delivered and where
@@ -64,7 +64,7 @@ func (k DeliveryKind) HostChecked() bool {
 	return k == DeliveredPushed || k == DeliveredWrote || k == DeliveredHandoff
 }
 
-// Delivery is what a thread delivered and where (V0.delivered).
+// Delivery is what a thread delivered and where.
 type Delivery struct {
 	Kind DeliveryKind `json:"kind"`
 	// Ref names it: a commit, a Run card's id, a path, a thread, a link.
@@ -163,7 +163,7 @@ func ranRequest(t *Thread, id string) *ActionRun {
 	return nil
 }
 
-// deliver applies the one policy to a delivery (V0.delivered): with auto
+// deliver applies the one policy to a delivery: with auto
 // (the project settles on the agent's word, or a goal's rule covers the
 // thread) Fyr settles the thread once it is idle, nothing waits for the
 // owner, nothing is open and, for a reply, the owner has read it; without
@@ -177,7 +177,7 @@ func deliver(t *Thread, why string, d *Delivery, auto bool, goal string, now tim
 }
 
 // settleDelivered settles a thread whose agent delivered, on a project that
-// settles or under a goal's rule, once nothing of it waits (V0.delivered).
+// settles or under a goal's rule, once nothing of it waits.
 // It runs after the rules, as goalSettle did, which it now is: the goal's
 // rule only makes the agent's word auto.
 func settleDelivered(r Rec, in Input, now time.Time) []Event {
@@ -191,7 +191,7 @@ func settleDelivered(r Rec, in Input, now time.Time) []Event {
 		return nil
 	}
 	if ask.Delivery.Kind.ReadFirst() && (r.V == nil || t.ActivityAt.After(r.V.SeenAt)) {
-		return nil // V0.delivered: a reply settles once the owner saw it
+		return nil // a reply settles once the owner saw it
 	}
 	d := *ask
 	settleNow(t, now)

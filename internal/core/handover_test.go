@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.45: a handover is the owner's action, only when nothing is live.
+// a handover is the owner's action, only when nothing is live.
 func TestHandoverAvailability(t *testing.T) {
 	t.Parallel()
 	a := OwnerCommands["thread.handover"]
@@ -51,7 +51,7 @@ func TestHandoverApply(t *testing.T) {
 	}
 }
 
-// V0.model-choice: Hand over carries the effort picked for the target; without one the thread keeps its own.
+// Hand over carries the effort picked for the target; without one the thread keeps its own.
 func TestHandoverEffort(t *testing.T) {
 	t.Parallel()
 	a := OwnerCommands["thread.handover"]
@@ -67,7 +67,7 @@ func TestHandoverEffort(t *testing.T) {
 	}
 }
 
-// V0.model-choice: a finished handover sets the thread's effort when one was picked, and keeps it otherwise.
+// a finished handover sets the thread's effort when one was picked, and keeps it otherwise.
 func TestHandoverDoneEffort(t *testing.T) {
 	k := Kinds[KindHandoverDone]
 	high := "high"
@@ -81,7 +81,7 @@ func TestHandoverDoneEffort(t *testing.T) {
 	}
 }
 
-// SPEC V0.trans-host-handover, decision 0039: HandoverDone with HostNotice
+// decision 0039: HandoverDone with HostNotice
 // queues a Next notice so a resumed cross-host session learns about the host
 // move on its next turn without waking an idle agent.
 func TestHandoverDoneQueuesHostNotice(t *testing.T) {
@@ -102,7 +102,7 @@ func TestHandoverDoneQueuesHostNotice(t *testing.T) {
 	}
 }
 
-// SPEC V0.trans-host-handover, decision 0039: thread.handedOver records the
+// decision 0039: thread.handedOver records the
 // target link, appends a handover divider event, and settles the source thread.
 func TestThreadHandedOverSettlesSourceAndLinks(t *testing.T) {
 	t.Parallel()
@@ -141,7 +141,7 @@ func TestThreadHandedOverSettlesSourceAndLinks(t *testing.T) {
 	}
 }
 
-// SPEC V0.trans-host-handover, decision 0039: thread.handedIn creates the
+// decision 0039: thread.handedIn creates the
 // target thread with its copied conversation history and handedOverFrom link.
 func TestThreadHandedInCreatesTargetWithHistory(t *testing.T) {
 	t.Parallel()
@@ -170,7 +170,7 @@ func TestThreadHandedInCreatesTargetWithHistory(t *testing.T) {
 	}
 }
 
-// V0.handover-first-message-starting: a handover that is followed by Fyr's
+// a handover that is followed by Fyr's
 // first message to the new session holds the thread "starting", so a settle
 // Rule that waits for the work to be done does not settle it in the same
 // commit and the message does not start a run on a settled thread
@@ -208,7 +208,7 @@ func TestHandoverDoneWithFirstMessageDoesNotSettle(t *testing.T) {
 	}
 }
 
-// V0.handover-revives-settled: handing over a settled thread revives it so
+// handing over a settled thread revives it so
 // handover.done with FirstMessage: true never leaves Starting set on a settled
 // thread (thread-settled-contradiction / thread-settled-run-started), and a
 // settled thread cannot stay settled while a handover runs.
@@ -274,7 +274,7 @@ func TestHandoverOnSettledThreadRevives(t *testing.T) {
 	}
 }
 
-// V0.handover-revives-settled: neither thread.settle nor a settle Rule may
+// neither thread.settle nor a settle Rule may
 // settle a thread while a handover is in progress.
 func TestSettleWaitsForHandover(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,6 @@
 package authtest_test
 
-// Decision 0030 Amendment 1 (slice 5b, V0.174): one two-way link per pair of
+// Decision 0030 Amendment 1 (slice 5b): one two-way link per pair of
 // installs, opened by either side. A fake ACL blocks one direction (or both) of the
 // peer port; trust is by key and does not care who dialed.
 
@@ -92,8 +92,7 @@ func TestBothDirectionsBlockedShowsTheReasonAndAFlapGivesOneLink(t *testing.T) {
 	waitLink(t, a, ca, "b", func(l authtest.LinkOf) bool { return l.State == "up" })
 	waitLink(t, b, cb, "a", func(l authtest.LinkOf) bool { return l.State == "up" })
 	// The link up is not yet a's front following b again: its stream to b
-	// reconnects on its own retry, and until then a call says b is offline
-	// (V0.fix-flakes).
+	// reconnects on its own retry, and until then a call says b is offline.
 	waitHost(t, a, ca, "b")
 	if r, err := a.Fyrd.Get(a.Fyrd.HostPath(ca, "b", "/commands"), ca); err != nil || r.Status == 502 || r.Status == 503 {
 		t.Errorf("a's front to b after the flap: %v %v", err, r)

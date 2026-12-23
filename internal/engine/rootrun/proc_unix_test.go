@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// V0.procfs-reader: the owner's process names come from the shared /proc
+// the owner's process names come from the shared /proc
 // reader: the program's base name, empty arguments dropped, zombies left out.
 func TestProcessNamesFromAFakeProc(t *testing.T) {
 	t.Parallel()

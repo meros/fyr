@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.background-on-message (#19): the owner's message reaches the
+// the owner's message reaches the
 // agent while a long foreground command runs. The CLI takes a queued message
 // in only at a tool boundary (decision 0009), so a message sent during a
 // ten-minute build waited ten minutes. When every open top-level tool call
@@ -79,7 +79,7 @@ func (m *Manager) movable(s *session) (ids, cmds []string) {
 	now := time.Now()
 	for id, c := range s.calls {
 		if s.heldTools[id] {
-			continue // V0.heavy-hold-in-call: held at the gate, it runs nothing; the message ends its wait
+			continue // held at the gate, it runs nothing; the message ends its wait
 		}
 		if c.name != "Bash" {
 			return nil, nil

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// SPEC 0.5 V0.195: an agent that ended its turn to wait for a background
+// an agent that ended its turn to wait for a background
 // command depends on that command ending. A wrong hand-written wait never
 // does, and the thread then just reads as waiting. The engine measures the
 // thread's CPU (engine/quietwait.go); here is what the measure means.
@@ -23,7 +23,7 @@ func (k Task) backgroundCommand() bool {
 func (k Task) mayStall() bool { return k.backgroundCommand() && k.Tool != "Monitor" }
 
 // RunsAdmittedWork says a task may be carrying the thread's admitted heavy job
-// after its run ended (V0.201): a background command that is not a Monitor and
+// after its run ended: a background command that is not a Monitor and
 // has not gone quiet, or a subagent.
 func (t *Conversation) RunsAdmittedWork() bool {
 	for _, k := range t.Tasks {
@@ -46,7 +46,7 @@ func waitReason(t *Thread, n int) string {
 			cmds = append(cmds, k)
 		}
 	}
-	// V0.stall-on-row (1): a wait Fyr found quiet leads, as one that does
+	// a wait Fyr found quiet leads, as one that does
 	// not move; the fronts add for how long (the reason stays the same
 	// while the minutes pass, so it is not sent again each minute).
 	for _, k := range cmds {
@@ -68,14 +68,14 @@ func waitReason(t *Thread, n int) string {
 	return fmt.Sprintf("%d subagents running", n)
 }
 
-// V0.quiet-remote-wait: a command that visibly waits on a remote system: a
+// a command that visibly waits on a remote system: a
 // CI run, a deploy, a rollout. It sits quiet by design for as long as the
 // remote work takes (10 of 10 quiet wakes on 25 Nov were such waits), so its
 // quiet counts only after QuietRemoteAfter. The rule reads the command: a
 // --wait flag, gh's watches, kubectl's waits, and a polling loop that asks a
 // network client.
 //
-// V0.quiet-nix-daemon: Nix client commands delegate evaluation and building
+// Nix client commands delegate evaluation and building
 // to nix-daemon in a separate cgroup, so the thread's own cgroup sits near 0
 // CPU while builds run. Those commands get QuietRemoteAfter too.
 var (

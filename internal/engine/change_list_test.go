@@ -58,7 +58,7 @@ func manyChanges(t *testing.T, h *harness, id string) (failing string, open []st
 	return failing, open
 }
 
-// SPEC V0.96 (2): change_list lists only the open changes, one line each,
+// change_list lists only the open changes, one line each,
 // in at most 4,000 characters, and ends with "+N more" when it cuts; id
 // gives one change in full; done: true lists the done ones too; a landed
 // change with a failed condition is open.
@@ -132,7 +132,7 @@ func TestChangeListOpenOnlyAndCapped(t *testing.T) {
 	}
 }
 
-// SPEC V0.96 (3): fyr_state's changes part shows only the open changes
+// fyr_state's changes part shows only the open changes
 // within 4,000 characters, with the same tail.
 func TestFyrStateChangesCapped(t *testing.T) {
 	t.Parallel()
@@ -168,7 +168,7 @@ func TestFyrStateChangesCapped(t *testing.T) {
 	}
 }
 
-// SPEC V0.96 (4): the first message of a handover holds one line per open
+// the first message of a handover holds one line per open
 // change of the thread: full id, title and phase.
 func TestHandoverFirstMessageListsOpenChanges(t *testing.T) {
 	t.Parallel()

@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/engine/tools"
 )
 
-// V0.merge-post-intent, SPEC 5.12: change_request {ask: "merge"} requires
+// SPEC 5.12: change_request {ask: "merge"} requires
 // exactly one of settle, then, or after; after is stored on the change and
 // shown in fyr_state and change_list.
 func TestChangeRequestPostMergeIntent(t *testing.T) {

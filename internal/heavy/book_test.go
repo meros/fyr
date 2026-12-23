@@ -1,4 +1,4 @@
-// V0.164 section 4.6, V0.209: an undeclared episode whose command matches no heavy pattern is noted, and the third one
+// an undeclared episode whose command matches no heavy pattern is noted, and the third one
 // makes it a learned heavy command; the owner may remove one for good.
 package heavy
 
@@ -69,7 +69,7 @@ func see(b *Book, n int) {
 	}
 }
 
-// V0.209: the third episode makes the command a heavy job, soft, without anyone pressing anything.
+// the third episode makes the command a heavy job, soft, without anyone pressing anything.
 func TestV209TheThirdEpisodeTeachesTheCommand(t *testing.T) {
 	b, m, kv := newBook(t)
 	see(b, LearnAfter-1)
@@ -94,7 +94,7 @@ func TestV209TheThirdEpisodeTeachesTheCommand(t *testing.T) {
 	}
 }
 
-// What waited for the owner's press before V0.209 is learned at the start; a pattern the owner added stays hard.
+// Legacy pending suggestions seen often enough are learned at start; patterns added by the owner stay hard.
 func TestV209OldSuggestionsAreLearnedAndAddedPatternsStayHard(t *testing.T) {
 	kv := mapKV{suggestionsKey: `[{"id":"s_1","pattern":"gradle assemble","kind":"build","seen":3,"command":"gradle assemble"},{"id":"s_2","pattern":"tool x","kind":"test","seen":1}]`,
 		addedKey: `[{"pattern":"mine run","kind":"test","name":"mine run"}]`}

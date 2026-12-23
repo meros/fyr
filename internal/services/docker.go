@@ -1,6 +1,6 @@
 package services
 
-// V0.services-not-jobs: the memory of a compose project's containers. They
+// the memory of a compose project's containers. They
 // live in docker's own cgroups, outside agents/, so the thread that started
 // them is told what they hold and admission counts it. The container list is
 // asked of docker at most every dockerEvery, and only while some thread runs

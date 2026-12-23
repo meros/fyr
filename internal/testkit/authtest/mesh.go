@@ -34,7 +34,7 @@ type MeshSpec struct {
 	// dial goes into a black hole and times out, as a Tailscale ACL drop does.
 	Block []string
 	// NoOwnerLogin leaves ownerLogin unset in the config even for an untagged node
-	// (V0.owner-without-tailnet: tests that fyrd does not fall back to tailnet.Self).
+	// (tests that fyrd does not fall back to tailnet.Self).
 	NoOwnerLogin bool
 }
 
@@ -150,8 +150,8 @@ func NewMesh(specs ...MeshSpec) (m *Mesh, err error) {
 			return nil, err
 		}
 		// The peer port is kept for the restarts a test makes, as a release keeps an
-		// install's: a reserved one, which no listen on :0 is handed while the install is
-		// down (V0.port-race). Released after the fyrd stops (cleanups run last first).
+		// install's: a reserved one, which no listen on:0 is handed while the install is
+		// down. Released after the fyrd stops (cleanups run last first).
 		caller.PeerPort, err = m.reserve()
 		if err != nil {
 			return nil, err
@@ -310,8 +310,7 @@ func (m *Mesh) AddPhone(name, ip string) (*Phone, error) {
 	return p, nil
 }
 
-// The mesh's link timing in every scratch install that has a peer port
-// (V0.authtest-link-backoff). A dial may take 2 s: a TLS handshake on a loaded
+// The mesh's link timing in every scratch install that has a peer port. A dial may take 2 s: a TLS handshake on a loaded
 // machine takes longer than the 400 ms this once was, and each dial that ran out
 // doubled the wait before the next. The wait is capped at 1 s, so a link that
 // failed a few dials is tried again within a second once the machine has room,

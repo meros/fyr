@@ -34,7 +34,7 @@ func gitRepo(t *testing.T) (work string, run func(d string, args ...string) stri
 	return work, run
 }
 
-// V0.change-worktree (1), (2): a new branch goes in its own worktree under
+// a new branch goes in its own worktree under
 // the main checkout, from origin's default branch with no upstream; the
 // main checkout stays clean; a call from inside a worktree still puts it
 // under the main checkout; a stacked change starts from its base's branch;

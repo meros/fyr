@@ -78,7 +78,7 @@ func TestPointStates(t *testing.T) {
 		}, PointOpen},
 		{"linked thread brings its PRs", GoalPoint{Threads: []string{"t1"}}, with(false, landed), PointDone},
 		{"linked thread without a PR", GoalPoint{Threads: []string{"t1"}}, nil, PointOpen},
-		// V0.branch-landed-no-head (2): a branch with no PR comes too, and counts only once git showed it merged.
+		// a branch with no PR comes too, and counts only once git showed it merged.
 		{"linked thread brings its branch", GoalPoint{Threads: []string{"t1"}}, with(false, landed, branchChange("c_l", PhaseLanded, ByObserved)), PointDone},
 		{"linked thread's branch not merged yet", GoalPoint{Threads: []string{"t1"}}, with(false, landed, branchChange("c_l", PhaseWorking, ByAgent)), PointOpen},
 		{"linked thread's branch the agent says landed", GoalPoint{Threads: []string{"t1"}}, with(false, landed, branchChange("c_l", PhaseLanded, ByAgent)), PointOpen},
@@ -329,7 +329,7 @@ func TestGoalNotYetAndLandings(t *testing.T) {
 	}
 }
 
-// SPEC 3.19, V0.goal-closable-points: when the goal's work looks finished,
+// SPEC 3.19, when the goal's work looks finished,
 // the lead is told once which points no fact can close.
 func TestGoalUnlinkedPoints(t *testing.T) {
 	h := newGoalHost(t)
@@ -367,7 +367,7 @@ func TestGoalUnlinkedPoints(t *testing.T) {
 	}
 }
 
-// V0.goal-closable-points: the lead asking to settle is the end of the work
+// the lead asking to settle is the end of the work
 // even while another point still waits.
 func TestGoalUnlinkedOnTheLeadsSettle(t *testing.T) {
 	h := newGoalHost(t)

@@ -31,7 +31,7 @@ func snoozedRun(t *testing.T, kept bool) (*Engine, string) {
 	return e2, id
 }
 
-// V0.185: the wire says "until work is done", and the snooze survives a
+// the wire says "until work is done", and the snooze survives a
 // restart of fyrd that keeps the agent's turn.
 func TestSnoozeDoneWireAndRestart(t *testing.T) {
 	t.Parallel()

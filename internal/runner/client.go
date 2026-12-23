@@ -23,7 +23,7 @@ func (c *Client) dial() (net.Conn, error) {
 
 // ListWait is List, retried for up to wait while the runner does not
 // answer: the launcher starts it before fyrd, but a fyrd must never miss
-// the processes it holds (V0.90 (3)).
+// the processes it holds.
 func (c *Client) ListWait(wait time.Duration) ([]Proc, error) {
 	return c.ListWaitContext(context.Background(), wait)
 }

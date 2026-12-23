@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// SPEC V0.132 (host order): the owner's host order is set on one front and
+// host order: the owner's host order is set on one front and
 // stored on every host; every front that follows those hosts shows it, and
-// no command goes to its first host by default (V0.old-routes-end).
+// no command goes to its first host by default.
 func TestHostOrderIsTheOwnersAcrossFronts(t *testing.T) {
 	t.Parallel()
 	a, b := newSettingsHost(t, "a"), newSettingsHost(t, "b")
@@ -38,7 +38,7 @@ func TestHostOrderIsTheOwnersAcrossFronts(t *testing.T) {
 	}
 }
 
-// SPEC V0.132: a host that was offline when the order changed gets it when
+// a host that was offline when the order changed gets it when
 // it is back; a front started later reads it from its hosts.
 func TestHostOrderReachesAHostThatWasOffline(t *testing.T) {
 	t.Parallel()
@@ -60,7 +60,7 @@ func TestHostOrderReachesAHostThatWasOffline(t *testing.T) {
 	eventually(t, "a new front reads the order", func() bool { s := getState(t, fc.URL); return len(s.Hosts) == 2 && s.Hosts[0]["name"] == "b" })
 }
 
-// V0.host-ids (decision 0031 F17): the order is kept by install id, so a host
+// decision 0031 F17: the order is kept by install id, so a host
 // that is renamed keeps its place; an order set by name before the ids still
 // ranks the hosts.
 func TestHostOrderIsKeptByIDAcrossARename(t *testing.T) {
@@ -91,7 +91,7 @@ func TestHostOrderIsKeptByIDAcrossARename(t *testing.T) {
 	})
 }
 
-// V0.host-ids: an order a front before the ids set (names only) still ranks.
+// an order a front before the ids set (names only) still ranks.
 func TestHostOrderByNameStillRanks(t *testing.T) {
 	t.Parallel()
 	o := hostOrderOf(map[string]any{"names": []any{"b", "a"}, "at": "2026-11-19T10:00:00Z"})

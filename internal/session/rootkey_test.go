@@ -13,7 +13,7 @@ func makeRootKey(s *Store, d *Device, k *softkey.Key, purpose string) (RootKey, 
 	return s.MakeRootKey(d, pkOrigin, pkRP, cred(k.Create(ch, pkOrigin, pkRP)))
 }
 
-// V0.root-key (0051 3): any signed-in client, a read-only one too, makes a
+// 0051 3: any signed-in client, a read-only one too, makes a
 // Run as root key with a challenge made for it; the front keeps its public
 // half, apart from the client's unlock, and it survives a restart.
 func TestAClientMakesARootKeyApartFromItsUnlock(t *testing.T) {
@@ -71,7 +71,7 @@ func TestARootKeyNeedsUserVerification(t *testing.T) {
 	}
 }
 
-// V0.root-run (0051 3): signing a client out drops its Run as root keys
+// 0051 3: signing a client out drops its Run as root keys
 // here, and tells who listens which ones went, so the front takes them out
 // of every root helper it reaches. Another client's keys stay.
 func TestSigningOutDropsTheClientsRootKeys(t *testing.T) {

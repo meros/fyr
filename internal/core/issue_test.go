@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.thread-issues: issue URLs parse to one canonical form; a PR URL is not one.
+// issue URLs parse to one canonical form; a PR URL is not one.
 func TestParseIssue(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
@@ -39,7 +39,7 @@ func issueRed(t *testing.T, th *Thread, in Input, now time.Time) *Thread {
 	return th
 }
 
-// V0.thread-issues: each way an issue joins a thread, and the poller's read.
+// each way an issue joins a thread, and the poller's read.
 func TestThreadLinksIssues(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
@@ -121,7 +121,7 @@ func TestThreadLinksIssues(t *testing.T) {
 	}
 }
 
-// V0.thread-issues: a thread links at most MaxIssues issues.
+// a thread links at most MaxIssues issues.
 func TestLinkIssueCap(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}

@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// SPEC 0.5 V0.147: the newest stall the watchdog saw, for the state and
+// the newest stall the watchdog saw, for the state and
 // the stream. It has its own lock and never takes e.mu: the stuck lock may
 // be e.mu, and the owner must still hear of it.
 

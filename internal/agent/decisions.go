@@ -20,7 +20,7 @@ import (
 // answer (SPEC 5.6, 12.3). AskUserQuestion becomes kind "ask".
 func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.PermissionReply {
 	tool, input, reqID, agentID := req.Tool, req.Input, req.ID, req.Agent
-	// V0.90: a request the runner asks again after a restart finds the
+	// a request the runner asks again after a restart finds the
 	// Decision the last fyrd opened.
 	d := core.Decision{ID: decisionID(s.proc, reqID), Assignee: core.Owner, Agent: agentID}
 	if tool == "AskUserQuestion" {
@@ -34,7 +34,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 		}
 		d.Kind, d.Tool, d.Input = core.DecisionApproval, tool, input
 	}
-	// V0.90: an adopted process's open question has its channel already
+	// an adopted process's open question has its channel already
 	// (Adopt made it), and maybe the owner's answer in it. Otherwise check
 	// before the channel exists: an answer that comes after it closes the
 	// Decision, and the check must not open it again.
@@ -48,7 +48,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 	m.mu.Unlock()
 	known := pre || m.hasDecision(s.thread, d.ID)
 
-	// V0.tool-approval-judge: on projects with toolApproval="auto", judge new
+	// on projects with toolApproval="auto", judge new
 	// tool approval requests before waking the owner.
 	if d.Kind == core.DecisionApproval && !known && m.cfg.ApprovalContext != nil {
 		if ac := m.cfg.ApprovalContext(s.thread); ac.AutoJudge {
@@ -93,7 +93,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 				return cli.Allow(input)
 			}
 			d.JudgeNote = reason
-			d.Shape = core.ApprovalShape(input, ac.ShapeRoots()...) // V0.approval-rule-suggest: the owner's answer counts
+			d.Shape = core.ApprovalShape(input, ac.ShapeRoots()...) // the owner's answer counts
 		}
 	}
 
@@ -125,7 +125,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 		for k, v := range ans.AsAnswer().Answers {
 			answers[k] = v
 		}
-		for _, q := range ans.AsAnswer().Skipped { // V0.ask-cancel: a question the owner left without an answer
+		for _, q := range ans.AsAnswer().Skipped { // a question the owner left without an answer
 			answers[q] = core.SkippedAnswer
 		}
 		in := copyMap(input)
@@ -169,7 +169,7 @@ func (m *Manager) answer(threadID string, e core.Effect) error {
 		for q, a := range e.AsAnswer().Answers {
 			parts = append(parts, q+" → "+a)
 		}
-		for _, q := range e.AsAnswer().Skipped { // V0.ask-cancel
+		for _, q := range e.AsAnswer().Skipped {
 			parts = append(parts, q+" → "+core.SkippedAnswer)
 		}
 		text = strings.Join(parts, "\n")
@@ -183,7 +183,7 @@ func (m *Manager) answer(threadID string, e core.Effect) error {
 }
 
 // cancelAsk withdraws a question the owner cancelled from the run that
-// waits on it (V0.ask-cancel): its tool call hears a deny and goes on. An
+// waits on it: its tool call hears a deny and goes on. An
 // ask asked with Fyr's tool has no process, and its card is already closed.
 func (m *Manager) cancelAsk(threadID, id string) error {
 	m.mu.Lock()
@@ -242,7 +242,7 @@ func (m *Manager) doInterrupt(threadID string) error {
 			sendCLI = s.live
 		}
 	} else if st := m.starting[threadID]; st != nil {
-		// V0.stop-while-starting: cancel the in-flight start instead of
+		// cancel the in-flight start instead of
 		// dropping the owner's Stop while the process launches or initializes.
 		st.interrupted = true
 		if st.cancel != nil {
@@ -253,15 +253,15 @@ func (m *Manager) doInterrupt(threadID string) error {
 	if !sendCLI {
 		return nil
 	}
-	m.endHolds(s, holdOwnerStop) // V0.heavy-hold-in-call: Stop ends a held heavy command's wait
+	m.endHolds(s, holdOwnerStop) // Stop ends a held heavy command's wait
 	ctx, cancel := context.WithTimeout(context.Background(), m.cfg.ControlTimeout)
 	defer cancel()
 	err := s.c.Interrupt(ctx)
 	if ok, why := m.pressured(); err != nil && ctx.Err() != nil && ok {
-		// V0.153: slow, not deaf, on a thrashing host.
+		// slow, not deaf, on a thrashing host.
 		log.Printf("thread %s: Stop not answered within %s under %s", threadID, short(m.cfg.ControlTimeout), why)
 	} else if err != nil && ctx.Err() != nil {
-		// V0.143: the CLI did not answer the Stop.
+		// the CLI did not answer the Stop.
 		m.markUnresponsive(s, fmt.Sprintf("it did not answer Stop within %s", short(m.cfg.ControlTimeout)))
 	}
 	return err

@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/push"
 )
 
-// The browser-only surface (decision 0016, V0.51, V0.54): the web client,
+// The browser-only surface (decision 0016): the web client,
 // the push endpoints and presence. The front serves them; a host does not.
 
 // Pusher is what the push endpoints and a front's notifications need
@@ -30,7 +30,7 @@ type Pusher interface {
 	NotifyOne(user, endpoint string, pl push.Payload) int
 }
 
-// webClient serves the built web client with fresh pages (V0.13, V0.15).
+// webClient serves the built web client with fresh pages.
 func webClient(web fs.FS) http.Handler { return noCacheIndex(http.FileServerFS(web)) }
 
 // clientBuild is a web client and the build id the browsers compare.
@@ -40,7 +40,7 @@ type clientBuild struct {
 	h     http.Handler
 }
 
-// webClient serves whichever client is current at each request (V0.81).
+// webClient serves whichever client is current at each request.
 func (f *Front) webClient() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.client.Load().h.ServeHTTP(w, r)
@@ -49,7 +49,7 @@ func (f *Front) webClient() http.Handler {
 
 // SetClient serves the client in web as build from now on, without a
 // restart, and closes every browser stream: each page reconnects, reads the
-// new buildId in hello and reloads (V0.81, V0.13). A client without
+// new buildId in hello and reloads. A client without
 // index.html is refused and the old one stays.
 func (f *Front) SetClient(build string, web fs.FS) error {
 	if web == nil {
@@ -66,7 +66,7 @@ func (f *Front) SetClient(build string, web fs.FS) error {
 func init() { mime.AddExtensionType(".webmanifest", "application/manifest+json") }
 
 // noCacheIndex keeps the page, the manifest and the service worker fresh,
-// so a new build is picked up at the next load (V0.13, V0.15).
+// so a new build is picked up at the next load.
 func noCacheIndex(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
@@ -80,9 +80,9 @@ func noCacheIndex(next http.Handler) http.Handler {
 	})
 }
 
-// pushRoutes serves the Web Push endpoints (V0.15) for p: a host's before
-// decision 0016, a front's since V0.54 (the front holds the device data).
-// They change only this device's subscription and what it is told (view).
+// pushRoutes serves the Web Push endpoints for p on the front (decision 0016:
+// the front holds the device data). They change only this device's subscription
+// and what it is told (view).
 func pushRoutes(mux *access.Mux, p Pusher, onSub func(r *http.Request, endpoint string)) {
 	mux.HandleFunc("GET /api/front/push/key", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, map[string]string{"publicKey": p.PublicKey()})
@@ -127,7 +127,7 @@ func pushRoutes(mux *access.Mux, p Pusher, onSub func(r *http.Request, endpoint 
 		}
 		api.WriteJSON(w, 200, map[string]bool{"known": b.Endpoint != "" && p.Known(b.Endpoint)})
 	})
-	// V0.207: what this device hides, so its pushes leave those out.
+	// what this device hides, so its pushes leave those out.
 	mux.HandleFunc("POST /api/front/push/hidden", access.View, func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Endpoint string `json:"endpoint"`
@@ -147,7 +147,7 @@ func pushRoutes(mux *access.Mux, p Pusher, onSub func(r *http.Request, endpoint 
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": known})
 	})
-	// V0.notification-polish: what this device wants to be told about.
+	// what this device wants to be told about.
 	mux.HandleFunc("POST /api/front/push/prefs", access.View, func(w http.ResponseWriter, r *http.Request) {
 		b := struct {
 			Endpoint string `json:"endpoint"`
@@ -167,7 +167,7 @@ func pushRoutes(mux *access.Mux, p Pusher, onSub func(r *http.Request, endpoint 
 		}
 		api.WriteJSON(w, 200, map[string]any{"ok": known})
 	})
-	// The test goes to the device that asked (V0.notification-polish); a
+	// The test goes to the device that asked; a
 	// client from before that names none and reaches every device.
 	mux.HandleFunc("POST /api/front/push/test", access.View, func( // goes to the device that asked
 		w http.ResponseWriter, r *http.Request) {

@@ -12,8 +12,7 @@ func (g *Guard) flags() []resource.Undeclared {
 	return g.Undeclared()
 }
 
-// HasUndeclared says thread runs heavy work Fyr did not admit now
-// (V0.freeze-controller): a repeat of its command is a class (heavy.Calls).
+// HasUndeclared says thread runs heavy work Fyr did not admit now: a repeat of its command is a class (heavy.Calls).
 func (g *Guard) HasUndeclared(thread string) bool {
 	for _, f := range g.flags() {
 		if f.Thread == thread {

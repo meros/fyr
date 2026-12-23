@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.cli-adapter-contract: agy runs in its default mode, so it asks before
+// agy runs in its default mode, so it asks before
 // each command; Fyr's Bash gate runs on every one, and Fyr's own mode decides
 // whether the owner is asked: auto and bypass run the command, default asks.
 func TestAgyGatesEveryCommandAndAnswersByFyrsMode(t *testing.T) {

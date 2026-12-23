@@ -1,7 +1,6 @@
 package core
 
-// The owner's look at the Changes tab and the Viewed marks (SPEC 0.5
-// V0.65). Both change the owner's View (R19), never the thread.
+// The owner's look at the Changes tab and the Viewed marks. Both change the owner's View (R19), never the thread.
 
 import (
 	"fmt"

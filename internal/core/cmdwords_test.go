@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.owner-words: a command without a description reads as what it does.
+// a command without a description reads as what it does.
 func TestCommandWords(t *testing.T) {
 	for cmd, want := range map[string]string{
 		"SP=/tmp/x/scratch; cd $SP && node replay.mjs --port 7801":  "Running replay.mjs",

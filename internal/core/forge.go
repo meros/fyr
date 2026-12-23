@@ -24,17 +24,17 @@ func (forgeAdapter) Open(t *Thread) []OpenItem { return openPRItems(t) }
 func (forgeAdapter) Claims(t *Thread, _ time.Time, on func(repo string) bool) []Claim {
 	var out []Claim
 	if c, n := threadNeed(t, on); n != nil {
-		// V0.101: a change that is ready, or stopped on a failure.
+		// a change that is ready, or stopped on a failure.
 		out = append(out, Claim{Kind: ClaimNeed, Side: SideYours, State: Blocked, Group: needGroup(t, on),
 			Reason: c.Title + ": " + n.Text, Word: n.Text, Subject: c.Title})
 	}
 	if s := mergingText(t); s != "" {
-		// V0.merge-in-flight: a merge Fyr started that GitHub has not
+		// a merge Fyr started that GitHub has not
 		// reported yet.
 		out = append(out, Claim{Kind: ClaimMerging, Side: SideMoving, State: Waiting, Reason: s})
 	}
 	if r := ciWait(t); r != "" {
-		// V0.ci-wait-moves: CI the thread waits on.
+		// CI the thread waits on.
 		out = append(out, Claim{Kind: ClaimCI, Side: SideMoving, State: Waiting, Reason: r})
 	}
 	return out
@@ -50,8 +50,7 @@ func OpenPR(t *Thread) bool {
 	return slices.ContainsFunc(t.Changes, func(c Change) bool { return c.OpenPR() })
 }
 
-// OpenPR is the one predicate of a PR that counts as open
-// (V0.one-predicate (1)): GitHub shows it open, and the owner has not
+// OpenPR is the one predicate of a PR that counts as open: GitHub shows it open, and the owner has not
 // dismissed it, marked it done or ended it.
 func (c *Change) OpenPR() bool {
 	return c.PR.Open() && !c.Dismissed && !c.IsDone() && !c.Phase.Ended()
@@ -59,13 +58,13 @@ func (c *Change) OpenPR() bool {
 
 // PRWaitsOnCI reports an open PR (OpenPR) whose checks Fyr read as running.
 // A PR never read waits on nothing: a repo with no CI, or one Fyr cannot
-// read, must not wait for ever (V0.one-predicate (1)).
+// read, must not wait for ever.
 func (c *Change) PRWaitsOnCI() bool {
 	return c.OpenPR() && c.PR.CIRunning() && c.PR.CheckedAt != nil
 }
 
 // CIRunning reports checks still going on the PR's head: pending, or failed
-// while others still run (V0.ci-failed-still-running). A red check does not
+// while others still run. A red check does not
 // end the head's CI: a fix job, or a slower check, may still change it.
 func (p *PR) CIRunning() bool {
 	return p.Checks == ChecksPending || (p.Checks == ChecksFail && p.ChecksDone < p.ChecksTotal)
@@ -97,7 +96,7 @@ func changeName(c *Change) string {
 	return fmt.Sprintf("%q", c.Title)
 }
 
-// changeHead is what a fact about c is said on (V0.95 (2)): the PR's head
+// changeHead is what a fact about c is said on: the PR's head
 // commit, else the newest revision, else the head the observer stored.
 func changeHead(c *Change) string {
 	if c.PR != nil && c.PR.Head != "" {
@@ -110,7 +109,7 @@ func changeHead(c *Change) string {
 func (c *Change) ForgeMerged() bool { return c != nil && c.PR.Merged() }
 
 // forgeEndWord is how a fact notice names an ended change's end on the
-// forge: "closed", "does not exist on GitHub" (V0.72), or "".
+// forge: "closed", "does not exist on GitHub", or "".
 func forgeEndWord(c *Change) string {
 	switch {
 	case c.PR != nil && c.PR.State == PRMissing:
@@ -133,8 +132,8 @@ func openPRItems(t *Thread) []OpenItem {
 	return out
 }
 
-// ciWait is the reason a thread waits for CI (V0.ci-wait-moves), or "": a
-// merge ask held for CI (V0.136) names the checks it waits on, else an open
+// ciWait is the reason a thread waits for CI, or "": a
+// merge ask held for CI names the checks it waits on, else an open
 // PR of a change still going whose checks the poller read as running (a PR
 // never read has no checks yet: a repo with no CI must not wait).
 func ciWait(t *Thread) string {
@@ -165,7 +164,7 @@ func ciWait(t *Thread) string {
 	for _, c := range t.Changes {
 		if c.PRWaitsOnCI() {
 			if p := c.PR; p.Checks == ChecksFail {
-				// V0.ci-failed-still-running: name the red check.
+				// name the red check.
 				return fmt.Sprintf("Waiting for CI on #%d: %d of %d checks done, %d failed", p.Number, p.ChecksDone, p.ChecksTotal, max(len(p.FailedChecks), 1))
 			}
 			return fmt.Sprintf("Waiting for CI on #%d", c.PR.Number)
@@ -218,7 +217,7 @@ func forgeStateLine(b *strings.Builder, c *Change) {
 		fmt.Fprintf(b, " · review %s", p.Review)
 	}
 	if p.UnresolvedThreads > 0 {
-		fmt.Fprintf(b, " · %s", ThreadsReason(p.UnresolvedThreads)) // V0.review-thread-notice
+		fmt.Fprintf(b, " · %s", ThreadsReason(p.UnresolvedThreads))
 	}
 	if p.Conflict {
 		b.WriteString(" · conflict")

@@ -1,6 +1,6 @@
 package main
 
-// SPEC V0.180 (#261): a refusal through the owner socket prints its error field, not
+// a refusal through the owner socket prints its error field, not
 // the HTTP status line.
 
 import (
@@ -60,7 +60,7 @@ func TestOwnerCallWithoutAnErrorFieldNamesTheStatus(t *testing.T) {
 	}
 }
 
-// V0.owner-without-tailnet (#197): `fyr auth owner [LOGIN]` reads and sets the
+// `fyr auth owner [LOGIN]` reads and sets the
 // Tailscale owner login over the owner socket.
 func TestAuthOwnerCommand(t *testing.T) {
 	data, err := os.MkdirTemp("", "fyrcli")
@@ -223,7 +223,7 @@ func TestPairInviteSubstitutesCode(t *testing.T) {
 	}
 }
 
-// V0.observe-gone: fyr auth observe says what to do instead, without asking fyrd,
+// fyr auth observe says what to do instead, without asking fyrd,
 // and fails; fyr auth enforce has nothing to do.
 func TestAuthObserveSaysItIsGone(t *testing.T) {
 	err := authCommand("auth", []string{"observe", "-data", t.TempDir()})

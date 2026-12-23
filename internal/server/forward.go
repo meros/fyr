@@ -14,7 +14,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 )
 
-// V0.forwarded-ports: a front carries a browser's connection to a server
+// a front carries a browser's connection to a server
 // that a thread's own process runs on this host's loopback. The host decides
 // which ports: only those the thread's processes listen on.
 

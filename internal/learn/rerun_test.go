@@ -1,4 +1,4 @@
-// V0.rerun-classes (decision 0036 (F)): the owner's rerunnable classes, kept per host.
+// decision 0036 (F): the owner's rerunnable classes, kept per host.
 package learn
 
 import "testing"

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.merge-then-stage: a merge ask can name the stage the agent waits for.
+// a merge ask can name the stage the agent waits for.
 // The merge's success then does not wake it; the landing arms one watch that
 // wakes it when the stage holds the change, fails, or after the hour.
 
@@ -169,7 +169,7 @@ func TestThenOnlyWithMergeAndNotWithSettle(t *testing.T) {
 	}
 }
 
-// V0.merge-settle-land-race (V0.merge-then-stage, SPEC 5.12): if GitHub
+// SPEC 5.12: if GitHub
 // reports the PR merged before effect.result lands (consuming c.ThenOnLand and
 // arming the stage watch first), the succeeded merge result still carries the
 // stage note, stays Next, and never wakes the agent.
@@ -204,7 +204,7 @@ func TestMergeAskWithThenObservedMergedBeforeEffectResultDoesNotWake(t *testing.
 	}
 }
 
-// V0.then-stage-live: a change that goes live without ever reporting its
+// a change that goes live without ever reporting its
 // then stage wakes the agent then, not at the hour, and the note says the
 // stage was not seen.
 func TestMergeThenWakesWhenLiveWithoutTheStage(t *testing.T) {
@@ -243,7 +243,7 @@ func TestMergeThenWakesWhenLiveWithoutTheStage(t *testing.T) {
 	}
 }
 
-// V0.then-stage-live: the stage's own ok keeps the ordinary note.
+// the stage's own ok keeps the ordinary note.
 func TestMergeThenStageSeenKeepsItsNote(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)

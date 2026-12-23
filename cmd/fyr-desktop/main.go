@@ -65,7 +65,7 @@ var the *app
 
 func main() {
 	log.SetFlags(log.LstdFlags)
-	// V0.desktop-system-theme: a session that sets GTK_THEME to a dark theme made the window report
+	// a session that sets GTK_THEME to a dark theme made the window report
 	// prefers-color-scheme: dark whatever the desktop's colour scheme is. Without it Chromium follows the desktop's
 	// setting (the portal's colour scheme), light or dark.
 	os.Unsetenv("GTK_THEME")
@@ -399,7 +399,7 @@ func goNotifyAction(id C.guint32, action *C.char) {
 //export goNotifyClosed
 func goNotifyClosed(id C.guint32) { the.notes.Closed(uint32(id)) }
 
-// confirm answers the page's {op: "confirm"} (V0.passkey-step-up): the owner
+// confirm answers the page's {op: "confirm"}: the owner
 // socket confirms the window's session, so approving or adding a device and
 // pairing a host work in the app with no passkey. A phone confirms with its
 // passkey instead; the app's web view has none to use, and the machine's own

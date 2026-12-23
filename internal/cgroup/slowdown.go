@@ -105,7 +105,7 @@ func (s *Slowdown) Value(now time.Time, pressure *float64) *float64 {
 
 // RunProbe keeps the probe going until ctx ends: start's process prints one
 // value per line (a child where a new job would run, so it feels what a job
-// feels); without start the burst runs in this process. V0.probe-scope: a
+// feels); without start the burst runs in this process. a
 // child that cannot start, or ends without a value, leaves the burst running
 // in this process until the next try, so s is never absent for it (decision
 // 0029 section 0); the first such failure is logged.
@@ -204,7 +204,7 @@ func sleep(ctx context.Context, d time.Duration) {
 // ProbeCommand starts bin's `loadprobe` (one value per line) where a new job
 // would run, at the agents' weight: agents/probe/ under t, and in the scope
 // layout a scope of its own under the agents' slice, started like a thread's
-// (V0.probe-scope: the slice is root's, so fyrd cannot mkdir in it). nil
+// (the slice is root's, so fyrd cannot mkdir in it). nil
 // without a tree, so the probe runs in fyrd itself.
 func ProbeCommand(t *Tree, bin string) func(context.Context) (*exec.Cmd, func(), error) {
 	if t == nil || bin == "" {

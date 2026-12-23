@@ -10,7 +10,7 @@ import (
 )
 
 // JobHints are the shares of the agents' capacity that the tools of a job
-// read (V0.job-limits): the environment of an agent CLI (JobEnv), and the
+// read: the environment of an agent CLI (JobEnv), and the
 // hint the gate hook gives a heavy command (its runner's workers, and the
 // thread's services). Worker names a runner's workers flag for a command
 // (heavy.WorkerHint); hostload does not import the patterns' package.

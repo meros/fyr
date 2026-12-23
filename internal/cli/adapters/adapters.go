@@ -1,5 +1,5 @@
 // Package adapters is the one registry of the CLI adapters Fyr has built in
-// (decision 0015, V0.adapter-registry). Every place that maps a profile's
+// (decision 0015). Every place that maps a profile's
 // CLI id to an adapter asks Lookup; an id it does not know is an error, never
 // a silent claude.
 package adapters

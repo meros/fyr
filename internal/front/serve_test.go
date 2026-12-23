@@ -19,7 +19,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// SPEC V0.130 (3), #225: through Serve's socket tailscaled does not pass the
+// #225: through Serve's socket tailscaled does not pass the
 // browser's Host on. The front proxies uploads and previews to its host, whose
 // guard needs a ts.net Host for the identity header and whose preview CSP
 // names the folder by Host: both must see the public name, over https.
@@ -74,7 +74,7 @@ func TestV130ServeSocketProxiesWithThePublicHost(t *testing.T) {
 	if r.StatusCode != 200 || up.ID == "" {
 		t.Fatalf("upload through Serve: %d %+v", r.StatusCode, up)
 	}
-	// V0.viewer-zoom: shown inline an HTML page carries the viewer's zoom script; a download is the file's own bytes.
+	// shown inline an HTML page carries the viewer's zoom script; a download is the file's own bytes.
 	r = viaServe("GET", P+"/attachments/"+up.ID+"?download=1", "", "", "")
 	if b, _ := io.ReadAll(r.Body); r.StatusCode != 200 || string(b) != "<p>hi</p>" {
 		t.Fatalf("the upload read back through Serve: %d %q", r.StatusCode, b)
@@ -100,7 +100,7 @@ func TestV130ServeSocketProxiesWithThePublicHost(t *testing.T) {
 	if csp := r.Header.Get("Content-Security-Policy"); r.StatusCode != 200 || !strings.Contains(csp, "script-src http://"+strings.TrimPrefix(lo.URL, "http://")+P+"/previews/"+up.ID+"/ ") {
 		t.Fatalf("preview over loopback: %d %q", r.StatusCode, csp)
 	}
-	// The identity header over TCP is refused (V0.observe-gone).
+	// The identity header over TCP is refused.
 	req, _ = http.NewRequest("GET", lo.URL+P+"/previews/"+up.ID, nil)
 	req.Host = "localhost"
 	req.Header.Set("Tailscale-User-Login", owner)

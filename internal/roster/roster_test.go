@@ -1,6 +1,6 @@
 package roster
 
-// SPEC V0.158, decision 0030 3.6: the roster is a grow-only set of statements
+// decision 0030 3.6: the roster is a grow-only set of statements
 // signed by member installs; every install that holds the same statements
 // computes the same members, in whatever order they arrived.
 
@@ -219,7 +219,7 @@ func TestSetAddressSpreads(t *testing.T) {
 	}
 }
 
-// V0.159: the owner's login travels in the roster, so a tagged install (which
+// the owner's login travels in the roster, so a tagged install (which
 // has none of its own) takes it from a member; a stranger's word is not taken.
 func TestOwnerLoginSpreadsToAMember(t *testing.T) {
 	t.Parallel()
@@ -263,7 +263,7 @@ func TestAddedByIsKept(t *testing.T) {
 	}
 }
 
-// V0.160 (decision 0030 3.6, 5): removal. What the removed install signed counts
+// decision 0030 3.6, 5: removal. What the removed install signed counts
 // for nothing, so the members only it vouched for drop out, unless the remover
 // signs for them in the same batch, which it does for the ones the owner keeps.
 func TestRemovalVoidsWhatTheRemovedSignedAndTheRemoverKeepsTheRest(t *testing.T) {
@@ -346,7 +346,7 @@ func TestRemovedThenPairedAgainWithANewKey(t *testing.T) {
 	}
 }
 
-// V0.160: rotation. The statement is signed by the old key; a peer that was
+// rotation. The statement is signed by the old key; a peer that was
 // offline follows the new key; the old key is no longer a member.
 func TestRotationIsFollowedByAPeerThatWasOffline(t *testing.T) {
 	t.Parallel()
@@ -495,7 +495,7 @@ func TestAnInstallsLaterStatementWinsWithinTheSameSecond(t *testing.T) {
 	}
 }
 
-// V0.owner-without-tailnet: the owner's login said only by an install that is
+// the owner's login said only by an install that is
 // then removed stays: the remover says it again. No install takes it from
 // tailnet.Self any more, so without this the remaining installs would lose the
 // owner (and Tailscale Serve sign-in with it) on the removal. A later owner

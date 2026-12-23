@@ -32,7 +32,7 @@ func shipRunner(head string, in map[string]bool, next Runner) Runner {
 	}
 }
 
-// SPEC 0.5 V0.82 (2): the deployer records the commit it built and the
+// the deployer records the commit it built and the
 // remote with the pending deploy; the new daemon's success report hands
 // them on with a test of which merge commits the build holds.
 func TestV082DeployRecordsCommitAndShips(t *testing.T) {
@@ -62,7 +62,7 @@ func TestV082DeployRecordsCommitAndShips(t *testing.T) {
 	if s.Commit != "c0ffee" || s.Remote != "git@github.com:meros/fyr.git" || s.Build == "" || !s.Contains("m71") || s.Contains("m99") {
 		t.Fatalf("shipped %+v", s)
 	}
-	// The thread hears of it after the ship (V0.deploy-report-flake): wait
+	// The thread hears of it after the ship: wait
 	// for the report itself, not a fixed sleep.
 	r2 := h2.reportsAfter(1)
 	h.mu.Lock()
@@ -72,7 +72,7 @@ func TestV082DeployRecordsCommitAndShips(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.82 (2): a rollback ships nothing.
+// a rollback ships nothing.
 func TestV082RollbackShipsNothing(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
 	d.DB.SetKV("pending_deploy", `{"thread":"t1","build":"b2","commit":"c0ffee","remote":"x","dir":"/src/fyr","req":{"action":"fyr.deploy"}}`)
@@ -93,7 +93,7 @@ func writeFailed(t *testing.T, d *Deployer) {
 	}
 }
 
-// SPEC 0.5 V0.82 (2): the client-only path ships when it succeeds.
+// the client-only path ships when it succeeds.
 func TestV082ClientOnlyShips(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
 	dir, _ := clientOnlySetup(t, d)

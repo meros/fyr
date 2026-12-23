@@ -38,7 +38,7 @@ func drain(ev chan string) []string {
 	}
 }
 
-// V0.sweep-package: nothing runs before the start delay, not even a sweep
+// nothing runs before the start delay, not even a sweep
 // asked for at a run's end; then the leftovers and files every tick, and the
 // worktrees on the first tick and every tenth after.
 func TestSweeperWaitsThenSweepsWorktreesEveryTenthTick(t *testing.T) {

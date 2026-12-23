@@ -6,11 +6,10 @@ import (
 	"github.com/meros/fyr/internal/learn"
 )
 
-// Mechanism is internal/guard's Mechanism on a host with the cgroup tree
-// (V0.guard-mechanism): the job groups freeze, thaw and kill, the sampler
+// Mechanism is internal/guard's Mechanism on a host with the cgroup tree: the job groups freeze, thaw and kill, the sampler
 // reads the signals and finds the roots of a thread's undeclared work, and the
 // detector keeps which threads it flagged. A host without the tree has
-// ProcMechanism (V0.guard-finish).
+// ProcMechanism.
 type Mechanism struct {
 	Groups   *cgroup.JobGroups
 	Sampler  *Sampler
@@ -38,8 +37,7 @@ func (m *Mechanism) FreezeUndeclared(thread string) bool {
 	return false
 }
 
-// ThawUndeclared resumes thread's undeclared work; its calm counts again
-// (V0.episode-frozen).
+// ThawUndeclared resumes thread's undeclared work; its calm counts again.
 func (m *Mechanism) ThawUndeclared(thread string) {
 	m.Groups.ThawUndeclared(thread)
 	m.Detector.MarkThawed(thread)
@@ -51,8 +49,7 @@ func (m *Mechanism) Kill(thread string, undeclared bool) int {
 }
 
 // ProcMechanism is internal/guard's Mechanism on a host without the cgroup
-// tree, macOS and Linux without cgroups (V0.process-tree-hosts,
-// V0.guard-finish): ProcStops stops and resumes process trees with SIGSTOP
+// tree, macOS and Linux without cgroups: ProcStops stops and resumes process trees with SIGSTOP
 // and SIGCONT; the sampler and the detector serve as for Mechanism.
 type ProcMechanism struct {
 	Stops    *cgroup.ProcStops
@@ -84,8 +81,7 @@ func (m *ProcMechanism) FreezeUndeclared(thread string) bool {
 	return false
 }
 
-// ThawUndeclared resumes thread's undeclared work; its calm counts again
-// (V0.episode-frozen).
+// ThawUndeclared resumes thread's undeclared work; its calm counts again.
 func (m *ProcMechanism) ThawUndeclared(thread string) {
 	m.Stops.ThawUndeclared(thread)
 	m.Detector.MarkThawed(thread)
@@ -119,8 +115,7 @@ func rootsMem(s *Sampler, d *learn.Detector, thread string) (uint64, bool) {
 	return m, true
 }
 
-// RootsMem is what the processes of thread's flagged work hold (V0.guard-tidy:
-// against its flagged memory).
+// RootsMem is what the processes of thread's flagged work hold (against its flagged memory).
 func (m *Mechanism) RootsMem(thread string) (uint64, bool) {
 	return rootsMem(m.Sampler, m.Detector, thread)
 }

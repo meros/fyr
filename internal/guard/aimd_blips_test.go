@@ -9,7 +9,7 @@ import (
 
 func ptr(v float64) *float64 { return &v }
 
-// V0.admission-blips: the 9 Dec replay on host-a (6 cores, 31 GB, N=2).
+// the 9 Dec replay on host-a (6 cores, 31 GB, N=2).
 // From 11:07 to 12:00 the PSI trigger on the agents' memory fired about once
 // a minute while their headroom was 68-77 % and new jobs ran 1.0-1.6× slower;
 // each fire read as "memory short" and cut the memory budget to 1/N. A blip

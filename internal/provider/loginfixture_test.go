@@ -18,7 +18,7 @@ type loginSeen struct {
 	URL   bool   `json:"url"`
 }
 
-// SPEC 0.5 V0.mock-contract (#457), V0.login-poll-one-host: the web mock
+// the web mock
 // once started a login already "waiting" with its link, so the page never had
 // to follow a running login and a one-host Settings stayed on "Starting
 // claude…". This test starts a folder account's login on a real registry
@@ -53,6 +53,6 @@ func TestProviderLoginFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// V0.dto-contract-fixtures: a fixture that changed fails the test until it is committed.
+	// a fixture that changed fails the test until it is committed.
 	dtofixture.Check(t, filepath.Join("..", "..", "web", "test", "fixtures", "provider-login.json"), append(b, '\n'))
 }

@@ -38,7 +38,7 @@ func ocShown(th *Thread, rec *Change) []Change {
 	})
 }
 
-// SPEC 0.5 V0.87 (1), V0.59 (3): an agent's code change on a branch (code only since V0.changes-code-only) follows the host record of that branch: it is
+// An agent's code change on a branch follows the host record of that branch: it is
 // linked (observed), shows the record's revisions until the agent writes its own, and lands with the branch. The
 // thread shows one card for it.
 func TestDocChangeOnBranchFollowsRecord(t *testing.T) {
@@ -82,7 +82,7 @@ func TestDocChangeOnBranchFollowsRecord(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.87 (2), V0.59 (4): a PR for the branch of a change that follows a record lands on that change, not on a
+// a PR for the branch of a change that follows a record lands on that change, not on a
 // second change keyed by the PR.
 func TestPRForBranchLandsOnFollower(t *testing.T) {
 	t.Parallel()
@@ -103,7 +103,7 @@ func TestPRForBranchLandsOnFollower(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.87 (2): the live case of issue 69. Fyr made pr:meros/fyr#67 from the PR's URL; then the agent opened
+// the live case of issue 69. Fyr made pr:meros/fyr#67 from the PR's URL; then the agent opened
 // its own change with that PR. Fyr's change folds into the agent's: one change, the PR's key an alias, the observed
 // phase and the thread's main change on it.
 func TestAgentChangeWithPRFoldsFyrsPRChange(t *testing.T) {
@@ -139,7 +139,7 @@ func TestAgentChangeWithPRFoldsFyrsPRChange(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.87 (2): change_update with the PR as proof on an agent's change folds Fyr's change for that PR into it.
+// change_update with the PR as proof on an agent's change folds Fyr's change for that PR into it.
 func TestAttachPRFoldsFyrsPRChange(t *testing.T) {
 	t.Parallel()
 	th := &Thread{ID: "t"}
@@ -154,19 +154,19 @@ func TestAttachPRFoldsFyrsPRChange(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.87 (2): the agent opens a code change on the branch of Fyr's PR change: the PR's change folds into it.
+// the agent opens a code change on the branch of Fyr's PR change: the PR's change folds into it.
 func TestDocChangeOnPRBranchFoldsFyrsPRChange(t *testing.T) {
 	t.Parallel()
 	th := &Thread{ID: "t"}
 	th = ocPRSeen(t, th, "OPEN", ct0)
 	th = ocOpen(t, th, ChangeOpen{Key: "doc:x", Kind: KindCode, Title: "Doc", Branch: "fix/y"}, "")
-	// A code change joins the one Fyr keeps for that branch (V0.70 (2)): its key is an alias.
+	// A code change joins the one Fyr keeps for that branch: its key is an alias.
 	if len(th.Changes) != 1 || FindChange(th, "doc:x") != &th.Changes[0] || th.Changes[0].PRURL() != ocPR {
 		t.Fatalf("two changes for one branch: %+v", th.Changes)
 	}
 }
 
-// SPEC 0.5 V0.87 (2): a thread stored with two changes that hold one PR (Fyr's and the agent's) is one change after
+// a thread stored with two changes that hold one PR (Fyr's and the agent's) is one change after
 // the next poll of that PR.
 func TestPRPollFoldsStoredTwins(t *testing.T) {
 	t.Parallel()

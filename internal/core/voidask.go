@@ -12,7 +12,7 @@ func voidAsks(t *Thread) []Event {
 	var evs []Event
 	keep := t.Decisions[:0:0]
 	for _, d := range t.Decisions {
-		if d.Kind == DecisionAsk && d.Async && t.ArchivedAt != nil { // V0.ask-tool
+		if d.Kind == DecisionAsk && d.Async && t.ArchivedAt != nil {
 			evs = append(evs, Event{"decision.closed", map[string]any{"id": d.ID, "answer": "void: the thread is archived"}})
 			continue
 		}
@@ -33,7 +33,7 @@ func voidAsks(t *Thread) []Event {
 }
 
 // voidReason describes why an effect ask is void and how the agent feed should
-// treat the close (V0.quiet-void-notyet (1), V0.external-merge-void-wake).
+// treat the close.
 type voidReason struct {
 	why     string
 	done    bool   // the change ended or landed (suppresses "dropped an ask" in the thread log)
@@ -45,7 +45,7 @@ type voidReason struct {
 // voidClosed is the decision.closed event of the void ask d. done marks a
 // void whose reason is that the change ended or landed; landed marks a
 // pr.merge ask voided by an external merge, which wakes the agent unless
-// settles or then is set (V0.external-merge-void-wake).
+// settles or then is set.
 func voidClosed(d Decision, r voidReason) Event {
 	data := map[string]any{
 		"id": d.ID, "answer": "void: " + r.why, "void": true, "reason": r.why,
@@ -77,7 +77,7 @@ func askVoidInfo(t *Thread, d Decision) voidReason {
 		return voidReason{}
 	}
 	a := d.Effect.Args
-	// V0.101: an archived thread's asks are void, and so is an ask on a done
+	// an archived thread's asks are void, and so is an ask on a done
 	// change (a deploy ask follows the merge and stays).
 	if t.ArchivedAt != nil {
 		return voidReason{why: "the thread is archived"}
@@ -99,7 +99,7 @@ func askVoidInfo(t *Thread, d Decision) voidReason {
 	if c.Phase.Ended() {
 		return voidReason{why: fmt.Sprintf("%q is %s", c.Title, c.Phase), done: true}
 	}
-	// V0.external-merge-void-wake: checked before c.IsDone() because
+	// checked before c.IsDone because
 	// gateMergeAsks runs after markDone, which already marks a landed PR done.
 	if d.Effect.Action == FyrMerge && c.landed() {
 		phase := c.Phase

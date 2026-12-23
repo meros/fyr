@@ -1,6 +1,6 @@
 package learn
 
-// V0.164: heavy work that nobody asked for, seen from the thread's own
+// heavy work that nobody asked for, seen from the thread's own
 // cgroup. Every tick the sampler reads each thread's cores and working set
 // (admitted or not); the detector keeps each thread's idle level, the median
 // of its quiet readings of the last 10 min, and flags a thread that is not
@@ -24,7 +24,7 @@ import (
 // UndeclaredConfig is the host's settings for it (shares of what the host
 // gives its agents, so no number is absolute: decision 0029 section 0 (a)).
 type UndeclaredConfig struct {
-	// Off turns all of V0.164 off on this host.
+	// Off turns undeclared-work detection off on this host.
 	Off bool
 	// CPU and Memory are the thresholds as shares of the agents' capacity.
 	CPU, Memory float64
@@ -55,7 +55,7 @@ const idleSpan = 10 * time.Minute
 
 const (
 	// idleKey is where each thread's idle level is kept in the store's KV table
-	// (V0.undeclared-idle-persist, #540).
+	// (#540).
 	idleKey = "undeclared-idle"
 	// idleTTL drops a persisted idle level after a day without an observation.
 	idleTTL = 24 * time.Hour
@@ -94,8 +94,7 @@ type DetectInput struct {
 	// Admitted: the threads that hold an admission now; Queued: those that
 	// asked and wait.
 	Admitted, Queued map[string]bool
-	// Gone says a thread's frozen work holds no process any more
-	// (V0.episode-frozen); nil: never gone.
+	// Gone says a thread's frozen work holds no process any more; nil: never gone.
 	Gone func(thread string) bool
 }
 
@@ -135,7 +134,7 @@ type Episode struct {
 	MeanCores float64 `json:"meanCores"`
 	Paused    bool    `json:"paused"`
 	// MemOver: its memory crossed the memory threshold at some reading
-	// (V0.heavy-detection: the command is learned on this first episode).
+	// (the command is learned on this first episode).
 	MemOver bool `json:"memOver,omitempty"`
 }
 
@@ -155,7 +154,7 @@ type qread struct {
 type episode struct {
 	since, firstOver, calmSince time.Time
 	paused                      bool
-	frozen                      bool // V0.episode-frozen: frozen now (paused is "ever")
+	frozen                      bool // frozen now (paused is "ever")
 	peak                        uint64
 	cpuSum                      float64
 	cpuN                        int
@@ -182,7 +181,7 @@ type dthread struct {
 type Detector struct {
 	// OnEnd hears an episode that ended, outside the detector's lock.
 	OnEnd func(Episode)
-	// KV keeps each thread's idle level across fyrd restarts (V0.undeclared-idle-persist, #540);
+	// KV keeps each thread's idle level across fyrd restarts (#540);
 	// nil keeps it in memory only.
 	KV kvstore.Table
 
@@ -228,7 +227,7 @@ func (d *Detector) SetCommand(thread, command string) {
 }
 
 // MarkPaused notes that the episode was frozen (for its record). While it
-// stays frozen, its calm does not end it (V0.episode-frozen): frozen work
+// stays frozen, its calm does not end it: frozen work
 // uses no CPU and its memory goes to swap, so it looks calm.
 func (d *Detector) MarkPaused(thread string) {
 	d.mu.Lock()
@@ -239,7 +238,7 @@ func (d *Detector) MarkPaused(thread string) {
 }
 
 // MarkThawed notes that the guard let the episode's work run again: from now
-// on, calm for the window ends it (V0.episode-frozen).
+// on, calm for the window ends it.
 func (d *Detector) MarkThawed(thread string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -252,7 +251,7 @@ func (d *Detector) MarkThawed(thread string) {
 // FlagNow flags at once, without the window, the thread not admitted and not
 // flagged whose working set at the last reading is furthest above its idle
 // level, when that is over the memory threshold; it returns the thread, ""
-// for none. V0.freeze-fast-class-name: the guard asks for it when the PSI
+// for none. the guard asks for it when the PSI
 // trigger fired and the agents' memory stalls critically (or near oomd's
 // limit), so the work that grows is frozen before oomd acts, not a window
 // later. The episode then goes on and ends as any other.
@@ -420,7 +419,7 @@ func (d *Detector) Observe(now time.Time, in DetectInput) {
 			case ep.calmSince.IsZero():
 				ep.calmSince = now
 			}
-			// V0.episode-frozen: frozen work ends its episode only once its
+			// frozen work ends its episode only once its
 			// processes are gone; else the end would thaw it.
 			if !ep.calmSince.IsZero() && now.Sub(ep.calmSince) >= cfg.After && (!ep.frozen || (in.Gone != nil && in.Gone(r.Thread))) {
 				ended = append(ended, ep.record(r.Thread, now, th.idle))

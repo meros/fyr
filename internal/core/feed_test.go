@@ -69,7 +69,7 @@ func queued(t *testing.T, th *Thread, key string) Notice {
 func TestNoticeRules(t *testing.T) {
 	t.Parallel()
 	rows := map[string]func(t *testing.T){
-		// V0.quota-auto-continue: reaching quota reset + buffer wakes the agent.
+		// reaching quota reset + buffer wakes the agent.
 		"quota.continue": func(t *testing.T) {
 			th := feedThread()
 			th.Failure = &Failure{Class: ClassQuota, Message: "Individual quota reached. Resets in 30m.", At: ct0}
@@ -80,7 +80,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 			}
 		},
-		// V0.overload-retry: a passing provider failure is retried by the clock.
+		// a passing provider failure is retried by the clock.
 		"overload.retry": func(t *testing.T) {
 			th := feedThread()
 			th.Failure = &Failure{Class: ClassOverloaded, Message: "API Error: 529 Overloaded.", At: ct0}
@@ -90,7 +90,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 			}
 		},
-		// V0.195: a background command sits quiet: an observer's wake, once.
+		// a background command sits quiet: an observer's wake, once.
 		"task.quiet": func(t *testing.T) {
 			th := feedThread()
 			at := ct0.Add(-6 * time.Minute)
@@ -107,7 +107,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("told twice: %+v", th.Feed.Queue)
 			}
 		},
-		// V0.stall-on-row (2): a subagent's report that will not come: a
+		// a subagent's report that will not come: a
 		// budgeted wake in place of the hand-back's, once.
 		"task.report": func(t *testing.T) {
 			th := reportLater(t, agentThread(), "a1", ct0)
@@ -116,7 +116,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 			}
 		},
-		// V0.lost-process-names-tasks: the agent process died (killed while
+		// the agent process died (killed while
 		// idle, or with a run) and took its background work with it. One
 		// wake per loss names every task it ended; a task already stopped
 		// (the owner's Stop told it) or a foreground one says nothing, and a
@@ -170,7 +170,7 @@ func TestNoticeRules(t *testing.T) {
 				}
 			}
 		},
-		// V0.stop-ends-background: the owner's Stop also killed a background
+		// the owner's Stop also killed a background
 		// agent. Told with the next message (Next, never a wake: the owner
 		// just stopped the agent), once; a task the agent stopped itself
 		// (no ByStop) or that finished says nothing.
@@ -219,7 +219,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("declined: %+v", n)
 			}
 		},
-		// V0.run-long-notice-next: a long run's start notice waits for the next delivery.
+		// a long run's start notice waits for the next delivery.
 		// The queue path (idle, tool call, the result replacing it) is
 		// TestRunRequestLongNoticeWaitsForNext.
 		"result.long": func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v", ns)
 			}
 		},
-		// SPEC 0.5 V0.86: a slot the agent queued for is its own: wake.
+		// a slot the agent queued for is its own: wake.
 		"slot": func(t *testing.T) {
 			th, res := fstep(t, feedThread(), Input{Source: Observer(ObsHost), Kind: KindSlotGranted, Args: "test"}, ct0)
 			n := queued(t, th, "slot")
@@ -251,7 +251,7 @@ func TestNoticeRules(t *testing.T) {
 			}
 		},
 		// A fact that makes the change fail or block: wake. A closed PR is
-		// done, not a failure: next (V0.95 (1)).
+		// done, not a failure: next.
 		"fact.blocks": func(t *testing.T) {
 			th, res := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksFail, Conflict: true, Review: "CHANGES_REQUESTED"}, ct0)
 			ci := queued(t, th, "cond:"+th.Changes[0].ID+":checks")
@@ -267,7 +267,7 @@ func TestNoticeRules(t *testing.T) {
 			}
 		},
 		// A fact that moves the change forward: next. Coalesced with what is
-		// pending on the same key; the last state decides (V0.cond-ok-quiet).
+		// pending on the same key; the last state decides.
 		"fact.moves": func(t *testing.T) {
 			th, _ := observePR(t, feedThread(), PR{State: "OPEN", Checks: ChecksFail}, ct0)
 			th, _ = observePR(t, th, PR{State: "OPEN", Checks: ChecksPass}, ct0.Add(time.Minute))
@@ -284,7 +284,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("merged: %+v", n)
 			}
 		},
-		// SPEC V0.101 (5): the Stop hook still delivers the view upkeep and no
+		// the Stop hook still delivers the view upkeep and no
 		// longer asks for the changes; an open agent change is no upkeep.
 		"upkeep.stop": func(t *testing.T) {
 			th := feedThread()
@@ -363,8 +363,8 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("follower: %+v, queue %+v", c, th.Feed.Queue)
 			}
 		},
-		// state: next, which wakes nobody (V0.95 (1)); unsettle too.
-		// V0.149 (8): an agent message that asks the owner to run a
+		// state: next, which wakes nobody; unsettle too.
+		// an agent message that asks the owner to run a
 		// command in prose: the tool's name at the next step.
 		"runrequest": func(t *testing.T) {
 			msg := map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": "```\n! ls\n```"}}}}
@@ -390,7 +390,7 @@ func TestNoticeRules(t *testing.T) {
 			if n := queued(t, th, "owner:settle"); n.What != "The owner set this thread: settled → not settled." || wakes(res) {
 				t.Fatalf("revived: %+v wakes=%v", n, wakes(res))
 			}
-			// V0.89: Settle on an idle thread with an open PR is "settle when
+			// Settle on an idle thread with an open PR is "settle when
 			// merged", which leaves the thread awake; its notice never wakes it.
 			th = feedThread()
 			th.MainChange = th.Changes[0].ID
@@ -406,7 +406,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("unsettle after settle when merged: %+v wakes=%v", n, wakes(res))
 			}
 		},
-		// V0.settle-merge-fixes (1): "merge" in the agent's text, no ask:
+		// "merge" in the agent's text, no ask:
 		// it wakes the agent with the call to make.
 		"mergetext": func(t *testing.T) {
 			th := feedThread()
@@ -416,7 +416,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 			}
 		},
-		// V0.prompt-fits-setup: gh is not signed in: one line at the next
+		// gh is not signed in: one line at the next
 		// tool call, not again while it stays the same.
 		"setup": func(t *testing.T) {
 			th := feedThread()
@@ -431,7 +431,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("told twice: %+v", th.Feed.Queue)
 			}
 		},
-		// V0.no-progress: a live run silent for NoProgressAfter: one line at
+		// a live run silent for NoProgressAfter: one line at
 		// its next tool call, the stuck one's end.
 		"noprogress": func(t *testing.T) {
 			th := feedThread()
@@ -441,7 +441,7 @@ func TestNoticeRules(t *testing.T) {
 				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 			}
 		},
-		// V0.thread-focus: a third separate piece of work: one line at the
+		// a third separate piece of work: one line at the
 		// next tool call (split_test.go has the cases).
 		"split": func(t *testing.T) {
 			th := feedThread()
@@ -454,7 +454,7 @@ func TestNoticeRules(t *testing.T) {
 			}
 		},
 	}
-	// V0.merge-train: joining and passing a train is next; breaking it,
+	// joining and passing a train is next; breaking it,
 	// or being left out for a conflict, wakes the agent. A push takes the
 	// change out of the train, and an old train's word is then not applied.
 	trainStep := func(t *testing.T, th *Thread, head string, st CondStatus, why string) (*Thread, Result) {
@@ -496,7 +496,7 @@ func TestNoticeRules(t *testing.T) {
 			t.Fatal("a member that broke the train does not block its thread")
 		}
 	}
-	// V0.settled-overdue-wake: a wake dropped on a settled thread is told at
+	// a wake dropped on a settled thread is told at
 	// the next run; it never wakes the agent.
 	rows["watch.dropped"] = func(t *testing.T) {
 		th := feedThread()
@@ -510,7 +510,7 @@ func TestNoticeRules(t *testing.T) {
 			t.Fatalf("dropped: %+v wakes=%v", n, wakes(res))
 		}
 	}
-	// V0.goals-record: a member hears about its goal at its next turn; only
+	// a member hears about its goal at its next turn; only
 	// the lead of a goal without points is woken.
 	rows["goal"] = func(t *testing.T) {
 		for _, wake := range []bool{true, false} {
@@ -520,7 +520,7 @@ func TestNoticeRules(t *testing.T) {
 			}
 		}
 	}
-	// V0.goal-rules: the agent a goal's rule starts again is told why.
+	// the agent a goal's rule starts again is told why.
 	rows["goal.restart"] = func(t *testing.T) {
 		th := &Thread{ID: "t1", SessionID: "s", Conversation: Conversation{Running: true, RunStartedAt: &ruleOn}}
 		th, res := reduceIn(t, ruledGoal(nil), th, Input{Source: Observer(ObsProcess), Kind: KindProcessLost, Args: ProcessLostArgs{Message: "signal: killed"}}, goalNow)
@@ -528,7 +528,7 @@ func TestNoticeRules(t *testing.T) {
 			t.Fatalf("notice %+v wakes=%v", n, wakes(res))
 		}
 	}
-	// V0.hold-and-stopped: another thread's hold tells a working agent at its
+	// another thread's hold tells a working agent at its
 	// next tool call and never wakes an idle one; the end wakes it.
 	rows["hold"] = func(t *testing.T) {
 		from := func(kind string, th *Thread) (*Thread, Result) {
@@ -682,7 +682,7 @@ func TestFeedCost(t *testing.T) {
 	}
 }
 
-// V0.107: the owner turns the view on during a run; the notice asks the
+// the owner turns the view on during a run; the notice asks the
 // running agent to publish it now, because its process has the view tools.
 func TestViewOnNoticeAsksForPublish(t *testing.T) {
 	t.Parallel()
@@ -694,7 +694,7 @@ func TestViewOnNoticeAsksForPublish(t *testing.T) {
 	}
 }
 
-// V0.mergeable-unknown: GitHub answers UNKNOWN while it recomputes
+// GitHub answers UNKNOWN while it recomputes
 // mergeable; CONFLICTING, UNKNOWN, CONFLICTING is one conflict, told once,
 // and UNKNOWN after a resolved read does not bring the conflict back.
 func TestConflictUnknownKeepsLastKnown(t *testing.T) {
@@ -731,7 +731,7 @@ func TestConflictUnknownKeepsLastKnown(t *testing.T) {
 	}
 }
 
-// V0.mergeable-unknown-head: UNKNOWN keeps the last known conflict only on the
+// UNKNOWN keeps the last known conflict only on the
 // same head. Pushing a new head clears stale Conflict=true and failing
 // CondConflict while GitHub recomputes, without emitting a premature notice,
 // then settles cleanly once GitHub answers MERGEABLE or CONFLICTING.
@@ -794,7 +794,7 @@ func TestConflictUnknownOnNewHeadClearsStaleConflict(t *testing.T) {
 	})
 }
 
-// V0.thread-milestones: each fact told to the agent is also a milestone
+// each fact told to the agent is also a milestone
 // event in the thread's log, once: the owner sees what the agent heard.
 func TestFactMilestones(t *testing.T) {
 	t.Parallel()

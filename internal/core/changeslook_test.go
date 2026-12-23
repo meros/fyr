@@ -12,7 +12,7 @@ const (
 	head1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 )
 
-// SPEC 0.5 V0.65: the look goes into the owner's View, not the thread.
+// the look goes into the owner's View, not the thread.
 func TestChangesSeenGoesToTheView(t *testing.T) {
 	t.Parallel()
 	th, v := &Thread{}, &View{}
@@ -28,7 +28,7 @@ func TestChangesSeenGoesToTheView(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.65: a Viewed mark holds the blob; it resets by itself when the
+// a Viewed mark holds the blob; it resets by itself when the
 // content changes, and a look drops the marks of files no longer listed.
 func TestFileViewedResetsOnContentChange(t *testing.T) {
 	t.Parallel()
@@ -60,7 +60,7 @@ func TestFileViewedResetsOnContentChange(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.65: ids are hex, paths are not empty, at most 1,000 files.
+// ids are hex, paths are not empty, at most 1,000 files.
 func TestChangesLookBadArgs(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}

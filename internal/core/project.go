@@ -9,8 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Project is a name, a colour and one folder on its host (SPEC 0.5 V0.55,
-// decision 0017), with defaults and quiet hours.
+// Project is a name, a colour and one folder on its host (decision 0017), with defaults and quiet hours.
 type Project struct {
 	ID string `json:"id"`
 	// Folder is a full path on this host; threads that run in it or below
@@ -20,57 +19,55 @@ type Project struct {
 	Name   string `json:"name"`
 	Color  string `json:"color"` // a name from Palette
 	Icon   Icon   `json:"icon"`
-	// Providers is the project's host-local provider policy (decision 0046,
-	// V0.provider-policy): ordered Primary and Fallback tiers and fail-closed
+	// Providers is the project's host-local provider policy (decision 0046): ordered Primary and Fallback tiers and fail-closed
 	// Strict isolation. Its first Primary entry is the default provider, model
 	// and effort of a new thread here; nil is none.
 	Providers *ProviderPolicy `json:"providers,omitempty"`
-	Quiet     QuietHours      `json:"quiet,omitempty"` // quiet hours (V0.46): a list of windows
-	// QuietNow is the end of a quiet stretch the owner started by hand
-	// (V0.quiet-now): the project is quiet from then until this time, joined
+	Quiet     QuietHours      `json:"quiet,omitempty"` // quiet hours: a list of windows
+	// QuietNow is the end of a quiet stretch the owner started by hand: the project is quiet from then until this time, joined
 	// with the windows of Quiet that hold or follow on. A time passed is off.
 	QuietNow *time.Time `json:"quietNow,omitempty"`
 	// QuietLift is the end of a pause of the quiet the owner held for on
-	// the project page (V0.quiet-lift): until then the project is not quiet,
+	// the project page: until then the project is not quiet,
 	// whatever its windows and QuietNow say, on every device and every host
 	// of a linked project. A time passed is off.
 	QuietLift *time.Time `json:"quietLift,omitempty"`
 	// Priority is the owner's say in how much the project's threads get of
-	// the host (V0.project-priority): PriorityHigh, PriorityLow, or "" for
+	// the host: PriorityHigh, PriorityLow, or "" for
 	// normal. It orders new waiters in the slot queue and sets the threads'
 	// CPU weight; it changes no list and no notification.
 	Priority string `json:"priority,omitempty"`
 	// AgentSettle is what an agent's settle_request does on the project's
-	// threads (V0.settle-request): AgentSettleAuto settles the thread once
+	// threads: AgentSettleAuto settles the thread once
 	// nothing waits; "" (ask) shows the owner a Settle chip.
 	AgentSettle string `json:"agentSettle,omitempty"`
 	// ToolApproval is how agent tool approval prompts run on this project's
-	// threads (V0.tool-approval-judge): ToolApprovalAuto lets the approval
+	// threads: ToolApprovalAuto lets the approval
 	// judge allow routine calls and escalate uncertain ones; "" (ask) asks
 	// the owner directly.
 	ToolApproval string `json:"toolApproval,omitempty"`
 	// ApprovalRules are the owner's own rules for the approval judge on this
-	// project (V0.approval-rules): plain text such as "scripts/review-status.sh
+	// project: plain text such as "scripts/review-status.sh
 	// only marks review state; allow it". Only the owner sets them
 	// (project.update is owner-only), so the judge reads them as trusted,
 	// unlike the tool call it judges. At most MaxApprovalRules runes.
 	ApprovalRules string `json:"approvalRules,omitempty"`
 	// RuleTally is the owner's allows in a row of each command shape of an
-	// escalated approval on this host (V0.approval-rule-suggest); from
+	// escalated approval on this host; from
 	// RuleSuggestAfter Fyr offers a line for ApprovalRules. Not shared.
 	RuleTally map[string]RuleTally `json:"ruleTally,omitempty"`
 	CreatedAt time.Time            `json:"createdAt"`
-	// Image is the version of the project's image icon (V0.116), served at
+	// Image is the version of the project's image icon, served at
 	// /api/projects/<id>/icon; "" draws Icon, the glyph, in Color.
 	Image string `json:"image,omitempty"`
 	// ImageAt is when Image was set: a linked project shows its newest
-	// member's image (V0.project-icons-on-demand).
+	// member's image.
 	ImageAt time.Time `json:"imageAt,omitzero"`
 	// By says who set name, color and image: ByOwner or ByAgent; "" is a
-	// placeholder that the setup agent may fill (V0.116). SetBy derives a
+	// placeholder that the setup agent may fill. SetBy derives a
 	// missing key for projects from before.
 	By map[string]string `json:"by,omitempty"`
-	// Setup is the last project setup run (V0.116).
+	// Setup is the last project setup run.
 	Setup *ProjectSetup `json:"setup,omitempty"`
 	// Link joins this record to its counterparts on other hosts (decision
 	// 0034): records with one link are one project to the owner. "" is an
@@ -80,11 +77,11 @@ type Project struct {
 	// quiet hours, priority, agentSettle, toolApproval and approvalRules. The newest stamp in a link wins (decision 0034).
 	SharedAt time.Time `json:"sharedAt,omitzero"`
 	// ArchivedAt is when the owner archived the finished project
-	// (V0.project-archive, decision 0017): it leaves the pickers and the
+	// (decision 0017): it leaves the pickers and the
 	// filter, and its threads leave the inbox. nil is an active project.
 	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
 	// Playbook is what the project does around and after a change lands (a PR merges, a branch is pushed)
-	// (V0.project-playbook, playbook.go): its stages after a merge and how
+	// (playbook.go): its stages after a merge and how
 	// Fyr can tell, how a change is verified, where issues are filed.
 	Playbook []PlaybookEntry `json:"playbook,omitempty"`
 	// PlaybookAt stamps the playbook: a linked project's members take the
@@ -105,14 +102,14 @@ type Project struct {
 	OwnProviders bool `json:"ownProviders,omitempty"`
 }
 
-// A project's priority (V0.project-priority); "" is normal.
+// A project's priority; "" is normal.
 const (
 	PriorityHigh = "high"
 	PriorityLow  = "low"
 )
 
 // ProviderEntry is one provider (with optional model and effort overrides) in
-// a project's provider policy (decision 0046, V0.provider-policy).
+// a project's provider policy (decision 0046).
 type ProviderEntry struct {
 	Profile string `json:"profile"`
 	Model   string `json:"model,omitempty"`  // "" = provider's default
@@ -121,7 +118,7 @@ type ProviderEntry struct {
 
 // ProviderPolicy configures ordered Primary and Fallback tiers, selection mode,
 // automatic quota fallback, and fail-closed Strict isolation on this host
-// (decision 0046, V0.provider-policy).
+// (decision 0046).
 type ProviderPolicy struct {
 	// Primary: ordered preferred providers for new threads (and tried first on fallback).
 	Primary []ProviderEntry `json:"primary,omitempty"`
@@ -137,7 +134,7 @@ type ProviderPolicy struct {
 	Strict bool `json:"strict,omitempty"`
 }
 
-// ProviderPolicy modes (decision 0046, V0.provider-policy).
+// ProviderPolicy modes (decision 0046).
 const (
 	PickModeOrder   = "order"
 	PickModeBalance = "balance"
@@ -146,8 +143,7 @@ const (
 	QuotaFallbackAuto = "auto"
 )
 
-// EffectiveProviders returns the project's provider policy (decision 0046,
-// V0.provider-policy); the zero policy when it has none.
+// EffectiveProviders returns the project's provider policy (decision 0046); the zero policy when it has none.
 func (p *Project) EffectiveProviders() ProviderPolicy {
 	if p == nil || p.Providers == nil {
 		return ProviderPolicy{}
@@ -176,8 +172,7 @@ func legacyProviderArgs(a Args) bool {
 }
 
 // withFirst is pol with its first Primary entry edited by the top-level
-// profile, model and effort args a client may send to project.update
-// (V0.providers-one-form): each edits that field of the entry, and an entry
+// profile, model and effort args a client may send to project.update: each edits that field of the entry, and an entry
 // left without a profile is removed.
 func (pol ProviderPolicy) withFirst(a Args) ProviderPolicy {
 	first := pol.First()
@@ -231,7 +226,7 @@ func (pol ProviderPolicy) IsEmpty() bool {
 		!pol.AllowPaidFallback && !pol.Strict
 }
 
-// Validate checks and normalizes pol (decision 0046, V0.provider-policy):
+// Validate checks and normalizes pol (decision 0046):
 // rejects empty Profile entries, duplicate (Profile, Model, Effort) tuples
 // across Primary and Fallback, and unknown PickMode or QuotaFallback values.
 func (pol *ProviderPolicy) Validate() error {
@@ -286,7 +281,7 @@ func ValidPriority(s string) bool {
 	return s == "" || s == "normal" || s == PriorityHigh || s == PriorityLow
 }
 
-// What an agent's settle_request does (V0.settle-request); "" is ask.
+// What an agent's settle_request does; "" is ask.
 const (
 	AgentSettleAsk  = string(DecisionAsk) // the same word as a question
 	AgentSettleAuto = "auto"
@@ -299,19 +294,19 @@ func (p *Project) EffectiveProviderPolicy(g *ProjectGroup, gp *ProviderPolicy) P
 }
 
 // SettlesOnRequest reports that the project settles a thread when its agent
-// asks (V0.settle-request): a nil project asks the owner.
+// asks: a nil project asks the owner.
 func (p *Project) SettlesOnRequest() bool { return ResolveProject(p, nil, nil).SettlesOnRequest() }
 
-// How agent tool approval prompts are handled (V0.tool-approval-judge); "" is ask.
+// How agent tool approval prompts are handled; "" is ask.
 const (
 	ToolApprovalAsk  = string(DecisionAsk)
 	ToolApprovalAuto = "auto"
-	// MaxApprovalRules bounds Project.ApprovalRules (V0.approval-rules).
+	// MaxApprovalRules bounds Project.ApprovalRules.
 	MaxApprovalRules = 4000
 )
 
 // AutoJudgesApprovals reports that the project runs the approval judge before
-// asking the owner on tool approvals (V0.tool-approval-judge): a nil project asks.
+// asking the owner on tool approvals: a nil project asks.
 func (p *Project) AutoJudgesApprovals() bool {
 	return ResolveProject(p, nil, nil).AutoJudgesApprovals()
 }
@@ -319,19 +314,19 @@ func (p *Project) AutoJudgesApprovals() bool {
 // Rank is the priority as a number: 1 high, 0 normal, -1 low.
 func (p *Project) Rank() int { return ResolveProject(p, nil, nil).Rank() }
 
-// ProjectSetup is a project setup run (V0.116): the thread it runs in, when
+// ProjectSetup is a project setup run: the thread it runs in, when
 // it started, or why it could not start.
 type ProjectSetup struct {
 	Thread string    `json:"thread,omitempty"`
 	At     time.Time `json:"at"`
 	Error  string    `json:"error,omitempty"`
 	// All: the owner asked for this run (New project, Set up automatically),
-	// so it sets every field, the owner's too (V0.linked-values-sync). The
+	// so it sets every field, the owner's too. The
 	// pass for projects from before keeps the owner's.
 	All bool `json:"all,omitempty"`
 }
 
-// The fields the setup agent fills (V0.116); the keys of Project.By.
+// The fields the setup agent fills; the keys of Project.By.
 const (
 	SetupName  = "name"
 	SetupColor = "color"
@@ -342,9 +337,9 @@ const (
 var SetupFields = []string{SetupName, SetupColor, SetupImage}
 
 // SetBy is who set field f (SetupName, SetupColor, SetupImage): ByOwner,
-// ByAgent, or "" for a placeholder. A project from before V0.116 has no
-// record: a name equal to its folder's last element and the colour picked
-// from the name are placeholders, anything else is the owner's.
+// ByAgent, or "" for a placeholder. A legacy project without a stored By
+// record derives it: a name equal to its folder's last element and the colour
+// picked from the name are placeholders, anything else is the owner's.
 func (p *Project) SetBy(f string) string {
 	if by, ok := p.By[f]; ok {
 		return by
@@ -392,7 +387,7 @@ func Covers(folder, dir string) bool {
 	return dir == folder || folder == "/" || strings.HasPrefix(dir, folder+"/")
 }
 
-// MatchFolder is the one matching rule (SPEC 0.5 V0.55): the project whose
+// MatchFolder is the one matching rule: the project whose
 // folder is dir or contains it, the longest folder first, ties by id; ""
 // when none does.
 func MatchFolder(ps map[string]*Project, dir string) string {
@@ -409,8 +404,7 @@ func MatchFolder(ps map[string]*Project, dir string) string {
 	return best
 }
 
-// Filed is the project a thread lands in among ps (V0.55, V0.58,
-// V0.review-correctness (2)): a thread whose project is gone loses it and the
+// Filed is the project a thread lands in among ps: a thread whose project is gone loses it and the
 // filed-by-hand mark; a thread not filed by hand moves to the project whose
 // folder covers its folder (MatchFolder), and one that nothing covers keeps
 // its project.
@@ -433,7 +427,7 @@ type Env struct {
 	// them (Filed), so the rules and the invariants see where it lands. nil
 	// leaves the filing as it is (a reduce without the host, in tests).
 	Projects map[string]*Project
-	// Goal is the open goal the thread is in, or nil (V0.goal-rules): read,
+	// Goal is the open goal the thread is in, or nil: read,
 	// never changed.
 	Goal *Goal
 	// DefaultProfile is the host's default provider (provider.DefaultProfile):
@@ -485,13 +479,13 @@ const (
 	KindProjectCreate = "project.create"
 	KindProjectUpdate = "project.update"
 	KindProjectDelete = "project.delete"
-	// KindProjectMatched files a thread by its folder, not by hand (V0.55):
+	// KindProjectMatched files a thread by its folder, not by hand:
 	// args ProjectMatch.
 	KindProjectMatched = "project.matched"
-	// KindProjectSetup is the setup agent's fields (V0.116): args {id,
+	// KindProjectSetup is the setup agent's fields: args {id,
 	// name?, color?, image?}; it fills only fields the owner has not set.
 	KindProjectSetup = "project.setup"
-	// KindProjectSetupRun records a setup run (V0.116): args {id, thread?,
+	// KindProjectSetupRun records a setup run: args {id, thread?,
 	// error?}. The engine starts the thread first.
 	KindProjectSetupRun = "project.setupRun"
 	// KindProjectLink sets or clears the record's link (decision 0034): args
@@ -502,7 +496,7 @@ const (
 	// link, at, name, color, icon, quiet, priority}. An older stamp changes nothing.
 	KindProjectShared = "project.shared"
 	// KindProjectSharedImage is a linked project's image as another member set
-	// it (V0.linked-values-sync): args {id, link, at, image, by?}; the engine
+	// it: args {id, link, at, image, by?}; the engine
 	// stores the picture (png, base64) first. It is stamped by imageAt, not by
 	// sharedAt, so a name edit never copies a picture: an older at changes
 	// nothing, image "" removes it.
@@ -553,8 +547,8 @@ func init() {
 	}
 }
 
-// reduceProjectCreate makes a project (SPEC 0.5 V0.23, V0.55) and files the
-// thread it was made from by hand (V0.30).
+// reduceProjectCreate makes a project and files the
+// thread it was made from by hand.
 func reduceProjectCreate(r Rec, in Input, now time.Time) (Result, error) {
 	a := mapArgs(in)
 	p := r.P
@@ -568,7 +562,7 @@ func reduceProjectCreate(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	p.Color, p.Icon, p.CreatedAt, p.Edited = DefaultColor(p.Name), Icon{Kind: "monogram"}, now, true
 	p.By = map[string]string{SetupColor: "", SetupImage: ""}
-	p.By[SetupName] = p.SetBy(SetupName)   // V0.116: a folder's name is a placeholder
+	p.By[SetupName] = p.SetBy(SetupName)   // a folder's name is a placeholder
 	if link := a.Str("link"); link != "" { // decision 0034: made as a member of a link
 		if !ValidLink(link) {
 			return Result{}, reject(RejectBadArgs, "link must be l_ and 16 to 32 hex digits")
@@ -611,11 +605,11 @@ type touchedFields struct {
 // and project.shared so project.shared never clobbers group state (decision 0047).
 func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error) {
 	var touched touchedFields
-	p.fillBy() // V0.116: before the name changes
+	p.fillBy() // before the name changes
 	if _, ok := a["folder"]; ok {
 		p.Folder = a.Str("folder")
 	}
-	// V0.116: a value the owner changes is the owner's; saving it unchanged
+	// a value the owner changes is the owner's; saving it unchanged
 	// leaves who set it.
 	if n := a.trimmed("name"); n != "" && n != p.Name {
 		p.Name, p.By[SetupName] = n, ByOwner
@@ -629,7 +623,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 	}
 	// The owner's upload sets image to its version; "" removes it, and the
-	// agent does not put one back (V0.116).
+	// agent does not put one back.
 	if v, ok := a["image"].(string); ok {
 		p.Image, p.ImageAt, p.By[SetupImage] = v, now, ByOwner
 	}
@@ -643,7 +637,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		p.Icon = ic
 	}
 	var pol *ProviderPolicy
-	if raw, ok := a["providers"]; ok { // decision 0046, V0.provider-policy: host-local provider policy
+	if raw, ok := a["providers"]; ok { // decision 0046, host-local provider policy
 		touched.providers = true
 		if raw != nil {
 			pol = &ProviderPolicy{}
@@ -657,7 +651,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 	} else if legacyProviderArgs(a) {
 		// A client that sends the top-level profile, model or effort edits
-		// the first Primary entry (V0.providers-one-form).
+		// the first Primary entry.
 		touched.providers = true
 		next := p.EffectiveProviders().withFirst(a)
 		pol = &next
@@ -690,24 +684,24 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 		p.Quiet = qs
 	}
-	if raw, ok := a["quietNow"]; ok { // V0.quiet-now; null ends it
+	if raw, ok := a["quietNow"]; ok { // null ends it
 		t, err := ParseQuietNow(raw, now)
 		if err != nil {
 			return touched, reject(RejectBadArgs, "%s", err.Error())
 		}
 		p.QuietNow = t
 		if _, lift := a["quietLift"]; t != nil && !lift {
-			p.QuietLift = nil // V0.quiet-lift: quiet started by hand ends a lift
+			p.QuietLift = nil // quiet started by hand ends a lift
 		}
 	}
-	if raw, ok := a["quietLift"]; ok { // V0.quiet-lift; null ends it
+	if raw, ok := a["quietLift"]; ok { // null ends it
 		t, err := ParseQuietLift(raw, now)
 		if err != nil {
 			return touched, reject(RejectBadArgs, "%s", err.Error())
 		}
 		p.QuietLift = t
 	}
-	if raw, ok := a["priority"]; ok { // V0.project-priority; null is normal
+	if raw, ok := a["priority"]; ok { // null is normal
 		touched.priority = true
 		v, _ := raw.(string)
 		if raw != nil && !ValidPriority(v) {
@@ -718,7 +712,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 		p.Priority = v
 	}
-	if raw, ok := a["agentSettle"]; ok { // V0.settle-request; null is ask
+	if raw, ok := a["agentSettle"]; ok { // null is ask
 		touched.agentSettle = true
 		v, _ := raw.(string)
 		if raw != nil && v != AgentSettleAsk && v != AgentSettleAuto {
@@ -729,7 +723,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 		p.AgentSettle = v
 	}
-	if raw, ok := a["toolApproval"]; ok { // V0.tool-approval-judge; null is ask
+	if raw, ok := a["toolApproval"]; ok { // null is ask
 		touched.toolApproval = true
 		v, _ := raw.(string)
 		if raw != nil && v != ToolApprovalAsk && v != ToolApprovalAuto {
@@ -740,7 +734,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 		}
 		p.ToolApproval = v
 	}
-	if raw, ok := a["approvalRules"]; ok { // V0.approval-rules; null clears them
+	if raw, ok := a["approvalRules"]; ok { // null clears them
 		v, isStr := raw.(string)
 		if raw != nil && !isStr {
 			return touched, reject(RejectBadArgs, "approvalRules must be text")
@@ -757,7 +751,7 @@ func applyProjectFields(p *Project, a Args, now time.Time) (touchedFields, error
 
 // reduceProjectUpdate changes the fields args name; quiet hours are a list
 // of windows (decision 0014 addendum), and null or an empty list clears
-// them (V0.46). Group membership and overrides are stamped by GroupAt
+// them. Group membership and overrides are stamped by GroupAt
 // (decision 0047).
 func reduceProjectUpdate(r Rec, in Input, now time.Time) (Result, error) {
 	a := mapArgs(in)
@@ -994,7 +988,7 @@ func reduceProjectShared(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{Reply: map[string]any{"id": p.ID, "kept": true}}, nil
 	}
 	shared := Args{}
-	for _, k := range []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"} { // V0.linked-agent-settle, V0.tool-approval-judge, V0.quiet-now, V0.quiet-lift, V0.approval-rules
+	for _, k := range []string{"name", "color", "icon", "quiet", "quietNow", "quietLift", "priority", "agentSettle", "toolApproval", "approvalRules"} {
 		if v, ok := a[k]; ok {
 			shared[k] = v
 		}
@@ -1007,7 +1001,7 @@ func reduceProjectShared(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // reduceProjectSharedImage takes another member's image when it was set later
-// than this record's (V0.linked-values-sync).
+// than this record's.
 func reduceProjectSharedImage(r Rec, in Input, _ time.Time) (Result, error) {
 	a := mapArgs(in)
 	p := r.P
@@ -1030,7 +1024,7 @@ func reduceProjectSharedImage(r Rec, in Input, _ time.Time) (Result, error) {
 	return Result{Events: []Event{{"command", map[string]any{"action": in.Kind, "commandId": in.CmdID}}}, Reply: map[string]any{"id": p.ID, "image": p.Image}}, nil
 }
 
-// reduceProjectSetup is the setup agent's fields (V0.116): each one the
+// reduceProjectSetup is the setup agent's fields: each one the
 // owner has not set is filled and marked the agent's; the owner's are kept
 // and named in the reply.
 func reduceProjectSetup(r Rec, in Input, now time.Time) (Result, error) {

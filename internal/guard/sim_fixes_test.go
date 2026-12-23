@@ -1,4 +1,4 @@
-// V0.sim-fixes (2): while memory is short a cheap job backfills unless the
+// while memory is short a cheap job backfills unless the
 // stall is critical (decision 0029 section 4: a job of CheapShare or less
 // barely touches the head's room).
 package guard
@@ -9,9 +9,8 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// The huge-job row of V0.load-sim: a 0.5 GB, 1-core job waited 239 min
-// behind a job larger than the agents' budget, because a short headroom held
-// every job.
+// A small 0.5 GB, 1-core job backfills behind a job larger than the agents'
+// budget instead of waiting while headroom is short.
 func TestSimFixesACheapJobBackfillsWhileMemoryIsShort(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	s := resource.Signals{Provider: "cgroups", CPU: 8, Memory: 12e9, Slowdown: f(1.0), Headroom: f(0.03), Stall: resource.StallOK, AgentsStall: resource.StallElevated}

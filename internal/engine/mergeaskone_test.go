@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 )
 
-// SPEC V0.merge-ask-one-per-pr (5): two threads ask to merge one PR at one
+// two threads ask to merge one PR at one
 // head; the owner sees one card, and the second thread is told whose it is.
 func TestMergeAskOfAnotherThreadIsOneCard(t *testing.T) {
 	const head = "159cbb0a1b2c3d4e5f60718293a4b5c6d7e8f901"

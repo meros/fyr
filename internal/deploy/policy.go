@@ -17,7 +17,7 @@ import (
 var ErrUpdateRunning = errors.New("An update runs already")
 
 // Gate decides whether a fyr.deploy ask runs without the owner's press
-// (V0.111, #159). An ask without a checkout installs the channel's newest
+// (#159). An ask without a checkout installs the channel's newest
 // release by itself and gets its commit; a local build of a checkout always
 // waits for the owner's press, and so does an ask while the release cannot
 // be read. why says what it waits for.
@@ -35,11 +35,10 @@ func (d *Deployer) Gate(ctx context.Context, dir string) (commit, why string) {
 	return sha, ""
 }
 
-// UpdateNow is the owner's Update now / Back to release (V0.126): the
+// UpdateNow is the owner's Update now / Back to release: the
 // newest release, at once, ending a local build's pause. It is also the
-// retry of a release held back as bad here (V0.host-updates); if it fails
-// again it is marked again. kick makes the watcher read `deployable` at once
-// (V0.update-now-fresh), so the host's update state follows; nil kicks
+// retry of a release held back as bad here; if it fails
+// again it is marked again. kick makes the watcher read `deployable` at once, so the host's update state follows; nil kicks
 // nothing. ErrUpdateRunning while an update runs.
 func (d *Deployer) UpdateNow(kick func()) error {
 	if d.Busy() {

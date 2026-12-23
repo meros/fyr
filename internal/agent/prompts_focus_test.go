@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.thread-focus: every setup's prompt says one thread is one topic, that
+// every setup's prompt says one thread is one topic, that
 // a stack or a group is one piece of work, and that a separate topic or a
 // spec's implementation starts in a new thread with a full brief.
 func TestPromptThreadFocus(t *testing.T) {

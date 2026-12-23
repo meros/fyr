@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.freeze-all: the owner freezes all work on this host. The processes are
+// the owner freezes all work on this host. The processes are
 // frozen by the host's job control (internal/cgroup); here no message or
 // notice reaches an agent and no process starts until the thaw, and the
 // watchdogs restart no frozen CLI for its silence. A message sent meanwhile

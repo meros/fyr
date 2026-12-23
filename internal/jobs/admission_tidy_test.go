@@ -1,4 +1,4 @@
-// V0.admission-tidy: without a CPU stall reading a job's demand is what it got
+// without a CPU stall reading a job's demand is what it got
 // times the run's mean slowdown (decision 0029 section 0 (d)); the job's
 // baseline is taken at the gate's grant, not at the next tick; the headroom
 // subtracts only the page cache that is not being read back.
@@ -13,7 +13,7 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// V0.admission-tidy (2): one core got over 100 s on a host that ran new jobs
+// one core got over 100 s on a host that ran new jobs
 // 2× slow wanted about two; a factor over 3 learns at half weight.
 func TestAdmissionTidyDemandWithoutAStallReadingUsesTheSlowdown(t *testing.T) {
 	t.Parallel()
@@ -33,7 +33,7 @@ func TestAdmissionTidyDemandWithoutAStallReadingUsesTheSlowdown(t *testing.T) {
 	}
 }
 
-// V0.admission-tidy (3): the tracker made the hold at the first tick after the
+// the tracker made the hold at the first tick after the
 // grant (up to 5 s late), so the job's first seconds went into its baseline. A
 // mark at the gate is the baseline.
 func TestAdmissionTidyTheBaselineIsTakenAtTheGrant(t *testing.T) {

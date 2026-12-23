@@ -43,10 +43,10 @@ func (k *kv) Snapshot(path string) error { return os.WriteFile(path, []byte("db"
 type host struct {
 	mu           sync.Mutex
 	running      []string
-	runningSteps [][]string // V0.deploy-drain-test-race: when non-empty, Running pops the next snapshot on each call
+	runningSteps [][]string // when non-empty, Running pops the next snapshot on each call
 	runningCalls int
 	reports      []string
-	continued    []string // V0.83: thread and command id of each "continue"
+	continued    []string // thread and command id of each "continue"
 }
 
 func (h *host) Continue(th, cmdID string) bool {
@@ -75,7 +75,7 @@ func (h *host) Report(th string, req core.EffectReq, allowed, ok bool, text stri
 }
 
 // reportsAfter waits up to 5 s for n reports and returns them, read under
-// the host's lock (V0.147: the report comes from ReportPending's goroutine).
+// the host's lock (the report comes from ReportPending's goroutine).
 func (h *host) reportsAfter(n int) []string {
 	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 		h.mu.Lock()
@@ -107,7 +107,7 @@ func newDeployer(t *testing.T, failStep string) (*Deployer, *host, *[]string) {
 // tests: true keeps the full local path (#159); the smoke path has its own tests.
 var req = core.EffectReq{Action: "fyr.deploy", Args: map[string]any{"dir": "/src/fyr", "tests": true}}
 
-// SPEC 0.5 V0.13: red tests stop the deploy before any switch.
+// red tests stop the deploy before any switch.
 func TestDeployStopsOnRedTests(t *testing.T) {
 	d, _, _ := newDeployer(t, "test")
 	_, err := d.Deploy(context.Background(), "t1", req, "/src/fyr")
@@ -122,10 +122,10 @@ func TestDeployStopsOnRedTests(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.13: build, test, snapshot, drain, link next, exit 75.
+// build, test, snapshot, drain, link next, exit 75.
 func TestDeploySwitches(t *testing.T) {
 	d, h, steps := newDeployer(t, "")
-	// V0.deploy-drain-test-race: advance running state on each Running poll
+	// advance running state on each Running poll
 	// rather than racing sleeping goroutines; the requester's own turn must
 	// end too before the switch.
 	h.runningSteps = [][]string{{"t1", "other"}, {"t1"}, nil}
@@ -139,7 +139,7 @@ func TestDeploySwitches(t *testing.T) {
 	if polls != 3 || left != 0 {
 		t.Fatalf("did not wait for every running thread, the requester included (polls=%d, left=%d)", polls, left)
 	}
-	var made []string // V0.82: git reads HEAD and the remote first
+	var made []string // git reads HEAD and the remote first
 	for _, s := range *steps {
 		if !strings.HasPrefix(s, "git ") {
 			made = append(made, s)
@@ -179,7 +179,7 @@ func markProbationOK(t *testing.T, d *Deployer, build string) {
 	}
 }
 
-// SPEC 0.5 V0.13: the new daemon reports success; after a rollback the old
+// the new daemon reports success; after a rollback the old
 // one reports the failure.
 func TestReportPending(t *testing.T) {
 	d, h, _ := newDeployer(t, "")
@@ -218,7 +218,7 @@ func TestDeployUsesNixDevelopWithFlake(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "flake.nix"), []byte("{}"), 0o644)
 	d.Deploy(context.Background(), "t1", req, dir)
-	made := slices.DeleteFunc(slices.Clone(*steps), func(s string) bool { return strings.HasPrefix(s, "git ") }) // V0.82
+	made := slices.DeleteFunc(slices.Clone(*steps), func(s string) bool { return strings.HasPrefix(s, "git ") })
 	if len(made) < 2 || !strings.HasPrefix(made[0], "nix develop "+dir+" --command make -C "+dir+" build") {
 		t.Fatalf("steps %v", *steps)
 	}
@@ -258,7 +258,7 @@ func gitRunner(head string, ancestors map[string]bool, steps *[]string) Runner {
 	}
 }
 
-// SPEC 0.5 V0.24: a deploy never switches to a commit older than the live
+// a deploy never switches to a commit older than the live
 // build. (Found live: an approved deploy of an older commit replaced a newer
 // build that had been switched in by hand.)
 func TestDeployRefusesOlderCommit(t *testing.T) {
@@ -282,7 +282,7 @@ func TestDeployRefusesOlderCommit(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.24: a newer deploy cancels one that has not switched yet.
+// a newer deploy cancels one that has not switched yet.
 func TestNewerDeployCancelsPending(t *testing.T) {
 	d, h, _ := newDeployer(t, "")
 	h.running = []string{"busy"}
@@ -329,7 +329,7 @@ func TestNewerDeployCancelsPending(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.39: a deploy reports each phase as it happens, with the threads
+// a deploy reports each phase as it happens, with the threads
 // it waits for; a failure reports why.
 func TestDeployReportsProgress(t *testing.T) {
 	d, h, _ := newDeployer(t, "")
@@ -346,7 +346,7 @@ func TestDeployReportsProgress(t *testing.T) {
 			waited = append(waited, strings.Join(p.Blocking, ","))
 		}
 	}
-	// V0.deploy-drain-test-race: step through drain states on each Running
+	// step through drain states on each Running
 	// poll so both blocking snapshots are always observed in order.
 	h.runningSteps = [][]string{{"t1", "other"}, {"t1"}, nil}
 	if _, err := d.Deploy(context.Background(), "t1", req, "/src/fyr"); !errors.Is(err, core.ErrReportLater) {
@@ -372,7 +372,7 @@ func TestDeployReportsProgress(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.39: the new daemon says the update is done at once; after a
+// the new daemon says the update is done at once; after a
 // rollback the old one says it failed and why.
 func TestReportPendingProgress(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
@@ -437,7 +437,7 @@ func clientOnlySetup(t *testing.T, d *Deployer) (dir string, switched *[]string)
 	return dir, switched
 }
 
-// SPEC 0.5 V0.81: with an equal fyrd, a deploy builds and tests, then
+// with an equal fyrd, a deploy builds and tests, then
 // switches the client only: no drain, no restart, open pages reload.
 func TestDeployClientOnly(t *testing.T) {
 	d, h, steps := newDeployer(t, "")
@@ -467,7 +467,7 @@ func TestDeployClientOnly(t *testing.T) {
 	if err != nil || !strings.Contains(out, "nothing restarted") {
 		t.Fatalf("out %q err %v", out, err)
 	}
-	// SPEC 0.5 V0.118 (3): the client-only path marks its progress, so the page shows no banner for its done.
+	// the client-only path marks its progress, so the page shows no banner for its done.
 	if last.Phase != "done" || !last.Client {
 		t.Fatalf("the client-only done is not marked client: %+v", last)
 	}
@@ -507,7 +507,7 @@ func TestDeployClientOnly(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.81: a change to fyrd's sources takes the full path (V0.13).
+// a change to fyrd's sources takes the full path.
 func TestDeployFullPathWhenFyrdChanged(t *testing.T) {
 	for name, file := range map[string]string{"go": "internal/a/a.go", "go.mod": "go.mod", "embed": "web/embed.go", "new": "internal/b/b.go"} {
 		t.Run(name, func(t *testing.T) {
@@ -536,7 +536,7 @@ func TestDeployFullPathWhenFyrdChanged(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.81: a failed client switch keeps the old client and links.
+// a failed client switch keeps the old client and links.
 func TestDeployClientOnlyFailureKeepsOld(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
 	dir, _ := clientOnlySetup(t, d)

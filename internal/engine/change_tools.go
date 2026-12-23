@@ -16,16 +16,15 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// The change tools of SPEC 0.5 V0.59 (5), decision 0018: one family for every
+// The change tools (decision 0018): one family for every
 // change an agent makes or asks for. Git and GitHub are observed without
 // them; the tools add intent, grouping and asks.
 
-// mergeAskReadWait is how long a merge ask waits for its fresh read of the PR
-// (V0.199); after it, the ask goes by the last read.
+// mergeAskReadWait is how long a merge ask waits for its fresh read of the PR; after it, the ask goes by the last read.
 const mergeAskReadWait = 10 * time.Second
 
 // readPRForMergeAsk reads the thread's PRs before an agent's merge ask is
-// judged (V0.199). An agent asks right after it pushes, and the poller's last
+// judged. An agent asks right after it pushes, and the poller's last
 // read can be from before the push: a conflict the push resolved, and the old
 // head the ask would be bound to.
 func (e *Engine) readPRForMergeAsk(ctx context.Context, th string) {
@@ -39,8 +38,7 @@ func (e *Engine) readPRForMergeAsk(ctx context.Context, th string) {
 
 const changeRef = "The change: its id (c_…), its key, its PR URL, owner/repo#N, or #N when one change of this thread has that PR."
 
-// The tool descriptions of decision 0024 section 7 (SPEC V0.101), code only
-// since V0.changes-code-only.
+// The tool descriptions of decision 0024 section 7 (code changes only).
 const (
 	ChangeOpenDesc    = "Start a code change in its own git worktree (workspace: true, branch, repo?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask."
 	ChangeUpdateDesc  = "Tell Fyr what only you know about a code change. Send only what changed; send nothing when nothing moved. Fyr reads PR state, checks, reviews, conflicts and the pushed head itself; if you send one of these, Fyr replies with the value it reads. abandoned takes the card off the board."
@@ -135,7 +133,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			if prRepo != "" && strings.Count(prRepo, "/") == 1 {
 				o.Targets = append(o.Targets, "repo:github.com/"+prRepo)
 			}
-			if o.Key == "" { // V0.101: the PR names the change
+			if o.Key == "" { // the PR names the change
 				o.Key = core.PRKey(prRepo, prN)
 			}
 		}
@@ -205,7 +203,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 		if r.Change != nil {
 			what = fmt.Sprintf("%s %q", ask, r.Change.Title)
 		}
-		if o := r.Elsewhere; o != nil { // V0.merge-ask-one-per-pr (5)
+		if o := r.Elsewhere; o != nil {
 			return fmt.Sprintf("Not asked again: thread %s already asks the owner to merge this PR at %s (ask %s), and one card is enough. The owner's answer goes to that thread; Fyr tells you here when the PR merges, its CI fails or its head moves. Do not ask again or merge another way.", o.Thread, shortHead(o.Head), o.ID), nil
 		}
 		nudge := briefNudge(facts, brief)
@@ -328,7 +326,7 @@ func phaseText(c core.Change) string {
 	return s
 }
 
-// briefArgs is change_request's brief (V0.merge-brief). n counts the keys
+// briefArgs is change_request's brief. n counts the keys
 // it was given: a brief of none is no brief.
 type briefArgs struct {
 	What    string `json:"what" desc:"One line in the owner's terms, not the code's: what changes for them."`
@@ -427,7 +425,7 @@ func nonEmpty(xs []string) []string {
 	return xs
 }
 
-// mergeFacts reads the PR a merge ask names (V0.merge-brief): its facts for
+// mergeFacts reads the PR a merge ask names: its facts for
 // the card and, for the brief's lookAt, the hunks. nil when Fyr cannot read
 // it; the ask goes on without them.
 func (e *Engine) mergeFacts(ctx context.Context, th, ref string, args map[string]any, b *core.MergeBrief) *core.MergeFacts {
@@ -464,7 +462,7 @@ func (e *Engine) mergeFacts(ctx context.Context, th, ref string, args map[string
 }
 
 // briefNudge is the hint for a merge ask that touches UI files and shows no
-// picture (V0.merge-brief (3)); "" otherwise. It never blocks.
+// picture; "" otherwise. It never blocks.
 func briefNudge(f *core.MergeFacts, b *core.MergeBrief) string {
 	if !f.TouchesUI() || b.HasImage() {
 		return ""
@@ -492,7 +490,7 @@ func updateArg(a changeUpdateArgs) core.ChangeUpdate {
 }
 
 // updateReply is the change and what Fyr reads instead of an observed
-// value the agent sent (V0.101).
+// value the agent sent.
 func updateReply(r core.ChangeReply) string {
 	out := fmt.Sprintf("%q · %s.", r.Change.Title, phaseText(r.Change))
 	if len(r.Notes) > 0 {
@@ -509,8 +507,7 @@ func revisionArg(m *revisionArgs) *core.Revision {
 	return &core.Revision{ID: tr(m.ID), Summary: tr(m.Summary), URL: tr(m.URL), By: core.ByAgent}
 }
 
-// onFyrRepo reports that the thread works on Fyr's own repo
-// (V0.one-tool-vocabulary): its folder, or its project's, is a Fyr checkout.
+// onFyrRepo reports that the thread works on Fyr's own repo: its folder, or its project's, is a Fyr checkout.
 // Only such a thread may ask to deploy Fyr.
 func (e *Engine) onFyrRepo(th string) bool {
 	t, ok := e.Thread(th)
@@ -526,8 +523,7 @@ func (e *Engine) onFyrRepo(th string) bool {
 	return p != nil && p.Folder != "" && isFyrCheckout(p.Folder)
 }
 
-// heldReply is the tool's answer when the merge ask id waits for CI
-// (V0.136), or "".
+// heldReply is the tool's answer when the merge ask id waits for CI, or "".
 func (e *Engine) heldReply(th, id string) string {
 	t, ok := e.Thread(th)
 	if !ok {
@@ -547,7 +543,7 @@ func (e *Engine) heldReply(th, id string) string {
 }
 
 // openWorkspace makes the worktree of change_open {workspace: true}
-// (V0.change-worktree, decision 0019) and puts it on o. The branch is
+// (decision 0019) and puts it on o. The branch is
 // required; the key defaults to it. A change of the thread with this key
 // that already has a worktree keeps it. With after, a new branch starts from
 // the branch of the first change it builds on.
@@ -609,15 +605,14 @@ func workspaceText(w *core.Workspace) string {
 		from = " from " + w.Base
 	}
 	hook := ""
-	if hookRunning(w.Path) { // V0.worktree-slow-hook
+	if hookRunning(w.Path) {
 		hook = " The checkout is complete, but the repo's post-checkout hook still runs there: what it sets up (for example node_modules) may be missing for a while. Read and edit now; do not install it yourself."
 	}
 	return fmt.Sprintf("Fyr made its worktree at %s on branch %s%s: work there (cd into it), and give that path to a subagent that works on this change. Fyr removes it only once nothing in it is uncommitted or unpushed.%s", w.Path, w.Branch, from, hook)
 }
 
 // allowedPRDir resolves rawDir for pr_create and ensures it stays inside the
-// thread's working directory or one of its tracked change worktrees
-// (V0.pr-create-tool).
+// thread's working directory or one of its tracked change worktrees.
 func allowedPRDir(t core.Thread, rawDir string) (string, error) {
 	cwd := filepath.Clean(t.Cwd)
 	if cwd == "" || cwd == "." {
@@ -658,8 +653,7 @@ func allowedPRDir(t core.Thread, rawDir string) (string, error) {
 	return dir, nil
 }
 
-// settleNote tells the agent what its settle: true on a merge ask does
-// (V0.merge-settle).
+// settleNote tells the agent what its settle: true on a merge ask does.
 func settleNote(settle bool) string {
 	if !settle {
 		return ""
@@ -668,7 +662,7 @@ func settleNote(settle bool) string {
 }
 
 // thenStage resolves change_request's then against the thread's project's
-// playbook (V0.merge-then-stage): nil for none, an error naming the stages
+// playbook: nil for none, an error naming the stages
 // for an unknown one.
 func (e *Engine) thenStage(th, name string) (*core.ThenOnLand, error) {
 	name = strings.TrimSpace(name)
@@ -705,14 +699,13 @@ func thenNote(then *core.ThenOnLand) string {
 	}
 	live := ""
 	if then.Type != core.CondDeploy {
-		// V0.then-stage-live: a repo that never reports the stage.
+		// a repo that never reports the stage.
 		live = ", when it goes live (if its repo never reports " + then.Stage + ", that is the wake, and it says so)"
 	}
 	return fmt.Sprintf(" When it lands Fyr arms your watch on %s, and the merge's success does not wake you: Fyr wakes you when it reaches %s, fails there%s, or after 1 h; a failed, declined or closed merge still wakes you. Do not arm a watch for it.", then.Stage, then.Stage, live)
 }
 
-// afterNote tells the agent what its after on a merge ask does
-// (V0.merge-post-intent).
+// afterNote tells the agent what its after on a merge ask does.
 func afterNote(after string) string {
 	if after == "" {
 		return ""
@@ -721,7 +714,7 @@ func afterNote(after string) string {
 }
 
 // otherMergeAsks are the open and held merge asks of the host's other
-// threads, for a merge ask from th (V0.merge-ask-one-per-pr (5)): an ask on
+// threads, for a merge ask from th: an ask on
 // the same PR and head is not shown twice.
 func (e *Engine) otherMergeAsks(th string, ask core.ChangeAsk) []core.OtherAsk {
 	if ask != core.AskMerge {

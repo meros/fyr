@@ -1,6 +1,6 @@
 package authtest_test
 
-// V0.owner-without-tailnet (#197): owner identity comes from config or the
+// owner identity comes from config or the
 // first-run step (`fyr auth owner <login>`), never from tailnet.Self; and with
 // tailscaled absent fyrd logs a single line saying the tailnet is off.
 

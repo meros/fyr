@@ -1,4 +1,4 @@
-// V0.late-admission: flagged heavy work that the gate did not admit takes a
+// flagged heavy work that the gate did not admit takes a
 // free share after the fact; without room it stays unadmitted, as before.
 package engine
 
@@ -17,7 +17,7 @@ func lateEngine(t *testing.T) (*Engine, *und, *time.Time, string, *[]lateSeen) {
 	e, u, now, a := undEngine(t)
 	var seen []lateSeen
 	e.LateAdmitted = func(th, class, needle string) { seen = append(seen, lateSeen{th, class, needle}) }
-	guardDeps(t, e) // V0.182: LateAdmitted runs without e.mu
+	guardDeps(t, e) // LateAdmitted runs without e.mu
 	return e, u, now, a, &seen
 }
 

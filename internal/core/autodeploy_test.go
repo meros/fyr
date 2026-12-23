@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.111: Fyr approves an agent's deploy ask itself when the engine's gate
+// Fyr approves an agent's deploy ask itself when the engine's gate
 // passed the checkout. The approval is an observer's Input; the agent and a
 // client cannot send it, and the setting is the owner's alone.
 
@@ -15,7 +15,7 @@ const deployCommit = "c0ffee1234567890c0ffee1234567890c0ffee12"
 func askDeploy(t *testing.T, now time.Time) *Thread {
 	t.Helper()
 	th := prThread(t, "https://github.com/acme/app/pull/88", now)
-	// V0.one-tool-vocabulary: a Fyr deploy is change_request fyr.deploy,
+	// a Fyr deploy is change_request fyr.deploy,
 	// from a thread on Fyr's own repo, and names no change.
 	th, _, _, err := Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
 		Args: ChangeRequest{ID: "d_deploy", Ask: AskFyrDeploy, Args: map[string]any{"dir": "/src/fyr"}, FyrRepo: true}}, now)
@@ -56,7 +56,7 @@ func TestAutoDeployApprovesTheAskAndBindsTheCommit(t *testing.T) {
 	if a, _ := d["answer"].(string); !strings.Contains(a, "Auto-approved") || !strings.Contains(a, "c0ffee1") {
 		t.Fatalf("answer %q", a)
 	}
-	// V0.changes-code-only (5): a deploy that names no change
+	// a deploy that names no change
 	// so no change carries the approval; the answer above says it.
 	if c := th.Changes[0]; c.AutoApproved != nil {
 		t.Fatalf("a change the deploy did not name says it: %+v", c.AutoApproved)
@@ -119,7 +119,7 @@ func TestOnlyAnObserverAutoDeploys(t *testing.T) {
 	}
 }
 
-// V0.one-tool-vocabulary: only a thread on Fyr's own repo may ask to deploy
+// only a thread on Fyr's own repo may ask to deploy
 // Fyr; any other thread is told what to call instead.
 func TestFyrDeployOnlyFromFyrsRepo(t *testing.T) {
 	t.Parallel()

@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/hostfs"
 )
 
-// V0.message-links-files: a file path in a message opens the file from the
+// a file path in a message opens the file from the
 // thread's host. Only the thread's own folders are read (hostfs.ThreadFile).
 
 // maxStatPaths is how many paths one stat call may ask about.
@@ -95,7 +95,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 }
 
 // FileStat is one file a message names, as POST /api/threads/{id}/files/stat
-// answers it (V0.message-links-files).
+// answers it.
 type FileStat struct {
 	Path string `json:"path"`
 	Abs  string `json:"abs"`

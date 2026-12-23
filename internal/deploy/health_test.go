@@ -13,7 +13,7 @@ import (
 // #148 (fixed for decision 0029 S2's flake): a build that answered /healthz with an error and then stopped answering
 // is reported by its answer, not by the connection error that came after it.
 //
-// V0.probe-health-port-reuse: the build "stops answering" by dropping each later connection while this test keeps
+// the build "stops answering" by dropping each later connection while this test keeps
 // holding its port. Closing the server freed the port, and a parallel test's server (the fake GitHub, which answers
 // 404 page not found) could bind it, so the probe read that server's 404 as the build's last answer.
 func TestProbeHealthReportsTheLastAnswer(t *testing.T) {
@@ -60,7 +60,7 @@ func TestProbeHealthReportsTheLastAnswer(t *testing.T) {
 	}
 }
 
-// V0.launcher-unhealthy-flake: probeHealthN stops as soon as it receives maxAnswers non-200 HTTP answers (without
+// probeHealthN stops as soon as it receives maxAnswers non-200 HTTP answers (without
 // waiting for ctx), while transport errors before any answer do not count against maxAnswers.
 func TestProbeHealthStopsAfterMaxAnswers(t *testing.T) {
 	t.Parallel()

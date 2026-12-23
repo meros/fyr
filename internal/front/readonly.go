@@ -1,6 +1,6 @@
 package front
 
-// V0.readonly-client (decision 0042, slice 1): a client the owner switched to
+// decision 0042, slice 1: a client the owner switched to
 // read-only reads everything and changes only its own view. The front that
 // holds its session refuses its writes before it forwards anything, by the
 // class of the call (routeAccess), and names it
@@ -26,7 +26,7 @@ const maxCommandBody = 64 << 20
 
 // devicePrincipal is who a signed-in session acts as: its client, read-only
 // when the owner switched it so, unlocked inside the 5 minutes a passkey gave
-// this session (V0.passkey-unlock).
+// this session.
 func (f *Front) devicePrincipal(d *session.Device) principal.Principal {
 	p := principal.Principal{Kind: principal.KindDevice, ID: d.Client(), How: principal.How(d.How)}
 	if f.opt.Auth != nil && f.opt.Auth.ReadOnly(p.ID) {
@@ -93,7 +93,7 @@ func (f *Front) lockGate(next http.Handler) http.Handler {
 			}
 			json.Unmarshal(body, &cmd)
 			c = access.Kind(cmd.Action)
-			// V0.root-run: a Run as root press that carries the passkey's
+			// a Run as root press that carries the passkey's
 			// answer to the root helper is the one write a locked client
 			// may send; the helper checks the passkey (decision 0051 2).
 			if !allows(c) && !access.RootProof(cmd.Action, cmd.Args) {
@@ -200,7 +200,7 @@ func (f *Front) lockForwards(client string) {
 }
 
 // readOnlyReply answers the read-only switch. Switched on, it says when the
-// client's window to set up its unlock ends (V0.readonly-reopens-setup), so
+// client's window to set up its unlock ends, so
 // the caller sees the window the press opened.
 func readOnlyReply(st *session.Store, c session.ClientRef, on bool) map[string]any {
 	out := map[string]any{"ok": true, "id": c.ID, "device": c.Name, "readOnly": on}

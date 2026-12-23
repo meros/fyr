@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.156 (decision 0030 3.3): the principal is one header on the hop,
+// decision 0030 3.3: the principal is one header on the hop,
 // parsed strictly: a missing or malformed one is never turned into a default.
 func TestHeaderRoundTrip(t *testing.T) {
 	for _, p := range []Principal{
@@ -15,8 +15,8 @@ func TestHeaderRoundTrip(t *testing.T) {
 		{Kind: KindLocal, ID: "owner", How: HowLocal},
 		{Kind: KindInstall, ID: "F7QK-2M9X-AB34-CD56", How: HowLink},
 		{Kind: KindDevice, ID: "anonymous", How: HowNone, Front: "F7QK-2M9X-AB34-CD56"},
-		{Kind: KindDevice, ID: "node:n1", How: HowTailnet, Front: "F7QK-2M9X-AB34-CD56", Access: AccessRead},     // V0.readonly-client
-		{Kind: KindDevice, ID: "node:n1", How: HowTailnet, Front: "F7QK-2M9X-AB34-CD56", Access: AccessUnlocked}, // V0.passkey-unlock
+		{Kind: KindDevice, ID: "node:n1", How: HowTailnet, Front: "F7QK-2M9X-AB34-CD56", Access: AccessRead},
+		{Kind: KindDevice, ID: "node:n1", How: HowTailnet, Front: "F7QK-2M9X-AB34-CD56", Access: AccessUnlocked},
 	} {
 		got, err := Parse(p.Header())
 		if err != nil || got != p {
@@ -37,9 +37,9 @@ func TestParseRefuses(t *testing.T) {
 		"v=1; kind=device; id=d; how=local; how=tailnet", "v=1; kind=device; id=d; how=local; id=e",
 		"v=1; kind=device; id=" + strings.Repeat("a", 65) + "; how=local",
 		"v=1; kind=device; id=d; how=local; x=1", "v=1;kind", "v=1; kind=device; id=d\r\nX: y; how=local",
-		// V0.observe-gone: the legacy principal is gone, and how=none is only Anonymous
+		// the legacy principal is gone, and how=none is only Anonymous
 		"v=1; kind=device; id=legacy; how=legacy", "v=1; kind=device; id=dev_x; how=none", "v=1; kind=install; id=anonymous; how=none",
-		// V0.readonly-client, V0.passkey-unlock: access says read or unlocked, and only of a device
+		// access says read or unlocked, and only of a device
 		"v=1; kind=device; id=d; how=tailnet; access=write", "v=1; kind=device; id=d; how=tailnet; access=full",
 		"v=1; kind=install; id=F7QK-2M9X-AB34-CD56; how=link; access=unlocked", "v=1; kind=local; id=owner; how=local; access=unlocked",
 		"v=1; kind=install; id=F7QK-2M9X-AB34-CD56; how=link; access=read", "v=1; kind=device; id=d; how=tailnet; access=read; access=read",

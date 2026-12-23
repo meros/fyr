@@ -1,4 +1,4 @@
-// Package cli is what Fyr needs from an agent CLI (SPEC 0.5 V0.50, decision
+// Package cli is what Fyr needs from an agent CLI (decision
 // 0015): an Adapter launches a session process with a provider's auth and
 // endpoint, speaks its protocol, says where its sessions live (handover
 // rung 1) and what it can do. Adapters (claudecli, agycli, picli) sit behind this
@@ -92,15 +92,14 @@ type Caps struct {
 	// Models: the CLI's own list for a login (an endpoint lists its own).
 	Models []Model `json:"models,omitempty"`
 	// CredentialVars are the variables that name who the CLI talks to and
-	// as whom. The adapter sets every one the provider needs (V0.50 (2));
+	// as whom. The adapter sets every one the provider needs;
 	// a process must not inherit a stale one from whatever started fyrd,
-	// which would point the agent at that endpoint (or that key) instead
-	// (V0.agent-env, V0.review-hangs (1)). Every launch of the CLI (session,
+	// which would point the agent at that endpoint (or that key) instead. Every launch of the CLI (session,
 	// print, model list, login) starts from launchenv.AgentEnv with them. A
 	// profile's own env still sets them, so a legacy profile keeps working.
 	CredentialVars []string `json:"-"`
 
-	// What the provider registry asks of a CLI (V0.cli-caps): it names no
+	// What the provider registry asks of a CLI: it names no
 	// CLI, it reads these.
 
 	// LoginKind is the UI's kind for a cli-login provider on this CLI
@@ -151,7 +150,7 @@ type Launch struct {
 	Endpoint Endpoint
 	Env      []string // extra KEY=VALUE (legacy profiles, folder direnv, job limits)
 	// Unset are variable names dropped from fyrd's environment before Env is
-	// added (V0.agent-folder-env: variables unset by the folder's .envrc).
+	// added (variables unset by the folder's.envrc).
 	Unset []string
 
 	Model, Effort  string
@@ -160,27 +159,25 @@ type Launch struct {
 	AddDirs        []string
 	PermissionMode string
 	SystemPrompt   string // appended
-	MCPConfigFile  string // a 0600 file with the JSON for Fyr's MCP server (V0.129); "" for none
+	MCPConfigFile  string // a 0600 file with the JSON for Fyr's MCP server; "" for none
 	AllowedTools   []string
 	// DisallowedTools are the CLI's own tools the session may not use
-	// (V0.wakeups-via-watch: its timers, which die with the process).
+	// (its timers, which die with the process).
 	DisallowedTools []string
 	Log             io.Writer
-	// Cgroup: the thread's cgroup directory (V0.80); "" is the daemon's.
+	// Cgroup: the thread's cgroup directory; "" is the daemon's.
 	Cgroup string
-	// Wrap: the command line that starts the CLI in the thread's scope
-	// (V0.agents-unit); nil for none.
+	// Wrap: the command line that starts the CLI in the thread's scope; nil for none.
 	Wrap []string
 	// Runner, when set, starts the process in the launcher's runner, so it
-	// outlives fyrd (V0.90); ProcID names it there and Meta is fyrd's
+	// outlives fyrd; ProcID names it there and Meta is fyrd's
 	// note about it, given back after a restart.
 	Runner *runner.Client
 	ProcID string
 	// RunnerKey: the runner keeps one live process per key (the thread id).
 	RunnerKey string
 	Meta      []byte
-	// Result, when set, hears how a Print run ended, with its usage
-	// (V0.usage-jobs); Print calls it before it returns, also when the run
+	// Result, when set, hears how a Print run ended, with its usage; Print calls it before it returns, also when the run
 	// failed.
 	Result func(TurnEnded)
 }
@@ -205,7 +202,7 @@ type Session interface {
 
 // Backgrounder is a Session whose CLI can move a running foreground tool
 // call to the background without stopping it, so a message reaches the
-// agent at once (V0.background-on-message). CanBackground: the CLI said it
+// agent at once. CanBackground: the CLI said it
 // can; Background answers false when the CLI found no such call.
 type Backgrounder interface {
 	CanBackground() bool
@@ -214,62 +211,61 @@ type Backgrounder interface {
 
 // LinkedSession is a Session backed by a runner.Link (every real CLI session):
 // it exposes the underlying process pipe (for runner detach and forget), runner
-// line sequence acking (V0.90), and process PID (V0.164, V0.176).
+// line sequence acking, and process PID.
 type LinkedSession interface {
 	Pipe() runner.Pipe
 	HandledSeq(seq int64)
 	Pid() int
 }
 
-// Reattacher speaks to a process the runner kept across a restart of fyrd
-// (V0.90). state is what fyrd knows of the thread's session; an adapter
+// Reattacher speaks to a process the runner kept across a restart of fyrd. state is what fyrd knows of the thread's session; an adapter
 // whose protocol carries it all (claude's stream-json) ignores it.
 type Reattacher interface {
 	Reattach(p runner.Pipe, state ReattachState, log io.Writer, h Handlers) (Session, error)
 }
 
 // QueuedMessage is a user message waiting in an adapter's queue across a
-// restart of fyrd (V0.90, V0.agy-reattach-queue).
+// restart of fyrd.
 type QueuedMessage struct {
 	ID      string
 	Content []Msg
 }
 
 // ReattachState is what fyrd knows about a thread's kept session when
-// reattaching after a restart (V0.90, V0.agy-reattach-queue).
+// reattaching after a restart.
 type ReattachState struct {
 	SessionID string
 	Model     string
 	Running   bool
 	// Unsolicited is true when Running is a reactive-wakeup turn that the CLI
-	// started without a session/prompt RPC (V0.agy-reattach-settle).
+	// started without a session/prompt RPC.
 	Unsolicited bool
 	Queued      []QueuedMessage
 	// Reads is what the session said when it started (decision 0048): a
 	// reattached ACP session does not shake hands again, so it learns from
-	// the thread whether it steers (V0.agy-prompt-steer).
+	// the thread whether it steers.
 	Reads Reads
 	// AllowedTools are the launch's AllowedTools: the tools the adapter
 	// answers itself instead of asking. They are not part of the ACP
 	// handshake, so an adapter that reattaches without them asks the owner
-	// for calls the process had never asked about (V0.agy-reattach-allowlist).
+	// for calls the process had never asked about.
 	AllowedTools []string
 	// DisallowedTools are the launch's DisallowedTools, likewise.
 	DisallowedTools []string
 	// MCPServers are the launch's MCPServers: an ACP adapter tells an eager
 	// `mcp_<server>_<tool>` name apart from a flatter name by them, and
-	// without them it guesses (V0.agy-reattach-allowlist).
+	// without them it guesses.
 	MCPServers []Msg
 	// ConfigDir is the provider's auth config folder (e.g. ~/.gemini), so a
-	// reattached adapter can locate its session transcripts (V0.agy-subagents).
+	// reattached adapter can locate its session transcripts.
 	ConfigDir string
 	// Tasks are the thread's running background tasks/subagents at reattach
 	// time, so an adapter that tracks subagents across turns can resume
-	// watching them after a restart (V0.agy-subagents).
+	// watching them after a restart.
 	Tasks []Task
 }
 
-// Listing is what a CLI reported when asked for its models (V0.120): the
+// Listing is what a CLI reported when asked for its models: the
 // catalog to keep, the ids the CLI itself named, and an optional note when
 // the answer fell back to Fyr's known list.
 type Listing struct {
@@ -283,7 +279,7 @@ type ModelLister interface {
 	ListModels(ctx context.Context, l Launch) (Listing, error)
 }
 
-// LoginSpec says how to run an interactive CLI login through Fyr (V0.53).
+// LoginSpec says how to run an interactive CLI login through Fyr.
 type LoginSpec struct {
 	Binary    string   // CLI binary name when no test override is set
 	Args      []string // command arguments
@@ -292,7 +288,7 @@ type LoginSpec struct {
 	Throwaway bool     // run in a private temp folder and store the printed token
 }
 
-// LoginOut is what Fyr reads from a login process's output so far (V0.53).
+// LoginOut is what Fyr reads from a login process's output so far.
 type LoginOut struct {
 	URL    string // sign-in link to show the owner
 	Prompt bool   // waiting for pasted code
@@ -311,7 +307,7 @@ type Loginer interface {
 
 // EndpointLoginer is a Loginer whose login depends on the provider's
 // endpoint settings: pi signs in to one of its many model providers, named in
-// the provider's modelEnv (V0.pi-adapter). Fyr calls these instead of
+// the provider's modelEnv. Fyr calls these instead of
 // LoginSpec and LoginNeed when an adapter has them.
 type EndpointLoginer interface {
 	LoginSpecFor(base []string, configDir string, token bool, e Endpoint) LoginSpec
@@ -363,7 +359,7 @@ type Adapter interface {
 }
 
 // Printer is an adapter that answers one prompt with no tools and no saved
-// session (V0.108: the title call). The prompt goes on stdin; system
+// session (the title call). The prompt goes on stdin; system
 // replaces the CLI's own system prompt.
 type Printer interface {
 	Print(ctx context.Context, l Launch, system, prompt string) (string, error)
@@ -380,7 +376,7 @@ type SessionArchiver interface {
 }
 
 // ErrSessionTooLarge: a session archive exceeds the transfer cap; the
-// handover falls back to rung 2 (decision 0039, V0.trans-host-handover).
+// handover falls back to rung 2 (decision 0039).
 var ErrSessionTooLarge = errors.New("session transcript is too large to transfer")
 
 // EffortFor is the effort to pass for a model: the asked one when the
@@ -405,12 +401,12 @@ func EffortFor(models []Model, model, asked string, defaults ...string) string {
 
 // Prober runs a one-shot request with the launch's appended prompt, MCP
 // config and tool lists, and returns its result message, so Fyr can
-// measure what its prompt and tools add to a request (V0.usage-overhead).
+// measure what its prompt and tools add to a request.
 type Prober interface {
 	Probe(ctx context.Context, l Launch, prompt string) (TurnEnded, error)
 }
 
-// V0.provider-mcp: the MCP servers a provider's CLI keeps in its own config,
+// the MCP servers a provider's CLI keeps in its own config,
 // which every session on that provider starts with. An adapter whose CLI
 // manages them implements MCPManager; Settings shows the section only then.
 

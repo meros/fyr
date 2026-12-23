@@ -1,4 +1,4 @@
-// V0.oom-group-job (#967, decision #970 option A): a kernel OOM whose victim
+// #967, decision #970 option A: a kernel OOM whose victim
 // is a thread's heavy work ends that work's cgroup, never the agent's cli/;
 // fyrd tells the agent, and when systemd-oomd ends a thread's cli/ fyrd ends
 // the rest of that scope. The cgroupfs and /proc are plain directories.

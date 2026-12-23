@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.pr-create-tool, V0.182: pr_create opens a PR without holding e.mu,
+// pr_create opens a PR without holding e.mu,
 // resolves the change's worktree directory, links the PR to the change card,
 // kicks OnPR, and refuses directories outside the thread's folder/worktrees.
 func TestPRCreateTool(t *testing.T) {

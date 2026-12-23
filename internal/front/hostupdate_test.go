@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// V0.host-updates (#154): a host's update state (what it runs, the release
+// a host's update state (what it runs, the release
 // it wants, how far behind, its last update) comes as the frame "update" and
 // shows on that host's row in hosts[], for Settings → Hosts on every device.
 func TestHostUpdateShowsOnItsRow(t *testing.T) {

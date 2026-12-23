@@ -1,6 +1,5 @@
-// SPEC 0.5 V0.86: a queued thread is told when the slot is its own, and a
-// held slot goes back when the run ends. (The agent's slot_acquire and
-// slot_release went with V0.one-tool-vocabulary: the gate admits.)
+// A queued thread is told when the slot is its own, and a held slot goes back
+// when the run ends. The gate admits directly.
 package engine
 
 import (
@@ -82,7 +81,7 @@ func TestV086SlotsOff(t *testing.T) {
 	if out := acquire(e, a, "test"); out != "off" {
 		t.Fatalf("%q", out)
 	}
-	// SPEC 0.5 V0.86 (1): slots 0 answers that heavy jobs are not limited and queues nothing.
+	// slots 0 answers that heavy jobs are not limited and queues nothing.
 	e.UseSlots(slots.New(0))
 	b := bareThread(t, e)
 	for _, id := range []string{a, b} {
@@ -95,7 +94,7 @@ func TestV086SlotsOff(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.86 (3): after a restart a thread that held a slot without a
+// after a restart a thread that held a slot without a
 // live run gives it back after 2 minutes; a queued one is told on its turn.
 func TestV086SlotsAfterRestart(t *testing.T) {
 	t.Parallel()
@@ -123,7 +122,7 @@ func TestV086SlotsAfterRestart(t *testing.T) {
 	}
 }
 
-// SPEC V0.137: the owner reorders the queue with host.slotOrder (owner only,
+// the owner reorders the queue with host.slotOrder (owner only,
 // with a receipt), and the next free slot goes to the thread now first; the
 // self-deploy's priority wait stays ahead and an agent cannot reorder.
 func TestV0137SlotOrderDecidesTheNextGrant(t *testing.T) {
@@ -160,7 +159,7 @@ func TestV0137SlotOrderDecidesTheNextGrant(t *testing.T) {
 	}
 }
 
-// V0.201: a slot outlives the run while a background task may carry the job,
+// a slot outlives the run while a background task may carry the job,
 // and goes back guard.SlotIdle after the task is done. A Monitor or a command gone
 // quiet holds nothing.
 func TestV201AdmissionOutlivesTheRunWhileTheJobRuns(t *testing.T) {

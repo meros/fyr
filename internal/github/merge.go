@@ -16,7 +16,7 @@ import (
 )
 
 // merge merges a PR with gh (the pr.merge effect), only while its head is
-// head (V0.97): GitHub refuses the merge when the head moved.
+// head: GitHub refuses the merge when the head moved.
 func merge(ctx context.Context, gh ghclient.Runner, url, method, head string) (string, error) {
 	canon, ok := core.CanonicalPR(url)
 	if !ok {
@@ -32,7 +32,7 @@ func merge(ctx context.Context, gh ghclient.Runner, url, method, head string) (s
 	return strings.TrimSpace(string(out)), err
 }
 
-// MergeBlock is why the host refuses to merge, or "" (V0.43).
+// MergeBlock is why the host refuses to merge, or "".
 func MergeBlock(d Detail) string {
 	base := d.Base
 	if base == "" {
@@ -63,7 +63,7 @@ func MergeBlock(d Detail) string {
 	case d.MergeState == "BLOCKED" && fails > 1:
 		return fmt.Sprintf("Blocked: %d failing checks", fails)
 	case d.Checked == core.ChecksPending || (d.Checked == "" && len(gating) == 0):
-		// V0.112: a merge waits for CI; no check reported is not green
+		// a merge waits for CI; no check reported is not green
 		// (a detail that was not summed up, with no checks, neither).
 		return waitCI(d)
 	}
@@ -84,7 +84,7 @@ func MergeBlock(d Detail) string {
 	return ""
 }
 
-// waitCI is MergeBlock's refusal while CI has not passed (V0.112).
+// waitCI is MergeBlock's refusal while CI has not passed.
 func waitCI(d Detail) string {
 	on := "the head"
 	if len(d.HeadSha) >= 7 {
@@ -99,7 +99,7 @@ func waitCI(d Detail) string {
 var methods = map[string]bool{"squash": true, "merge": true, "rebase": true}
 
 // MergeChecked reads the PR again and merges it unless MergeBlock refuses
-// or its head is not head, the commit the owner saw (V0.97). The PR tab's
+// or its head is not head, the commit the owner saw. The PR tab's
 // detail of the PR is forgotten after.
 func (c *Client) MergeChecked(ctx context.Context, url, method, head string) (string, error) {
 	defer c.details.Forget(url)
@@ -108,7 +108,7 @@ func (c *Client) MergeChecked(ctx context.Context, url, method, head string) (st
 
 // mergeChecked is MergeChecked on gh.
 //
-// V0.merge-github-trouble: when GitHub's own trouble (a 5xx, a lost
+// when GitHub's own trouble (a 5xx, a lost
 // connection) answers the merge or the read, the merge may still have
 // happened. MergeChecked waits, reads the PR again, and takes a merged PR as
 // the merge's success; an open one is merged again. Only when GitHub fails
@@ -157,7 +157,7 @@ func (c *Client) mergeChecked(ctx context.Context, gh ghclient.Runner, url, meth
 		if why := MergeBlock(d); why != "" {
 			return "", fmt.Errorf("not merged: %s", why)
 		}
-		if sc := c.missingScope(ctx, gh, url, d.HeadSha); sc != "" { // V0.workflow-scope
+		if sc := c.missingScope(ctx, gh, url, d.HeadSha); sc != "" {
 			return "", fmt.Errorf("not merged: %s", core.ScopeBlock(&core.PR{MissingScope: sc}))
 		}
 		out, err := merge(ctx, gh, url, method, d.HeadSha)
@@ -172,7 +172,7 @@ func (c *Client) mergeChecked(ctx context.Context, gh ghclient.Runner, url, meth
 			}
 			failed++
 		case strings.Contains(err.Error(), baseModified) && moved < len(mergeBackoff):
-			// V0.205: another merge landed first; the same head may still merge
+			// another merge landed first; the same head may still merge
 			if !wait(mergeBackoff[moved]) {
 				return out, Friendly(err)
 			}
@@ -184,7 +184,7 @@ func (c *Client) mergeChecked(ctx context.Context, gh ghclient.Runner, url, meth
 }
 
 // githubFailed is the refusal of a merge GitHub's trouble stopped tries
-// times (V0.merge-github-trouble), with the first line of its last answer.
+// times, with the first line of its last answer.
 func githubFailed(err error, tries int) error {
 	line := strings.TrimSpace(err.Error())
 	if i := strings.IndexByte(line, '\n'); i >= 0 {
@@ -196,8 +196,7 @@ func githubFailed(err error, tries int) error {
 	return fmt.Errorf("not merged: %s: GitHub answered with its own error on %d tries, and the PR is still open (%s)", core.GitHubFailed, tries, line)
 }
 
-// GitHubTrouble reports an error that is GitHub's own passing trouble
-// (V0.merge-github-trouble): a 5xx, GraphQL's "Something went wrong", or a
+// GitHubTrouble reports an error that is GitHub's own passing trouble: a 5xx, GraphQL's "Something went wrong", or a
 // connection that failed or timed out. A refusal (a conflict, a rule, a 4xx),
 // a rate limit or a failed login is not: trying again does not help those.
 func GitHubTrouble(err error) bool {
@@ -228,13 +227,13 @@ var troubleWords = []string{
 }
 
 // troubleBackoff is the wait before each further read after GitHub's
-// trouble (V0.merge-github-trouble): 4 tries over about 50 s, so a short
+// trouble: 4 tries over about 50 s, so a short
 // outage passes and a long one fails within a minute.
 var troubleBackoff = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second}
 
 // baseModified is GitHub's refusal when the base moved during a merge.
 const baseModified = "Base branch was modified"
 
-// mergeBackoff is the wait before each further try of such a merge (V0.205):
+// mergeBackoff is the wait before each further try of such a merge:
 // 3 tries in all.
 var mergeBackoff = []time.Duration{2 * time.Second, 5 * time.Second}

@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// providerHarness runs the fake CLI under provider-made profiles (V0.50).
+// providerHarness runs the fake CLI under provider-made profiles.
 func providerHarness(t *testing.T, profiles map[string]provider.Profile) *harness {
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "fyr.db"))
@@ -37,7 +37,7 @@ func providerHarness(t *testing.T, profiles map[string]provider.Profile) *harnes
 	return h
 }
 
-// SPEC 0.5 V0.50 (2)(6): an endpoint provider starts the CLI binary with
+// an endpoint provider starts the CLI binary with
 // the endpoint, its key from the secret store and no effort for a model
 // without one; a Claude account passes the thread's effort; an endpoint
 // without a key does not start.
@@ -86,7 +86,7 @@ func TestProviderLaunch(t *testing.T) {
 	}
 }
 
-// V0.agent-env: an agent process never inherits a credential or endpoint
+// an agent process never inherits a credential or endpoint
 // variable from whoever started fyrd. A stale ANTHROPIC_BASE_URL in fyrd's
 // environment used to reach an account's process, which then talked to that
 // endpoint instead of the account.

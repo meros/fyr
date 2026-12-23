@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.164 section 10, V0.process-tree-hosts: a host without the cgroup tree (macOS, Linux
+// a host without the cgroup tree (macOS, Linux
 // without delegation) reads each thread from the process tree under its CLI:
 // what it uses, the job a slot runs, the roots of undeclared work, and which
 // processes to stop under the memory guard (procstop.go).
@@ -64,8 +64,8 @@ func Under(kids map[int][]int, root int) []int {
 // RootsWith are the job roots under cli for work that began at cut or later:
 // the processes started since whose parent is older (ReadRootsWith without a
 // cgroup), and a Bash shell of the CLI started before that holds at least
-// minOld bytes (V0.freeze-old-work; 0 takes none). It skips roots whose
-// subtree holds a service (V0.services-not-jobs). A detached job left the
+// minOld bytes (0 takes none). It skips roots whose
+// subtree holds a service. A detached job left the
 // tree under the CLI and is not seen here.
 func (t ProcTable) RootsWith(cli int, cut time.Time, minOld uint64, service func(string) bool) []Root {
 	if _, ok := t[cli]; !ok {

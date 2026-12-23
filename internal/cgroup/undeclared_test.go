@@ -1,4 +1,4 @@
-// V0.164 section 12.1: the sampler feeds the detector each thread's working set (not its page cache), and never
+// the sampler feeds the detector each thread's working set (not its page cache), and never
 // the probe's or the deploy's cgroup. The detector's own rules are tested in internal/learn.
 package cgroup
 
@@ -22,7 +22,7 @@ type sim struct {
 	cap  resource.Capacity
 	cfg  learn.UndeclaredConfig
 	adm  map[string]bool
-	gone map[string]bool // V0.episode-frozen: frozen work whose processes ended
+	gone map[string]bool // frozen work whose processes ended
 	ends []learn.Episode
 }
 

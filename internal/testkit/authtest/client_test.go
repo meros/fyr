@@ -1,6 +1,6 @@
 package authtest_test
 
-// V0.one-client-per-device: a phone is one entry however many sessions it has,
+// a phone is one entry however many sessions it has,
 // and signing it out on one install ends it on every install.
 
 import (
@@ -86,7 +86,7 @@ func deviceStatements(t *testing.T, n *authtest.MeshNode) (c int) {
 
 // signIn opens the phone's browser at an install with no cookie, and uses the
 // session it gets. A node the install has not approved waits: the owner
-// approves its code at n, as from the shell (V0.observe-gone).
+// approves its code at n, as from the shell.
 func signIn(t *testing.T, n *authtest.MeshNode, s *authtest.Serve, agent string) string {
 	t.Helper()
 	r := status(t, s.URL, authtest.Request{Path: "/api/front/state", Header: map[string]string{"User-Agent": agent}})

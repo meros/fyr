@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// SPEC V0.run-card-keeps-run: a thread keeps its last runs, but never drops a
+// a thread keeps its last runs, but never drops a
 // standing card's last run. A card whose run was dropped looked fresh again:
 // it came back to the dock with a plain Run, and each press there brought the
 // next one back, so cards that had already run ran again without the owner's
@@ -87,9 +87,9 @@ func TestRunCardKeepsItsRunPastTheRunsCap(t *testing.T) {
 	}
 }
 
-// SPEC V0.run-card-keeps-run (2): the host asks for the confirmation too. A
+// the host asks for the confirmation too. A
 // request whose last run succeeded runs again only with again: true, which the
-// card sends after Fyr's confirmation (V0.run-card-rerun). A failed one runs
+// card sends after Fyr's confirmation. A failed one runs
 // again from its button.
 func TestRunCardRerunNeedsConfirmation(t *testing.T) {
 	t.Parallel()
@@ -109,7 +109,7 @@ func TestRunCardRerunNeedsConfirmation(t *testing.T) {
 	}
 }
 
-// SPEC V0.run-card-keeps-run (3): the action event of a press records its
+// the action event of a press records its
 // commandId, beside the actor and the front.
 func TestActionEventRecordsCommandID(t *testing.T) {
 	t.Parallel()

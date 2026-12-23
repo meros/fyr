@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// V0.usage-ledger: a result in the shape claude 2.1.3xx writes (the numbers
+// a result in the shape claude 2.1.3xx writes (the numbers
 // are made up).
 const resultFixture = `{"type":"result","subtype":"success","uuid":"u-1","session_id":"s-1","num_turns":2,
  "usage":{"input_tokens":6,"cache_creation_input_tokens":1659,"cache_read_input_tokens":157490,"output_tokens":220,
@@ -61,7 +61,7 @@ func TestUsageWithoutSplit(t *testing.T) {
 	}
 }
 
-// V0.usage-jobs: Print reads `claude -p --output-format json`, gives the
+// Print reads `claude -p --output-format json`, gives the
 // result to Launch.Result and returns its text; an errored result is an
 // error; output that is not a result is the answer as it is.
 func TestPrintReadsTheJSONResult(t *testing.T) {
@@ -87,7 +87,7 @@ func TestPrintReadsTheJSONResult(t *testing.T) {
 	}
 }
 
-// V0.usage-overhead: a calibration run adds only what Fyr adds to a thread.
+// a calibration run adds only what Fyr adds to a thread.
 func TestProbeArgs(t *testing.T) {
 	got := strings.Join(probeArgs(cli.Launch{Model: "m", MCPConfigFile: "/f", AllowedTools: []string{"mcp__fyr"}, DisallowedTools: []string{"CronCreate"}, SystemPrompt: "P"}), "|")
 	want := "-p|--output-format|json|--no-session-persistence|--setting-sources||--strict-mcp-config|--model|m|--mcp-config|/f|--allowedTools|mcp__fyr|--disallowedTools|CronCreate|--append-system-prompt|P"

@@ -1,6 +1,6 @@
 package cgroup
 
-// V0.freeze-all: the owner freezes all work on this host. Every thread's
+// the owner freezes all work on this host. Every thread's
 // cgroup leaves (cli/, job/, undeclared/) are frozen, the agent CLI with its
 // work, and thawed again on the owner's press. The guard keeps its own
 // freezes meanwhile: a guard thaw of a leaf the owner froze is remembered and
@@ -141,7 +141,7 @@ func readFreeze(dir string) bool {
 const stopAll = "all/"
 
 // FreezeAll stops every thread's process tree, its CLI first, on a host
-// without the cgroup tree (V0.freeze-all). Idempotent; a later call stops
+// without the cgroup tree. Idempotent; a later call stops
 // what started since. It returns the number of threads stopped by this call.
 func (p *ProcStops) FreezeAll() int {
 	if !p.ready() {

@@ -1,6 +1,6 @@
 package core
 
-// Run requests (SPEC V0.149): a command the agent wants the owner to run is
+// Run requests: a command the agent wants the owner to run is
 // a thread action with the exact shell text, why and root, shown as a Run
 // card. The owner's press runs it (action.run), Stop stops it
 // (action.stop), Not now removes it (action.dismiss); its output streams
@@ -23,8 +23,7 @@ const (
 	KindActionStop    = "action.stop"
 	KindActionDismiss = "action.dismiss"
 	KindActionOutput  = "action.output"
-	// KindActionLong: a pressed run request still runs after LongRunAfter
-	// (V0.run-long-notice).
+	// KindActionLong: a pressed run request still runs after LongRunAfter.
 	KindActionLong = "action.long"
 
 	// EventRunRequested marks where in the log the agent asked.
@@ -56,15 +55,14 @@ type RunRequestArgs struct {
 	Root       bool   `json:"root,omitempty"`
 	Cwd        string `json:"cwd,omitempty"`
 	TimeoutSec int    `json:"timeoutSec,omitempty"`
-	// Optional: nothing waits on it; a chip, not Your move (V0.next-step-chips).
+	// Optional: nothing waits on it; a chip, not Your move.
 	Optional bool `json:"optional,omitempty"`
 	// Settle: the command is the agent's last step; its exit 0 delivers the
-	// thread's work (V0.delivered). SettleAuto is the project's setting,
+	// thread's work. SettleAuto is the project's setting,
 	// read by the engine at the request.
 	Settle     bool `json:"settle,omitempty"`
 	SettleAuto bool `json:"settleAuto,omitempty"`
-	// Alongside keeps the agent's earlier cards that wait on the owner
-	// (V0.run-card-replaces): without it a new card replaces them.
+	// Alongside keeps the agent's earlier cards that wait on the owner: without it a new card replaces them.
 	Alongside bool `json:"alongside,omitempty"`
 }
 
@@ -110,7 +108,7 @@ func reduceRunRequest(r Rec, in Input, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	// V0.run-card-slots: the cards this one replaces hold no slot for it.
+	// the cards this one replaces hold no slot for it.
 	skip := map[string]bool{}
 	for _, o := range r.T.Offers {
 		if replaces(a, o, "", r.T) {
@@ -135,7 +133,7 @@ func reduceRunRequest(r Rec, in Input, now time.Time) (Result, error) {
 		}
 		res.Reply = rep
 	}
-	// V0.run-card-replaces: each replaced card's place says so; the agent
+	// each replaced card's place says so; the agent
 	// did it, so it gets no notice beyond the tool's reply.
 	evs := make([]Event, 0, len(replaced)+len(res.Events))
 	for _, old := range replaced {
@@ -147,11 +145,12 @@ func reduceRunRequest(r Rec, in Input, now time.Time) (Result, error) {
 }
 
 // replaceWaiting removes the agent's earlier run requests that wait on the
-// owner and never ran, and returns them (V0.run-card-replaces): a new card
+// owner and never ran, and returns them: a new card
 // that waits on the owner replaces them, so the dock never offers an old
 // command the agent has moved past. An optional request (a chip) and one
 // asked alongside replace nothing; the playbook's own deploy card
-// (V0.playbook-moments) stays.
+//
+//	stays.
 func replaceWaiting(t *Thread, a RunRequestArgs, newID string) []ActionSpec {
 	if a.Optional || a.Alongside {
 		return nil
@@ -181,13 +180,13 @@ func replaces(a RunRequestArgs, o ActionSpec, newID string, t *Thread) bool {
 const PlaybookDeployPrefix = "deploy-"
 
 // openRunRequest puts a's Run card on the thread: the agent's run_request,
-// or Fyr's own for a stage's deploy command (V0.playbook-moments).
+// or Fyr's own for a stage's deploy command.
 func openRunRequest(t *Thread, a RunRequestArgs, now time.Time, skip map[string]bool) (Result, error) {
 	if err := checkRequest(a); err != nil {
 		return Result{}, err
 	}
 	h, _ := HolderOf(t, OnThread)
-	// V0.run-cards-new-card: a request is always a new card. The agent's id names it, but one already taken (a card
+	// a request is always a new card. The agent's id names it, but one already taken (a card
 	// that stands, or one that ran) gets a number, so asking again never updates the card the owner already sees.
 	base := strings.TrimSpace(a.ID)
 	if base == "" {
@@ -195,7 +194,7 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time, skip map[string]
 	}
 	id := base
 	if a.ID == "" || h.Find(id) != nil || lastRunOf(h.Runs, id, OnThread) != nil {
-		// V0.run-card-slots: one above the highest number in use, never a
+		// one above the highest number in use, never a
 		// gap a dropped or replaced card left: a card stands at the first
 		// place its id was asked in the log.
 		n := 0
@@ -224,7 +223,7 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time, skip map[string]
 		return Result{}, err
 	}
 	t.ActivityAt = now
-	// V0.run-cards-in-conversation: the log says when it was asked, so its
+	// the log says when it was asked, so its
 	// card stands at that place in the conversation.
 	return Result{Reply: OfferReply{Label: label, Where: OnThread},
 		Events: []Event{{EventRunRequested, map[string]any{"on": OnThread, "action": id}}}}, nil
@@ -245,8 +244,8 @@ func usedIDs(h Holder) []string {
 }
 
 // PendingRequest is the thread's oldest run request that never ran, or
-// nil: it puts the thread in Needs you (V0.149 (5)). An optional one waits
-// on nobody (V0.next-step-chips (3)).
+// nil: it puts the thread in Needs you. An optional one waits
+// on nobody.
 func PendingRequest(t *Thread) *ActionSpec {
 	for i := range t.Offers {
 		a := &t.Offers[i]
@@ -258,7 +257,7 @@ func PendingRequest(t *Thread) *ActionSpec {
 }
 
 // RunningRequest is the thread's run request whose command is running now, or
-// nil (V0.waiting-for-command): the agent waits on it, so the thread is not
+// nil: the agent waits on it, so the thread is not
 // finished.
 func RunningRequest(t *Thread) *ActionSpec {
 	for i := range t.Offers {
@@ -354,7 +353,7 @@ type ActionLongArgs struct {
 
 // reduceLong: a run request the owner pressed still runs after
 // LongRunAfter, so the agent hears now that it started, and its result
-// later (V0.run-long-notice). A run that ended meanwhile says nothing more.
+// later. A run that ended meanwhile says nothing more.
 func reduceLong(r Rec, in Input, now time.Time) (Result, error) {
 	a, err := argsOf[ActionLongArgs](in)
 	if err != nil {
@@ -390,7 +389,7 @@ func init() {
 }
 
 // requestResultText is the agent's notice of a run request's result: the
-// exit code and the output's tail (V0.149 (6)).
+// exit code and the output's tail.
 func requestResultText(why string, root, ok bool, exit int, out string) string {
 	how := "ran"
 	if root {
@@ -414,7 +413,7 @@ func requestResultText(why string, root, ok bool, exit int, out string) string {
 	return s + "\n```\n" + strings.ReplaceAll(tail, "```", "'''") + "\n```"
 }
 
-// The prose commands of an agent message (V0.149 (8)): a fenced block whose
+// The prose commands of an agent message: a fenced block whose
 // lines start with "! " (Claude Code's convention), or a shell block after
 // a line that asks the owner to run it. The client finds the same blocks
 // (web/src/runcard.ts).
@@ -467,7 +466,7 @@ func lastLines(s string, n int) string {
 // to run a command.
 const ProseCommandText = "You asked the owner to run a command in your message. The owner cannot run it there, least of all on the phone. Call " + toolname.Prefix + toolname.RunRequest + " {command, why, root?} instead: Fyr shows a Run card and sends you the exit code and the output. Put several commands in one script; use root: true instead of sudo."
 
-// runRequestNotices: an agent message with a prose command (V0.149 (8)).
+// runRequestNotices: an agent message with a prose command.
 func runRequestNotices(r Reduced) []Notice {
 	if r.In.Kind != KindDigest {
 		return nil
@@ -503,9 +502,9 @@ func assistantText(data any) string {
 }
 
 // withActor records the actor and front that sent an owner Input on its
-// event, matching command events (V0.run-card-rerun), and its commandId.
+// event, matching command events, and its commandId.
 func withActor(ev map[string]any, in Input) map[string]any {
-	if in.CmdID != "" { // V0.run-card-keeps-run (3)
+	if in.CmdID != "" {
 		ev["commandId"] = in.CmdID
 	}
 	if in.Actor != "" {
@@ -519,7 +518,7 @@ func withActor(ev map[string]any, in Input) map[string]any {
 
 // pressData is an action event's data: the press, or with ended its
 // result. A run request's carries its command, why and root, so the
-// thread's log records what ran (V0.149 (6)).
+// thread's log records what ran.
 func pressData(on, title string, a ActionSpec, more map[string]any) map[string]any {
 	d := map[string]any{"on": on, "title": title, "action": a.ID, "label": a.Label, "run": a.Run}
 	if more["ended"] != true {
@@ -535,7 +534,7 @@ func pressData(on, title string, a ActionSpec, more map[string]any) map[string]a
 }
 
 // DropStaleSteps removes the thread's optional next steps when a new run
-// starts (V0.next-step-chips (3)): the actions the agent offered on the
+// starts: the actions the agent offered on the
 // thread (a prompt, or a script from before this version) and the optional
 // run requests that never ran belong to the message they stood under. A
 // request that waits on the owner, and any that ran, stay.

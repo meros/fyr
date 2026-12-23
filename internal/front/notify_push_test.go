@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// V0.notification-polish: a thread that finishes, starts again and finishes
+// a thread that finishes, starts again and finishes
 // inside the wait sends one push, not one per finish.
 func TestFrontPushesOnceForATurnThatEndsTwice(t *testing.T) {
 	t.Parallel()
@@ -59,7 +59,7 @@ func TestFrontPushesOnceForATurnThatEndsTwice(t *testing.T) {
 	}
 }
 
-// V0.quota-reset-wake: when a host reports a quota reset for a thread, the
+// when a host reports a quota reset for a thread, the
 // front pushes after NotifyDelay if the thread still waits, and stays silent
 // if the thread resumed working.
 func TestFrontPushesOnQuotaResetWhenThreadStillWaits(t *testing.T) {

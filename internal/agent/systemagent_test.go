@@ -38,7 +38,7 @@ func systemManager(s core.SystemAgents) *Manager {
 	})
 }
 
-// V0.115 (3): with no setting a system job runs Haiku on the host's default
+// with no setting a system job runs Haiku on the host's default
 // provider; the setting picks the provider and the model, per job.
 func TestSystemAgent(t *testing.T) {
 	t.Parallel()
@@ -60,7 +60,7 @@ func TestSystemAgent(t *testing.T) {
 	}
 }
 
-// V0.115 (4): a provider or model that cannot run fails the job with a reason;
+// a provider or model that cannot run fails the job with a reason;
 // it never falls back to another provider or to a bigger model.
 func TestSystemAgentFailsVisibly(t *testing.T) {
 	t.Parallel()
@@ -89,7 +89,7 @@ func TestSystemAgentFailsVisibly(t *testing.T) {
 	}
 }
 
-// V0.117: with no setting, a title on the live Claude login (no Haiku in its
+// with no setting, a title on the live Claude login (no Haiku in its
 // stored list) runs on claude-haiku-5-5.
 func TestSystemAgentDefaultOnAStoredClaudeLogin(t *testing.T) {
 	t.Parallel()

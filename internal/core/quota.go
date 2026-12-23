@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// V0.quota-wait: a run the provider's quota stopped is a wait, not a
+// a run the provider's quota stopped is a wait, not a
 // failure the owner fixes and not a finished turn. The thread is Waiting in
 // Working until the reset the notice names, and then it is the owner's again
-// (Retry, a message, or the wake thread.wakeOnQuota arms, V0.quota-reset-wake).
+// (Retry, a message, or the wake thread.wakeOnQuota arms).
 //
 // The two CLIs say it differently: claude ends the run with an error whose
 // text is the notice ("You've hit your weekly limit · resets …"), agy ends it
@@ -23,7 +23,7 @@ import (
 // snoozedone.go).
 const ClassQuota = "quota"
 
-// V0.quota-auto-continue: automatic continuation parameters and loop bounds.
+// automatic continuation parameters and loop bounds.
 const (
 	// QuotaResumeBuffer waits briefly past the notice's exact reset second so
 	// the provider's quota clock has rolled over before Fyr resumes the thread.
@@ -85,7 +85,7 @@ func QuotaResumeAt(t *Thread) *time.Time {
 	if !QuotaStopped(t) || t.QuotaResumes >= MaxQuotaAutoResumes {
 		return nil
 	}
-	reset := quotaUntil(t) // V0.quota-account-out: the account's reset
+	reset := quotaUntil(t) // the account's reset
 	if reset == nil {
 		return nil
 	}
@@ -101,9 +101,9 @@ func QuotaResumeAt(t *Thread) *time.Time {
 }
 
 // QuotaCanAutoContinue reports whether t is eligible to auto-continue at
-// QuotaResumeAt (V0.quota-auto-continue): quota-stopped with a resume time,
+// QuotaResumeAt: quota-stopped with a resume time,
 // awake, idle, and not blocked on a decision or handover. An unread message in
-// the outbox does not block it (V0.quota-reset-zone): the message that met the
+// the outbox does not block it: the message that met the
 // limit is itself unread, and the next process takes it.
 func QuotaCanAutoContinue(t *Thread) bool {
 	return !t.Asleep() && !t.Running && t.Starting == nil && t.Handover == nil &&
@@ -112,13 +112,12 @@ func QuotaCanAutoContinue(t *Thread) bool {
 
 // QuotaWaitText is the Waiting reason of a thread whose quota is out, or "":
 // "Out of quota until 18:41 · nothing to do", the notice's own time (QuotaReset) in
-// the host's local time, as V0.143's. While auto-continue is armed, the thread
-// stays Waiting across the reset buffer until KindClock resumes it
-// (V0.quota-auto-continue); once loop protection stops auto-continuing, it
+// the host's local time. While auto-continue is armed, the thread
+// stays Waiting across the reset buffer until KindClock resumes it; once loop protection stops auto-continuing, it
 // returns "" so the thread surfaces as Failed in Needs you.
 func QuotaWaitText(t *Thread, now time.Time) string {
 	if w := heldWaitText(t, now); w != "" {
-		return w // V0.quota-account-out: the owner's message waits for the reset
+		return w // the owner's message waits for the reset
 	}
 	if !QuotaStopped(t) || t.QuotaResumes >= MaxQuotaAutoResumes {
 		return ""
@@ -141,7 +140,7 @@ func QuotaWaitText(t *Thread, now time.Time) string {
 	return "Out of quota · waiting for the reset"
 }
 
-// QuotaUntilText is a quota wait in Fyr's voice (V0.error-voice): what
+// QuotaUntilText is a quota wait in Fyr's voice: what
 // happened and that the owner has nothing to do, "Out of quota until 18:41 ·
 // nothing to do".
 func QuotaUntilText(reset, now time.Time) string {
@@ -150,7 +149,7 @@ func QuotaUntilText(reset, now time.Time) string {
 
 // FailureReason formats t.Failure for owner-facing views (Attention and
 // fyr_state). For a ClassQuota failure that surfaces as Failed, it avoids
-// leaking a stale relative "Resets in …" countdown (V0.quota-auto-continue).
+// leaking a stale relative "Resets in …" countdown.
 func FailureReason(t *Thread, now time.Time) string {
 	if t.Failure == nil {
 		return ""
@@ -177,7 +176,7 @@ func FailureReason(t *Thread, now time.Time) string {
 // quotaContinueAfter runs inside Reduce on KindClock: when a quota-stopped
 // thread reaches QuotaResumeAt, it clears the quota failure, marks the thread
 // Starting, records the auto-resume attempt, and emits quota.continued so the
-// agent feed wakes the agent (V0.quota-auto-continue).
+// agent feed wakes the agent.
 func quotaContinueAfter(t *Thread, in Input, now time.Time) []Event {
 	if in.Kind != KindClock || !QuotaCanAutoContinue(t) {
 		return nil

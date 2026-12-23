@@ -1,4 +1,4 @@
-// SPEC 0.5 V0.182: fyrd's listeners go through one helper; the old host
+// fyrd's listeners go through one helper; the old host
 // listeners still come and go with the peer way in's mode (decision 0030 5.1).
 package main
 

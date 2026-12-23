@@ -1,16 +1,15 @@
 package resource
 
-// V0.job-limits, V0.guard-finish: what a job's limits are decided from, and
+// what a job's limits are decided from, and
 // the decision. The policy (internal/guard's JobLimit) decides the values;
 // the mechanism reads the inputs and writes the memory.high and cpu.max.
 
-// HoldMargin is how far above its learned peak a job may go unthrottled
-// (V0.job-limits); a job that hit its limit or stalled is raised to its use
+// HoldMargin is how far above its learned peak a job may go unthrottled; a job that hit its limit or stalled is raised to its use
 // times this.
 const HoldMargin = 1.25
 
 // UnknownShare caps an unknown class's memory.high at this share of the
-// agents' memory budget; GOMEMLIMIT takes the same share (V0.job-limits).
+// agents' memory budget; GOMEMLIMIT takes the same share.
 const UnknownShare = 0.5
 
 // JobSize is what a job's class has learned; Known is false before its first
@@ -51,7 +50,7 @@ type LimitAsk struct {
 	// (the mechanism's reading); Current is its memory now.
 	Stalled bool
 	Current uint64
-	// Turns: its parts take turns (V0.guard-tidy).
+	// Turns: its parts take turns.
 	Turns bool
 	// Page is the host's page size; a memory.high is whole pages.
 	Page uint64

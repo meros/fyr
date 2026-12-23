@@ -38,14 +38,13 @@ type Thread struct {
 	Attention   core.Attention    `json:"attention"`
 	View        *View             `json:"view"`
 	Unavailable map[string]string `json:"unavailable"`
-	// NewProject is what "New project from this thread" starts with (V0.30,
-	// V0.55).
+	// NewProject is what "New project from this thread" starts with.
 	NewProject *NewProject `json:"newProject,omitempty"`
 	// QuietUntil is the end of the quiet hours of the thread's project, while
-	// they hold (V0.46).
+	// they hold.
 	QuietUntil *time.Time `json:"quietUntil,omitempty"`
 	// PushQuiet: the attention state is only an auto-merge at work, so it
-	// sends no push (V0.200).
+	// sends no push.
 	PushQuiet bool `json:"pushQuiet,omitempty"`
 	// PR is the main change's PR, for the PR chip and tab (#32); the PR
 	// itself lives on its change.
@@ -63,17 +62,15 @@ type Thread struct {
 	SettleWhenDone   bool           `json:"settleWhenDone,omitempty"`
 	SettleWhenMerged bool           `json:"settleWhenMerged,omitempty"`
 	SettleWhen       *core.SettleOn `json:"settleWhen,omitempty"`
-	// Wakes are the agent's armed wake-ups, soonest first
-	// (V0.wakeups-via-watch): its watches on a time.
+	// Wakes are the agent's armed wake-ups, soonest first: its watches on a time.
 	Wakes []core.WakeUp `json:"wakes,omitempty"`
-	// Waits are all the agent's armed watches (V0.waits-strip), soonest wake-up first.
+	// Waits are all the agent's armed watches, soonest wake-up first.
 	Waits []core.Wait `json:"waits,omitempty"`
-	// QuotaAccount is the account the thread waits on for quota
-	// (V0.quota-account-out): threads with one key are handed over together.
+	// QuotaAccount is the account the thread waits on for quota: threads with one key are handed over together.
 	QuotaAccount string `json:"quotaAccount,omitempty"`
 	// Settle shadows thread.settle, whose time and Rules the fields above
 	// carry; it keeps what the agent delivered when the thread settled on
-	// its word (V0.delivered), which the settled row shows (V0.delivery-row).
+	// its word, which the settled row shows.
 	Settle *Settled `json:"settle,omitempty"`
 	// Feed shadows thread.feed: the notices are the agent's (#47).
 	Feed *struct{} `json:"feed,omitempty"`
@@ -81,19 +78,17 @@ type Thread struct {
 	// (#35), each record once with the threads that show it.
 	Changes []ChangeView `json:"changes,omitempty"`
 	// RootPrompt is why a root run request cannot ask for the owner's
-	// password on the thread's host, or "" (V0.149 (4)); set only when the
+	// password on the thread's host, or ""; set only when the
 	// thread has one.
 	RootPrompt string `json:"rootPrompt,omitempty"`
-	// Usage is the thread's tokens so far, from the host's usage ledger
-	// (V0.usage-ledger); absent before its first counted result.
+	// Usage is the thread's tokens so far, from the host's usage ledger; absent before its first counted result.
 	Usage *Usage `json:"usage,omitempty"`
-	// Cold: the host keeps the thread as its row only
-	// (V0.cold-threads-engine); the fields of a row are set and the rest
+	// Cold: the host keeps the thread as its row only; the fields of a row are set and the rest
 	// are left out. GET /api/threads/{id} gives the whole thread.
 	Cold bool `json:"cold,omitempty"`
 }
 
-// Settled is what a settled thread delivered and why (V0.delivery-row).
+// Settled is what a settled thread delivered and why.
 type Settled struct {
 	Delivery *core.Delivery `json:"delivery,omitempty"`
 	Why      string         `json:"why,omitempty"`
@@ -108,7 +103,7 @@ func SettledOf(t *core.Thread) *Settled {
 	return &Settled{Delivery: t.Settle.Delivery, Why: t.Settle.Why}
 }
 
-// Usage is a sum of tokens by kind (V0.usage-ledger, decision 0041).
+// Usage is a sum of tokens by kind (decision 0041).
 // Thinking is part of Output; Total is a plain sum of the kinds, a count
 // and not a weight.
 type Usage struct {
@@ -127,28 +122,26 @@ type View struct {
 	*core.View
 	SnoozeUntil *time.Time `json:"snoozeUntil,omitempty"`
 	SnoozedAt   *time.Time `json:"snoozedAt,omitempty"`
-	// SnoozeWhenDone: the snooze lasts until work is done (V0.185);
+	// SnoozeWhenDone: the snooze lasts until work is done;
 	// SnoozeUntil is then its maximum time.
 	SnoozeWhenDone bool `json:"snoozeWhenDone,omitempty"`
 	// SnoozeWait: the snooze lasts until this wait of the agent's ends, in
-	// the strip's words (V0.snooze-every-wait); SnoozeUntil is then its
+	// the strip's words; SnoozeUntil is then its
 	// maximum time.
 	SnoozeWait string `json:"snoozeWait,omitempty"`
 }
 
-// NewProject is what "New project from this thread" starts with (SPEC 0.5
-// V0.30, V0.55): the thread's folder and its name.
+// NewProject is what "New project from this thread" starts with: the thread's folder and its name.
 type NewProject struct {
 	Name   string `json:"name"`
 	Folder string `json:"folder"`
 }
 
-// Project is a project as clients see it (SPEC 0.5 V0.23).
+// Project is a project as clients see it.
 type Project struct {
 	core.Project
 	// Profile, Model and Effort are the first Primary entry of the project's
-	// providers, for a client that reads them at the top level
-	// (V0.providers-one-form).
+	// providers, for a client that reads them at the top level.
 	Profile string `json:"profile,omitempty"`
 	Model   string `json:"model,omitempty"`
 	Effort  string `json:"effort,omitempty"`
@@ -157,7 +150,7 @@ type Project struct {
 	Rev      int64     `json:"rev"`
 	Threads  int       `json:"threads"`
 	LastUsed time.Time `json:"lastUsed"`
-	// QuietUntil is the end of the quiet hours the project is in (V0.46).
+	// QuietUntil is the end of the quiet hours the project is in.
 	QuietUntil *time.Time `json:"quietUntil,omitempty"`
 	// Repo is the folder's normalised git origin, read from its .git/config;
 	// the client suggests linking projects that have the same (decision 0034).
@@ -169,63 +162,60 @@ type Project struct {
 
 // State is GET /api/state (docs/API-v0.md). A host fills it with its own
 // records (T api.Thread, P api.Project, F its profiles); a front with its
-// hosts' records as it got them, stamped with their host, and Hosts (V0.51,
-// V0.54).
+// hosts' records as it got them, stamped with their host, and Hosts.
 type State[T, P, F any] struct {
 	Now     time.Time `json:"now"`
 	User    string    `json:"user"`
 	BuildID string    `json:"buildId"`
 	Host    string    `json:"host"`
-	// HostID is the install's key id (V0.124, decision 0026): a host's own,
+	// HostID is the install's key id (decision 0026): a host's own,
 	// or, in a front's merged state, the front's install.
 	HostID   string   `json:"hostId,omitempty"`
 	Threads  []T      `json:"threads"`
 	Actions  []Action `json:"actions"`
 	Profiles []F      `json:"profiles"`
 	Projects []P      `json:"projects"`
-	// Partial: ?since=REV listed only the threads changed after REV (V0.38).
+	// Partial: ?since=REV listed only the threads changed after REV.
 	Partial bool `json:"partial"`
 	// Index: `?index=1` answers it in place of the threads: every thread the host
-	// has, as id, rev and attention state (V0.state-index). `?ids=a,b` answers
+	// has, as id, rev and attention state. `?ids=a,b` answers
 	// those threads only, also Partial.
 	Index []IndexEntry `json:"index,omitempty"`
-	// Deploy is the deploy progress to show (V0.39), or nil.
+	// Deploy is the deploy progress to show, or nil.
 	Deploy any `json:"deploy"`
-	// Stall is the host's newest stall of the last 24 h (V0.147), or nil.
+	// Stall is the host's newest stall of the last 24 h, or nil.
 	Stall any `json:"stall,omitempty"`
-	// Stalls are a front's hosts' stalls, each with its host (V0.147).
+	// Stalls are a front's hosts' stalls, each with its host.
 	Stalls []any `json:"stalls,omitempty"`
-	// Trains are the host's merge trains (V0.merge-train): the running one
+	// Trains are the host's merge trains: the running one
 	// and the ended ones still shown.
 	Trains any `json:"trains,omitempty"`
-	// Goals are the host's goals with their points' states
-	// (V0.goals-record): the open ones and those finished in the last 30 days.
+	// Goals are the host's goals with their points' states: the open ones and those finished in the last 30 days.
 	Goals []core.GoalView `json:"goals,omitempty"`
-	// Hosts are a front's hosts (V0.51); a host sends none.
+	// Hosts are a front's hosts; a host sends none.
 	Hosts []Host `json:"hosts,omitempty"`
 	// ProjectOrder is the owner's project order, one list of ids across a
-	// front's hosts (V0.121); absent until the owner sets one.
+	// front's hosts; absent until the owner sets one.
 	ProjectOrder []string `json:"projectOrder,omitempty"`
-	// HostOrder is the owner's host order as a host keeps it (V0.132):
+	// HostOrder is the owner's host order as a host keeps it:
 	// {names, at}; nil when none was set. A front reads the newest from its
 	// hosts and orders hosts[] by it.
 	HostOrder any `json:"hostOrder,omitempty"`
-	// Machine is what this host runs on (V0.170): laptop, desktop or server;
+	// Machine is what this host runs on: laptop, desktop or server;
 	// OS is its operating system ("linux", "darwin"). The fronts draw its mark.
 	Machine string `json:"machine,omitempty"`
 	OS      string `json:"os,omitempty"`
-	// HostMarks: on a host, its copy of the owner's host marks ({marks, at},
-	// V0.171), nil when none was set; on a front, the newest marks by host
+	// HostMarks: on a host, its copy of the owner's host marks ({marks, at}), nil when none was set; on a front, the newest marks by host
 	// install id ({id: {icon, color}}).
 	HostMarks any `json:"hostMarks,omitempty"`
 	// AgentMark: on a host, what its own agent set for its mark and its last
-	// setup run (V0.208), nil when neither; a front lays it under the owner's.
+	// setup run, nil when neither; a front lays it under the owner's.
 	AgentMark any `json:"agentMark,omitempty"`
-	// Update: on a host, its update state (V0.host-updates): the commit it
+	// Update: on a host, its update state: the commit it
 	// runs, the release it wants, how far behind, the last update and a
 	// release held back; nil on a host without a release source.
 	Update any `json:"update,omitempty"`
-	// Freeze: on a host, the owner's freeze of all work on it (V0.freeze-all):
+	// Freeze: on a host, the owner's freeze of all work on it:
 	// {on, since}; nil when none holds.
 	Freeze any `json:"freeze,omitempty"`
 	// ProjectGroups are the replicated project groups (decision 0047):
@@ -244,7 +234,7 @@ type Action struct {
 	Bulk  bool   `json:"bulk,omitempty"`
 }
 
-// Host is one of a front's hosts in its state (V0.54): online or since when
+// Host is one of a front's hosts in its state: online or since when
 // not, its profiles and its deploy.
 type Host struct {
 	Name   string `json:"name"`
@@ -254,15 +244,14 @@ type Host struct {
 	// Profiles are the host's own (decision 0015); null when the host sent none.
 	Profiles []any `json:"profiles"`
 	Deploy   any   `json:"deploy,omitempty"`
-	// Update is the host's update state (V0.host-updates), as it sent it.
+	// Update is the host's update state, as it sent it.
 	Update any `json:"update,omitempty"`
-	// Freeze is the owner's freeze of all work on the host (V0.freeze-all),
+	// Freeze is the owner's freeze of all work on the host,
 	// as it sent it; nil when none holds.
 	Freeze any `json:"freeze,omitempty"`
-	// Found: not in the config; the roster brought it (a paired install,
-	// V0.retire-discovery; V0.123's tailnet discovery did until then).
+	// Found: not in the config; the roster brought it (a paired install).
 	Found bool `json:"found,omitempty"`
-	// ID is the host's key id (V0.124, decision 0026): the one it reports,
+	// ID is the host's key id (decision 0026): the one it reports,
 	// else the one the front pinned when it first saw it.
 	ID string `json:"id,omitempty"`
 	// IDWas: the host now reports another id than the pinned one; the front
@@ -271,7 +260,7 @@ type Host struct {
 	// URL is the address the front dials for this host, as configured or
 	// as discovery found it (Settings → Hosts shows it and its route).
 	URL string `json:"url,omitempty"`
-	// Machine and OS as the host reports them (V0.170); none until it is seen.
+	// Machine and OS as the host reports them; none until it is seen.
 	Machine string `json:"machine,omitempty"`
 	OS      string `json:"os,omitempty"`
 	// Link is how the front reaches the host (decision 0031 2.7, 0030 5b).
@@ -290,7 +279,7 @@ type Link struct {
 	Error  *LinkError `json:"error,omitempty"`
 }
 
-// StalledCode is the code of a host's 503 past a request's deadline (V0.181):
+// StalledCode is the code of a host's 503 past a request's deadline:
 // the host is stuck, not gone.
 const StalledCode = "host-stalled"
 
@@ -299,7 +288,7 @@ const StalledHeader = httpguard.StalledHeader
 
 // LinkError says why a link is down: kind is one of timeout, refused,
 // key-mismatch, not-a-member, removed, older-version, no-address, no-route,
-// closed, stalled (V0.181: it answers nothing in time).
+// closed, stalled (it answers nothing in time).
 type LinkError struct {
 	Kind string `json:"kind"`
 	Text string `json:"text"`
@@ -342,7 +331,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any, limit int64, emptyOK 
 	return false
 }
 
-// IndexEntry is one thread in a state's index (V0.state-index): enough for a
+// IndexEntry is one thread in a state's index: enough for a
 // device to tell which of its stored threads are current, gone or missing, and
 // which to fetch first (State), without building any thread.
 type IndexEntry struct {

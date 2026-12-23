@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/tailnet"
 )
 
-// SPEC 0.5 V0.80: the module's cgroups block, as nix/module.nix writes it;
+// the module's cgroups block, as nix/module.nix writes it;
 // a config without one has none (off).
 func TestV080ConfigCgroups(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
@@ -57,8 +57,8 @@ func TestOldProfileSettingsAreIgnoredWithANote(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.51: -hosts still parses (an older unit file keeps starting);
-// V0.observe-gone: what it names is not followed.
+// -hosts still parses (an older unit file keeps starting);
+// what it names is not followed.
 func TestRoleFlags(t *testing.T) {
 	hs, err := parseHosts("host-b=http://host-b:7778, laptop=http://100.64.0.5:7778")
 	if err != nil || len(hs) != 2 || hs[0].Name != "host-b" || hs[1].URL != "http://100.64.0.5:7778" {
@@ -73,7 +73,7 @@ func TestRoleFlags(t *testing.T) {
 	}
 }
 
-// V0.observe-gone: configured hosts and hostListen are ignored with a note
+// configured hosts and hostListen are ignored with a note
 // each, never a fatal problem, and a front needs no hosts in its config.
 func TestTheOldLinkSettingsAreIgnoredWithANote(t *testing.T) {
 	c := config{Role: "front", Hosts: []front.HostConfig{{Name: "host-b", URL: "http://100.64.0.5:7778"}}, HostListen: "tailnet:7778"}
@@ -97,7 +97,7 @@ func TestTheOldLinkSettingsAreIgnoredWithANote(t *testing.T) {
 	}
 }
 
-// V0.155 (decision 0030 slice 0): tailscaled's socket is configurable, so a
+// decision 0030 slice 0: tailscaled's socket is configurable, so a
 // scratch fyrd talks to a fake one; empty is the default.
 func TestTailscaleSocketConfig(t *testing.T) {
 	if got := (config{}).tsSocket(); got != tailnet.DefaultSocket {
@@ -111,7 +111,7 @@ func TestTailscaleSocketConfig(t *testing.T) {
 	}
 }
 
-// V0.owner-without-tailnet (#197): override never falls back to tailnet.Self;
+// override never falls back to tailnet.Self;
 // ownerLogin comes only from config or -owner-login (or the roster).
 func TestOverrideDoesNotFallBackToTailnetSelf(t *testing.T) {
 	dir, err := os.MkdirTemp("", "fyrcfg")
@@ -166,7 +166,7 @@ func mustOverride(t *testing.T, c *config, listen, ownerLogin, role, hosts, host
 	}
 }
 
-// V0.config-validate: a config that is not JSON is an error loadConfig
+// a config that is not JSON is an error loadConfig
 // returns (main stops on it); a missing file is the defaults.
 func TestLoadConfigBadJSON(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
@@ -179,7 +179,7 @@ func TestLoadConfigBadJSON(t *testing.T) {
 	}
 }
 
-// V0.config-validate: -hosts that does not parse is override's error, not an exit.
+// -hosts that does not parse is override's error, not an exit.
 func TestOverrideBadHostsFlag(t *testing.T) {
 	c := config{}
 	if err := c.override("", "", "", "nourl", ""); err == nil {
@@ -187,7 +187,7 @@ func TestOverrideBadHostsFlag(t *testing.T) {
 	}
 }
 
-// V0.config-validate: validate finds the role, channel, updateKey and hosts
+// validate finds the role, channel, updateKey and hosts
 // problems in one pass; a problem is fatal only when the role cannot run,
 // and a warning when fyrd has a fallback.
 func TestConfigValidate(t *testing.T) {
@@ -206,7 +206,7 @@ func TestConfigValidate(t *testing.T) {
 		{"bad role", config{Role: "server"}, []want{{"role", true}}},
 		{"bad channel", config{UpdateChannel: "nightly"}, []want{{"updateChannel", false}}},
 		{"bad key", config{UpdateKey: "not-a-key"}, []want{{"updateKey", false}}},
-		// V0.observe-gone: configured hosts are a note each; a front needs none.
+		// configured hosts are a note each; a front needs none.
 		{"front with configured hosts", config{Role: "front", Hosts: []front.HostConfig{{Name: "host-a", URL: "host-a"}}},
 			[]want{{"hosts[0]", false}}},
 		{"both with two hosts and hostListen", config{HostListen: "tailnet:7778", Hosts: []front.HostConfig{{Name: "host-a", URL: "::"}, {Name: "host-b", URL: "http://host-b"}}},

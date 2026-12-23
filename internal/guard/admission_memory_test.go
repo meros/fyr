@@ -1,4 +1,4 @@
-// V0.admission-memory: the wait tells the memory budget (resource.ResMem) from the host's real headroom (resource.ResHeadroom), the
+// the wait tells the memory budget (resource.ResMem) from the host's real headroom (resource.ResHeadroom), the
 // running jobs' growth comes off the headroom, and the AIMD controller grows the memory budget only for resource.ResMem.
 package guard
 

@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/machine"
 )
 
-// SPEC V0.170: each host says what kind of machine it runs on and its OS; the
+// each host says what kind of machine it runs on and its OS; the
 // front carries both in hosts[], so the clients draw the host's mark. A host
 // the front cannot reach has none until it is seen.
 func TestV170HostsCarryTheirMachine(t *testing.T) {

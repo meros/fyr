@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.merge-in-flight: a merge that was started reads Waiting "Merging #88" in
+// a merge that was started reads Waiting "Merging #88" in
 // Moving without you until GitHub reports the PR merged; it read "Merge" in
 // Your move from the press until the poller's next read.
 func TestMergeInFlight(t *testing.T) {

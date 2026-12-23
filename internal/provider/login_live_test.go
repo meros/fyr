@@ -12,9 +12,9 @@ import (
 	"github.com/meros/fyr/internal/cli"
 )
 
-// SPEC 0.5 V0.53 (live): the real `claude` shows its sign-in link to Fyr for
+// live: the real `claude` shows its sign-in link to Fyr for
 // both kinds of login, in throwaway folders under a throwaway HOME. No code
-// is used: a made-up code must come back as an error; both logins are cancelled. Run: go test -tags live -run LoginLive ./internal/provider/
+// is used: a made-up code must come back as an error; both logins are cancelled. Run: go test -tags live -run LoginLive./internal/provider/
 func TestLoginLiveShowsLink(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"token", "folder"} {

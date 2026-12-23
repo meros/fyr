@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.ephemeral-slot-notices: thawed slot.pause and slot.memory are ephemeral
+// thawed slot.pause and slot.memory are ephemeral
 // Next notices tied to the running turn/job. Ending the turn with no
 // background work drops them so they never leak into a later unrelated turn.
 func TestRunEndedDropsEphemeralSlotNotices(t *testing.T) {
@@ -42,7 +42,7 @@ func TestRunEndedDropsEphemeralSlotNotices(t *testing.T) {
 	}
 }
 
-// V0.ephemeral-slot-notices: when a turn ends while background work still runs,
+// when a turn ends while background work still runs,
 // the ephemeral slot notices stay for that background job.
 func TestRunEndedKeepsEphemeralNoticesWhileBackgroundTaskRuns(t *testing.T) {
 	t.Parallel()
@@ -59,7 +59,7 @@ func TestRunEndedKeepsEphemeralNoticesWhileBackgroundTaskRuns(t *testing.T) {
 	}
 }
 
-// V0.ephemeral-slot-notices: kill, OOM, retry, and wake slot.pause notices are
+// kill, OOM, retry, and wake slot.pause notices are
 // never dropped on run end or new slot admission.
 func TestRunEndedKeepsKillOOMRetrySlotNotices(t *testing.T) {
 	t.Parallel()
@@ -98,7 +98,7 @@ func TestRunEndedKeepsKillOOMRetrySlotNotices(t *testing.T) {
 	}
 }
 
-// V0.ephemeral-slot-notices: admitting a new heavy job drops stale memory and
+// admitting a new heavy job drops stale memory and
 // thaw notices from a prior job before delivering the admission wake.
 func TestSlotGrantedDropsPriorEphemeralSlotNotices(t *testing.T) {
 	t.Parallel()

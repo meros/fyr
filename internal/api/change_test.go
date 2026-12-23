@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/testkit/dtofixture"
 )
 
-// V0.change-view: a ChangeView writes the bytes core.Change wrote when
+// a ChangeView writes the bytes core.Change wrote when
 // ready, need, ciStale and threads were its fields. testdata/change-view.json
 // was written by core.Change before they moved (every field filled, and the
 // zero value); it is never regenerated from ChangeView.

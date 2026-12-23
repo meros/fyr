@@ -7,7 +7,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// The kill and rerun of the owner's rerunnable classes (V0.rerun-classes):
+// The kill and rerun of the owner's rerunnable classes:
 // work that costs less to run again than to hold frozen is killed, and its
 // thread is woken to run it again when the gate lets it.
 
@@ -100,7 +100,7 @@ func (t *tick) rerunKill(f Frozen, entry, why string, sig resource.Signals) bool
 		t.emit(Decision{Kind: Raise, Thread: f.Owner})   // while it still holds the admission: its class is known
 		t.emit(Decision{Kind: Release, Thread: f.Owner}) // the rerun is admitted again
 	}
-	t.emit(Decision{Kind: HoldKilled, Thread: f.Owner, Entry: entry}) // V0.killed-job-wake
+	t.emit(Decision{Kind: HoldKilled, Thread: f.Owner, Entry: entry})
 	t.notify(f.Owner, map[string]any{"killed": entry, "work": f.Undeclared})
 	return true
 }

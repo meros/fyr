@@ -1,5 +1,4 @@
-// Package push sends Web Push notifications to the owner's devices
-// (SPEC 0.5 V0.15): VAPID keys made once and kept in the database,
+// Package push sends Web Push notifications to the owner's devices: VAPID keys made once and kept in the database,
 // subscriptions per user, and pruning of subscriptions the push service
 // has dropped.
 package push
@@ -39,18 +38,16 @@ type SubKeys struct {
 type Subscription struct {
 	Endpoint string  `json:"endpoint"`
 	Keys     SubKeys `json:"keys"`
-	// Hidden is what this device never shows (V0.207).
+	// Hidden is what this device never shows.
 	Hidden *Hidden `json:"hidden,omitempty"`
-	// NoFinished: this device gets no push for a thread that finished
-	// (V0.notification-polish); what needs the owner still arrives.
+	// NoFinished: this device gets no push for a thread that finished; what needs the owner still arrives.
 	NoFinished bool `json:"noFinished,omitempty"`
 	// QuotaReset: this device asked for a push when a provider's quota window
-	// resets and a thread still waits (V0.quota-reset-wake).
+	// resets and a thread still waits.
 	QuotaReset bool `json:"quotaReset,omitempty"`
 }
 
-// Prefs is what one device chose to be told about (V0.notification-polish,
-// V0.quota-reset-wake).
+// Prefs is what one device chose to be told about.
 type Prefs struct {
 	// Finished: also a thread that finished and is unread.
 	Finished bool `json:"finished"`
@@ -65,7 +62,7 @@ type HiddenProject struct {
 	ID   string `json:"id"`
 }
 
-// Hidden is the hosts and projects one device has hidden (V0.207).
+// Hidden is the hosts and projects one device has hidden.
 type Hidden struct {
 	Hosts    []string        `json:"hosts"`
 	Projects []HiddenProject `json:"projects"`
@@ -95,8 +92,7 @@ type Payload struct {
 	Title    string `json:"title"`
 	Body     string `json:"body"`
 	ThreadID string `json:"threadId"`
-	// Host is the install id of the thread's host (decision 0031 F15,
-	// V0.client-refs): with it the tap opens <host>/<threadId>, the one
+	// Host is the install id of the thread's host (decision 0031 F15): with it the tap opens <host>/<threadId>, the one
 	// thread of that host, though another host has a thread with the id.
 	// "" from a host that reports no id; the tap then opens by id alone.
 	Host  string `json:"host,omitempty"`
@@ -105,7 +101,7 @@ type Payload struct {
 	// thread, which every device gets. It is not sent.
 	Origin *Origin `json:"-"`
 	// For, when set, is what one device gets instead, made from what it hides
-	// and wants; false sends it nothing (V0.push-summary-batch: a summary
+	// and wants; false sends it nothing (a summary
 	// counts only what that device would have been told). It is not sent.
 	For func(Subscription) (Payload, bool) `json:"-"`
 }
@@ -119,7 +115,7 @@ type Pusher struct {
 	Send    Sender
 	Now     func() time.Time
 	keys    Keys
-	native  natives // V0.mac-notify: the native devices' queues
+	native  natives // the native devices' queues
 }
 
 // Init loads the VAPID key pair, or makes and stores one.
@@ -157,7 +153,7 @@ func (p *Pusher) Unsubscribe(endpoint string) error {
 	return p.DB.DeletePushSub(endpoint)
 }
 
-// SetHidden stores what the device behind endpoint hides (V0.207). It reports
+// SetHidden stores what the device behind endpoint hides. It reports
 // false when no such subscription is stored.
 func (p *Pusher) SetHidden(endpoint string, h Hidden) (bool, error) {
 	return p.edit(endpoint, func(s *Subscription) {
@@ -168,8 +164,7 @@ func (p *Pusher) SetHidden(endpoint string, h Hidden) (bool, error) {
 	})
 }
 
-// SetPrefs stores what the device behind endpoint wants to be told about
-// (V0.notification-polish). It reports false when no such subscription is
+// SetPrefs stores what the device behind endpoint wants to be told about. It reports false when no such subscription is
 // stored.
 func (p *Pusher) SetPrefs(endpoint string, pr Prefs) (bool, error) {
 	return p.edit(endpoint, func(s *Subscription) {
@@ -218,9 +213,7 @@ func (p *Pusher) Subscriptions(user string) ([]Subscription, error) {
 }
 
 // Notify sends to every subscription of a user that wants the payload and
-// returns how many accepted it: not one that hides the payload's origin
-// (V0.207), and not a finished thread to a device that turned those off
-// (V0.notification-polish). A 404 or 410 answer deletes the subscription.
+// returns how many accepted it: not one that hides the payload's origin, and not a finished thread to a device that turned those off. A 404 or 410 answer deletes the subscription.
 func (p *Pusher) Notify(user string, pl Payload) int {
 	subs, err := p.Subscriptions(user)
 	if err != nil {
@@ -259,8 +252,7 @@ func (p *Pusher) Notify(user string, pl Payload) int {
 	return int(ok.Load())
 }
 
-// sendParallel is how many push services Notify waits on at once
-// (V0.review-hangs (3)): one that hangs until sendTimeout must not hold
+// sendParallel is how many push services Notify waits on at once: one that hangs until sendTimeout must not hold
 // back a user's other devices.
 const sendParallel = 4
 
@@ -272,7 +264,7 @@ const sendTimeout = 15 * time.Second
 var pushClient = httpguard.NewClient()
 
 // NotifyOne sends to the one subscription of a user with this endpoint
-// (V0.notification-polish: the test goes to the device that asked) and
+// (the test goes to the device that asked) and
 // returns how many accepted it.
 func (p *Pusher) NotifyOne(user, endpoint string, pl Payload) int {
 	subs, err := p.Subscriptions(user)
@@ -291,7 +283,7 @@ func (p *Pusher) NotifyOne(user, endpoint string, pl Payload) int {
 // deliver sends pl to one subscription: 1 when the push service took it.
 func (p *Pusher) deliver(s Subscription, pl Payload) int {
 	body, _ := json.Marshal(pl)
-	if IsNative(s.Endpoint) { // V0.mac-notify: the app reads it over the owner socket
+	if IsNative(s.Endpoint) { // the app reads it over the owner socket
 		return p.deliverNative(s.Endpoint, pl, body)
 	}
 	var code int
@@ -316,7 +308,7 @@ func (p *Pusher) deliver(s Subscription, pl Payload) int {
 }
 
 // Urgency is how hard the push service tries to reach a sleeping device
-// (RFC 8030 5.3, V0.notification-polish): a finished thread or summary waits
+// (RFC 8030 5.3): a finished thread or summary waits
 // for a device in low-battery mode; everything else wakes it.
 func Urgency(pl Payload) webpush.Urgency {
 	if pl.State == "done" || pl.State == "summary" {
@@ -374,7 +366,7 @@ func short(s string) string {
 
 // PayloadFor builds the notification for a thread entering a state. The
 // body starts with the inbox meta word, so the state reads first even when
-// the title is long (design/mobile rule 12). V0.notification-polish: the
+// the title is long (design/mobile rule 12). the
 // text is one plain line (Plain), and a part that is empty leaves no
 // separator behind.
 func PayloadFor(threadID, title, state, meta, detail string) Payload {

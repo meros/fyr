@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// SPEC V0.cond-ok-quiet: a coalesced condition notice takes the urgency of
+// a coalesced condition notice takes the urgency of
 // its last state, so one that ends ok rides along and never starts a turn.
 func TestCondNoticeLastStateDecidesUrgency(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)

@@ -1,5 +1,5 @@
 // Package peerwire runs an install's peer side (decision 0030 3.6, Amendment
-// 1, V0.158–V0.175): the mesh of links to the roster's members, the peer
+// 1): the mesh of links to the roster's members, the peer
 // port and mDNS, the peer way in's mode (enforce removes the old host
 // listeners), a front following each member over its link, and the devices
 // kept in step with the roster. fyrd makes a Side (NewSide) and starts it;
@@ -53,7 +53,7 @@ type Auth interface {
 	Revoke(id, by string) []string
 	ApplyClient(id, name, state string, at time.Time)
 	SetRemote(f func() []session.Remote)
-	// V0.readonly-client: the read-only switch, both ways.
+	// the read-only switch, both ways.
 	OnReadOnly(f func(c session.ClientRef, on bool))
 	SyncReadOnly(read func() []session.Switch)
 }
@@ -95,7 +95,7 @@ func Start(ctx context.Context, d Deps) {
 	cfg, env, ros, key, name := d.Config, d.Env, d.Env.Roster, d.Key, d.Name
 	dial := d.Dial
 	if cfg.OwnerLogin != "" {
-		// V0.owner-without-tailnet: config's ownerLogin is recorded in the roster so
+		// config's ownerLogin is recorded in the roster so
 		// paired installs (a tagged server among them) learn it by sync.
 		ros.SetOwnerLogin(cfg.OwnerLogin)
 	}
@@ -107,7 +107,7 @@ func Start(ctx context.Context, d Deps) {
 	if self == nil {
 		log.Printf("tailnet: off (tailscaled not running); serving without a tailnet")
 	} else {
-		// V0.owner-without-tailnet (#197): tailnet.Self supplies only the MagicDNS
+		// tailnet.Self supplies only the MagicDNS
 		// address hint; owner identity never falls back to it.
 		_, dns, err := self()
 		if err == nil || errors.Is(err, tailnet.ErrTagged) {

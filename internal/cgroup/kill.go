@@ -6,7 +6,7 @@ import (
 )
 
 // KillJob kills thread's job (or its undeclared work) to free its memory
-// (V0.rerun-classes, decision 0036 (F)): cgroup.kill on its cgroup, which
+// (decision 0036 (F)): cgroup.kill on its cgroup, which
 // takes every process under it, frozen or not, then process_mrelease on each
 // so the memory comes back at once (Linux 5.15+). Without cgroups
 // ProcStops.KillJob kills what it stopped. The freeze is cleared. It returns how

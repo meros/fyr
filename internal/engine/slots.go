@@ -13,20 +13,19 @@ import (
 	"github.com/meros/fyr/internal/slots"
 )
 
-// HeavyCall is a heavy command at the gate hook (V0.209). ToolUse is its call;
+// HeavyCall is a heavy command at the gate hook. ToolUse is its call;
 // Background: the job outlives the call.
 type HeavyCall struct {
 	Thread, Class, ToolUse string
 	Background             bool
 	// Subagent: a subagent made the call; Agent and AgentType name it as the
 	// hook input does. Its admission goes to its next tool call while it
-	// runs, else to the thread's agent naming it (V0.subagent-admission).
+	// runs, else to the thread's agent naming it.
 	Subagent         bool
 	Agent, AgentType string
 }
 
-// UseSlots gives the engine the host's pool of slots for heavy jobs
-// (V0.86): the agent's slot tools, the notice when a queued slot is the
+// UseSlots gives the engine the host's pool of slots for heavy jobs: the agent's slot tools, the notice when a queued slot is the
 // thread's, and the release when its run ends.
 func (g *Guard) UseSlots(p *slots.Pool) {
 	g.engineMu.Lock()
@@ -34,7 +33,7 @@ func (g *Guard) UseSlots(p *slots.Pool) {
 	g.slotIdle = map[string]time.Time{}
 	g.gs.UndFroze = map[string]guard.UndFreeze{}
 	g.guardLast = map[string]guardLine{}
-	// V0.survive-update, V0.persist-rerun-state: Load read the rerun kills and
+	// Load read the rerun kills and
 	// waits from the store before fyrd wires the pool, so they are kept here,
 	// not made anew (a new map wiped them on every start); the holds already
 	// told come back too.
@@ -52,8 +51,8 @@ func (g *Guard) UseSlots(p *slots.Pool) {
 	g.publishOpenLocked()
 	g.heavyMu.Unlock()
 	p.OnGrant = g.slotGranted
-	p.Rank = g.host.ProjectRank // V0.project-priority
-	p.Fill()                    // a pool loaded from the store may have free slots for its queue
+	p.Rank = g.host.ProjectRank
+	p.Fill() // a pool loaded from the store may have free slots for its queue
 }
 
 // slotGranted tells a queued thread's agent that the slot is its own.
@@ -67,14 +66,14 @@ func (g *Guard) slotGranted(owner, kind string) {
 	if t == nil {
 		return
 	}
-	if g.gateTakesGrant(owner, kind) { // V0.gate-pool-one-turn: before a held call is woken
+	if g.gateTakesGrant(owner, kind) { // before a held call is woken
 		return
 	}
-	// V0.heavy-hold-in-call: a call held at the gate runs the command itself.
+	// a call held at the gate runs the command itself.
 	if g.wakeHeld(owner) {
 		return
 	}
-	// V0.subagent-admission: a running subagent that was refused the job
+	// a running subagent that was refused the job
 	// hears it at its next tool call; the thread's agent is not woken.
 	by, kept := g.routeToSubagent(owner, subWake{kind: kind})
 	if kept {
@@ -86,7 +85,7 @@ func (g *Guard) slotGranted(owner, kind string) {
 }
 
 // slotRunEnded gives back the slot a thread held when its run ended; a
-// place in the queue stays. V0.201: not while a background task may carry the
+// place in the queue stays. not while a background task may carry the
 // job. An agent that starts `make check` in the background and ends its turn
 // to wait lost its admission here, and the job it had asked for was then
 // flagged as undeclared; sweepSlots gives the slot back when the task is done.
@@ -121,7 +120,7 @@ func (g *Guard) dropSlot(id string) bool {
 	g.engineMu.Lock()
 	delete(g.slotIdle, id)
 	delete(g.jobThawed, id)
-	exists := g.host.known(id) // V0.cold-threads-engine: a cold thread is not gone
+	exists := g.host.known(id) // a cold thread is not gone
 	dropNotice := false
 	if t := g.host.threadLocked(id); t != nil {
 		dropNotice = t.Feed.HasEphemeralSlot()
@@ -130,7 +129,7 @@ func (g *Guard) dropSlot(id string) bool {
 	if !exists {
 		return g.Slots.Release(id) // gone: its place in the queue goes too
 	}
-	// V0.held-call-keeps-place: only the admission goes. A thread that also
+	// only the admission goes. A thread that also
 	// waits in the queue (a held call that waits to grow, or one refused with
 	// its place kept) keeps that place; on 11 Dec the sweep took it with the
 	// admission, and nothing ever woke the thread.
@@ -146,7 +145,7 @@ func (g *Guard) dropSlot(id string) bool {
 }
 
 // unqueueEnded takes a settled, archived or cold thread's job out of every
-// place it waits in (V0.settled-leaves-queue). Its run was ended with the
+// place it waits in. Its run was ended with the
 // settle, so nobody is told; unsettled, the thread asks for the job again.
 func (g *Guard) unqueueEnded(id string) {
 	g.engineMu.Lock()
@@ -163,8 +162,7 @@ func (g *Guard) unqueueEnded(id string) {
 	}
 }
 
-// syncSlotQueue brings the threads' records in line with the pool's queue
-// (V0.185): a Condition reads the record, and a thread leaves the queue by
+// syncSlotQueue brings the threads' records in line with the pool's queue: a Condition reads the record, and a thread leaves the queue by
 // several paths. The tick calls it; so do the slot tools, for at once.
 func (g *Guard) syncSlotQueue() {
 	if g.Slots == nil {
@@ -178,7 +176,7 @@ func (g *Guard) syncSlotQueue() {
 	var moved []string
 	var waits []string
 	g.engineMu.Lock()
-	// V0.load-tuning: how long a job waited, for tuning; the grant resets the
+	// how long a job waited, for tuning; the grant resets the
 	// holder's Since, so the queue's start is kept here.
 	if g.queuedAt == nil {
 		g.queuedAt = map[string]time.Time{}
@@ -215,7 +213,7 @@ func (g *Guard) syncSlotQueue() {
 			log.Printf("slot queue %s: %v", id, err)
 		}
 	}
-	// V0.slot-queue-drift-race: recorded after the records are written, so
+	// recorded after the records are written, so
 	// the drift check never holds a record to a list not yet applied.
 	g.engineMu.Lock()
 	g.syncedWaiting = queued
@@ -228,9 +226,9 @@ func (g *Guard) sweepSlots() {
 	if g.Slots == nil {
 		return
 	}
-	g.admitLate() // V0.late-admission: before the snapshot the guard's tick reads
+	g.admitLate() // before the snapshot the guard's tick reads
 	s := g.Slots.Snapshot()
-	// V0.147: the tracker is asked before g.mu is taken. Asking it under
+	// the tracker is asked before g.mu is taken. Asking it under
 	// g.mu deadlocked fyrd on 17 Nov: the tracker's tick held its own lock
 	// and asked the engine for a thread's project.
 	active := map[string]time.Time{}
@@ -250,7 +248,7 @@ func (g *Guard) sweepSlots() {
 	for id, t := range g.host.threadsLocked() {
 		in.Threads[id] = guard.SweepThread{Running: t.Running, Admitted: t.RunsAdmittedWork(), Ended: t.Settle.At != nil || t.ArchivedAt != nil}
 	}
-	for id := range g.host.coldLocked() { // V0.cold-threads-engine: settled long ago, not gone
+	for id := range g.host.coldLocked() { // settled long ago, not gone
 		if _, ok := in.Threads[id]; !ok {
 			in.Threads[id] = guard.SweepThread{Ended: true}
 		}
@@ -265,20 +263,19 @@ func (g *Guard) sweepSlots() {
 	for _, id := range ended {
 		g.unqueueEnded(id)
 	}
-	g.sweepSubWakes() // V0.subagent-admission
+	g.sweepSubWakes()
 	g.syncSlotQueue()
-	g.host.checkSlotQueueInvariant() // V0.thread-invariants
+	g.host.checkSlotQueueInvariant()
 	g.heavierThanPredicted(s)
-	g.guardTick(s)           // V0.guard-tick: the freezes, then the memory notice (V0.guard-tidy: after the freeze, which told its thread already)
-	g.host.checkInvariants() // V0.load-invariants
+	g.guardTick(s) // the freezes, then the memory notice (after the freeze, which told its thread already)
+	g.host.checkInvariants()
 	g.publishGuard(g.host.Now())
 	g.adaptBudget(s)
 	// Decision 0029 S2: the conditions change without a release.
 	g.Slots.Fill()
 }
 
-// GuardNow runs the memory guard now, between ticks (V0.guard-wake,
-// decision 0036 E5): fyrd calls it when the PSI trigger on the agents'
+// GuardNow runs the memory guard now, between ticks (decision 0036 E5): fyrd calls it when the PSI trigger on the agents'
 // memory stall fires. It must run on the goroutine that calls Tick.
 func (g *Guard) GuardNow() {
 	if g.Slots == nil {
@@ -332,7 +329,7 @@ func (g *Guard) heavierThanPredicted(s resource.Snapshot) {
 		}
 		g.saveSlotOverToldLocked(s.Held)
 		g.engineMu.Unlock()
-		// V0.163: SlotOver answers in percent of the host.
+		// SlotOver answers in percent of the host.
 		if _, err := g.host.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindSlotOver, Thread: n.Thread, Args: core.SlotOverArgs{Class: n.Class, Live: n.Live, Predicted: n.Predicted}}); err != nil {
 			log.Printf("slot over %s: %v", n.Thread, err)
 		}
@@ -347,7 +344,7 @@ func (g *Guard) adaptBudget(s resource.Snapshot) {
 	}
 	sig := g.SlotSignals()
 	m := guard.Budget(g.SlotAIMD, guard.BudgetIn{Now: g.host.Now(), Snapshot: s, Old: g.Slots.Budget(), LastGrant: g.Slots.LastGrant(), Signals: sig})
-	if m.Log != "" { // V0.load-tuning: the budget's moves can be read back
+	if m.Log != "" { // the budget's moves can be read back
 		g.logf("%s", m.Log)
 	}
 	if m.Set {
@@ -356,7 +353,7 @@ func (g *Guard) adaptBudget(s resource.Snapshot) {
 }
 
 // slotOverToldKey keeps the holds already told they are heavier than
-// predicted (V0.survive-update), so a restart does not tell one again.
+// predicted, so a restart does not tell one again.
 const slotOverToldKey = "engine.slotOverTold"
 
 func (g *Guard) loadSlotOverToldLocked() {

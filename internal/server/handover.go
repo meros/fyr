@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/engine"
 )
 
-// Trans-host handover host-protocol endpoints (decision 0039, V0.trans-host-handover).
+// Trans-host handover host-protocol endpoints (decision 0039).
 
 type handoverExportRequest struct {
 	WantBrief     bool   `json:"wantBrief,omitempty"`
@@ -110,8 +110,7 @@ type handoverImportRequest struct {
 	Events         []engine.ExportedEvent `json:"events,omitempty"`
 }
 
-// handoverStatus is the HTTP status of an engine handover error
-// (V0.engine-handin): the engine names the kind, the server the code.
+// handoverStatus is the HTTP status of an engine handover error: the engine names the kind, the server the code.
 func handoverStatus(err error) int {
 	switch {
 	case errors.Is(err, engine.ErrHandoverNoThread):

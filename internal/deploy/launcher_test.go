@@ -46,9 +46,8 @@ func fakeDaemon(mode string) {
 	case "slow":
 		time.Sleep(time.Hour)
 	case "hup":
-		// as fyrd (V0.180): SIGHUP exits 75, so the launcher restarts it; each start is a line,
-		// written once SIGHUP is handled, so a test that saw the line may send it
-		// (V0.launcher-sighup-flake).
+		// as fyrd: SIGHUP exits 75, so the launcher restarts it; each start is a line,
+		// written once SIGHUP is handled, so a test that saw the line may send it.
 		hup := make(chan os.Signal, 1)
 		signal.Notify(hup, syscall.SIGHUP)
 		f, _ := os.OpenFile(os.Getenv("FYR_STARTS_FILE"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -113,9 +112,8 @@ func build(t *testing.T, data, id, mode string) string {
 	return dir
 }
 
-// writeExec writes an executable script at p that the launcher then runs
-// (V0.launcher-sighup-flake, as V0.agent-test-etxtbsy). os.WriteFile would
-// hold a write fd on p in this process; a parallel test that forks then
+// writeExec writes an executable script at p that the launcher then runs.
+// os.WriteFile would hold a write fd on p in this process; a parallel test that forks then
 // inherits it until its child execs, and the launcher's exec of p in that
 // window fails with "text file busy" (golang/go#22315). A short-lived sh
 // writes the file instead, so this process never opens p for writing.
@@ -146,7 +144,7 @@ func launcher(data string) *Launcher {
 		Env: []string{"FYR_STOP_FILE=" + filepath.Join(data, "stop")}}
 }
 
-// SPEC 0.5 V0.13: exit 75 promotes next to current and keeps previous.
+// exit 75 promotes next to current and keeps previous.
 func TestLauncherPromotesNext(t *testing.T) {
 	t.Parallel()
 	data := t.TempDir()
@@ -175,7 +173,7 @@ func TestLauncherPromotesNext(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.13: a next that crashes in probation is rolled back.
+// a next that crashes in probation is rolled back.
 func TestLauncherRollsBackCrash(t *testing.T) {
 	t.Parallel()
 	data := t.TempDir()
@@ -200,7 +198,7 @@ func TestLauncherRollsBackCrash(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.13: a next that never becomes ready is rolled back.
+// a next that never becomes ready is rolled back.
 func TestLauncherRollsBackNotReady(t *testing.T) {
 	t.Parallel()
 	data := t.TempDir()
@@ -265,7 +263,7 @@ func TestLauncherRollsBackToSeed(t *testing.T) {
 	link(t, data, "next", "b")
 	l := seedLauncher(t, data, "deploy")
 	l.maxStarts = 2 // seed (deploys) → b (crashes) → rollback
-	// b's start on a busy runner can outlast the 500 ms default; its crash must land in probation (V0.flaky-rollback-seed).
+	// b's start on a busy runner can outlast the 500 ms default; its crash must land in probation.
 	l.Probation = 5 * time.Second
 	l.Run()
 	if _, err := os.Lstat(filepath.Join(data, "current")); err == nil {
@@ -286,7 +284,7 @@ func TestLauncherRollsBackUnhealthy(t *testing.T) {
 	link(t, data, "current", "a")
 	link(t, data, "next", "b")
 	l := launcher(data)
-	// V0.launcher-unhealthy-flake: keep launcher()'s generous ReadyTimeout so heavy load never times out the first
+	// keep launcher's generous ReadyTimeout so heavy load never times out the first
 	// /healthz request, and stop probing on the first non-200 HTTP answer instead of racing a 300 ms wall-time budget.
 	l.maxHealthAnswers = 1
 	l.maxStarts = 2
@@ -353,7 +351,7 @@ func TestLauncherWritesProbationOK(t *testing.T) {
 	}
 }
 
-// V0.survive-update: a launcher restarted during a switch's probation starts
+// a launcher restarted during a switch's probation starts
 // the new current without a switch; it still writes probation-ok for it once
 // it has run its probation, so the deploy's report is not left waiting.
 func TestLauncherRestartedInProbationWritesProbationOK(t *testing.T) {
@@ -384,7 +382,7 @@ func TestLauncherRestartedInProbationWritesProbationOK(t *testing.T) {
 	}
 }
 
-// SPEC V0.180 (#264): SIGHUP to the launcher is a reload: fyrd gets it, exits 75, and
+// SIGHUP to the launcher is a reload: fyrd gets it, exits 75, and
 // the launcher starts it again (the runner, and with it the agents, stays) instead
 // of stopping as it does on SIGTERM.
 func TestLauncherReloadsOnSIGHUP(t *testing.T) {
@@ -395,7 +393,7 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 	l := launcher(data)
 	starts := filepath.Join(data, "starts")
 	l.Env = append(l.Env, "FYR_STARTS_FILE="+starts)
-	// No cap on starts (V0.launcher-sighup-restarts): with maxStarts 3, two
+	// No cap on starts: with maxStarts 3, two
 	// restarts that died before their line (a fake killed on a host short
 	// of memory) ended Run with nil after one line, which read as a launcher
 	// that stopped on exit 75. Uncapped, the launcher starts the build again
@@ -409,8 +407,7 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 	go func() { done <- l.Run() }()
 	t.Cleanup(func() { l.Signal(syscall.SIGTERM) }) // a failed test leaves no launcher restarting
 	// wait fails at once when Run returned, with its error: a start that
-	// failed (a "text file busy" exec) was 10 s of "0 starts" before
-	// (V0.launcher-sighup-flake). The 10 s bound only stops a hang.
+	// failed (a "text file busy" exec) was 10 s of "0 starts" before. The 10 s bound only stops a hang.
 	wait := func(n int) {
 		for i := 0; i < 1000 && lines() < n; i++ {
 			select {
@@ -441,7 +438,7 @@ func TestLauncherReloadsOnSIGHUP(t *testing.T) {
 	}
 }
 
-// V0.launcher-child-race: Reload, Signal and ChildPid must never see a nil or
+// Reload, Signal and ChildPid must never see a nil or
 // stale child after cmd.Start has already spawned the process.
 func TestLauncherReloadWaitsForStartPublish(t *testing.T) {
 	t.Parallel()
@@ -494,7 +491,7 @@ func TestLauncherReloadWaitsForStartPublish(t *testing.T) {
 	}
 }
 
-// V0.launcher-child-race: Signal arriving while Start is still publishing the
+// Signal arriving while Start is still publishing the
 // child must still deliver the signal to that child instead of dropping it.
 func TestLauncherSignalWaitsForStartPublish(t *testing.T) {
 	t.Parallel()

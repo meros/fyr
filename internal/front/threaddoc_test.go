@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// V0.front-raw-threads: a host's state keeps each thread as the JSON the host
+// a host's state keeps each thread as the JSON the host
 // sent, byte for byte: through load, the offline answers and the disk cache.
 func TestFrontKeepsThreadsAsTheHostsJSON(t *testing.T) {
 	t.Parallel()

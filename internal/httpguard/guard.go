@@ -1,8 +1,7 @@
-// Package httpguard holds the request guards a host and a front share
-// (V0.183): the loopback and tailnet guard for browsers, gzip, and the marks
-// of the way a request came in (Tailscale Serve's socket, the owner's HTTPS
-// listener on the LAN). It was internal/server's until V0.183; the front
-// imports it instead of the host's server.
+// Package httpguard holds the request guards a host and a front share: the
+// loopback and tailnet guard for browsers, gzip, and the marks of the way a
+// request came in (Tailscale Serve's socket, the owner's HTTPS listener on
+// the LAN).
 package httpguard
 
 import (
@@ -29,11 +28,11 @@ func ValidHost(s string) bool { return hostRe.MatchString(s) }
 // Tailnet: only through Serve's own socket, which tailscaled reaches through a
 // root-only file and where it sets Tailscale-User-Login itself; it must equal
 // owner. On a TCP listener the header proves nothing (any local process, or a
-// rebinding page, can set it) and is refused (0030 Amendment 2, V0.observe-gone).
+// rebinding page, can set it) and is refused (0030 Amendment 2).
 func Guard(owner string, next http.Handler) http.Handler { return guard(owner, next, true) }
 
 // GuardHost is Guard without the X-Fyr rule, for a listener that serves
-// another program's pages (a forwarded port, V0.forwarded-ports): the Host
+// another program's pages (a forwarded port): the Host
 // and the tailnet owner are checked the same way, and that program's own
 // forms post as they always do.
 func GuardHost(owner string, next http.Handler) http.Handler { return guard(owner, next, false) }
@@ -62,7 +61,7 @@ func guard(owner string, next http.Handler, xfyr bool) http.Handler {
 		}
 		host = strings.Trim(host, "[]")
 		ip := net.ParseIP(host)
-		// V0.130: fyr.localhost (any *.localhost) is loopback too; browsers
+		// fyr.localhost (any *.localhost) is loopback too; browsers
 		// resolve it locally, so no rebinding page can carry it.
 		if !IsViaLAN(r) && !localName(host) && (ip == nil || !ip.IsLoopback()) {
 			http.Error(w, "Fyr v0 serves loopback only", http.StatusForbidden)
@@ -98,7 +97,7 @@ func localName(host string) bool {
 type viaServeKey struct{}
 
 // ViaServe marks every request of a handler as come through Tailscale
-// Serve's own socket (V0.130 (3)): only there is Tailscale-User-Login set by
+// Serve's own socket: only there is Tailscale-User-Login set by
 // tailscaled itself, which strips any copy the browser sent.
 func ViaServe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +105,7 @@ func ViaServe(next http.Handler) http.Handler {
 	})
 }
 
-// ServeSocket serves Tailscale Serve's socket (V0.130 (3)): ViaServe, and
+// ServeSocket serves Tailscale Serve's socket: ViaServe, and
 // the request's Host becomes the public name the browser used. tailscaled
 // does not keep the browser's Host on this socket (#225), and a front proxies
 // to its hosts with the Host it got: the host's guard needs a ts.net name for
@@ -163,6 +162,5 @@ func TailnetHost(host string) bool {
 	return strings.HasSuffix(host, ".ts.net") && len(host) > len(".ts.net")
 }
 
-// Browser wraps a browser-facing handler (the host's own, or a front's,
-// V0.51) in the loopback and tailnet guard and gzip.
+// Browser wraps a browser-facing handler (the host's own, or a front's) in the loopback and tailnet guard and gzip.
 func Browser(owner string, next http.Handler) http.Handler { return Guard(owner, Gzip(next)) }

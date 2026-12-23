@@ -1,5 +1,5 @@
-// V0.guard-wake (decision 0036 E5): a PSI trigger on the agents' memory.pressure; without a tree or a kernel that takes
-// it, the caller is told and keeps the tick. V0.psi-trigger-slice: a refused open is tried again.
+// decision 0036 E5: a PSI trigger on the agents' memory.pressure; without a tree or a kernel that takes
+// it, the caller is told and keeps the tick. a refused open is tried again.
 package cgroup
 
 import (
@@ -38,7 +38,7 @@ func TestPressureTriggerOnTheHostsPSI(t *testing.T) {
 	}
 }
 
-// V0.psi-trigger-slice: on the live host the slice's memory.pressure was
+// on the live host the slice's memory.pressure was
 // root's and fyrd gave up for good. A refused open names the file and is
 // tried again, so a later chown or a slice that appears after fyrd is picked
 // up; an error that will not change (EINVAL: no trigger from this kernel) is
@@ -92,7 +92,7 @@ func TestPressureTriggerRetriesARefusedOpen(t *testing.T) {
 	}
 }
 
-// V0.psi-stale-fire: 20 Nov, a trigger set on the agents' slice fired at
+// 20 Nov, a trigger set on the agents' slice fired at
 // +0.3 s, +2.3 s and +4.2 s with 13, 17 and 0 ms of full stall since it was
 // set; 200 ms is what a fire stands for.
 func TestPSIStaleFireIsDroppedARealOneIsNot(t *testing.T) {

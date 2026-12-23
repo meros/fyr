@@ -14,7 +14,7 @@ func unixDialer(path string) func(context.Context, string, string) (net.Conn, er
 	}
 }
 
-// CleanEnv is env without any FYR_* variable (#167, V0.131).
+// CleanEnv is env without any FYR_* variable (#167).
 func CleanEnv(env []string) []string { return cleanEnv(env) }
 
 func newRequest(method, url string, body io.Reader) (*http.Request, error) {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC V0.133: the agent is told that the CLI's reject text in a turn no
+// the agent is told that the CLI's reject text in a turn no
 // message started is not the owner, and never to say "you asked me to stop".
 func TestFyrPromptSaysTheRejectIsNotTheOwner(t *testing.T) {
 	t.Parallel()

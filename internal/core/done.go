@@ -1,11 +1,11 @@
 package core
 
-// Done (SPEC V0.98, decision 0024 (3), slice 4): a finished change leaves
+// Done (decision 0024 (3), slice 4): a finished change leaves
 // the board. Ended (abandoned, reverted) keeps its meaning for rules and
 // settle; done is when the work needs nobody any more. Fyr marks it at the
 // reduce that finishes it, so the thread's other changes (a stacked PR's
 // base) decide, and the client only reads it. A deploy watch no longer holds
-// a merged change (V0.105 (1)); it only adds live as a fact.
+// a merged change; it only adds live as a fact.
 
 import (
 	"encoding/json"
@@ -24,13 +24,13 @@ type DoneMark struct {
 }
 
 const (
-	// DoneByOwner is the reason of the owner's Done (V0.98 (4)).
+	// DoneByOwner is the reason of the owner's Done.
 	DoneByOwner = "done"
 	// DoneBeforeV2 is the reason stored on a change that landed before
-	// V0.98 (7); no reduce gives it now.
+	// no reduce gives it now.
 	DoneBeforeV2 = "landed before v2"
 	// DoneDefaultBranch is the reason of a record on the repo's default
-	// branch (V0.105 (2)).
+	// branch.
 	DoneDefaultBranch = "default branch"
 	// KindChangeDone is the owner's Done on a change of the thread; the host
 	// sends it to a host record as KindRecordDone.
@@ -95,7 +95,7 @@ func moved(a, b *Change) bool {
 	return string(strip(a)) != string(strip(b))
 }
 
-// doneNow is why c is done now, if it is (V0.98 (1)).
+// doneNow is why c is done now, if it is.
 func doneNow(t *Thread, c *Change) (string, bool) {
 	switch {
 	case c.Phase.Ended():
@@ -111,7 +111,7 @@ func doneNow(t *Thread, c *Change) (string, bool) {
 	return string(c.Phase), true
 }
 
-// changeDone is the owner's change.done {change} (V0.98 (4)).
+// changeDone is the owner's change.done {change}.
 func changeDone(t *Thread, v *View, a Args, now time.Time) (Result, error) {
 	c := FindChange(t, strings.TrimSpace(a.Str("change")))
 	if c == nil {
@@ -139,7 +139,7 @@ func init() {
 		Apply: changeDone})
 }
 
-// recordDone is the owner's Done on a host record (V0.98 (4)).
+// recordDone is the owner's Done on a host record.
 func recordDone(rs []*Change, in Input, now time.Time) (before, after *Change, err error) {
 	id := strings.TrimSpace(mapArgs(in).Str("change"))
 	i := slices.IndexFunc(rs, func(c *Change) bool { return c.ID == id })
@@ -156,7 +156,7 @@ func recordDone(rs []*Change, in Input, now time.Time) (before, after *Change, e
 	return before, c, nil
 }
 
-// joinInto folds the change from into the change keep (V0.87 (2)) and
+// joinInto folds the change from into the change keep and
 // returns keep.
 func joinInto(t *Thread, keep, from string, now time.Time) *Change {
 	i := slices.IndexFunc(t.Changes, func(x Change) bool { return x.ID == from })

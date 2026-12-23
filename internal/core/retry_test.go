@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.one-tool-vocabulary: an agent that retries a change_request or a watch
+// an agent that retries a change_request or a watch
 // whose reply it lost gets the ask or the watch it made, not a second one.
 
 func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
@@ -21,7 +21,7 @@ func TestChangeRequestRetryReturnsTheOpenAsk(t *testing.T) {
 	if !r.Again || r.ID != "d_merge" || len(th.HeldAsks) != 1 || len(th.Decisions) != 0 {
 		t.Fatalf("a retry made a second ask: %+v held %+v", r, th.HeldAsks)
 	}
-	// Another method replaces the ask (V0.merge-ask-one-per-pr): one per PR.
+	// Another method replaces the ask: one per PR.
 	th, _, res, err = Reduce(th, &View{}, Input{Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
 		Args: ChangeRequest{ID: "d_rebase", Change: th.Changes[0].ID, Ask: AskMerge, Args: map[string]any{"method": "rebase"}, After: "follow up"}}, now)
 	if r, _ := res.Reply.(ChangeRequestReply); err != nil || r.Again || len(th.HeldAsks) != 1 || th.HeldAsks[0].ID != "d_rebase" {

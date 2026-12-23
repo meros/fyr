@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// V0.usage-ledger (decision 0041): the usage ledger is a measurement kept
+// decision 0041: the usage ledger is a measurement kept
 // outside the one path (SPEC 3, "Outside the one path", item 4). One meter
 // writes it; no reducer reads it.
 
@@ -116,7 +116,7 @@ var UsageColumns = map[string]string{
 	"day": "day", "source": "source", "trigger": "trigger", "thread": "thread", "project": "project",
 	"provider": "provider", "account": "account", "billing": "billing", "adapter": "adapter",
 	"model": "model", "effort": "effort", "part": "part", "session": "session",
-	// V0.usage-page: the UTC hour of a row ("2026-11-23T17"), for the status home's hourly bars; at is stored in
+	// the UTC hour of a row ("2026-11-23T17"), for the status home's hourly bars; at is stored in
 	// UTC RFC 3339, so its first 13 characters are that hour, and a client turns it into its own local hour.
 	"hour": "substr(at, 1, 13)",
 }
@@ -221,7 +221,7 @@ func (s *Store) UsageRollup(group []string, f UsageFilter) ([]UsageGroup, error)
 	return out, rows.Err()
 }
 
-// V0.usage-overhead (decision 0041, phase 4): Fyr's overhead inside agent
+// decision 0041, phase 4: Fyr's overhead inside agent
 // turns, kept apart from the measured ledger so a better method can
 // recompute it. usage_overhead holds a turn's estimated tokens by part
 // (resident: Fyr's tool calls, tool results and notices still in the
@@ -365,7 +365,7 @@ func (s *Store) UsageOverhead(f UsageFilter) (OverheadSum, error) {
 	return out, nil
 }
 
-// V0.usage-quota: quota_samples keeps historical provider quota readings per
+// quota_samples keeps historical provider quota readings per
 // (account, window) so Fyr can calibrate tokens-per-quota across cycles and
 // reject intervals with external usage.
 const quotaSamplesSchema = `

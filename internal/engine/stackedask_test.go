@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.stacked-merge-ask: the poller's read of an open PR carries the number of
+// the poller's read of an open PR carries the number of
 // another open PR Fyr tracks in the same repo, in any thread, whose head is
 // its base; a base no open tracked PR has as its head carries none.
 func TestPRWatchMarksAnOpenBase(t *testing.T) {

@@ -36,7 +36,7 @@ func init() {
 			return Result{Effects: []Effect{{Kind: EffectSend, SendFx: &SendFx{Text: msg}}}}, nil
 		}})
 
-	// V0.143: the agent process does not take what Fyr writes; end it and
+	// the agent process does not take what Fyr writes; end it and
 	// resume the session, delivering the unread messages again.
 	register(&OwnerCommand{Name: "thread.restart", Label: "Restart agent",
 		Available: func(t *Thread, _ *View, _ time.Time) string {

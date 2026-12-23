@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/runner"
 )
 
-// V0.bg-reattach-ids: a process adopted after a fyrd restart starts with the
+// a process adopted after a fyrd restart starts with the
 // thread's running tasks as its background count. When one of them ends and
 // the CLI sends no new task list, the count must drop with it; it kept
 // agent.bg at 1 with the engine at 0 running tasks: thread-phantom-tasks.

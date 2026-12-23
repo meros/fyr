@@ -1,4 +1,4 @@
-// Package peerlink is the link between installs (decision 0030 3.6, V0.158):
+// Package peerlink is the link between installs (decision 0030 3.6):
 // TLS 1.3 with a self-signed certificate over each install's Ed25519 key, both
 // ways, no 0-RTT. The dialer requires the exact install id it meant to reach;
 // the listener learns the dialer's key from its certificate and asks the roster

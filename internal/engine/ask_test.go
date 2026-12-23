@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.ask-tool: ask shows a question card and returns at once; the owner's
+// ask shows a question card and returns at once; the owner's
 // answer closes it without a process waiting on it.
 func TestAskTool(t *testing.T) {
 	t.Parallel()
@@ -40,7 +40,7 @@ func TestAskTool(t *testing.T) {
 	}
 }
 
-// V0.ask-cancel: the owner leaves a question unanswered on the card, or
+// the owner leaves a question unanswered on the card, or
 // closes the card without answering it; the agent hears which, and the
 // thread leaves Needs you either way.
 func TestAskSkipAndCancel(t *testing.T) {

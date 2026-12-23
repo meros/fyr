@@ -1,6 +1,6 @@
 package front
 
-// V0.passkey-unlock (decision 0042 4, slice 2): a read-only client sets up a
+// decision 0042 4, slice 2: a read-only client sets up a
 // passkey inside the window a full client opened for it, and unlocks writes
 // for 5 minutes with it. The front that holds the session checks the passkey
 // (0042 3: the host trusts the front's access=unlocked, as it trusts the
@@ -40,7 +40,7 @@ func rpIDOf(r *http.Request) string {
 // when its unlock ends, whether it can unlock at this address, and when its
 // window to set one up ends.
 //
-// V0.passkey-step-up: a full client reads the same: Unlock says it has a
+// a full client reads the same: Unlock says it has a
 // passkey here to confirm with, SetupUntil when it may set one up, and
 // Confirmed when its confirmation ends.
 type LockState struct {
@@ -48,7 +48,7 @@ type LockState struct {
 	Unlock     bool       `json:"unlock,omitempty"`
 	SetupUntil *time.Time `json:"setupUntil,omitempty"`
 	Confirmed  *time.Time `json:"confirmed,omitempty"`
-	// RootKeys are this client's Run as root keys at this address (V0.root-run):
+	// RootKeys are this client's Run as root keys at this address:
 	// a root card offers its passkey when there is one.
 	RootKeys []string `json:"rootKeys,omitempty"`
 }
@@ -118,7 +118,7 @@ func (f *Front) passkeyAPI(mux *access.Mux, need browserGuard) {
 			}
 			// A phone's unlock is its own authenticator (0042 4). A computer's
 			// passkey may be any that verifies its user: a security key, or a
-			// phone nearby (the owner's answer, V0.passkey-step-up).
+			// phone nearby (the owner's answer).
 			sel := map[string]any{"userVerification": "required", "residentKey": "preferred"}
 			if readOnly {
 				sel["authenticatorAttachment"] = "platform"
@@ -213,7 +213,7 @@ func (f *Front) passkeyAPI(mux *access.Mux, need browserGuard) {
 		log.Printf("auth: %s unlocked writes until %s", p.ID, until.Format(time.TimeOnly))
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "until": until.UTC()})
 	})
-	// V0.passkey-step-up: a full client confirms with its passkey, and may
+	// a full client confirms with its passkey, and may
 	// change who is trusted for the step-up time.
 	mux.HandleFunc("POST /api/front/auth/confirm", access.View, func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
@@ -258,7 +258,7 @@ func hasDevice(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // allowUnlockSetup opens a client's window to set up a passkey: a read-only
-// one's unlock, or a full one's confirmation (V0.passkey-step-up).
+// one's unlock, or a full one's confirmation.
 func (f *Front) allowUnlockSetup(id, by string) (time.Time, string, error) {
 	st := f.opt.Auth
 	for _, v := range st.List() {
@@ -270,7 +270,7 @@ func (f *Front) allowUnlockSetup(id, by string) (time.Time, string, error) {
 }
 
 // stepUp answers 403 {stepUp: true} when the session may not change who is
-// trusted now (V0.passkey-step-up); passkey says it has one here to confirm
+// trusted now; passkey says it has one here to confirm
 // with, so the web client asks for it and sends the request again.
 func (f *Front) stepUp(w http.ResponseWriter, r *http.Request) bool {
 	st := f.opt.Auth

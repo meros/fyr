@@ -18,7 +18,7 @@ import (
 )
 
 // defaultSubagentPoll is how often an agy session with at least one running
-// subagent tails the parent and child transcript.jsonl files (V0.agy-subagents).
+// subagent tails the parent and child transcript.jsonl files.
 // Sessions without active subagents do not run this ticker.
 const defaultSubagentPoll = 400 * time.Millisecond
 
@@ -163,7 +163,7 @@ func (c *acpSession) restoreReattachedSubagents(tasks []cli.Task) {
 			continue
 		}
 		if k.Type != "local_agent" {
-			// V0.agy-reattach-settle: keep pre-restart promoted background tools
+			// keep pre-restart promoted background tools
 			// in bgTools/emittedTools so their completion emits TaskEnded and
 			// clears BackgroundTasks without duplicating tool_use.
 			if _, exists := c.bgTools[k.ID]; !exists {

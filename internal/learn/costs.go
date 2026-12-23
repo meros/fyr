@@ -3,7 +3,7 @@ package learn
 // Decision 0029 S3 (#187): each finished job teaches its class. The table
 // keeps raw measures (cores, bytes, seconds), so a changed capacity or
 // another host does not invalidate them; the cost is computed at admission
-// (resource.NeedOf, V0.163: CPU and memory apart). internal/cgroup measures
+// (resource.NeedOf, CPU and memory apart). internal/cgroup measures
 // each job (jobs.Jobs) and hands its record here when it ends.
 
 import (
@@ -20,11 +20,11 @@ import (
 const CostsKey = "slot-costs"
 
 // CostsRaiseKey is where pending peak raises (waiting for a class's first peak)
-// are kept in the store's KV table (V0.persist-rerun-state).
+// are kept in the store's KV table.
 const CostsRaiseKey = "slot-costs-raise"
 
 // Learning rates: demand and the memory peak follow a run's high and decay by
-// peakDecay a run (V0.load-tuning: the average under-predicted the runs that
+// peakDecay a run (the average under-predicted the runs that
 // matter). A starved run (its demand factor above starvedAt) says little about
 // the demand, so it only moves it by α/2.
 const (
@@ -45,7 +45,7 @@ type Run struct {
 	// Own: measured from the command's own start to its own end, with no
 	// other heavy command of its thread beside it. Shared: its wall is its own
 	// but another heavy command ran beside it, so Demand and Peak are only an
-	// upper bound (V0.short-class).
+	// upper bound.
 	Own, Shared bool
 }
 
@@ -59,8 +59,7 @@ type Costs struct {
 	loaded bool
 	table  map[string]resource.Learned
 	// raise: per class, a peak raise (RaisePeak) that waits for its first
-	// peak (V0.admission-memory, persisted at CostsRaiseKey since
-	// V0.persist-rerun-state).
+	// peak (persisted at CostsRaiseKey).
 	raise map[string]float64
 }
 
@@ -79,13 +78,13 @@ func (c *Costs) loadLocked() {
 			c.table = map[string]resource.Learned{}
 		}
 	}
-	// V0.process-tree-hosts: a Mac learned classes from holds it could not measure.
+	// a Mac learned classes from holds it could not measure.
 	for k, l := range c.table {
 		if l.Demand == 0 && l.Peak == 0 {
 			delete(c.table, k)
 		}
 	}
-	// V0.persist-rerun-state: restore pending peak raises waiting for a class's
+	// restore pending peak raises waiting for a class's
 	// first peak, ignoring any entry whose class already has a learned peak.
 	if raw, _ := c.KV.GetKV(CostsRaiseKey); raw != "" {
 		var m map[string]float64
@@ -105,7 +104,7 @@ func (c *Costs) loadLocked() {
 }
 
 // Learn adds each run to its class and stores the table, the I/O after the
-// lock (V0.147).
+// lock.
 func (c *Costs) Learn(runs ...Run) {
 	c.mu.Lock()
 	c.loadLocked()
@@ -124,15 +123,14 @@ func (c *Costs) Learn(runs ...Run) {
 }
 
 // learnLocked adds r to its class. A run that measured nothing teaches
-// nothing: it would make the class cost almost nothing. V0.admission-blips:
-// unless it was instant (at most resource.InstantWall): then it ended before
+// nothing: it would make the class cost almost nothing. unless it was instant (at most resource.InstantWall): then it ended before
 // the sampler read it and teaches resource.InstantDemand; a long run that
 // measured nothing still adds its wall to a learned class, so the class is
 // not Instant any more.
 func (c *Costs) learnLocked(r Run) {
 	l := c.table[r.Class]
 	if r.Shared && l.Own >= resource.OwnRuns {
-		// V0.short-class: a bound may lower what the class's own runs taught,
+		// a bound may lower what the class's own runs taught,
 		// never raise it.
 		r.Demand, r.Peak = min(r.Demand, l.Demand), min(r.Peak, l.Peak)
 	}
@@ -153,7 +151,7 @@ func (c *Costs) learnLocked(r Run) {
 		}
 	}
 	if f, ok := c.raise[r.Class]; ok && r.Peak > 0 {
-		r.Peak = uint64(float64(r.Peak) * f) // V0.admission-memory: a raise that waited for this peak
+		r.Peak = uint64(float64(r.Peak) * f) // a raise that waited for this peak
 		delete(c.raise, r.Class)
 	}
 	starved := r.Cores > 0 && r.Demand/r.Cores > starvedAt
@@ -167,7 +165,7 @@ func (c *Costs) learnLocked(r Run) {
 		}
 		l.Peak = max(r.Peak, uint64(peakDecay*float64(l.Peak)))
 	}
-	// V0.job-class-own-calls: the newest instant runs in a row, and their peak.
+	// the newest instant runs in a row, and their peak.
 	if r.Wall > 0 && r.Wall <= resource.InstantWall {
 		l.Streak++
 		l.StreakPeak = max(l.StreakPeak, r.Peak)
@@ -185,7 +183,7 @@ func (c *Costs) learnLocked(r Run) {
 	c.table[r.Class] = l
 }
 
-// ownRun counts r among l's own runs (V0.short-class); the OwnRuns-th replaces
+// ownRun counts r among l's own runs; the OwnRuns-th replaces
 // what l learned before by the highest of them.
 func ownRun(l *resource.Learned, r Run) {
 	l.Own++
@@ -253,8 +251,7 @@ func (c *Costs) Learned(class string) (resource.Learned, bool) {
 }
 
 // TinyMemory says class has at least one learned entry (unqualified or under
-// any "Project: class" prefix) and every such entry proves tiny memory on sig
-// (V0.instant-gate-hold).
+// any "Project: class" prefix) and every such entry proves tiny memory on sig.
 func (c *Costs) TinyMemory(class string, sig resource.Signals) bool {
 	if class == "" || sig.Memory == 0 {
 		return false
@@ -289,11 +286,10 @@ func (c *Costs) Put(class string, l resource.Learned) {
 	c.table[class] = l
 }
 
-// RaisePeak multiplies class's learned memory peak by f (V0.rerun-classes,
-// decision 0036 (F): ×1.2 after Fyr killed a job of it to free memory, as
+// RaisePeak multiplies class's learned memory peak by f (decision 0036 (F): ×1.2 after Fyr killed a job of it to free memory, as
 // VPA raises an estimate after an overrun), so its rerun is admitted only
 // where the larger peak fits. False when the class has no peak yet: then the
-// raise waits for the peak its running job teaches (V0.admission-memory: a
+// raise waits for the peak its running job teaches (a
 // first run that hit its limit was lost, and taught the limit as its peak).
 func (c *Costs) RaisePeak(class string, f float64) bool {
 	c.mu.Lock()

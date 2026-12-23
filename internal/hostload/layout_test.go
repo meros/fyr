@@ -1,6 +1,6 @@
-// V0.agents-unit (decision 0036 (B), #221): with the module's agents slice
+// decision 0036 (B), #221: with the module's agents slice
 // each thread runs in a scope of its own outside fyrd's unit; without it, or
-// without permission, the V0.80 layout stays. The cgroupfs is a plain
+// without permission, the unit layout stays. The cgroupfs is a plain
 // directory and the probe is faked.
 package hostload
 

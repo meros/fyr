@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.settled-overdue-wake: a wake-up whose time passed more than
+// a wake-up whose time passed more than
 // SettledWakeLate ago while its thread was settled is dropped, not fired: the
 // thread stays settled, the drop is an event, and the agent reads why at its
 // next run without being woken.
@@ -37,7 +37,7 @@ func TestOverdueWakeOnSettledThreadIsDropped(t *testing.T) {
 	}
 }
 
-// V0.settled-overdue-wake: a wake-up late by less than SettledWakeLate (a
+// a wake-up late by less than SettledWakeLate (a
 // restart, a short sleep) still fires and brings the settled thread back.
 func TestLateWakeWithinGraceStillFires(t *testing.T) {
 	t.Parallel()
@@ -51,9 +51,9 @@ func TestLateWakeWithinGraceStillFires(t *testing.T) {
 	}
 }
 
-// V0.settled-overdue-wake: a wake-up suspended by settle under the rule
-// before V0.settle-keeps-wake, whose time passed long ago, does not come back
-// when the new build starts: it is dropped and the thread stays settled.
+// A legacy wake-up suspended by settle, whose time passed long ago, does not
+// come back when the new build starts: it is dropped and the thread stays
+// settled.
 func TestLegacySuspendedWakeDoesNotUnsettle(t *testing.T) {
 	t.Parallel()
 	settled := ct0

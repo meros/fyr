@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.freeze-visible: the memory guard's freeze of a thread's work is a
+// the memory guard's freeze of a thread's work is a
 // record on the thread, so the row says the work is frozen, not running.
 
 // FreezeKey names a freeze by the slot event's "work" field: undeclared

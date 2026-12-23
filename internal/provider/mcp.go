@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/proc"
 )
 
-// V0.provider-mcp: a provider's MCP servers in Settings. Every command runs
+// a provider's MCP servers in Settings. Every command runs
 // the provider's own CLI (cli.MCPManager) with the environment its sessions
 // get, so it reads and changes the config those sessions start with. The
 // list health-checks every server (10-30 s), so it runs on its own

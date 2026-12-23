@@ -8,13 +8,13 @@ import (
 	"github.com/meros/fyr/internal/stream"
 )
 
-// hostOrderKey is the host kv key of the owner's host order (V0.132).
+// hostOrderKey is the host kv key of the owner's host order.
 const hostOrderKey = "hostOrder"
 
 // HostOrder is the owner's host order and when it was set; the newest wins.
 type HostOrder struct {
 	Names []string `json:"names"`
-	// IDs: the same hosts by install id (V0.host-ids); missing from an order a
+	// IDs: the same hosts by install id; missing from an order a
 	// front before it set.
 	IDs []string  `json:"ids,omitempty"`
 	At  time.Time `json:"at"`

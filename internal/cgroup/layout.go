@@ -1,16 +1,16 @@
 package cgroup
 
-// V0.agents-unit (decision 0036 (B), #221): the agents leave fyrd's unit.
+// decision 0036 (B), #221: the agents leave fyrd's unit.
 //
 //	system.slice/fyr.service      fyrd and the launcher; root-owned, not
 //	                              delegated, ManagedOOMPreference=omit
-//	fyr.slice/fyr-agents.slice    the agents' budget and the oomd rule
-//	  fyr-agent-<thread>.scope    one thread: Delegate=yes (fyrd makes cli/,
-//	    cli/ job/ undeclared/     job/ and undeclared/ in it),
+//	fyr.slice/fyr-agents.slice the agents' budget and the oomd rule
+//	  fyr-agent-<thread>.scope one thread: Delegate=yes (fyrd makes cli/,
+//	    cli/ job/ undeclared/ job/ and undeclared/ in it),
 //	                              OOMPolicy=continue (memory.oom.group=0);
 //	                              job/ and undeclared/ have memory.oom.group=1
-//	                              (V0.oom-group-job, oomgroup.go)
-//	  fyr-deploy-<n>.scope        one command of a self-deploy
+//	                              (oomgroup.go)
+//	  fyr-deploy-<n>.scope one command of a self-deploy
 //
 // A process in fyr.service cannot start in, or move into, a cgroup under
 // another slice: the kernel wants write access to the common ancestor, which
@@ -20,7 +20,7 @@ package cgroup
 // moves processes as before.
 //
 // Without systemd-run, without permission or without the module's slice the
-// tree keeps the V0.80 layout ("unit"), or is off.
+// tree keeps the unit layout ("unit"), or is off.
 
 import (
 	"context"
@@ -40,9 +40,9 @@ import (
 type Layout string
 
 const (
-	// LayoutUnit is V0.80: fyr.service/agents/<thread>.
+	// LayoutUnit puts each thread under fyr.service/agents/<thread>.
 	LayoutUnit Layout = "unit"
-	// LayoutScope is V0.agents-unit: <agents slice>/fyr-agent-<thread>.scope.
+	// LayoutScope puts each thread in <agents slice>/fyr-agent-<thread>.scope.
 	LayoutScope Layout = "scope"
 )
 
@@ -51,7 +51,7 @@ const (
 	deployPrefix = "fyr-deploy-"
 	scopeSuffix  = ".scope"
 	// probePrefix follows scopePrefix in a scope that is no thread: the
-	// layout's probe at setup and the slowdown probe (V0.probe-scope).
+	// layout's probe at setup and the slowdown probe.
 	probePrefix = "probe-"
 )
 
@@ -110,7 +110,7 @@ func (s *scopes) prefix(unit, w string) []string {
 		p = append(p, "--user")
 	}
 	p = append(p, "--scope", "--quiet", "--no-ask-password", "--collect", "--unit="+unit, "--slice="+s.slice,
-		"--property=Delegate=yes", "--property=OOMPolicy=continue") // V0.oom-group-job: the kernel ends job/, not the agent
+		"--property=Delegate=yes", "--property=OOMPolicy=continue") // the kernel ends job/, not the agent
 	if s.user != "" && !s.userBus {
 		p = append(p, "--property=User="+s.user) // the delegated cgroup's owner
 	}
@@ -158,7 +158,7 @@ func unitProperty(file, v string) (string, string, bool) {
 			v = "infinity"
 		}
 		return "MemoryHigh", v, true
-	case "memory.max": // V0.thread-share: a thread's cap while the swap is full
+	case "memory.max": // a thread's cap while the swap is full
 		if v == "max" {
 			v = "infinity"
 		}
@@ -300,7 +300,7 @@ func (t *Tree) DeployWrap() func() []string {
 }
 
 // backgroundWeight is the cpu.weight of fyrd's own background reads: a tenth
-// of a thread's, so they take what the agents leave (V0.agy-quota-background).
+// of a thread's, so they take what the agents leave.
 const backgroundWeight = "10"
 
 // BackgroundWrap is the command line that starts one of fyrd's background
@@ -326,7 +326,7 @@ func (t *Tree) BackgroundWrap(name string) func() []string {
 type ScopeProbe func(prefix []string) (path, oomGroup string, err error)
 
 // unitOf is fyrd's own .service unit from its cgroup path (server/ under it
-// after a V0.80 split), "" when it runs elsewhere (a dev run in a terminal's
+// after a unit split), "" when it runs elsewhere (a dev run in a terminal's
 // scope): the scopes are PartOf it.
 func unitOf(path string) string {
 	base := filepath.Base(strings.TrimSuffix(path, "/server"))
@@ -337,7 +337,7 @@ func unitOf(path string) string {
 }
 
 // setupScopes tries the scope layout: the module named the agents' slice and
-// a probe process lands in a delegated scope under it. legacy is the V0.80
+// a probe process lands in a delegated scope under it. legacy is the unit
 // tree when the unit could still be split (the switch: its threads run on
 // there), else nil; self is fyrd's cgroup path.
 func setupScopes(o Options, legacy *Tree, self string) (*Tree, error) {
@@ -372,7 +372,7 @@ func setupScopes(o Options, legacy *Tree, self string) (*Tree, error) {
 	if filepath.Base(path) != unit || filepath.Base(slice) != o.AgentsSlice {
 		return nil, fmt.Errorf("the probe ran in %s, not in %s/%s", path, o.AgentsSlice, unit)
 	}
-	if oomGroup != "0" { // V0.oom-group-job
+	if oomGroup != "0" {
 		o.Logf("cgroups: the probe scope has memory.oom.group=%q, not 0: a job's OOM kill takes its agent too", oomGroup)
 	}
 	t := legacy

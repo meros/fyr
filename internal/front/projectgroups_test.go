@@ -19,7 +19,7 @@ func waitProject(t *testing.T, base, hostID, projID string) {
 	// For an online host, /api/h/<id>/state is forwarded straight to the host,
 	// whereas front.projectLink resolves refs in the front's own cached copy
 	// (filled asynchronously by the host's project stream frame). Wait for
-	// both (V0.old-routes-end, V0.flaky-project-groups-sync).
+	// both.
 	eventually(t, fmt.Sprintf("front sees %s", ref), func() bool {
 		if !frontKnows(base, ref) {
 			return false
@@ -67,7 +67,7 @@ func projectByName(e interface{ Projects() []api.Project }, name string) (api.Pr
 	return api.Project{}, false
 }
 
-// Decision 0047, V0.project-groups: front.projectGroupSave replicates across
+// Decision 0047, front.projectGroupSave replicates across
 // hosts, catches up offline hosts on reconnect, preserves concurrent edits to
 // different groups via per-group LWW, and keeps group_providers host-local.
 func TestProjectGroupsMultiHostSyncAndHostLocalProviders(t *testing.T) {
@@ -154,7 +154,7 @@ func TestProjectGroupsMultiHostSyncAndHostLocalProviders(t *testing.T) {
 	})
 }
 
-// Decision 0047, V0.project-groups: deleting a group while host-b is offline
+// Decision 0047, deleting a group while host-b is offline
 // catches up host-b on reconnect and atomically materializes host-b's member
 // projects (including cross-host fields + host-b's local group_providers) AND
 // replaces g.ID in host-b's local Provider.Groups with those member project IDs.
@@ -233,7 +233,7 @@ func TestProjectGroupOfflineDeleteMaterializationOnReconnect(t *testing.T) {
 	})
 }
 
-// Decision 0047, V0.project-groups: linked project group membership and overrides
+// Decision 0047, linked project group membership and overrides
 // replicate via dedicated GroupAt / project.sharedGroup without touching SharedAt.
 func TestLinkedProjectSharedGroupSync(t *testing.T) {
 	t.Parallel()

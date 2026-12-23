@@ -19,7 +19,7 @@ func TestScriptActionLimitKillsBackgroundChild(t *testing.T) {
 	pidFile := filepath.Join(dir, "child.pid")
 	// The limit fires once the script has recorded its child, not after a
 	// fixed wall time: on a loaded host a 300ms timer could stop the shell
-	// before `echo $!` wrote the pid (V0.script-limit-child-flake). The script
+	// before `echo $!` wrote the pid. The script
 	// writes the pid to a temporary name and renames it, so the file is
 	// never seen half written.
 	ctx := newLimitCtx()

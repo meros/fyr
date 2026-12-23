@@ -1,7 +1,7 @@
 package engine
 
-// V0.load-invariants: invariants of the load guard, checked on its tick. A
-// violation writes one `invariant: <id> ...` log line and, at most once a day
+// invariants of the load guard, checked on its tick. A
+// violation writes one `invariant: <id>...` log line and, at most once a day
 // per invariant and never while its card is open, puts a card in the owner's
 // Needs you with the evidence: the signals and the guard's log lines of the
 // ten minutes before. The card's Fix it starts a thread in the host's Fyr
@@ -140,8 +140,8 @@ type invariants struct {
 	start      time.Time
 	pending    []violation
 	once       map[string]time.Time   // a condition already reported, and when
-	driftSince map[string]time.Time   // V0.thread-invariants: persistent condition first-seen
-	threadRing map[string][]string    // V0.thread-invariants: recent transitions per thread
+	driftSince map[string]time.Time   // persistent condition first-seen
+	threadRing map[string][]string    // recent transitions per thread
 	thaws      map[string][]time.Time // thread → its thaws in the last InvCycleWindow
 	cycled     map[string]time.Time   // thread → its last freeze-cycling
 	silent     time.Time              // since when the probe is silent
@@ -149,17 +149,17 @@ type invariants struct {
 	armed      bool                   // PSITrigger: the trigger is set
 	psiSeen    bool                   // PSITrigger was called
 	ring       lineRing
-	// V0.thread-self-wake-churn: each self-started run's begin (a thread has
+	// each self-started run's begin (a thread has
 	// one at a time), and its self-started runs that ended with no turn
 	// behind them, within InvSelfWakeWindow.
 	wakeStart map[string]time.Time
 	wakeRuns  map[string][]time.Time
-	// V0.thread-invariants-recent-bugs: per-thread tracking for duplicate
+	// per-thread tracking for duplicate
 	// rapid sends, unattended failure churn, and clean-end quota notices.
 	lastSend     map[string]sendRecord
 	failRuns     map[string][]time.Time
 	summaryInRun map[string]bool
-	// V0.structure-cost (4): applies since the last serialization check.
+	// applies since the last serialization check.
 	serialSkips int
 }
 
@@ -264,7 +264,7 @@ func (e *Engine) invEvent(ev resource.GuardEvent, sig resource.Signals) {
 	if own == resource.StallCritical && ev.Reason != "ceiling" && ev.Reason != "gone" {
 		c.pending = append(c.pending, violation{id: InvThawIntoCritical, evidence: fmt.Sprintf("thread=%s work=%s reason=%s %s", ev.Thread, ev.Work, ev.Reason, guard.SignalsLine(sig))})
 	}
-	// V0.freeze-cycling-gone: work that ended while frozen is no flap.
+	// work that ended while frozen is no flap.
 	if ev.Reason == "gone" || ev.Reason == "ended" {
 		return
 	}
@@ -293,7 +293,7 @@ func (e *Engine) checkInvariants() {
 	trig := e.Guard.guardTrig
 	e.mu.Unlock()
 	sig := e.SlotSignals().Fresh(trig, now) // as freezeGuard reads it
-	// V0.sim-fixes (3): with nothing frozen the guard keeps its rules when
+	// with nothing frozen the guard keeps its rules when
 	// memory does not stall (the headroom alone freezes nothing) or the only
 	// heavy work that runs is one part (it is never frozen whole); then
 	// nothing frozen is no violation. Asked outside c.mu.
@@ -428,7 +428,7 @@ func (e *Engine) invSave() {
 }
 
 // InvariantView is the cards and the counts for the front (both load and thread
-// invariants, V0.load-invariants, V0.thread-invariants).
+// invariants).
 func (e *Engine) InvariantView() *resource.Invariants { return e.invariantView() }
 
 // invariantView is the cards and the counts for the front.

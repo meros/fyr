@@ -37,7 +37,7 @@ func restart(kv kvstore.Table, now *time.Time) *Client {
 	return newClient(nil, nil, kv, func() time.Time { return *now })
 }
 
-// V0.persist-runtime-state: whether a repo has CI (#156's ciRepos) is
+// whether a repo has CI (#156's ciRepos) is
 // known after a restart; a "no CI" answer expires after CIRecheck.
 func TestCIReposSurviveRestart(t *testing.T) {
 	now := at0
@@ -67,7 +67,7 @@ func TestCIReposSurviveRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-runtime-state: base-branch rules, default branches, repos
+// base-branch rules, default branches, repos
 // without deployments and final deployment statuses load after a restart
 // until their expiry.
 func TestRepoFactsSurviveRestart(t *testing.T) {
@@ -112,7 +112,7 @@ func TestRepoFactsSurviveRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-runtime-state: the poller's deploy-watch times and cached
+// the poller's deploy-watch times and cached
 // failing-check annotations survive a restart.
 func TestPollerStateSurvivesRestart(t *testing.T) {
 	now := at0

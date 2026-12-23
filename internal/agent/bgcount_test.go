@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// V0.bg-count-follows-ended: a task that ends (task_notification or
+// a task that ends (task_notification or
 // task_updated) leaves the agent's background count at once, also when the
 // CLI sends no background_tasks_changed after it. The stale count kept the
 // process from stopping and read as thread-phantom-tasks.

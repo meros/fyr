@@ -1,4 +1,4 @@
-// V0.thaw-at-start: work a guard froze stays frozen when fyrd restarts, and
+// work a guard froze stays frozen when fyrd restarts, and
 // the new fyrd remembers none of it; at start every frozen job/, undeclared/
 // and undeclared/u*/ under a thread's cgroup is thawed. Release removes
 // undeclared/ as it removes job/. The cgroupfs is plain directories here.

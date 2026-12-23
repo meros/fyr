@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.review-thread-notice: unresolved review threads fail the review
+// unresolved review threads fail the review
 // condition whatever the review decision, tell the agent with the count
 // and wake it, fire a review fail watch, and clear when resolved.
 func TestReviewThreadsNotice(t *testing.T) {
@@ -92,7 +92,7 @@ func TestReviewThreadsNotice(t *testing.T) {
 	})
 }
 
-// V0.review-thread-notice: a {type: review, status: fail} watch fires when
+// a {type: review, status: fail} watch fires when
 // a COMMENTED review leaves threads, with an empty review decision.
 func TestReviewThreadsFireWatch(t *testing.T) {
 	t.Parallel()

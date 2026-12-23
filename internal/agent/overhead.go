@@ -19,7 +19,7 @@ import (
 	"github.com/meros/fyr/internal/usage"
 )
 
-// V0.usage-overhead (decision 0041, phase 4): Fyr's overhead inside an
+// decision 0041, phase 4: Fyr's overhead inside an
 // agent's turns, beside the measured ledger.
 //
 //   - static: Fyr's appended prompt and its MCP tools are in every request.
@@ -135,7 +135,7 @@ func staticKey(adapter, prompt, tools string, disallowed []string) string {
 	return "s_" + hex.EncodeToString(h[:8])
 }
 
-// ovMessage feeds the tracker a main-agent stream message (V0.usage-overhead).
+// ovMessage feeds the tracker a main-agent stream message.
 func (m *Manager) ovMessage(s *session, msg cli.Message) {
 	if m.cfg.Meter == nil || msg.FromSubagent() {
 		return

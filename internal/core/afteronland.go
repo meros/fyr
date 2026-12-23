@@ -2,7 +2,7 @@ package core
 
 import "strings"
 
-// V0.merge-post-intent: every merge ask names what happens after the PR lands
+// every merge ask names what happens after the PR lands
 // (settle: true, then: "<stage>", or after: "<short next step>"). AfterOnLand
 // stores the agent's short note of concrete follow-up work right after the
 // merge, collapsed to one line and bounded like settle_request's why. It

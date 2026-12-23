@@ -68,7 +68,7 @@ func (e *Engine) land(threadID string, r core.EffectResult) {
 		log.Printf("thread %s: result of effect %s: %v", threadID, r.Effect.ID, err)
 		return
 	}
-	// V0.merge-settle-land-race: kick the PR poller only after effect.result
+	// kick the PR poller only after effect.result
 	// has landed so an immediate MERGED observation cannot race ahead of it.
 	if req := r.Effect.AsRun().Request; r.Effect.Kind == core.EffectRun && req != nil && e.OnPR != nil {
 		if fx := core.FyrEffects[req.Action]; fx != nil && fx.OnPR {
@@ -96,8 +96,8 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		}
 		return res(true, 0, "Started thread "+r.ThreadID+"."), false
 	case core.EffectScript:
-		out, exit, err := e.runPress(threadID, ef) // V0.149: streamed, stoppable, root through pkexec
-		// V0.open-work (decision 0053): a command may have merged or pushed
+		out, exit, err := e.runPress(threadID, ef) // streamed, stoppable, root through pkexec
+		// decision 0053: a command may have merged or pushed
 		// a branch, and no agent run follows a Run card that settles: read
 		// git now, so its result reduces with what git shows.
 		e.observeGit(threadID, nil)
@@ -111,7 +111,7 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		e.observeGit(threadID, ef.AsGit().Git)
 		return nil, false
 	case core.EffectChangeRefresh:
-		// V0.101: Refresh now reads git and GitHub now.
+		// Refresh now reads git and GitHub now.
 		e.observeGit(threadID, nil)
 		if e.OnPR != nil {
 			e.OnPR(threadID)
@@ -119,20 +119,20 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		return nil, false
 	case core.EffectTitle:
 		if auto := ef.AsTitle().TitleAuto; auto != "" {
-			e.goBG(func() { e.autoTitle(threadID, auto) }) // V0.auto-title: the effects after it do not wait
+			e.goBG(func() { e.autoTitle(threadID, auto) }) // the effects after it do not wait
 			return nil, false
 		}
-		e.regenerateTitle(threadID) // V0.108: its result lands as a made title
+		e.regenerateTitle(threadID) // its result lands as a made title
 		return nil, false
 	case core.EffectMergeText:
-		e.goBG(func() { e.readMergeText(threadID, ef.AsMergeText().Run) }) // V0.settle-merge-fixes (1): it Applies its reading
+		e.goBG(func() { e.readMergeText(threadID, ef.AsMergeText().Run) }) // it Applies its reading
 		return nil, false
 	case core.EffectRun:
 		req := ef.AsRun().Request
 		if req == nil {
 			return nil, false
 		}
-		if req.Action == core.FyrDeploy { // V0.111: one deploy at a time
+		if req.Action == core.FyrDeploy { // one deploy at a time
 			defer e.deployStarted(*req)()
 		}
 		ok, text, later := e.runFyr(threadID, *req, ef.ID)
@@ -152,7 +152,7 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 }
 
 // childArgs completes the args of a thread that another thread starts
-// (V0.71, decision 0046, V0.provider-policy, V0.provider-pick): unless they
+// (decision 0046): unless they
 // name a profile, it resolves the target project (projectId or MatchFolder on
 // cwd), and runs providerpick.Pick for it when providerpick.ChildPicks says
 // so, instead of copying the parent's provider.
@@ -243,7 +243,7 @@ func (e *Engine) runFyr(threadID string, req core.EffectReq, id string) (ok bool
 }
 
 // Report lands the result of a Fyr effect that reports later (a deploy,
-// from the daemon that runs the new build, SPEC 0.5 V0.13).
+// from the daemon that runs the new build).
 func (e *Engine) Report(threadID string, req core.EffectReq, allowed, ok bool, text string) {
 	id := req.ID
 	if id == "" { // a deploy started before effects had ids
@@ -258,10 +258,10 @@ func (e *Engine) Report(threadID string, req core.EffectReq, allowed, ok bool, t
 // (at most once): a pending one runs now; one that had started is not run
 // again and lands as lost; a finished one's stored result lands; one that
 // reports later waits for its reporter. It also starts the other effects
-// Load's restart reduces returned (V0.restart-feed). Call it once, after Load, with the
+// Load's restart reduces returned. Call it once, after Load, with the
 // runners set.
 func (e *Engine) ResumeEffects() error {
-	// V0.restart-feed: the other effects of Load's host.restarted reduces
+	// the other effects of Load's host.restarted reduces
 	// (a wake the restart queued) run now that the agents are wired.
 	e.mu.Lock()
 	fx := e.restartFx

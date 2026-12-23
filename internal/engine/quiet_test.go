@@ -29,7 +29,7 @@ func drain(ch chan stream.Frame, event string) []map[string]any {
 	}
 }
 
-// SPEC 0.5 V0.46: project.update sets and clears quiet hours; the thread and
+// project.update sets and clears quiet hours; the thread and
 // the project carry quietUntil inside the window; the tick sends them when
 // the window starts and ends, and that is never an attention change (no
 // push, nothing queued for the end of the window).

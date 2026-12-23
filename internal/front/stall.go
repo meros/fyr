@@ -1,6 +1,6 @@
 package front
 
-// SPEC 0.5 V0.181 (#267): a stalled host is an offline host. The host in this
+// a stalled host is an offline host. The host in this
 // process (role both) used to be online for the front as long as its stream
 // was open, also while its engine's lock was held: every call to it hung for
 // the deadline, and fyrd exited after 2 minutes, taking the other hosts, the
@@ -23,7 +23,7 @@ import (
 
 // stallProbeEvery is how often the front asks a stalled host for its state
 // until it answers; stallProbeTimeout bounds one ask (the host's own deadline
-// answers 503 after 10 s, V0.147).
+// answers 503 after 10 s).
 var (
 	stallProbeEvery   = 5 * time.Second
 	stallProbeTimeout = 15 * time.Second

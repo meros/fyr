@@ -33,7 +33,7 @@ func none(t *testing.T, ch <-chan []byte) {
 	}
 }
 
-// V0.mac-notify: Fyr.app is a device like any other: its pushes wait until
+// Fyr.app is a device like any other: its pushes wait until
 // it listens, the newest per thread; they follow its own settings; and its
 // endpoint lasts across the app's restarts.
 func TestNativeDevice(t *testing.T) {

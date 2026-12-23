@@ -16,7 +16,7 @@ func learn(t *testing.T, ps map[string]*Project, src Source, args Args) (Result,
 	return res, err
 }
 
-// V0.playbook-lessons: an agent only suggests a lesson; agents are told it
+// an agent only suggests a lesson; agents are told it
 // once the owner took it; a dismissed suggestion takes the lesson with it; an
 // agent's later finding waits beside the taken lesson; the owner's own lesson
 // is in the prompt at once; there are at most MaxLessons.
@@ -92,7 +92,7 @@ func TestPlaybookLessons(t *testing.T) {
 	}
 }
 
-// V0.project-playbook: an agent writes an entry, the owner's entry is kept
+// an agent writes an entry, the owner's entry is kept
 // against it, and a probe runs only on the owner's yes, for that command.
 func TestPlaybookLearn(t *testing.T) {
 	t.Parallel()
@@ -122,7 +122,7 @@ func TestPlaybookLearn(t *testing.T) {
 	if _, err := learn(t, ps, FromOwner, Args{"slot": "issue", "how": "GitHub issues, label bug"}); err != nil {
 		t.Fatal(err)
 	}
-	// V0.playbook-moments: what the agent writes there waits as a suggestion.
+	// what the agent writes there waits as a suggestion.
 	if _, err := learn(t, ps, FromAgent, Args{"slot": "issue", "how": "Linear"}); err != nil || ps["p1"].Playbook[1].How != "GitHub issues, label bug" || ps["p1"].Playbook[1].Suggest == nil {
 		t.Fatalf("an agent wrote over the owner: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestPlaybookLearn(t *testing.T) {
 	}
 }
 
-// V0.project-playbook: a link's members take the newest playbook whole.
+// a link's members take the newest playbook whole.
 func TestPlaybookShared(t *testing.T) {
 	t.Parallel()
 	old := ct0.Add(time.Hour)
@@ -187,7 +187,7 @@ func TestPlaybookShared(t *testing.T) {
 	}
 }
 
-// V0.project-playbook: a probe's read moves the change through its stages,
+// a probe's read moves the change through its stages,
 // the stage's address is kept, and the agent's line says where to look. A
 // repo without GitHub deployments keeps its watch for the probes.
 func TestProbeStages(t *testing.T) {
@@ -223,7 +223,7 @@ func TestProbeStages(t *testing.T) {
 	}
 }
 
-// V0.playbook-moments: what an agent writes on the owner's entry waits
+// what an agent writes on the owner's entry waits
 // beside it; the owner takes it (a new probe waits for its yes) or drops it.
 func TestPlaybookSuggestion(t *testing.T) {
 	t.Parallel()
@@ -253,7 +253,7 @@ func TestPlaybookSuggestion(t *testing.T) {
 	}
 }
 
-// V0.playbook-moments: a stage the owner checks asks once when the change
+// a stage the owner checks asks once when the change
 // gets there; the next stage's deploy command is a Run card only after the
 // owner said it looks good; an entry written after the fact asks nothing.
 func TestStageMoments(t *testing.T) {
@@ -317,7 +317,7 @@ func TestStageMoments(t *testing.T) {
 	}
 }
 
-// V0.playbook-probe-health: what a probe did on this host (its last answer,
+// what a probe did on this host (its last answer,
 // the merges it missed) stays this host's when a link's playbook arrives,
 // for the same command only; and a run is read as one of four answers.
 func TestProbeAnswerIsTheHosts(t *testing.T) {

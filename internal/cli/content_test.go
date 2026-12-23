@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// V0.typed-events-define: the stored message shape.
+// the stored message shape.
 
 func decode(t *testing.T, s string) Msg {
 	t.Helper()

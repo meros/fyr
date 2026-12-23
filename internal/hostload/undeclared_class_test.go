@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.late-admission: each flagged episode's class is asked once on the tick
+// each flagged episode's class is asked once on the tick
 // (it may read a package.json) and carried on the flag the engine reads.
 func TestSamplerNamesTheClassOfEachEpisodeOnce(t *testing.T) {
 	t.Parallel()

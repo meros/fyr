@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.goal-rules through the engine: the rule settles a member on its agent's
+// Goal rules through the engine: the rule settles a member on its agent's
 // word and not the lead; the act is on the goal and can be undone; no tool
 // and no agent input turns a rule on.
 func TestGoalRulesThroughTheEngine(t *testing.T) {
@@ -60,7 +60,7 @@ func TestGoalRulesThroughTheEngine(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: a restart of the host that killed a member's run starts the
+// a restart of the host that killed a member's run starts the
 // agent again by the rule; a thread outside the goal stays failed.
 func TestGoalRuleRestartsAfterAHostRestart(t *testing.T) {
 	t.Parallel()

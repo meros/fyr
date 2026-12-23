@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.stall-on-row (2): a subagent that ended saying its report comes later.
+// a subagent that ended saying its report comes later.
 func reportLater(t *testing.T, th *Thread, id string, now time.Time) *Thread {
 	t.Helper()
 	k := Task{ID: id, Status: TaskCompleted, Summary: "This agent has not reported yet: it is waiting on its own background work and will deliver its report through SubagentHandback when that finishes."}
@@ -21,7 +21,7 @@ func agentThread() *Thread {
 	return th
 }
 
-// V0.stall-on-row (2): while the report is due the thread waits for it and
+// while the report is due the thread waits for it and
 // says so; after ReportLostAfter with nothing of the thread running, the
 // agent is told once that it will not come, and the row says so.
 func TestReportThatNeverComesIsToldOnce(t *testing.T) {
@@ -73,7 +73,7 @@ func TestReportThatNeverComesIsToldOnce(t *testing.T) {
 	}
 }
 
-// V0.stall-on-row (2): the report that comes, or the subagent started again,
+// the report that comes, or the subagent started again,
 // ends the wait; work of the thread that still runs holds the bound.
 func TestReportThatComesEndsTheWait(t *testing.T) {
 	t.Parallel()
@@ -108,7 +108,7 @@ func TestReportThatComesEndsTheWait(t *testing.T) {
 	}
 }
 
-// V0.stall-on-row (1): a background command Fyr found quiet leads the
+// a background command Fyr found quiet leads the
 // Waiting reason as a wait that does not move.
 func TestQuietWaitLeadsTheReason(t *testing.T) {
 	t.Parallel()

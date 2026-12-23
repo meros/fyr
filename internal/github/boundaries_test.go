@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: internal/github is the GitHub forge adapter; it
+// internal/github is the GitHub forge adapter; it
 // never imports engine, agent, server, front, store, gitwt, guard, slots, or
 // testing.
 func TestGithubImports(t *testing.T) {

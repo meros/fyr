@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/release"
 )
 
-// V0.versioned-releases: the update channel a host follows (config
+// the update channel a host follows (config
 // updateChannel). "main" follows `deployable` and its build-<sha12> releases
 // (the behaviour before channels, and the default of a config without the
 // key); "stable" follows the newest version release vX.Y.Z that is not a

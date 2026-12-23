@@ -251,7 +251,7 @@ type AuthState struct {
 	OwnerSource string                `json:"ownerSource"`
 	You         string                `json:"you,omitempty"`
 	// Root is the asking client's Run as root keys and whether this
-	// machine has the helper (V0.root-key).
+	// machine has the helper.
 	Root *RootState `json:"root,omitempty"`
 }
 
@@ -284,7 +284,7 @@ func (f *Front) authAPI(mux *access.Mux) {
 		}
 		api.WriteJSON(w, 200, s)
 	})
-	wide := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) { // trust-widening: a passkey confirmed it (V0.passkey-step-up)
+	wide := func(w http.ResponseWriter, r *http.Request) (principal.Principal, bool) { // trust-widening: a passkey confirmed it
 		p, ok := need(w, r)
 		if !ok {
 			return p, false
@@ -301,8 +301,8 @@ func (f *Front) authAPI(mux *access.Mux) {
 			p, _ := signedIn(r)
 			return map[string]any{"ok": st.Deny(b.ID, "device:"+p.ID)}, nil
 		})))
-	f.passkeyAPI(mux, need) // V0.passkey-unlock
-	f.rootKeyAPI(mux, need) // V0.root-key
+	f.passkeyAPI(mux, need)
+	f.rootKeyAPI(mux, need)
 }
 
 // guarded is h once guard let the call through; guard answers a refusal itself.
@@ -354,7 +354,7 @@ func (f *Front) watchAuth(ctx context.Context) {
 	if st == nil {
 		return
 	}
-	f.watchUnlock() // V0.passkey-unlock
+	f.watchUnlock()
 	st.OnReadOnly(func(c session.ClientRef, on bool) {
 		if on { // 0042 Amendment 1 (4): its forwards end
 			f.lockForwards(c.ID)
@@ -372,7 +372,7 @@ func (f *Front) watchAuth(ctx context.Context) {
 			f.streams.close(id)
 			f.notes.dropSubs(id)
 		}
-		if len(g.RootKeys) > 0 { // V0.root-run: out of every root helper this front reaches (0051 3)
+		if len(g.RootKeys) > 0 { // out of every root helper this front reaches (0051 3)
 			go f.forgetRootKeysEverywhere(g.RootKeys)
 		}
 	})

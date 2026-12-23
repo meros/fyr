@@ -7,9 +7,8 @@ import (
 )
 
 // parkThread is a thread whose only change is the agent's, failed and
-// waiting for the owner (the live case of V0.84: a GitHub App only the
-// owner can make). The thread never ran here, so the failure is the
-// owner's at once (V0.101).
+// waiting for the owner (e.g. a GitHub App only the owner can make).
+// The thread never ran here, so the failure is the owner's at once.
 func parkThread(t *testing.T, now time.Time) *Thread {
 	t.Helper()
 	th := &Thread{ID: "t1"}
@@ -42,7 +41,7 @@ func status(t *testing.T, th *Thread, u ChangeUpdate, now time.Time) *Thread {
 	return x
 }
 
-// V0.84 (1), (2): the owner parks a change that needs them; it stops
+// the owner parks a change that needs them; it stops
 // blocking, the thread leaves Needs you, and the agent sees it. An agent
 // cannot park, and a change that needs nobody cannot be parked.
 func TestOwnerParksAChange(t *testing.T) {
@@ -98,7 +97,7 @@ func TestOwnerParksAChange(t *testing.T) {
 	}
 }
 
-// V0.84 (3), V0.101 (2): the park holds until the head changes (here the
+// the park holds until the head changes (here the
 // newest revision) or a new failure type appears; a new reason, label or
 // phase does not bring it back, and parked is cleared when it comes back.
 func TestParkExpiresOnANewHead(t *testing.T) {
@@ -149,7 +148,7 @@ func TestParkExpiresOnANewHead(t *testing.T) {
 	}
 }
 
-// V0.84 (2): a failed condition can be parked, and the thread with
+// a failed condition can be parked, and the thread with
 // another failed change still needs the owner.
 func TestParkOnlyItsChange(t *testing.T) {
 	t.Parallel()

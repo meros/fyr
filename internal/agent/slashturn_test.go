@@ -6,7 +6,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.slash-first-turn: a message that starts a turn with a slash command takes no notices: the
+// a message that starts a turn with a slash command takes no notices: the
 // CLI runs a command only when its text starts with "/", and notices in
 // front of it made the command plain text. They stay for the run's hooks.
 func TestSlashCommandTakesNoTurnNotices(t *testing.T) {

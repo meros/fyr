@@ -11,7 +11,7 @@ func (t *tick) memoryGuard() {
 	why := ""
 	if sig.Provider != "" && sig.Headroom != nil && *sig.Headroom < sig.Reserve(t.in.Policy) {
 		why = sig.MemoryWhy()
-	} else if crit, w := sig.Critical(); crit { // V0.guard-agents-stall: the agents' stall too
+	} else if crit, w := sig.Critical(); crit { // the agents' stall too
 		why = w
 	}
 	if why == "" {
@@ -36,7 +36,7 @@ func (t *tick) memoryGuard() {
 		return
 	}
 	t.st.MemTold = true
-	// V0.guard-tidy: a thread the guard froze heard why in the pause notice;
+	// a thread the guard froze heard why in the pause notice;
 	// this one says "nothing is stopped", so it would contradict it.
 	if IsFrozen(t.st.Frozen, owner) {
 		return

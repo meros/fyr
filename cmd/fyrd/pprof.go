@@ -10,7 +10,7 @@ import (
 )
 
 // pprofSocket is the Unix socket in the data folder where fyrd serves Go's
-// profiler (V0.fyrd-pprof). A socket, not a port: only the user who owns
+// profiler. A socket, not a port: only the user who owns
 // the data folder reaches it, and nothing listens on the network.
 // Read it with: curl --unix-socket <data>/pprof.sock http://x/debug/pprof/heap
 const pprofSocket = "pprof.sock"

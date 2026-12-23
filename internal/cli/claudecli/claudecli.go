@@ -1,5 +1,4 @@
-// Package claudecli is the adapter for the plain `claude` CLI (SPEC 0.5
-// V0.50): it starts the binary on PATH, never a wrapper, and sets what a
+// Package claudecli is the adapter for the plain `claude` CLI: it starts the binary on PATH, never a wrapper, and sets what a
 // wrapper used to set (CLAUDE_CONFIG_DIR, ANTHROPIC_BASE_URL, the key, the
 // model variables). The protocol is package claude's stream-json client.
 package claudecli
@@ -50,7 +49,7 @@ func (Adapter) ID() string { return ID }
 func (Adapter) DefaultBinary() string    { return "claude" }
 func (Adapter) DefaultConfigDir() string { return "~/.claude" }
 
-// FastModel picks a provider's Haiku model for system jobs (V0.115, V0.117).
+// FastModel picks a provider's Haiku model for system jobs.
 func (Adapter) FastModel(models []cli.Model, modelEnv map[string]string, isEndpoint bool) string {
 	for _, m := range models {
 		if strings.Contains(strings.ToLower(m.ID), "haiku") {
@@ -200,7 +199,7 @@ func (a Adapter) Start(l cli.Launch, h cli.Handlers) (cli.Session, error) {
 	return newSession(c), nil
 }
 
-// printArgs are the flags of a one-shot print run (V0.108): no tools, no
+// printArgs are the flags of a one-shot print run: no tools, no
 // MCP servers, no settings files and no saved session, and system replaces
 // Claude Code's system prompt, so the call reads little more than the prompt.
 func printArgs(model, effort, system string) []string {
@@ -217,7 +216,7 @@ func printArgs(model, effort, system string) []string {
 
 // Print runs `claude -p` once with the launch's auth and endpoint, in
 // l.Dir, and returns its answer. The run prints its result message as JSON
-// (V0.usage-jobs: the same message a stream ends a turn with, usage and
+// (the same message a stream ends a turn with, usage and
 // all); l.Result hears it. Output that is not that message is the answer
 // as it is.
 func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string) (string, error) {
@@ -228,7 +227,7 @@ func (a Adapter) Print(ctx context.Context, l cli.Launch, system, prompt string)
 	bin := cli.BinaryOf(l.Binary, a)
 	cmd := proc.Command(ctx, bin, printArgs(l.Model, l.Effort, system)...)
 	cmd.Dir = l.Dir
-	cmd.Env = streamjson.Env(env...) // #167, V0.agent-env
+	cmd.Env = streamjson.Env(env...) // #167
 	cmd.Stdin = strings.NewReader(prompt)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
@@ -269,7 +268,7 @@ func printResult(b []byte) (cli.Msg, bool) {
 	return m, true
 }
 
-// Reattach speaks to a process the runner kept across a restart (V0.90);
+// Reattach speaks to a process the runner kept across a restart;
 // stream-json carries the session's state itself, so state is not needed.
 func (Adapter) Reattach(p runner.Pipe, _ cli.ReattachState, log io.Writer, h cli.Handlers) (cli.Session, error) {
 	c := streamjson.Open(p, log, func(c *streamjson.Client) { wire(c, h) })
@@ -294,7 +293,7 @@ func newSession(c *streamjson.Client) session {
 	return s
 }
 
-// V0.background-on-message: the client moves a foreground call to the
+// the client moves a foreground call to the
 // background (background_tasks).
 var (
 	_ cli.Backgrounder  = session{}

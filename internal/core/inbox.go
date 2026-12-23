@@ -10,7 +10,7 @@ import (
 // unseen, and move to a project.
 
 func init() {
-	// V0.104: the owner pins a thread above every other; agents cannot.
+	// the owner pins a thread above every other; agents cannot.
 	register(&OwnerCommand{Name: "thread.pin", Label: "Pin", Bulk: true,
 		Available: func(t *Thread, v *View, now time.Time) string {
 			if t.PinnedAt != nil {
@@ -38,7 +38,7 @@ func init() {
 		},
 		Apply: func(t *Thread, _ *View, _ Args, _ time.Time) (Result, error) {
 			t.PinnedAt = nil
-			DropAutoSettle(t) // V0.106: what waited for the pin is dropped, not fired
+			DropAutoSettle(t) // what waited for the pin is dropped, not fired
 			return Result{}, nil
 		}})
 
@@ -47,7 +47,7 @@ func init() {
 			if t.ArchivedAt != nil {
 				return "Already archived"
 			}
-			// L3: archived threads have no live work. V0.101: an agent's ask
+			// L3: archived threads have no live work. an agent's ask
 			// does not hold it; archiving voids the ask.
 			if t.Running || t.RunningTasks() > 0 || slices.ContainsFunc(t.Decisions, Decision.NeedsProcess) {
 				return "Stop the run first"
@@ -61,7 +61,7 @@ func init() {
 			t.ArchivedAt = &now
 			t.Starting = nil
 			t.MachineWait = nil
-			t.PinnedAt = nil // V0.104
+			t.PinnedAt = nil
 			t.SettleAsk = nil
 			t.Hold = nil
 			DropSettleRules(t)
@@ -78,7 +78,7 @@ func init() {
 		},
 		Apply: func(t *Thread, _ *View, _ Args, now time.Time) (Result, error) {
 			t.ArchivedAt = nil
-			// V0.quota-auto-continue: unarchiving a thread whose quota reset
+			// unarchiving a thread whose quota reset
 			// already passed surfaces the failure for the owner instead of
 			// launching a surprise run.
 			if QuotaStopped(t) {
@@ -86,7 +86,7 @@ func init() {
 					t.QuotaResumes = MaxQuotaAutoResumes
 				}
 			}
-			// V0.overload-retry: the same for a retry that came due meanwhile.
+			// the same for a retry that came due meanwhile.
 			if at := OverloadRetryAt(t); at != nil && !at.After(now) {
 				f := *t.Failure
 				f.Class = ClassAPI
@@ -125,8 +125,8 @@ func init() {
 		}})
 
 	register(&OwnerCommand{Name: "thread.setProject", Label: "Move to project", Fields: map[string]Field{"projectId": FieldThreadProject},
-		// SPEC 0.5 V0.23: the engine checks that the project exists.
-		// V0.30: "" unfiles the thread, still by hand, so matching leaves it.
+		// the engine checks that the project exists.
+		// "" unfiles the thread, still by hand, so matching leaves it.
 		Apply: func(t *Thread, _ *View, a Args, _ time.Time) (Result, error) {
 			if _, ok := a["projectId"].(string); !ok {
 				return Result{}, fmt.Errorf("%w: projectId is required (\"\" for no project)", ErrBadArgs)

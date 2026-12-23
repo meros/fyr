@@ -1,6 +1,6 @@
 package ghclient
 
-// V0.173: what this host spends of the account's GitHub API limits. Every
+// what this host spends of the account's GitHub API limits. Every
 // gh call fyrd makes goes through one Meter, which counts it by kind and
 // repo, logs an hourly summary to daemon.log, and reads the account's
 // remaining calls from GET rate_limit (free: GitHub does not count it).
@@ -35,7 +35,7 @@ type Use struct {
 	Kind  string `json:"kind"` // "rest deployments", "graphql pr view", ...
 	Repo  string `json:"repo,omitempty"`
 	Calls int    `json:"calls"`
-	// Free counts the 304 answers among them, which cost nothing (V0.173).
+	// Free counts the 304 answers among them, which cost nothing.
 	Free int `json:"free,omitempty"`
 }
 
@@ -45,14 +45,14 @@ type MeterView struct {
 	Since time.Time `json:"since"`
 	Uses  []Use     `json:"uses"`
 	Calls int       `json:"calls"` // REST calls that counted, this hour
-	// Paused is the budget's pause of the polls (V0.178), set by fyrd.
+	// Paused is the budget's pause of the polls, set by fyrd.
 	Paused *Pause `json:"paused,omitempty"`
 }
 
 // Meter counts gh calls. The zero value works.
 type Meter struct {
 	Now func() time.Time
-	// OnRate gets each read of rate_limit (V0.178: the budget).
+	// OnRate gets each read of rate_limit (the budget).
 	OnRate func(Rate)
 
 	mu    sync.Mutex
@@ -227,7 +227,7 @@ func (m *Meter) Run(ctx context.Context, gh Runner) {
 }
 
 // readRate reads the rate once. A failure is logged once, and again only when
-// it changes or after a read succeeds (V0.fresh-ubuntu-run: a host with no gh
+// it changes or after a read succeeds (a host with no gh
 // login logged the same two lines every RateEvery); failed is the last one
 // logged.
 func (m *Meter) readRate(ctx context.Context, gh Runner, failed *string) {

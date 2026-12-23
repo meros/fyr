@@ -83,7 +83,7 @@ func delivered(t *testing.T, kv *memKV) {
 	eventually(t, "no stored push left", func() bool { return len(pendingIn(t, kv)) == 0 })
 }
 
-// V0.persist-delayed-pushes, V0.persist-runtime-state: a delayed done push
+// a delayed done push
 // survives a front restart within NotifyDelay, still waits out its delay, and
 // does not double-push on a later restart after it already fired.
 func TestDelayedDonePushSurvivesRestart(t *testing.T) {
@@ -146,7 +146,7 @@ func TestDelayedDonePushSurvivesRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-delayed-pushes, V0.persist-runtime-state: a delayed blocked push
+// a delayed blocked push
 // whose deadline passes while the front is down fires once the host reconnects,
 // and never double-pushes on another restart.
 func TestDelayedBlockedPushDueDuringRestartFiresOnReconnect(t *testing.T) {
@@ -195,7 +195,7 @@ func TestDelayedBlockedPushDueDuringRestartFiresOnReconnect(t *testing.T) {
 	}
 }
 
-// V0.persist-delayed-pushes, V0.persist-runtime-state: a pending done push is
+// a pending done push is
 // cancelled if the owner sees or replies to the thread during the restart or
 // after restart before the deadline.
 func TestDelayedDonePushCancelledWhenSeenOrRepliedAcrossRestart(t *testing.T) {
@@ -253,7 +253,7 @@ func TestDelayedDonePushCancelledWhenSeenOrRepliedAcrossRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-delayed-pushes, V0.persist-runtime-state, V0.quota-reset-wake: a
+// a
 // delayed quota-reset push survives a front restart even though the host does
 // not emit the reset frame again, and is cancelled if the thread resumed
 // working before delivery.
@@ -332,7 +332,7 @@ func TestQuotaResetPushSurvivesRestart(t *testing.T) {
 	}
 }
 
-// V0.persist-delayed-pushes, V0.persist-runtime-state: pending pushes older
+// pending pushes older
 // than pendingPushKeep are dropped on load and never fire on reconnect, while
 // unexpired entries in the same store still fire.
 func TestExpiredPendingPushDroppedOnLoad(t *testing.T) {
@@ -381,7 +381,7 @@ func TestExpiredPendingPushDroppedOnLoad(t *testing.T) {
 	}
 }
 
-// V0.persist-delayed-pushes: a re-armed done push is suppressed if a device
+// a re-armed done push is suppressed if a device
 // beats presence for that thread after the restart and before the deadline.
 func TestDelayedDonePushSuppressedWhenWatchedAfterRestart(t *testing.T) {
 	t.Parallel()

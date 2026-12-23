@@ -37,7 +37,7 @@ func finishRotation(data string) {
 	identity.DropNext(data)
 }
 
-// installKey is this install's key (V0.124, decision 0026): the key is
+// installKey is this install's key (decision 0026): the key is
 // made at the first start and kept in the data folder. fyrd does not start
 // without it, so the id never changes behind the owner's back.
 func installKey(data string) *identity.Key {

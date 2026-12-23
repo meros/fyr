@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// V0.wakeups-via-watch: an agent's wake-up is its watch on a time
-// ({kind: "at"}, then notify). V0.quota-reset-wake: a watch on a provider's
+// an agent's wake-up is its watch on a time
+// ({kind: "at"}, then notify). a watch on a provider's
 // quota window ({kind: "quota"}, armed by the agent or by the owner with
 // thread.wakeOnQuota) is a wake-up too. The owner sees both on the thread
 // and the inbox row, and cancels either with thread.cancelWake.
@@ -18,7 +18,7 @@ import (
 const KindCancelWake = "thread.cancelWake"
 
 // KindWakeOnQuota is the owner's action to continue a thread when a
-// provider's quota window resets (V0.quota-reset-wake).
+// provider's quota window resets.
 const KindWakeOnQuota = "thread.wakeOnQuota"
 
 // WakeUp is one armed wake-up as clients and notices read it.
@@ -139,7 +139,7 @@ func init() {
 }
 
 // cancelledWakes are the owner's notices for agent wake-ups an owner's input
-// dropped (V0.wakeups-via-watch): the agent must not count on them. An
+// dropped: the agent must not count on them. An
 // owner-armed wake-up cancels quietly.
 func cancelledWakes(b, a *Thread) []Notice {
 	var out []Notice
@@ -162,7 +162,7 @@ func cancelledWakes(b, a *Thread) []Notice {
 	return out
 }
 
-// V0.waits-strip: every armed watch of the agent's (a time, a quota reset, a
+// every armed watch of the agent's (a time, a quota reset, a
 // change reaching a phase, a check, the run's end, idleness) is a wait the
 // owner sees above the composer and cancels one by one.
 
@@ -171,7 +171,7 @@ const KindCancelWait = "thread.cancelWait"
 
 // Wait is one armed watch as clients read it: its id and its condition in a few words.
 // At is when it wakes, for a wait on a time (a wake-up, a quota reset): the
-// owner can snooze the thread until then (V0.snooze-until-wake).
+// owner can snooze the thread until then.
 type Wait struct {
 	Rule string     `json:"rule"`
 	Text string     `json:"text"`
@@ -217,8 +217,8 @@ func init() {
 		}})
 }
 
-// V0.snooze-every-wait: every wait of the strip snoozes the thread until it
-// ends. A wait on a time snoozes until that time (V0.snooze-until-wake); any
+// every wait of the strip snoozes the thread until it
+// ends. A wait on a time snoozes until that time; any
 // other wait until its watch fires or is cancelled, at most SnoozeDoneMax.
 
 // KindSnoozeUntilWait is the owner's snooze until one of the agent's waits ends.
@@ -289,7 +289,7 @@ func init() {
 			if err := SnoozeUntilWait(t, v, a.trimmed("rule"), now); err != nil {
 				return Result{}, err
 			}
-			t.PinnedAt = nil // V0.104
+			t.PinnedAt = nil
 			v.SeenAt = now
 			return Result{}, nil
 		}})

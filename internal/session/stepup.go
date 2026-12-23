@@ -1,7 +1,7 @@
 package session
 
-// V0.passkey-step-up (decision 0030 Amendment 2 (4), the owner's answers of
-// 2026-12-21): what changes who is trusted (adding, approving or allowing a
+// decision 0030 Amendment 2 (4), the owner's answers of
+// 2026-12-21: what changes who is trusted (adding, approving or allowing a
 // device, pairing an install, the read-only switch, the unlock switches)
 // needs a passkey or the owner socket. A session's age proves nothing about
 // who holds the device now, so it no longer counts. A full client confirms
@@ -129,7 +129,7 @@ var ErrNotTheMachines = errors.New("the owner socket confirms only a session it 
 // ConfirmLocal is the owner socket's confirmation of a session it made
 // (HowLocal): the desktop apps on the laptop and the Mac, whose windows have
 // no passkey to use, ask the machine's own socket instead (the owner's
-// choice, V0.passkey-step-up). Whoever can open the socket is the owner, so
+// choice). Whoever can open the socket is the owner, so
 // it stands for the passkey: the session may change who is trusted for the
 // step-up time.
 func (s *Store) ConfirmLocal(cookie string) (time.Time, error) {

@@ -7,10 +7,10 @@ import "time"
 // named in core/hostkinds and declared in the engine (internal/engine/hostcmd.go).
 const (
 	// KindCancelMessage needs the agent's answer before it can say the agent
-	// never sees the message (V0.33).
+	// never sees the message.
 	KindCancelMessage = "thread.cancelMessage"
 	// KindThreadHandedIn creates a thread received from another host, with its
-	// copied conversation history (decision 0039, V0.trans-host-handover):
+	// copied conversation history (decision 0039):
 	// args Adopted.
 	KindThreadHandedIn = "thread.handedIn"
 )
@@ -18,8 +18,7 @@ const (
 // Adopted is a thread received with its owner's view and its history
 // with the times it happened (trans-host handover). Project is the project
 // the sender chose for it ("" for none): the reduce files the thread in it
-// by hand, or by its folder when none is chosen (Filed,
-// V0.handover-filed); Thread's own project is not read.
+// by hand, or by its folder when none is chosen (Filed); Thread's own project is not read.
 type Adopted struct {
 	Thread  *Thread
 	View    *View
@@ -46,7 +45,7 @@ func init() {
 		}
 		*r.T, *r.V = *CloneThread(a.Thread), *cloneView(a.View)
 		r.T.ID, r.V.Entity = in.Thread, in.Thread
-		// V0.handover-filed: the chosen project is a filing by hand; ReduceIn
+		// the chosen project is a filing by hand; ReduceIn
 		// files the thread (Filed) right after this reduce.
 		r.T.ProjectID, r.T.ProjectManual = a.Project, a.Project != ""
 		return Result{Events: a.History, At: a.At}, nil

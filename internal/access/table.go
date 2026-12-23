@@ -10,7 +10,7 @@ package access
 // the front's own front.* commands.
 var kinds = map[string]Class{
 	// The owner's view of a thread (decision 0042 rule 2): read marks, a
-	// snooze (its Rule is stored with the View, V0.185), a pin.
+	// snooze (its Rule is stored with the View), a pin.
 	"thread.markSeen":        View,
 	"thread.markUnseen":      View,
 	"thread.changesSeen":     View,
@@ -38,7 +38,7 @@ var kinds = map[string]Class{
 	"thread.regenerateTitle":  Write, // runs a model
 	"thread.setModel":         Write,
 	"thread.setProject":       Write,
-	"thread.setView":          Write, // the agent's tools change with it (V0.37)
+	"thread.setView":          Write, // the agent's tools change with it
 	"thread.settle":           Write,
 	"thread.settleWhenDone":   Write, // arms a Rule that settles the thread later
 	"thread.settleWhenMerged": Write,

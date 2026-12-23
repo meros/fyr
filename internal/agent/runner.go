@@ -17,7 +17,7 @@ import (
 	"github.com/meros/fyr/internal/runner"
 )
 
-// The runner (SPEC 0.5 V0.90, decision 0023): with Config.Runner set, each
+// The runner (decision 0023): with Config.Runner set, each
 // thread's process runs in the launcher's runner, outside fyrd. A restart of
 // fyrd (a deploy, a crash) leaves it running; the next fyrd adopts it.
 
@@ -31,14 +31,12 @@ type procMeta struct {
 	ViewTools   bool   `json:"viewTools,omitempty"`
 	ChangeTools bool   `json:"changeTools,omitempty"`
 	Cgroup      bool   `json:"cgroup,omitempty"`
-	// Tools: the hash of the MCP tool list it started with
-	// (V0.tool-reload); "" for a process from before.
+	// Tools: the hash of the MCP tool list it started with; "" for a process from before.
 	Tools string `json:"tools,omitempty"`
-	// Timers: the process has the CLI's own timers (V0.wakeups-via-watch).
+	// Timers: the process has the CLI's own timers.
 	Timers bool `json:"timers,omitempty"`
 	// MCP: the process was started with Fyr's own MCP server and its
-	// allowlist, so an adapter that reattaches must keep answering for it
-	// (V0.agy-reattach-allowlist).
+	// allowlist, so an adapter that reattaches must keep answering for it.
 	MCP bool `json:"mcp,omitempty"`
 }
 
@@ -65,7 +63,7 @@ func Kept(procs []runner.Proc) map[string]bool {
 	return out
 }
 
-// Adopt takes over the processes the runner kept (V0.90 (3)). Call it once,
+// Adopt takes over the processes the runner kept. Call it once,
 // after the engine loaded and before anything sends: a thread's process
 // goes on where the last fyrd left it. Each thread keeps one process: the
 // live one, the newest if there were ever two. The others end. An exited
@@ -144,7 +142,7 @@ func better(a, b runner.Proc) bool {
 }
 
 // adoptExisting is the start of a thread whose process the runner already
-// holds (its spawn was refused, V0.90 (1)): fyrd links to that process
+// holds (its spawn was refused): fyrd links to that process
 // instead of starting a second one.
 func (m *Manager) adoptExisting(threadID, procID string) (*session, error) {
 	procs, err := m.cfg.Runner.List()
@@ -196,17 +194,17 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	s := &session{thread: t.ID, proc: p.ID, profile: prof, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
 		digest: newDigest(), out: map[string]string{}, cancelling: map[string]bool{}, effort: meta.Effort, toolsHash: meta.Tools, timers: meta.Timers,
 		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, everLive: true, lifecycle: true,
-		// V0.133: until the CLI reports its tasks again. The ids come with
-		// the count, so a task that ends leaves it (V0.bg-reattach-ids).
+		// until the CLI reports its tasks again. The ids come with
+		// the count, so a task that ends leaves it.
 		bg: len(bgIDs), bgIDs: bgIDs,
-		// V0.143: a process whose input an earlier fyrd closed reads
+		// a process whose input an earlier fyrd closed reads
 		// nothing Fyr writes; the runner knows.
 		inputClosed: p.InputClosed, lastOut: t.ActivityAt, sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{}),
 		ctx: sctx, cancel: scancel}
 	if s.lastOut.IsZero() {
 		s.lastOut = time.Now()
 	}
-	// V0.adopted-open-tool: a turn adopted in the middle of a tool call
+	// a turn adopted in the middle of a tool call
 	// still waits on it. Without this the watchdog and the
 	// thread-run-silent-stuck invariant took a long quiet command for a
 	// deaf turn right after the restart.
@@ -217,7 +215,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	var queued []cli.QueuedMessage
 	for _, o := range t.Outbox {
 		if o.Pending {
-			continue // never written to this process: its resend writes it (V0.first-message-restart)
+			continue // never written to this process: its resend writes it
 		}
 		s.out[o.ID] = o.State
 		if o.State == "queued" {
@@ -228,7 +226,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		}
 	}
 	// The open questions come again from the CLI's kept requests; an answer
-	// that comes first waits in its channel (V0.90 (4)).
+	// that comes first waits in its channel.
 	s.adopted = map[string]bool{}
 	for _, d := range t.Decisions {
 		if d.NeedsProcess() {
@@ -253,7 +251,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	}
 	handlers := m.handlers(s)
 	var c cli.Session
-	// V0.agy-reattach-allowlist: an adapter that answers for Fyr's own
+	// an adapter that answers for Fyr's own
 	// tools does so from its own state, not the ACP handshake, so the
 	// state the process started with has to come back with it. Without
 	// this, every mcp__fyr__* call of an adopted agy process opened an
@@ -284,7 +282,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 	}
 	if meta.MCP {
 		state.AllowedTools = []string{fyrMCPTools}
-		// V0.agy-reattach-allowlist: the MCP server's name is part of
+		// the MCP server's name is part of
 		// Fyr's MCP config, not the handshake, so the eager tool names
 		// stay translatable across the restart too.
 		state.MCPServers = []cli.Msg{{"name": fyrMCPName}}
@@ -340,8 +338,7 @@ func pipeOf(s *session) *runner.Conn {
 	return c
 }
 
-// handled acks a batch the manager is done with by its line's number
-// (V0.90 (2)).
+// handled acks a batch the manager is done with by its line's number.
 func handled(s *session, seq int64) {
 	if ls, ok := s.c.(cli.LinkedSession); ok {
 		ls.HandledSeq(seq)
@@ -377,7 +374,7 @@ func (m *Manager) dropAdopted(s *session) {
 }
 
 // watchTools checks an adopted process for an older build's MCP tools
-// once ToolsGrace has passed (V0.tool-reload).
+// once ToolsGrace has passed.
 func (m *Manager) watchTools(s *session) {
 	if m.cfg.Tools != nil && s.token != "" && s.toolsHash != m.cfg.Tools() {
 		m.afterSession(s, m.cfg.ToolsGrace, func() { m.reloadTools(s) })
@@ -385,7 +382,7 @@ func (m *Manager) watchTools(s *session) {
 }
 
 // reloadTools ends an adopted process that still has an older build's MCP
-// tools (V0.tool-reload): at once when it is idle, else when its turn ends;
+// tools: at once when it is idle, else when its turn ends;
 // never in a turn. The next message resumes the session with the new
 // tools. A process that read this build's tools, or holds the server
 // stream open, is left alone: its CLI took the new list itself.
@@ -408,7 +405,7 @@ func (m *Manager) reloadTools(s *session) {
 		return
 	}
 	s.reloadWhy = why
-	idle := !s.live && len(s.asks) == 0 && len(s.out) == 0 && s.bg == 0 // V0.133
+	idle := !s.live && len(s.asks) == 0 && len(s.out) == 0 && s.bg == 0
 	if idle {
 		delete(m.sessions, s.thread) // the next send starts a new process
 	} else {
@@ -423,7 +420,7 @@ func (m *Manager) reloadTools(s *session) {
 }
 
 // refreshed reports a refresh that loaded the new tools, once its process
-// ended (V0.tool-reload).
+// ended.
 func (m *Manager) refreshed(s *session) {
 	m.mu.Lock()
 	why := s.reloadWhy
@@ -435,7 +432,7 @@ func (m *Manager) refreshed(s *session) {
 }
 
 // runningTaskIDs is the set of the thread's running tasks, which an adopted
-// process starts its background count from (V0.bg-reattach-ids).
+// process starts its background count from.
 func runningTaskIDs(ks []core.Task) map[string]bool {
 	ids := map[string]bool{}
 	for _, k := range ks {

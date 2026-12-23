@@ -1,6 +1,6 @@
 package heavy
 
-// V0.services-not-jobs (decision 0036 (D)): a service is a command that keeps
+// decision 0036 (D): a service is a command that keeps
 // running for the work beside it (a dev stack, a dev server, a compose project)
 // rather than a job that ends. Fyr reserves its memory, never freezes it and
 // never names it in a turn. The built-in patterns can be removed and others
@@ -50,7 +50,7 @@ type serviceSet struct {
 	list []resource.ServicePattern
 	res  []*regexp.Regexp
 
-	// seen memoizes Match by a hash of the command (V0.fyrd-idle-cpu). The
+	// seen memoizes Match by a hash of the command. The
 	// sampler matches every process of every thread every tick, and command
 	// lines barely change between ticks, while running the patterns over an
 	// agent's 50 kB command line was a tenth of fyrd's idle CPU. A new set

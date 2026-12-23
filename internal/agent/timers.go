@@ -2,17 +2,17 @@ package agent
 
 import "strings"
 
-// TimerTools are the CLI's own timers (V0.wakeups-via-watch). They live in
-// the CLI's process, which Fyr ends when it is idle (V0.7), so a wake-up
-// set hours ahead died with it unseen (V0.133 lists it as not covered). A
+// TimerTools are the CLI's own timers. They live in
+// the CLI's process, which Fyr ends when it is idle, so a wake-up
+// set hours ahead dies with it unseen. A
 // process with Fyr's tools runs without them and snoozes with
 // mcp__fyr__watch {when: {kind: "at"}}, which Fyr keeps; a thread the
 // owner ran /loop in keeps them, since /loop is built on them.
 var TimerTools = []string{"CronCreate", "CronDelete", "ScheduleWakeup"}
 
 // fyrMCPTools is the allowlist of the process that has Fyr's own MCP server:
-// the adapter answers these itself, and the owner is asked about nothing
-// Fyr owns (V0.agy-reattach-allowlist reattaches with the same list).
+// the adapter answers these itself (including after reattach), and the owner
+// is asked about nothing Fyr owns.
 const fyrMCPTools = "mcp__fyr__*"
 
 // fyrMCPName is the server's name in that config file.

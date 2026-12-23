@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/store"
 )
 
-// hostWithID is a real host that reports the key id given (V0.124).
+// hostWithID is a real host that reports the key id given.
 func hostWithID(t *testing.T, name, id string) *httptest.Server {
 	st, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
@@ -36,7 +36,7 @@ func hostRow(t *testing.T, base, name string) map[string]any {
 	return nil
 }
 
-// SPEC 0.5 V0.124 (decision 0026, slice 1): a host reports its key id; the
+// decision 0026, slice 1: a host reports its key id; the
 // front shows it in hosts[], pins the first one it sees, says so when the
 // host under that name later reports another, and keeps following it. The
 // owner trusts the new id with front.hostId; the pin survives a restart.
@@ -122,8 +122,8 @@ func TestFrontPinsHostIDs(t *testing.T) {
 	})
 }
 
-// An offline host keeps its pinned id on its row; a host older than V0.124
-// reports none and the row has none.
+// An offline host keeps its pinned id on its row; an older host that reports
+// no id has none on its row.
 func TestFrontHostIDOfflineAndOld(t *testing.T) {
 	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "front.db"))
@@ -173,7 +173,7 @@ func decodeJSON(t *testing.T, resp *http.Response, v any) {
 	}
 }
 
-// SPEC 0.5 V0.125 (decision 0026, Settings → Hosts): each row of hosts[]
+// decision 0026, Settings → Hosts: each row of hosts[]
 // carries the URL the front dials for it, as configured or as discovery
 // found it, also while the host is offline.
 func TestFrontHostURL(t *testing.T) {

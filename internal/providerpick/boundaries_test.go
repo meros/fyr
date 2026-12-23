@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// V0.engine-state-extract: providerpick is a pure selection package
-// (V0.providerpick-package); its only internal imports are core, provider,
+// providerpick is a pure selection package; its only internal imports are core, provider,
 // and quota.
 func TestProviderpickImports(t *testing.T) {
 	t.Parallel()

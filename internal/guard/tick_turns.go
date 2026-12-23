@@ -63,7 +63,7 @@ func (t *tick) nextTurn(f Frozen) Frozen {
 		t.once("turn:"+f.Owner, "could not move the turn in thread="+f.Owner+": the cgroup refused")
 		return f
 	}
-	// V0.sim-fixes (4): each frozen part's memory at its freeze, for the wake
+	// each frozen part's memory at its freeze, for the wake
 	// rule; a part that ended is gone from it.
 	parts := map[int]uint64{}
 	for _, u := range units {
@@ -85,7 +85,7 @@ func (t *tick) nextTurn(f Frozen) Frozen {
 }
 
 // frozenParts is, for work taking turns, the frozen parts' memory at their
-// freeze and their memory now (V0.sim-fixes (4)). The thread's memory at the
+// freeze and their memory now. The thread's memory at the
 // freeze (f.Mem) counted the part whose turn it is, which runs and is in the
 // agents' memory already, and the parts that ended since: with one part left
 // the work could never wake ("agents=0.8 GB + its 11.2 GB >= cap=12.0 GB").

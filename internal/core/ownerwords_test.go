@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.owner-words: every watched condition reads as words, never as the
+// every watched condition reads as words, never as the
 // record's "deploy:prod ok on PR #12".
 func TestWatchedConditionsReadAsWords(t *testing.T) {
 	th := &Thread{ID: "t_1", Changes: []Change{{ID: "c_1", PR: &PR{Number: 12, State: "OPEN"}}}}

@@ -33,7 +33,7 @@ d=/sys/fs/cgroup$p
 mkdir "$d/fyr-probe" && rmdir "$d/fyr-probe" || { echo "the scope $p is not delegated to $(id -un)" >&2; exit 3; }
 printf '%s\n' "$p"; cat "$d/memory.oom.group" 2>/dev/null || echo none`
 
-// probeScope runs probeScopeScript through prefix (V0.agents-unit).
+// probeScope runs probeScopeScript through prefix.
 func probeScope(prefix []string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

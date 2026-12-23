@@ -48,20 +48,20 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 	var res Result
 	ef := x.Effect
 	req := ef.AsRun().Request
-	// V0.merge-settle: a merge the agent said is its last work needs it no more.
+	// a merge the agent said is its last work needs it no more.
 	if held := mergeHeldAgain(r.T, ef, x, now); held != nil {
-		// V0.merge-pending-held: CI still runs on the asked head; the ask
+		// CI still runs on the asked head; the ask
 		// waits for green again, and nobody hears of a failure.
 		mergeResult(r.T, req, false, now)
 		res.Events = append(res.Events, held...)
 		return res, nil
 	}
 	settles, then := settlesOnLand(r.T, ef), thenOnLand(r.T, ef)
-	if x.OK && ef.Press != nil && ef.Press.Action.Settle && (ef.Kind == EffectThread || ef.Press.Action.Request) { // V0.offer-new-settle, V0.delivered
+	if x.OK && ef.Press != nil && ef.Press.Action.Settle && (ef.Kind == EffectThread || ef.Press.Action.Request) {
 		settles = true
 		res.Events = append(res.Events, settleOnStart(r.T, ef.Press.Action, now)...)
 	}
-	quiet := x.OK && (settles || then != "") // V0.merge-then-stage: nor one that waits for a stage
+	quiet := x.OK && (settles || then != "") // nor one that waits for a stage
 	switch {
 	case ef.Press != nil:
 		p := ef.Press
@@ -89,8 +89,8 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 			}
 		}
 	}
-	mergeResult(r.T, req, x.OK, now) // V0.merge-in-flight
-	// V0.136: a merge Fyr ran that failed, whoever started it, marks the
+	mergeResult(r.T, req, x.OK, now)
+	// a merge Fyr ran that failed, whoever started it, marks the
 	// change and tells the agent GitHub's words and the next step.
 	if req != nil && req.Action == FyrMerge && !x.OK && (ef.Allow || ef.ByOwner || ef.Press != nil) {
 		url, _ := req.Args["pr"].(string)
@@ -102,7 +102,7 @@ func reduceEffectResult(r Rec, in Input, now time.Time) (Result, error) {
 // report records the result of a request the agent made; the agent feed
 // tells the agent (feed.go, the result rule).
 func report(res *Result, req EffectReq, allowed, ok bool, text string) {
-	if line := autoLine(req); line != "" { // V0.102
+	if line := autoLine(req); line != "" {
 		text = strings.TrimSpace(line + " " + text)
 	}
 	data := map[string]any{"action": req.Action, "args": req.Args, "ok": ok, "text": text}
@@ -141,8 +141,8 @@ func ownerLine(req EffectReq, ok bool, text string) string {
 
 // answerEffect is the owner's answer to an agent's effect request (5.10):
 // a decline, and an old change ask Fyr does not run (review, approve,
-// apply, revert: gone since V0.changes-code-only, but a stored one may still
-// be open), are reported at once; a yes to a Fyr effect runs it.
+// apply, revert — retired, though a stored one may still be open), are
+// reported at once; a yes to a Fyr effect runs it.
 func answerEffect(t *Thread, res *Result, req EffectReq, allow bool, decline Decline, now time.Time) {
 	if ask, ok := strings.CutPrefix(req.Action, "change."); ok {
 		title, _ := req.Args["title"].(string)
@@ -188,7 +188,7 @@ type Effect struct {
 	*ModelFx
 	*HandoverFx
 	*RunFx
-	// ByOwner marks an effect the owner started (V0.43): its result is
+	// ByOwner marks an effect the owner started: its result is
 	// recorded in the thread and not sent to the agent.
 	ByOwner bool `json:"byOwner,omitempty"`
 	*ScriptFx
@@ -208,14 +208,14 @@ type Effect struct {
 type SendFx struct {
 	Text   string  `json:"text,omitempty"`
 	Images []Image `json:"images,omitempty"`
-	// From is the thread whose agent sent this message (V0.22).
+	// From is the thread whose agent sent this message.
 	From string `json:"from,omitempty"`
 	// Resend: a send whose message the conversation already shows; only its
-	// delivery is owed (V0.first-message-restart).
+	// delivery is owed.
 	Resend bool `json:"resend,omitempty"`
-	// Attachments are ids of stored files (SPEC 0.5 V0.18).
+	// Attachments are ids of stored files.
 	Attachments []string `json:"attachments,omitempty"`
-	// MessageID names the message of a send, or the one to cancel (V0.33).
+	// MessageID names the message of a send, or the one to cancel.
 	MessageID string `json:"messageId,omitempty"`
 }
 
@@ -226,7 +226,7 @@ type AnswerFx struct {
 	DecisionID string            `json:"decisionId,omitempty"`
 	Answers    map[string]string `json:"answers,omitempty"`
 	// Skipped are the questions of an ask the owner left unanswered on
-	// purpose (V0.ask-cancel).
+	// purpose.
 	Skipped []string `json:"skipped,omitempty"`
 }
 
@@ -234,13 +234,13 @@ type AnswerFx struct {
 // model of an EffectHandover.
 type ModelFx struct {
 	Model string `json:"model,omitempty"`
-	// Effort is the effort level (V0.50); nil leaves it.
+	// Effort is the effort level; nil leaves it.
 	Effort *string `json:"effort,omitempty"`
 }
 
 // HandoverFx is the payload of EffectHandover, beside its ModelFx.
 type HandoverFx struct {
-	// Profile is the target of the handover (V0.45).
+	// Profile is the target of the handover.
 	Profile string `json:"profile,omitempty"`
 	// AutoFallback marks an automatic mid-thread quota fallback handover (decision 0046 §5).
 	AutoFallback bool `json:"autoFallback,omitempty"`
@@ -282,14 +282,14 @@ type MergeTextFx struct {
 }
 
 // TitleFx is the payload of EffectTitle: TitleAuto marks a title Fyr asked
-// for by itself, and when: TitleAutoStart or TitleAutoGoal (V0.auto-title).
+// for by itself, and when: TitleAutoStart or TitleAutoGoal.
 type TitleFx struct {
 	TitleAuto string `json:"titleAuto,omitempty"`
 }
 
 // MergeFx is the payload of an EffectRun of FyrMerge, beside its RunFx:
-// Settle and Then snapshot the change's V0.merge-settle / V0.merge-then-stage
-// intent when the merge starts (V0.merge-settle-land-race), so a concurrent
+// Settle and Then snapshot the change's post-merge settle / then-stage
+// intent when the merge starts, so a concurrent
 // PR poll observing the merge before effect.result lands cannot erase the
 // intent before reduceEffectResult checks it.
 type MergeFx struct {
@@ -385,17 +385,17 @@ type Script struct {
 	Argv       []string `json:"argv"`
 	Dir        string   `json:"dir,omitempty"`
 	TimeoutSec int      `json:"timeoutSec,omitempty"`
-	// Root runs argv as root through pkexec (V0.149).
+	// Root runs argv as root through pkexec.
 	Root bool `json:"root,omitempty"`
 	// Approval runs it through the root helper instead, with the passkey's
-	// answer to the challenge the helper gave (V0.root-run, decision 0051 2):
+	// answer to the challenge the helper gave (decision 0051 2):
 	// never through pkexec, and never without root.
 	Approval *RootApproval `json:"approval,omitempty"`
 }
 
 // RootApproval is a passkey's answer to the root helper's challenge for one
 // Run as root press: the token names the request the host keeps open with
-// the helper (V0.root-run).
+// the helper.
 type RootApproval struct {
 	Token     string        `json:"token"`
 	Assertion RootAssertion `json:"assertion"`
@@ -433,10 +433,10 @@ type Press struct {
 }
 
 // ErrReportLater tells the engine that an effect reports its own result
-// later (a deploy reports from the new daemon, SPEC 0.5 V0.13).
+// later (a deploy reports from the new daemon).
 var ErrReportLater = errors.New("the effect reports its result later")
 
-// EffectReq is an effect the agent asked Fyr to run (SPEC 5.10, V0.12).
+// EffectReq is an effect the agent asked Fyr to run (SPEC 5.10).
 type EffectReq struct {
 	// ID is the effect that runs it, set by the runner; a result reported
 	// later (a deploy) names it.
@@ -444,10 +444,10 @@ type EffectReq struct {
 	Action string         `json:"action"`
 	Args   map[string]any `json:"args"`
 	Reason string         `json:"reason,omitempty"`
-	// Ask is the decision whose yes runs this effect (V0.merge-pending-held):
+	// Ask is the decision whose yes runs this effect:
 	// a merge the runner refuses only for pending CI puts that ask back.
 	Ask string `json:"ask,omitempty"`
-	// V0.merge-brief: on a merge ask, what the agent says of it and what
+	// on a merge ask, what the agent says of it and what
 	// Fyr read of the PR when it was asked.
 	Brief *MergeBrief `json:"brief,omitempty"`
 	Facts *MergeFacts `json:"facts,omitempty"`
@@ -466,14 +466,14 @@ const (
 	EffectCancelMessage EffectKind = "cancelMessage"
 	EffectHandover      EffectKind = "handover"
 	// EffectRestart ends an unresponsive agent process and resumes its
-	// session in a new one (V0.143).
+	// session in a new one.
 	EffectRestart EffectKind = "restart"
 	// EffectCancel withdraws an open question; the agent package sends it
 	// to itself when the CLI cancels a request.
 	EffectCancel EffectKind = "cancel"
 	// EffectRun runs an approved EffectReq (SPEC 5.10): one of FyrEffects.
 	EffectRun EffectKind = "effect"
-	// EffectScript runs a script action's argv (V0.60).
+	// EffectScript runs a script action's argv.
 	EffectScript EffectKind = "script.run"
 	// EffectFeed asks the agent manager to deliver the thread's notices
 	// (the agent feed, #47): a message that starts a turn when the agent is

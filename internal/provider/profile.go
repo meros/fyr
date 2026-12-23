@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 )
 
-// Profile is a claude-compatible binary with its settings (V0.11).
+// Profile is a claude-compatible binary with its settings.
 type Profile struct {
 	ID             string   `json:"id"`
 	Name           string   `json:"name"`
@@ -20,20 +20,20 @@ type Profile struct {
 	DefaultModel   string   `json:"defaultModel"`
 	PermissionMode string   `json:"permissionMode,omitempty"`
 	Env            []string `json:"env,omitempty"`
-	// Quota: where the provider allowance is read (V0.44); clients see the kind only.
+	// Quota: where the provider allowance is read; clients see the kind only.
 	Quota *quota.Spec `json:"quota,omitempty"`
 	// ConfigDir is the CLI's config dir (CLAUDE_CONFIG_DIR) when the
-	// profile has its own; Fyr then sets it. See ConfigDirPath (V0.45).
+	// profile has its own; Fyr then sets it. See ConfigDirPath.
 	ConfigDir string `json:"configDir,omitempty"`
 
-	// V0.50 (decision 0015): a profile made from a provider. CLI is the
+	// decision 0015: a profile made from a provider. CLI is the
 	// adapter id ("" is claude); Auth and Endpoint are applied by the
 	// adapter; Key reads the provider's secret at launch and never leaves
 	// the host.
 	CLI string `json:"cli,omitempty"`
 	// AuthKind is the non-secret auth kind ("cli-login", "api-key", "none")
 	// exposed on the wire so clients can badge pay-per-token providers without
-	// exposing Auth (decision 0046, V0.provider-policy).
+	// exposing Auth (decision 0046).
 	AuthKind string                 `json:"authKind,omitempty"`
 	Auth     cli.Auth               `json:"-"`
 	Endpoint cli.Endpoint           `json:"-"`
@@ -41,7 +41,7 @@ type Profile struct {
 	// KeyRequired: the profile does not start without its key (an endpoint,
 	// or an account that logs in with a token).
 	KeyRequired bool `json:"-"`
-	// Unavailable says why the provider cannot run now (V0.50: no token or
+	// Unavailable says why the provider cannot run now (no token or
 	// key yet); clients do not offer it for new threads or Hand over.
 	Unavailable string `json:"unavailable,omitempty"`
 	// ModelCaps: the offered models with their effort levels; DefaultEffort

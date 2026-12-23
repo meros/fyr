@@ -1,4 +1,4 @@
-// V0.thread-invariants: unit tests for every pure thread state & transition
+// unit tests for every pure thread state & transition
 // invariant, regression tests for the bugs they uncovered, and a randomized
 // state-machine fuzz test across owner commands, agent tools, observers, and
 // clock ticks.
@@ -167,7 +167,7 @@ func TestThreadInvariantsPureStateViolations(t *testing.T) {
 	})
 
 	t.Run("fyr-tool-approval", func(t *testing.T) {
-		// V0.agy-reattach-allowlist: Fyr's own MCP tools must never open an owner approval card.
+		// Fyr's own MCP tools must never open an owner approval card.
 		th := &Thread{ID: "t1", Decisions: []Decision{{ID: "d1", Kind: DecisionApproval, Assignee: Owner, Tool: "mcp__fyr__fyr_state", CreatedAt: t0}}}
 		if vs := CheckThread(th, &View{}, now, nil); !hasViolation(vs, InvThreadFyrToolApproval) {
 			t.Fatalf("expected %s for mcp__fyr__*, got %+v", InvThreadFyrToolApproval, vs)
@@ -246,7 +246,7 @@ func TestThreadInvariantsPureStateViolations(t *testing.T) {
 			ID: "c1", Key: "k1", Kind: KindCode, Phase: PhaseLanded, PhaseBy: ByObserved,
 			LandedAt: ptr(t0), Done: &DoneMark{At: t0, By: ByObserved, Reason: "merged"},
 			PR:         &PR{URL: testPR, State: "MERGED"},
-			Conditions: []Condition{}, // non-nil empty slice; V0.rule-digest-stable keeps digest stable
+			Conditions: []Condition{}, // non-nil empty slice so rule digest stays stable
 		}}}
 		if vs := CheckSerialization(th, &View{User: Owner, Entity: "t1"}, now, nil); len(vs) != 0 {
 			t.Fatalf("unexpected serialization drift on clean thread: %+v", vs)
@@ -795,7 +795,7 @@ func TestRestartDropsConditionsOfNonOpenPR(t *testing.T) {
 	}
 }
 
-// V0.rule-digest-stable: the restart drops the stale conditions of a PR that is
+// the restart drops the stale conditions of a PR that is
 // no longer open and re-anchors the built-in rule; after the thread is saved and
 // loaded, the rule must not read the change as moved.
 func TestRestartKeepsBuiltinsRuleQuietAfterSaveAndLoad(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// SPEC 0.5 V0.133: Fyr never closes the CLI's input while it has background
+// Fyr never closes the CLI's input while it has background
 // work. claude 2.1.322 keeps running for a background task after stdin
 // closes; the turn it then starts by itself cannot reach Fyr, and every
 // tool call in it comes back as "The user doesn't want to take this action
@@ -36,7 +36,7 @@ func TestIdleStopWaitsForBackgroundWork(t *testing.T) {
 	}
 }
 
-// V0.133: a live view switched on while a background task runs ends the
+// a live view switched on while a background task runs ends the
 // process only after the task, not at once.
 func TestViewRefreshWaitsForBackgroundWork(t *testing.T) {
 	t.Parallel()
@@ -56,7 +56,7 @@ func TestViewRefreshWaitsForBackgroundWork(t *testing.T) {
 	}
 }
 
-// V0.133: a tool call the CLI refuses with its generic reject text, which
+// a tool call the CLI refuses with its generic reject text, which
 // Fyr never sends, is recorded as a refusal that names the tool, so the
 // owner does not read "stopped at your request" as their own doing.
 func TestCLIRefusalIsRecorded(t *testing.T) {

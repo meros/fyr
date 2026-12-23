@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// V0.deploy-compare-slim: the updater keeps of a compare only what it reads,
+// the updater keeps of a compare only what it reads,
 // and a 304 still answers from what it kept.
 func TestCompareKeepsOnlyWhatItReads(t *testing.T) {
 	patch := strings.Repeat("+ a line of a big diff\n", 20000) // ~460 kB of files the updater never reads

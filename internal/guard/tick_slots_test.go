@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// The idle sweep on its own (V0.guard-finish): what goes back, what stays,
+// The idle sweep on its own: what goes back, what stays,
 // and the idle clocks it leaves.
 func TestSweep(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -121,7 +121,7 @@ func TestHeavierThanPredicted(t *testing.T) {
 }
 
 func TestGateHolds(t *testing.T) {
-	// V0.instant-gate-hold: tiny/instant commands bypass recovery draining and
+	// tiny/instant commands bypass recovery draining and
 	// mild memory short, and are held only under extreme short pressure.
 	for _, c := range []struct {
 		name string
@@ -149,7 +149,7 @@ func TestGateHolds(t *testing.T) {
 }
 
 func TestInstantBlocked(t *testing.T) {
-	// V0.instant-gate-hold: matches V0.admission-blips (5) extreme conditions.
+	// Extreme admission conditions under sustained memory pressure.
 	p := resource.DefaultPolicy
 	f := func(v float64) *float64 { return &v }
 	for _, c := range []struct {

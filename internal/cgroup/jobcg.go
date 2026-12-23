@@ -5,7 +5,7 @@ package cgroup
 // freezing the agent's CLI. The command is never rewritten (a rewrite at the
 // gate would need an "allow" decision, which would skip auto mode's own
 // check of the whole command): fyrd finds the job's processes in the thread's
-// cli/ leaf by their command line and moves them. V0.job-limits: the thread's
+// cli/ leaf by their command line and moves them. the thread's
 // cgroup enables cpu and memory for its children, so job/ and undeclared/
 // carry the job's own memory.high and cpu.max (joblimit.go).
 
@@ -27,7 +27,7 @@ const JobDir = "job"
 
 // JobGroups keeps the slot holders' jobs in their own cgroups. With a nil Tree
 // nothing is moved; a host without the tree pauses a job with SIGSTOP through
-// ProcStops instead (V0.process-tree-hosts, V0.guard-finish: procstop.go).
+// ProcStops instead (procstop.go).
 type JobGroups struct {
 	Tree *Tree
 	Proc string // default /proc
@@ -36,54 +36,53 @@ type JobGroups struct {
 	frozen  map[string]bool
 	needles map[string]string // thread → its newest heavy command's text
 	held    map[string]bool   // the holders at the last Tick
-	// V0.164: the undeclared work frozen per thread, and the Bash commands
+	// the undeclared work frozen per thread, and the Bash commands
 	// the gate saw per thread (oldest first, at most maxBashes).
 	ufrozen map[string]bool
 	bashes  map[string][]string
-	// V0.guard-swap: when each thread's frozen work was last moved to swap
+	// when each thread's frozen work was last moved to swap
 	// (zero while a reclaim runs).
 	reclaimed map[string]time.Time
-	// V0.guard-tidy: when a reclaim near oomd's limit was last skipped and
+	// when a reclaim near oomd's limit was last skipped and
 	// logged, and the undeclared cgroups whose limit is lifted while their
 	// parts take turns.
 	reclaimSkipped time.Time
 	turns          map[string]bool
 	// Live says thread's episode of undeclared work goes on (the detector
-	// still flags it); nil is always. V0.guard-tidy: umu orders a rotation
+	// still flags it); nil is always. umu orders a rotation
 	// (the engine's tick) and an episode's end (EndUndeclared, on the
 	// sampler's goroutine), so a rotation after the end does not make and
 	// freeze u*/ again. Taken before mu.
 	Live func(thread string) bool
 	umu  sync.Mutex
 
-	// V0.job-limits: Size says the class of thread's job (declared, or its
+	// Size says the class of thread's job (declared, or its
 	// undeclared work) and what the class learned; Raise raises a class's
 	// learned peak after its job hit its limit. Both optional: without Size
 	// a job gets no limit. sized: the limits written, per job cgroup.
 	Size  func(thread string, undeclared bool) resource.JobSize
 	Raise func(class string)
-	// Limit is the guard's policy for a job's limits (guard.JobLimit,
-	// V0.guard-finish): it decides them from what sizeJob reads, and the job
+	// Limit is the guard's policy for a job's limits (guard.JobLimit): it decides them from what sizeJob reads, and the job
 	// groups write them. Without it a job gets no limit.
 	Limit func(resource.LimitAsk) resource.LimitAnswer
 	Cores int // the host's CPUs for the agents' capacity; default runtime.NumCPU()
 	// N is the host's `slots` setting: a class under resource.LearnRuns runs is
-	// sized no smaller than the prior, 1/N of the agents (V0.admission-memory).
+	// sized no smaller than the prior, 1/N of the agents.
 	// 0 sizes it as learned.
 	N int
-	// Limited hears each `guard: job limit` written (V0.load-invariants):
+	// Limited hears each `guard: job limit` written:
 	// the memory.high ("max" or bytes), why, the agents' budget and the
 	// class's runs. Optional.
 	Limited func(thread, class, why, high string, budget uint64, runs int)
 	sized   map[string]sizedJob
 
-	// V0.freeze-all: the owner's freeze of all work (freezeall.go): the
+	// the owner's freeze of all work (freezeall.go): the
 	// leaves it froze, and those the guard wants frozen after it.
 	all        bool
 	allDirs    map[string]bool
 	guardWants map[string]bool
 
-	// V0.oom-group-job: OOMKilled hears each kill for memory in a thread's
+	// OOMKilled hears each kill for memory in a thread's
 	// job/, undeclared/ or cli/ (oomgroup.go). Optional. oomSeen: each
 	// cgroup's kill counters at the last CheckOOM.
 	OOMKilled  func(OOMKill)
@@ -142,7 +141,7 @@ func (g *JobGroups) Sync(thread, needle string) {
 		return
 	}
 	td := g.threadDir(thread)
-	g.Tree.splitDir(UnsafeChars.ReplaceAllString(thread, "_"), td) // V0.job-limits: a scope's CLI moves to cli/ first
+	g.Tree.splitDir(UnsafeChars.ReplaceAllString(thread, "_"), td) // a scope's CLI moves to cli/ first
 	in := threadPids(td)
 	if len(in) == 0 {
 		return
@@ -197,7 +196,7 @@ func (g *JobGroups) Sync(thread, needle string) {
 		return
 	}
 	g.made(jd)
-	g.sizeJob(thread, jd, false) // V0.job-limits: before the job grows in it
+	g.sizeJob(thread, jd, false) // before the job grows in it
 	for _, p := range move {
 		// A process that ended meanwhile cannot move; the next tick tries the rest.
 		os.WriteFile(filepath.Join(jd, "cgroup.procs"), []byte(strconv.Itoa(p)), 0o644)
@@ -226,7 +225,7 @@ func (g *JobGroups) Freeze(thread string) bool {
 	}
 	g.frozen[thread] = true
 	g.mu.Unlock()
-	g.ReclaimFrozen(thread) // V0.guard-swap
+	g.ReclaimFrozen(thread)
 	return true
 }
 
@@ -245,7 +244,7 @@ func (g *JobGroups) Thaw(thread string) {
 
 // FrozenUsec is the time thread's job cgroup (or its undeclared-work cgroup)
 // has spent frozen, from cgroup.stat.local frozen_usec where the kernel has it; false
-// without it. V0.guard-wake: the thread is told how long it was frozen.
+// without it. the thread is told how long it was frozen.
 func (g *JobGroups) FrozenUsec(thread string, undeclared bool) (uint64, bool) {
 	if g == nil || g.Tree == nil {
 		return 0, false
@@ -324,8 +323,7 @@ func (g *JobGroups) UndeclaredEmpty(thread string) bool {
 }
 
 // JobEmpty reports that thread's job cgroup holds no process any more, or is
-// gone: the job ended while frozen, so its freeze holds nothing (V0.guard-tidy,
-// as UndeclaredEmpty for undeclared work). False while a process is in it, and
+// gone: the job ended while frozen, so its freeze holds nothing (as UndeclaredEmpty for undeclared work). False while a process is in it, and
 // for a cgroup that does not say (no cgroup.events).
 func (g *JobGroups) JobEmpty(thread string) bool {
 	if g == nil || g.Tree == nil {
@@ -339,11 +337,11 @@ func (g *JobGroups) JobEmpty(thread string) bool {
 }
 
 // FreezeUndeclared moves the roots and all their descendants into
-// agents/<thread>/undeclared/ and freezes it (V0.164 section 7); the CLI, its
+// agents/<thread>/undeclared/ and freezes it; the CLI, its
 // MCP servers and any resident stay. A process that ends during the move is
 // skipped. False without a tree, without roots, or when nothing could be moved.
 //
-// V0.guard-tidy: like a rotation, a freeze of a thread whose episode ended
+// like a rotation, a freeze of a thread whose episode ended
 // (Live false) does nothing, under umu, which EndUndeclared also takes: the
 // caller read the flags before the end may have thawed and removed the work.
 func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
@@ -359,7 +357,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 		return false
 	}
 	td := g.threadDir(thread)
-	g.Tree.splitDir(UnsafeChars.ReplaceAllString(thread, "_"), td) // V0.job-limits
+	g.Tree.splitDir(UnsafeChars.ReplaceAllString(thread, "_"), td)
 	in := threadPids(td)
 	children := map[int][]int{}
 	here := map[int]bool{}
@@ -402,7 +400,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 	}
 	ud := g.udir(thread)
 	// A thaw leaves the work in ud: a later freeze of the episode has nothing
-	// to move and still has work to hold (V0.191).
+	// to move and still has work to hold.
 	if len(move) == 0 && !holdsWork(ud) {
 		return false
 	}
@@ -411,7 +409,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 		return false
 	}
 	g.made(ud)
-	g.sizeJob(thread, ud, true) // V0.job-limits
+	g.sizeJob(thread, ud, true)
 	for _, p := range move {
 		// A process that ended meanwhile cannot move; the rest does.
 		os.WriteFile(filepath.Join(ud, "cgroup.procs"), []byte(strconv.Itoa(p)), 0o644)
@@ -425,7 +423,7 @@ func (g *JobGroups) FreezeUndeclared(thread string, roots []Root) bool {
 	}
 	g.ufrozen[thread] = true
 	g.mu.Unlock()
-	g.ReclaimFrozen(thread) // V0.guard-swap
+	g.ReclaimFrozen(thread)
 	return true
 }
 
@@ -443,12 +441,12 @@ func (g *JobGroups) ThawUndeclared(thread string) {
 	g.mu.Lock()
 	delete(g.ufrozen, thread)
 	g.mu.Unlock()
-	g.endTurns(thread, g.udir(thread)) // V0.guard-tidy: its limit comes back
+	g.endTurns(thread, g.udir(thread)) // its limit comes back
 }
 
 // EndUndeclared thaws thread's undeclared work and removes its cgroup once
 // empty (the kernel refuses while a process is left; a later call tries again).
-// V0.guard-tidy: under umu, so a rotation the engine runs meanwhile either
+// under umu, so a rotation the engine runs meanwhile either
 // came before it or sees the episode ended.
 func (g *JobGroups) EndUndeclared(thread string) {
 	if g != nil {
@@ -459,7 +457,7 @@ func (g *JobGroups) EndUndeclared(thread string) {
 	if g == nil || g.Tree == nil {
 		return
 	}
-	g.CheckOOM() // V0.oom-group-job: a kill that ended the work is told before its cgroup goes
+	g.CheckOOM() // a kill that ended the work is told before its cgroup goes
 	ud := g.udir(thread)
 	for _, d := range unitDirs(ud) {
 		removeEmptyGroup(d)
@@ -492,7 +490,7 @@ func (g *JobGroups) End(thread string) {
 	if len(Pids(filepath.Join(jd, "cgroup.procs"))) > 0 {
 		return
 	}
-	g.forgetSize(jd) // V0.job-limits
+	g.forgetSize(jd)
 	// A plain directory (tests) holds the files fyrd wrote; the kernel's
 	// rmdir needs none of this.
 	for _, f := range []string{"cgroup.procs", "cgroup.freeze", "memory.high", "cpu.max", oomGroupFile} {
@@ -540,8 +538,8 @@ func (g *JobGroups) Tick(held []string) {
 			g.Sync(h, n)
 		}
 	}
-	g.resize()   // V0.job-limits: the swap valve, and the limits jobs hit
-	g.CheckOOM() // V0.oom-group-job: before End removes a cgroup the kernel just emptied
+	g.resize()   // the swap valve, and the limits jobs hit
+	g.CheckOOM() // before End removes a cgroup the kernel just emptied
 	for h := range was {
 		if !now[h] {
 			g.End(h)
@@ -552,8 +550,7 @@ func (g *JobGroups) Tick(held []string) {
 	}
 }
 
-// ThawLeftFrozen thaws, at a start, the work the last fyrd left frozen
-// (V0.thaw-at-start): a restart while the guard held a job/, undeclared/ or
+// ThawLeftFrozen thaws, at a start, the work the last fyrd left frozen: a restart while the guard held a job/, undeclared/ or
 // undeclared/u*/ frozen leaves it so, and the new engine knows nothing of it,
 // so no episode ends and no thaw comes. Call it before the guard starts.
 // Every thread cgroup the tree knows, in both layouts; one line per thaw.
@@ -564,7 +561,7 @@ func (g *JobGroups) ThawLeftFrozen() {
 // ThawAtShutdown thaws any guard-frozen job/, undeclared/ or undeclared/u*/
 // cgroup leaves during clean shutdown so a stopped fyrd leaves no user work
 // stuck frozen. When the owner's FreezeAll holds, leaves stay frozen so
-// V0.freeze-all holds seamlessly across restarts.
+// FreezeAll holds seamlessly across restarts.
 func (g *JobGroups) ThawAtShutdown() {
 	if g.AllFrozen() {
 		return

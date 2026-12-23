@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 )
 
-// V0.176: what the leftover tracker and the temp sweep ask of the engine,
+// what the leftover tracker and the temp sweep ask of the engine,
 // the line on a thread whose leftovers Fyr ended, and keep_process.
 
 // LeftoverThread says whether id is a thread of this host, asleep (settled or
@@ -20,7 +20,7 @@ func (e *Engine) LeftoverThread(id string) (known, asleep, running bool) {
 	defer e.mu.Unlock()
 	t := e.threads[id]
 	if t == nil {
-		if e.cold[id] != nil { // V0.cold-threads-engine: asleep, never running
+		if e.cold[id] != nil { // asleep, never running
 			return true, true, false
 		}
 		return false, false, false
@@ -34,7 +34,7 @@ type TempThread struct {
 	Asleep             bool
 	Branches           []string
 	// Done are the worktrees Fyr made for its changes that landed or ended,
-	// and when (V0.change-worktree-cleanup): their branches no longer keep
+	// and when: their branches no longer keep
 	// them in use.
 	Done map[string]time.Time
 }
@@ -51,7 +51,7 @@ func (e *Engine) TempThreads() []TempThread {
 	for _, t := range e.threads {
 		all = append(all, t)
 	}
-	for _, r := range e.cold { // V0.cold-threads-engine: a row keeps its changes' worktrees and branches
+	for _, r := range e.cold { // a row keeps its changes' worktrees and branches
 		all = append(all, r.t)
 	}
 	for _, t := range all {
@@ -90,7 +90,7 @@ type LeftoverItem struct {
 const maxLeftoverLineGroups = 3
 
 // LeftoverLine is the line: "Fyr ended 2 leftover processes (the thread
-// settled): chromium (1.9 GB), http.server". V0.leftovers-strip-cap: repeated
+// settled): chromium (1.9 GB), http.server". repeated
 // names group as "name ×N" (combined RSS) and at most 3 groups are named
 // (+M more for the rest).
 func LeftoverLine(items []LeftoverItem, why string) string {
@@ -167,7 +167,7 @@ func (e *Engine) LeftoversEnded(thread string, items []LeftoverItem, why string)
 	}
 }
 
-// WorktreeRemoved leaves V0.worktree-sweep's line on the thread whose
+// WorktreeRemoved leaves a worktree-sweep notice line on the thread whose
 // worktree Fyr removed; the agent hears it at its next run.
 func (e *Engine) WorktreeRemoved(thread, line string) {
 	if known, _, _ := e.LeftoverThread(thread); !known {
@@ -188,8 +188,7 @@ func (e *Engine) KeepProcess(th string, pid int, match string, d time.Duration, 
 	return true, e.LeftoverDeclare(th, pid, match, d, why)
 }
 
-// ThreadPorts is the TCP ports the thread's processes listen on
-// (V0.forwarded-ports): what a forward of the thread may reach. Empty when
+// ThreadPorts is the TCP ports the thread's processes listen on: what a forward of the thread may reach. Empty when
 // the thread has none or the host cannot tell. It reads the process table, so
 // it is never called under e.mu.
 func (e *Engine) ThreadPorts(thread string) []int {

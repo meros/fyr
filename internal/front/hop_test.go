@@ -1,6 +1,6 @@
 package front
 
-// SPEC V0.156, decision 0030 4.2 "the hop": every route of the front's mux is
+// decision 0030 4.2 "the hop": every route of the front's mux is
 // requested through the Serve emulator and through loopback, against a
 // recording host. Each request that reaches the host carries Fyr-Actor for the
 // session's device and Fyr-Origin, and none of Cookie, Authorization,
@@ -65,16 +65,16 @@ const (
 
 var routes = map[string]routeClass{
 	// decision 0031: the host in the path forwards, the front's own routes answer,
-	// and any other /api/ path is 404 (V0.old-routes-end).
+	// and any other /api/ path is 404.
 	"/api/":                 local,
 	"/api/h/{id}/{rest...}": hops, "GET /api/front/state": local, "GET /api/front/stream": local, "POST /api/front/command": local,
 	"POST /api/front/presence": local, "GET /api/front/auth/state": local, "POST /api/front/auth/approve": local, "POST /api/front/auth/deny": local,
 	"POST /api/front/auth/revoke": local, "POST /api/front/auth/allow": local, "POST /api/front/auth/add": local, "POST /api/front/auth/mode": local, "POST /api/front/auth/readonly": local,
-	"POST /api/front/auth/passkey/challenge": local, "POST /api/front/auth/passkey/enrol": local, "POST /api/front/auth/unlock": local, "POST /api/front/auth/lock": local, "POST /api/front/auth/unlock-setup": local, "POST /api/front/auth/unlock-remove": local, "POST /api/front/auth/confirm": local, // V0.passkey-unlock, V0.passkey-step-up
-	"POST /api/front/root/key/challenge": local, "POST /api/front/root/key": local, "POST /api/front/root/key/forget": local, // V0.root-key
-	"POST /api/front/root/key/offer": local, "POST /api/front/root/key/ask": local, // V0.root-any-host: the front's own record goes to the host (rootkey_test.go)
+	"POST /api/front/auth/passkey/challenge": local, "POST /api/front/auth/passkey/enrol": local, "POST /api/front/auth/unlock": local, "POST /api/front/auth/lock": local, "POST /api/front/auth/unlock-setup": local, "POST /api/front/auth/unlock-remove": local, "POST /api/front/auth/confirm": local,
+	"POST /api/front/root/key/challenge": local, "POST /api/front/root/key": local, "POST /api/front/root/key/forget": local,
+	"POST /api/front/root/key/offer": local, "POST /api/front/root/key/ask": local, // the front's own record goes to the host (rootkey_test.go)
 	"/mcp": local, "/": local,
-	// V0.forwarded-ports: the front makes the forward itself; it asks the host for the thread's ports as the device,
+	// the front makes the forward itself; it asks the host for the thread's ports as the device,
 	// which the forward tests hold (a call that names no host reaches none).
 	"POST /api/front/forward": local, "GET /forward/open": local,
 }
@@ -112,7 +112,7 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 	go f.Run(ctx)
 	lo := httptest.NewServer(f.Handler())
 	t.Cleanup(func() { cancel(); lo.Close() })
-	eventually(t, "the host online", func() bool { // signed in: every browser is (V0.observe-gone)
+	eventually(t, "the host online", func() bool { // signed in: every browser is
 		req, _ := http.NewRequest("GET", lo.URL+"/api/front/state", nil)
 		req.AddCookie(&http.Cookie{Name: session.Cookie, Value: token})
 		resp, err := http.DefaultClient.Do(req)
@@ -203,7 +203,7 @@ func TestHopCarriesThePrincipalOnEveryRoute(t *testing.T) {
 		}
 	}
 
-	// V0.host-ids: the six settings reads on the prefix, which the front reads
+	// the six settings reads on the prefix, which the front reads
 	// itself to keep the answer, still reach the host as the device.
 	for _, path := range settingsPaths {
 		before := mark()

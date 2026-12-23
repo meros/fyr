@@ -28,7 +28,7 @@ func (f *Front) testThread(id string) map[string]any {
 	return f.all()[0].raw[id].m()
 }
 
-// V0.goal-rules: a held goal's threads send no push; other threads do, and
+// a held goal's threads send no push; other threads do, and
 // the goal's own push goes once, when it comes to stand still.
 func TestHeldGoalPushesOnlyWhenItStandsStill(t *testing.T) {
 	t.Parallel()
@@ -64,7 +64,7 @@ func TestHeldGoalPushesOnlyWhenItStandsStill(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: a failed production deploy always pushes, once, also when
+// a failed production deploy always pushes, once, also when
 // the thread's state does not move; a failed deploy elsewhere does not.
 func TestHeldGoalPushesAFailedProductionDeploy(t *testing.T) {
 	t.Parallel()
@@ -123,7 +123,7 @@ func TestHeldGoalPushesAFailedProductionDeploy(t *testing.T) {
 	}
 }
 
-// V0.goal-rules: after quiet hours a held goal says only that it stands
+// after quiet hours a held goal says only that it stands
 // still, and only while it does; what was held before the rule still goes.
 func TestHeldGoalAfterQuietHours(t *testing.T) {
 	t.Parallel()

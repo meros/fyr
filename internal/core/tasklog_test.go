@@ -21,7 +21,7 @@ func endedEvents(evs []Event) []map[string]any {
 	return out
 }
 
-// V0.foreground-command-quiet: a foreground local_bash task gets no timeline
+// a foreground local_bash task gets no timeline
 // lines; a background local_bash task keeps them and carries its type.
 func TestTaskLogForegroundQuietAndType(t *testing.T) {
 	t.Parallel()
@@ -48,10 +48,10 @@ func TestTaskLogForegroundQuietAndType(t *testing.T) {
 	}
 }
 
-// V0.task-end-once: a background task that has already logged an "ended"
+// a background task that has already logged an "ended"
 // timeline event drops duplicate blank or identical "ended" events, fills a
-// missing description from the task, preserves V0.stall-on-row hand-back
-// summaries, and logs again if the same task restarts.
+// missing description from the task, preserves stall hand-back summaries, and
+// logs again if the same task restarts.
 func TestTaskLogDeduplicatesEndedAndPreservesHandback(t *testing.T) {
 	t.Parallel()
 	th := &Thread{ID: "t", Title: "x"}
@@ -81,7 +81,7 @@ func TestTaskLogDeduplicatesEndedAndPreservesHandback(t *testing.T) {
 		t.Fatalf("identical duplicate logged: %+v", got)
 	}
 
-	// V0.stall-on-row: a subagent ends saying its report comes later, then
+	// a subagent ends saying its report comes later, then
 	// delivers the report via a second "ended" event with a new summary.
 	th, _ = taskStep(t, th, Task{ID: "a1", Description: "Audit checks", Type: "local_agent", Status: TaskRunning, Background: true},
 		[]Event{{"task", map[string]any{"kind": "started", "id": "a1", "description": "Audit checks", "status": TaskRunning}}}, ct0.Add(4*time.Second))

@@ -1,7 +1,7 @@
 package github
 
 // The poller: it reads the PRs of threads, batched per repo, and tells the
-// engine what changed (V0.8, V0.178).
+// engine what changed.
 
 import (
 	"context"
@@ -26,19 +26,19 @@ type PRThread struct{ ID, URL string }
 // Poller refreshes open PRs every Interval, and one thread at once on Kick.
 // Its reads go through C's poll runner, which gives way to the budget; its
 // deploy-watch times and failing-check annotations outlive a restart in C's
-// KV (V0.persist-runtime-state).
+// KV.
 type Poller struct {
 	C        *Client
 	Src      Source
 	Interval time.Duration
 	loaded   bool
-	notes    map[string]noteCache // V0.66 (7): by PR URL
-	// missing is when GitHub first said a PR does not exist (V0.72), by URL.
+	notes    map[string]noteCache // by PR URL
+	// missing is when GitHub first said a PR does not exist, by URL.
 	missing map[string]time.Time
-	// deployAt is when each deploy watch was last read (V0.173), by
+	// deployAt is when each deploy watch was last read, by
 	// repo@sha.
 	deployAt map[string]time.Time
-	// issueAt is when each linked issue was last read (V0.thread-issues),
+	// issueAt is when each linked issue was last read,
 	// by URL.
 	issueAt map[string]time.Time
 
@@ -70,7 +70,7 @@ func (p *Poller) Kick(threadID string) {
 }
 
 // Refresh reads the thread's PRs now and returns once they are observed, or
-// when ctx ends first (V0.199). The read runs in Run, which owns the poller's
+// when ctx ends first. The read runs in Run, which owns the poller's
 // maps.
 func (p *Poller) Refresh(ctx context.Context, threadID string) {
 	done := make(chan struct{})
@@ -114,9 +114,9 @@ func (p *Poller) Run(ctx context.Context) {
 
 func (p *Poller) pollAll(ctx context.Context) {
 	p.loadState()
-	// V0.178: the PRs of one repo are read in one GraphQL query (up to
+	// the PRs of one repo are read in one GraphQL query (up to
 	// BatchMax each); a PR the batch did not answer is read alone. A repo
-	// with one PR is read the same way (V0.review-threads): one query
+	// with one PR is read the same way: one query
 	// either way, and only that query reads the review threads.
 	byRepo := map[string][]PRThread{}
 	var order []string
@@ -140,7 +140,7 @@ func (p *Poller) pollAll(ctx context.Context) {
 			p.pollBatch(ctx, k, chunk)
 		}
 	}
-	if is, ok := p.Src.(IssueSource); ok { // V0.thread-issues
+	if is, ok := p.Src.(IssueSource); ok {
 		p.pollIssues(ctx, is)
 	}
 	if ds, ok := p.Src.(DeploySource); ok {
@@ -193,7 +193,7 @@ func (p *Poller) poll(ctx context.Context, t PRThread) {
 	p.observe(c, t, pr, failed)
 }
 
-// pollBatch reads the PRs of one repo in one query (V0.178).
+// pollBatch reads the PRs of one repo in one query.
 func (p *Poller) pollBatch(ctx context.Context, repo string, ts []PRThread) {
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

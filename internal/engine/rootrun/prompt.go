@@ -11,9 +11,8 @@ import (
 )
 
 // prompt is why a root request cannot ask for the owner's password on this
-// host, or "" when it can (V0.149 (4)). Read at most every 30 s. It reads
-// /proc and calls the RootPrompt hook, so it is never called under Engine.mu
-// (V0.root-prompt-off-lock); it keeps what it read for the DTOs.
+// host, or "" when it can. Read at most every 30 s. It reads
+// /proc and calls the RootPrompt hook, so it is never called under Engine.mu; it keeps what it read for the DTOs.
 func (r *Root) prompt() string {
 	why := r.readPrompt()
 	r.shown.Store(&why)
@@ -34,7 +33,7 @@ func (r *Root) readPrompt() string {
 }
 
 // RootPromptShown returns the last cached prompt reason without taking any
-// lock (V0.root-prompt-off-lock), safe to call under Engine.mu while building
+// lock, safe to call under Engine.mu while building
 // thread DTOs.
 func (r *Root) RootPromptShown() string {
 	if p := r.shown.Load(); p != nil {
@@ -44,14 +43,14 @@ func (r *Root) RootPromptShown() string {
 }
 
 // RefreshRootPrompt re-reads the root prompt outside Engine.mu and reports
-// whether it changed from the last value shown on DTOs (V0.root-prompt-off-lock).
+// whether it changed from the last value shown on DTOs.
 func (r *Root) RefreshRootPrompt() bool {
 	old := r.shown.Load()
 	return old == nil || *old != r.prompt()
 }
 
 // RootPromptWhy is why nothing can run as root here, for tools.Host: no
-// password prompt on this host AND no passkey in its helper (V0.root-any-host).
+// password prompt on this host AND no passkey in its helper.
 func (r *Root) RootPromptWhy() string {
 	why := r.prompt()
 	if why != "" && len(r.RootInfo().Keys) > 0 {
@@ -66,7 +65,7 @@ func (r *Root) RootPromptWhy() string {
 // agent ("polkit-gnome-authentication-agent-1", "swaypplet polkit-agent"),
 // or lxpolkit; polkitd and the helper that runs during a prompt are not.
 // session is false when pkexec could not reach any login session from fyrd
-// (Scope), so an agent that runs is never asked (V0.root-user-scope).
+// (Scope), so an agent that runs is never asked.
 func promptFrom(cmdlines []string, pkexec, session bool) string {
 	if !pkexec {
 		return "pkexec is not installed"

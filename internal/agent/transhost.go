@@ -12,7 +12,7 @@ import (
 	"github.com/meros/fyr/internal/provider"
 )
 
-// Trans-host handover helpers (decision 0039, V0.trans-host-handover).
+// Trans-host handover helpers (decision 0039).
 
 // MaxSessionArchiveBytes bounds the CLI session archive sent across hosts for
 // rung 1; larger sessions cleanly fall back to rung 2 (adopt).
@@ -76,7 +76,7 @@ func (m *Manager) HandoverExport(threadID string, wantBrief bool, targetLabel st
 }
 
 // HostMoveInfo holds the facts injected into the target thread after a
-// trans-host handover (decision 0039, V0.trans-host-handover).
+// trans-host handover (decision 0039).
 type HostMoveInfo struct {
 	FromHost     string
 	FromCwd      string

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Decision 0047, V0.project-groups: ResolveProject performs two-level resolution
+// Decision 0047, ResolveProject performs two-level resolution
 // (explicit project override -> group value -> system default), composes
 // per-project QuietNow/QuietLift over inherited standing Quiet, and enforces
 // cross-host StrictProviders fail-closed even when host-local group policy is nil.
@@ -89,7 +89,7 @@ func TestResolveProjectTwoLevelAndStrictFailClosed(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: joining a group auto-clears Own.<Field>
+// Decision 0047, joining a group auto-clears Own.<Field>
 // when equal to system default or group value, and preserves Own.<Field>=true
 // when genuinely differing; resetting individual or all overrides inherits.
 func TestProjectJoinGroupOverridesAndReset(t *testing.T) {
@@ -201,7 +201,7 @@ func TestProjectJoinGroupOverridesAndReset(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: ungrouping via project.update or
+// Decision 0047, ungrouping via project.update or
 // project.sharedGroup atomically materializes effective cross-host fields
 // (including StrictProviders) and local group_providers onto the project.
 func TestProjectUngroupMaterializesPolicies(t *testing.T) {
@@ -268,7 +268,7 @@ func TestProjectUngroupMaterializesPolicies(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: rolling-upgrade safety — project.shared
+// Decision 0047, rolling-upgrade safety — project.shared
 // (SharedAt) never clobbers GroupID, Own, OwnProviders, or GroupAt, while
 // project.sharedGroup syncs GroupID and Own independently via GroupAt.
 func TestRollingUpgradeSharedNeverClobbersGroupAt(t *testing.T) {
@@ -327,7 +327,7 @@ func TestRollingUpgradeSharedNeverClobbersGroupAt(t *testing.T) {
 	}
 }
 
-// Decision 0047, V0.project-groups: per-group LWW merge keeps concurrent edits
+// Decision 0047, per-group LWW merge keeps concurrent edits
 // to distinct groups, lets tombstones win over older live edits, and prunes
 // tombstones after 90 days.
 func TestMergeProjectGroupsLWWAndTombstones(t *testing.T) {

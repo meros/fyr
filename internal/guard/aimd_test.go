@@ -64,7 +64,7 @@ func TestS4BudgetAdaptsPerResource(t *testing.T) {
 	}
 }
 
-// V0.load-tuning: the host stalling while the agents do not holds the budget
+// the host stalling while the agents do not holds the budget
 // where it is; the agents' own stall cuts it; without that reading the host's counts.
 func TestMemoryBudgetFollowsTheAgentsOwnStall(t *testing.T) {
 	t0 := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
@@ -90,7 +90,7 @@ func TestMemoryBudgetFollowsTheAgentsOwnStall(t *testing.T) {
 	}
 }
 
-// V0.admission-tidy (5): the controller reads the host's reserve, not the
+// the controller reads the host's reserve, not the
 // default: 15 % free is short where the host keeps 20 %.
 func TestAdmissionTidyAIMDReadsTheConfiguredReserve(t *testing.T) {
 	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)

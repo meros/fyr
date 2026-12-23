@@ -17,7 +17,7 @@ func mergedThread(t *testing.T) (*Thread, *Change) {
 	return th, &th.Changes[0]
 }
 
-// SPEC 0.5 V0.66 (1): a merged PR's change watches its merge commit.
+// a merged PR's change watches its merge commit.
 func TestMergeStartsDeployWatch(t *testing.T) {
 	t.Parallel()
 	th, c := mergedThread(t)
@@ -31,7 +31,7 @@ func TestMergeStartsDeployWatch(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (3): a production success moves the change to live, with
+// a production success moves the change to live, with
 // the environment URL as evidence; the watch ends.
 func TestProductionSuccessIsLive(t *testing.T) {
 	t.Parallel()
@@ -65,7 +65,7 @@ func TestProductionSuccessIsLive(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (3), (6): a production failure blocks the thread and offers
+// a production failure blocks the thread and offers
 // Investigate the failed deploy; the watch ends.
 func TestProductionFailureBlocks(t *testing.T) {
 	t.Parallel()
@@ -97,7 +97,7 @@ func TestProductionFailureBlocks(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (3), (4): pending production and other environments are
+// pending production and other environments are
 // conditions; they do not move the phase.
 func TestPendingAndStaging(t *testing.T) {
 	t.Parallel()
@@ -126,7 +126,7 @@ func TestPendingAndStaging(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (2), (5): a repo without deployments ends the watch and
+// a repo without deployments ends the watch and
 // changes nothing; without a deployment the watch ends after 24 h.
 func TestNoDeployments(t *testing.T) {
 	t.Parallel()
@@ -147,7 +147,7 @@ func TestNoDeployments(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (1): a change reported live before the merge is not watched.
+// a change reported live before the merge is not watched.
 func TestLiveIsNotWatched(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}
@@ -160,7 +160,7 @@ func TestLiveIsNotWatched(t *testing.T) {
 	}
 }
 
-// SPEC 0.5 V0.66 (7): annotations follow failing checks of an open PR.
+// annotations follow failing checks of an open PR.
 func TestAnnotationsFollowFailingChecks(t *testing.T) {
 	t.Parallel()
 	th := &Thread{}
@@ -176,7 +176,7 @@ func TestAnnotationsFollowFailingChecks(t *testing.T) {
 	}
 }
 
-// #48, SPEC 0.5 V0.66 (5): the watch ends when its change ends (reverted or
+// #48, the watch ends when its change ends (reverted or
 // abandoned).
 func TestDeployWatchEndsWithItsChange(t *testing.T) {
 	t.Parallel()
@@ -190,7 +190,7 @@ func TestDeployWatchEndsWithItsChange(t *testing.T) {
 
 }
 
-// V0.deploy-cancelled-not-failed: a deployment whose run was cancelled is
+// a deployment whose run was cancelled is
 // pending, not failed: no failure, the watch goes on, and a failure read
 // before it is taken back.
 func TestCancelledDeployIsPending(t *testing.T) {

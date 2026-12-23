@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// The project playbook (V0.project-playbook): what a project does around and
+// The project playbook: what a project does around and
 // after a change lands (a pull request merges, a branch is pushed), in a
 // fixed set of slots. Agents learn it
 // (project.learn through the tool project_learn), the owner corrects it, and
@@ -28,7 +28,7 @@ const (
 	SlotRun      = "run"      // how the app is started locally to show it
 	SlotRollback = "rollback" // how a deploy is undone
 	// SlotLesson is what an agent here should do differently, learned from an
-	// earlier thread (V0.playbook-lessons). An agent only suggests one: it
+	// earlier thread. An agent only suggests one: it
 	// reaches agents once the owner took it.
 	SlotLesson = "lesson"
 )
@@ -66,8 +66,7 @@ type PlaybookEntry struct {
 	// production is live without it.
 	Live bool `json:"live,omitempty"`
 	// OwnerChecks: when a merged change reaches this stage, Fyr asks the
-	// owner on a question card whether it looks right there
-	// (V0.playbook-moments).
+	// owner on a question card whether it looks right there.
 	OwnerChecks bool `json:"ownerChecks,omitempty"`
 	// Deploy is the shell command that puts a merged change on this stage by
 	// hand ({sha} is the merge commit): Fyr puts it on a Run card when the
@@ -77,7 +76,7 @@ type PlaybookEntry struct {
 	// the watch's day; the next one it sees clears it.
 	Missed int `json:"missed,omitempty"`
 	// Last is what the probe last said on this host, written when its answer
-	// changes (V0.playbook-probe-health). Like Missed it is this host's.
+	// changes. Like Missed it is this host's.
 	Last *ProbeResult `json:"last,omitempty"`
 	// Suggest is what an agent found that differs from the owner's entry:
 	// the owner takes it or dismisses it.
@@ -221,7 +220,7 @@ func ValidSHA(s string) bool { return commitSHA.MatchString(s) }
 
 // ProbeScript is a stage's probe for one merge commit: {sha} replaced, and
 // {repo} by the pull request's repository (owner/name), so a project of
-// several repositories can tell them apart (V0.playbook-probe-health). ""
+// several repositories can tell them apart. ""
 // when the commit id is not one, or the command names {repo} and the
 // repository is not one (either would be read by a shell).
 func ProbeScript(probe, sha, repo string) string {
@@ -237,7 +236,7 @@ func ProbeScript(probe, sha, repo string) string {
 	return strings.ReplaceAll(probe, "{sha}", sha)
 }
 
-// Kinds of the playbook (V0.project-playbook).
+// Kinds of the playbook.
 const (
 	// KindProjectLearn writes one playbook entry: args {id, slot, name?,
 	// how?, url?, probe?, live?, evidence?, thread?} set it, {id, slot,
@@ -245,7 +244,7 @@ const (
 	// allow: bool} allows or stops its probe. An agent never changes an
 	// entry the owner wrote and never allows a probe: what it writes there
 	// is kept as the entry's suggestion, which the owner's {take: true}
-	// makes the entry and {dismiss: true} drops (V0.playbook-moments).
+	// makes the entry and {dismiss: true} drops.
 	KindProjectLearn = "project.learn"
 	// KindProjectSharedPlaybook is a linked project's playbook as another
 	// member has it: args {id, link, at, playbook}. An older at changes
@@ -255,9 +254,8 @@ const (
 	// repository: args {id}. The engine starts the thread; the record does
 	// not change.
 	KindProjectPlaybookRun = "project.playbookRun"
-	// KindProjectProbed counts a merge a stage's probe missed or saw
-	// (V0.playbook-moments): args {id, name, ok}. With state it writes the
-	// probe's last answer instead (V0.playbook-probe-health): args {id, name,
+	// KindProjectProbed counts a merge a stage's probe missed or saw: args {id, name, ok}. With state it writes the
+	// probe's last answer instead: args {id, name,
 	// probe, state, exit, note}, kept only for the command it ran. It moves
 	// no stamp: both are this host's.
 	KindProjectProbed = "project.probed"
@@ -442,7 +440,7 @@ func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, reject(RejectBadArgs, "give how: %s in a sentence or two", what)
 	}
 	if slot == SlotLesson && by != ByOwner && !kept {
-		// An agent only suggests a lesson (V0.playbook-lessons): it reaches
+		// An agent only suggests a lesson: it reaches
 		// agents once the owner took it, so a lesson an agent wrote waits
 		// with no text of its own.
 		sug := &PlaybookSuggestion{How: e.How, Evidence: e.Evidence, Thread: e.Thread, At: now}
@@ -550,8 +548,7 @@ func reduceProjectSharedPlaybook(r Rec, in Input, _ time.Time) (Result, error) {
 	return Result{Events: []Event{{"command", map[string]any{"action": in.Kind, "commandId": in.CmdID}}}, Reply: map[string]any{"id": p.ID}}, nil
 }
 
-// PlaybookLearnPrompt is the line every agent of a project gets
-// (V0.project-playbook): when to write the playbook, and how to act when a
+// PlaybookLearnPrompt is the line every agent of a project gets: when to write the playbook, and how to act when a
 // change reaches a stage.
 const PlaybookLearnPrompt = `This thread's project keeps a playbook in Fyr: the stages a merged change reaches (dev, prod) with how it gets there and how Fyr can tell, how a change is verified, promoted and rolled back, where issues are filed, and how the app is run. When the owner tells you one of these or corrects you, or you had to work one out, and the playbook does not say it, record it with ` + toolname.Prefix + toolname.ProjectLearn + ` so the next thread knows (` + toolname.Prefix + toolname.ProjectLearn + ` {} reads the playbook). Do not copy what CLAUDE.md or the README already says, unless Fyr needs it: a stage's probe and url. A probe is a shell command Fyr runs itself after each merge ({sha} is the merge commit, {repo} the pull request's owner/name), so nobody has to ask where a change is; it answers at once and never waits for a deploy, because Fyr runs it again each minute and stops it after 30 s; Fyr tells you in a [Fyr] line when a merged change reaches a stage. To act at that moment (verify it there, tell the owner it can be tested), arm ` + toolname.Prefix + toolname.Watch + ` {when: {kind: "condition", change, type: "deploy:<stage>", status: "ok"}}, or {kind: "changeReached", change, phase: "live"} for the live stage. When the owner corrects you on something every later thread here should do differently (what to run before saying done, a check you missed), suggest a lesson: ` + toolname.Prefix + toolname.ProjectLearn + ` {slot: "lesson", name: "<short-name>", how: "<what to do, in a sentence>", evidence: "<what happened>"}; it reaches later agents once the owner takes it.`
 

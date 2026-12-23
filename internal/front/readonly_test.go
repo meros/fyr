@@ -15,7 +15,7 @@ import (
 	"github.com/meros/fyr/internal/session"
 )
 
-// V0.readonly-client (decision 0042 3.1, rule 5): the front that holds a
+// decision 0042 3.1, rule 5: the front that holds a
 // read-only client's session refuses its writes before it forwards anything,
 // by the class of the call, and names it access=read on every hop. It reads,
 // changes its own view, and may sign itself out; it may not sign out another
@@ -85,7 +85,7 @@ func TestTheFrontRefusesAReadOnlyClientsWrites(t *testing.T) {
 		"pairing an install":   {"POST", "/api/front/peer/invite|{}"},
 		"a route nobody knows": {"DELETE", h + "/threads/t_1|"},
 	}
-	// V0.passkey-unlock: a change of who is trusted is refused as such (403
+	// a change of who is trusted is refused as such (403
 	// trust): no unlock would help, so the client asks for none.
 	trust := map[string]bool{"another's sign-out": true, "adding a device": true, "its own switch": true, "pairing an install": true}
 	for what, c := range refused {
@@ -111,7 +111,7 @@ func TestTheFrontRefusesAReadOnlyClientsWrites(t *testing.T) {
 		"a read mark": {"POST", h + "/command|" + `{"commandId":"c5","action":"thread.markSeen","threadId":"t_1"}`},
 		"presence":    {"POST", "/api/front/presence|" + `{"device":"d1"}`},
 		"a focus":     {"POST", h + "/threads/t_same/focus|{}"},
-		// V0.root-run (decision 0051 2): a root card's challenge, and its press
+		// decision 0051 2: a root card's challenge, and its press
 		// with the passkey's answer, the one write a locked client may send.
 		"a root press, proven": {"POST", h + "/command|" + `{"commandId":"c6","action":"action.run","threadId":"t_1","args":{"on":"thread","action":"run-1","digest":"d","rootToken":"t","assertion":{"id":"a","clientDataJSON":"b","authenticatorData":"c","signature":"d"}}}`},
 	} {

@@ -1,6 +1,6 @@
-// A quota kind a CLI reads itself (cli.QuotaReader, V0.agy-quota): cached for
+// A quota kind a CLI reads itself (cli.QuotaReader): cached for
 // TTL, its ids and Fyr's spellings name its windows for a quota wake, a slow
-// read backs off, and the read runs where Place says (V0.agy-quota-background).
+// read backs off, and the read runs where Place says.
 package quota
 
 import (

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// V0.pi-account-plans: pi ends a turn with the provider's error as its
+// pi ends a turn with the provider's error as its
 // errorMessage. Two of them are not the owner's move but Fyr's:
 //
 //   - a plan's allowance is used up ("429 … Monthly Google AI Ultra

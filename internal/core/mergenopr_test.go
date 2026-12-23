@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.prompt-fits-setup: a merge ask on a change with no pull request says
+// a merge ask on a change with no pull request says
 // why and what to do instead: a repository with no GitHub remote cannot be
 // merged by Fyr; a GitHub one needs its PR first.
 func TestMergeAskWithoutPR(t *testing.T) {

@@ -10,9 +10,8 @@ import (
 )
 
 // The owner's presses on what the host found and on its settings: a
-// leftover process or temporary folder (V0.176), an invariant's card
-// (V0.load-invariants, V0.thread-invariants), auto-deploy (V0.111), the
-// freeze of all work (V0.freeze-all) and the system agents (V0.115).
+// leftover process or temporary folder, an invariant's card, auto-deploy, the
+// freeze of all work and the system agents.
 
 // idArgs are the args of a command on one listed item: its id.
 type idArgs struct{ ID string }

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SPEC 0.5 V0.80: a command made with a cgroup context starts in it (clone3
+// a command made with a cgroup context starts in it (clone3
 // CLONE_INTO_CGROUP); without one, or with "", it starts as before. A plain
 // directory is not a cgroup, so the kernel refuses the start: the daemon
 // only hands out directories its probe proved.

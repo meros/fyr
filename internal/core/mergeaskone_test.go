@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.merge-ask-one-per-pr: a thread has at most one open or held merge ask
+// a thread has at most one open or held merge ask
 // per PR, and the owner never sees a second card for a PR and head another
 // thread already asks about.
 
@@ -19,7 +19,7 @@ func mergeAskOf(th *Thread) []Decision {
 	return out
 }
 
-// SPEC V0.merge-ask-one-per-pr (1): an ask whose head is the short SHA of the
+// an ask whose head is the short SHA of the
 // open ask's head is the same ask.
 func TestMergeAskShortHeadReturnsTheOpenAsk(t *testing.T) {
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
@@ -35,7 +35,7 @@ func TestMergeAskShortHeadReturnsTheOpenAsk(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-ask-one-per-pr (2): a new ask on the same PR that differs
+// a new ask on the same PR that differs
 // (another head, another method) replaces the older one.
 func TestMergeAskOnTheSamePRReplacesTheOlder(t *testing.T) {
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
@@ -58,7 +58,7 @@ func TestMergeAskOnTheSamePRReplacesTheOlder(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-ask-one-per-pr (3): an ask by the URL of a PR Fyr has not read
+// an ask by the URL of a PR Fyr has not read
 // yet binds to the thread's change on that work, not to a new change
 // titled "owner/repo#N".
 func TestMergeAskByURLBindsToTheTrackingChange(t *testing.T) {
@@ -83,7 +83,7 @@ func TestMergeAskByURLBindsToTheTrackingChange(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-ask-one-per-pr (4): when Fyr folds the change it made for a
+// when Fyr folds the change it made for a
 // PR into the change on its branch, the open ask moves with it, so the
 // owner's answer reaches the agent about the change it knows.
 func TestFoldMovesTheMergeAsk(t *testing.T) {
@@ -118,7 +118,7 @@ func TestFoldMovesTheMergeAsk(t *testing.T) {
 	}
 }
 
-// SPEC V0.merge-ask-one-per-pr (5): when another thread already asks to merge
+// when another thread already asks to merge
 // the same PR at the same head, the second thread is told so and no
 // second card is made.
 func TestMergeAskOfAnotherThreadIsNotRepeated(t *testing.T) {

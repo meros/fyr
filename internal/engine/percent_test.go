@@ -1,5 +1,4 @@
-// V0.163: the gate's refusal and the notices speak a percentage of the host, not slots. (slot_acquire and
-// slot_release, whose answers did too, went with V0.one-tool-vocabulary.)
+// The gate's refusal and the notices speak a percentage of the host, not slots.
 package engine
 
 import (

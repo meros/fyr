@@ -1,6 +1,5 @@
 // Package dtofixture writes the JSON the host sends for one endpoint to
-// web/test/fixtures/dto/<name>.json, for the web contract tests
-// (V0.dto-contract-fixtures).
+// web/test/fixtures/dto/<name>.json, for the web contract tests.
 //
 // A fixture holds two values of the Go type the handler writes: "full", with
 // every field filled (so every key the host can send is there), and "zero",

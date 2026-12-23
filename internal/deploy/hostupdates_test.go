@@ -113,7 +113,7 @@ func TestTwoInstallsUpdateOnTheirOwn(t *testing.T) {
 	}
 }
 
-// V0.host-updates: the bad mark shows only while deployable points at it;
+// the bad mark shows only while deployable points at it;
 // the owner's retry clears it, and a release that went live does too.
 func TestBadMarkShowsWhileItHoldsBack(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
@@ -149,7 +149,7 @@ func TestBadMarkShowsWhileItHoldsBack(t *testing.T) {
 	t.Fatal("a release that went live kept its bad mark")
 }
 
-// V0.host-updates: behind is read once per pair of running and wanted, and
+// behind is read once per pair of running and wanted, and
 // 0 without a call when the host runs the wanted release.
 func TestBehindIsReadOncePerMove(t *testing.T) {
 	d, _, _ := newDeployer(t, "")

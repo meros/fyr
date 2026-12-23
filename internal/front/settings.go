@@ -10,7 +10,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 )
 
-// SPEC V0.126 (3): a host's settings as the owner would see them connected
+// a host's settings as the owner would see them connected
 // to it directly. The front reads them from the host the path names
 // (/api/h/<id>/…, decision 0031) through its host client, keeps the last
 // answer per host and path, and serves that answer while the host is offline,
@@ -31,9 +31,8 @@ type settingsRead struct {
 const maxSettingsRead = 8 << 20
 
 // settingsFor answers one settings read of one host: from the host, kept, or
-// the kept answer while the host is offline (decision 0031 2.2 keeps V0.127's
-// rule for the prefix too). A host that cannot be reached and has no kept
-// answer is 503 (host-offline on the prefix's route, as the old routes said).
+// the kept answer while the host is offline (decision 0031 2.2). A host that
+// cannot be reached and has no kept answer is 503 (host-offline).
 func (f *Front) settingsFor(w http.ResponseWriter, r *http.Request, l *link, path string, offline func()) {
 	f.mu.Lock()
 	on := l.online
@@ -64,7 +63,7 @@ func (f *Front) settingsFor(w http.ResponseWriter, r *http.Request, l *link, pat
 		u += "?" + q.Encode()
 	}
 	req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
-	// V0.host-ids (decision 0031 2.7): the read is the browser's, so the host
+	// decision 0031 2.7: the read is the browser's, so the host
 	// hears who asks, as for every other forwarded call; not the install's own.
 	resp, err := f.doHost(l, req, f.principalOf(r), originOf(r))
 	if err != nil {

@@ -1,4 +1,4 @@
-// V0.164 section 12.1: undeclared heavy work is seen from a thread's own cgroup readings. The detector is fed one
+// undeclared heavy work is seen from a thread's own cgroup readings. The detector is fed one
 // reading per thread every 5 s by a fake clock; nothing here touches a real cgroup.
 package learn
 
@@ -21,7 +21,7 @@ type sim struct {
 	cap  resource.Capacity
 	cfg  UndeclaredConfig
 	adm  map[string]bool
-	gone map[string]bool // V0.episode-frozen: frozen work whose processes ended
+	gone map[string]bool // frozen work whose processes ended
 	ends []Episode
 }
 
@@ -293,7 +293,7 @@ func TestEpisodeOverWhenTheThreadIsAdmitted(t *testing.T) {
 	}
 }
 
-// V0.episode-frozen: frozen work uses no CPU and the guard pushes its memory
+// frozen work uses no CPU and the guard pushes its memory
 // to swap, so a frozen thread looks calm; that calm never ends its episode
 // (it would thaw the work and restart the guard's count of freezes).
 func TestEpisodeFrozenCalmDoesNotEnd(t *testing.T) {
@@ -308,7 +308,7 @@ func TestEpisodeFrozenCalmDoesNotEnd(t *testing.T) {
 	}
 }
 
-// V0.episode-frozen: once the guard thaws the work, calm for W ends the
+// once the guard thaws the work, calm for W ends the
 // episode, counted from the thaw.
 func TestEpisodeFrozenEndsAWindowAfterTheThaw(t *testing.T) {
 	s := newSim(t)
@@ -327,7 +327,7 @@ func TestEpisodeFrozenEndsAWindowAfterTheThaw(t *testing.T) {
 	}
 }
 
-// V0.episode-frozen: frozen work whose processes are gone ends its episode.
+// frozen work whose processes are gone ends its episode.
 func TestEpisodeFrozenEndsWhenTheWorkIsGone(t *testing.T) {
 	s := newSim(t)
 	s.seed("t_a", 0.9*gb)
@@ -344,7 +344,7 @@ func TestEpisodeFrozenEndsWhenTheWorkIsGone(t *testing.T) {
 	}
 }
 
-// V0.heavy-detection: an episode whose memory crossed the threshold says so
+// an episode whose memory crossed the threshold says so
 // when it ends (its command is then learned at once); one on CPU alone does not.
 func TestHeavyDetectionAnEpisodeOverMemoryIsMarked(t *testing.T) {
 	s := newSim(t)

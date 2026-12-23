@@ -21,7 +21,7 @@ const HealthPath = "/healthz"
 type Check func() error
 
 // Warning is a check's answer that is said on /healthz and keeps it green
-// (V0.180: a config that changed since fyrd read it). The launcher trusts a build
+// (a config that changed since fyrd read it). The launcher trusts a build
 // by the status only.
 type Warning string
 
@@ -92,7 +92,7 @@ func probeHealth(ctx context.Context, addr string) error {
 }
 
 // probeHealthN is probeHealth capped at maxAnswers non-200 HTTP answers when
-// maxAnswers > 0 (tests only, V0.launcher-unhealthy-flake): transport errors
+// maxAnswers > 0 (tests only): transport errors
 // before any answer do not count, so a test can keep a generous ctx timeout
 // without racing a short wall-time deadline against process scheduling.
 func probeHealthN(ctx context.Context, addr string, maxAnswers int) error {

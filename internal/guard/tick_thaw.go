@@ -24,12 +24,12 @@ func (t *tick) judgeFreezes(frozen []Frozen, sig resource.Signals, mem guardMemo
 		holding := stillHolding(f, flagged, t.in.Held)
 		// A freeze whose cgroup holds no process any more (the work ended or
 		// was killed) holds nothing; release it at once instead of letting it
-		// block every other freeze for ten minutes. V0.guard-tidy: a job's too.
+		// block every other freeze for ten minutes. a job's too.
 		emptied := v.Empty(f.Owner, f.Undeclared)
-		// V0.guard-tidy: past FreezeMax only the agents' own critical stall
+		// past FreezeMax only the agents' own critical stall
 		// holds the work (the host's can come from the desktop, which the
 		// frozen work does not feed), and not past FreezeCeiling unless the
-		// work is rerunnable: then V0.rerun-classes's kill ends it.
+		// work is rerunnable: then the rerun kill ends it.
 		vd := judgeFrozen(mem, frozenFacts{holding: holding, emptied: emptied, age: now.Sub(f.At), rerunnable: now.Sub(f.At) >= FreezeCeiling && t.rerunEntry(f) != ""},
 			func() (bool, string) { return t.roomToThaw(f, sig) })
 		switch vd.why {
@@ -56,10 +56,12 @@ func (t *tick) judgeFreezes(frozen []Frozen, sig resource.Signals, mem guardMemo
 }
 
 // wake moves the oldest kept freeze of the highest project rank
-// (V0.guard-priority) to the thaws when the wake rules let it
-// (V0.guard-wake, decision 0036 E3, Buck2's rule): it wakes first, at most
+//
+//	to the thaws when the wake rules let it
+//
+// (decision 0036 E3, Buck2's rule): it wakes first, at most
 // one each WakeEvery, once the stall has been below elevated for ThawAfterOK
-// and it fits under the cap. V0.sim-fixes (3): when the frozen work is all
+// and it fits under the cap. when the frozen work is all
 // the heavy work left (the rest ended), it wakes at once unless memory stalls
 // critically: nothing runs that it could take memory from. frozen is what
 // was frozen at the start of the tick.
@@ -76,7 +78,7 @@ func (t *tick) wake(keep []Frozen, thaws []thawing, frozen []Frozen, sig resourc
 	}
 	i := t.wakeFirst(keep)
 	f := keep[i]
-	resident := t.in.View.Mem(f.Owner) // V0.wake-once: what of the agents' memory is the frozen thread's own
+	resident := t.in.View.Mem(f.Owner) // what of the agents' memory is the frozen thread's own
 	w := f
 	if f.Active != 0 {
 		w.Mem, resident = t.frozenParts(f)
@@ -91,7 +93,7 @@ func (t *tick) wake(keep []Frozen, thaws []thawing, frozen []Frozen, sig resourc
 }
 
 // wakeFirst is the index in keep of the freeze that wakes first: the oldest
-// of the highest project rank (V0.guard-priority; the oldest, before).
+// of the highest project rank (the oldest, before).
 func (t *tick) wakeFirst(keep []Frozen) int {
 	best := 0
 	for i := range keep {
@@ -140,7 +142,7 @@ func (t *tick) applyThaws(thaws []thawing, stillFrozen int, sig resource.Signals
 }
 
 // tellKept records and tells each freeze newly kept past FreezeMax.
-// V0.guard-tidy (decision 0032 "What the log gives"): the owner's history
+// decision 0032 "What the log gives": the owner's history
 // shows the hold too.
 func (t *tick) tellKept(pastMax []Frozen, sig resource.Signals) {
 	for _, f := range pastMax {
@@ -155,7 +157,7 @@ func (t *tick) tellKept(pastMax []Frozen, sig resource.Signals) {
 
 // roomToThaw says whether f's work fits back above the reserve: what of it is
 // out of RAM now (its memory at the freeze less the thread's memory now) comes
-// back with the thaw (V0.sim-fixes (3)). Without a headroom, a budget or f's
+// back with the thaw. Without a headroom, a budget or f's
 // memory it fits.
 func (t *tick) roomToThaw(f Frozen, sig resource.Signals) (bool, string) {
 	if sig.Headroom == nil || sig.Memory == 0 || f.Mem == 0 {
@@ -170,7 +172,7 @@ func (t *tick) roomToThaw(f Frozen, sig resource.Signals) (bool, string) {
 	return false, fmt.Sprintf("its %s out of RAM would come back, %s free above the reserve", resource.GB(back), resource.GB(max(0, room)))
 }
 
-// frozenFor is how long f was frozen (V0.guard-wake, decision 0036 E6): the
+// frozenFor is how long f was frozen (decision 0036 E6): the
 // cgroup's frozen_usec since the freeze where the kernel has it, else the
 // wall time since the freeze.
 func (t *tick) frozenFor(f Frozen, now time.Time) time.Duration {

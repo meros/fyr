@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// V0.review-correctness (1): the checks and the review of a PR are what GitHub
+// the checks and the review of a PR are what GitHub
 // reports for its current head. A PR read with no checks (a new head before
 // CI starts, or a repo without CI) or with no review decision keeps no
 // condition from an earlier read.

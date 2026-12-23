@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// V0.185: the snooze "until work is done".
+// the snooze "until work is done".
 
 const snoozeDone = "thread.snoozeWhenDone"
 
@@ -211,7 +211,7 @@ func TestSnoozeDoneNeedsWorkGoing(t *testing.T) {
 	}
 }
 
-// As every snooze (V0.104): it removes the pin, and a snoozed thread does not pin.
+// As every snooze: it removes the pin, and a snoozed thread does not pin.
 func TestSnoozeDoneRemovesThePin(t *testing.T) {
 	t.Parallel()
 	th := &Thread{ID: "t_1", PinnedAt: &ct0, Conversation: Conversation{Running: true}}

@@ -11,7 +11,7 @@ import (
 	"github.com/meros/fyr/internal/toolname"
 )
 
-// show (SPEC 0.5 V0.19, V0.47): the agent shows an image, a page, a folder
+// show: the agent shows an image, a page, a folder
 // or a screenshot of a URL in its thread.
 
 // ShowRequest is a checked show call: exactly one of Path, HTML or URL, and

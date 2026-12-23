@@ -67,7 +67,7 @@ func TestPendingConcurrentResolveAndClose(t *testing.T) {
 			wg.Add(1)
 			go func(i int) {
 				defer wg.Done()
-				// One id each, as Next gives every real caller (V0.pending-test-flake).
+				// One id each, as Next gives every real caller.
 				id := strconv.Itoa(i)
 				ch, drop, ok := p.Register(id)
 				defer drop()

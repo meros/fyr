@@ -1,7 +1,6 @@
 // Package github watches the PRs of threads with the gh CLI and runs the
-// pr.merge effect (SPEC 0.5 V0.8, 12.5, 5.10). How it calls GitHub (the gh
-// runner, the meter, the budget, conditional reads) is internal/ghclient
-// (V0.github-split). Here: the Client that owns one of each and every fact
+// pr.merge effect (SPEC 12.5, 5.10). How it calls GitHub (the gh
+// runner, the meter, the budget, conditional reads) is internal/ghclient. Here: the Client that owns one of each and every fact
 // Fyr keeps of GitHub (client.go), reading a PR and its repo's facts (this file),
 // the batched read (batch.go), the detail (detail.go), which checks gate a
 // merge (checks.go), the merge (merge.go), re-runs (rerun.go), the poller
@@ -37,7 +36,7 @@ func (c *Client) fetch(ctx context.Context, gh ghclient.Runner, url string) (cor
 	}
 	p, failed, err := c.fromView(ctx, gh, url, repo, n, out, asked)
 	if p.Open() && p.Main == "" {
-		// V0.fresh-ci: gh pr view cannot read main; on a PR that lands on
+		// gh pr view cannot read main; on a PR that lands on
 		// it (or one whose base Fyr cannot tell), its green is not judged
 		// fresh until the batched read sees main.
 		def := c.cachedDefault(p.Repo)
@@ -47,9 +46,9 @@ func (c *Client) fetch(ctx context.Context, gh ghclient.Runner, url string) (cor
 }
 
 // fromView makes the PR of gh pr view's JSON, or of one PR of a batched
-// read (V0.178), which has the same shape. asked is when GitHub was asked:
+// read, which has the same shape. asked is when GitHub was asked:
 // the PR's CheckedAt, so a read that began before a watch was armed does
-// not count as a read after it (V0.checks-follow-head).
+// not count as a read after it.
 func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo string, n int, out []byte, asked time.Time) (core.PR, int, error) {
 	var v struct {
 		State          string `json:"state"`
@@ -67,7 +66,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 				} `json:"nodes"`
 			} `json:"parents"`
 		} `json:"mergeCommit"`
-		// V0.fresh-ci: only the batched read has them.
+		// only the batched read has them.
 		Main       string          `json:"main"`
 		MainAt     *time.Time      `json:"mainAt"`
 		MergedAt   *time.Time      `json:"mergedAt"`
@@ -77,10 +76,10 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		Labels     []struct {
 			Name string `json:"name"`
 		} `json:"labels"`
-		// V0.review-threads: only the batched read has it; gh pr view
+		// only the batched read has it; gh pr view
 		// cannot read review threads, so its read leaves -1 (not read).
 		UnresolvedThreads int `json:"unresolvedThreads"`
-		// V0.thread-issues: only the batched read has them.
+		// only the batched read has them.
 		ClosingIssues []batchIssue `json:"closingIssues"`
 		Rollup        []struct {
 			Typename   string    `json:"__typename"`
@@ -91,7 +90,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 			Conclusion string    `json:"conclusion"`
 			State      string    `json:"state"`
 			StartedAt  time.Time `json:"startedAt"`
-			// V0.fresh-ci: the run's creation and event, and a
+			// the run's creation and event, and a
 			// status's description (batched read only).
 			RunCreatedAt *time.Time `json:"runCreatedAt"`
 			RunEvent     string     `json:"runEvent"`
@@ -121,7 +120,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		if s != checkRunning && s != checkFail {
 			passed[c.Name] = true
 		}
-		if s != checkRunning { // V0.136: "n of m checks done"
+		if s != checkRunning { // "n of m checks done"
 			done++
 		}
 		if s == checkFail {
@@ -137,12 +136,12 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		MergeUnknown: v.State == string(core.PROpen) && v.Mergeable != "CONFLICTING" && v.Mergeable != "MERGEABLE", Branch: v.HeadRefName, CheckedAt: &asked, Head: v.HeadRefOid,
 		Draft: v.IsDraft, MergeState: v.MergeState, AutoMerge: len(v.AutoMerge) > 0 && string(v.AutoMerge) != "null",
 		ChecksDone: done, ChecksTotal: len(states), FailedChecks: failedNames}
-	for _, l := range v.Labels { // V0.sensitive-pr
+	for _, l := range v.Labels {
 		if core.HasSensitiveLabel([]string{l.Name}) {
 			p.Sensitive = true
 		}
 	}
-	for _, is := range v.ClosingIssues { // V0.thread-issues
+	for _, is := range v.ClosingIssues {
 		if x, ok := is.issue(asked); ok {
 			p.Closes = append(p.Closes, x)
 		}
@@ -153,7 +152,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 			p.MergeParent = ps.Nodes[0].Oid
 		}
 	}
-	if v.Main != "" { // V0.fresh-ci
+	if v.Main != "" {
 		p.Main, p.MainAt = v.Main, v.MainAt
 		p.CIBase, p.CIAt = ciBase(all, gating)
 	}
@@ -161,11 +160,11 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		p.MergedAt = v.MergedAt
 	}
 	p.Base = v.BaseRefName
-	// V0.review-thread-notice: every read keeps the count, which fills the
+	// every read keeps the count, which fills the
 	// review condition (-1: this read could not see the threads).
 	p.UnresolvedThreads = v.UnresolvedThreads
 	if p.Open() && p.MergeState == "BLOCKED" && (checks == core.ChecksPass || checks == core.ChecksNone) {
-		// V0.136: name what blocks it, once per repo and base (cached).
+		// name what blocks it, once per repo and base (cached).
 		rs := c.readRules(ctx, gh, repo, p.Base)
 		p.Rules, p.Protected = rs.types, rs.protected
 		p.Approvals, p.ThreadResolution = rs.approvals, rs.threads
@@ -176,7 +175,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		}
 	}
 	if p.Open() {
-		// V0.workflow-scope: a PR Fyr's login cannot merge (cached reads).
+		// a PR Fyr's login cannot merge (cached reads).
 		p.MissingScope = c.missingScope(ctx, gh, url, p.Head)
 	}
 	if p.Merged() && p.Base != "" {
@@ -185,8 +184,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 	return p, failed, nil
 }
 
-// summarize is the one place a PR's check list becomes its checks
-// (V0.112): fail when a check failed, pending while one runs, pass when at
+// summarize is the one place a PR's check list becomes its checks: fail when a check failed, pending while one runs, pass when at
 // least one check reported and none failed or runs. An empty list is
 // pending on a repo with CI, because a run can be queued before GitHub
 // lists it; it is none only on a repo with no CI (repoHasCI). It also
@@ -215,7 +213,7 @@ func (c *Client) summarize(ctx context.Context, gh ghclient.Runner, repo string,
 }
 
 // CIRecheck is how long Fyr trusts that a repo has no CI before it reads
-// the repo again (V0.112). That a repo has CI is kept CIKeep.
+// the repo again. That a repo has CI is kept CIKeep.
 const CIRecheck = 10 * time.Minute
 
 type ciFact struct {
@@ -244,7 +242,7 @@ const ciQuery = `query($owner: String!, $name: String!) {
   }
 }`
 
-// repoHasCI reports whether the repo has CI (V0.112): a check reported on
+// repoHasCI reports whether the repo has CI: a check reported on
 // the head of any of its 20 newest PRs, or on any PR Fyr read since it
 // started. A read that fails counts as CI, so a merge waits rather than
 // runs on a guess.
@@ -274,8 +272,7 @@ func (c *Client) repoHasCI(ctx context.Context, gh ghclient.Runner, repo string)
 	return n > 0
 }
 
-// RulesRecheck is how long Fyr keeps what it read of a base branch's rules
-// (V0.136).
+// RulesRecheck is how long Fyr keeps what it read of a base branch's rules.
 const RulesRecheck = 30 * time.Minute
 
 type ruleSet struct {
@@ -287,7 +284,7 @@ type ruleSet struct {
 	at        time.Time
 }
 
-// readRules reads what GitHub enforces on base (V0.136): the active rules
+// readRules reads what GitHub enforces on base: the active rules
 // of its rulesets (GET repos/{repo}/rules/branches/{base}, readable with
 // read access) and, when they set none, whether classic branch protection
 // is on and which checks it requires (GET repos/{repo}/branches/{base}).
@@ -329,7 +326,7 @@ func (c *Client) readRules(ctx context.Context, gh ghclient.Runner, repo, base s
 		for _, c := range r.Parameters.Checks {
 			rs.required = append(rs.required, c.Context)
 		}
-		if r.Type == "pull_request" { // V0.review-threads
+		if r.Type == "pull_request" {
 			rs.approvals = max(rs.approvals, r.Parameters.Approvals)
 			rs.threads = rs.threads || r.Parameters.Threads
 		}
@@ -365,8 +362,7 @@ func (c *Client) cachedDefault(repo string) string {
 }
 
 // readStacked tells a merged PR whose base is not the repo's default branch
-// (stacked), and whether its merge commit is in the default branch yet
-// (V0.98 (1)): GitHub's compare of the default branch with the merge
+// (stacked), and whether its merge commit is in the default branch yet: GitHub's compare of the default branch with the merge
 // commit is "behind" or "identical". A read that fails leaves it unknown.
 func (c *Client) readStacked(ctx context.Context, gh ghclient.Runner, p *core.PR) {
 	now := c.now()
@@ -409,7 +405,7 @@ func (c *Client) readStacked(ctx context.Context, gh ghclient.Runner, p *core.PR
 }
 
 // Missing reports an error by which GitHub answered that the PR or its
-// repository does not exist (V0.72): GraphQL's "Could not resolve to a
+// repository does not exist: GraphQL's "Could not resolve to a
 // Repository" or "... to a PullRequest", or HTTP 404. A network error, a
 // rate limit, a 5xx or a failed login is not.
 func Missing(err error) bool {
@@ -421,6 +417,6 @@ func Missing(err error) bool {
 }
 
 // MissingAfter is how long after GitHub first said a PR does not exist a
-// second answer confirms it (V0.72): one poll later, so a PR GitHub has
+// second answer confirms it: one poll later, so a PR GitHub has
 // not finished making is not ended by a kick right after it opened.
 const MissingAfter = time.Minute

@@ -1,6 +1,6 @@
 package front
 
-// V0.access-classes (decision 0042 rule 2): the class of a browser's call to
+// decision 0042 rule 2: the class of a browser's call to
 // this front, by the class its route is registered with (mux), and for a
 // host's call by the class of the host's route (Options.HostRoutes).
 
@@ -42,8 +42,8 @@ var described = sync.OnceValue(func() *access.Mux {
 
 // defaultHostRoutes stands in for Options.HostRoutes when a front was given
 // none. It is nil, except in this package's tests, whose fronts reach real
-// hosts: hostroutes_test.go sets it to server.Routes(), which this package
-// may not import (V0.183).
+// hosts: hostroutes_test.go sets it to server.Routes, which this package
+// may not import.
 var defaultHostRoutes *access.Mux
 
 // routeAccess is the class of a call to this front: its route's, and for a

@@ -193,7 +193,7 @@ func (lf *loginFix) fake(t *testing.T) map[string]string {
 	return m
 }
 
-// SPEC 0.5 V0.53: a token account logs in through Fyr. setup-token runs on
+// a token account logs in through Fyr. setup-token runs on
 // a terminal in a throwaway folder, the page gets the link, a wrong code
 // can be retried, the token lands in the secret store only, and the
 // provider turns Ready.
@@ -273,7 +273,7 @@ func TestLoginTokenAccount(t *testing.T) {
 	lf.noToken(t)
 }
 
-// SPEC 0.5 V0.53: a folder account logs in with `claude auth login` in its
+// a folder account logs in with `claude auth login` in its
 // own config folder; the CLI keeps the login there.
 func TestLoginFolderAccount(t *testing.T) {
 	lf := newLoginFix(t, "folder")
@@ -317,7 +317,7 @@ func TestLoginFolderAccount(t *testing.T) {
 	lf.noToken(t)
 }
 
-// SPEC 0.5 V0.53: a login times out, can be cancelled, and only a Claude
+// a login times out, can be cancelled, and only a Claude
 // account has one.
 func TestLoginTimeoutCancel(t *testing.T) {
 	lf := newLoginFix(t, "hang")

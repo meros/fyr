@@ -64,7 +64,7 @@ func copySession(src, fromDir, toDir, sid string) error {
 // keys, never a credential's value.
 func LoggedIn(a cli.Auth) bool {
 	dir := AgentDir(a.ConfigDir)
-	if signedOut(dir) { // V0.pi-account-plans: pi said the sign-in ended
+	if signedOut(dir) { // pi said the sign-in ended
 		return false
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "auth.json"))

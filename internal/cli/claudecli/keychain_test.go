@@ -22,7 +22,7 @@ func TestKeychainServices(t *testing.T) {
 	}
 }
 
-// V0.review-hangs (4): a `security` call that does not return (a locked
+// a `security` call that does not return (a locked
 // Keychain waiting on a dialog) is killed, with whatever it started.
 func TestSecurityIsBounded(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "security")

@@ -31,25 +31,24 @@ func hostRun(name string, from []string, run func(e *Engine, in core.Input, a co
 }
 
 func init() {
-	// V0.quota-account-out: one press, a thread.handover each.
+	// one press, a thread.handover each.
 	hostRun(hostkinds.KindThreadsHandover, []string{core.ByOwner}, func(e *Engine, in core.Input, a core.Args) api.Reply {
 		return e.threadsHandover(in, a)
 	})
-	// V0.208: the host's mark setup run; the thread first.
+	// the host's mark setup run; the thread first.
 	hostRun(hostkinds.KindHostSetupRun, []string{core.ByOwner, core.ByObserved}, func(e *Engine, in core.Input, _ core.Args) api.Reply {
 		return e.startHostSetup(in.CmdID)
 	})
 
-	// V0.116: the project's setup run, the thread first; the owner asked
-	// (V0.linked-values-sync).
+	// the project's setup run, the thread first; the owner asked.
 	prepares[core.KindProjectSetupRun] = func(e *Engine, in *core.Input, a core.Args) (api.Reply, bool) {
 		return e.startSetup(a.Str("id"), in.Source, in.CmdID, true), true
 	}
-	// V0.project-playbook: a thread, no record.
+	// a thread, no record.
 	prepares[core.KindProjectPlaybookRun] = func(e *Engine, in *core.Input, a core.Args) (api.Reply, bool) {
 		return e.startPlaybookRun(a.Str("id"), in.CmdID), true
 	}
-	// V0.linked-values-sync: the picture first.
+	// the picture first.
 	prepares[core.KindProjectSharedImage] = func(e *Engine, _ *core.Input, a core.Args) (api.Reply, bool) {
 		r, ok := e.storeSharedImage(a)
 		return r, !ok
@@ -76,8 +75,7 @@ func init() {
 }
 
 // checkHandoverProfile: the profile a handover goes to exists, and the
-// thread's project may use it (decision 0046, V0.provider-policy:
-// server-side isolation).
+// thread's project may use it (decision 0046, server-side isolation).
 func checkHandoverProfile(e *Engine, in *core.Input, a core.Args) (api.Reply, bool) {
 	profileID := a.Str("profile")
 	if af, ok := in.Args.(core.AutoFallbackArgs); ok && af.Profile != "" {

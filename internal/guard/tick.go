@@ -9,7 +9,7 @@ import (
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
-// The memory guard's tick (V0.guard-tick): Tick makes every decision the
+// The memory guard's tick: Tick makes every decision the
 // guard takes on a tick, from its inputs and its state, and returns them with
 // the next state. It freezes the work that grows most while memory is short,
 // thaws and wakes what may run again, kills rerunnable work, takes turns
@@ -26,7 +26,7 @@ import (
 // call returns the same decisions first and goes on from the answer. Run does
 // that loop.
 //
-// The tick's parts (V0.guard-tick-split): this file holds its types and the
+// The tick's parts: this file holds its types and the
 // ask/answer replay; tick_freeze.go when and what to freeze, tick_thaw.go
 // the thaws and the wake rule, tick_undeclared.go undeclared work,
 // tick_turns.go work that takes turns, tick_rerun.go the kill and rerun,
@@ -49,7 +49,7 @@ const (
 	// (Why, Grew); nothing is stopped (decision 0029 S2).
 	NotifyMemory
 	// Freeze freezes Thread's admitted job. Ask: OK, and Mem, the thread's
-	// memory read just before the freeze (V0.guard-refreeze: the freeze
+	// memory read just before the freeze (the freeze
 	// reclaims its pages, so a read after it is what is left in RAM).
 	Freeze
 	// FreezeUndeclared freezes Thread's undeclared work. Ask: OK.
@@ -62,8 +62,7 @@ const (
 	// Kill kills Thread's job, or (Undeclared) its undeclared work. Ask: N,
 	// the processes killed.
 	Kill
-	// FlagNow flags at once the thread whose work grew most
-	// (V0.freeze-fast-class-name). Ask: Thread ("" for none) and Flags, the
+	// FlagNow flags at once the thread whose work grew most. Ask: Thread ("" for none) and Flags, the
 	// flags read after.
 	FlagNow
 	// ReadSignals reads the host's signals now. Ask: Signals.
@@ -73,28 +72,25 @@ const (
 	// ReadTurn reads Thread's work units and read-back counter now. Ask:
 	// Units, Faults.
 	ReadTurn
-	// Raise raises the learned peak of Thread's admitted job's class
-	// (V0.rerun-classes), before Release.
+	// Raise raises the learned peak of Thread's admitted job's class, before Release.
 	Raise
 	// Release gives Thread's admission back: its killed job is admitted again
 	// when it reruns.
 	Release
-	// Thawed says Thread's job thawed At: its idle clock starts there
-	// (V0.sim-fixes (1)).
+	// Thawed says Thread's job thawed At: its idle clock starts there.
 	Thawed
 	// RerunWait says Thread's job was killed for Entry and its rerun waits at
-	// the gate (V0.rerun-classes).
+	// the gate.
 	RerunWait
 	// KeepKills keeps Kills, the rerunnable classes' kills of the last hour,
-	// across a restart (V0.survive-update).
+	// across a restart.
 	KeepKills
-	// ReleaseGate lets the next command the gate held run (V0.guard-wake E1,
-	// V0.gate-release-paced): the oldest held thread's. Ask: Threads, the
+	// ReleaseGate lets the next command the gate held run (decision 0036 E1): the oldest held thread's. Ask: Threads, the
 	// thread released (none when nothing is held), to be told to retry, and
 	// Killed, the command Fyr killed for it when that put it there.
 	ReleaseGate
 	// HoldKilled puts Thread on the gate's hold for Entry, the job Fyr just
-	// killed (V0.killed-job-wake): its release wakes the thread once to run it
+	// killed: its release wakes the thread once to run it
 	// again, and meanwhile the thread shows as waiting on the host.
 	HoldKilled
 )
@@ -178,8 +174,8 @@ type View interface {
 	Rerunnable(class, command string) string
 	// Exists says the engine knows thread.
 	Exists(thread string) bool
-	// Rank is thread's project priority (V0.project-priority): 1 high, 0
-	// normal, -1 low (V0.guard-priority).
+	// Rank is thread's project priority: 1 high, 0
+	// normal, -1 low.
 	Rank(thread string) int
 }
 
@@ -191,7 +187,7 @@ type Can struct {
 	FlagNow    bool
 	Rerun      bool // the owner's rerunnable classes are read
 	Kill       bool // and a job can be killed
-	End        bool // a thread's work can be killed before oomd (V0.oomd-frozen-work)
+	End        bool // a thread's work can be killed before oomd
 	Memory     bool // the signals and the jobs' growth: the memory notice
 }
 
@@ -199,7 +195,7 @@ type Can struct {
 type Inputs struct {
 	Now time.Time
 	// Signals are the host's signals at the start of the tick; Trig is the
-	// PSI trigger's last firing (V0.freeze-fast-class-name).
+	// PSI trigger's last firing.
 	Signals resource.Signals
 	Trig    time.Time
 	Policy  resource.Policy
@@ -208,12 +204,12 @@ type Inputs struct {
 	Held    []resource.Holder
 	Flags   []resource.Undeclared
 	Running []string
-	// V0.gate-release-paced: GateHeld is how many threads' heavy commands
+	// GateHeld is how many threads' heavy commands
 	// the gate holds and has not released yet; GateRan when the last thread
 	// it released ran its command (zero: none has since).
 	GateHeld int
 	GateRan  time.Time
-	// V0.gate-release-room: GateNext is the memory the next held command is
+	// GateNext is the memory the next held command is
 	// predicted to take (its class's learned peak, else the prior); 0 unknown.
 	GateNext uint64
 	Can      Can
@@ -227,15 +223,15 @@ type State struct {
 	// Frozen is what the guard holds frozen now, the newest last.
 	Frozen []Frozen
 	// FrozeHolds are the holds the guard froze (owner → the hold and how
-	// often). V0.guard-refreeze: a hold may be frozen again; the thaw cap
-	// (V0.freeze-cycle-cap) bounds how often.
+	// often). a hold may be frozen again; the thaw cap
+	//  bounds how often.
 	FrozeHolds map[string]FrozeHold
 	// UndFroze is, per thread, what the guard froze of its episode.
 	UndFroze map[string]UndFreeze
 	// Short: memory was short at the last tick, since ShortSince.
 	Short      bool
 	ShortSince time.Time
-	// V0.guard-wake (decision 0036 E3): Cap is the agents' memory when the
+	// decision 0036 E3: Cap is the agents' memory when the
 	// stall first went critical in this episode; OKSince since when memory is
 	// fine (zero: it is not); LastWake the last wake.
 	Cap      uint64
@@ -245,13 +241,13 @@ type State struct {
 	RerunKills map[string][]time.Time
 	// MemTold: the memory notice told a thread in this episode.
 	MemTold bool
-	// V0.freeze-cycle-cap: each thread's thaws in the last ThawWindow, jobs
+	// each thread's thaws in the last ThawWindow, jobs
 	// and undeclared work alike.
 	Thaws map[string][]time.Time
-	// V0.oomd-frozen-work: since when the agents' stall is at or over oomd's
+	// since when the agents' stall is at or over oomd's
 	// limit (zero: it is not).
 	OverOomd time.Time
-	// V0.gate-release-paced: when the gate last let a held thread's command
+	// when the gate last let a held thread's command
 	// run (zero: nothing is being released).
 	GateReleased time.Time
 }

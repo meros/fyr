@@ -1,11 +1,11 @@
 package cgroup
 
-// V0.process-tree-hosts, decision 0029 section 0 (c): a host without cgroups pauses a job
+// decision 0029 section 0 (c): a host without cgroups pauses a job
 // with SIGSTOP and resumes it with SIGCONT. A stop outlives fyrd, so the pids
 // are stored before the first signal and the next start resumes them; SIGCONT
 // to a pid that was reused does nothing to a running process.
 //
-// V0.guard-finish: ProcStops is the job control of such a host, a type of its
+// ProcStops is the job control of such a host, a type of its
 // own beside JobGroups (which is cgroups only); ProcMechanism serves the
 // guard through it. fyrd picks one or the other when it wires the guard.
 
@@ -52,7 +52,7 @@ type ProcStops struct {
 	umu     sync.Mutex // orders a freeze of undeclared work and its episode's end
 
 	mu      sync.Mutex
-	all     bool // V0.freeze-all: the owner's freeze holds (freezeall.go)
+	all     bool // the owner's freeze holds (freezeall.go)
 	frozen  map[string]bool
 	ufrozen map[string]bool
 	needles map[string]string       // thread → its newest heavy command's text
@@ -405,8 +405,7 @@ func (p *ProcStops) RotateUndeclared(thread string, units []Unit, active int) bo
 
 // KillJob sends SIGKILL to each process the guard stopped for thread's job
 // (or its undeclared work, including the active part if taking turns), and to
-// the whole group of one that leads its own process group (V0.rerun-classes,
-// decision 0036 (F)). The stop is cleared. It returns how many processes it
+// the whole group of one that leads its own process group (decision 0036 (F)). The stop is cleared. It returns how many processes it
 // killed; 0 when nothing was there.
 func (p *ProcStops) KillJob(thread string, undeclared bool) int {
 	if !p.ready() {
@@ -509,7 +508,7 @@ func (p *ProcStops) stop(key, thread string, pick func(t ProcTable, kids map[int
 	return p.stopUnder(key, thread, false, pick)
 }
 
-// stopUnder is stop; withCLI stops the CLI too (V0.freeze-all).
+// stopUnder is stop; withCLI stops the CLI too.
 func (p *ProcStops) stopUnder(key, thread string, withCLI bool, pick func(t ProcTable, kids map[int][]int, cli int) []int) bool {
 	cli := p.CLIs()[thread]
 	if cli <= 0 {
@@ -576,7 +575,7 @@ func (p *ProcStops) cont(key string) {
 	if len(p.stopped[key]) == 0 {
 		return
 	}
-	// V0.freeze-all: a pid the owner's freeze holds stays stopped (a guard
+	// a pid the owner's freeze holds stays stopped (a guard
 	// thaw), and one a guard stop still holds stays stopped (ThawAll).
 	keep := p.heldElsewhere(key)
 	for _, pid := range p.stopped[key] {
