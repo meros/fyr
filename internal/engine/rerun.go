@@ -14,11 +14,11 @@ const (
 	rerunWaitKey  = "engine.rerunWait"
 )
 
-func (e *Engine) loadRerunKillsLocked(now time.Time) {
-	if e.st == nil {
+func (g *Guard) loadRerunKillsLocked(now time.Time) {
+	if g.kv == nil {
 		return
 	}
-	raw, _ := e.st.GetKV(rerunKillsKey)
+	raw, _ := g.kv.GetKV(rerunKillsKey)
 	if raw == "" {
 		return
 	}
@@ -28,10 +28,10 @@ func (e *Engine) loadRerunKillsLocked(now time.Time) {
 	}
 	for entry, ks := range m {
 		if ks = guard.Recent(ks, now); len(ks) > 0 {
-			if e.load.gs.RerunKills == nil {
-				e.load.gs.RerunKills = map[string][]time.Time{}
+			if g.gs.RerunKills == nil {
+				g.gs.RerunKills = map[string][]time.Time{}
 			}
-			e.load.gs.RerunKills[entry] = ks
+			g.gs.RerunKills[entry] = ks
 		}
 	}
 }
@@ -39,11 +39,11 @@ func (e *Engine) loadRerunKillsLocked(now time.Time) {
 // loadRerunWaitLocked reads the threads whose killed job still waits for its
 // rerun (V0.persist-rerun-state), dropping entries for threads that are gone
 // or already asleep.
-func (e *Engine) loadRerunWaitLocked() {
-	if e.st == nil {
+func (g *Guard) loadRerunWaitLocked() {
+	if g.kv == nil {
 		return
 	}
-	raw, _ := e.st.GetKV(rerunWaitKey)
+	raw, _ := g.kv.GetKV(rerunWaitKey)
 	if raw == "" {
 		return
 	}
@@ -53,52 +53,52 @@ func (e *Engine) loadRerunWaitLocked() {
 	}
 	pruned := false
 	for th, entry := range m {
-		t := e.threads[th]
+		t := g.host.threadLocked(th)
 		if entry == "" || t == nil || t.Asleep() {
 			pruned = true
 			continue
 		}
-		if e.load.rerunWait == nil {
-			e.load.rerunWait = map[string]string{}
+		if g.rerunWait == nil {
+			g.rerunWait = map[string]string{}
 		}
-		e.load.rerunWait[th] = entry
+		g.rerunWait[th] = entry
 	}
 	if pruned {
-		e.saveRerunWaitLocked()
+		g.saveRerunWaitLocked()
 	}
 }
 
-// saveRerunWaitLocked writes e.load.rerunWait to KV (V0.persist-rerun-state),
+// saveRerunWaitLocked writes g.rerunWait to KV (V0.persist-rerun-state),
 // dropping entries for threads that are gone or asleep and deleting the key
-// when empty. Call with e.mu held.
-func (e *Engine) saveRerunWaitLocked() {
-	if e.st == nil {
+// when empty. Call with g.mu held.
+func (g *Guard) saveRerunWaitLocked() {
+	if g.kv == nil {
 		return
 	}
-	for th, entry := range e.load.rerunWait {
-		t := e.threads[th]
+	for th, entry := range g.rerunWait {
+		t := g.host.threadLocked(th)
 		if entry == "" || t == nil || t.Asleep() {
-			delete(e.load.rerunWait, th)
+			delete(g.rerunWait, th)
 		}
 	}
-	if len(e.load.rerunWait) == 0 {
-		e.st.SetKV(rerunWaitKey, "")
+	if len(g.rerunWait) == 0 {
+		g.kv.SetKV(rerunWaitKey, "")
 		return
 	}
-	if b, err := json.Marshal(e.load.rerunWait); err == nil {
-		e.st.SetKV(rerunWaitKey, string(b))
+	if b, err := json.Marshal(g.rerunWait); err == nil {
+		g.kv.SetKV(rerunWaitKey, string(b))
 	}
 }
 
 // clearRerunWait drops thread's rerunWait entry when the thread completes
 // (settles or archives) and updates KV (V0.persist-rerun-state).
-func (e *Engine) clearRerunWait(thread string) {
-	e.mu.Lock()
-	if _, ok := e.load.rerunWait[thread]; ok {
-		delete(e.load.rerunWait, thread)
-		e.saveRerunWaitLocked()
+func (g *Guard) clearRerunWait(thread string) {
+	g.engineMu.Lock()
+	if _, ok := g.rerunWait[thread]; ok {
+		delete(g.rerunWait, thread)
+		g.saveRerunWaitLocked()
 	}
-	e.mu.Unlock()
+	g.engineMu.Unlock()
 }
 
 // V0.rerun-classes (decision 0036 (F)): a job of a class the owner marked
@@ -129,17 +129,17 @@ type RerunDeps struct {
 // RerunWaiting says thread's job was killed for a rerun that has not been
 // admitted yet; fyrd's gate then names an undeclared command's class by its
 // entry, so the rerun is admitted like a heavy job.
-func (e *Engine) RerunWaiting(thread string) bool {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	_, ok := e.load.rerunWait[thread]
+func (g *Guard) RerunWaiting(thread string) bool {
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
+	_, ok := g.rerunWait[thread]
 	return ok
 }
 
 // rerunView is the classes killed in the last hour, for the front.
-func (e *Engine) rerunView(now time.Time) []resource.GuardRerun {
+func (g *Guard) rerunView(now time.Time) []resource.GuardRerun {
 	var out []resource.GuardRerun
-	for entry, ks := range e.load.gs.RerunKills {
+	for entry, ks := range g.gs.RerunKills {
 		ks = guard.Recent(ks, now)
 		if len(ks) == 0 {
 			continue

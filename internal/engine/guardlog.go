@@ -21,60 +21,60 @@ type guardLine struct {
 // guardOnce logs a guard decision that repeats every tick (a skip, and why)
 // once, and again when its text changes or a minute has passed, so the log
 // shows each decision without a line per tick.
-func (e *Engine) guardOnce(now time.Time, key, msg string) {
-	e.mu.Lock()
-	last, ok := e.load.guardLast[key]
+func (g *Guard) guardOnce(now time.Time, key, msg string) {
+	g.engineMu.Lock()
+	last, ok := g.guardLast[key]
 	repeat := ok && last.msg == msg && now.Sub(last.at) < time.Minute
 	if !repeat {
-		e.load.guardLast[key] = guardLine{msg, now}
+		g.guardLast[key] = guardLine{msg, now}
 	}
-	e.mu.Unlock()
+	g.engineMu.Unlock()
 	if !repeat {
-		e.logf("guard: %s", msg)
+		g.logf("guard: %s", msg)
 	}
 }
 
-func (e *Engine) logf(format string, args ...any) {
-	if e.Logf != nil {
-		e.Logf(format, args...)
+func (g *Guard) logf(format string, args ...any) {
+	if g.Logf != nil {
+		g.Logf(format, args...)
 		return
 	}
 	log.Printf(format, args...)
 }
 
 // guardRecord adds a decision to the history the front shows (decision 0032).
-func (e *Engine) guardRecord(ev resource.GuardEvent, sig resource.Signals) {
-	e.invEvent(ev, sig) // V0.load-invariants
+func (g *Guard) guardRecord(ev resource.GuardEvent, sig resource.Signals) {
+	g.host.invEvent(ev, sig) // V0.load-invariants
 	if sig.Headroom != nil {
 		h := *sig.Headroom
 		ev.Headroom = &h
 	}
 	ev.Stall = string(sig.Stall)
-	e.mu.Lock()
-	e.load.guardEvents = append(e.load.guardEvents, ev)
-	if n := len(e.load.guardEvents); n > guardKeep {
-		e.load.guardEvents = append([]resource.GuardEvent(nil), e.load.guardEvents[n-guardKeep:]...)
+	g.engineMu.Lock()
+	g.guardEvents = append(g.guardEvents, ev)
+	if n := len(g.guardEvents); n > guardKeep {
+		g.guardEvents = append([]resource.GuardEvent(nil), g.guardEvents[n-guardKeep:]...)
 	}
-	e.mu.Unlock()
+	g.engineMu.Unlock()
 }
 
 // GuardView is the guard's last published view (nil before the first tick).
 // It waits for nothing: the pool reads it under its own lock.
-func (e *Engine) GuardView() *resource.Guard { return e.load.guardPub.Load() }
+func (g *Guard) GuardView() *resource.Guard { return g.guardPub.Load() }
 
 // publishGuard builds the view at the end of a tick.
-func (e *Engine) publishGuard(now time.Time) {
-	e.mu.Lock()
-	g := &resource.Guard{Short: e.load.gs.Short, Max: guard.MaxFreezes, RefreezeSec: int(guard.RefreezeAfter / time.Second),
-		Events: append([]resource.GuardEvent{}, e.load.guardEvents...), // never nil: the front gets [], not null
-		Rerun:  e.rerunView(now)}
-	if e.load.gs.Short && !e.load.gs.ShortSince.IsZero() {
-		t := e.load.gs.ShortSince
-		g.ShortSince = &t
+func (g *Guard) publishGuard(now time.Time) {
+	g.engineMu.Lock()
+	view := &resource.Guard{Short: g.gs.Short, Max: guard.MaxFreezes, RefreezeSec: int(guard.RefreezeAfter / time.Second),
+		Events: append([]resource.GuardEvent{}, g.guardEvents...), // never nil: the front gets [], not null
+		Rerun:  g.rerunView(now)}
+	if g.gs.Short && !g.gs.ShortSince.IsZero() {
+		t := g.gs.ShortSince
+		view.ShortSince = &t
 	}
-	for thread, u := range e.load.gs.UndFroze {
+	for thread, u := range g.gs.UndFroze {
 		t := resource.GuardThread{Thread: thread, N: u.N, Capped: u.N >= guard.MaxFreezes}
-		if f, ok := guard.FrozenUndeclared(e.load.gs.Frozen, thread); ok {
+		if f, ok := guard.FrozenUndeclared(g.gs.Frozen, thread); ok {
 			t.Frozen = true
 			at := f.At
 			t.FrozenAt = &at
@@ -83,10 +83,10 @@ func (e *Engine) publishGuard(now time.Time) {
 				t.NextAt = &next
 			}
 		}
-		g.Threads = append(g.Threads, t)
+		view.Threads = append(view.Threads, t)
 	}
-	e.mu.Unlock()
-	g.Invariants = e.invariantView() // V0.load-invariants
-	slices.SortFunc(g.Threads, func(a, b resource.GuardThread) int { return strings.Compare(a.Thread, b.Thread) })
-	e.load.guardPub.Store(g)
+	g.engineMu.Unlock()
+	view.Invariants = g.host.invariantView() // V0.load-invariants
+	slices.SortFunc(view.Threads, func(a, b resource.GuardThread) int { return strings.Compare(a.Thread, b.Thread) })
+	g.guardPub.Store(view)
 }

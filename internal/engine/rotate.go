@@ -6,17 +6,17 @@ package engine
 import "github.com/meros/fyr/internal/guard/resource"
 
 // workUnits are the parts of thread's undeclared work, in a stable order.
-func (e *Engine) workUnits(thread string) []resource.WorkUnit {
-	if e.UndeclaredUnits == nil || e.UndeclaredRotate == nil {
+func (g *Guard) workUnits(thread string) []resource.WorkUnit {
+	if g.UndeclaredUnits == nil || g.UndeclaredRotate == nil {
 		return nil
 	}
-	return e.UndeclaredUnits(thread)
+	return g.UndeclaredUnits(thread)
 }
 
 // majorFaults is what thread has read back so far, in bytes.
-func (e *Engine) majorFaults(thread string) uint64 {
-	if e.UndeclaredFaults == nil {
+func (g *Guard) majorFaults(thread string) uint64 {
+	if g.UndeclaredFaults == nil {
 		return 0
 	}
-	return e.UndeclaredFaults(thread)
+	return g.UndeclaredFaults(thread)
 }

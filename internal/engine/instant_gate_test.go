@@ -72,7 +72,7 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 	}
 	// Clear c's gate hold to test the other extreme cases cleanly.
 	e.mu.Lock()
-	delete(e.load.gateHeld, c)
+	delete(e.Guard.gateHeld, c)
 	e.mu.Unlock()
 
 	agentsStall = resource.StallOK
@@ -81,7 +81,7 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 		t.Fatalf("tiny learned command ran during short headroom + full swap: %q", r)
 	}
 	e.mu.Lock()
-	delete(e.load.gateHeld, c)
+	delete(e.Guard.gateHeld, c)
 	e.mu.Unlock()
 
 	swapFull = false
@@ -91,7 +91,7 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 		t.Fatalf("tiny learned command ran near oomd limit: %q", r)
 	}
 	e.mu.Lock()
-	delete(e.load.gateHeld, c)
+	delete(e.Guard.gateHeld, c)
 	e.mu.Unlock()
 	unitStall, oomdLimit = nil, 0
 
@@ -115,7 +115,7 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 	}
 	e.HeavyDone(b, "tu9")
 	e.mu.Lock()
-	_, bStillHeld := e.load.gateHeld[b]
+	_, bStillHeld := e.Guard.gateHeld[b]
 	e.mu.Unlock()
 	if !bStillHeld {
 		t.Fatal("running tiny command cleared thread b's gateHeld entry")

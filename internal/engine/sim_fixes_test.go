@@ -249,7 +249,7 @@ func (e *Engine) frozenOwners() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var out []string
-	for _, f := range e.load.gs.Frozen {
+	for _, f := range e.Guard.gs.Frozen {
 		out = append(out, f.Owner)
 	}
 	return out

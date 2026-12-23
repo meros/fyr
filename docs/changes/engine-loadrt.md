@@ -1,5 +1,7 @@
 # V0.engine-loadrt: the engine's load state is one struct, loadRT, beside the thread maps under the same lock
 
+*Amended by V0.guard-component: the load state and its methods are the component `Guard`, which the engine embeds; the core lock is still shared.*
+
 → amends V0.147 (the core lock) and V0.182 (the dependency groups) in where code lives, not in what it does. Behaviour does not change.
 
 Why: `Engine` had about 100 fields, and about 30 of them were the state of the heavy gate, the memory guard, the slots, subagent admission, reruns and quiet waits (`heavygate.go`, `heavyhold.go`, `heavyqueue.go`, `freezeguard.go`, `guardlog.go`, `slots.go`, `subagent_admission.go`, `rerun.go`, `quietwait.go`). They were mixed in with the thread maps, so it was hard to see which state belongs to load and which lock guards each field.

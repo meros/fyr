@@ -50,30 +50,30 @@ type heldWait struct {
 // HeavyAdmit answers the gate hook for c and holds the call while c waits
 // (V0.heavy-hold-in-call). ctx ends the wait: its cause, an core.HoldEnded,
 // says how; any other end is the process's, and the thread leaves the queue.
-func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
+func (g *Guard) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	w := e.addHeld(c)
-	defer e.dropHeld(c, w)
-	start := e.Now()
+	w := g.addHeld(c)
+	defer g.dropHeld(c, w)
+	start := g.host.Now()
 	// V0.subagent-admission: a refusal names the actor a later wake is for. A
 	// held call is owed no wake, so its refusals leave the earlier actor; only
 	// a deny names this one.
-	prevBy, hadBy := e.heldByOf(c.Thread)
-	r, why := e.heavyGate(c)
+	prevBy, hadBy := g.heldByOf(c.Thread)
+	r, why := g.heavyGate(c)
 	if r == "" {
-		e.clearOwed(c.Thread)
+		g.clearOwed(c.Thread)
 		if why != "" {
 			// Queued and granted within this first look
 			// (V0.heavy-gate-queued-race): the wait still counts.
-			return HeavyAnswer{Note: e.waitedNote(start, why)}
+			return HeavyAnswer{Note: g.waitedNote(start, why)}
 		}
 		return HeavyAnswer{}
 	}
-	e.restoreHeldBy(c.Thread, prevBy, hadBy)
-	e.markWaiting(c, w) // V0.heavy-hold-flake: only now does the call wait
-	limit := e.HeavyHoldCap
+	g.restoreHeldBy(c.Thread, prevBy, hadBy)
+	g.markWaiting(c, w) // V0.heavy-hold-flake: only now does the call wait
+	limit := g.HeavyHoldCap
 	if limit == 0 {
 		limit = DefaultHeavyHoldCap
 	}
@@ -84,58 +84,58 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 		select {
 		case <-w.signal:
 		case end := <-w.end:
-			e.noteRefused(c)
-			return HeavyAnswer{Deny: e.holdEnded(c, end)}
+			g.noteRefused(c)
+			return HeavyAnswer{Deny: g.holdEnded(c, end)}
 		case <-ctx.Done():
 			var end core.HoldEnded
 			cause := context.Cause(ctx)
 			if !errors.As(cause, &end) {
 				end = core.HoldEnded{Why: "the agent's process ended", Drop: true}
 			}
-			e.noteRefused(c)
-			return HeavyAnswer{Deny: e.holdEnded(c, end)}
+			g.noteRefused(c)
+			return HeavyAnswer{Deny: g.holdEnded(c, end)}
 		case <-capT.C:
 			// A signal that came with the cap still counts: nothing else
 			// would wake the thread for it.
-			e.dropHeld(c, w)
+			g.dropHeld(c, w)
 			select {
 			case <-w.signal:
-				e.noteQueuedGrant(c)
-				r2, _ := e.heavyGate(c)
+				g.noteQueuedGrant(c)
+				r2, _ := g.heavyGate(c)
 				if r2 == "" {
-					e.clearOwed(c.Thread)
-					return HeavyAnswer{Note: e.waitedNote(start, why)}
+					g.clearOwed(c.Thread)
+					return HeavyAnswer{Note: g.waitedNote(start, why)}
 				}
 				r = r2
 			default:
 			}
-			if !e.waitsSomewhere(c.Thread) {
+			if !g.waitsSomewhere(c.Thread) {
 				// V0.held-call-keeps-place: its place went while it was held
 				// (an earlier sweep took it); the refusal says the place is
 				// kept, so the call asks for it again first.
-				r2, _ := e.heavyGate(c)
+				r2, _ := g.heavyGate(c)
 				if r2 == "" {
-					e.clearOwed(c.Thread)
-					return HeavyAnswer{Note: e.waitedNote(start, why)}
+					g.clearOwed(c.Thread)
+					return HeavyAnswer{Note: g.waitedNote(start, why)}
 				}
 				r = r2
-				if !e.waitsSomewhere(c.Thread) {
+				if !g.waitsSomewhere(c.Thread) {
 					log.Printf("guard: hold cap thread=%s class=%q after %s: refused, and it waits nowhere", c.Thread, c.Class, limit)
 				}
 			}
 			log.Printf("guard: hold cap thread=%s class=%q after %s: refused, its place kept", c.Thread, c.Class, limit)
-			e.oweWake(c.Thread)
-			e.noteRefused(c)
+			g.oweWake(c.Thread)
+			g.noteRefused(c)
 			return HeavyAnswer{Deny: r}
 		}
-		e.noteQueuedGrant(c)
-		r2, why2 := e.heavyGate(c)
+		g.noteQueuedGrant(c)
+		r2, why2 := g.heavyGate(c)
 		if r2 == "" {
-			e.clearOwed(c.Thread)
-			log.Printf("guard: held call admitted thread=%s class=%q waited=%s", c.Thread, c.Class, e.Now().Sub(start).Round(time.Second))
-			return HeavyAnswer{Note: e.waitedNote(start, why)}
+			g.clearOwed(c.Thread)
+			log.Printf("guard: held call admitted thread=%s class=%q waited=%s", c.Thread, c.Class, g.host.Now().Sub(start).Round(time.Second))
+			return HeavyAnswer{Note: g.waitedNote(start, why)}
 		}
-		e.restoreHeldBy(c.Thread, prevBy, hadBy)
+		g.restoreHeldBy(c.Thread, prevBy, hadBy)
 		r = r2
 		if why == "" {
 			why = why2
@@ -144,31 +144,31 @@ func (e *Engine) HeavyAdmit(ctx context.Context, c HeavyCall) HeavyAnswer {
 }
 
 // heldByOf is the actor a wake on thread is for now (V0.subagent-admission).
-func (e *Engine) heldByOf(thread string) (subAgent, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	by, ok := e.load.heldBy[thread]
+func (g *Guard) heldByOf(thread string) (subAgent, bool) {
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
+	by, ok := g.heldBy[thread]
 	return by, ok
 }
 
 // restoreHeldBy puts back the actor heldByOf read.
-func (e *Engine) restoreHeldBy(thread string, by subAgent, ok bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+func (g *Guard) restoreHeldBy(thread string, by subAgent, ok bool) {
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
 	if !ok {
-		delete(e.load.heldBy, thread)
+		delete(g.heldBy, thread)
 		return
 	}
-	if e.load.heldBy == nil {
-		e.load.heldBy = map[string]subAgent{}
+	if g.heldBy == nil {
+		g.heldBy = map[string]subAgent{}
 	}
-	e.load.heldBy[thread] = by
+	g.heldBy[thread] = by
 }
 
 // waitedNote is the line the agent gets with a command that waited: why time
 // passed, so a timeout inside the job is not taken for its own fault.
-func (e *Engine) waitedNote(start time.Time, why string) string {
-	d := e.Now().Sub(start)
+func (g *Guard) waitedNote(start time.Time, why string) string {
+	d := g.host.Now().Sub(start)
 	var n string
 	switch {
 	case d < time.Minute:
@@ -183,13 +183,13 @@ func (e *Engine) waitedNote(start time.Time, why string) string {
 }
 
 // holdEnded answers a held call whose wait the owner or the process ended.
-func (e *Engine) holdEnded(c HeavyCall, end core.HoldEnded) string {
+func (g *Guard) holdEnded(c HeavyCall, end core.HoldEnded) string {
 	if end.Drop {
-		e.leaveQueue(c.Thread)
+		g.leaveQueue(c.Thread)
 	}
-	kept := e.waitsSomewhere(c.Thread)
+	kept := g.waitsSomewhere(c.Thread)
 	if kept {
-		e.oweWake(c.Thread)
+		g.oweWake(c.Thread)
 	}
 	log.Printf("guard: held call ended thread=%s class=%q: %s (place kept=%t)", c.Thread, c.Class, end.Why, kept)
 	head := fmt.Sprintf("Heavy job (%s): %s; it did not run.", c.Class, end.Why)
@@ -203,101 +203,101 @@ func (e *Engine) holdEnded(c HeavyCall, end core.HoldEnded) string {
 }
 
 // waitsSomewhere says the thread still waits in the pool's queue or at the gate.
-func (e *Engine) waitsSomewhere(thread string) bool {
-	if e.Slots != nil {
-		for _, w := range e.Slots.Snapshot().Waiting {
+func (g *Guard) waitsSomewhere(thread string) bool {
+	if g.Slots != nil {
+		for _, w := range g.Slots.Snapshot().Waiting {
 			if w.Owner == thread {
 				return true
 			}
 		}
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	_, held := e.load.gateHeld[thread]
-	_, rerun := e.load.rerunWait[thread]
+	g.engineMu.Lock()
+	defer g.engineMu.Unlock()
+	_, held := g.gateHeld[thread]
+	_, rerun := g.rerunWait[thread]
 	return held || rerun
 }
 
 // leaveQueue takes a thread whose held call ended for good out of the pool's
 // queue and the gate's hold. An admission it holds stays: its own end gives it
 // back.
-func (e *Engine) leaveQueue(thread string) {
-	if e.Slots != nil {
-		if _, holds := e.Slots.Holding(thread); !holds {
-			e.Slots.Release(thread)
+func (g *Guard) leaveQueue(thread string) {
+	if g.Slots != nil {
+		if _, holds := g.Slots.Holding(thread); !holds {
+			g.Slots.Release(thread)
 		}
 	}
-	e.mu.Lock()
-	_, held := e.load.gateHeld[thread]
-	delete(e.load.gateHeld, thread)
-	delete(e.load.gateReleased, thread)
-	e.mu.Unlock()
+	g.engineMu.Lock()
+	_, held := g.gateHeld[thread]
+	delete(g.gateHeld, thread)
+	delete(g.gateReleased, thread)
+	g.engineMu.Unlock()
 	if held {
-		e.setGateHold(thread, "")
+		g.setGateHold(thread, "")
 	}
-	e.syncSlotQueue()
+	g.syncSlotQueue()
 }
 
 // noteQueuedGrant notes an admission the pool granted while the call waited:
 // the grant counts from now, when the command is about to run (noteGrant).
-func (e *Engine) noteQueuedGrant(c HeavyCall) {
-	if e.Slots == nil {
+func (g *Guard) noteQueuedGrant(c HeavyCall) {
+	if g.Slots == nil {
 		return
 	}
-	h, ok := e.Slots.Holding(c.Thread)
+	h, ok := g.Slots.Holding(c.Thread)
 	if !ok {
 		return
 	}
-	e.load.heavyMu.Lock()
-	g, seen := e.load.heavyGranted[c.Thread]
-	e.load.heavyMu.Unlock()
-	if seen && g.since.Equal(h.Since) {
+	g.heavyMu.Lock()
+	gr, seen := g.heavyGranted[c.Thread]
+	g.heavyMu.Unlock()
+	if seen && gr.since.Equal(h.Since) {
 		return
 	}
-	e.noteGrant(c)
+	g.noteGrant(c)
 }
 
 // clearOwed forgets an owed wake: the thread ran a heavy command after all.
-func (e *Engine) clearOwed(thread string) {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	delete(e.load.heldOwed, thread)
+func (g *Guard) clearOwed(thread string) {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	delete(g.heldOwed, thread)
 }
 
-func (e *Engine) addHeld(c HeavyCall) *heldWait {
+func (g *Guard) addHeld(c HeavyCall) *heldWait {
 	w := &heldWait{signal: make(chan struct{}, 1), end: make(chan core.HoldEnded, 1)}
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	if e.load.heldCalls == nil {
-		e.load.heldCalls = map[string]map[*heldWait]bool{}
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	if g.heldCalls == nil {
+		g.heldCalls = map[string]map[*heldWait]bool{}
 	}
-	if e.load.heldCalls[c.Thread] == nil {
-		e.load.heldCalls[c.Thread] = map[*heldWait]bool{}
+	if g.heldCalls[c.Thread] == nil {
+		g.heldCalls[c.Thread] = map[*heldWait]bool{}
 	}
-	e.load.heldCalls[c.Thread][w] = true
+	g.heldCalls[c.Thread][w] = true
 	return w
 }
 
-func (e *Engine) dropHeld(c HeavyCall, w *heldWait) {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	delete(e.load.heldCalls[c.Thread], w)
-	if len(e.load.heldCalls[c.Thread]) == 0 {
-		delete(e.load.heldCalls, c.Thread)
+func (g *Guard) dropHeld(c HeavyCall, w *heldWait) {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	delete(g.heldCalls[c.Thread], w)
+	if len(g.heldCalls[c.Thread]) == 0 {
+		delete(g.heldCalls, c.Thread)
 	}
 }
 
 // HeldCall says a tool call of thread waits at the gate now (the one queue's
 // inCall).
-func (e *Engine) HeldCall(thread string) bool {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	return e.heldCallLocked(thread)
+func (g *Guard) HeldCall(thread string) bool {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	return g.heldCallLocked(thread)
 }
 
 // heldCallLocked is HeldCall under heavyMu.
-func (e *Engine) heldCallLocked(thread string) bool {
-	for w := range e.load.heldCalls[thread] {
+func (g *Guard) heldCallLocked(thread string) bool {
+	for w := range g.heldCalls[thread] {
 		if w.waiting {
 			return true
 		}
@@ -306,10 +306,10 @@ func (e *Engine) heldCallLocked(thread string) bool {
 }
 
 // markWaiting notes that w's call was refused and waits now.
-func (e *Engine) markWaiting(c HeavyCall, w *heldWait) {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	if e.load.heldCalls[c.Thread][w] {
+func (g *Guard) markWaiting(c HeavyCall, w *heldWait) {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	if g.heldCalls[c.Thread][w] {
 		w.waiting = true
 	}
 }
@@ -324,25 +324,25 @@ func (e *Engine) markWaiting(c HeavyCall, w *heldWait) {
 // stores "memory is fine" (gs.Short) only after it; a call signalled in
 // between asked again, read "memory is short" and was held for another
 // release.
-func (e *Engine) wakeHeld(thread string) bool {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	if e.load.inGuard.Load() {
-		if e.load.guardWakes == nil {
-			e.load.guardWakes = map[string]bool{}
+func (g *Guard) wakeHeld(thread string) bool {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	if g.inGuard.Load() {
+		if g.guardWakes == nil {
+			g.guardWakes = map[string]bool{}
 		}
-		e.load.guardWakes[thread] = true
+		g.guardWakes[thread] = true
 	} else {
-		e.signalHeldLocked(thread)
+		g.signalHeldLocked(thread)
 	}
-	owed := e.load.heldOwed[thread]
-	delete(e.load.heldOwed, thread)
-	return len(e.load.heldCalls[thread]) > 0 && !owed
+	owed := g.heldOwed[thread]
+	delete(g.heldOwed, thread)
+	return len(g.heldCalls[thread]) > 0 && !owed
 }
 
 // signalHeldLocked signals thread's held calls; under heavyMu.
-func (e *Engine) signalHeldLocked(thread string) {
-	for w := range e.load.heldCalls[thread] {
+func (g *Guard) signalHeldLocked(thread string) {
+	for w := range g.heldCalls[thread] {
 		select {
 		case w.signal <- struct{}{}:
 		default:
@@ -352,35 +352,35 @@ func (e *Engine) signalHeldLocked(thread string) {
 
 // guardDone delivers the signals the guard's tick held back
 // (V0.heavy-hold-flake); call it after the tick stored its state.
-func (e *Engine) guardDone() {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	e.load.inGuard.Store(false)
-	for th := range e.load.guardWakes {
-		e.signalHeldLocked(th)
+func (g *Guard) guardDone() {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	g.inGuard.Store(false)
+	for th := range g.guardWakes {
+		g.signalHeldLocked(th)
 	}
-	e.load.guardWakes = nil
+	g.guardWakes = nil
 }
 
 // oweWake notes that a denied call of thread kept its place: the next grant
 // or release wakes the thread.
-func (e *Engine) oweWake(thread string) {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
-	if e.load.heldOwed == nil {
-		e.load.heldOwed = map[string]bool{}
+func (g *Guard) oweWake(thread string) {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
+	if g.heldOwed == nil {
+		g.heldOwed = map[string]bool{}
 	}
-	e.load.heldOwed[thread] = true
+	g.heldOwed[thread] = true
 }
 
 // EndHeldCalls ends every held call of thread with a deny that names why
 // (the owner's message, an interrupt, Cancel). drop: the thread leaves the
 // queue too. It returns how many calls it ended.
-func (e *Engine) EndHeldCalls(thread, why string, drop bool) int {
-	e.load.heavyMu.Lock()
-	defer e.load.heavyMu.Unlock()
+func (g *Guard) EndHeldCalls(thread, why string, drop bool) int {
+	g.heavyMu.Lock()
+	defer g.heavyMu.Unlock()
 	n := 0
-	for w := range e.load.heldCalls[thread] {
+	for w := range g.heldCalls[thread] {
 		select {
 		case w.end <- core.HoldEnded{Why: why, Drop: drop}:
 			n++

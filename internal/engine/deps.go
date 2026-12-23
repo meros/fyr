@@ -14,15 +14,16 @@ import (
 
 // The engine's dependencies on the rest of the host (V0.182). The host's
 // wiring (cmd/fyrd) sets each group once, as one value, before it serves;
-// tests set the fields they need. Every group is embedded in Engine, so its
-// fields read as e.X.
+// tests set the fields they need. Every group is embedded in Engine, or in
+// its Guard (SlotDeps, UndeclaredDeps, RerunDeps), so its fields read as e.X.
 //
 // The lock rule (V0.147): the engine calls every func and method in these
 // groups without e.mu. They take their own locks (the agent manager's, the
 // pool's, the job tracker's, the sampler's) and may call back into the
 // engine; under e.mu that is the cycle that hung fyrd on 17 Nov (#206).
 // guardDeps (deps_test.go) checks every func field, and the hooks set on
-// Engine itself (SubagentLive, FolderEnv, RunProbe, RootPrompt, FetchIcon)
+// Engine and its Guard themselves (SubagentLive, FolderEnv, RunProbe,
+// RootPrompt, FetchIcon)
 // (V0.root-prompt-off-lock).
 //
 // A field left nil turns its feature off, as each one says.

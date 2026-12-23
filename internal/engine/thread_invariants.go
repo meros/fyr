@@ -613,7 +613,7 @@ func (e *Engine) checkSlotQueueInvariant() {
 		waiting[h.Owner] = true
 	}
 	e.mu.Lock()
-	if !sameSet(waiting, e.load.syncedWaiting) {
+	if !sameSet(waiting, e.Guard.syncedWaiting) {
 		e.mu.Unlock()
 		return
 	}
