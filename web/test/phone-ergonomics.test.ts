@@ -340,7 +340,7 @@ test("a sheet's choice runs after the sheet has left the history: at once with n
 });
 
 test("the snooze sheet's choices are keyed by their label, so a choice keeps its row while the list changes around it", () => {
-  assert.match(declaration("SnoozeSheet").code, /<Item key=\{s\.label\}/);
+  assert.match(declaration("SnoozeOverlay").code, /<Item key=\{s\.label\}/);
 });
 
 // ---- touch sizes (CSS rules, by selector) ----

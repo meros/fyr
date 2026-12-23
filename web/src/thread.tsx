@@ -12,7 +12,6 @@ import { stepTabIndex } from "./host-tabs.ts";
 import type { Decision, PullRequest, Thread } from "./types/thread.ts";
 import type { FyrEvent } from "./types/events.ts";
 import { previewsOf } from "./conversation.ts";
-import { currentDecision } from "./decode.ts";
 import { StateChip } from "./state-chip.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { type CardState } from "./question.ts";
@@ -26,16 +25,17 @@ import { useDirectory } from "./project-ui.tsx";
 import { Filmstrip } from "./preview-ui.tsx";
 import { LiveViewPanel, useOpenedWithView } from "./view-ui.tsx";
 import { rememberTab } from "./desk-history.ts";
-import { tabLabel, composerAnswers, defaultTab, showsDecision, threadTabs } from "./view.ts";
+import { tabLabel, composerAnswers, defaultTab, showsDecision } from "./view.ts";
 import { ChangesView } from "./changes-ui.tsx";
 import { CiNotesScope } from "./ci-notes-ui.tsx";
 import { ChangeList, useViewAction } from "./offers-ui.tsx";
 import { DockRun, showCard } from "./runcard-ui.tsx";
-import { dockRun, waitingRuns } from "./runcard.ts";
+import { waitingRuns } from "./runcard.ts";
 import { prForEffect, threadPrs } from "./offers.ts";
 import { AttentionChip, DESKTOP_CHIPS } from "./thread-chips.tsx";
 import { DeskDetails } from "./thread-details.tsx";
 import { pickPr } from "./pr.ts";
+import { useThreadView } from "./thread-view.ts";
 import { PrView } from "./pr-ui.tsx";
 import { ThreadNoticeSlot } from "./thread-notice-ui.tsx";
 import { type AnswerField, sendFrom, Composer, type SendArgs } from "./composer.tsx";
@@ -95,7 +95,6 @@ export function ThreadPane(p: ThreadPaneProps) {
   // #41: the tab is derived as on the phone: the one picked for this thread (or the deep link's), made valid by
   // defaultTab (no View without a view, no PR tab without a PR).
   const [pick, setPick] = useState<{ id: string; tab: string } | null>(null);
-  const [selectedPr, setSelectedPr] = useState<{ id: string; url: string } | null>(null);
   const openedWithView = useOpenedWithView(t);
   const tab = defaultTab(t, pick?.id === t.id ? pick.tab : urlTab(t.id), openedWithView);
   const setTab = (tab: string) => {
@@ -104,18 +103,10 @@ export function ThreadPane(p: ThreadPaneProps) {
   };
   useEffect(() => {
     setPick(null);
-    setSelectedPr(null);
   }, [t.id]); // another thread opens on its own default
-  const allPrs = threadPrs(t);
-  const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : undefined, t.pr?.url);
-  const openPr = (url: string) => {
-    setSelectedPr({ id: t.id, url });
-    setTab("pr");
-  };
+  const { decision, dock, tabs, prs: allPrs, activePr, selectPr, openPr } = useThreadView(t, setTab);
   const hs = useHosts();
   const dir = useDirectory();
-  const decision = currentDecision(t);
-  const dock = dockRun(t);
   const st = t.attention.state;
   const busyKeys = useContext(BusyCommandsContext);
   const retrying = isCommandBusy(busyKeys, "thread.retry", t.id);
@@ -130,7 +121,6 @@ export function ThreadPane(p: ThreadPaneProps) {
     item.id === "markUnseen" && markingUnseen ? { ...item, disabled: "Marking unseen…" } : item,
   );
   const tabsRef = useRef<HTMLDivElement>(null);
-  const tabs = threadTabs(t);
   const onTabsKeyDown = (e: KeyboardEvent) => {
     const idx = tabs.indexOf(tab as (typeof tabs)[number]);
     const next = stepTabIndex(tabs.length, idx < 0 ? 0 : idx, e.key);
@@ -220,7 +210,7 @@ export function ThreadPane(p: ThreadPaneProps) {
         setTab={setTab}
         prs={allPrs}
         activePr={activePr}
-        onSelectPr={(url) => setSelectedPr({ id: t.id, url })}
+        onSelectPr={selectPr}
         events={p.events}
         now={p.now}
         onAtEnd={p.onAtEnd}

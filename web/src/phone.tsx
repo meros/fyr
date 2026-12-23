@@ -26,30 +26,25 @@ import { InboxViewSwitch } from "./goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "./host-load.ts";
 import { resumeHeld } from "./hold.ts";
 import { SECTIONS, matchesQuery, selectAllIds, sweptUnread, type SectionKey } from "./inbox-order.ts";
-import { bannerDeploy, connLabel, connWords } from "./store.ts";
+import { bannerDeploy } from "./store.ts";
 import { undoVerb } from "./undo.ts";
 import { DeployMark } from "./deploy-ui.tsx";
 import { LockMark } from "./lock-mark-ui.tsx";
 import { MHeader } from "./phone-header.tsx";
 import { useCommands, useInbox, useNav, useOpen, useView } from "./shell-context.tsx";
 import { MOCK_OK_HOLD } from "./api/contract.ts";
-import { currentDecision } from "./decode.ts";
 import { BrandMark } from "./icons.tsx";
 import { StateChip } from "./state-chip.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { ThreadTabBody } from "./thread.tsx";
 import { ThreadNoticeSlot } from "./thread-notice-ui.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
-import { threadPrs } from "./offers.ts";
 import { AttentionChip, PHONE_CHIPS } from "./thread-chips.tsx";
 import { DeskDetails } from "./thread-details.tsx";
-import { pickPr, resolveSelectedPr } from "./pr.ts";
 import { ChangesBoard } from "./board-ui.tsx";
-import { needsCount } from "./board.ts";
-import { liveTrain, trainMark } from "./train.ts";
-import { tabLabel, defaultTab, showsDecision, threadTabs } from "./view.ts";
+import { tabLabel, defaultTab, showsDecision } from "./view.ts";
 import { DockRun, showCard } from "./runcard-ui.tsx";
-import { dockRun, waitingRuns } from "./runcard.ts";
+import { waitingRuns } from "./runcard.ts";
 import { quotaPeers } from "./handover.ts";
 import { StartedBy } from "./project-ui.tsx";
 import { recordOf } from "./projects.ts";
@@ -70,6 +65,8 @@ import { ActivityBar } from "./activity-bar-ui.tsx";
 import { PhoneComposer, sendFrom } from "./composer.tsx";
 import { writingIn } from "./drafts.ts";
 import { MRow, mrowProps, type RowLive } from "./phone-row.tsx";
+import { useThreadView } from "./thread-view.ts";
+import { useInboxHead } from "./inbox-head.ts";
 import { useLive } from "./latest.ts";
 import { useOpenedWithView } from "./view-ui.tsx";
 
@@ -306,12 +303,12 @@ function MInbox() {
   const unreadLeft = swept ? sweptUnread(all, list.picked) : 0;
   const strip = stripHosts(useLoad(), store.hostList);
   const loadShown = stripNews(strip);
-  const train = liveTrain(store.trains); // V0.train-home
-  // Decision 0049 (Pillar 2.3): surface combined attention badge (changesNeeds + settingsCount) on Phone's More trigger.
-  const changesNeeds = needsCount(store.threads);
+  const head = useInboxHead();
+  // Decision 0049 (Pillar 2.3): the phone has no rail, so the rail's Changes count and the Settings count are one
+  // badge on More, and the train's spinner sits on it too.
   const settingsNeeds = useSettingsEntry().count;
-  const moreNeeds = changesNeeds + settingsNeeds;
-  const moreLabel = [moreNeeds ? `More, ${moreNeeds} need you` : "More", train ? trainMark(train, store.hostList.length > 1) : ""].filter(Boolean).join(". ");
+  const moreNeeds = head.changesNeeds + settingsNeeds;
+  const moreLabel = [moreNeeds ? `More, ${moreNeeds} need you` : "More", head.train ?? ""].filter(Boolean).join(". ");
 
   return (
     <div class="m-screen">
@@ -331,7 +328,7 @@ function MInbox() {
           {/* V0.103, V0.113: the rail's logo (V0.93) alone, as on the desktop rail; its alt is the name. */}
           {/* V0.status-home: the logo opens the Status screen. */}
           <button class="m-brand b44" onClick={() => nav.go({ screen: { name: "status" }, sheet: null })} aria-label="Status">
-            <BrandMark size={28} lit={inbox.moves.length > 0} />
+            <BrandMark size={28} lit={head.lit} />
           </button>
           {/* V0.166: with several hosts the load strip names each one, so the connection keeps only its dot (the name on
               hover and for the screen reader): a 360 px header has no room for both. */}
@@ -341,10 +338,10 @@ function MInbox() {
               Host load row opens the same sheet meanwhile. The desktop rail keeps both: they sit in its own slot and take
               no room from anything else. Either one appearing by itself only shifts the header's own items; it never
               takes the focus or moves the field the owner types in. */}
-          {store.connShown !== "live" && (
-            <span class={`m-conn ${store.connShown}${loadShown && strip.length > 1 ? " dot" : ""}`} title={connWords(store.connShown)}>
+          {head.conn !== "live" && (
+            <span class={`m-conn ${head.conn}${loadShown && strip.length > 1 ? " dot" : ""}`} title={head.connWords}>
               <i />
-              <span class="ell">{connLabel(store.connShown)}</span>
+              <span class="ell">{head.connLabel}</span>
             </span>
           )}
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
@@ -366,7 +363,7 @@ function MInbox() {
               counts and merge-train spinner surface on More. */}
           <button class="b44 mmore" onClick={() => nav.go({ ...nav.at, sheet: { kind: "menu" } })} aria-label={moreLabel}>
             {I.more}
-            {train && <span class="dbn-spin rtrain" aria-hidden="true" />}
+            {head.train && <span class="dbn-spin rtrain" aria-hidden="true" />}
             {moreNeeds > 0 && (
               <Badge tone="neutral" class="m-mbdg">
                 {stripCount(moreNeeds)}
@@ -386,7 +383,7 @@ function MInbox() {
         />
       )}
       {!list.selecting && <InboxViewSwitch />}
-      {store.connShown === "offline" && (
+      {head.conn === "offline" && (
         <div class="m-cstrip" role="status">
           <span class="ell">Reconnecting…</span>
           {/* V0.stream-liveness: the desktop rail's foot is the same button while offline */}
@@ -535,8 +532,8 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
   const { inbox } = useInbox();
   const open = useOpen();
   const t = p.t;
-  const decision = currentDecision(t);
-  const dock = dockRun(t);
+  const setTab = (tab: string) => nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
+  const { decision, dock, tabs, prs: allPrs, activePr, selectPr, openPr } = useThreadView(t, setTab, p.pr);
   const activeDockId = decision?.id ?? (dock && showsDecision(p.tab) ? `run:${dock.o.id}` : "");
   // V0.no-interrupt (2): a question, approval or docked Run card that arrives while the owner writes a message comes
   // folded, and the composer stays under it with the focus and the keyboard; one there when the thread opens comes open.
@@ -551,19 +548,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
   }
   const collapsed = cur.collapsed;
   const setCollapsed = (v: boolean) => setFold({ ...cur, collapsed: v });
-  const [selectedPr, setSelectedPr] = useState<{ id: string; url: string } | null>(null);
-  // V0.quiet-header: a PR picked in Details is the one the PR tab shows, over one picked before from the header
-  useEffect(() => {
-    setSelectedPr((prev) => resolveSelectedPr(prev, t.id, p.pr));
-  }, [t.id, p.pr]);
   const cardOpen = !!activeDockId && !collapsed;
-  const setTab = (tab: string) => nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
-  const allPrs = threadPrs(t);
-  const activePr = pickPr(allPrs, selectedPr?.id === t.id ? selectedPr.url : p.pr, t.pr?.url);
-  const openPr = (url: string) => {
-    setSelectedPr({ id: t.id, url });
-    setTab("pr");
-  };
   const [nextOffer, setNextOffer] = useState<Thread | null>(null);
   useEffect(() => {
     if (!nextOffer) return;
@@ -629,7 +614,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
         {/* Decision 0049 Pillar 4: keep thread tabs and conversation/PR scrollable above the collapsible docked ActionCard. */}
         <div class="m-tabs" role="tablist">
           <SlideMark under at={p.tab} />
-          {threadTabs(t).map((k) => (
+          {tabs.map((k) => (
             <button key={k} class={p.tab === k ? "on" : ""} role="tab" aria-selected={p.tab === k} onClick={() => setTab(k)}>
               {tabLabel(t, k)}
             </button>
@@ -661,7 +646,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
         setTab={setTab}
         prs={allPrs}
         activePr={activePr}
-        onSelectPr={(url) => setSelectedPr({ id: t.id, url })}
+        onSelectPr={selectPr}
         events={open.events}
         now={now}
         onAtEnd={open.onAtEnd}

@@ -116,11 +116,13 @@ test("MThread selectedPr resolution preserves navigated PR across thread switche
   assert.deepEqual(resolveSelectedPr({ id: "t1", url: pr3 }, "t1", undefined), { id: "t1", url: pr3 });
   assert.deepEqual(resolveSelectedPr({ id: "t1", url: pr1 }, "t1", pr2), { id: "t1", url: pr2 });
 
-  // The phone's thread screen resolves its PR with this one function in one effect; no second effect clears it on a
-  // thread switch (two effects raced and dropped the PR the owner navigated to).
-  const screen = declaration("MThread").code;
-  assert.match(screen, /resolveSelectedPr\(prev,\s*t\.id,\s*p\.pr\)/);
-  assert.doesNotMatch(screen, /setSelectedPr\(null\)/);
+  // The thread screen of both fronts resolves its PR with this one function in one effect (useThreadView); no second
+  // effect clears it on a thread switch (two effects raced and dropped the PR the owner navigated to). The phone gives
+  // it the PR of its screen's history entry.
+  const view = declaration("useThreadView").code;
+  assert.match(view, /resolveSelectedPr\(prev,\s*t\.id,\s*linkedPr\)/);
+  assert.match(declaration("MThread").code, /useThreadView\(t,\s*setTab,\s*p\.pr\)/);
+  for (const name of ["useThreadView", "MThread", "ThreadPane"]) assert.doesNotMatch(declaration(name).code, /setSelectedPr\(null\)/, name);
 });
 
 test("desktop URL deep-links resolve ?settings=... and ?project=... into Settings PageRef", () => {

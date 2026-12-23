@@ -11,6 +11,7 @@ import type { HostId } from "./hostid.ts";
 import { ProjectList, useDirectory } from "./project-ui.tsx";
 import { useBackLayer } from "./back-layer.ts";
 import { Button } from "./ui/index.ts";
+import { Overlay } from "./ui/Overlay.tsx";
 import { useFront } from "./front.ts";
 import { CloseIcon } from "./ui/Glyphs.tsx";
 
@@ -217,5 +218,19 @@ export function ProjectPicker({ projects, threads, onPick, onCreate, onEdit }: {
         </button>
       )}
     </>
+  );
+}
+
+/** The project of one or more threads, in one overlay on both fronts (V0.30): file, unfile, or New project from them.
+ *  The phone's sheet holds the picker in its own padded body (m-pform); the desktop's dialog in its body (db). */
+export function ProjectOverlay({ ids, threads, projects, onClose, onPick, onCreate, onEdit }: { ids: string[]; threads: Record<string, Thread>; projects: Project[]; onClose(): void; onPick(p: Project | null): void; onCreate(name: string, folder: string, groupId?: string): Promise<string | null>; onEdit(p: Project): void }) {
+  const { phone } = useFront();
+  return (
+    <Overlay title={ids.length > 1 ? `Project for ${ids.length} threads` : "Project"} sheetLabel="Project" onClose={onClose} wide>
+      {ids.length === 1 && threads[ids[0]]?.title && <div class="dsub ell">{threads[ids[0]].title}</div>}
+      <div class={phone ? "m-pform" : "db"}>
+        <ProjectPicker projects={projects} threads={ids.map((id) => threads[id]).filter(Boolean)} onPick={onPick} onCreate={onCreate} onEdit={onEdit} />
+      </div>
+    </Overlay>
   );
 }

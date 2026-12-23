@@ -4,16 +4,16 @@ import type { Shell } from "./app-shell.tsx";
 import type { ModalEntry } from "./dialog-state.ts";
 import { failed } from "./api.ts";
 import { profilesOn } from "./store.ts";
-import { GoalPicker } from "./goal-ui.tsx";
-import { HandoverDialog } from "./handover-ui.tsx";
+import { GoalOverlay } from "./goal-ui.tsx";
+import { HandoverOverlay } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
-import { Modal, NewThreadDialog, SnoozeMenu } from "./dialogs.tsx";
+import { NewThreadDialog, SnoozeOverlay } from "./dialogs.tsx";
 import { ConfirmDialog } from "./confirm-ui.tsx";
 import { MergeDialog } from "./merge-ui.tsx";
 import { FolderPicker, type FsApi } from "./folder-picker.tsx";
 import { hostOfflineNote, multiHost } from "./hosts.ts";
-import { BottomSheet } from "./motion-ui.tsx";
-import { ProjectPicker } from "./project-picker.tsx";
+import { AnchoredOverlay } from "./ui/AnchoredOverlay.tsx";
+import { ProjectOverlay } from "./project-picker.tsx";
 
 /** One overlay of the unified modal stack (Decision 0049 Pillar 2.2), on either front: the folder picker, a confirm
  *  or a merge. */
@@ -35,21 +35,34 @@ export function overlayModal(s: Shell, entry: ModalEntry, isTop: boolean) {
     ) : (
       <FolderPicker key={pickId ?? ""} fs={pickFs} first={entry.options.first} onPick={(path) => modalStack.resolveFolder(entry.id, path)} autoFocus={!phone} />
     );
-    return phone ? (
-      <BottomSheet key={entry.id} onClose={() => modalStack.resolveFolder(entry.id, null)} label={pickTitle} cls="fsheet" scrimCls="fscrim" layer>
-        <div class="fsh">
-          <span class="m-shh">{pickTitle}</span>
-          <button class="m-fchg" onClick={() => modalStack.resolveFolder(entry.id, null)}>
-            Cancel
-          </button>
-        </div>
-        {body}
-      </BottomSheet>
-    ) : (
+    const close = () => modalStack.resolveFolder(entry.id, null);
+    // The phone's folder sheet stands 88 % high, so its heading carries a Cancel (there is little scrim left to tap); it is
+    // a layer of its own over the screen (Back closes it). The desktop's dialog pads the picker in its body (db).
+    const overlay = (
+      <AnchoredOverlay
+        key={entry.id}
+        open
+        onClose={close}
+        label={pickTitle}
+        title={pickTitle}
+        sheetHeader={
+          <div class="fsh">
+            <span class="m-shh">{pickTitle}</span>
+            <button class="m-fchg" onClick={close}>
+              Cancel
+            </button>
+          </div>
+        }
+        sheetClass="fsheet"
+        scrimClass={phone ? "fscrim" : undefined}
+        dialogClass="wide"
+      >
+        {phone ? body : <div class="db">{body}</div>}
+      </AnchoredOverlay>
+    );
+    return phone ? overlay : (
       <div key={entry.id} class="fmodal">
-        <Modal title={pickTitle} onClose={() => modalStack.resolveFolder(entry.id, null)} wide>
-          <div class="db">{body}</div>
-        </Modal>
+        {overlay}
       </div>
     );
   }
@@ -86,37 +99,35 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
       );
     case "picker":
       return (
-        <Modal key={entry.id} title={entry.ids.length > 1 ? `Project for ${entry.ids.length} threads` : "Project"} onClose={() => modalStack.closeModal(entry.id)} wide>
-          {entry.ids.length === 1 && store.threads[entry.ids[0]]?.title && <div class="dsub ell">{store.threads[entry.ids[0]].title}</div>}
-          <div class="db">
-            <ProjectPicker
-              projects={store.projects}
-              threads={entry.ids.map((id) => store.threads[id]).filter(Boolean)}
-              onPick={async (p) => {
-                const e = await projectActions.move(entry.ids, p?.id ?? null);
-                if (!e) {
-                  modalStack.closeModal(entry.id);
-                  if (picked.size) setPicked(new Set());
-                }
-              }}
-              onCreate={async (name, folder, groupId) => {
-                const r = await projectActions.create(name, folder, entry.ids, undefined, groupId);
-                if (!r.error) {
-                  modalStack.closeModal(entry.id);
-                  if (picked.size) setPicked(new Set());
-                }
-                return r.error;
-              }}
-              onEdit={(p) => p.id && openProjectScreen(p.id)}
-            />
-          </div>
-        </Modal>
+        <ProjectOverlay
+          key={entry.id}
+          ids={entry.ids}
+          threads={store.threads}
+          projects={store.projects}
+          onClose={() => modalStack.closeModal(entry.id)}
+          onPick={async (p) => {
+            const e = await projectActions.move(entry.ids, p?.id ?? null);
+            if (!e) {
+              modalStack.closeModal(entry.id);
+              if (picked.size) setPicked(new Set());
+            }
+          }}
+          onCreate={async (name, folder, groupId) => {
+            const r = await projectActions.create(name, folder, entry.ids, undefined, groupId);
+            if (!r.error) {
+              modalStack.closeModal(entry.id);
+              if (picked.size) setPicked(new Set());
+            }
+            return r.error;
+          }}
+          onEdit={(p) => p.id && openProjectScreen(p.id)}
+        />
       );
     case "handover": {
       const t = store.threads[entry.threadId];
       if (!t) return null;
       return (
-        <HandoverDialog
+        <HandoverOverlay
           key={entry.id}
           t={t}
           profiles={profilesOn(rawStore, t.hostId)}
@@ -138,25 +149,22 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
     case "goal": {
       const t = store.threads[entry.threadId];
       if (!t) return null;
-      const at = goalsShell.of.get(t.id);
       return (
-        <Modal key={entry.id} title={at && !at.finishedAt ? "Add threads" : "Make it a goal"} onClose={() => modalStack.closeModal(entry.id)} wide>
-          <div class="db">
-            <GoalPicker
-              lead={t}
-              threads={store.threads}
-              onDone={(goal) => {
-                modalStack.closeModal(entry.id);
-                if (goal) goalsShell.open(goal);
-              }}
-            />
-          </div>
-        </Modal>
+        <GoalOverlay
+          key={entry.id}
+          lead={t}
+          threads={store.threads}
+          onClose={() => modalStack.closeModal(entry.id)}
+          onDone={(goal) => {
+            modalStack.closeModal(entry.id);
+            if (goal) goalsShell.open(goal);
+          }}
+        />
       );
     }
     case "snooze":
       return (
-        <SnoozeMenu
+        <SnoozeOverlay
           key={entry.id}
           presets={snoozeList(entry.ids)}
           count={entry.ids.length}

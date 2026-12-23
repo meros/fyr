@@ -41,6 +41,7 @@ export {
 } from "./ActionCard.tsx";
 export { ThemePicker, type ThemePickerProps } from "./ThemePicker.tsx";
 export { AnchoredOverlay, type AnchoredOverlayProps } from "./AnchoredOverlay.tsx";
+export { Overlay, type OverlayProps } from "./Overlay.tsx";
 export { Disclosure, type DisclosureProps, type DisclosureVariant } from "./Disclosure.tsx";
 export { CopyButton, type CopyButtonProps } from "./CopyButton.tsx";
 export { NoticeBar, useDismissedKey, type NoticeBarProps, type NoticeTone } from "./NoticeBar.tsx";

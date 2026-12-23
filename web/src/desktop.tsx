@@ -18,8 +18,8 @@ import { setAtEnd } from "./seen.ts";
 import { keyHints } from "./keys.ts";
 import { SetupInboxCard } from "./setup-ui.tsx";
 import { ChangesBoard } from "./board-ui.tsx";
-import { needsCount } from "./board.ts";
 import { Inbox, Rail } from "./inbox.tsx";
+import { useInboxHead } from "./inbox-head.ts";
 import { ThreadPane } from "./thread.tsx";
 import { quotaPeers } from "./handover.ts";
 import { ListResizer } from "./list-resize-ui.tsx";
@@ -30,7 +30,6 @@ import { snoozeKeyCount } from "./snooze.ts";
 import { recordOf } from "./projects.ts";
 import { DeployMark } from "./deploy-ui.tsx";
 import { LockMark } from "./lock-mark-ui.tsx";
-import { liveTrain, trainMark } from "./train.ts";
 import { Pop } from "./motion-ui.tsx";
 import { placeToast, toastPlaceKey } from "./toast-spot.ts";
 import { Boundary } from "./boundary.tsx";
@@ -64,6 +63,7 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
   const { thread: opened, gated: gatedThread, arrival: arrivedHere, setArrival, card, onCard } = useOpen();
   const { api, route, sel, zone, setZone, modalStack, setTracker, help, searchRef, inText, toast, earlier, loadEarlier, decision, answers, openThread, goHome, closeThread, openBoard, openSettings, settle, settleGroup, resumeAll, settleAll, archive, openSnooze, snoozeList, snoozeUntilWait, runDeskAction, ctxMenu, submitAsk, thenRound, answerField, winW, listOn, toggleList, jump, send, openProjectScreen, fullStore, pwaControls, settingsFor, selRow, goalById, viewThread } = s;
 
+  const head = useInboxHead();
   // Stabilize Rail callbacks so memo(Rail) skips re-renders on conversation streaming / typing / focus changes.
   const railHome = useLatest(() => goHome());
   const railJump = useLatest(jump);
@@ -247,7 +247,7 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
           yours={moves.length}
           active={activeSection}
           profiles={byHost}
-          conn={store.connShown}
+          conn={head.conn}
           onHome={railHome}
           homeOn={route.kind === "home"}
           onRetry={railRetry}
@@ -259,8 +259,8 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
           settingsOn={route.kind === "settings"}
           onChanges={railChanges}
           changesOn={route.kind === "changes"}
-          changesNeeds={needsCount(store.threads)}
-          changesTrain={((t) => (t ? trainMark(t, store.hostList.length > 1) : undefined))(liveTrain(store.trains))}
+          changesNeeds={head.changesNeeds}
+          changesTrain={head.train}
           update={railUpdate}
         />
         <Boundary name="The inbox">

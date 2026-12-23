@@ -23,6 +23,7 @@ import { stateLine } from "./rows.ts";
 import type { Project } from "./types/project.ts";
 import type { Thread } from "./types/thread.ts";
 import { Button, Input, NoticeBar, cx } from "./ui/index.ts";
+import { Overlay } from "./ui/Overlay.tsx";
 import { useFront } from "./front.ts";
 import { Chevron, CloseIcon } from "./ui/Glyphs.tsx";
 
@@ -519,5 +520,18 @@ export function GoalOfferBar({ t, n }: { t: Thread; n: number }) {
         </>
       }
     />
+  );
+}
+
+/** Make a thread a goal, or add threads to its goal, in one overlay on both fronts. */
+export function GoalOverlay({ lead, threads, onClose, onDone }: { lead: Thread; threads: Record<string, Thread>; onClose(): void; /** closed; `goal` is the page to open */ onDone(goal?: string): void }) {
+  const { phone } = useFront();
+  const at = useGoals().of.get(lead.id);
+  const picker = <GoalPicker lead={lead} threads={threads} onDone={onDone} />;
+  return (
+    <Overlay title={at && !at.finishedAt ? "Add threads" : "Make it a goal"} sheetLabel="Goal" onClose={onClose} wide>
+      {/* the desktop's dialog pads its body (db); the phone's sheet pads its own edges */}
+      {phone ? picker : <div class="db">{picker}</div>}
+    </Overlay>
   );
 }

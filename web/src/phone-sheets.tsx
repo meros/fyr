@@ -5,7 +5,7 @@ import { useCommands, useInbox, useNav, useView } from "./shell-context.tsx";
 import { BottomSheet } from "./motion-ui.tsx";
 import { layers } from "./back-layer.ts";
 import { type ComponentChildren } from "preact";
-import { useContext, useRef, useState } from "preact/hooks";
+import { useContext, useRef } from "preact/hooks";
 import { BusyCommandsContext, isCommandBusy } from "./commands.ts";
 import type { Thread } from "./types/thread.ts";
 import { LoadSheetBody, useLoad } from "./load-ui.tsx";
@@ -13,27 +13,27 @@ import { loadNews, stripHosts } from "./host-load.ts";
 import { currentDecision } from "./decode.ts";
 import { GlyphIcon, StateIcon, ThreadIcon, stateClass } from "./icons.tsx";
 import { rowDetail, rowState } from "./rows.ts";
-import { SNOOZE_CUSTOM_LABEL, snoozeChoices, snoozeCommand, type SnoozeChoice } from "./snooze.ts";
+import { snoozeChoices, snoozeCommand } from "./snooze.ts";
 import { rowPrs } from "./offers.ts";
 import { actionGroups, actionsFor, runAction, type ActionHandlers, type ThreadAction } from "./actions.ts";
 import { rowPrChip } from "./pr.ts";
 import { needsCount } from "./board.ts";
-import { HandoverForm } from "./handover-ui.tsx";
+import { HandoverOverlay } from "./handover-ui.tsx";
 import { quotaPeers } from "./handover.ts";
 import { ProjectIcon } from "./project-ui.tsx";
 import { projectName, projectOf } from "./projects.ts";
-import { SnoozeCustom } from "./dialogs.tsx";
+import { SnoozeOverlay } from "./dialogs.tsx";
 import type { Nav, Sheet } from "./nav.ts";
 import { useSettingsEntry } from "./settings/settings-entry.tsx";
 import { PIN_ICON } from "./row-ui.tsx";
 import { QuotaList } from "./quota-ui.tsx";
 import { profilesOf, threadProvider, type HostInfo, type HostProfiles } from "./hosts.ts";
-import { ProjectPicker } from "./project-picker.tsx";
+import { ProjectOverlay } from "./project-picker.tsx";
 import { liveTrain, trainMark } from "./train.ts";
 import { goalMenu, useGoals } from "./app-goals.tsx";
 import { goalDoneText } from "./goals.ts";
-import { GoalPicker } from "./goal-ui.tsx";
-import { LINE_ICONS } from "./lucide.ts";
+import { GoalOverlay } from "./goal-ui.tsx";
+import { Item, LineIcon } from "./sheet-item.tsx";
 
 // ---- sheets ----
 
@@ -42,24 +42,6 @@ function MSheet({ onClose, children, label }: { onClose(): void; children: Compo
     <BottomSheet onClose={onClose} label={label}>
       {children}
     </BottomSheet>
-  );
-}
-
-/** A sheet row's icon, from the set the projects use: every row of a sheet leads with one, so the words line up under a mark. */
-function LineIcon({ name }: { name: string }) {
-  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS[name] }} />;
-}
-
-function Item({ icon, label, sub, right, disabled, onClick }: { icon?: ComponentChildren; label: string; sub?: string; right?: string; disabled?: boolean; onClick?(): void }) {
-  return (
-    <button class={`m-mi${disabled ? " dis" : ""}`} disabled={disabled} onClick={onClick}>
-      <span>{icon}</span>
-      <span class="ell">
-        {label}
-        {sub && <small class="ell">{sub}</small>}
-      </span>
-      {right && <span class="w">{right}</span>}
-    </button>
   );
 }
 
@@ -118,7 +100,7 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
       nav.go(n);
     });
   if (sheet.kind === "snooze") {
-    return <SnoozeSheet ids={ids} title={ids.length === 1 ? store.threads[ids[0]]?.title : undefined} onClose={close} threads={ids.flatMap((id) => store.threads[id] ?? [])} onPick={(pick) => after(() => {
+    return <SnoozeOverlay presets={snoozeChoices(new Date(), ids.flatMap((id) => store.threads[id] ?? []))} count={ids.length} title={ids.length === 1 ? store.threads[ids[0]]?.title : undefined} onClose={close} onPick={(pick) => after(() => {
       actions.snooze(snoozeCommand(pick, ids));
       list.setSelecting(false);
       list.setPicked(new Set());
@@ -141,26 +123,22 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
   if (sheet.kind === "project") {
     // SPEC 0.5 V0.30: the one picker: file, unfile, or New project from this thread.
     return (
-      <MSheet onClose={close} label="Project">
-        <div class="m-shh">{ids.length > 1 ? `Project for ${ids.length} threads` : "Project"}</div>
-        {ids.length === 1 && store.threads[ids[0]]?.title && <div class="dsub ell">{store.threads[ids[0]].title}</div>}
-        <div class="m-pform">
-          <ProjectPicker
-            projects={store.projects}
-            threads={ids.map((id) => store.threads[id]).filter(Boolean)}
-            onPick={async (pr) => {
-              const e = await projectActions.move(ids, pr?.id ?? null);
-              if (!e) close();
-            }}
-            onCreate={async (name, folder, groupId) => {
-              const r = await projectActions.create(name, folder, ids, undefined, groupId);
-              if (!r.error) close();
-              return r.error;
-            }}
-            onEdit={(pr) => pr.id && goScreen({ screen: { name: "settings", page: "projects", sub: pr.id }, sheet: null })()}
-          />
-        </div>
-      </MSheet>
+      <ProjectOverlay
+        ids={ids}
+        threads={store.threads}
+        projects={store.projects}
+        onClose={close}
+        onPick={async (pr) => {
+          const e = await projectActions.move(ids, pr?.id ?? null);
+          if (!e) close();
+        }}
+        onCreate={async (name, folder, groupId) => {
+          const r = await projectActions.create(name, folder, ids, undefined, groupId);
+          if (!r.error) close();
+          return r.error;
+        }}
+        onEdit={(pr) => pr.id && goScreen({ screen: { name: "settings", page: "projects", sub: pr.id }, sheet: null })()}
+      />
     );
   }
   if (sheet.kind === "actions" && ids.length > 1) {
@@ -200,18 +178,15 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
   }
   if (!t) return null;
   if (sheet.kind === "goal") {
-    return (
-      <MSheet onClose={close} label="Goal">
-        <div class="m-shh">{((x) => (x && !x.finishedAt ? "Add threads" : "Make it a goal"))(goals.of.get(t.id))}</div>
-        <GoalPicker lead={t} threads={store.threads} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />
-      </MSheet>
-    );
+    return <GoalOverlay lead={t} threads={store.threads} onClose={close} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />;
   }
   if (sheet.kind === "actions" || sheet.kind === "thread-menu") {
     const peek = sheet.kind === "actions";
     const d = currentDecision(t);
     // V0.one-action-list: the same actions as the desktop's row menu (peek) and its header ⋯ menu (thread sheet),
-    // run by the same dispatch. A sheet opens over this one (replace); a command closes the sheet first.
+    // run by the same dispatch. A sheet opens over this one (replace); a command closes the sheet first. The desktop
+    // draws them as a menu at the pointer (a right-click or the ⋯ button); the phone has no pointer to hang a menu on
+    // and a long press opens this sheet instead.
     const handlers: ActionHandlers = {
       command: (command, id, args) => void commands.run(command, [id], args),
       sheet: (kind, id) => nav.replace({ ...nav.at, sheet: { kind, ids: [id] } }),
@@ -319,51 +294,30 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
   }
   if (sheet.kind === "handover" && t) {
     return (
-      <MSheet onClose={close} label="Hand over">
-        <div class="m-shh">Hand over</div>
-        <HandoverForm
-          t={t}
-          profiles={profilesOf(t, profiles)}
-          projects={store.projects}
-          onClose={() => {
-            const next = handoverNavRef.current;
-            handoverNavRef.current = null;
-            if (next) goScreen({ screen: { name: "thread", id: next }, sheet: null })();
-            else close();
-          }}
-          onConfirm={(pr, m, e) => commands.handover(t.id, pr, m, e)}
-          also={quotaPeers(t, store.threads)}
-          all={!!sheet.all}
-          onConfirmMany={(pr, moves) => commands.handoverMany(pr, moves)}
-          onConfirmHost={async (args) => {
-            handoverNavRef.current = null;
-            const r = await commands.handoverHost(t.id, args);
-            if (r.error) return r.error;
-            if (r.threadId) handoverNavRef.current = r.threadId;
-            return null;
-          }}
-        />
-      </MSheet>
+      <HandoverOverlay
+        onDismiss={close}
+        t={t}
+        profiles={profilesOf(t, profiles)}
+        projects={store.projects}
+        onClose={() => {
+          const next = handoverNavRef.current;
+          handoverNavRef.current = null;
+          if (next) goScreen({ screen: { name: "thread", id: next }, sheet: null })();
+          else close();
+        }}
+        onConfirm={(pr, m, e) => commands.handover(t.id, pr, m, e)}
+        also={quotaPeers(t, store.threads)}
+        all={!!sheet.all}
+        onConfirmMany={(pr, moves) => commands.handoverMany(pr, moves)}
+        onConfirmHost={async (args) => {
+          handoverNavRef.current = null;
+          const r = await commands.handoverHost(t.id, args);
+          if (r.error) return r.error;
+          if (r.threadId) handoverNavRef.current = r.threadId;
+          return null;
+        }}
+      />
     );
   }
   return null;
-}
-
-function SnoozeSheet({ ids, title, threads, onClose, onPick }: { ids: string[]; title?: string; threads: Thread[]; onClose(): void; onPick(c: Pick<SnoozeChoice, "until" | "done" | "ids">): void }) {
-  const presets = snoozeChoices(new Date(), threads);
-  const [custom, setCustom] = useState(false);
-  return (
-    <MSheet onClose={onClose} label="Snooze">
-      {/* the dialog's own title, and the one thread's under it, as on the desktop (a long title is not the heading) */}
-      <div class="m-shh">{ids.length > 1 ? `Snooze ${ids.length} threads` : "Snooze"}</div>
-      {ids.length === 1 && title && <div class="dsub ell">{title}</div>}
-      {/* no icon per row: seven moons said nothing, and the desktop's rows have none (its keys are the keyboard's) */}
-      {presets.map((s) => (
-        <Item key={s.label} label={s.label} sub={s.off} disabled={!!s.off} right={s.off ? undefined : s.when} onClick={() => onPick(s)} />
-      ))}
-      {/* V0.dialogs-review (15): the same last choice and the same field as the desktop's snooze dialog (dialogs.tsx).
-          No Cancel row: a list sheet closes by its scrim, a drag down or Back, as the Project and Filter sheets do. */}
-      {custom ? <SnoozeCustom onPick={onPick} onFold={() => setCustom(false)} /> : <Item label={SNOOZE_CUSTOM_LABEL} onClick={() => setCustom(true)} />}
-    </MSheet>
-  );
 }
