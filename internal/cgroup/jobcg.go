@@ -612,6 +612,39 @@ func (g *JobGroups) ThawLeftFrozen() {
 	g.thawGuardFrozen("left frozen by the last fyrd")
 }
 
+// LiftLeftCPUCaps lifts, at a start, the cpu.max an older fyrd wrote on a
+// thread's job/, undeclared/ or undeclared/u*/ (V0.lift-left-cpu-caps). Jobs
+// get no CPU cap any more (V0.job-cpu-uncapped), but a new fyrd sizes a job
+// only when a command moves into it, so a cap from before the restart stayed
+// as long as its cgroup lived. One line per lift.
+func (g *JobGroups) LiftLeftCPUCaps() {
+	if g == nil || g.Tree == nil {
+		return
+	}
+	for _, c := range g.Tree.ThreadCgroups() {
+		if c.Name == DeployDir || c.Name == "probe" {
+			continue
+		}
+		ud := filepath.Join(c.Dir, undeclaredDir)
+		for _, d := range append([]string{filepath.Join(c.Dir, JobDir), ud}, unitDirs(ud)...) {
+			b, err := os.ReadFile(filepath.Join(d, "cpu.max"))
+			if err != nil {
+				continue
+			}
+			was := strings.TrimSpace(string(b))
+			if was == "" || strings.HasPrefix(was, "max") {
+				continue
+			}
+			rel, _ := filepath.Rel(c.Dir, d)
+			if err := put(d, "cpu.max", "max"); err != nil {
+				g.Tree.Logf("guard: job limit lift %s/ thread=%s failed: %v", rel, c.Name, err)
+				continue
+			}
+			g.Tree.Logf("guard: job limit lifted %s/ thread=%s cpu=max was=%s reason=%q", rel, c.Name, cpuOr(was), "left by the last fyrd")
+		}
+	}
+}
+
 // ThawAtShutdown thaws any guard-frozen job/, undeclared/ or undeclared/u*/
 // cgroup leaves during clean shutdown so a stopped fyrd leaves no user work
 // stuck frozen. When the owner's FreezeAll holds, leaves stay frozen so

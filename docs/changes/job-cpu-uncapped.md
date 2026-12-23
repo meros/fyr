@@ -18,3 +18,5 @@ The cap bought nothing for the desktop. On that laptop the host's configuration 
 *Simulation:* `internal/engine` scenario `cpu-uncapped` against `cpu-cap-old` (the tree before: the thread's `job/` capped by its first command's class, shared by its later commands, learning from the cores it got over its whole wall). A nix client (0.5 cores), then a cargo bench build (7 cores, 580 core-seconds) and a cargo nextest (4 cores) in the same thread, and go tests in another thread: the build thread ends at 5 min uncapped and 18 min with the cap (`TestSimAJobMayUseIdleCores`).
 
 *Tests:* `internal/guard` (`TestJobLimitsFromTheLearnedClass`, `TestJobLimit`), `internal/cgroup` (`TestJL1…`, which also lifts an older cap, `TestReadCgroupCountsFrozenTime`, `TestRealJobLimits`), `internal/jobs` (`TestAFrozenRunTeachesItsDemandOverTheTimeItRan`, `TestAFrozenHoldTeachesItsDemandOverTheTimeItRan`).
+
+*Amended by V0.lift-left-cpu-caps: a cap an older fyrd left is lifted when fyrd starts, not at the next resize.*

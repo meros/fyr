@@ -49,8 +49,9 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 		b.eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: hp.stops}
 		b.eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: hp.sampler.TreeCPUTime, ThreadFrozen: hp.stops.Frozen}
 	} else {
-		hp.sampler.CLIs = mgr.CLIs // the roots never take the CLI
-		hp.groups.ThawLeftFrozen() // what the last fyrd left frozen
+		hp.sampler.CLIs = mgr.CLIs  // the roots never take the CLI
+		hp.groups.ThawLeftFrozen()  // what the last fyrd left frozen
+		hp.groups.LiftLeftCPUCaps() // the CPU caps an older fyrd wrote
 		cm := &hostload.Mechanism{Groups: hp.groups, Sampler: hp.sampler, Detector: hp.detector}
 		mech, parts, ctl = cm, cm, hp.groups
 		b.eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: hp.groups}

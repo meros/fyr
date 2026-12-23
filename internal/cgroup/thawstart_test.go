@@ -121,3 +121,40 @@ func TestThawAtShutdownThawsGuardFreezesAndPreservesFreezeAll(t *testing.T) {
 		}
 	}
 }
+
+// an older fyrd capped job/ and undeclared/ with a cpu.max that the new
+// one no longer writes and does not size again until a new command moves in;
+// at start every capped job/, undeclared/ and undeclared/u*/ is lifted to max
+// (V0.lift-left-cpu-caps). One already at max is left alone and not logged.
+func TestLiftAtStartLiftsTheCPUCapsAnOlderFyrdLeft(t *testing.T) {
+	t.Parallel()
+	o, l := fakeFS(t, "0::/"+unit+"\n")
+	tr := Setup(o)
+	td := threadOf(tr, "t_a")
+	write(t, filepath.Join(td, CLIDir, "cgroup.procs"), "10\n")
+	capped := []string{JobDir, undeclaredDir, filepath.Join(undeclaredDir, "u123")}
+	for _, d := range capped {
+		write(t, filepath.Join(td, d, "cpu.max"), "200000 100000\n")
+	}
+	ob := threadOf(tr, "t_b")
+	write(t, filepath.Join(ob, JobDir, "cpu.max"), "max 100000\n")
+
+	(&JobGroups{Tree: tr}).LiftLeftCPUCaps()
+	for _, d := range capped {
+		if got := read(t, filepath.Join(td, d, "cpu.max")); got != "max" {
+			t.Errorf("%s still capped: %q", d, got)
+		}
+	}
+	if got := read(t, filepath.Join(ob, JobDir, "cpu.max")); got != "max 100000" {
+		t.Errorf("an uncapped job/ was written: %q", got)
+	}
+	var lifted []string
+	for _, s := range l.lines {
+		if strings.HasPrefix(s, "guard: job limit lifted") {
+			lifted = append(lifted, s)
+		}
+	}
+	if len(lifted) != 3 || !strings.Contains(lifted[0], "thread=t_a") || !strings.Contains(lifted[0], "was=2cores") {
+		t.Fatalf("one line per lift: %q", lifted)
+	}
+}
