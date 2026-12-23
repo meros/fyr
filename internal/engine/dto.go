@@ -95,13 +95,11 @@ func (e *Engine) SetThreadUsage(thread string, u api.Usage) {
 
 // threadRootPrompt is why the thread's root run requests cannot ask for a
 // password on this host, read only when it has one (V0.149 (4)). Called
-// under e.mu, it reads only the value rootPrompt kept
-// (V0.root-prompt-off-lock); Tick refreshes it outside the lock.
+// under e.mu, it reads only the value rootrun kept (V0.root-prompt-off-lock);
+// Tick refreshes it outside the lock.
 func (e *Engine) threadRootPrompt(t *core.Thread) string {
 	if hasRootOffer(t) {
-		if p := e.rootShown.Load(); p != nil {
-			return *p
-		}
+		return e.RootPromptShown()
 	}
 	return ""
 }

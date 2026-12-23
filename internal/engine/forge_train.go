@@ -66,21 +66,151 @@ const (
 	TrainError     = "error"
 )
 
-// trainHost is the engine's train state. Its mu is never taken under e.mu;
-// order is read under e.mu through the atomic pointer.
-type trainHost struct {
-	mu    sync.Mutex
-	cur   *Train            // the train running now
-	last  map[string]*Train // by repo: the newest that ended
-	seen  map[string]bool   // members a train decided, by Member.Key
-	repos map[string]string // folder → owner/name, "" for none
-	// hold is, by repo, when trains may start again after the gate failed
+// MergeTrain is the host's merge-train component (V0.engine-state-extract): it
+// owns its state, settings, and lock (trainMu) separately from Engine.mu, and
+// reaches Engine only through trainHost. trainMu is never taken under Engine.mu
+// and Engine.mu is never taken under trainMu; auto-merge reads trainOrder
+// lock-free through the atomic pointer.
+type MergeTrain struct {
+	trainEngine trainHost
+	// TrainGate runs a merge train's gate (V0.merge-train); nil runs the
+	// repo's scripts/merge-queue.sh. The train reads a head's statuses and
+	// cancels its redundant runner jobs through Forge.
+	TrainGate TrainGateFunc
+
+	trainMu    sync.Mutex
+	trainCur   *Train            // the train running now
+	trainLast  map[string]*Train // by repo: the newest that ended
+	trainSeen  map[string]bool   // members a train decided, by Member.Key
+	trainRepos map[string]string // folder → owner/name, "" for none
+	// trainHold is, by repo, when trains may start again after the gate failed
 	// on main alone (V0.train-main-baseline): no member was decided, so
 	// without it the same train would run again each TrainEvery.
-	hold map[string]time.Time
-	// order is, by repo, the passed members of the newest train, in merge
+	trainHold map[string]time.Time
+	// trainOrder is, by repo, the passed members of the newest train, in merge
 	// order (auto-merge follows it), and the main it tested them on.
-	order atomic.Pointer[map[string]trainOrder]
+	trainOrder atomic.Pointer[map[string]trainOrder]
+}
+
+// trainHost is what MergeTrain asks of the engine. engineTrainHost adapts
+// *Engine to it so MergeTrain never touches Engine.mu or Engine's maps
+// directly.
+type trainHost interface {
+	allFrozen() bool
+	autoApprove(id string)
+	Apply(in core.Input) (any, error)
+	threadLocked(id string) *core.Thread
+	candidates(vouch func(*core.Change) string) (cands map[string][]mergetrain.Member, folders []string)
+	filterOpenEnded(ended []Train) []Train
+	waitSlot(ctx context.Context, owner, class string) (func(), error)
+	forge() Forge
+	sendTrains(trains []Train)
+}
+
+type engineTrainHost struct{ e *Engine }
+
+func newMergeTrain(e *Engine) *MergeTrain {
+	return &MergeTrain{trainEngine: engineTrainHost{e: e}}
+}
+
+func (h engineTrainHost) allFrozen() bool                     { return h.e.allFrozen() }
+func (h engineTrainHost) autoApprove(id string)               { h.e.autoApprove(id) }
+func (h engineTrainHost) Apply(in core.Input) (any, error)    { return h.e.Apply(in) }
+func (h engineTrainHost) threadLocked(id string) *core.Thread { return h.e.threads[id] }
+func (h engineTrainHost) forge() Forge                        { return h.e.Forge }
+
+func (h engineTrainHost) waitSlot(ctx context.Context, owner, class string) (func(), error) {
+	if h.e.Slots == nil {
+		return func() {}, nil
+	}
+	return h.e.Slots.Wait(ctx, owner, class)
+}
+
+func (h engineTrainHost) sendTrains(trains []Train) {
+	if h.e.Hub != nil {
+		h.e.Hub.Send(stream.FrameTrains, map[string]any{"trains": trains}) // an object: a front adds its host
+	}
+}
+
+func (h engineTrainHost) candidates(vouch func(*core.Change) string) (map[string][]mergetrain.Member, []string) {
+	cands := map[string][]mergetrain.Member{}
+	var folders []string
+	e := h.e
+	e.mu.Lock()
+	for _, p := range e.projects {
+		if p.Folder != "" {
+			folders = append(folders, p.Folder)
+		}
+	}
+	for _, t := range e.threads {
+		if t.ArchivedAt != nil {
+			continue
+		}
+		// A merge ask whose checks are pending is held (V0.112, HeldAsks).
+		for _, d := range slices.Concat(t.HeldAsks, t.Decisions) {
+			if d.Kind != core.DecisionEffect || d.Effect == nil || d.Effect.Action != core.FyrMerge {
+				continue
+			}
+			url, _ := d.Effect.Args["pr"].(string)
+			head, _ := d.Effect.Args["head"].(string)
+			for i := range t.Changes {
+				c := &t.Changes[i]
+				// A stacked PR lands on its parent, not main: the train's
+				// status would not hold for it (V0.merge-queue (4)).
+				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != core.PROpen || c.PR.Stacked ||
+					!core.SameHead(c.PR.Head, head) {
+					continue
+				}
+				repo := core.RepoKey(c.PR.Repo)
+				if repo == "" {
+					continue
+				}
+				m := mergetrain.Member{PR: url, Number: c.PR.Number, Head: c.PR.Head, Thread: t.ID, AskedAt: d.CreatedAt}
+				switch {
+				case c.PR.Checks == core.ChecksPending:
+				case e.autoMerge[repo] && core.CIStale(c) != "" && core.SensitiveWhy(c) == "" && vouch(c) == "":
+					// V0.fresh-ci: green on an older main; auto-merge waits for
+					// a green on current main, which the next train gives it.
+					m.Main = c.PR.Main
+					if m.Main == "" {
+						m.Main = "unread"
+					}
+				default:
+					continue
+				}
+				cands[repo] = append(cands[repo], m)
+			}
+		}
+	}
+	e.mu.Unlock()
+	return cands, folders
+}
+
+func (h engineTrainHost) filterOpenEnded(ended []Train) []Train {
+	e := h.e
+	var out []Train
+	e.mu.Lock()
+	for _, t := range ended {
+		if slices.ContainsFunc(t.Members, func(m mergetrain.Member) bool { return memberOpenLocked(e.threads[m.Thread], m) }) {
+			out = append(out, t)
+		}
+	}
+	e.mu.Unlock()
+	return out
+}
+
+// memberOpenLocked reports that m's PR is still open on the head the train
+// tested. Call it with Engine.mu held.
+func memberOpenLocked(t *core.Thread, m mergetrain.Member) bool {
+	if t == nil {
+		return false
+	}
+	for i := range t.Changes {
+		if x := t.Changes[i].PR; x != nil && x.URL == m.PR {
+			return x.State == core.PROpen && core.SameHead(x.Head, m.Head)
+		}
+	}
+	return false
 }
 
 // trainOrder is a passed train's merge order and the main it was built on.
@@ -164,7 +294,7 @@ func mainScript(ctx context.Context, dir string) (string, error) {
 
 // TrainLoop looks for a pile-up every TrainEvery and runs one train at a
 // time; between, it lets auto-merge follow the passed trains' order.
-func (e *Engine) TrainLoop(ctx context.Context) {
+func (m *MergeTrain) TrainLoop(ctx context.Context) {
 	t := time.NewTicker(TrainEvery)
 	defer t.Stop()
 	for {
@@ -172,32 +302,32 @@ func (e *Engine) TrainLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			e.TrainOnce(ctx)
+			m.TrainOnce(ctx)
 		}
 	}
 }
 
 // TrainOnce runs the first pile-up it finds as a train, to its end.
-func (e *Engine) TrainOnce(ctx context.Context) {
-	if e.allFrozen() { // V0.freeze-all: no train starts; one that runs ends as it would
+func (m *MergeTrain) TrainOnce(ctx context.Context) {
+	if m.trainEngine.allFrozen() { // V0.freeze-all: no train starts; one that runs ends as it would
 		return
 	}
-	e.nudgeTrainOrder()
-	cands, dirs := e.trainCandidates()
-	e.train.mu.Lock()
-	seen := maps.Clone(e.train.seen)
-	hold := maps.Clone(e.train.hold)
-	e.train.mu.Unlock()
+	m.nudgeTrainOrder()
+	cands, dirs := m.trainCandidates()
+	m.trainMu.Lock()
+	seen := maps.Clone(m.trainSeen)
+	hold := maps.Clone(m.trainHold)
+	m.trainMu.Unlock()
 	for _, repo := range slices.Sorted(maps.Keys(cands)) {
 		dir := dirs[repo]
 		if dir == "" || time.Now().Before(hold[repo]) {
 			continue
 		}
-		ms := mergetrain.Form(cands[repo], func(m mergetrain.Member) bool { return seen[m.Key()] })
+		ms := mergetrain.Form(cands[repo], func(mem mergetrain.Member) bool { return seen[mem.Key()] })
 		if ms == nil {
 			continue
 		}
-		e.runTrain(ctx, repo, dir, ms)
+		m.runTrain(ctx, repo, dir, ms)
 		return
 	}
 }
@@ -205,59 +335,11 @@ func (e *Engine) TrainOnce(ctx context.Context) {
 // trainCandidates are, by repo, the open PRs with an open merge ask on
 // their current head and pending checks, and each repo's checkout that
 // holds the gate script.
-func (e *Engine) trainCandidates() (map[string][]mergetrain.Member, map[string]string) {
-	cands := map[string][]mergetrain.Member{}
-	var folders []string
-	e.mu.Lock()
-	for _, p := range e.projects {
-		if p.Folder != "" {
-			folders = append(folders, p.Folder)
-		}
-	}
-	for _, t := range e.threads {
-		if t.ArchivedAt != nil {
-			continue
-		}
-		// A merge ask whose checks are pending is held (V0.112, HeldAsks).
-		for _, d := range slices.Concat(t.HeldAsks, t.Decisions) {
-			if d.Kind != core.DecisionEffect || d.Effect == nil || d.Effect.Action != core.FyrMerge {
-				continue
-			}
-			url, _ := d.Effect.Args["pr"].(string)
-			head, _ := d.Effect.Args["head"].(string)
-			for i := range t.Changes {
-				c := &t.Changes[i]
-				// A stacked PR lands on its parent, not main: the train's
-				// status would not hold for it (V0.merge-queue (4)).
-				if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || c.PR.State != core.PROpen || c.PR.Stacked ||
-					!core.SameHead(c.PR.Head, head) {
-					continue
-				}
-				repo := core.RepoKey(c.PR.Repo)
-				if repo == "" {
-					continue
-				}
-				m := mergetrain.Member{PR: url, Number: c.PR.Number, Head: c.PR.Head, Thread: t.ID, AskedAt: d.CreatedAt}
-				switch {
-				case c.PR.Checks == core.ChecksPending:
-				case e.autoMerge[repo] && core.CIStale(c) != "" && core.SensitiveWhy(c) == "" && e.trainVouchLocked(c) == "":
-					// V0.fresh-ci: green on an older main; auto-merge waits for
-					// a green on current main, which the next train gives it.
-					m.Main = c.PR.Main
-					if m.Main == "" {
-						m.Main = "unread"
-					}
-				default:
-					continue
-				}
-				cands[repo] = append(cands[repo], m)
-			}
-		}
-	}
-	e.mu.Unlock()
+func (m *MergeTrain) trainCandidates() (map[string][]mergetrain.Member, map[string]string) {
+	cands, folders := m.trainEngine.candidates(m.trainVouchLocked)
 	dirs := map[string]string{}
 	for _, f := range folders {
-		if repo := e.trainRepoOf(f); repo != "" && dirs[repo] == "" {
+		if repo := m.trainRepoOf(f); repo != "" && dirs[repo] == "" {
 			dirs[repo] = f
 		}
 	}
@@ -269,10 +351,10 @@ func (e *Engine) trainCandidates() (map[string][]mergetrain.Member, map[string]s
 // It checks origin/main, not the working tree, because origin/main's script
 // is what runTrainScript runs (V0.train-script-from-main): a checkout on an
 // old commit or another branch neither hides nor adds a repo's train.
-func (e *Engine) trainRepoOf(folder string) string {
-	e.train.mu.Lock()
-	repo, ok := e.train.repos[folder]
-	e.train.mu.Unlock()
+func (m *MergeTrain) trainRepoOf(folder string) string {
+	m.trainMu.Lock()
+	repo, ok := m.trainRepos[folder]
+	m.trainMu.Unlock()
 	if ok {
 		return repo
 	}
@@ -281,37 +363,35 @@ func (e *Engine) trainRepoOf(folder string) string {
 	if r, ok := strings.CutPrefix(originRepo(ctx, folder, mergetrain.Script), "github.com/"); ok {
 		repo = core.RepoKey(r)
 	}
-	e.train.mu.Lock()
-	if e.train.repos == nil {
-		e.train.repos = map[string]string{}
+	m.trainMu.Lock()
+	if m.trainRepos == nil {
+		m.trainRepos = map[string]string{}
 	}
-	e.train.repos[folder] = repo
-	e.train.mu.Unlock()
+	m.trainRepos[folder] = repo
+	m.trainMu.Unlock()
 	return repo
 }
 
 // runTrain runs one train to its end: the whole train, then halves of a red
 // one until the member that breaks it is found.
-func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain.Member) {
+func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []mergetrain.Member) {
 	now := time.Now()
 	tr := &Train{Repo: repo, Name: mergetrain.Name(ms), Members: ms, State: TrainWaiting, Started: now, Updated: now}
-	e.setTrain(tr, false)
-	defer e.setTrain(tr, true)
-	edit := func(f func()) { e.editTrain(f) }
+	m.setTrain(tr, false)
+	defer m.setTrain(tr, true)
+	edit := func(f func()) { m.editTrain(f) }
 	list := mergetrain.List(mergetrain.Numbers(ms))
-	e.tellTrain(ms, core.CondPending, fmt.Sprintf("in merge train %s (%s): do not push to catch up with main. Fyr posts this PR's CI (local/test) when the train passes, and tells you if it breaks", tr.Name, list))
+	m.tellTrain(ms, core.CondPending, fmt.Sprintf("in merge train %s (%s): do not push to catch up with main. Fyr posts this PR's CI (local/test) when the train passes, and tells you if it breaks", tr.Name, list))
 
 	// One heavy slot for the whole train (SPEC 8.2); the script also holds
 	// the host's gate lock.
-	if e.Slots != nil {
-		release, err := e.Slots.Wait(ctx, "train:"+repo, "test")
-		if err != nil {
-			e.trainError(tr, ms, "stopped while waiting for a heavy slot", "")
-			return
-		}
-		defer release()
+	release, err := m.trainEngine.waitSlot(ctx, "train:"+repo, "test")
+	if err != nil {
+		m.trainError(tr, ms, "stopped while waiting for a heavy slot", "")
+		return
 	}
-	gate := e.TrainGate
+	defer release()
+	gate := m.TrainGate
 	if gate == nil {
 		gate = runTrainScript
 	}
@@ -334,31 +414,31 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	res := run(ms)
 	edit(func() { tr.Main = res.Main })
 	if res.Err != nil {
-		e.trainError(tr, ms, res.Err.Error(), res.Tail)
+		m.trainError(tr, ms, res.Err.Error(), res.Tail)
 		return
 	}
 	var in []mergetrain.Member
-	for _, m := range ms {
-		if _, skip := res.Skipped[m.Number]; skip {
-			e.tellTrain([]mergetrain.Member{m}, "", "") // not tested, not to blame
+	for _, mem := range ms {
+		if _, skip := res.Skipped[mem.Number]; skip {
+			m.tellTrain([]mergetrain.Member{mem}, "", "") // not tested, not to blame
 			continue
 		}
-		if slices.Contains(res.Left, m.Number) {
-			edit(func() { tr.Left = append(tr.Left, m.Number) })
-			if m.Main != "" {
-				e.markSeen(m) // V0.fresh-ci: a stale green that conflicts waits for a push or a new main
+		if slices.Contains(res.Left, mem.Number) {
+			edit(func() { tr.Left = append(tr.Left, mem.Number) })
+			if mem.Main != "" {
+				m.markSeen(mem) // V0.fresh-ci: a stale green that conflicts waits for a push or a new main
 			}
-			e.tellTrainConflict(m, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))
+			m.tellTrainConflict(mem, fmt.Sprintf("conflicts with main or with an earlier PR of merge train %s, so the train left it out: rebase on main after %s lands", tr.Name, tr.Name))
 			continue
 		}
-		in = append(in, m)
+		in = append(in, mem)
 	}
 	if res.NoneMerged || len(in) == 0 {
 		edit(func() { tr.State, tr.Note = TrainBroke, "no PR merged cleanly" })
 		return
 	}
 	if res.OK {
-		e.trainPassed(ctx, tr, in)
+		m.trainPassed(ctx, tr, in)
 		edit(func() { tr.State = TrainPassed })
 		return
 	}
@@ -369,7 +449,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 		k := b.Next()
 		r := run(in[:k])
 		if r.Err != nil {
-			e.trainError(tr, in, r.Err.Error(), r.Tail)
+			m.trainError(tr, in, r.Err.Error(), r.Tail)
 			return
 		}
 		b.Record(k, r.OK)
@@ -377,7 +457,7 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 			edit(func() { tr.Main = r.Main })
 		}
 		if r.OK {
-			e.trainPassed(ctx, tr, in[:k])
+			m.trainPassed(ctx, tr, in[:k])
 		}
 	}
 	// Bisect takes main alone to pass. When even the first member alone
@@ -386,71 +466,71 @@ func (e *Engine) runTrain(ctx context.Context, repo, dir string, ms []mergetrain
 	if b.Culprit() == 0 {
 		r := run(nil)
 		if r.Err != nil {
-			e.trainError(tr, in, r.Err.Error(), r.Tail)
+			m.trainError(tr, in, r.Err.Error(), r.Tail)
 			return
 		}
 		if !r.OK {
-			e.train.mu.Lock()
-			if e.train.hold == nil {
-				e.train.hold = map[string]time.Time{}
+			m.trainMu.Lock()
+			if m.trainHold == nil {
+				m.trainHold = map[string]time.Time{}
 			}
-			e.train.hold[repo] = time.Now().Add(TrainMainRedHold)
-			e.train.mu.Unlock()
-			e.trainError(tr, in, fmt.Sprintf("the gate fails on main itself, or could not run on this host: no PR is to blame. No train for %v", TrainMainRedHold), r.Tail)
+			m.trainHold[repo] = time.Now().Add(TrainMainRedHold)
+			m.trainMu.Unlock()
+			m.trainError(tr, in, fmt.Sprintf("the gate fails on main itself, or could not run on this host: no PR is to blame. No train for %v", TrainMainRedHold), r.Tail)
 			return
 		}
 	}
 	bad := in[b.Culprit()]
 	prefix := mergetrain.List(mergetrain.Numbers(in[:b.Culprit()+1]))
 	edit(func() { tr.State, tr.Culprit, tr.Note = TrainBroke, bad.Number, "main + "+prefix+" fails the gate" })
-	e.markSeen(bad)
-	e.tellTrain([]mergetrain.Member{bad}, core.CondFail, fmt.Sprintf("breaks merge train %s: main + %s fails the gate, and the train without this PR passes. Run the gate on your branch rebased on main, and fix it", tr.Name, prefix))
+	m.markSeen(bad)
+	m.tellTrain([]mergetrain.Member{bad}, core.CondFail, fmt.Sprintf("breaks merge train %s: main + %s fails the gate, and the train without this PR passes. Run the gate on your branch rebased on main, and fix it", tr.Name, prefix))
 	// The members after it were not tested: they join the next train.
-	e.tellTrain(in[b.Culprit()+1:], "", "")
+	m.tellTrain(in[b.Culprit()+1:], "", "")
 }
 
 // trainPassed: the script posted local/test on each unmoved head. Each member
 // is told, then (never before) its own redundant runner jobs are cancelled.
-func (e *Engine) trainPassed(ctx context.Context, tr *Train, ms []mergetrain.Member) {
+func (m *MergeTrain) trainPassed(ctx context.Context, tr *Train, ms []mergetrain.Member) {
 	var order string
-	e.editTrain(func() {
-		for _, m := range ms {
-			if !slices.Contains(tr.Passed, m.Number) {
-				tr.Passed = append(tr.Passed, m.Number)
+	m.editTrain(func() {
+		for _, mem := range ms {
+			if !slices.Contains(tr.Passed, mem.Number) {
+				tr.Passed = append(tr.Passed, mem.Number)
 			}
 		}
 		order = mergetrain.List(tr.Passed)
 	})
-	for _, m := range ms {
-		e.markSeen(m)
+	for _, mem := range ms {
+		m.markSeen(mem)
 	}
-	e.setTrainOrder(tr)
-	e.tellTrain(ms, core.CondOK, fmt.Sprintf("passed in merge train %s; its CI is the local/test the train posted. The PRs merge in train order: %s", tr.Name, order))
-	for _, m := range ms {
-		e.cancelRedundantRuns(ctx, tr.Repo, m)
+	m.setTrainOrder(tr)
+	m.tellTrain(ms, core.CondOK, fmt.Sprintf("passed in merge train %s; its CI is the local/test the train posted. The PRs merge in train order: %s", tr.Name, order))
+	for _, mem := range ms {
+		m.cancelRedundantRuns(ctx, tr.Repo, mem)
 	}
 }
 
-// cancelRedundantRuns cancels the runner jobs of m's head that are queued or
+// cancelRedundantRuns cancels the runner jobs of mem's head that are queued or
 // running, only when Fyr reads a green local/test on that head (a cancelled
 // test without one fails the PR, V0.merge-queue).
-func (e *Engine) cancelRedundantRuns(ctx context.Context, repo string, m mergetrain.Member) {
-	f := e.Forge
+func (m *MergeTrain) cancelRedundantRuns(ctx context.Context, repo string, mem mergetrain.Member) {
+	f := m.trainEngine.forge()
 	if f == nil {
 		return
 	}
-	if st, err := f.CommitStatus(ctx, repo, m.Head, "local/test"); err != nil || st != "success" {
-		log.Printf("merge train: #%d %s has no green local/test; its runner jobs stay", m.Number, m.Head)
+	if st, err := f.CommitStatus(ctx, repo, mem.Head, "local/test"); err != nil || st != "success" {
+		log.Printf("merge train: #%d %s has no green local/test; its runner jobs stay", mem.Number, mem.Head)
 		return
 	}
-	ids, err := f.ActiveRuns(ctx, repo, m.Head)
+	ids, err := f.ActiveRuns(ctx, repo, mem.Head)
 	if err != nil {
-		log.Printf("merge train: #%d: list runs: %v", m.Number, err)
+		log.Printf("merge train: #%d: list runs: %v", mem.Number, err)
 		return
 	}
 	for _, id := range ids {
 		if err := f.CancelRun(ctx, repo, id); err != nil {
-			log.Printf("merge train: #%d: cancel run %s: %v", m.Number, id, err)
+			log.Printf("merge train: #%d: cancel run %s: %v", mem.Number, id, err)
 		}
 		select { // serialize writes (content-creation limits)
 		case <-ctx.Done():
@@ -485,77 +565,75 @@ func lastLines(s string, n int) string {
 // trainError ends the train in error. The Note carries the gate's last lines
 // (tail, its output), so the owner sees why without daemon.log
 // (V0.train-script-from-main).
-func (e *Engine) trainError(tr *Train, ms []mergetrain.Member, why, tail string) {
+func (m *MergeTrain) trainError(tr *Train, ms []mergetrain.Member, why, tail string) {
 	if t := noteTail(tail); t != "" {
 		why += ". The gate's last lines: " + t
 	}
-	e.editTrain(func() { tr.State, tr.Note = TrainError, why })
-	e.tellTrain(ms, "", "")
+	m.editTrain(func() { tr.State, tr.Note = TrainError, why })
+	m.tellTrain(ms, "", "")
 }
 
-func (e *Engine) markSeen(m mergetrain.Member) {
-	e.train.mu.Lock()
-	if e.train.seen == nil {
-		e.train.seen = map[string]bool{}
+func (m *MergeTrain) markSeen(mem mergetrain.Member) {
+	m.trainMu.Lock()
+	if m.trainSeen == nil {
+		m.trainSeen = map[string]bool{}
 	}
-	e.train.seen[m.Key()] = true
-	e.train.mu.Unlock()
+	m.trainSeen[mem.Key()] = true
+	m.trainMu.Unlock()
 }
 
 // tellTrain sets the train condition of each member's change; status ""
 // drops it.
-func (e *Engine) tellTrain(ms []mergetrain.Member, st core.CondStatus, why string) {
-	for _, m := range ms {
-		in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: m.Thread,
-			Args: core.TrainObservedArgs{PR: m.PR, Head: m.Head, Status: st, Reason: why}}
-		if _, err := e.Apply(in); err != nil {
-			log.Printf("merge train: tell #%d: %v", m.Number, err)
+func (m *MergeTrain) tellTrain(ms []mergetrain.Member, st core.CondStatus, why string) {
+	for _, mem := range ms {
+		in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: mem.Thread,
+			Args: core.TrainObservedArgs{PR: mem.PR, Head: mem.Head, Status: st, Reason: why}}
+		if _, err := m.trainEngine.Apply(in); err != nil {
+			log.Printf("merge train: tell #%d: %v", mem.Number, err)
 		}
 	}
 }
 
-// tellTrainConflict tells m's change that the train left it out for a
+// tellTrainConflict tells mem's change that the train left it out for a
 // conflict, which wakes its agent at most once per head (V0.train-notice-wake).
-func (e *Engine) tellTrainConflict(m mergetrain.Member, why string) {
-	in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: m.Thread,
-		Args: core.TrainObservedArgs{PR: m.PR, Head: m.Head, Status: core.CondFail, Reason: why, Conflict: true}}
-	if _, err := e.Apply(in); err != nil {
-		log.Printf("merge train: tell #%d: %v", m.Number, err)
+func (m *MergeTrain) tellTrainConflict(mem mergetrain.Member, why string) {
+	in := core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: mem.Thread,
+		Args: core.TrainObservedArgs{PR: mem.PR, Head: mem.Head, Status: core.CondFail, Reason: why, Conflict: true}}
+	if _, err := m.trainEngine.Apply(in); err != nil {
+		log.Printf("merge train: tell #%d: %v", mem.Number, err)
 	}
 }
 
 // editTrain changes the running train under the train lock and sends it.
-func (e *Engine) editTrain(f func()) {
-	e.train.mu.Lock()
+func (m *MergeTrain) editTrain(f func()) {
+	m.trainMu.Lock()
 	f()
-	if e.train.cur != nil {
-		e.train.cur.Updated = time.Now()
+	if m.trainCur != nil {
+		m.trainCur.Updated = time.Now()
 	}
-	e.train.mu.Unlock()
-	e.sendTrains()
+	m.trainMu.Unlock()
+	m.sendTrains()
 }
 
-func (e *Engine) sendTrains() {
-	if e.Hub != nil {
-		e.Hub.Send(stream.FrameTrains, map[string]any{"trains": e.TrainState()}) // an object: a front adds its host
-	}
+func (m *MergeTrain) sendTrains() {
+	m.trainEngine.sendTrains(m.TrainState())
 }
 
 // setTrain records tr as the running train, or as ended, and sends it.
-func (e *Engine) setTrain(tr *Train, ended bool) {
-	e.train.mu.Lock()
+func (m *MergeTrain) setTrain(tr *Train, ended bool) {
+	m.trainMu.Lock()
 	tr.Updated = time.Now()
 	if ended {
-		e.train.cur = nil
-		if e.train.last == nil {
-			e.train.last = map[string]*Train{}
+		m.trainCur = nil
+		if m.trainLast == nil {
+			m.trainLast = map[string]*Train{}
 		}
-		e.train.last[tr.Repo] = tr
+		m.trainLast[tr.Repo] = tr
 	} else {
-		e.train.cur = tr
+		m.trainCur = tr
 	}
-	e.train.mu.Unlock()
-	e.sendTrains()
+	m.trainMu.Unlock()
+	m.sendTrains()
 }
 
 // TrainShown is how long an ended train stays on the fronts.
@@ -565,46 +643,24 @@ const TrainShown = 2 * time.Hour
 // that ended within TrainShown and still have a member open on the head the
 // train tested (V0.train-home): once every member merged, closed or moved on,
 // the train has nothing left to say.
-func (e *Engine) TrainState() []Train {
-	e.train.mu.Lock()
+func (m *MergeTrain) TrainState() []Train {
+	m.trainMu.Lock()
 	var out, ended []Train
-	if e.train.cur != nil {
-		out = append(out, cloneTrain(e.train.cur))
+	if m.trainCur != nil {
+		out = append(out, cloneTrain(m.trainCur))
 	}
-	for _, repo := range slices.Sorted(maps.Keys(e.train.last)) {
-		t := e.train.last[repo]
-		if time.Since(t.Updated) < TrainShown && (e.train.cur == nil || e.train.cur.Repo != repo) {
+	for _, repo := range slices.Sorted(maps.Keys(m.trainLast)) {
+		t := m.trainLast[repo]
+		if time.Since(t.Updated) < TrainShown && (m.trainCur == nil || m.trainCur.Repo != repo) {
 			ended = append(ended, cloneTrain(t))
 		}
 	}
-	e.train.mu.Unlock()
-	if len(ended) == 0 {
+	m.trainMu.Unlock()
+	if len(ended) == 0 || m.trainEngine == nil {
 		return out
 	}
-	// e.mu after the train lock is released: train.mu is never taken under e.mu.
-	e.mu.Lock()
-	for _, t := range ended {
-		if slices.ContainsFunc(t.Members, e.memberOpenLocked) {
-			out = append(out, t)
-		}
-	}
-	e.mu.Unlock()
-	return out
-}
-
-// memberOpenLocked reports that m's PR is still open on the head the train
-// tested. Call it with e.mu held.
-func (e *Engine) memberOpenLocked(m mergetrain.Member) bool {
-	t := e.threads[m.Thread]
-	if t == nil {
-		return false
-	}
-	for i := range t.Changes {
-		if x := t.Changes[i].PR; x != nil && x.URL == m.PR {
-			return x.State == core.PROpen && core.SameHead(x.Head, m.Head)
-		}
-	}
-	return false
+	// Engine.mu after trainMu is released: trainMu is never taken under Engine.mu.
+	return append(out, m.trainEngine.filterOpenEnded(ended)...)
 }
 
 func cloneTrain(t *Train) Train {
@@ -614,64 +670,64 @@ func cloneTrain(t *Train) Train {
 }
 
 // setTrainOrder publishes tr's passed members as its repo's merge order.
-func (e *Engine) setTrainOrder(tr *Train) {
+func (m *MergeTrain) setTrainOrder(tr *Train) {
 	next := map[string]trainOrder{}
-	if p := e.train.order.Load(); p != nil {
+	if p := m.trainOrder.Load(); p != nil {
 		next = maps.Clone(*p)
 	}
 	var ms []mergetrain.Member
-	e.train.mu.Lock()
-	defer e.train.mu.Unlock()
+	m.trainMu.Lock()
+	defer m.trainMu.Unlock()
 	for _, n := range tr.Passed {
-		for _, m := range tr.Members {
-			if m.Number == n {
-				ms = append(ms, m)
+		for _, mem := range tr.Members {
+			if mem.Number == n {
+				ms = append(ms, mem)
 			}
 		}
 	}
 	next[tr.Repo] = trainOrder{Main: tr.Main, Members: ms}
-	e.train.order.Store(&next)
+	m.trainOrder.Store(&next)
 }
 
-// trainHoldsLocked reports that auto-merge must wait with the merge ask d of
-// t: its PR passed in a train and an earlier member of that train is still
+// trainHoldsLocked reports that auto-merge must wait with the merge ask d:
+// its PR passed in a train and an earlier member of that train is still
 // open on the head the train tested, with its merge ask open. Call it with
-// e.mu held; it takes no other lock.
-func (e *Engine) trainHoldsLocked(repo string, d core.Decision) bool {
-	p := e.train.order.Load()
+// Engine.mu held; it takes no other lock.
+func (m *MergeTrain) trainHoldsLocked(repo string, d core.Decision) bool {
+	p := m.trainOrder.Load()
 	if p == nil || d.Effect == nil {
 		return false
 	}
 	url, _ := d.Effect.Args["pr"].(string)
 	order := (*p)[core.RepoKey(repo)].Members
-	at := slices.IndexFunc(order, func(m mergetrain.Member) bool { return m.PR == url })
-	for _, m := range order[:max(at, 0)] {
-		if e.mergeAskOpenLocked(m) {
+	at := slices.IndexFunc(order, func(mem mergetrain.Member) bool { return mem.PR == url })
+	for _, mem := range order[:max(at, 0)] {
+		if m.mergeAskOpenLocked(mem) {
 			return true
 		}
 	}
 	return false
 }
 
-// mergeAskOpenLocked: m's PR is open on the head the train tested and has
-// an open merge ask. Call it with e.mu held.
-func (e *Engine) mergeAskOpenLocked(m mergetrain.Member) bool {
-	t := e.threads[m.Thread]
+// mergeAskOpenLocked: mem's PR is open on the head the train tested and has
+// an open merge ask. Call it with Engine.mu held.
+func (m *MergeTrain) mergeAskOpenLocked(mem mergetrain.Member) bool {
+	t := m.trainEngine.threadLocked(mem.Thread)
 	if t == nil {
 		return false
 	}
 	open := false
 	for i := range t.Changes {
 		c := &t.Changes[i]
-		if c.PR != nil && c.PR.URL == m.PR {
-			open = c.PR.State == core.PROpen && core.SameHead(c.PR.Head, m.Head)
+		if c.PR != nil && c.PR.URL == mem.PR {
+			open = c.PR.State == core.PROpen && core.SameHead(c.PR.Head, mem.Head)
 		}
 	}
 	if !open {
 		return false
 	}
 	for _, d := range slices.Concat(t.HeldAsks, t.Decisions) {
-		if d.Kind == core.DecisionEffect && d.Effect != nil && d.Effect.Action == core.FyrMerge && d.Effect.Args["pr"] == m.PR {
+		if d.Kind == core.DecisionEffect && d.Effect != nil && d.Effect.Action == core.FyrMerge && d.Effect.Args["pr"] == mem.PR {
 			return true
 		}
 	}
@@ -680,21 +736,21 @@ func (e *Engine) mergeAskOpenLocked(m mergetrain.Member) bool {
 
 // nudgeTrainOrder runs auto-merge again on the threads of the trains' passed
 // members: a member it held may go now that the one before it merged.
-func (e *Engine) nudgeTrainOrder() {
-	p := e.train.order.Load()
+func (m *MergeTrain) nudgeTrainOrder() {
+	p := m.trainOrder.Load()
 	if p == nil {
 		return
 	}
 	var ids []string
 	for _, o := range *p {
-		for _, m := range o.Members {
-			if !slices.Contains(ids, m.Thread) {
-				ids = append(ids, m.Thread)
+		for _, mem := range o.Members {
+			if !slices.Contains(ids, mem.Thread) {
+				ids = append(ids, mem.Thread)
 			}
 		}
 	}
 	for _, id := range ids {
-		e.autoApprove(id)
+		m.trainEngine.autoApprove(id)
 	}
 }
 
@@ -703,15 +759,15 @@ func (e *Engine) nudgeTrainOrder() {
 // current head, and main has moved since the train's build only by the
 // merges of the members before c, so main + c is the tree the gate tested.
 // It walks back from main through those members' merge commits (each one's
-// first parent is main before it) to the train's main. Call it with e.mu
+// first parent is main before it) to the train's main. Call it with Engine.mu
 // held.
-func (e *Engine) trainVouchLocked(c *core.Change) string {
-	p := e.train.order.Load()
+func (m *MergeTrain) trainVouchLocked(c *core.Change) string {
+	p := m.trainOrder.Load()
 	if p == nil || c == nil || c.PR == nil || c.PR.Main == "" {
 		return ""
 	}
 	o := (*p)[core.RepoKey(c.PR.Repo)]
-	at := slices.IndexFunc(o.Members, func(m mergetrain.Member) bool { return m.PR == c.PR.URL })
+	at := slices.IndexFunc(o.Members, func(mem mergetrain.Member) bool { return mem.PR == c.PR.URL })
 	if o.Main == "" || at < 0 || !core.SameHead(c.PR.Head, o.Members[at].Head) {
 		return ""
 	}
@@ -721,8 +777,8 @@ func (e *Engine) trainVouchLocked(c *core.Change) string {
 			return c.PR.Main
 		}
 		var parent string
-		for _, m := range o.Members[:at] {
-			if x := e.mergedPRLocked(m); x != nil && x.MergeSHA != "" && core.SameHead(cur, x.MergeSHA) {
+		for _, mem := range o.Members[:at] {
+			if x := m.mergedPRLocked(mem); x != nil && x.MergeSHA != "" && core.SameHead(cur, x.MergeSHA) {
 				parent = x.MergeParent
 			}
 		}
@@ -737,23 +793,23 @@ func (e *Engine) trainVouchLocked(c *core.Change) string {
 	return ""
 }
 
-// mergedPRLocked is m's PR when it merged, else nil. Call it with e.mu held.
-func (e *Engine) mergedPRLocked(m mergetrain.Member) *core.PR {
-	t := e.threads[m.Thread]
+// mergedPRLocked is mem's PR when it merged, else nil. Call it with Engine.mu held.
+func (m *MergeTrain) mergedPRLocked(mem mergetrain.Member) *core.PR {
+	t := m.trainEngine.threadLocked(mem.Thread)
 	if t == nil {
 		return nil
 	}
 	for i := range t.Changes {
-		if x := t.Changes[i].PR; x != nil && x.URL == m.PR && x.Merged() {
+		if x := t.Changes[i].PR; x != nil && x.URL == mem.PR && x.Merged() {
 			return x
 		}
 	}
 	return nil
 }
 
-// trainVouches are the train observations that vouch for the stale greens
-// of t's merge asks (V0.fresh-ci). Call it with e.mu held.
-func (e *Engine) trainVouchesLocked(t *core.Thread) []core.Input {
+// trainVouchesLocked are the train observations that vouch for the stale greens
+// of t's merge asks (V0.fresh-ci). Call it with Engine.mu held.
+func (m *MergeTrain) trainVouchesLocked(t *core.Thread) []core.Input {
 	var out []core.Input
 	for _, d := range t.Decisions {
 		if d.Effect == nil || d.Effect.Action != core.FyrMerge {
@@ -765,7 +821,7 @@ func (e *Engine) trainVouchesLocked(t *core.Thread) []core.Input {
 			if c.PR == nil || c.PR.URL != url || c.Phase.Ended() || core.CIStale(c) == "" {
 				continue
 			}
-			if main := e.trainVouchLocked(c); main != "" {
+			if main := m.trainVouchLocked(c); main != "" {
 				out = append(out, core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindTrainObserved, Thread: t.ID,
 					Args: core.TrainObservedArgs{PR: url, Head: c.PR.Head, Fresh: main}})
 			}

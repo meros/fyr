@@ -1,5 +1,7 @@
 # V0.guard-component: the heavy gate, the memory guard, the slots, subagent admission and reruns are one component, the engine's Guard
 
+*Amended by V0.engine-state-extract: `rootrun.Root` and `MergeTrain` follow the same component pattern, and `TestEngineFieldAndMethodCeilings` ratchets `Engine`'s size.*
+
 → amends V0.engine-loadrt and V0.182 in where code lives, not in what it does. No rule change.
 
 Why: the load state was already one struct (`loadRT`), but its about 90 methods were still methods of `Engine`, so any of them could reach any of the engine's state, and nothing showed what the guard needs from the engine.
