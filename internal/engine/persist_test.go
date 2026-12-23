@@ -159,7 +159,7 @@ func TestRerunWaitSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	e, st, dir := openEngine(t)
 	now := time.Now().UTC().Truncate(time.Second)
-	e.SetNow(func() time.Time { return now })
+	e.SetNow(func() time.Time { return readClock(&now) })
 	p := slots.Open(3, st)
 	e.UseSlots(p)
 	th := runningThreads(t, e, 3)
@@ -174,17 +174,17 @@ func TestRerunWaitSurvivesRestart(t *testing.T) {
 	if got := e.HeavyGate(HeavyCall{Thread: a, Class: "go test ./...", ToolUse: "a1"}); got != "" {
 		t.Fatal(got)
 	}
-	now = now.Add(time.Minute)
+	setClock(&now, now.Add(time.Minute))
 	if got := e.HeavyGate(HeavyCall{Thread: b, Class: "make test", ToolUse: "b1"}); got != "" {
 		t.Fatal(got)
 	}
-	now = now.Add(time.Minute)
+	setClock(&now, now.Add(time.Minute))
 	if got := e.HeavyGate(HeavyCall{Thread: c, Class: "make test", ToolUse: "c1"}); got != "" {
 		t.Fatal(got)
 	}
 	free = 0.04
 	e.Tick() // kills c (newest)
-	now = now.Add(time.Second)
+	setClock(&now, now.Add(time.Second))
 	e.Tick() // kills b (next newest)
 	if !e.RerunWaiting(b) || !e.RerunWaiting(c) {
 		t.Fatalf("setup: waiting b=%t c=%t", e.RerunWaiting(b), e.RerunWaiting(c))

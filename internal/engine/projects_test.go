@@ -264,8 +264,10 @@ func TestHomeFolderThreadHasNoProject(t *testing.T) {
 	os.MkdirAll(home, 0o755)
 	t.Setenv("HOME", home)
 	r := h.cmd("thread.create", "", core.Args{"cwd": home + "/", "text": "x"})
-	if id := h.e.threads[r.ThreadID].ProjectID; id != "" {
-		t.Fatalf("a thread in the home folder got a project: %+v", h.e.projects[id])
+	// Read through e.Thread, under the engine's lock: the agent's first
+	// effect goroutine may be committing this thread at the same moment.
+	if th, _ := h.e.Thread(r.ThreadID); th.ProjectID != "" {
+		t.Fatalf("a thread in the home folder got a project: %+v", projectOf(h.e, r.ThreadID))
 	}
 	if n := len(h.e.Projects()); n != 0 {
 		t.Fatalf("a project was made for the home folder: %d", n)
