@@ -1,9 +1,13 @@
 package access
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
 // V0.access-classes (decision 0042 rule 2): what the table does not name is
-// write, and the method decides nothing.
+// write. The routes' cases are TestWhatNoRouteServesIsWrite (front), where
+// the real muxes are.
 func TestWhatIsNotInTheTableIsWrite(t *testing.T) {
 	for _, c := range []struct {
 		got, want Class
@@ -12,16 +16,6 @@ func TestWhatIsNotInTheTableIsWrite(t *testing.T) {
 		{Kind("thread.markSeen"), View, "a read mark"},
 		{Kind("pr.merge"), Write, "a merge"},
 		{Kind("thread.somethingNew"), Write, "a kind nobody classified"},
-		{HostRoute("GET", "/api/state"), Read, "the state"},
-		{HostRoute("POST", "/api/threads/t_1/files/stat"), Read, "a POST that reads"},
-		{HostRoute("POST", "/api/board/visit"), View, "a POST that changes the view"},
-		{HostRoute("POST", "/api/command"), ByKind, "a command"},
-		{HostRoute("GET", "/api/command"), Write, "a method the route does not take"},
-		{HostRoute("PUT", "/api/state"), Write, "another method on a read's path"},
-		{HostRoute("GET", "/api/nothing/here"), Write, "a route nobody classified"},
-		{FrontRoute("POST", "/api/front/push/prefs"), View, "this device's push prefs"},
-		{FrontRoute("POST", "/api/front/peer/join"), Trust, "joining an install"},
-		{FrontRoute("POST", "/api/front/auth/readonly"), Trust, "a read-only switch"},
 		{Kind("front.hostId"), Trust, "trusting an install under a host's name"},
 	} {
 		if c.got != c.want {
@@ -37,3 +31,33 @@ func TestWhatIsNotInTheTableIsWrite(t *testing.T) {
 		t.Error("an unlocked client is allowed read, view and write, never trust")
 	}
 }
+
+// A Mux classes a request by the route that serves it: the method decides
+// nothing by itself, and what no route serves is write.
+func TestMuxClassesByTheRouteThatServes(t *testing.T) {
+	m := NewMux()
+	m.HandleFunc("GET /a/{id}", Read, nil2)
+	m.HandleFunc("POST /a/{id}/stat", Read, nil2)
+	m.HandleFunc("POST /cmd", ByKind, nil2)
+	for _, c := range []struct {
+		method, path string
+		want         Class
+	}{
+		{"GET", "/a/1", Read},
+		{"POST", "/a/1/stat", Read},
+		{"POST", "/cmd", ByKind},
+		{"GET", "/cmd", Write},
+		{"PUT", "/a/1", Write},
+		{"GET", "/nothing", Write},
+		{"GET", "a/1", Read},
+	} {
+		if got := m.Class(c.method, c.path); got != c.want {
+			t.Errorf("%s %s: %s (want %s)", c.method, c.path, got, c.want)
+		}
+	}
+	if got := m.Patterns(); len(got) != 3 || got[0] != "GET /a/{id}" {
+		t.Errorf("patterns: %v", got)
+	}
+}
+
+func nil2(http.ResponseWriter, *http.Request) {}

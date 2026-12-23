@@ -17,6 +17,7 @@ import (
 	"github.com/meros/fyr/internal/identity"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/peerwire"
+	"github.com/meros/fyr/internal/server"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/store"
 )
@@ -155,7 +156,7 @@ func startFront(ctx context.Context, p frontParts, ps *peerwire.Side, host peerw
 	// The front's device data (push keys and subscriptions) stays in this
 	// machine's database, where the host kept it before V0.54.
 	fr := front.New(front.Options{ID: id, ForwardPorts: p.cfg.forwardPorts(), Name: p.name, BuildID: BuildID(), OwnerLogin: p.cfg.OwnerLogin, OwnerFn: ps.OwnerLogin, Peer: ps.Env(), ConfigNote: p.cfg.watch.Note, Web: p.webFS,
-		Push: newPusher(p.st), CacheDir: filepath.Join(p.data, "front"), Store: p.st, Auth: p.auth, Tailnet: tailnetNodes(p.cfg),
+		Push: newPusher(p.st), HostRoutes: server.Routes(), CacheDir: filepath.Join(p.data, "front"), Store: p.st, Auth: p.auth, Tailnet: tailnetNodes(p.cfg),
 		OwnerRoutes: ps.OwnerRoutes,
 		HostBusy:    p.busy,
 		WellKnown:   wellKnownNow}, p.hosts)

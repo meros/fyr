@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/httpguard"
@@ -80,12 +81,14 @@ func (f *Front) lockState(r *http.Request, client string) LockState {
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
-// passkeyAPI is the client's own passkey ceremonies. The owner's two
+// passkeyAPI is the client's own passkey ceremonies. Each changes only its
+// own record and checks what it needs itself (class view): setting up the
+// unlock needs a full client's allow, the unlock a passkey. The owner's two
 // switches of a client's unlock are deviceOps.
-func (f *Front) passkeyAPI(mux muxer, need browserGuard) {
+func (f *Front) passkeyAPI(mux *access.Mux, need browserGuard) {
 	st := f.opt.Auth
 	refuse := func(w http.ResponseWriter, code int, err error) { api.Fail(w, code, err.Error()) }
-	mux.HandleFunc("POST /api/front/auth/passkey/challenge", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/auth/passkey/challenge", access.View, func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {
 			return
@@ -169,7 +172,7 @@ func (f *Front) passkeyAPI(mux muxer, need browserGuard) {
 			api.Fail(w, http.StatusBadRequest, "purpose is enrol, unlock or confirm")
 		}
 	})
-	mux.HandleFunc("POST /api/front/auth/passkey/enrol", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/auth/passkey/enrol", access.View, func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := need(w, r); !ok {
 			return
 		}
@@ -189,7 +192,7 @@ func (f *Front) passkeyAPI(mux muxer, need browserGuard) {
 		log.Printf("auth: %s set up its unlock for %s", DeviceOf(r).Name, pk.RPID)
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "synced": pk.Synced})
 	})
-	mux.HandleFunc("POST /api/front/auth/unlock", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/auth/unlock", access.View, func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {
 			return
@@ -212,7 +215,7 @@ func (f *Front) passkeyAPI(mux muxer, need browserGuard) {
 	})
 	// V0.passkey-step-up: a full client confirms with its passkey, and may
 	// change who is trusted for the step-up time.
-	mux.HandleFunc("POST /api/front/auth/confirm", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/auth/confirm", access.View, func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {
 			return
@@ -233,7 +236,7 @@ func (f *Front) passkeyAPI(mux muxer, need browserGuard) {
 		log.Printf("auth: %s confirmed with its passkey until %s", p.ID, until.Format(time.TimeOnly))
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "until": until.UTC()})
 	})
-	mux.HandleFunc("POST /api/front/auth/lock", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/auth/lock", access.View, func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := need(w, r); !ok {
 			return
 		}

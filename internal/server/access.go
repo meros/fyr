@@ -2,14 +2,18 @@ package server
 
 // V0.access-classes (decision 0042 rule 2, Amendment 1 (5)): a caller that
 // may only read and change its own view is refused a write, by the class the
-// one table (internal/access) gives the route and the command.
+// route is registered with (routes) and the command's (internal/access).
 
 import (
 	"context"
 	"net/http"
+	"sync"
 
 	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/api"
+	"github.com/meros/fyr/internal/attach"
+	"github.com/meros/fyr/internal/hostfs"
+	"github.com/meros/fyr/internal/provider"
 )
 
 type readOnlyKey struct{}
@@ -68,7 +72,7 @@ func allowRoute(w http.ResponseWriter, r *http.Request) bool {
 	if !ok {
 		return true
 	}
-	if c := access.HostRoute(r.Method, r.URL.Path); c == access.ByKind || g.allows(c) {
+	if c := Routes().Class(r.Method, r.URL.Path); c == access.ByKind || g.allows(c) {
 		return true
 	}
 	api.WriteJSON(w, http.StatusForbidden, g.refusal)
@@ -85,25 +89,17 @@ func allowKind(w http.ResponseWriter, r *http.Request, kind string) bool {
 	return false
 }
 
-// routeMux is a ServeMux that remembers its patterns, so a test walks every
-// route of the host against the table.
-type routeMux struct {
-	*http.ServeMux
-	patterns []string
-}
+// Routes is the host protocol with every optional part on, /mcp included:
+// each route with the class it is registered with in routes. The host's gate
+// and a front that forwards a host's call read a request's class here, so a
+// host given fewer parts classes a call alike. Its handlers never run.
+func Routes() *access.Mux { return protocol() }
 
-func (m *routeMux) Handle(p string, h http.Handler) {
-	m.patterns = append(m.patterns, p)
-	m.ServeMux.Handle(p, h)
-}
-
-func (m *routeMux) HandleFunc(p string, h func(http.ResponseWriter, *http.Request)) {
-	m.patterns = append(m.patterns, p)
-	m.ServeMux.HandleFunc(p, h)
-}
-
-// RoutePatterns lists the patterns of the host protocol, the agents' /mcp
-// included.
-func (s *Server) RoutePatterns() []string {
-	return s.routes(true).(*routeMux).patterns
-}
+var protocol = sync.OnceValue(func() *access.Mux {
+	return (&Server{
+		Attach:    &attach.Store{},
+		FS:        &hostfs.FS{},
+		Providers: (*provider.Registry)(nil),
+		MCP:       http.NotFoundHandler(),
+	}).routes(true)
+})

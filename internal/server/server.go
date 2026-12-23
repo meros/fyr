@@ -224,46 +224,53 @@ type linkInfo struct {
 
 // routes is the host protocol; mcp adds the agents' endpoint, which only the
 // main port serves.
-func (s *Server) routes(mcp bool) http.Handler {
-	mux := &routeMux{ServeMux: http.NewServeMux()}
-	mux.HandleFunc("GET /api/state", s.state)
-	mux.HandleFunc("GET /api/stream", s.stream)
-	mux.HandleFunc("GET /api/threads/{id}", s.thread)
-	mux.HandleFunc("GET /api/threads/{id}/events", s.events)
-	mux.HandleFunc("GET /api/threads/{id}/events/{seq}", s.fullEvent)
-	mux.HandleFunc("GET /api/threads/{id}/changes", s.changes)
-	mux.HandleFunc("POST /api/threads/{id}/files/stat", s.filesStat) // V0.message-links-files
-	mux.HandleFunc("GET /api/threads/{id}/files", s.file)
-	mux.HandleFunc("GET /api/threads/{id}/ports", s.ports) // V0.forwarded-ports
-	mux.HandleFunc("POST /api/threads/{id}/forward/{port}", s.forward)
-	mux.HandleFunc("GET /api/threads/{id}/pr", s.prDetail)
-	mux.HandleFunc("GET /api/threads/{id}/handover", s.handoverPlan)
-	mux.HandleFunc("POST /api/threads/{id}/handover/export", s.handoverExport)
-	mux.HandleFunc("POST /api/threads/handover/import", s.handoverImport)
-	mux.HandleFunc("GET /api/threads/{id}/commands", s.threadCommands)
-	mux.HandleFunc("POST /api/threads/{id}/focus", s.focus)
-	mux.HandleFunc("GET /api/commands", s.folderCommands)
-	mux.HandleFunc("POST /api/command", s.command)
-	mux.HandleFunc("POST /api/threads/{id}/root/begin", s.rootBegin)                                                             // V0.root-run
-	mux.HandleFunc("GET /api/root", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.RootInfo()) }) // V0.root-any-host
-	mux.HandleFunc("POST /api/root/offer", s.rootOffer)
-	mux.HandleFunc("POST /api/root/ask", s.rootAsk)
-	mux.HandleFunc("POST /api/root/forget", s.rootForget) // V0.root-run: at a client's sign-out
-	mux.HandleFunc("GET /api/quota", s.quota)
-	mux.HandleFunc("GET /api/usage", s.usage)
-	mux.HandleFunc("GET /api/usage/overhead", s.usageOverhead)
-	mux.HandleFunc("GET /api/usage/quota", s.usageQuota)
-	mux.HandleFunc("GET /api/load", s.load)
-	mux.HandleFunc("GET /api/threads/{id}/load", s.threadLoad)
-	mux.HandleFunc("POST /api/board/visit", s.boardVisit)
-	mux.HandleFunc("POST /api/search", api.Handle(1<<20, api.ShapeError, s.search))
+func (s *Server) routes(mcp bool) *access.Mux {
+	mux := access.NewMux()
+	mux.HandleFunc("GET /api/state", access.Read, s.state)
+	mux.HandleFunc("GET /api/stream", access.Read, s.stream)
+	mux.HandleFunc("GET /api/threads/{id}", access.Read, s.thread)
+	mux.HandleFunc("GET /api/threads/{id}/events", access.Read, s.events)
+	mux.HandleFunc("GET /api/threads/{id}/events/{seq}", access.Read, s.fullEvent)
+	mux.HandleFunc("GET /api/threads/{id}/changes", access.Read, s.changes)
+	mux.HandleFunc("POST /api/threads/{id}/files/stat", access.Read, s.filesStat) // V0.message-links-files: a stat of paths a message names
+	mux.HandleFunc("GET /api/threads/{id}/files", access.Read, s.file)
+	mux.HandleFunc("GET /api/threads/{id}/ports", access.Read, s.ports)              // V0.forwarded-ports
+	mux.HandleFunc("POST /api/threads/{id}/forward/{port}", access.Write, s.forward) // a dev server can change anything (0042 Amendment 1 (4))
+	mux.HandleFunc("GET /api/threads/{id}/pr", access.Read, s.prDetail)
+	mux.HandleFunc("GET /api/threads/{id}/handover", access.Read, s.handoverPlan)
+	mux.HandleFunc("POST /api/threads/{id}/handover/export", access.Write, s.handoverExport)
+	mux.HandleFunc("POST /api/threads/handover/import", access.Write, s.handoverImport)
+	mux.HandleFunc("GET /api/threads/{id}/commands", access.Read, s.threadCommands)
+	mux.HandleFunc("POST /api/threads/{id}/focus", access.View, s.focus)
+	mux.HandleFunc("GET /api/commands", access.Read, s.folderCommands)
+	mux.HandleFunc("POST /api/command", access.ByKind, s.command)
+	// V0.root-run: root/begin asks the root helper for a challenge over a Run
+	// as root card's script. It runs nothing and changes no record; the press
+	// that carries the passkey's answer is the write (access.RootProof).
+	mux.HandleFunc("POST /api/threads/{id}/root/begin", access.View, s.rootBegin)
+	// V0.root-any-host: an offered key approves nothing until root's password
+	// adds it, so a locked phone may send its own; the prompt for that
+	// password shows on this host's screen, so asking for it is a write.
+	mux.HandleFunc("GET /api/root", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.RootInfo()) }) // V0.root-any-host
+	mux.HandleFunc("POST /api/root/offer", access.View, s.rootOffer)
+	mux.HandleFunc("POST /api/root/ask", access.Write, s.rootAsk)
+	mux.HandleFunc("POST /api/root/forget", access.Write, s.rootForget) // V0.root-run: at a client's sign-out
+	mux.HandleFunc("GET /api/quota", access.Read, s.quota)
+	mux.HandleFunc("GET /api/usage", access.Read, s.usage)
+	mux.HandleFunc("GET /api/usage/overhead", access.Read, s.usageOverhead)
+	mux.HandleFunc("GET /api/usage/quota", access.Read, s.usageQuota)
+	mux.HandleFunc("GET /api/load", access.Read, s.load)
+	mux.HandleFunc("GET /api/threads/{id}/load", access.Read, s.threadLoad)
+	mux.HandleFunc("POST /api/board/visit", access.View, s.boardVisit)
+	mux.HandleFunc("POST /api/search", access.Write, api.Handle( // runs a model
+		1<<20, api.ShapeError, s.search))
 	// V0.102: the repos and the owner's auto-merge setting of each.
-	mux.HandleFunc("GET /api/autoMerge", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoMergeRepos()) })
-	mux.HandleFunc("GET /api/systemAgents", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.SystemAgentsView()) }) // V0.115
+	mux.HandleFunc("GET /api/autoMerge", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoMergeRepos()) })
+	mux.HandleFunc("GET /api/systemAgents", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.SystemAgentsView()) }) // V0.115
 	// V0.111: the owner's auto-deploy setting.
-	mux.HandleFunc("GET /api/autoDeploy", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoDeploy()) })
+	mux.HandleFunc("GET /api/autoDeploy", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Engine.AutoDeploy()) })
 	// Decision 0037: the host's setup wizard checks (real host state, never a stored flag).
-	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/setup", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		if s.Setup == nil {
 			api.WriteJSON(w, 200, map[string]any{"ready": true, "done": 0, "total": 0, "steps": []any{}})
 			return
@@ -271,14 +278,14 @@ func (s *Server) routes(mcp bool) http.Handler {
 		api.WriteJSON(w, 200, s.Setup(r.Context()))
 	})
 	// V0.126 (#151): the update record and the logs kept with each build.
-	mux.HandleFunc("GET /api/updates", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/updates", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		if s.Updates == nil {
 			api.WriteJSON(w, 200, map[string]any{"updates": []any{}})
 			return
 		}
 		api.WriteJSON(w, 200, s.Updates())
 	})
-	mux.HandleFunc("GET /api/updates/{build}/{name}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/updates/{build}/{name}", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		if s.UpdateLog == nil {
 			http.NotFound(w, r)
 			return
@@ -292,25 +299,25 @@ func (s *Server) routes(mcp bool) http.Handler {
 		w.Write(b)
 	})
 	// #42: the profiles alone, for the client after a provider changed.
-	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.profiles()) })
+	mux.HandleFunc("GET /api/profiles", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.profiles()) })
 	if s.Providers != nil {
-		mux.HandleFunc("GET /api/providers", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Providers.List()) })
-		mux.HandleFunc("GET /api/providers/found", func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Providers.Found()) })
+		mux.HandleFunc("GET /api/providers", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Providers.List()) })
+		mux.HandleFunc("GET /api/providers/found", access.Read, func(w http.ResponseWriter, r *http.Request) { api.WriteJSON(w, 200, s.Providers.Found()) })
 	}
 	// V0.116: a project's image icon.
-	mux.HandleFunc("GET /api/projects/{id}/icon", s.projectIcon)
-	mux.HandleFunc("POST /api/projects/{id}/icon", s.projectIconUpload)
+	mux.HandleFunc("GET /api/projects/{id}/icon", access.Read, s.projectIcon)
+	mux.HandleFunc("POST /api/projects/{id}/icon", access.Write, s.projectIconUpload)
 	if s.Attach != nil {
-		mux.HandleFunc("POST /api/attachments", s.upload)
-		mux.HandleFunc("GET /api/attachments/{id}", s.download)
-		mux.HandleFunc("GET /api/previews/{id}", s.preview)
-		mux.HandleFunc("GET /api/previews/{id}/{path...}", s.previewFile)
+		mux.HandleFunc("POST /api/attachments", access.Write, s.upload)
+		mux.HandleFunc("GET /api/attachments/{id}", access.Read, s.download)
+		mux.HandleFunc("GET /api/previews/{id}", access.Read, s.preview)
+		mux.HandleFunc("GET /api/previews/{id}/{path...}", access.Read, s.previewFile)
 	}
 	if s.FS != nil {
 		s.fsRoutes(mux)
 	}
 	if s.MCP != nil && mcp {
-		mux.Handle("/mcp", s.MCP)
+		mux.Handle("/mcp", access.Write, s.MCP) // the agents' endpoint; never a client's
 	}
 	return mux
 }
@@ -1001,8 +1008,8 @@ const maxZoomPage = 8 << 20
 
 // fsRoutes are the host folder picker's calls (SPEC 0.5 V0.42): read-only
 // except mkdir, confined to the owner's home folder; a refused path is 400.
-func (s *Server) fsRoutes(mux *routeMux) {
-	mux.HandleFunc("GET /api/fs/list", func(w http.ResponseWriter, r *http.Request) {
+func (s *Server) fsRoutes(mux *access.Mux) {
+	mux.HandleFunc("GET /api/fs/list", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		l, err := s.FS.List(r.URL.Query().Get("path"))
 		if err != nil {
 			api.Error(w, 400, err.Error())
@@ -1010,13 +1017,13 @@ func (s *Server) fsRoutes(mux *routeMux) {
 		}
 		api.WriteJSON(w, 200, l)
 	})
-	mux.HandleFunc("GET /api/fs/recent", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/fs/recent", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, DirsReply{Dirs: s.FS.RecentDirs()})
 	})
-	mux.HandleFunc("GET /api/fs/repos", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/fs/repos", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		api.WriteJSON(w, 200, DirsReply{Dirs: s.FS.Repos()})
 	})
-	mux.HandleFunc("POST /api/fs/mkdir", api.Handle(8<<10, api.ShapeFail, func(r *http.Request, b mkdirReq) (mkdirReply, error) {
+	mux.HandleFunc("POST /api/fs/mkdir", access.Write, api.Handle(8<<10, api.ShapeFail, func(r *http.Request, b mkdirReq) (mkdirReply, error) {
 		p, err := s.FS.Mkdir(b.Parent, b.Name)
 		return mkdirReply{OK: true, Path: p}, api.WithStatus(400, err)
 	}))

@@ -128,32 +128,9 @@ func refuseActor(next http.Handler) http.Handler {
 	})
 }
 
-// muxer is what the route helpers register on.
-type muxer interface {
-	Handle(pattern string, h http.Handler)
-	HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request))
-}
-
-// routeMux is a ServeMux that remembers its patterns, so a test walks every
-// route of the front.
-type routeMux struct {
-	*http.ServeMux
-	patterns []string
-}
-
-func (m *routeMux) Handle(p string, h http.Handler) {
-	m.patterns = append(m.patterns, p)
-	m.ServeMux.Handle(p, h)
-}
-
-func (m *routeMux) HandleFunc(p string, h func(http.ResponseWriter, *http.Request)) {
-	m.patterns = append(m.patterns, p)
-	m.ServeMux.HandleFunc(p, h)
-}
-
 // RoutePatterns lists the patterns of the browser API's mux (the test of
 // decision 0030 4.2 requests each).
-func (f *Front) RoutePatterns() []string { return f.mux().patterns }
+func (f *Front) RoutePatterns() []string { return f.mux().Patterns() }
 
 // PeerEndpoint is a host's peer link (decision 0030 3.6, V0.158): TLS 1.3 pinned
 // to the host's install id, on its peer port.

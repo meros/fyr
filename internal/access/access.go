@@ -1,20 +1,20 @@
-// Package access is the one table of what each call can change (decision
-// 0042 rule 2, V0.access-classes): every command an owner can send and every
-// route of the front and of the host has a class, read, view, write or trust. The
-// front and the host import it both, so a front and the host it drives decide
-// alike.
+// Package access says what each call can change (decision 0042 rule 2,
+// V0.access-classes): every command an owner can send and every route of the
+// front and of the host has a class, read, view, write or trust.
 //
-// A command or a route that is not in the table is write: whoever adds one
-// and forgets it here is refused, not let through. The HTTP method decides
-// nothing: a POST can be a read (a stat of files), and one POST /api/command
-// carries both thread.markSeen and pr.merge.
+// A command's class is in the table of kinds (table.go), which the front and
+// the host import both, so a front and the host it drives decide alike. A
+// route's class is written where the route is registered: the host and the
+// front register on a Mux, Handle(pattern, class, handler). routes.golden in
+// this folder lists every route of both and its class, generated from the
+// real muxes; it is the one file a security review reads, and a test fails
+// when it and the muxes differ.
+//
+// A command or a route without a class is write: whoever adds one and
+// forgets it is refused, not let through. The HTTP method decides nothing: a
+// POST can be a read (a stat of files), and one POST /api/command carries
+// both thread.markSeen and pr.merge.
 package access
-
-import (
-	"net/http"
-	"strings"
-	"sync"
-)
 
 // Class is what a call can change.
 type Class string
@@ -69,24 +69,6 @@ func Kind(name string) Class {
 // Kinds is the table of commands, a copy, for the tests that walk it.
 func Kinds() map[string]Class { return clone(kinds) }
 
-// HostRoutes is the table of the host's routes, by mux pattern, a copy.
-func HostRoutes() map[string]Class { return clone(hostRoutes) }
-
-// FrontRoutes is the table of the front's browser routes, by mux pattern, a
-// copy.
-func FrontRoutes() map[string]Class { return clone(frontRoutes) }
-
-// HostRoute is the class of a request to the host: the route its method and
-// path match, write when none does. ByKind when the route carries a command.
-func HostRoute(method, path string) Class { return match(&hostMux, hostRoutes, method, path) }
-
-// FrontRoute is the class of a request to the front: the route its method
-// and path match, write when none does. ByHost for a host's call, whose class
-// is HostRoute of the path after the host's prefix; ByKind for a command.
-func FrontRoute(method, path string) Class {
-	return match(&frontMux, frontRoutes, method, path)
-}
-
 func clone(m map[string]Class) map[string]Class {
 	out := make(map[string]Class, len(m))
 	for k, v := range m {
@@ -94,36 +76,6 @@ func clone(m map[string]Class) map[string]Class {
 	}
 	return out
 }
-
-// lazyMux matches a request to a pattern of a table the way the server's own
-// ServeMux does, so a table's patterns are the mux's.
-type lazyMux struct {
-	once sync.Once
-	mux  *http.ServeMux
-}
-
-func match(lm *lazyMux, table map[string]Class, method, path string) Class {
-	lm.once.Do(func() {
-		lm.mux = http.NewServeMux()
-		for p := range table {
-			lm.mux.Handle(p, http.NotFoundHandler())
-		}
-	})
-	if !strings.HasPrefix(path, "/") {
-		path = "/" + path
-	}
-	r, err := http.NewRequest(method, "http://fyr.invalid"+path, nil)
-	if err != nil {
-		return Write
-	}
-	_, p := lm.mux.Handler(r)
-	if c, ok := table[p]; ok {
-		return c
-	}
-	return Write
-}
-
-var hostMux, frontMux lazyMux
 
 // RootProof is the one write a locked read-only client may send (decision
 // 0051 2): a press of a Run as root card that carries the passkey's answer to

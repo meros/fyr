@@ -2,6 +2,8 @@
 
 → decision 0042 rule 2 and Amendment 1 (5), slice 1 (first part). *Amends V0.158 and 0030 3.7: an install switched off on a host was refused every call that was not a GET.*
 
+*Amended by V0.route-class-at-registration: a route's class is written where it is registered, and `internal/access/routes.golden` lists them; the route tables are gone.*
+
 **Why.** A read-only client (0042) must be refused what changes things and served what only reads or changes its own view. The HTTP method cannot say which: read marks and presence are POSTs, a search is a POST that runs a model, and one `POST /api/command` carries both `thread.markSeen` and `pr.merge`. The drive switch of a host already decided by the method, so an install switched off there could not even clear unread.
 
 1. **One table**, `internal/access`, imported by the front and the host. It gives each command an owner can send (the 117 `core.Kinds` that take the owner and the front's 11 `front.*` commands), each route of the host and each route of the front one class:

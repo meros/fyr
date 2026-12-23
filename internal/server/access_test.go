@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/attach"
 	"github.com/meros/fyr/internal/core"
@@ -28,21 +27,19 @@ func allRoutes() *Server {
 	}
 }
 
-// V0.access-classes (decision 0042 rule 2): every route of the host has a
-// class in the one table, and the table names no route the host does not
-// have.
-func TestEveryHostRouteHasAClass(t *testing.T) {
+// V0.access-classes (decision 0042 rule 2): the routes the gate reads
+// classes from (Routes) are the routes a host with every optional part
+// serves, with the same classes, and a host with fewer parts serves some of
+// them with the same classes.
+func TestRoutesAreTheFullHostsRoutes(t *testing.T) {
 	t.Parallel()
-	table := access.HostRoutes()
-	got := allRoutes().RoutePatterns()
-	for _, p := range got {
-		if _, ok := table[p]; !ok {
-			t.Errorf("the host's route %q has no class in internal/access: add it as read, view or write", p)
-		}
+	want := Routes().Routes()
+	if got := allRoutes().routes(true).Routes(); !slices.Equal(got, want) {
+		t.Errorf("a full host serves\n%v\nRoutes are\n%v", got, want)
 	}
-	for p := range table {
-		if !slices.Contains(got, p) {
-			t.Errorf("internal/access names %q, which the host does not serve", p)
+	for _, r := range (&Server{}).routes(false).Routes() {
+		if !slices.Contains(want, r) {
+			t.Errorf("a bare host serves %v, which Routes do not have", r)
 		}
 	}
 }

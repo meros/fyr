@@ -9,13 +9,14 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/peer"
 	"github.com/meros/fyr/internal/qr"
 )
 
-func (f *Front) peerAPI(mux muxer) {
+func (f *Front) peerAPI(mux *access.Mux) {
 	p := f.opt.Peer
 	if p == nil {
 		return
@@ -34,7 +35,7 @@ func (f *Front) peerAPI(mux muxer) {
 		}
 		return f.opt.Auth == nil || f.stepUp(w, r)
 	}
-	mux.HandleFunc("GET /api/front/peer/state", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/front/peer/state", access.Read, func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := signedIn(r); !ok && f.opt.Auth != nil {
 			f.signedOut(w, r, false, nil)
 			return
@@ -49,7 +50,7 @@ func (f *Front) peerAPI(mux muxer) {
 		_, out.SignedIn = signedIn(r)
 		api.WriteJSON(w, 200, out)
 	})
-	mux.HandleFunc("POST /api/front/peer/invite", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/peer/invite", access.Trust, func(w http.ResponseWriter, r *http.Request) {
 		if !wide(w, r) {
 			return
 		}
@@ -61,7 +62,7 @@ func (f *Front) peerAPI(mux muxer) {
 		api.WriteJSON(w, 200, out)
 	})
 	// Ending trust needs no step-up: a lost phone is removed at once.
-	mux.HandleFunc("POST /api/front/peer/remove", allowed(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
+	mux.HandleFunc("POST /api/front/peer/remove", access.Trust, allowed(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
 		func(r *http.Request, b struct{ ID string }) (map[string]any, error) {
 			if err := p.Remove(b.ID); err != nil {
 				return nil, api.WithStatus(http.StatusConflict, err)
@@ -70,7 +71,7 @@ func (f *Front) peerAPI(mux muxer) {
 		})))
 	// #259: Ignore hides a found install from Not paired; Show ignored brings it
 	// back (on: false). Local to this install; the owner's signed-in session only.
-	mux.HandleFunc("POST /api/front/peer/ignore", allowed(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
+	mux.HandleFunc("POST /api/front/peer/ignore", access.Trust, allowed(need, api.Handle(httpguard.SmallBody, api.ShapeFail,
 		func(r *http.Request, b struct {
 			ID string
 			On *bool
@@ -80,7 +81,7 @@ func (f *Front) peerAPI(mux muxer) {
 			}
 			return map[string]any{"ok": true}, nil
 		})))
-	mux.HandleFunc("POST /api/front/peer/join", allowed(wide, api.Handle(httpguard.SmallBody, api.ShapeFail,
+	mux.HandleFunc("POST /api/front/peer/join", access.Trust, allowed(wide, api.Handle(httpguard.SmallBody, api.ShapeFail,
 		func(r *http.Request, b struct{ Code, Addr string }) (map[string]any, error) {
 			res, err := p.Join(r.Context(), b.Code, b.Addr)
 			if err != nil {

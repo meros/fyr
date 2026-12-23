@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/meros/fyr/internal/access"
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/httpguard"
 	"github.com/meros/fyr/internal/principal"
@@ -98,10 +99,10 @@ func (f *Front) rootState(client string, fresh bool) RootState {
 // rootKeyAPI is this client's own ceremony: it makes a key, or forgets one
 // it made. Both change only the client's own record (class view): the key
 // approves nothing until the owner adds it at the machine.
-func (f *Front) rootKeyAPI(mux muxer, need browserGuard) {
+func (f *Front) rootKeyAPI(mux *access.Mux, need browserGuard) {
 	st := f.opt.Auth
 	refuse := func(w http.ResponseWriter, code int, err error) { api.Fail(w, code, err.Error()) }
-	mux.HandleFunc("POST /api/front/root/key/challenge", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/root/key/challenge", access.View, func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {
 			return
@@ -138,7 +139,7 @@ func (f *Front) rootKeyAPI(mux muxer, need browserGuard) {
 			"timeout":     60000,
 		}})
 	})
-	mux.HandleFunc("POST /api/front/root/key", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/root/key", access.View, func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := need(w, r); !ok {
 			return
 		}
@@ -158,7 +159,7 @@ func (f *Front) rootKeyAPI(mux muxer, need browserGuard) {
 		log.Printf("root: %s made a Run as root key for %s; it approves nothing until the owner adds it at the machine", DeviceOf(r).Name, k.RPID)
 		api.WriteJSON(w, 200, map[string]any{"ok": true, "key": RootKeyView{RootKey: k, Fingerprint: roothelper.Fingerprint(k.Key)}})
 	})
-	mux.HandleFunc("POST /api/front/root/key/forget", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/front/root/key/forget", access.View, func(w http.ResponseWriter, r *http.Request) {
 		p, ok := need(w, r)
 		if !ok {
 			return
@@ -234,8 +235,10 @@ func (f *Front) rootKeyAPI(mux muxer, need browserGuard) {
 			api.WriteJSON(w, 200, map[string]any{"ok": true, "fingerprint": roothelper.Fingerprint(k.Key)})
 		}
 	}
-	mux.HandleFunc("POST /api/front/root/key/offer", send(false))
-	mux.HandleFunc("POST /api/front/root/key/ask", send(true))
+	// offer sends this client's own key to a host, where it waits; ask also
+	// shows the password prompt on that host's screen, so it is a write.
+	mux.HandleFunc("POST /api/front/root/key/offer", access.View, send(false))
+	mux.HandleFunc("POST /api/front/root/key/ask", access.Write, send(true))
 }
 
 // ownRootKey is client's key id.
