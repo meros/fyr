@@ -16,8 +16,10 @@ import (
 // vocabAllow are literals with a vocabulary's spelling that mean something
 // else, by file (relative to the repository root) and value.
 var vocabAllow = map[string][]string{
-	// The fake CLI's script commands and its MCP status line.
-	"internal/cli/claudecli/fake/fake.go": {"ok", "ask", "fail"},
+	// The fake CLI's script commands, its MCP status line and a tool's result.
+	"internal/testkit/fakeclaude/fakeclaude.go":  {"ok"},
+	"internal/testkit/fakeclaude/turn.go":        {"ask", "fail"},
+	"internal/testkit/fakeclaude/verbs_basic.go": {"ok"},
 	// A word searched for in the CLI's login output.
 	"internal/cli/claudecli/login.go": {"fail"},
 	// A word searched for in `claude mcp login` output (V0.provider-mcp).

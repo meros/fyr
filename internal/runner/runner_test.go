@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meros/fyr/internal/cli/claudecli/fake"
 	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/runner"
+	"github.com/meros/fyr/internal/testkit/fakeclaude"
 )
 
 func TestMain(m *testing.M) {
 	if os.Getenv("FYR_FAKE_CLAUDE") == "1" {
-		fake.Main()
+		fakeclaude.Main()
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
