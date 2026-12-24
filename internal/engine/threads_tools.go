@@ -211,7 +211,7 @@ func (e *Engine) SendToThread(self, id, text string) (title string, kept bool, e
 		return "", false, errors.New("that thread's provider account is out of quota until its reset, so do not message it now")
 	}
 	if !e.sendLimit.allow(self, e.Now()) {
-		return "", false, errors.New("send limit: 30 messages an hour per thread")
+		return "", false, errors.New("send limit: 10 messages per 5 minutes per thread")
 	}
 	if len(t.Decisions) > 0 {
 		// the owner's card comes first; the message waits
