@@ -263,7 +263,7 @@ func New(st *store.Store) *Engine {
 		bgCtx: ctx, bgCancel: cancel,
 		shotLimit: window{max: 10, span: time.Minute},
 		newLimit:  window{max: 12, span: time.Hour, st: st, key: "engine.newLimit"},
-		sendLimit: window{max: 30, span: time.Hour, st: st, key: "engine.sendLimit"}}
+		sendLimit: window{max: 10, span: 5 * time.Minute, st: st, key: "engine.sendLimit"}}
 	e.Guard = newGuard(e)
 	e.MergeTrain = newMergeTrain(e)
 	e.Root = rootrun.New(e.Thread, defaultPressLimit)

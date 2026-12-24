@@ -57,8 +57,10 @@ func TestThreadToolLimitsSurviveRestart(t *testing.T) {
 			t.Fatalf("new %d refused", i)
 		}
 	}
-	for i := 0; i < 30; i++ {
-		e.sendLimit.allow("t_a", now)
+	for i := 0; i < 10; i++ {
+		if !e.sendLimit.allow("t_a", now) {
+			t.Fatalf("send %d refused", i)
+		}
 	}
 	e2, _ := restartEngine(t, dir, st)
 	if e2.newLimit.allow("t_a", now.Add(time.Minute)) {
@@ -66,6 +68,9 @@ func TestThreadToolLimitsSurviveRestart(t *testing.T) {
 	}
 	if e2.sendLimit.allow("t_a", now.Add(time.Minute)) {
 		t.Error("thread_send limit reset by a restart")
+	}
+	if !e2.sendLimit.allow("t_a", now.Add(5*time.Minute+time.Second)) || !e2.sendLimit.allow("t_b", now) {
+		t.Error("5 minutes later, or another thread, is still refused")
 	}
 	if !e2.newLimit.allow("t_a", now.Add(time.Hour+time.Second)) || !e2.newLimit.allow("t_b", now) {
 		t.Error("an hour later, or another thread, is still refused")

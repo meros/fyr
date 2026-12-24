@@ -174,6 +174,35 @@ func TestThreadSendKeptUntilTheOwnerAnswers(t *testing.T) {
 	}
 }
 
+// V0.thread-send-limit: at most 10 messages per 5 minutes per thread.
+func TestThreadSendLimit(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	a := h.create("sender")
+	b := h.create("other")
+	target := h.create("target")
+	h.wait(target, "done", state(core.Done))
+	now := time.Now()
+	h.e.SetNow(func() time.Time { return readClock(&now) })
+	for i := 0; i < 10; i++ {
+		if text, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": target, "text": "ping"}); isErr {
+			t.Fatalf("send %d refused early: %q", i+1, text)
+		}
+	}
+	if text, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": target, "text": "too many"}); !isErr || !strings.Contains(text, "10 messages per 5 minutes") {
+		t.Fatalf("send limit not enforced: %v %q", isErr, text)
+	}
+	// Another thread has its own window.
+	if text, isErr := callAs(t, h.e, b, "thread_send", map[string]any{"id": target, "text": "from b"}); isErr {
+		t.Fatalf("other thread refused: %q", text)
+	}
+	// After 5 minutes, the sender's window slides open again.
+	setClock(&now, now.Add(5*time.Minute+time.Second))
+	if text, isErr := callAs(t, h.e, a, "thread_send", map[string]any{"id": target, "text": "after window"}); isErr {
+		t.Fatalf("send refused after 5 minutes: %q", text)
+	}
+}
+
 // new threads record their parent. at most 12 an hour.
 func TestThreadNewAndLimit(t *testing.T) {
 	t.Parallel()
