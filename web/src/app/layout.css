@@ -701,5 +701,3 @@ a.dec-gh,a.ghm{text-decoration:none;display:inline-flex;align-items:center}
 .runc-fold>summary::before{content:"";flex:none;width:12px;height:12px;background:var(--ink-muted);-webkit-mask:var(--chev) center/12px no-repeat;mask:var(--chev) center/12px no-repeat;transition:rotate .16s cubic-bezier(.22,1,.36,1)}
 .runc-fold[open]>summary::before{rotate:90deg}
 .ask .payload+.dec{margin-top:0}
-.dockrun .dock-full{flex:none;min-height:0}
-.dockrun .dock-full .runc-cmd{max-height:40dvh;overflow-y:auto} /* the whole command, after a press on its first line */

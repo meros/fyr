@@ -930,6 +930,9 @@ a.ui-btn { text-decoration: none; }
 .ui-card.ask.dockrun > .ui-card-b.ab > .q,
 .ui-card.ask.chiprun > .ui-card-b.ab > .q { margin-bottom: 0; }
 .ui-card.dockrun .ui-code.runc-cmd { max-height: calc(2lh + 18px); flex: none; }
+/* V0.dock-cmd-scroll: expanded command in a docked or round Run card grows to 40dvh and scrolls vertically. */
+.ui-card.dockrun .dock-full { flex: none; min-height: 0; }
+.ui-card.dockrun .dock-full .ui-code.runc-cmd { max-height: 40dvh; overflow-y: auto; scrollbar-width: thin; }
 .ui-card.dockrun .runc-root, .ui-card.dockrun .runc-b,
 .ui-card.chiprun .runc-root, .ui-card.chiprun .runc-b { flex: none; }
 /* V0.chiprun-squashed: in the conversation, not the dock: .ask.chiprun outranks `.ui-card.ask`, whose max-height (a
