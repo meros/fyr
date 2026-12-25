@@ -18,3 +18,5 @@ Lightweight `nix flake` subcommands (`metadata`, `show`, `info`, `lock`, `update
 - When the `pre-push` hook runs heavy work, `MatchIn` returns class `git push` and the `git … push` command prefix (quotes trimmed) as the process-matching text. A `git push` in a repository with no executable `pre-push` hook, or with a lightweight hook, returns no match.
 
 Tests: `internal/heavy/nix_prepush_test.go` (`TestHeavyNixFlakeAndFlags`, `TestHeavyGitPrePushHook`).
+
+*Amended by V0.format-not-heavy: formatters are trivial, and `bash -n` runs nothing.*

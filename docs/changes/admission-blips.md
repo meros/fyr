@@ -19,3 +19,5 @@
 Tests: `internal/guard/aimd_blips_test.go` (replays the 11:07 to 12:00 fires at 68 to 77 % headroom, the 10:53 squeeze, a held stall on a roomy host, and recovery from 0.5), `internal/guard/admission_instant_test.go`, `internal/slots/instant_test.go`, `internal/learn/costs_instant_test.go`, `internal/heavy/instant_test.go`.
 
 *Amended by V0.trigger-confirmed: on a roomy host a trigger counts only when avg10 shows a stall too.*
+
+*Amended by V0.format-not-heavy: formatters are trivial, and `bash -n` runs nothing.*
