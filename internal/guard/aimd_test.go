@@ -13,7 +13,8 @@ import (
 func TestS4BudgetAdaptsPerResource(t *testing.T) {
 	t0 := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	a := &AIMD{N: 2}
-	calm := resource.Signals{Provider: "cgroups", Slowdown: f(1.1), Headroom: f(0.5), Stall: resource.StallOK}
+	// Under half the memory free: the slow steps (V0.queue-fast-fair).
+	calm := resource.Signals{Provider: "cgroups", Slowdown: f(1.1), Headroom: f(0.4), Stall: resource.StallOK}
 	if b, _ := a.Step(t0, calm, true, time.Time{}, resource.ResCPU); b != resource.Full {
 		t.Fatalf("starts full: %+v", b)
 	}

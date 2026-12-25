@@ -110,11 +110,13 @@ type Guard struct {
 	// syncedWaiting: under mu, the pool's waiting list the last syncSlotQueue
 	// applied to the records; the drift check holds the records to it.
 	syncedWaiting map[string]bool
-	slotOverTold  map[string]time.Time           // under mu: owner → the hold already told
-	guardLast     map[string]guardLine           // under mu: the guard's log lines, to say a repeat once a minute
-	guardTrig     time.Time                      // under mu: the PSI trigger's last firing
-	guardEvents   []resource.GuardEvent          // under mu: the guard's last decisions, for the front
-	guardPub      atomic.Pointer[resource.Guard] // atomic: the guard's view, published for readers without mu
+	slotOverTold  map[string]time.Time            // under mu: owner → the hold already told
+	guardLast     map[string]guardLine            // under mu: the guard's log lines, to say a repeat once a minute
+	guardTrig     time.Time                       // under mu: the PSI trigger's last firing
+	guardEvents   []resource.GuardEvent           // under mu: the guard's last decisions, for the front
+	projectOf     func(thread string) string      // the thread's project, for the queue's shares; takes no lock
+	frozenJobs    atomic.Pointer[map[string]bool] // atomic: the threads whose job is frozen (JobFrozen)
+	guardPub      atomic.Pointer[resource.Guard]  // atomic: the guard's view, published for readers without mu
 	// decision 0036 E1: the threads whose new heavy command
 	// the gate held while memory was short, each since when it waits.
 	// the guard releases them one at a time;
@@ -171,7 +173,7 @@ type guardKV interface {
 
 // newGuard makes the engine's guard; e.mu is its core lock.
 func newGuard(e *Engine) *Guard {
-	g := &Guard{host: e, engineMu: &e.mu}
+	g := &Guard{host: e, engineMu: &e.mu, projectOf: e.ranks.project}
 	if e.st != nil {
 		g.kv = e.st
 	}

@@ -56,6 +56,12 @@ test("the tooltip names the slowdown, the memory and the provider", () => {
   assert.ok(short.includes("Memory: 46 % free of 14.0 GB · stalling hard 12.0 %"), short.join("\n"));
 });
 
+test("the card says how long the owner's programs wait for the disk (V0.queue-fast-fair)", () => {
+  assert.ok(cardLines(loadCard({ ...host, deskDiskPressure: 31.4 })).includes("Disk: your programs wait 31 % of the time"));
+  assert.ok(cardLines(loadCard({ ...host, deskDiskPressure: 0.2 })).includes("Disk: free"));
+  assert.ok(!cardLines(loadCard(host)).some((l) => l.startsWith("Disk")));
+});
+
 test("a holder's row names its job (V0.163: its share without a host's percentages); without a matched command its kind", () => {
   assert.equal(threadSlot([host], "t_a"), "make test");
   assert.equal(threadSlot([host], "t_b"), "e2e job");

@@ -31,6 +31,9 @@ func SignalsLine(sig resource.Signals) string {
 	if sig.UnitStall != nil && sig.OomdLimit > 0 {
 		out += fmt.Sprintf(" unit_full=%.0f%% oomd_limit=%.0f%%", *sig.UnitStall, sig.OomdLimit)
 	}
+	if sig.DeskDisk != nil {
+		out += fmt.Sprintf(" desk_disk=%.0f%%", *sig.DeskDisk)
+	}
 	if sig.SwapFull {
 		out += " swap_full=true"
 	}

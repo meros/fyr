@@ -81,6 +81,7 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	adm := guard.NewAdmission(hp.pool, hp.n, hp.sampler, hp.jobs, b.cfg.SlotSlowdownMax, b.cfg.SlotMemoryReserve)
 	adm.Open = b.eng.HeavyOpen           // a quiet open call is not idle
 	adm.OpenCalls = b.eng.HeavyOpenCalls // each open call counts its need
+	adm.Frozen = b.eng.JobFrozen         // a frozen job uses no CPU
 	hp.pool.Install(adm)
 	// on a thrashing host the agents wait; Fyr kills no CLI for
 	// being slow and restarts none into the same thrash.

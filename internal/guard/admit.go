@@ -75,6 +75,11 @@ func DecideWith(p resource.Policy, s resource.Signals, f resource.Factors, n int
 	if len(held) == 0 {
 		return true, "", ""
 	}
+	// One job runs already, so nothing starves: the next one waits while the
+	// owner's own programs wait for the disk (V0.queue-fast-fair).
+	if s.DiskBusy() && !Cheap(head, s) {
+		return false, fmt.Sprintf("the disk is busy: your own programs wait for it %.0f %% of the time", *s.DeskDisk), resource.ResDisk
+	}
 	var used resource.Need
 	for _, h := range held {
 		used = used.Plus(h)

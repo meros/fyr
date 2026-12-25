@@ -52,6 +52,7 @@ func (g *Guard) UseSlots(p *slots.Pool) {
 	g.heavyMu.Unlock()
 	p.OnGrant = g.slotGranted
 	p.Rank = g.host.ProjectRank
+	p.Group = g.projectOf
 	p.Fill() // a pool loaded from the store may have free slots for its queue
 }
 

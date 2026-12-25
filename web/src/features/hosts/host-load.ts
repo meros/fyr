@@ -88,6 +88,8 @@ export interface HostLoad {
   rerun?: { classes: string[] };
   /** V0.oomd-guard: the unit's own memory stall (full avg10, %) and oomd's pressure limit on it (%) */
   unitMemoryStall?: number;
+  /** V0.queue-fast-fair: how much of the last 10 s your own programs waited for the disk (%); absent where unread */
+  deskDiskPressure?: number;
   oomdLimit?: number;
   /** V0.heavy-queue: the host's one queue of heavy jobs (running, paused and waiting, in order); absent on an older host */
   queue?: HeavyEntry[];
@@ -328,6 +330,9 @@ interface RailMeter {
   share: number;
   level: LoadLevel;
 }
+
+/** V0.queue-fast-fair: the wait for the disk at which Fyr starts no second heavy job (resource.DeskDiskBusy). */
+const DISK_BUSY = 25;
 
 /** Decision 0029 S1: the slowdown that colours the ring warm, and hot. */
 const WARM_SLOWDOWN = 1.5;
@@ -620,6 +625,9 @@ export function loadCard(h: HostLoad, names?: { lookup: Lookup; now: number }): 
     hot: railLoad(h).hot,
   });
   if (h.slowdown !== undefined) mach.push({ label: "Speed", value: h.slowdown < 1.05 ? "full speed" : `${one(h.slowdown)}× slower than idle`, note: "for a new job", hot: h.slowdown >= HOT_SLOWDOWN });
+  // V0.queue-fast-fair: from 25 % a new heavy job waits beside one that runs.
+  if (h.deskDiskPressure !== undefined)
+    mach.push({ label: "Disk", value: h.deskDiskPressure < 1 ? "free" : `your programs wait ${pct(h.deskDiskPressure)} of the time`, hot: h.deskDiskPressure >= DISK_BUSY });
   if (h.cpuPressure !== undefined || h.agentsCpuPressure !== undefined) {
     const p = h.cpuPressure ?? h.agentsCpuPressure!;
     mach.push({

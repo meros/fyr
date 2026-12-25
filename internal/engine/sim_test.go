@@ -78,6 +78,8 @@ type scenario struct {
 	// ranks: a thread's project priority, 1 high, -1 low;
 	// the thread is filed in a project of that priority.
 	ranks map[string]int
+	// group: a thread's project, for the queue's shares; nil is none.
+	group func(thread string) string
 	// expect: the violations the current code makes, with the reason.
 	expect map[string]string
 }
@@ -94,6 +96,7 @@ type simResult struct {
 	viol                           map[string][]string
 	// threadEnd is when each thread's last job ended, -1 when one did not.
 	threadEnd map[string]time.Duration
+	units     []*simUnit
 }
 
 // simRun is one run of a scenario with Fyr.
@@ -150,7 +153,11 @@ func (r *simRun) newEngine() {
 		adm.OpenCalls = e.HeavyOpenCalls
 	}
 	pool.Install(adm)
+	adm.Frozen = e.JobFrozen
 	e.UseSlots(pool)
+	if r.sc.group != nil {
+		pool.Group = func(id string) string { return r.sc.group(r.sim[id]) }
+	}
 	h := r.h
 	u2s := func(th string) string { return r.sim[th] }
 	e.SlotDeps = SlotDeps{
@@ -555,7 +562,7 @@ func (r *simRun) run(fyr bool, horizon time.Duration) {
 			h.desktop = r.sc.desktop(h.t)
 		}
 		for _, u := range h.units {
-			if u.state == sPending && u.At <= h.t {
+			if u.state == sPending && r.due(u) {
 				r.arrive(u, fyr)
 			}
 			// The agent runs a queued or held command again when Fyr says so;
@@ -626,6 +633,19 @@ func (r *simRun) run(fyr bool, horizon time.Duration) {
 			break
 		}
 	}
+}
+
+// due says u's time has come: At, or At after the part it follows ended.
+func (r *simRun) due(u *simUnit) bool {
+	if u.After == "" {
+		return u.At <= r.h.t
+	}
+	for _, o := range r.h.units {
+		if o.Name == u.After {
+			return (o.state == sDone || o.state == sKilled) && o.ended+u.At <= r.h.t
+		}
+	}
+	return false
 }
 
 func (r *simRun) idleThread(th string) bool { return strings.HasPrefix(th, "idle") }
@@ -1295,7 +1315,7 @@ func (r *simRun) finish(fyr bool) {
 			r.viol(invOscillates, "%s of %s frozen %d times", u.Name, u.Thread, cyc)
 		}
 	}
-	r.res.makespan = end
+	r.res.makespan, r.res.units = end, h.units
 	r.res.threadEnd = map[string]time.Duration{}
 	for _, u := range h.units {
 		if u.Work == 0 {

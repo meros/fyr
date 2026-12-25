@@ -26,7 +26,10 @@ import (
 // DefaultHeavyHoldCap is how long a heavy command waits in its tool call
 // before the gate falls back to a deny. The hook's timeout in the CLI must be
 // longer (the agent manager's GateHookTimeout).
-const DefaultHeavyHoldCap = 10 * time.Minute
+// It was 10 min, and on a busy host 349 calls in four days reached it: 59
+// hours of waiting that ended in a refusal, a lost turn and a second ask
+// (V0.queue-fast-fair). The owner's message and Stop end a wait at any time.
+const DefaultHeavyHoldCap = 55 * time.Minute
 
 // HeavyAnswer is the gate hook's answer for a heavy command: Deny refuses it
 // with that reason; Note, when it ran after a wait, says why time passed.

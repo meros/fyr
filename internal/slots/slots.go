@@ -74,6 +74,13 @@ type Pool struct {
 	// normal, -1 low; nil ranks all alike. It places a new waiter, under the
 	// pool's lock, so it must read a published value and not call the pool.
 	Rank func(owner string) int
+	// Wall is how long a waiter's job typically takes; with it the pool
+	// orders the queue itself (order.go), nil keeps the order of arrival.
+	// Optional; under the pool's lock, like Admit.
+	Wall func(h resource.Holder) time.Duration
+	// Group names what an owner shares the host as (its project), "" for
+	// none; same rule as Rank.
+	Group func(owner string) string
 
 	mu   lockwatch.Mutex
 	pub  atomic.Pointer[resource.Snapshot] // the last snapshot, for View
@@ -151,6 +158,11 @@ func (p *Pool) Install(a Admitter) {
 		Short(resource.Holder, []resource.Holder) bool
 	}); ok {
 		p.Short = s.Short
+	}
+	if w, ok := a.(interface {
+		Wall(resource.Holder) time.Duration
+	}); ok {
+		p.Wall = w.Wall
 	}
 }
 
@@ -511,8 +523,10 @@ func (p *Pool) fillLocked() {
 // it with p.mu held.
 func (p *Pool) promoteLocked() []resource.Holder {
 	var told []resource.Holder
+	p.sortLocked()
 	for len(p.wait) > 0 && p.admitLocked(p.wait[0].Holder) {
 		told = p.grantLocked(0, told)
+		p.sortLocked() // the grant counts against its project's next waiter
 	}
 	return p.backfillLocked(told)
 }
@@ -523,7 +537,7 @@ func (p *Pool) grantLocked(i int, told []resource.Holder) []resource.Holder {
 	w := p.wait[i]
 	h := w.Holder
 	p.wait = slices.Delete(p.wait, i, i+1)
-	h.Since = p.now()
+	h.Since, h.Pin, h.PinAt = p.now(), 0, 0
 	p.lastGrant = h.Since
 	if w.ready != nil {
 		close(w.ready)
@@ -791,14 +805,24 @@ func (p *Pool) Reorder(owners []string) resource.Snapshot {
 			rest = append(rest, h)
 		}
 	}
-	next := pri
+	next, pins, at := pri, 0, p.now().UnixNano()
 	for _, o := range owners {
 		if i := waitIndex(rest, o); i >= 0 {
-			next = append(next, rest[i])
+			w := rest[i]
+			pins++
+			w.Pin, w.PinAt = pins, at
+			next = append(next, w)
 			rest = slices.Delete(rest, i, i+1)
 		}
 	}
+	for i := range rest { // pinned before: they stay the owner's, behind these
+		if rest[i].Pin > 0 {
+			pins++
+			rest[i].Pin = pins
+		}
+	}
 	p.wait = append(next, rest...)
+	p.sortLocked()
 	p.save()
 	p.mu.Unlock()
 	return p.Snapshot()

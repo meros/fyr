@@ -11,10 +11,10 @@ import (
 // Stop, or the end of the process.
 
 // GateHookTimeout is the CLI's timeout for the gate hook, in seconds: longer
-// than the engine's cap on a held call (DefaultHeavyHoldCap, 10 min), so the
+// than the engine's cap on a held call (DefaultHeavyHoldCap, 55 min), so the
 // CLI never times the hook out first (a timed-out hook would let the command
 // run unadmitted).
-const GateHookTimeout = 660
+const GateHookTimeout = 3600
 
 // The ends of a held call's wait.
 var (

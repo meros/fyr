@@ -21,3 +21,5 @@ Tests: `internal/guard/aimd_blips_test.go` (replays the 11:07 to 12:00 fires at 
 *Amended by V0.trigger-confirmed: on a roomy host a trigger counts only when avg10 shows a stall too.*
 
 *Amended by V0.format-not-heavy: formatters are trivial, and `bash -n` runs nothing.*
+
+*Amended by V0.queue-fast-fair: on a calm, roomy host with a calm disk every budget step is 0.25, every 10 s.*

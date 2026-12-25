@@ -47,6 +47,8 @@
             "since": "2026-01-01T00:00:00Z",
             "priority": true,
             "instances": 1,
+            "pin": 1,
+            "pinAt": 1,
             "need": {
               "cpu": 1.5,
               "mem": 1
@@ -64,6 +66,8 @@
             "since": "2026-01-01T00:00:00Z",
             "priority": true,
             "instances": 1,
+            "pin": 1,
+            "pinAt": 1,
             "need": {
               "cpu": 1.5,
               "mem": 1
@@ -178,6 +182,8 @@
             "since": "2026-01-01T00:00:00Z",
             "priority": true,
             "instances": 1,
+            "pin": 1,
+            "pinAt": 1,
             "need": {
               "cpu": 1.5,
               "mem": 1
@@ -195,6 +201,8 @@
             "since": "2026-01-01T00:00:00Z",
             "priority": true,
             "instances": 1,
+            "pin": 1,
+            "pinAt": 1,
             "need": {
               "cpu": 1.5,
               "mem": 1
@@ -321,6 +329,7 @@
       "agentsSwapFull": true,
       "unitMemoryStall": 1.5,
       "oomdLimit": 1.5,
+      "deskDiskPressure": 1.5,
       "jobs": [
         {
           "class": "x",
@@ -474,6 +483,8 @@
     "[].heavy",
     "[].heavy.held[].priority",
     "[].heavy.held[].instances",
+    "[].heavy.held[].pin",
+    "[].heavy.held[].pinAt",
     "[].heavy.held[].need",
     "[].heavy.held[].cpuPct",
     "[].heavy.held[].memPct",
@@ -481,6 +492,8 @@
     "[].heavy.held[].cost",
     "[].heavy.waiting[].priority",
     "[].heavy.waiting[].instances",
+    "[].heavy.waiting[].pin",
+    "[].heavy.waiting[].pinAt",
     "[].heavy.waiting[].need",
     "[].heavy.waiting[].cpuPct",
     "[].heavy.waiting[].memPct",
@@ -533,6 +546,8 @@
     "[].slots",
     "[].slots.held[].priority",
     "[].slots.held[].instances",
+    "[].slots.held[].pin",
+    "[].slots.held[].pinAt",
     "[].slots.held[].need",
     "[].slots.held[].cpuPct",
     "[].slots.held[].memPct",
@@ -540,6 +555,8 @@
     "[].slots.held[].cost",
     "[].slots.waiting[].priority",
     "[].slots.waiting[].instances",
+    "[].slots.waiting[].pin",
+    "[].slots.waiting[].pinAt",
     "[].slots.waiting[].need",
     "[].slots.waiting[].cpuPct",
     "[].slots.waiting[].memPct",
@@ -601,6 +618,7 @@
     "[].agentsSwapFull",
     "[].unitMemoryStall",
     "[].oomdLimit",
+    "[].deskDiskPressure",
     "[].jobs",
     "[].jobs[].cpuPct",
     "[].jobs[].memPct",

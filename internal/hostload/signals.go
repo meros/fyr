@@ -107,6 +107,13 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 		}
 		l.OomdLimit = s.Tree.OomdLimit()
 	}
+	for _, f := range s.DeskIO {
+		if p, ok := cgroup.ReadPSI(f); ok {
+			v := p.Some
+			l.DeskDisk = &v
+			break
+		}
+	}
 	psiNow := l.AgentsPressure
 	if psiNow == nil {
 		psiNow = l.CPUPressure
