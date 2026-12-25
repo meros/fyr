@@ -86,7 +86,7 @@ func TestHeavyHoldTheHookRunsTheCommandWhenItIsAdmitted(t *testing.T) {
 	if !waitFor(8*time.Second, func() bool { got = h.said("hook:"); return got != "" }) {
 		t.Fatal("the run did not end")
 	}
-	want := "hook: <nil>|<nil>|Waited 3 min in Fyr's heavy-job queue (memory was short) before it started.|timeout=660"
+	want := "hook: <nil>|<nil>|Waited 3 min in Fyr's heavy-job queue (memory was short) before it started.|timeout=3600"
 	if got != want {
 		t.Fatalf("the agent read %q, want %q", got, want)
 	}

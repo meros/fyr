@@ -9,6 +9,7 @@ package learn
 import (
 	"encoding/json"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 
@@ -41,7 +42,10 @@ type Run struct {
 	Class         string
 	Demand, Cores float64
 	Peak          uint64
-	Wall          float64
+	// Work is Peak without the page cache the kernel can drop; only an Own
+	// run's counts.
+	Work uint64
+	Wall float64
 	// Own: measured from the command's own start to its own end, with no
 	// other heavy command of its thread beside it. Shared: its wall is its own
 	// but another heavy command ran beside it, so Demand and Peak are only an
@@ -179,6 +183,10 @@ func (c *Costs) learnLocked(r Run) {
 	l.Runs++
 	if r.Own {
 		ownRun(&l, r)
+		l.Works = append(slices.Clone(l.Works), min(r.Work, r.Peak))
+		if len(l.Works) > resource.KeepWorks {
+			l.Works = l.Works[len(l.Works)-resource.KeepWorks:]
+		}
 	}
 	c.table[r.Class] = l
 }
@@ -291,7 +299,11 @@ func (c *Costs) Put(class string, l resource.Learned) {
 // where the larger peak fits. False when the class has no peak yet: then the
 // raise waits for the peak its running job teaches (a
 // first run that hit its limit was lost, and taught the limit as its peak).
-func (c *Costs) RaisePeak(class string, f float64) bool {
+//
+// need says the job was short of the memory itself (a kill): its working-set
+// peaks rise too. A hit of memory.high is mostly page cache, so it raises only
+// the peak the limit is sized from (V0.queue-fast-fair).
+func (c *Costs) RaisePeak(class string, f float64, need bool) bool {
 	c.mu.Lock()
 	c.loadLocked()
 	l, ok := c.table[class]
@@ -306,6 +318,12 @@ func (c *Costs) RaisePeak(class string, f float64) bool {
 		return false
 	}
 	l.Peak = uint64(float64(l.Peak) * f)
+	if need {
+		l.Works = slices.Clone(l.Works)
+		for i, w := range l.Works {
+			l.Works[i] = uint64(float64(w) * f)
+		}
+	}
 	c.table[class] = l
 	var raiseRaw string
 	var saveRaise bool

@@ -65,6 +65,9 @@ type JobRecord struct {
 	Demand float64 `json:"demand"`
 	// Peak is the memory peak above the thread's memory at the grant.
 	Peak uint64 `json:"peak"`
+	// Work is the working-set peak above the grant's: Peak without the page
+	// cache the kernel can drop, read at each tick.
+	Work uint64 `json:"work,omitempty"`
 	// Slowdown is the host's mean s during the hold; 0 without a probe.
 	Slowdown float64 `json:"slowdown,omitempty"`
 }
@@ -99,7 +102,8 @@ type hold struct {
 	cpu, stall        uint64
 	frozen0, frozen   uint64 // µs frozen (cgroup.Reading.Frozen)
 	mem0, maxMem, mem uint64
-	read              bool // cpu0 and mem0 are set
+	work0, work       uint64 // the working set at the grant and now
+	read              bool   // cpu0 and mem0 are set
 	base              float64
 	peak              *os.File
 	sSum              float64
@@ -617,6 +621,12 @@ func (j *Jobs) Tick(t *cgroup.Tree, trees map[string]cgroup.Reading, snap resour
 			}
 			h.mem = r.Mem
 			h.maxMem = max(h.maxMem, h.mem)
+			h.work = r.Working()
+			for i := range h.calls {
+				if o := h.calls[i].own; o != nil && !o.done {
+					o.work, o.mem, o.reads = max(o.work, h.work), max(o.mem, h.mem), o.reads+1
+				}
+			}
 		}
 		if s != nil {
 			h.sSum += *s
@@ -689,6 +699,7 @@ func (h *hold) baseline(r cgroup.Reading) {
 		h.stall0, h.stall, h.hasStall = r.Stall, r.Stall, true
 	}
 	h.mem0, h.maxMem, h.mem = r.Mem, r.Mem, r.Mem
+	h.work0, h.work = r.Working(), r.Working()
 }
 
 // finish makes the ended holds' records: the peak and the project are read
@@ -728,7 +739,7 @@ func (j *Jobs) learn(ms []measured) {
 	runs := make([]learn.Run, len(ms))
 	for i, r := range ms {
 		recs[i] = r.JobRecord
-		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Wall: r.Wall, Own: r.own, Shared: r.shared}
+		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Work: r.Work, Wall: r.Wall, Own: r.own, Shared: r.shared}
 	}
 	j.mu.Lock()
 	j.load()
@@ -819,6 +830,10 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 	}
 	if peak > h.mem0 {
 		r.Peak = peak - h.mem0
+	}
+	r.Work = r.Peak
+	if o := h.ownerCall(); o != nil && o.own != nil {
+		r.Work = min(r.Peak, o.own.worked(r.Peak))
 	}
 	if h.sN > 0 {
 		r.Slowdown = round2(h.sSum / float64(h.sN))

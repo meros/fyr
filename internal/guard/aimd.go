@@ -42,6 +42,12 @@ const (
 	// factor under 1 grows back AIMDRestore a step, an elevated stall or not.
 	AIMDRoomy   = resource.RoomyShare
 	AIMDRestore = 0.25
+	// V0.queue-fast-fair: on a calm and roomy host with a calm disk a budget
+	// that holds a job back grows AIMDRestore as often as AIMDFastEvery, once
+	// the last admitted job has run AIMDFastHold (the slowdown and the
+	// headroom show it by then). The slow steps are for a host near its limits.
+	AIMDFastEvery = 10 * time.Second
+	AIMDFastHold  = 20 * time.Second
 )
 
 // AIMD is one host's budget controller; N is the host's `slots` setting:
@@ -116,7 +122,16 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	} else if a.critSince.IsZero() {
 		a.critSince = now
 	}
-	if now.Sub(a.last) < AIMDEvery {
+	pol := a.Policy
+	if pol == (resource.Policy{}) {
+		pol = resource.DefaultPolicy
+	}
+	roomy := Roomy(s, pol)
+	// fast: nothing on the host says no, so a waiting job is held back by the
+	// budget alone.
+	fast := roomy && waiting && s.DiskCalm() && s.Slowdown != nil && *s.Slowdown < AIMDCalm &&
+		okStall(own) && okStall(s.Stall) && (lastGrant.IsZero() || now.Sub(lastGrant) >= AIMDFastHold)
+	if d := now.Sub(a.last); d < AIMDEvery && !(fast && d >= AIMDFastEvery) {
 		return a.f, a.why
 	}
 	a.last = now
@@ -124,16 +139,12 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	if a.N > 0 {
 		floor = 1 / a.N
 	}
-	pol := a.Policy
-	if pol == (resource.Policy{}) {
-		pol = resource.DefaultPolicy
-	}
-	roomy := Roomy(s, pol)
 	// on a roomy host the agents' critical stall must hold
 	// AIMDHold (two steps in a row) before it cuts; a squeeze cuts at once.
 	stalled := own == resource.StallCritical && (!roomy || now.Sub(a.critSince) >= AIMDHold)
 	short := (s.Headroom != nil && *s.Headroom < s.Reserve(pol)) || stalled
-	quiet := s.Slowdown != nil && *s.Slowdown < AIMDCalm && !short && own != resource.StallCritical
+	// A saturated disk leaves the CPU idle, which must not read as room.
+	quiet := s.DiskCalm() && s.Slowdown != nil && *s.Slowdown < AIMDCalm && !short && own != resource.StallCritical
 	calm := quiet && own != resource.StallElevated && s.Stall != resource.StallElevated && s.Stall != resource.StallCritical
 	// restore: a cut factor grows back fast on a roomy, quiet host.
 	restore := quiet && roomy
@@ -142,6 +153,9 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	grow := func(f float64) (float64, bool) {
 		if restore && f < 1 {
 			return min(1, f+AIMDRestore), true
+		}
+		if fast {
+			return min(AIMDMax, f+AIMDRestore), true
 		}
 		return min(AIMDMax, f+AIMDUp), calm
 	}
@@ -152,8 +166,10 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 	case slow && now.Sub(a.slowSince) >= AIMDHold:
 		a.f.CPU = max(floor, round(a.f.CPU*AIMDDown))
 		a.why = fmt.Sprintf("new jobs run %.1f× slower: the CPU budget shrinks", *s.Slowdown)
-	case (calm || restore) && waiting && (lastGrant.IsZero() || now.Sub(lastGrant) >= AIMDHold):
+	case (calm || restore) && waiting && (fast || lastGrant.IsZero() || now.Sub(lastGrant) >= AIMDHold):
 		switch binding {
+		case resource.ResDisk:
+			// the disk holds it back; no budget changes that.
 		case resource.ResHeadroom:
 			// memory outside the budget holds the head
 			// back; a larger budget would not admit it, only admit more once
@@ -169,6 +185,11 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 		}
 	}
 	return a.f, a.why
+}
+
+// okStall: a stall level that is neither elevated nor critical.
+func okStall(s resource.Stall) bool {
+	return s != resource.StallElevated && s != resource.StallCritical
 }
 
 // Roomy says the host has room whatever the agents' stall reads: their headroom is at least AIMDRoomy, the host's own

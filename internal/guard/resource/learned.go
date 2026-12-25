@@ -24,6 +24,40 @@ type Learned struct {
 	OwnDemand float64   `json:"cleanDemand,omitempty"`
 	OwnPeak   uint64    `json:"cleanPeak,omitempty"`
 	OwnWalls  []float64 `json:"cleanWalls,omitempty"`
+	// Works are the working-set peaks (without page cache the kernel can
+	// drop) of the class's last KeepWorks own runs, oldest first
+	// (V0.queue-fast-fair). Admission counts from them; Peak, which holds the
+	// cache too, still sizes the job's memory.high.
+	Works []uint64 `json:"works,omitempty"`
+}
+
+// KeepWorks is how many runs' working-set peaks a class keeps.
+const KeepWorks = 10
+
+// NeedPeak is the memory admission counts for a run of the class: the 80th
+// percentile of its last runs' working-set peaks, once LearnRuns are known,
+// and never more than Peak. Peak alone is the highest run lately, page cache
+// included, raised by a fifth at each hit of its limit: on one host a class
+// stood at 9.8 GB whose median run took 2.2 GB, and four jobs waited with
+// three quarters of the memory free. A run over its need is what the memory
+// guard and the job's own memory.high are for.
+func (l Learned) NeedPeak() uint64 {
+	if len(l.Works) < LearnRuns {
+		return l.Peak
+	}
+	w := slices.Clone(l.Works)
+	slices.Sort(w)
+	return min(l.Peak, w[(4*len(w)+4)/5-1])
+}
+
+// WallTypical is the median of the last wall times in seconds, 0 without any.
+func (l Learned) WallTypical() float64 {
+	if len(l.Walls) == 0 {
+		return 0
+	}
+	w := slices.Clone(l.Walls)
+	slices.Sort(w)
+	return w[len(w)/2]
 }
 
 // OwnRuns is how many own runs a class needs before they replace what its
@@ -114,5 +148,5 @@ func NeedOfLearned(l Learned, s Signals, n int) Need {
 	if l.Instant(s) {
 		runs = max(runs, LearnRuns)
 	}
-	return NeedOf(l.Demand, l.Peak, runs, s, n)
+	return NeedOf(l.Demand, l.NeedPeak(), runs, s, n)
 }

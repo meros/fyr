@@ -60,7 +60,26 @@ type Signals struct {
 	// in percent, 0 for none or unknown. near the limit the guard does not wait to freeze more.
 	UnitStall *float64
 	OomdLimit float64
+	// DeskDisk is the share of the last 10 s (percent) in which one of the
+	// owner's own programs waited for the disk; nil when unread
+	// (V0.queue-fast-fair).
+	DeskDisk *float64
 }
+
+// DeskDiskCalm: under this the disk is no reason to hold back; DeskDiskBusy:
+// at or over it the owner's programs wait for the disk so much that another
+// heavy job beside a running one would be felt.
+const (
+	DeskDiskCalm = 10.0
+	DeskDiskBusy = 25.0
+)
+
+// DiskCalm says the owner's programs do not wait for the disk (or that this
+// host cannot tell).
+func (s Signals) DiskCalm() bool { return s.DeskDisk == nil || *s.DeskDisk < DeskDiskCalm }
+
+// DiskBusy says they wait for it so much that a new heavy job waits.
+func (s Signals) DiskBusy() bool { return s.DeskDisk != nil && *s.DeskDisk >= DeskDiskBusy }
 
 // Reserve is the share of the agents' memory that must stay free: twice
 // p's while their swap is full. Then nothing they hold can

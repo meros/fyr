@@ -137,6 +137,9 @@ type simUnit struct {
 	// or not (its Bash call timed out, or the agent gave up on it); 0 never.
 	// The guard then thaws a freeze whose processes are gone.
 	Abandon time.Duration
+	// After: the part of its thread this one follows; it arrives At after that
+	// one ended, as an agent that runs one command at a time.
+	After string
 
 	pid             int
 	state           unitState

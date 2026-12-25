@@ -23,6 +23,11 @@ type Holder struct {
 	// that runs; 0 is one. The need of the holders that run is counted from
 	// the open calls (Admission.OpenCalls), not from this.
 	Instances int `json:"instances,omitempty"`
+	// Pin is the place the owner gave a waiter (Reorder), 1 first; 0 is none
+	// and the pool orders it (V0.queue-fast-fair).
+	Pin int `json:"pin,omitempty"`
+	// PinAt is when the owner gave it (Unix nanoseconds).
+	PinAt int64 `json:"pinAt,omitempty"`
 	// in a snapshot: the job's need (learned or live: cores and
 	// bytes) as percentages of the host, CPU and memory, and Pct the larger
 	// of the two; for a waiter, what it will need. Need is nil without

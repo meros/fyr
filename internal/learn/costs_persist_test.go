@@ -25,17 +25,17 @@ func TestPendingPeakRaiseSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	kv := memKV{}
 	c1 := &Costs{KV: kv}
-	if c1.RaisePeak("acme: go test", 1.2) {
+	if c1.RaisePeak("acme: go test", 1.2, true) {
 		t.Fatal("raised an unknown class immediately")
 	}
-	if c1.RaisePeak("acme: make test", 1.2) {
+	if c1.RaisePeak("acme: make test", 1.2, true) {
 		t.Fatal("raised an unknown class immediately")
 	}
 	// A second kill before any peak compounds the pending raise.
-	if c1.RaisePeak("acme: make test", 1.2) {
+	if c1.RaisePeak("acme: make test", 1.2, true) {
 		t.Fatal("raised an unknown class immediately")
 	}
-	if c1.RaisePeak("acme: lint", 1.2) {
+	if c1.RaisePeak("acme: lint", 1.2, true) {
 		t.Fatal("raised an unknown class immediately")
 	}
 	// Reset clears a pending raise even before any run was learned.

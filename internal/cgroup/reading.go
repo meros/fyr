@@ -11,10 +11,21 @@ import (
 // time leaves it out (V0.job-cpu-uncapped). Time a cpu.max throttled it does
 // show as CPU stall, so it needs no reading of its own.
 type Reading struct {
-	CPU, Stall       uint64
-	Frozen           uint64
-	Mem              uint64
+	CPU, Stall uint64
+	Frozen     uint64
+	Mem        uint64
+	// Work is Mem less the page cache the kernel can drop at no cost
+	// (inactive_file); 0 where it was not read apart (Working).
+	Work             uint64
 	HasCPU, HasStall bool
+}
+
+// Working is the reading's working set: Work, or Mem where only that is known.
+func (r Reading) Working() uint64 {
+	if r.Work == 0 {
+		return r.Mem
+	}
+	return r.Work
 }
 
 // ReadCgroup reads dir's measures; a file that is missing leaves its part
@@ -26,6 +37,10 @@ func ReadCgroup(dir string) Reading {
 		r.Stall, r.HasStall = p.SomeTotal, true
 	}
 	r.Mem = ReadBytes(filepath.Join(dir, "memory.current"))
+	r.Work = r.Mem
+	if in, ok := ReadKey(filepath.Join(dir, "memory.stat"), "inactive_file"); ok && in < r.Mem {
+		r.Work -= in
+	}
 	r.Frozen = frozenUsec(dir)
 	return r
 }

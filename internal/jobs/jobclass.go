@@ -38,7 +38,7 @@ func (j *Jobs) RaisePeak(class string, f float64) bool {
 	if j == nil {
 		return false
 	}
-	return j.CostTable().RaisePeak(class, f)
+	return j.CostTable().RaisePeak(class, f, true)
 }
 
 // TinyMemory says every learned entry for class proves tiny memory on sig.
@@ -138,8 +138,8 @@ func (j *Jobs) LiveUse(thread string) (cores float64, grew uint64, ok bool) {
 	if h == nil || h.rateAt.IsZero() {
 		return 0, 0, false
 	}
-	if h.mem > h.mem0 {
-		grew = h.mem - h.mem0
+	if h.work > h.work0 { // the working set, as the need and the headroom count
+		grew = h.work - h.work0
 	}
 	return max(0, h.rate-h.base), grew, true
 }
@@ -152,8 +152,8 @@ const overrunRaise = 1.2
 // limit the peak set, so the peak was too low. Nothing for a
 // class not learned yet.
 func (j *Jobs) RaiseOverrun(class string) {
-	if class != "" {
-		j.RaisePeak(class, overrunRaise)
+	if j != nil && class != "" {
+		j.CostTable().RaisePeak(class, overrunRaise, false)
 	}
 }
 

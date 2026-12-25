@@ -33,6 +33,23 @@ type ownRun struct {
 	peak   *peakMeter // the memory since the start
 	shared bool       // another heavy command of the thread ran beside it
 	done   bool       // it ended and taught its class
+	work   uint64     // the highest working set read while it ran
+	mem    uint64     // the highest memory, page cache included, read then
+	reads  int        // and how many readings that is
+}
+
+// worked is how much the working set grew at its highest over a run whose
+// memory, page cache included, grew by peak. The kernel keeps no peak without
+// the cache, so it is the highest one read, plus what the peak rose above the
+// highest reading: a spike between two readings counts as real. A run too
+// short for two readings has only its peak to say.
+func (o *ownRun) worked(peak uint64) uint64 {
+	if o.reads < 2 {
+		return peak
+	}
+	over := func(v, base uint64) uint64 { return max(v, base) - base }
+	seen := over(o.mem, o.r.Mem)
+	return min(peak, over(o.work, o.r.Working())+over(peak, seen))
 }
 
 func (o *ownRun) close() {
@@ -248,6 +265,7 @@ func (j *Jobs) ownEnd(thread, toolUse string) []measured {
 		m.Wall = 0.01
 	}
 	m.Peak = max(grew, max(r.Mem, o.r.Mem)-o.r.Mem)
+	m.Work = min(m.Peak, o.worked(m.Peak))
 	if j.Project != nil {
 		if p := j.Project(thread); p != "" {
 			m.Project, m.Class = p, p+": "+class

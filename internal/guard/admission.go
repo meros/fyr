@@ -55,6 +55,9 @@ type Admission struct {
 	Open func(thread string) bool
 	// OpenCalls is how many heavy foreground calls a thread has open; nil is none. Same lock rule as Open.
 	OpenCalls func(thread string) int
+	// Frozen says the memory guard holds a thread's job frozen; nil is none.
+	// Same lock rule as Open.
+	Frozen func(thread string) bool
 }
 
 // scaled is need for n of the same command at once.
@@ -100,6 +103,19 @@ func (a *Admission) Predict(h resource.Holder) (need resource.Need, wall float64
 		return resource.Prior(sig, a.N), 0
 	}
 	return resource.NeedOfLearned(l, sig, a.N), l.WallP90()
+}
+
+// unknownWall is the wall time a class not learned yet is ordered by.
+const unknownWall = 3 * time.Minute
+
+// Wall is how long h's job typically takes (its class's median), for the
+// queue's order (V0.queue-fast-fair).
+func (a *Admission) Wall(h resource.Holder) time.Duration {
+	l, ok := a.Jobs.Learned(a.Jobs.ClassOf(h.Owner, h.Kind))
+	if !ok || len(l.Walls) == 0 {
+		return unknownWall
+	}
+	return time.Duration(l.WallTypical() * float64(time.Second))
 }
 
 // Instant says h's class is instant (resource.Learned.Instant): a priority hold never is.
@@ -212,6 +228,9 @@ func (a *Admission) cost(h resource.Holder) (need resource.Need, grow uint64) {
 		if isLive {
 			need = need.Max(l)
 		}
+	}
+	if a.Frozen != nil && a.Frozen(h.Owner) {
+		need.CPU = 0 // it uses none until its thaw; its memory stays reserved
 	}
 	if need.Mem > l.Mem {
 		grow = need.Mem - l.Mem

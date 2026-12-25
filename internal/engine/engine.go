@@ -210,9 +210,9 @@ type Engine struct {
 	// dependency groups (SlotDeps, UndeclaredDeps, RerunDeps) and settings
 	// (Slots, HeavyHoldCap, SubagentLive, Logf) on the engine.
 	*Guard
-	quietWaits  map[string]*quietWait          // under mu: thread → its CPU watch
-	ranks       atomic.Pointer[map[string]int] // thread id → its project's rank, the non-zero ones
-	inv         invariants                     // under its own lock
+	quietWaits  map[string]*quietWait // under mu: thread → its CPU watch
+	ranks       projectRanks
+	inv         invariants // under its own lock
 	titleMu     sync.Mutex
 	titling     map[string]bool
 	searchSlots chan struct{} // the searches at once
@@ -439,24 +439,22 @@ func (e *Engine) initPostLoadState() {
 // ProjectRank is thread's project priority as a number:
 // 1 high, 0 normal, -1 low. It takes no lock: the slot pool and the cgroup
 // tree call it under their own.
-func (e *Engine) ProjectRank(thread string) int {
-	if m := e.ranks.Load(); m != nil {
-		return (*m)[thread]
-	}
-	return 0
-}
+func (e *Engine) ProjectRank(thread string) int { return e.ranks.rank(thread) }
 
 // publishRanksLocked publishes every thread's project rank for ProjectRank.
 // Call it with e.mu held, after a thread changes project or a project its
 // priority.
 func (e *Engine) publishRanksLocked() {
-	m := map[string]int{}
+	v := projectView{rank: map[string]int{}, project: map[string]string{}}
 	for id, t := range e.threads {
+		if t.ProjectID != "" {
+			v.project[id] = t.ProjectID
+		}
 		if r := e.resolveProjectByIDLocked(t.ProjectID).Rank(); r != 0 {
-			m[id] = r
+			v.rank[id] = r
 		}
 	}
-	e.ranks.Store(&m)
+	e.ranks.p.Store(&v)
 }
 
 // bump gives a thread a new rev. Call with e.mu held.

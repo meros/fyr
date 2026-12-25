@@ -55,6 +55,21 @@ func (g *Guard) guardTick(s resource.Snapshot) {
 	g.engineMu.Lock()
 	g.gs = next
 	g.engineMu.Unlock()
+	jobs := map[string]bool{}
+	for _, f := range next.Frozen {
+		if !f.Undeclared {
+			jobs[f.Owner] = true
+		}
+	}
+	g.frozenJobs.Store(&jobs)
+}
+
+// JobFrozen says the memory guard holds thread's job frozen since its last
+// tick. It takes no lock, like HeavyOpen: admission asks it under the pool's
+// lock.
+func (g *Guard) JobFrozen(thread string) bool {
+	m := g.frozenJobs.Load()
+	return m != nil && (*m)[thread]
 }
 
 // applyGuard applies one of the guard's decisions and answers it.
