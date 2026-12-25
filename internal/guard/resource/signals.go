@@ -28,7 +28,8 @@ type Signals struct {
 	// cannot be read apart from the host's.
 	AgentsStall Stall
 	// Triggered: the PSI trigger on the agents' memory.pressure fired
-	// within TriggerFresh, so AgentsStall reads critical whatever avg10 says.
+	// within TriggerFresh and counts (Fresh), so AgentsStall reads critical
+	// before avg10 does.
 	Triggered bool
 	// OwnLimits names the cgroups held at their own memory.high whose stall
 	// AgentsStall leaves out, and AgentsFull is the agents' full stall
@@ -87,8 +88,8 @@ func (s Signals) Critical() (bool, string) {
 }
 
 // TriggerFresh is how long a firing of the PSI trigger (10 % full stall in
-// 2 s, the critical level) counts as the agents' critical stall, whatever
-// avg10 says: avg10 lags it by tens of seconds (on
+// 2 s, the critical level) counts as the agents' critical stall before avg10
+// reads critical (Fresh says when it counts): avg10 lags it by tens of seconds (on
 // 20 Nov the trigger fired at 07:32:12 and avg10 read critical at 07:33:01).
 const TriggerFresh = 20 * time.Second
 
@@ -96,12 +97,32 @@ const TriggerFresh = 20 * time.Second
 // agents' stall is critical. A zero at is no trigger. nor is a trigger while the read taken on it (fyrd reads the signals again
 // when the trigger fires) finds the stall in cgroups held at their own
 // memory.high (OwnLimits): the trigger watches the slice, and their stall is
-// the slice's.
+// the slice's. Nor, on a roomy host, is a trigger that avg10 does not confirm
+// (V0.trigger-confirmed): 200 ms of stall while half the memory is free is
+// what a build's file reads look like.
 func (s Signals) Fresh(at, now time.Time) Signals {
-	if s.OwnLimits == "" && !at.IsZero() && !now.Before(at) && now.Sub(at) < TriggerFresh {
+	if s.OwnLimits == "" && !at.IsZero() && !now.Before(at) && now.Sub(at) < TriggerFresh && (!s.Roomy(DefaultPolicy) || s.stallShows()) {
 		s.Triggered, s.AgentsStall = true, StallCritical
 	}
 	return s
+}
+
+// RoomyShare is the headroom from which a host is roomy.
+const RoomyShare = 0.5
+
+// Roomy says the host has room whatever the agents' stall reads: their
+// headroom is at least RoomyShare (and p's reserve), the host's own stall is
+// not critical, the swap is not full and oomd's limit is not near.
+func (s Signals) Roomy(p Policy) bool {
+	return s.Headroom != nil && *s.Headroom >= max(RoomyShare, s.Reserve(p)) &&
+		s.Stall != StallCritical && !s.SwapFull && !s.NearOomd()
+}
+
+// stallShows says avg10 itself reads a stall, the agents' or the host's, at
+// elevated or worse, or that the agents' cannot be read. On 20 Nov the desktop
+// froze with 64 % headroom, and avg10 read elevated when the trigger fired.
+func (s Signals) stallShows() bool {
+	return s.AgentsStall != StallOK || s.Stall == StallElevated || s.Stall == StallCritical
 }
 
 // OomdNearMargin is how close (percentage points) the unit's stall may come

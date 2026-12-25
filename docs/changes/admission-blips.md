@@ -17,3 +17,5 @@
 (6) **Not changed: a parallel fan-out.** `xargs -P 8 … gcloud storage cp` (8 Python processes, the main CPU burst at 11:15) matched no heavy pattern. The undeclared detector sees such a thread's CPU and counts it as undeclared use beside the admitted jobs, and a run that grows big is learned hard (V0.undeclared-hard-learn). Counting `xargs -P N` or `parallel -j N` toward the budget from the line itself would be a separate change.
 
 Tests: `internal/guard/aimd_blips_test.go` (replays the 11:07 to 12:00 fires at 68 to 77 % headroom, the 10:53 squeeze, a held stall on a roomy host, and recovery from 0.5), `internal/guard/admission_instant_test.go`, `internal/slots/instant_test.go`, `internal/learn/costs_instant_test.go`, `internal/heavy/instant_test.go`.
+
+*Amended by V0.trigger-confirmed: on a roomy host a trigger counts only when avg10 shows a stall too.*
