@@ -103,7 +103,7 @@ function DockCommand({ text }: { text: string }) {
   const [full, setFull] = useState(!!useContext(RoundPlaceContext));
   const short = shortStore(firstCommandLine(text));
   const more = short !== text;
-  if (full)
+  if (full || !more)
     return (
       <div class="dock-full">
         <Command text={text} />

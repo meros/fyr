@@ -2205,6 +2205,17 @@ try {
   else await evaluate("document.querySelector('.runc-fold .runc-cmd').click()");
   const full = await evaluate("({ t: document.querySelector('.runc-fold .runc-cmd').textContent, side: document.querySelector('.runc-fold .runc-cmd').scrollWidth > document.querySelector('.runc-fold .runc-cmd').clientWidth + 1 })");
   check(full.t.includes("prc4lv5v5kppd7rgz3h2fh9wq3n4zj9y") && !full.side, `V0.149 ${front}: the press does not show the full command, or it scrolls ${JSON.stringify(full)}`);
+  // V0.dock-cmd-scroll: pressing the dock's collapsed command opens .dock-full, which grows past 2 lines and scrolls.
+  if (front === "phone") await tapCenter(".dockrun .runc-cmd", "!!document.querySelector('.dockrun .dock-full .runc-cmd')");
+  else await evaluate("document.querySelector('.dockrun .runc-cmd').click()");
+  await waitFor("!!document.querySelector('.dockrun .dock-full .runc-cmd')", { soft: true });
+  const dockExp = await evaluate(`(() => {
+    const k = document.querySelector('.dockrun .dock-full .runc-cmd');
+    if (!k) return null;
+    const cs = getComputedStyle(k);
+    return { h: k.clientHeight, clip: k.scrollHeight - k.clientHeight, side: k.scrollWidth > k.clientWidth + 1, oy: cs.overflowY };
+  })()`);
+  check(dockExp && dockExp.h > 60 && dockExp.clip <= 1 && !dockExp.side && dockExp.oy === "auto", `V0.dock-cmd-scroll ${front}: expanded dock command is clipped or not scrollable ${JSON.stringify(dockExp)}`);
   // Run in the dock sends the press with the digest the card showed.
   await evaluate("document.querySelector('.dockrun .runc-b .btn.p').click()");
   const sent = await evaluate("(window.__fyrCommands || []).filter((c) => c.action === 'action.run').map((c) => c.args)");
@@ -2261,6 +2272,37 @@ try {
   const su = await evaluate(`(() => { const s = document.querySelector('.dockrun .rootsetup'), b = document.querySelector('.dockrun .ab'); if (!s) return null; const bs = [...s.querySelectorAll('button')].map((x) => x.getBoundingClientRect().height); return { cmd: /fyr root key add ab12-cd34-ef56-7890/.test(s.textContent), row: !!document.querySelector('.dockrun .runc-b'), side: s.scrollWidth - s.clientWidth, cut: s.scrollHeight - s.clientHeight, minH: Math.min(...bs), reach: getComputedStyle(b).overflowY !== 'hidden' || b.scrollHeight <= b.clientHeight + 1 }; })()`);
   check(su && su.cmd && !su.row && su.side <= 1 && su.cut <= 1 && su.reach && (front === "desktop" || su.minH >= 44), `V0.root-any-host ${front}: the setup in the card ${JSON.stringify(su)}`);
   await shot(`runcard-${front}-rootsetup.png`);
+  // V0.dock-cmd-scroll: in Your round, a Run card starts expanded in .dock-full, shows the whole command without
+  // clipping, and a long script grows up to 40dvh and scrolls vertically.
+  const roundReady = "!!document.querySelector('.rd-in')";
+  if (front === "desktop") await navigate(`${origin}/?mock=rail&runs=1&round`, roundReady);
+  else await openScreen({ url: "?mock=rail&runs=1&round", ready: roundReady }, w, h);
+  for (let i = 0; i < 8 && !(await evaluate("!!document.querySelector('.rd-in .dockrun .runc-cmd')")); i++) {
+    await sleep(600);
+    await evaluate("document.querySelector('.rd-later')?.click()");
+    await waitFor("!!document.querySelector('.rd-in')", { soft: true });
+  }
+  await waitFor("!!document.querySelector('.rd-in .dockrun .dock-full .runc-cmd')", { soft: true });
+  const rdShort = await evaluate(`(() => {
+    const k = document.querySelector('.rd-in .dockrun .dock-full .runc-cmd');
+    if (!k) return null;
+    const cs = getComputedStyle(k);
+    return { h: k.clientHeight, clip: k.scrollHeight - k.clientHeight, side: k.scrollWidth > k.clientWidth + 1, oy: cs.overflowY };
+  })()`);
+  check(rdShort && rdShort.h > 60 && rdShort.clip <= 1 && !rdShort.side && rdShort.oy === "auto", `V0.dock-cmd-scroll ${front}: Your round command is clipped or not scrollable ${JSON.stringify(rdShort)}`);
+  await evaluate(`(() => {
+    const script = Array.from({ length: 30 }, (_, i) => 'echo "step ' + (i + 1) + ': verify host state"').join('\\n');
+    window.__fyrThread('t_run', { offers: [{ id: 'run-1', on: 'thread', label: 'Run as root', run: 'script', argv: ['bash', '-euo', 'pipefail', '-c', script], cwd: '/home/owner/src/badges', request: true, command: script, why: 'Run the multi-step check', root: true, by: 'agent', digest: 'd-run-1-long' }] });
+  })()`);
+  await waitFor("document.querySelector('.rd-in .dockrun .dock-full .runc-cmd')?.textContent.includes('step 30')", { soft: true });
+  const rdLong = await evaluate(`(() => {
+    const k = document.querySelector('.rd-in .dockrun .dock-full .runc-cmd');
+    if (!k) return null;
+    k.scrollTop = 120;
+    const cs = getComputedStyle(k);
+    return { h: k.clientHeight, sh: k.scrollHeight, st: Math.round(k.scrollTop), oy: cs.overflowY };
+  })()`);
+  check(rdLong && rdLong.h >= 200 && rdLong.sh > rdLong.h && rdLong.st >= 100 && rdLong.oy === "auto", `V0.dock-cmd-scroll ${front}: long script in Your round does not grow or scroll ${JSON.stringify(rdLong)}`);
 } catch (e) {
   failures.push(`V0.149 ${front}: ${e.message}`);
 }
