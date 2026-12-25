@@ -376,8 +376,11 @@ func (s *Scripts) heavyLocalScript(m *Matcher, dir, seg string, depth int) (name
 				break
 			}
 			if strings.HasPrefix(a, "-") && len(a) > 1 {
-				if strings.ContainsAny(a[1:], "cs") {
-					return "", "", false // -c / -s reads a command string or stdin, not a file
+				if a[1] != '-' && strings.ContainsAny(a[1:], "csn") {
+					// -c / -s reads a command string or stdin, not a file; -n only
+					// checks the syntax (V0.format-not-heavy). A long option (--norc)
+					// is none of them.
+					return "", "", false
 				}
 				if a == "-o" || a == "+o" {
 					i++
