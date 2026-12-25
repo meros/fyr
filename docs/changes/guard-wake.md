@@ -13,3 +13,5 @@
 (5) **How long it was frozen (E6).** The thaw notice, which the thread's next hook output carries, names the time frozen: "Your heavy job runs again: Fyr thawed it. It was frozen for 4 min 12 s; a timeout or a slow step in that time came from the freeze, not from the work." The time is the cgroup's `frozen_usec` (`cgroup.stat.local`, present on this host's 7.3) since the freeze. Without it, or while the work takes turns, it is the wall time since the freeze. The thaw log line adds `frozen=`.
 
 Tests: `internal/engine/multifreeze_test.go` (TestMultiAtMostTheRunningThreadsLessOne, TestMultiWakeOldestFirstOnePerWakeEvery, TestWakeRuleTheCapFromTheFirstCriticalStall, TestThawSaysHowLongItWasFrozen), `internal/engine/freeze_test.go` (TestGuardFreezesTheJobThatGrewMostButNeverTheOldest, TestGuardNeverFreezesAService), `internal/engine/heavy_test.go` (TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort), `internal/cgroup/psitrigger_test.go`, `internal/cgroup/jobcg_test.go` (TestFrozenUsecReadsCgroupStatLocal).
+
+*Amended by V0.trigger-confirmed: on a roomy host a trigger counts only when avg10 shows a stall too.*

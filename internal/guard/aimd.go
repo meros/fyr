@@ -40,7 +40,7 @@ const (
 	// critical stall cuts the memory budget only once it has held AIMDHold;
 	// a single PSI trigger fire (200 ms in 2 s) is a blip. While roomy, a
 	// factor under 1 grows back AIMDRestore a step, an elevated stall or not.
-	AIMDRoomy   = 0.5
+	AIMDRoomy   = resource.RoomyShare
 	AIMDRestore = 0.25
 )
 
@@ -175,10 +175,7 @@ func (a *AIMD) Step(now time.Time, s resource.Signals, waiting bool, lastGrant t
 // stall is not critical, the swap is not full and oomd's limit is not near.
 // On 9 Dec a host at 68-77 % headroom saw the PSI trigger fire about once a
 // minute and each fire cut the memory budget, down to 1/N for an hour.
-func Roomy(s resource.Signals, p resource.Policy) bool {
-	return s.Headroom != nil && *s.Headroom >= max(AIMDRoomy, s.Reserve(p)) &&
-		s.Stall != resource.StallCritical && !s.SwapFull && !s.NearOomd()
-}
+func Roomy(s resource.Signals, p resource.Policy) bool { return s.Roomy(p) }
 
 func round(v float64) float64 { return float64(int(v*1000+0.5)) / 1000 }
 
