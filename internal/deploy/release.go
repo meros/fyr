@@ -323,44 +323,51 @@ func (d *Deployer) install(ctx context.Context, run Runner, prog *Progress, gen 
 		}
 	}
 	d.report(prog, "smoke", "", nil)
-	if err := d.smoke(ctx, run, out, id); err != nil {
+	sameFormat, err := d.smoke(ctx, run, out, id)
+	if err != nil {
 		if ctx.Err() == nil { // not a newer deploy that cancelled this one
 			d.markBad(sha, "failed its smoke test") // #154: a bad build fails the same way again
 		}
 		return failed(firstErr(fail(fmt.Errorf("the smoke test of %s failed, nothing was switched: %w", id, err))))
 	}
-	return d.switchTo(ctx, prog, gen, threadID, req, id, sha, "https://github.com/"+d.Releases.repo(), "", out)
+	return d.switchTo(ctx, prog, gen, threadID, req, id, sha, "https://github.com/"+d.Releases.repo(), "", out, sameFormat)
 }
 
 // smoke runs the build's own `fyrd selftest` on a copy of the database
 // (#150): the binary starts on this machine, says it is the build it
 // should be, opens the data with its schema and has its client. A few
-// seconds; no make test, no slot.
-func (d *Deployer) smoke(ctx context.Context, run Runner, out, id string) error {
+// seconds; no make test, no slot. sameFormat says that the build left the
+// copy's format as it was; when that cannot be told it is false.
+func (d *Deployer) smoke(ctx context.Context, run Runner, out, id string) (sameFormat bool, err error) {
 	sctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	exe := filepath.Join(out, "fyrd")
 	b, err := run(sctx, out, exe, "version")
 	if err != nil {
-		return fmt.Errorf("fyrd version: %v %s", err, tail(b, 300))
+		return false, fmt.Errorf("fyrd version: %v %s", err, tail(b, 300))
 	}
 	if v := strings.TrimSpace(string(b)); id != "" && !strings.HasPrefix(v, id) {
-		return fmt.Errorf("the binary says it is %q, not %s", v, id)
+		return false, fmt.Errorf("the binary says it is %q, not %s", v, id)
 	}
 	tmp, err := os.MkdirTemp("", "fyr-smoke-")
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer os.RemoveAll(tmp)
 	if err := d.DB.SmokeCopy(filepath.Join(tmp, "fyr.db")); err != nil {
-		return fmt.Errorf("database copy for the smoke test: %w", err)
+		return false, fmt.Errorf("database copy for the smoke test: %w", err)
 	}
 	b, err = run(sctx, out, exe, "selftest", "-data", tmp)
 	os.WriteFile(filepath.Join(out, "smoke.log"), b, 0o644)
 	if err != nil {
-		return fmt.Errorf("%v: %s", err, tail(b, 1500))
+		return false, fmt.Errorf("%v: %s", err, tail(b, 1500))
 	}
-	return nil
+	same, err := d.DB.SameFormat(filepath.Join(tmp, "fyr.db"))
+	if err != nil {
+		log.Printf("update: the database's format after the smoke test: %v; keeping a full copy", err)
+		return false, nil
+	}
+	return same, nil
 }
 
 // Paused is a local build that holds auto-update off (#159).

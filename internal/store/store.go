@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -633,6 +634,48 @@ func (s *Store) SmokeCopy(path string) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// SameFormat says whether the database file at path has this store's format:
+// the same schema version, tables and indexes. A new build's smoke test
+// leaves a SmokeCopy as that build changes it, so this tells before a switch
+// whether the build will change the format (V0.predb-on-format).
+func (s *Store) SameFormat(path string) (bool, error) {
+	if _, err := os.Stat(path); err != nil {
+		return false, err
+	}
+	db, err := sql.Open("sqlite", readDSN(path))
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	theirs, err := format(db)
+	if err != nil {
+		return false, err
+	}
+	ours, err := format(s.rdb)
+	return err == nil && ours == theirs, err
+}
+
+func format(q querier) (string, error) {
+	v, err := schemaVersion(q)
+	if err != nil {
+		return "", err
+	}
+	rows, err := q.Query(`SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name`)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	out := fmt.Sprintf("schema %d\n", v)
+	for rows.Next() {
+		var x string
+		if err := rows.Scan(&x); err != nil {
+			return "", err
+		}
+		out += x + "\n"
+	}
+	return out, rows.Err()
 }
 
 // PushSub is one stored Web Push subscription.

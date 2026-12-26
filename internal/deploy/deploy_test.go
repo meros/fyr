@@ -40,6 +40,10 @@ func (k *kv) SetKV(key, v string) error {
 }
 func (k *kv) Snapshot(path string) error  { return os.WriteFile(path, []byte("db"), 0o600) }
 func (k *kv) SmokeCopy(path string) error { return k.Snapshot(path) }
+func (k *kv) SameFormat(path string) (bool, error) {
+	b, err := os.ReadFile(path)
+	return string(b) == "db", err
+}
 
 type host struct {
 	mu           sync.Mutex
