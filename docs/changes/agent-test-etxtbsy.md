@@ -8,3 +8,5 @@
 
 1. The tests write each executable through `writeExec` (`internal/agent/fakebin_test.go`): a short-lived `/bin/sh` writes the file and makes it executable. The test process never opens the file for writing, so none of its forks can carry such an fd. The same stress run after the change: 1000 rounds, no failure; the whole package `-count=20` under load passes. The package's test time does not change noticeably (0.88 s to 0.93 s).
 2. The agent package's own code writes no file that it then runs, so it has no such race.
+
+*Amended by V0.fakebin: the helper is now `fakebin.Write` in `internal/testkit/fakebin`, shared by all packages.*

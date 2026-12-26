@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 func TestCheckAllReadyMac(t *testing.T) {
@@ -300,9 +302,7 @@ func TestPhoneStepPublishesTheForwardPorts(t *testing.T) {
 func TestGHLoginFailureSaysWhy(t *testing.T) {
 	dir := t.TempDir()
 	script := "#!/bin/sh\necho 'The value of the GH_TOKEN environment variable is being used for authentication.' >&2\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(dir, "gh"), script)
 	c := &Checker{ToolsDir: dir}
 	if _, err := c.startGHLogin(); err != nil {
 		t.Fatal(err)

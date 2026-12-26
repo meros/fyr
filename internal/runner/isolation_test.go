@@ -16,6 +16,7 @@ import (
 
 	"github.com/meros/fyr/internal/cli/claudecli/streamjson"
 	"github.com/meros/fyr/internal/runner"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // serveAllow is serve with the launcher's rule: allow says whether the
@@ -180,7 +181,7 @@ func TestAgentProcessGetsNoLauncherVars(t *testing.T) {
 	t.Setenv("FYR_LAUNCHER_PID", "1")
 	dir := t.TempDir()
 	script := filepath.Join(dir, "agent")
-	os.WriteFile(script, []byte("#!/bin/sh\nenv > \"$OUT\"\n"), 0o755)
+	fakebin.Write(t, script, "#!/bin/sh\nenv > \"$OUT\"\n")
 	var allow atomic.Bool
 	allow.Store(true)
 	_, rc := serveAllow(t, &allow, nil)

@@ -13,6 +13,7 @@ import (
 
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/cli/agycli"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // the fake `claude mcp` (FYR_FAKE_LOGIN=mcp). It keeps
@@ -343,7 +344,7 @@ func TestProviderMCPListTimeout(t *testing.T) {
 	r.MCPDir = t.TempDir()
 	r.MCPListTimeout = 300 * time.Millisecond
 	bin := filepath.Join(t.TempDir(), "claude")
-	os.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
+	fakebin.Write(t, bin, "#!/bin/sh\nexec sleep 30\n")
 	r.LoginBinary = bin
 	r.add(Provider{ID: "main", Name: "Claude", CLI: "claude", Auth: cli.Auth{Kind: cli.CLILogin}, Models: []cli.Model{}})
 	start := time.Now()

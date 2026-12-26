@@ -2,10 +2,11 @@ package ghclient
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // gh's stderr (an update notice) never reaches the
@@ -17,9 +18,7 @@ func TestGhKeepsStderrOutOfOutput(t *testing.T) {
 	script := "#!/bin/sh\necho 'A new release of gh is available' >&2\n" +
 		"if [ \"$1\" = fail ]; then echo 'HTTP 304' >&2; exit 1; fi\n" +
 		"pwd\nprintf 'HTTP/2.0 200 OK\\r\\nEtag: \"x\"\\r\\n\\r\\n{\"a\":1}'\n"
-	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, script)
 	old := ghBin
 	ghBin = bin
 	t.Cleanup(func() { ghBin = old })

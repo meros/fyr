@@ -10,6 +10,7 @@ import (
 	"github.com/meros/fyr/internal/cli/claudecli"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/store"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 func reqUsage(in, cr, cw int64) map[string]any {
@@ -104,7 +105,7 @@ case "$*" in
 esac
 printf '{"type":"result","is_error":false,"num_turns":1,"uuid":"u-%s","result":"OK","usage":{"input_tokens":3,"output_tokens":1,"cache_creation_input_tokens":%s},"modelUsage":{"m":{"inputTokens":3,"outputTokens":1,"cacheCreationInputTokens":%s}}}' $n $n $n
 `
-	writeExec(t, bin, script)
+	fakebin.Write(t, bin, script)
 	n, err := m.calibrate(context.Background(), "m", "FYR PROMPT", cliProfile{p: provider.Profile{ID: "acme", Binary: bin, Auth: cli.Auth{Kind: cli.CLILogin}}, disallowed: []string{"CronCreate"}})
 	if err != nil || n != 7000 {
 		t.Fatalf("calibrate %d %v", n, err)

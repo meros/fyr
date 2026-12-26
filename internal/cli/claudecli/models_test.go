@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // What claude 2.1.322 answers to the stream-json initialize request (16 Nov
@@ -54,7 +55,7 @@ func TestListModelsFromCLI(t *testing.T) {
 	bin := filepath.Join(dir, "claude")
 	script := "#!/bin/sh\necho \"$@\" > " + argsFile + "\nread line\necho '{\"type\":\"system\",\"subtype\":\"hook_started\"}'\necho '" +
 		strings.ReplaceAll(initAnswer, "\n", "") + "'\nsleep 10\n"
-	os.WriteFile(bin, []byte(script), 0o755)
+	fakebin.Write(t, bin, script)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	start := time.Now()
@@ -106,7 +107,7 @@ func coldCLI(t *testing.T, warmAfter int) (bin string, starts func() int) {
 		"  if [ " + strconv.Itoa(warmAfter) + " -gt 0 ] && [ $n -ge " + strconv.Itoa(warmAfter) + " ]; then echo '" + full + "' | sed \"s/\\\"ID\\\"/\\\"$id\\\"/\"; else echo '" + aliases + "' | sed \"s/\\\"ID\\\"/\\\"$id\\\"/\"; fi\n" +
 		"done\n"
 	bin = filepath.Join(dir, "claude")
-	os.WriteFile(bin, []byte(script), 0o755)
+	fakebin.Write(t, bin, script)
 	return bin, func() int { b, _ := os.ReadFile(procs); return strings.Count(string(b), "x") }
 }
 
@@ -162,7 +163,7 @@ func twoStarts(t *testing.T, a, b string) string {
 	dir := t.TempDir()
 	flag := filepath.Join(dir, "started")
 	bin := filepath.Join(dir, "claude")
-	os.WriteFile(bin, []byte("#!/bin/sh\nif [ -e "+flag+" ]; then exec "+b+" \"$@\"; fi\ntouch "+flag+"\nexec "+a+" \"$@\"\n"), 0o755)
+	fakebin.Write(t, bin, "#!/bin/sh\nif [ -e "+flag+" ]; then exec "+b+" \"$@\"; fi\ntouch "+flag+"\nexec "+a+" \"$@\"\n")
 	return bin
 }
 
