@@ -44,6 +44,8 @@ type DB interface {
 	SetKV(k, v string) error
 	Snapshot(path string) error  // the whole database, to go back to
 	SmokeCopy(path string) error // enough of it for a build's smoke test
+	// SameFormat: the database at path has the live one's format.
+	SameFormat(path string) (bool, error)
 }
 
 // Host is what the Deployer needs from the engine.
@@ -377,6 +379,7 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 		return failed(firstErr(fail(fmt.Errorf("build failed (%s), nothing was switched; log: %s\n%s", Failing(b), buildLog, tail(b, 3000)))))
 	}
 	// #159: a local build runs the smoke test; the full suite only on ask.
+	sameFormat := false // known only from a smoke test
 	if full, _ := req.Args["tests"].(bool); full {
 		// the tests hold a slot for heavy jobs, ahead of every agent.
 		release := func() {}
@@ -400,7 +403,8 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 		}
 	} else {
 		d.report(prog, "smoke", "", nil)
-		if err := d.smoke(inCg, run, out, ""); err != nil {
+		var err error
+		if sameFormat, err = d.smoke(inCg, run, out, ""); err != nil {
 			dropBins()
 			return failed(firstErr(fail(fmt.Errorf("the smoke test failed, nothing was switched: %w", err))))
 		}
@@ -418,7 +422,7 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 		return res, err
 	}
 	req.Args = withLocal(req.Args, branch)
-	return d.switchTo(ctx, prog, gen, threadID, req, id, commit, remote, dir, out)
+	return d.switchTo(ctx, prog, gen, threadID, req, id, commit, remote, dir, out, sameFormat)
 }
 
 // withLocal marks a deploy ask's args as a local build of branch (#159).
@@ -444,9 +448,10 @@ func gitBranch(ctx context.Context, run Runner, dir string) string {
 }
 
 // switchTo is the end of every deploy, local or release: snapshot the
-// database, drain when the agents do not survive, record pending_deploy,
+// database unless the smoke test showed that the build keeps its format
+// (sameFormat; V0.predb-on-format), drain when the agents do not survive, record pending_deploy,
 // link next and stop with ExitDeploy for the launcher to switch.
-func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, threadID string, req core.EffectReq, id, commit, remote, dir, out string) (string, error) {
+func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, threadID string, req core.EffectReq, id, commit, remote, dir, out string, sameFormat bool) (string, error) {
 	replaced := func() bool {
 		d.mu.Lock()
 		defer d.mu.Unlock()
@@ -466,8 +471,10 @@ func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, thread
 	}
 	local, _ := req.Args["local"].(bool)
 	branch, _ := req.Args["branch"].(string)
-	if err := d.DB.Snapshot(filepath.Join(out, "pre.db")); err != nil {
-		return failed(fmt.Errorf("database snapshot: %w", err))
+	if !sameFormat {
+		if err := d.DB.Snapshot(filepath.Join(out, "pre.db")); err != nil {
+			return failed(fmt.Errorf("database snapshot: %w", err))
+		}
 	}
 	poll, max := d.Poll, d.Drain
 	if poll == 0 {

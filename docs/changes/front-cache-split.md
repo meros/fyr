@@ -10,6 +10,6 @@
 
 (3) **The check for a change** hashes each version of a thread once, not every thread at every check.
 
-(4) **The smoke test's copy.** An update wrote the whole database twice: once to go back to, and once for the new build's smoke test. The event log is nearly all of it and the smoke test does not read it, so its copy (`SmokeCopy`) now has the schema, every record and the newest 5,000 events. The copy to go back to is still the whole database.
+(4) **The smoke test's copy.** An update wrote the whole database twice: once to go back to, and once for the new build's smoke test. The event log is nearly all of it and the smoke test does not read it, so its copy (`SmokeCopy`) now has the schema, every record and the newest 5,000 events. The copy to go back to is still the whole database. *Amended by V0.predb-on-format: that copy is made only when the format changes.*
 
 **Going back to an older build** is safe: it reads the host's file, shows only the changed threads of a host that is offline, and writes the whole file again.
