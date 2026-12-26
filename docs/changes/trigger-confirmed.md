@@ -19,3 +19,5 @@ In the last 9 hours of it the agents' full stall was 71 s in all, against 51 min
 **Replayed** over the same log with the rule applied to the unit's avg10 on the guard's own lines (the agents' avg10 is not logged): about 140 of the 1 154 episodes and 38 of the 473 freezes stay. The guard logs only some reads, so a few more may stay.
 
 *Tests:* `internal/guard/resource/fresh_test.go`; the timeline of 20 November stays in `internal/engine/freezefast_test.go`.
+
+*Amended by V0.no-freeze-with-room: a stall that counts on a roomy host freezes nothing while the owner's programs do not wait for memory.*

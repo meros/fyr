@@ -34,6 +34,9 @@ func SignalsLine(sig resource.Signals) string {
 	if sig.DeskDisk != nil {
 		out += fmt.Sprintf(" desk_disk=%.0f%%", *sig.DeskDisk)
 	}
+	if sig.DeskMem != nil {
+		out += fmt.Sprintf(" desk_mem=%.1f%%", *sig.DeskMem)
+	}
 	if sig.SwapFull {
 		out += " swap_full=true"
 	}
