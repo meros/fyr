@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // slowHook gives work a post-checkout hook that waits for a file, and returns
@@ -14,9 +16,7 @@ func slowHook(t *testing.T, work string) (release func()) {
 	t.Helper()
 	gate := filepath.Join(t.TempDir(), "go")
 	hook := "#!/bin/sh\ni=0\nwhile [ ! -e '" + gate + "' ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\ntouch hook-ran\n"
-	if err := os.WriteFile(filepath.Join(work, ".git", "hooks", "post-checkout"), []byte(hook), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(work, ".git", "hooks", "post-checkout"), hook)
 	release = func() { os.WriteFile(gate, nil, 0o644) }
 	t.Cleanup(release)
 	return release
@@ -96,9 +96,7 @@ func TestARetryGetsTheWorktreeOfACallThatGaveUp(t *testing.T) {
 // hook that fails does not undo the worktree.
 func TestAFailedAddAndAFailedHook(t *testing.T) {
 	work, _ := gitRepo(t)
-	if err := os.WriteFile(filepath.Join(work, ".git", "hooks", "post-checkout"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(work, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n")
 	if ws, err := MakeWorktree(context.Background(), WorktreeReq{Dir: work, Branch: "feat/a"}); err != nil || !ws.MadeByFyr {
 		t.Fatalf("a failed hook: %+v %v", ws, err)
 	}

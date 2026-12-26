@@ -1,9 +1,10 @@
 package runner
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // a bare binary name is found on the PATH the process is
@@ -11,9 +12,7 @@ import (
 func TestCommandFindsTheBinaryOnTheGivenPATH(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "fyr-agent-cli-for-test")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho hi\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, "#!/bin/sh\necho hi\n")
 	t.Setenv("PATH", "/nonexistent-for-test") // the runner's own PATH has no such CLI
 	env := []string{"HOME=/tmp", "PATH=/usr/bin:" + dir}
 	cmd := command("fyr-agent-cli-for-test", nil, env)
@@ -39,9 +38,7 @@ func TestCommandKeepsAnAbsolutePathAndReportsAMissingName(t *testing.T) {
 
 func TestStartLocalFindsTheBinaryOnTheGivenPATH(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "fyr-agent-cli-for-test"), []byte("#!/bin/sh\ncat\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(dir, "fyr-agent-cli-for-test"), "#!/bin/sh\ncat\n")
 	t.Setenv("PATH", "/nonexistent-for-test")
 	p, err := StartLocal("fyr-agent-cli-for-test", nil, dir, []string{"PATH=" + dir}, "")
 	if err != nil {

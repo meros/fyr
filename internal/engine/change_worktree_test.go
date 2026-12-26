@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // change_open {workspace: true} makes a worktree per
@@ -142,9 +143,7 @@ func TestChangeOpenDoesNotWaitForASlowHook(t *testing.T) {
 	hooks := filepath.Join(repo, ".git", "hooks")
 	os.MkdirAll(hooks, 0o755)
 	hook := "#!/bin/sh\ni=0\nwhile [ ! -e '" + gate + "' ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\n"
-	if err := os.WriteFile(filepath.Join(hooks, "post-checkout"), []byte(hook), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(hooks, "post-checkout"), hook)
 	t.Cleanup(func() { os.WriteFile(gate, nil, 0o644) })
 	r := h.cmd("thread.create", "", core.Args{"cwd": repo, "text": "x"})
 	id := r.ThreadID

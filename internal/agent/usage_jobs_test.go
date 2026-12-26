@@ -9,13 +9,14 @@ import (
 	"github.com/meros/fyr/internal/cli"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // fakeClaude is a `claude` that reads its prompt and prints out.
 func fakeClaude(t *testing.T, out string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "claude")
-	writeExec(t, p, "#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"+out+"\nEOF\n")
+	fakebin.Write(t, p, "#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"+out+"\nEOF\n")
 	return p
 }
 

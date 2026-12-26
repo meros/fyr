@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // the host reads branch, base, commits ahead, unpushed
@@ -74,9 +76,7 @@ func TestGitFactsNoOptionalLocks(t *testing.T) {
 	log := filepath.Join(dir, "env.log")
 	os.MkdirAll(bin, 0o755)
 	script := "#!" + sh + "\necho \"${GIT_OPTIONAL_LOCKS:-unset} $*\" >> " + log + "\nexec " + real + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(bin, "git"), script)
 	work := filepath.Join(dir, "work")
 	if out, err := exec.Command(real, "init", "-q", "-b", "main", work).CombinedOutput(); err != nil {
 		t.Skipf("git init: %v %s", err, out)
@@ -191,9 +191,7 @@ func TestGitHangIsNoAnswer(t *testing.T) {
 	os.MkdirAll(bin, 0o755)
 	// rev-parse --verify (End's branch lookup) and --short (Facts' head) hang.
 	script := "#!" + sh + "\ncase \"$*\" in *--verify*|*--short*) exec sleep 5;; esac\nexec " + real + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(bin, "git"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	old := callBudget
 	callBudget = 300 * time.Millisecond

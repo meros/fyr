@@ -2,13 +2,13 @@ package claudecli
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // the adapter sets what a wrapper used to set, per auth kind.
@@ -95,7 +95,7 @@ func TestPrintArgs(t *testing.T) {
 func TestPrint(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "claude")
-	os.WriteFile(bin, []byte("#!/bin/sh\nread -r line\nif [ \"$line\" = fail ]; then echo 'Not logged in' >&2; exit 1; fi\necho \"title for $line ($CLAUDE_CONFIG_DIR)\"\n"), 0o755)
+	fakebin.Write(t, bin, "#!/bin/sh\nread -r line\nif [ \"$line\" = fail ]; then echo 'Not logged in' >&2; exit 1; fi\necho \"title for $line ($CLAUDE_CONFIG_DIR)\"\n")
 	l := cli.Launch{Binary: bin, Auth: cli.Auth{Kind: cli.CLILogin, ConfigDir: "/cfg"}}
 	out, err := Adapter{}.Print(context.Background(), l, "SYS", "the login page\nmore")
 	if err != nil || out != "title for the login page (/cfg)" {

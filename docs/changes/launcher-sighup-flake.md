@@ -10,3 +10,5 @@
 2. In `TestLauncherReloadsOnSIGHUP`, waiting for a start fails at once with Run's error when Run returned, instead of 10 s later with a count. The 10 s bound now only stops a hang.
 3. The `hup` fake writes its start line after `signal.Notify`, so a test that saw the line may send SIGHUP. The 100 ms sleep that stood in for that is gone.
 4. The launcher itself execs a build that a deploy wrote in another process, which has closed it long before the switch, so production has no such race.
+
+*Amended by V0.fakebin: the helper is now `fakebin.Write` in `internal/testkit/fakebin`, shared by all packages.*

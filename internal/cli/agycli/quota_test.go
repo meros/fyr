@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 func TestReadUsageRunsSlashUsageAndScrubsEnv(t *testing.T) {
@@ -27,9 +29,7 @@ if [ -n "$GEMINI_API_KEY" ] || [ -n "$FYR_RUNNER" ]; then
 fi
 printf '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[]}}}\n'
 `
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, script)
 	t.Setenv("GEMINI_API_KEY", "should-be-scrubbed")
 	t.Setenv("FYR_RUNNER", "/tmp/runner.sock")
 
@@ -49,9 +49,7 @@ func TestReadUsageReturnsStderrOnError(t *testing.T) {
 echo "authentication required" >&2
 exit 1
 `
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, script)
 	_, err := ReadUsage(context.Background(), bin, "")
 	if err == nil || !strings.Contains(err.Error(), "authentication required") {
 		t.Fatalf("expected stderr in error, got %v", err)
@@ -70,9 +68,7 @@ func TestReadUsageTimeoutEndsWhatAgyStarted(t *testing.T) {
 	tmpFile := pidFile + ".tmp"
 	bin := filepath.Join(dir, "agy")
 	script := "#!/bin/sh\nsleep 300 &\necho $! > '" + tmpFile + "' && mv '" + tmpFile + "' '" + pidFile + "'\nwait\n"
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, script)
 	// Expire the context only after the script has atomically recorded its
 	// child's pid, instead of racing a fixed wall-time timeout against /bin/sh
 	// startup under load.

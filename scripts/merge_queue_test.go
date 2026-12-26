@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // TestMergeQueueFromMainCheckout runs merge-queue.sh -n from a plain clone
@@ -55,19 +57,14 @@ func TestMergeQueueFromMainCheckout(t *testing.T) {
 	if err := os.Mkdir(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(bin, "gh"), `#!/bin/sh
+	fakebin.Write(t, filepath.Join(bin, "gh"), `#!/bin/sh
 case "$1 $2" in
 "repo view") echo acme/fyr ;;
 "pr list") echo "7 main" ;;
 *) echo "fake gh: $*" >&2; exit 1 ;;
 esac
 `)
-	write(t, filepath.Join(bin, "nix"), "#!/bin/sh\nexit 0\n")
-	for _, f := range []string{"gh", "nix"} {
-		if err := os.Chmod(filepath.Join(bin, f), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	fakebin.Write(t, filepath.Join(bin, "nix"), "#!/bin/sh\nexit 0\n")
 
 	cmd := exec.Command("bash", script, "-n", "7")
 	cmd.Dir = main

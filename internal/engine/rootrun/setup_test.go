@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/roothelper"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 	"github.com/meros/fyr/internal/webauthn/softkey"
 )
 
@@ -74,9 +75,7 @@ func offeredKey(name string) roothelper.Key {
 func script(t *testing.T, name, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, p, "#!/bin/sh\n"+body)
 	return p
 }
 

@@ -5,7 +5,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // The test binary doubles as a fake daemon: FYR_FAKE_DAEMON=<mode>.
@@ -108,22 +108,8 @@ func build(t *testing.T, data, id, mode string) string {
 	dir := filepath.Join(data, "builds", id)
 	os.MkdirAll(dir, 0o755)
 	script := "#!/bin/sh\nFYR_FAKE_DAEMON=" + mode + " exec " + strconv.Quote(os.Args[0]) + " \"$@\"\n"
-	writeExec(t, filepath.Join(dir, "fyrd"), script)
+	fakebin.Write(t, filepath.Join(dir, "fyrd"), script)
 	return dir
-}
-
-// writeExec writes an executable script at p that the launcher then runs.
-// os.WriteFile would hold a write fd on p in this process; a parallel test that forks then
-// inherits it until its child execs, and the launcher's exec of p in that
-// window fails with "text file busy" (golang/go#22315). A short-lived sh
-// writes the file instead, so this process never opens p for writing.
-func writeExec(t *testing.T, p, script string) {
-	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", `cat >"$1" && chmod 755 "$1"`, "sh", p)
-	cmd.Stdin = strings.NewReader(script)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("write %s: %v: %s", p, err, out)
-	}
 }
 
 func link(t *testing.T, data, name, id string) {
