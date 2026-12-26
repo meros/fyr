@@ -4,7 +4,7 @@
 
 **Why.** Writing wears and slows a laptop's disk, and saves in the owner's other programs wait behind it. On a host with about 2,400 threads, nearly all settled, the front's cache of that host was one 18 MB file, written whole every 30 s while any thread worked: about 2 GB an hour, and nearly all of what `fyrd` itself wrote between updates. In a minute, one or two threads (some 45 KB) had changed. The database was not the cause: about 1 to 2 MB a minute.
 
-(1) **Two files.** The base, `<data>/front/threads/<hostId>.json`, holds the threads as they were when it was written. The host's file, `<data>/front/<hostId>.json`, holds the rest of the state, the threads that differ from the base and the ids of those that are gone. Only the host's file is written every 30 s. The base is written again when the changed threads pass an eighth of it. A host with less than 256 KB of threads keeps one file.
+(1) **Two files.** The base, `<data>/front/threads/<hostId>.json`, holds the threads as they were when it was written. The host's file, `<data>/front/<hostId>.json`, holds the rest of the state, the threads that differ from the base and the ids of those that are gone. Only the host's file is written every 30 s. *Amended by V0.front-cache-gap: every 2 min.* The base is written again when the changed threads pass an eighth of it. A host with less than 256 KB of threads keeps one file.
 
 (2) **What a crash costs is as before:** at most the last 30 s of a cache that the host fills again when it answers. Both files are replaced atomically, the base first. A stop between the two leaves a newer base under an older host's file, so the higher rev of a thread wins. A lost base costs the settled threads of a host that is offline, until it answers.
 

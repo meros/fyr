@@ -63,13 +63,13 @@ func TestCacheOneChangedThreadDoesNotRewriteTheRest(t *testing.T) {
 	f.mu.Lock()
 	l.dirty = true // marked, but nothing changed
 	f.mu.Unlock()
-	f.save(t0.Add(time.Minute), false)
+	f.save(t0.Add(saveGap), false)
 	if !os.SameFile(m0, stat(t, main)) || !os.SameFile(b0, stat(t, base)) {
 		t.Fatal("an unchanged host was written")
 	}
 
 	f.take(l, big(7, 2, "working"))
-	f.save(t0.Add(2*time.Minute), false)
+	f.save(t0.Add(2*saveGap), false)
 	m1 := stat(t, main)
 	if os.SameFile(m0, m1) {
 		t.Fatal("the changed thread was not written")
@@ -102,7 +102,7 @@ func TestCacheBaseIsRewrittenWhenOutgrownAndForgetsGoneThreads(t *testing.T) {
 	delete(l.raw, "t_0003")
 	l.dirty = true
 	f.mu.Unlock()
-	f.save(t0.Add(time.Minute), false)
+	f.save(t0.Add(saveGap), false)
 	if !os.SameFile(b0, stat(t, base)) {
 		t.Fatal("one dropped thread rewrote the base")
 	}
@@ -113,7 +113,7 @@ func TestCacheBaseIsRewrittenWhenOutgrownAndForgetsGoneThreads(t *testing.T) {
 	for i := 100; i < 100+1000/baseShare+10; i++ {
 		f.take(l, big(i, 2, "working"))
 	}
-	f.save(t0.Add(2*time.Minute), false)
+	f.save(t0.Add(2*saveGap), false)
 	if os.SameFile(b0, stat(t, base)) || stat(t, main).Size() > 4096 {
 		t.Fatal("the outgrown base was not written again")
 	}
@@ -130,7 +130,7 @@ func TestCacheRestoresAcrossACutSaveAndALostBase(t *testing.T) {
 	t0 := time.Date(2026, 12, 26, 8, 0, 0, 0, time.UTC)
 	f, l, main, base := splitFront(t, 400, t0)
 	f.take(l, big(1, 2, "older"))
-	f.save(t0.Add(time.Minute), false)
+	f.save(t0.Add(saveGap), false)
 	old, err := os.ReadFile(main)
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestCacheRestoresAcrossACutSaveAndALostBase(t *testing.T) {
 	for i := range 100 {
 		f.take(l, big(i, 3, "newer"))
 	}
-	f.save(t0.Add(2*time.Minute), false) // a new base
+	f.save(t0.Add(2*saveGap), false) // a new base
 	if err := os.WriteFile(main, old, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -169,12 +169,12 @@ func TestCacheWritesTheBaseAgainAfterAFailure(t *testing.T) {
 	for i := range 100 {
 		f.take(l, big(i, 2, "working"))
 	}
-	f.save(t0.Add(time.Minute), false)
+	f.save(t0.Add(saveGap), false)
 	if l.settled != nil || !l.dirty {
 		t.Fatal("a failed base was taken as written")
 	}
 	os.Remove(filepath.Dir(base))
-	f.save(t0.Add(2*time.Minute), false)
+	f.save(t0.Add(2*saveGap), false)
 	stat(t, main)
 	if g := again(f); len(g.raw) != 400 || title(g, 5) != "working" {
 		t.Fatalf("after the retry: %d threads", len(g.raw))

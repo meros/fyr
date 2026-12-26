@@ -127,7 +127,7 @@ func TestCacheTakeDirtyAndSaveIdle(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	f.save(t1.Add(time.Minute), false)
+	f.save(t1.Add(saveGap), false)
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("unchanged host was rewritten before saveIdle")
 	}
