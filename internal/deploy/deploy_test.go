@@ -38,7 +38,8 @@ func (k *kv) SetKV(key, v string) error {
 	}
 	return nil
 }
-func (k *kv) Snapshot(path string) error { return os.WriteFile(path, []byte("db"), 0o600) }
+func (k *kv) Snapshot(path string) error  { return os.WriteFile(path, []byte("db"), 0o600) }
+func (k *kv) SmokeCopy(path string) error { return k.Snapshot(path) }
 
 type host struct {
 	mu           sync.Mutex

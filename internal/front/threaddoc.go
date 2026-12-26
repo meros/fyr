@@ -2,6 +2,7 @@ package front
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 )
@@ -15,6 +16,18 @@ type threadDoc struct {
 	b     json.RawMessage
 	rev   int64
 	state string // attention.state, for the cached index
+
+	sum    [sha256.Size]byte // of b, once hashed (hash)
+	hashed bool
+}
+
+// hash is the sum of the thread's bytes, taken once: b never changes. Under
+// f.mu, or before the front runs.
+func (d *threadDoc) hash() [sha256.Size]byte {
+	if !d.hashed {
+		d.sum, d.hashed = sha256.Sum256(d.b), true
+	}
+	return d.sum
 }
 
 // newThreadDoc reads the header of a thread's JSON; nil when it has no id.

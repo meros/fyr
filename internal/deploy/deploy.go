@@ -42,7 +42,8 @@ func execRunner(ctx context.Context, dir string, args ...string) ([]byte, error)
 type DB interface {
 	GetKV(k string) (string, error)
 	SetKV(k, v string) error
-	Snapshot(path string) error
+	Snapshot(path string) error  // the whole database, to go back to
+	SmokeCopy(path string) error // enough of it for a build's smoke test
 }
 
 // Host is what the Deployer needs from the engine.
