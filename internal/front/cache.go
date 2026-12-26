@@ -15,26 +15,44 @@ import (
 
 // The front's cache on disk (decision 0016): the last state
 // of each host, so a host that is offline when the front starts still shows
-// its threads, marked offline and read-only. One file per host, written
-// when its state changed (#22): checked every saveEvery, a host's file at
-// most every saveGap, and every host's when the front stops. An online host
-// whose state did not change is written again after saveIdle, so savedAt
-// (the "offline since" after a restart) stays near the truth.
+// its threads, marked offline and read-only. Written when the host's state
+// changed (#22): checked every saveEvery, a host at most every saveGap, and
+// every host when the front stops. An online host whose state did not change
+// is written again after saveIdle, so savedAt (the "offline since" after a
+// restart) stays near the truth.
+//
+// V0.front-cache-split: nearly all of a large host's state is settled threads
+// that never change, so it is kept in two files. The base,
+// <dir>/threads/<host>.json, holds the threads as they were when it was
+// written. The host's file, <dir>/<host>.json, holds everything else and only
+// the threads that differ from the base, and is the one written every
+// saveGap. The base is written again when those outgrow a baseShare of it. A
+// host with less than splitMin of threads has the one file.
 
 const (
 	saveEvery = 2 * time.Second
 	saveGap   = 30 * time.Second
 	saveIdle  = 10 * time.Minute
+
+	splitMin  = 256 << 10 // bytes of threads from which a host has a base
+	baseShare = 8         // the base is rewritten when the changed threads pass 1/baseShare of it
 )
 
+// baseDir is the bases' folder in the cache folder.
+const baseDir = "threads"
+
 type cacheFile struct {
-	Name     string                     `json:"name"`
-	SavedAt  time.Time                  `json:"savedAt"`
-	Online   bool                       `json:"online"`
-	Since    time.Time                  `json:"since"` // the last time the front had the host online
-	Raw      map[string]json.RawMessage `json:"raw"`   // kept as the host sent them
-	Projects []map[string]any           `json:"projects"`
-	Env      map[string]any             `json:"env"`
+	Name    string                     `json:"name"`
+	SavedAt time.Time                  `json:"savedAt"`
+	Online  bool                       `json:"online"`
+	Since   time.Time                  `json:"since"` // the last time the front had the host online
+	Raw     map[string]json.RawMessage `json:"raw"`   // kept as the host sent them
+	// Split: Raw is only what differs from the base, and Gone the base's
+	// threads the host no longer has.
+	Split    bool             `json:"split,omitempty"`
+	Gone     []string         `json:"gone,omitempty"`
+	Projects []map[string]any `json:"projects"`
+	Env      map[string]any   `json:"env"`
 	// Settings: the host's last settings reads, by path.
 	Settings map[string]settingsRead `json:"settings,omitempty"`
 }
@@ -69,12 +87,74 @@ func (f *Front) legacyCachePath(l *link) string {
 	return filepath.Join(f.opt.CacheDir, url.PathEscape(l.key())+".json")
 }
 
+// basePath is the base beside the host's file at path.
+func basePath(path string) string {
+	return filepath.Join(filepath.Dir(path), baseDir, filepath.Base(path))
+}
+
+// cacheBase is what a host's base file holds, by the sum of each thread's
+// bytes: the threads themselves are not kept a second time.
+type cacheBase struct {
+	path string
+	sums map[string][sha256.Size]byte
+	size int // the threads' bytes
+}
+
+func newCacheBase(path string, raw map[string]*threadDoc) *cacheBase {
+	b := &cacheBase{path: path, sums: make(map[string][sha256.Size]byte, len(raw))}
+	for id, d := range raw {
+		b.sums[id] = d.hash()
+		b.size += len(d.b)
+	}
+	return b
+}
+
+// diff is what a host's file must hold beside the base: the threads that
+// differ from it, their size, and the ones that are gone.
+func (b *cacheBase) diff(raw map[string]*threadDoc) (changed map[string]json.RawMessage, size int, gone []string) {
+	changed = map[string]json.RawMessage{}
+	for id, d := range raw {
+		if sum, ok := b.sums[id]; !ok || sum != d.hash() {
+			changed[id] = d.b
+			size += len(d.b)
+		}
+	}
+	for id := range b.sums {
+		if raw[id] == nil {
+			gone = append(gone, id)
+		}
+	}
+	sort.Strings(gone)
+	return changed, size, gone
+}
+
+func rawOf(raw map[string]*threadDoc) (map[string]json.RawMessage, int) {
+	out, n := make(map[string]json.RawMessage, len(raw)), 0
+	for id, d := range raw {
+		out[id] = d.b
+		n += len(d.b)
+	}
+	return out, n
+}
+
+func docsOf(raw map[string]json.RawMessage) map[string]*threadDoc {
+	out := make(map[string]*threadDoc, len(raw))
+	for _, b := range raw {
+		if id, d := newThreadDoc(b); d != nil {
+			out[id] = d
+		}
+	}
+	return out
+}
+
 // restore loads a host's cached state: offline since the front last saw it,
 // until the link comes up.
 func (f *Front) restore(l *link) {
-	b, err := os.ReadFile(f.cachePath(l))
+	path := f.cachePath(l)
+	b, err := os.ReadFile(path)
 	if err != nil {
-		if b, err = os.ReadFile(f.legacyCachePath(l)); err != nil {
+		path = f.legacyCachePath(l)
+		if b, err = os.ReadFile(path); err != nil {
 			return
 		}
 	}
@@ -86,12 +166,10 @@ func (f *Front) restore(l *link) {
 		return
 	}
 	if c.Raw != nil {
-		l.raw = make(map[string]*threadDoc, len(c.Raw))
-		for _, b := range c.Raw {
-			if id, d := newThreadDoc(b); d != nil {
-				l.raw[id] = d
-			}
-		}
+		l.raw = docsOf(c.Raw)
+	}
+	if c.Split {
+		l.raw = f.restoreBase(l, basePath(path), l.raw, c.Gone)
 	}
 	l.projects = c.Projects
 	if c.Settings != nil {
@@ -104,6 +182,33 @@ func (f *Front) restore(l *link) {
 	}
 	l.online, l.err = false, "not reached since the front started"
 	f.opt.Logf("front: host %s from the cache (%d threads, offline since %s)", l.name(), len(l.raw), l.since.Local().Format("15:04"))
+}
+
+// restoreBase reads the base at path and lays the changed threads over it. A
+// stop between the two writes of a save leaves a base newer than the host's
+// file, so the higher rev of a thread wins, as in take. Without a readable
+// base the changed threads are what is left, until the host answers.
+func (f *Front) restoreBase(l *link, path string, changed map[string]*threadDoc, gone []string) map[string]*threadDoc {
+	var raw map[string]json.RawMessage
+	b, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(b, &raw)
+	}
+	if err != nil {
+		f.opt.Logf("front: cache %s: its settled threads could not be read: %v", l.key(), err)
+		return changed
+	}
+	docs := docsOf(raw)
+	l.settled = newCacheBase(path, docs)
+	for _, id := range gone {
+		delete(docs, id)
+	}
+	for id, d := range changed {
+		if old := docs[id]; old == nil || d.rev >= old.rev {
+			docs[id] = d
+		}
+	}
+	return docs
 }
 
 // saveDirty writes the cache of every host that changed, at most every
@@ -121,6 +226,8 @@ func (f *Front) save(now time.Time, force bool) {
 		l            *link
 		path, legacy string
 		b            []byte
+		base         []byte     // the base to write first, or nil
+		was          *cacheBase // the base file this save leaves unused, or nil
 	}
 	var jobs []job
 	f.mu.Lock()
@@ -132,8 +239,8 @@ func (f *Front) save(now time.Time, force bool) {
 		c := cacheFile{Name: l.name(), Online: l.online, Since: l.since,
 			Projects: l.projects, Env: l.env, Settings: l.settings}
 		// the sum covers the small parts as JSON and
-		// each thread's bytes as the host sent them, so an unchanged host
-		// costs a hash, not an encoding of its threads.
+		// each thread's own sum, taken once per version of it, so an
+		// unchanged host costs a hash of sums, not of its threads.
 		head, err := json.Marshal(c)
 		if err != nil {
 			f.opt.Logf("front: cache %s: %v", l.key(), err)
@@ -146,21 +253,41 @@ func (f *Front) save(now time.Time, force bool) {
 			continue // nothing the file holds changed
 		}
 		c.SavedAt = now
-		c.Raw = make(map[string]json.RawMessage, len(l.raw))
-		for id, d := range l.raw {
-			c.Raw[id] = d.b
+		id := f.idOfLocked(l)
+		j := job{l: l, path: f.cachePathFor(l, id)}
+		next, base := l.settled, []byte(nil)
+		raw, size := rawOf(l.raw)
+		if c.Raw = raw; size < splitMin {
+			next = nil
+		} else {
+			c.Split = true
+			at, fresh := basePath(j.path), true
+			if next != nil && next.path == at {
+				changed, n, gone := next.diff(l.raw)
+				if n <= next.size/baseShare {
+					c.Raw, c.Gone, fresh = changed, gone, false
+				}
+			}
+			if fresh {
+				if base, err = json.Marshal(raw); err != nil {
+					continue
+				}
+				next, c.Raw = newCacheBase(at, l.raw), map[string]json.RawMessage{}
+			}
 		}
 		b, err := json.Marshal(c)
 		if err != nil {
 			continue
 		}
-		l.savedSum, l.savedAt = sum, now
-		id := f.idOfLocked(l)
-		legacy := ""
-		if id != "" {
-			legacy = f.legacyCachePath(l) // moved to the id's file
+		if l.settled != nil && (next == nil || next.path != l.settled.path) {
+			j.was = l.settled
 		}
-		jobs = append(jobs, job{l, f.cachePathFor(l, id), legacy, b})
+		j.b, j.base, l.settled = b, base, next
+		l.savedSum, l.savedAt = sum, now
+		if id != "" {
+			j.legacy = f.legacyCachePath(l) // moved to the id's file
+		}
+		jobs = append(jobs, j)
 	}
 	f.mu.Unlock()
 	if len(jobs) == 0 {
@@ -169,7 +296,9 @@ func (f *Front) save(now time.Time, force bool) {
 	failed := func(j job, err error) {
 		f.opt.Logf("front: cache: %v", err)
 		f.mu.Lock()
-		j.l.dirty, j.l.savedSum = true, [sha256.Size]byte{} // written again on a later call
+		// written again on a later call, the base too: what is on disk is
+		// not known now.
+		j.l.dirty, j.l.savedSum, j.l.settled = true, [sha256.Size]byte{}, nil
 		f.mu.Unlock()
 	}
 	if err := os.MkdirAll(f.opt.CacheDir, 0o700); err != nil {
@@ -179,10 +308,27 @@ func (f *Front) save(now time.Time, force bool) {
 		return
 	}
 	for _, j := range jobs {
+		// The base first: the host's file of before still reads right over it.
+		if j.base != nil {
+			at := basePath(j.path)
+			if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+				failed(j, err)
+				continue
+			}
+			if err := fsutil.WriteAtomic(at, j.base, 0o600); err != nil {
+				failed(j, err)
+				continue
+			}
+		}
 		if err := fsutil.WriteAtomic(j.path, j.b, 0o600); err != nil {
 			failed(j, err)
-		} else if j.legacy != "" && j.legacy != j.path {
+			continue
+		}
+		if j.legacy != "" && j.legacy != j.path {
 			os.Remove(j.legacy)
+		}
+		if j.was != nil {
+			os.Remove(j.was.path)
 		}
 	}
 }
@@ -198,13 +344,11 @@ func cacheSum(head []byte, raw map[string]*threadDoc) [sha256.Size]byte {
 	h.Write(head)
 	var n [8]byte
 	for _, id := range ids {
-		b := raw[id].b
 		binary.BigEndian.PutUint64(n[:], uint64(len(id)))
 		h.Write(n[:])
 		h.Write([]byte(id))
-		binary.BigEndian.PutUint64(n[:], uint64(len(b)))
-		h.Write(n[:])
-		h.Write(b)
+		sum := raw[id].hash()
+		h.Write(sum[:])
 	}
 	var out [sha256.Size]byte
 	h.Sum(out[:0])

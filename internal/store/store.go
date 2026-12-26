@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -563,6 +564,75 @@ func (s *Store) SetKV(k, v string) error {
 func (s *Store) Snapshot(path string) error {
 	_, err := s.rdb.Exec(`VACUUM INTO ?`, path)
 	return err
+}
+
+// smokeEvents is how many of the newest events a SmokeCopy holds.
+const smokeEvents = 5000
+
+// SmokeCopy writes a consistent copy of the database to the new file path
+// for a build's smoke test: the whole schema and every record, but only the
+// newest smokeEvents events. The event log is nearly all of a large database
+// and the smoke test does not read it, so a full copy only wore the disk
+// (V0.front-cache-split). It is not a backup: Snapshot is.
+func (s *Store) SmokeCopy(path string) error {
+	var n int
+	var name, src string
+	if err := s.rdb.QueryRow(`PRAGMA database_list`).Scan(&n, &name, &src); err != nil {
+		return err
+	}
+	if src == "" {
+		return s.Snapshot(path) // in memory
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=journal_mode(OFF)&_pragma=synchronous(OFF)&_pragma=busy_timeout(5000)"}
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1) // ATTACH holds for one connection
+	if _, err := db.Exec(`ATTACH ? AS src`, readDSN(src)); err != nil {
+		return err
+	}
+	tx, err := db.Begin() // one read of src: every table as of the same commit
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.Query(`SELECT type, name, sql FROM src.sqlite_master
+		WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY type <> 'table'`)
+	if err != nil {
+		return err
+	}
+	type object struct{ typ, name, sql string }
+	var all []object
+	for rows.Next() {
+		var o object
+		if err := rows.Scan(&o.typ, &o.name, &o.sql); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, o)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	for _, o := range all { // the tables come first, filled before their indexes
+		if _, err := tx.Exec(o.sql); err != nil {
+			return fmt.Errorf("copy %s: %w", o.name, err)
+		}
+		if o.typ != "table" {
+			continue
+		}
+		q := `"` + strings.ReplaceAll(o.name, `"`, `""`) + `"`
+		copyRows := `INSERT INTO main.` + q + ` SELECT * FROM src.` + q
+		if o.name == "events" {
+			copyRows += fmt.Sprintf(` WHERE seq > (SELECT COALESCE(MAX(seq), 0) FROM src.events) - %d`, smokeEvents)
+		}
+		if _, err := tx.Exec(copyRows); err != nil {
+			return fmt.Errorf("copy %s: %w", o.name, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // PushSub is one stored Web Push subscription.
