@@ -407,7 +407,7 @@ func (e *Engine) runProbe(ctx context.Context, j probeJob) probeRan {
 			if e.FolderEnv != nil { // the folder's environment, as a Run card has
 				argv = e.FolderEnv(dir, argv)
 			}
-			return runScriptLive(ctx, dir, argv, nil)
+			return runScriptLive(e.Place.In(ctx), dir, argv, nil)
 		}
 	}
 	limit := e.ProbeTimeout

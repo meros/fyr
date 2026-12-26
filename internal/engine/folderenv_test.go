@@ -174,7 +174,7 @@ func TestFolderVarsRealDirenv(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if set, unset := FolderVars(work); len(set) != 0 || len(unset) != 0 {
+	if set, unset := FolderVars(t.Context(), work); len(set) != 0 || len(unset) != 0 {
 		t.Fatalf("before allow: set=%v unset=%v", set, unset)
 	}
 
@@ -184,7 +184,7 @@ func TestFolderVarsRealDirenv(t *testing.T) {
 		t.Fatalf("allow: %v %s", err, out)
 	}
 
-	set, unset := FolderVars(work)
+	set, unset := FolderVars(t.Context(), work)
 	envMap := map[string]string{}
 	for _, kv := range set {
 		if k, v, ok := strings.Cut(kv, "="); ok {

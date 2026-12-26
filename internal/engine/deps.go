@@ -43,10 +43,25 @@ type AgentState struct {
 	Answered bool
 }
 
+// WorkPlace gives a context whose commands start outside fyrd's own cgroup,
+// in the agents' slice: for each command that runs a project's code
+// (V0.work-out-of-fyrd). nil starts them where fyrd runs.
+type WorkPlace func(context.Context) context.Context
+
+// In is ctx at the place.
+func (p WorkPlace) In(ctx context.Context) context.Context {
+	if p == nil {
+		return ctx
+	}
+	return p(ctx)
+}
+
 // AgentDeps are the agents and what the owner's thread commands check.
 type AgentDeps struct {
 	// Agents runs agent effects (*agent.Manager).
 	Agents Agents
+	// Place is where a project's code that the engine starts runs.
+	Place WorkPlace
 	// AgentInspect snapshots live agent processes and starts in flight, with
 	// no I/O. Optional.
 	AgentInspect func() map[string]AgentState
