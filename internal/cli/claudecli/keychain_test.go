@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // macOS: the CLI names the Keychain item by the folder (hashed) when
@@ -26,9 +28,7 @@ func TestKeychainServices(t *testing.T) {
 // Keychain waiting on a dialog) is killed, with whatever it started.
 func TestSecurityIsBounded(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "security")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nsleep 60 &\nwait\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, "#!/bin/sh\nsleep 60 &\nwait\n")
 	oldBin, oldTimeout := securityBin, keychainTimeout
 	securityBin, keychainTimeout = bin, 200*time.Millisecond
 	t.Cleanup(func() { securityBin, keychainTimeout = oldBin, oldTimeout })

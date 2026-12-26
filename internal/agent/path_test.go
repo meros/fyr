@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // Decision 0007: agents in Fyr see the user's profile, like a login shell.
@@ -57,7 +59,7 @@ func TestAgentPathConfig(t *testing.T) {
 func fakeShell(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "sh")
-	writeExec(t, p, "#!/bin/sh\n"+body+"\n")
+	fakebin.Write(t, p, "#!/bin/sh\n"+body+"\n")
 	return p
 }
 

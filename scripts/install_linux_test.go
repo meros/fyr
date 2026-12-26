@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // printInstall runs install-linux.sh --print with a fake pkaction that
@@ -46,13 +48,9 @@ func printInstallSystemd(t *testing.T, pk, sd, path, home string, args ...string
 	if pk != "" {
 		stub = "#!/bin/sh\necho pkaction version " + pk + "\n"
 	}
-	if err := os.WriteFile(filepath.Join(bin, "pkaction"), []byte(stub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(bin, "pkaction"), stub)
 	sdStub := "#!/bin/sh\necho 'systemd " + sd + " (" + sd + ".1-1ubuntu1)'\necho '+PAM +AUDIT'\n"
-	if err := os.WriteFile(filepath.Join(bin, "systemctl"), []byte(sdStub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(bin, "systemctl"), sdStub)
 	cmd := exec.Command("bash", append([]string{"install-linux.sh", "--print"}, args...)...)
 	cmd.Env = append(os.Environ(), "HOME="+home, "PATH="+bin+":"+path)
 	out, err := cmd.CombinedOutput()

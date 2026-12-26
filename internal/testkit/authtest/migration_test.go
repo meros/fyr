@@ -17,6 +17,7 @@ import (
 	"github.com/meros/fyr/internal/desktop"
 	"github.com/meros/fyr/internal/session"
 	"github.com/meros/fyr/internal/testkit/authtest"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // step is one change to the live install. The first changes nothing: it is
@@ -291,9 +292,7 @@ func fyrOpen(t *testing.T, l *authtest.Live) string {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "link")
 	browser := filepath.Join(dir, "browser")
-	if err := os.WriteFile(browser, []byte("#!/bin/sh\necho \"$1\" > '"+out+".tmp' && mv '"+out+".tmp' '"+out+"'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, browser, "#!/bin/sh\necho \"$1\" > '"+out+".tmp' && mv '"+out+".tmp' '"+out+"'\n")
 	cmd := authtest.Command(bin, "open", "-data", l.Laptop.Data)
 	cmd.Env = append(cmd.Env, "FYR_BROWSER="+browser) // the one FYR_ variable a test sets on purpose, for fyr and not for fyrd
 	if b, err := cmd.CombinedOutput(); err != nil {

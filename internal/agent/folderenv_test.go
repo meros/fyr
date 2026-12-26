@@ -18,6 +18,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/launchenv"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 type captureAdapter struct {
@@ -145,7 +146,7 @@ func TestAgentFolderEnvReachesSubprocess(t *testing.T) {
 		dir := t.TempDir()
 		dump := filepath.Join(dir, "env.txt")
 		bin := filepath.Join(dir, "fake-claude")
-		writeExec(t, bin, `#!/bin/sh
+		fakebin.Write(t, bin, `#!/bin/sh
 env > "$FYR_DUMP_ENV"
 while IFS= read -r line; do
   case "$line" in
@@ -214,7 +215,7 @@ done
 		dir := t.TempDir()
 		dump := filepath.Join(dir, "env.txt")
 		bin := filepath.Join(dir, "fake-agy")
-		writeExec(t, bin, `#!/bin/sh
+		fakebin.Write(t, bin, `#!/bin/sh
 env > "$FYR_DUMP_ENV"
 while IFS= read -r line; do
   id=$(printf '%s\n' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')

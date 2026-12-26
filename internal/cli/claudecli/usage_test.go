@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/meros/fyr/internal/tokens"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // a result in the shape claude 2.1.3xx writes (the numbers
@@ -67,9 +67,7 @@ func TestUsageWithoutSplit(t *testing.T) {
 func TestPrintReadsTheJSONResult(t *testing.T) {
 	run := func(out string) (string, *cli.TurnEnded, error) {
 		p := filepath.Join(t.TempDir(), "claude")
-		if err := os.WriteFile(p, []byte("#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"+out+"\nEOF\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		fakebin.Write(t, p, "#!/bin/sh\ncat >/dev/null\ncat <<'EOF'\n"+out+"\nEOF\n")
 		var got *cli.TurnEnded
 		text, err := Adapter{}.Print(context.Background(), cli.Launch{Binary: p, Dir: t.TempDir(), Auth: cli.Auth{Kind: cli.CLILogin},
 			Result: func(e cli.TurnEnded) { got = &e }}, "SYS", "hi")

@@ -13,6 +13,7 @@ import (
 	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/secrets"
 	"github.com/meros/fyr/internal/store"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 func TestDetectAndImportAgy(t *testing.T) {
@@ -112,7 +113,7 @@ fi
 echo "Error: invalid authorization code"
 exit 1
 `
-	os.WriteFile(bin, []byte(script), 0o755)
+	fakebin.Write(t, bin, script)
 	st, err := store.Open(filepath.Join(t.TempDir(), "fyr.db"))
 	if err != nil {
 		t.Fatal(err)
