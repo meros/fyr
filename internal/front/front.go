@@ -224,6 +224,7 @@ type link struct {
 	// most every saveGap).
 	savedSum [sha256.Size]byte
 	savedAt  time.Time
+	settled  *cacheBase // the settled threads' file, nil for none (V0.front-cache-split)
 	// idWas: the pinned id, when the host now reports another.
 	idWas string
 	// settings: the last answer of each settings read, served

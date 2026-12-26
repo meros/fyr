@@ -332,7 +332,7 @@ func (d *Deployer) install(ctx context.Context, run Runner, prog *Progress, gen 
 	return d.switchTo(ctx, prog, gen, threadID, req, id, sha, "https://github.com/"+d.Releases.repo(), "", out)
 }
 
-// smoke runs the build's own `fyrd selftest` on a snapshot of the database
+// smoke runs the build's own `fyrd selftest` on a copy of the database
 // (#150): the binary starts on this machine, says it is the build it
 // should be, opens the data with its schema and has its client. A few
 // seconds; no make test, no slot.
@@ -352,8 +352,8 @@ func (d *Deployer) smoke(ctx context.Context, run Runner, out, id string) error 
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	if err := d.DB.Snapshot(filepath.Join(tmp, "fyr.db")); err != nil {
-		return fmt.Errorf("database snapshot for the smoke test: %w", err)
+	if err := d.DB.SmokeCopy(filepath.Join(tmp, "fyr.db")); err != nil {
+		return fmt.Errorf("database copy for the smoke test: %w", err)
 	}
 	b, err = run(sctx, out, exe, "selftest", "-data", tmp)
 	os.WriteFile(filepath.Join(out, "smoke.log"), b, 0o644)
