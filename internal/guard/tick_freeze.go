@@ -114,6 +114,13 @@ func (t *tick) freezeMore(sig resource.Signals, mem guardMemory, keep []Frozen, 
 		t.once("nostall", fmt.Sprintf("not freezing on the headroom alone: memory does not stall (%s); new heavy commands wait at the gate", SignalsLine(sig)))
 		return
 	}
+	// V0.no-freeze-with-room: half the agents' memory is free, so their stall
+	// is files read back or a job at its own limit. A freeze frees nothing they
+	// need, and the owner's programs do not feel it. New jobs still wait.
+	if sig.Roomy(t.in.Policy) && sig.DeskFine() {
+		t.once("room", fmt.Sprintf("not freezing: half the agents' memory is free and the owner's programs do not wait for memory (%s); new heavy commands wait at the gate", SignalsLine(sig)))
+		return
+	}
 	// With one thread running (n is 0) the freezes below say themselves why
 	// they skip it.
 	// near oomd's limit the next freeze does not wait

@@ -169,7 +169,7 @@ func wireHeavy(b hostBase, mgr *agent.Manager) heavyParts {
 	// a subagent's admission reaches it, not its parent.
 	b.eng.SubagentLive = mgr.SubagentLive
 	mgr.SetSubagentHooks(b.eng.SubagentNote, b.eng.SubagentEnded)
-	sampler := &hostload.Sampler{DeskIO: cgroup.DesktopIO("/sys/fs/cgroup", os.Getuid()), Tree: b.tree, Slots: pool, Probe: &cgroup.Slowdown{}, Jobs: jobs, Groups: groups,
+	sampler := &hostload.Sampler{DeskIO: cgroup.DesktopIO("/sys/fs/cgroup", os.Getuid()), DeskMem: cgroup.DesktopMemory("/sys/fs/cgroup"), Tree: b.tree, Slots: pool, Probe: &cgroup.Slowdown{}, Jobs: jobs, Groups: groups,
 		Detect: detector, DetectConfig: usettings.Get, Settings: usettings, Book: book, Project: b.eng.ThreadLabel,
 		Services: services, ServiceBook: svcBook,
 		Rerun: rerun}
