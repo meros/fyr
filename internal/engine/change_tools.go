@@ -584,7 +584,7 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo string, o *core.Cha
 		}
 		from = b.Branch
 	}
-	ws, err := makeWorktree(ctx, dir, o.Branch, from)
+	ws, err := makeWorktree(e.Place.In(ctx), dir, o.Branch, from)
 	if err != nil {
 		return err
 	}

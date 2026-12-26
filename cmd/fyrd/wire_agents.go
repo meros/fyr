@@ -100,6 +100,7 @@ func accountsOf(h *host, quotaList func() []quota.Profile) accountFunc {
 
 // wireAgents makes the agent manager and the MCP server.
 func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf accountFunc) (mgr *agent.Manager, mcpSrv *mcp.Server) {
+	place := engine.WorkPlace(b.tree.WorkPlace()) // a project's code runs in the agents' slice
 	mcpSrv = mcp.New(func(tok string) (string, bool) { return mgr.ThreadForToken(tok) })
 	b.eng.Tools(mcpSrv)
 	mgr = agent.New(b.eng, agent.Config{
@@ -113,7 +114,10 @@ func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf
 		ApprovalContext: b.eng.ApprovalContext,
 		ThreadSource:    b.eng.ThreadSource,
 		ProjectPrompt:   b.eng.ProjectPrompt,
-		FolderEnv:       engine.FolderVars, // load the folder's allowed direnv
+		// load the folder's allowed direnv
+		FolderEnv: func(dir string) (set, unset []string) {
+			return engine.FolderVars(place.In(context.Background()), dir)
+		},
 		// a process from an older build that has not read
 		// this build's tools ends at its next idle point.
 		Tools: mcpSrv.Hash, ToolsCurrent: mcpSrv.Current, Build: BuildID(),
@@ -121,6 +125,7 @@ func wireAgents(b hostBase, quotas *quota.Service, meter *usage.Meter, accountOf
 	})
 	b.eng.AgentDeps = engine.AgentDeps{
 		Agents: mgr,
+		Place:  place,
 		AgentInspect: func() map[string]engine.AgentState {
 			raw := mgr.Inspect()
 			out := make(map[string]engine.AgentState, len(raw))

@@ -17,6 +17,7 @@ import (
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mergetrain"
+	"github.com/meros/fyr/internal/proc"
 	"github.com/meros/fyr/internal/stream"
 )
 
@@ -104,6 +105,7 @@ type trainHost interface {
 	filterOpenEnded(ended []Train) []Train
 	waitSlot(ctx context.Context, owner, class string) (func(), error)
 	forge() Forge
+	placed(ctx context.Context) context.Context
 	sendTrains(trains []Train)
 }
 
@@ -118,6 +120,8 @@ func (h engineTrainHost) autoApprove(id string)               { h.e.autoApprove(
 func (h engineTrainHost) Apply(in core.Input) (any, error)    { return h.e.Apply(in) }
 func (h engineTrainHost) threadLocked(id string) *core.Thread { return h.e.threads[id] }
 func (h engineTrainHost) forge() Forge                        { return h.e.Forge }
+
+func (h engineTrainHost) placed(ctx context.Context) context.Context { return h.e.Place.In(ctx) }
 
 func (h engineTrainHost) waitSlot(ctx context.Context, owner, class string) (func(), error) {
 	if h.e.Slots == nil {
@@ -243,7 +247,7 @@ func runTrainScript(ctx context.Context, dir string, prs []int) mergetrain.Resul
 	// fyrd makes while the file's write fd is open keeps that fd until its
 	// child execs, and exec of the file then fails with "text file busy"
 	// (golang/go#22315). bash only opens it to read.
-	cmd := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
+	cmd := proc.Command(ctx, "bash", append([]string{script}, args...)...) // the time limit ends the tests it started too
 	cmd.Dir = dir
 	cmd.WaitDelay = 30 * time.Second
 	var out bytes.Buffer
@@ -397,7 +401,7 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 	}
 	run := func(part []mergetrain.Member) mergetrain.Result {
 		edit(func() { tr.Runs++ })
-		r := gate(ctx, dir, mergetrain.Numbers(part))
+		r := gate(m.trainEngine.placed(ctx), dir, mergetrain.Numbers(part))
 		what := mergetrain.List(mergetrain.Numbers(part))
 		if len(part) == 0 {
 			what = "main alone"

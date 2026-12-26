@@ -10,6 +10,7 @@ package sweep
 // work and its HEAD is on a remote branch, checked again at the press.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -71,6 +72,9 @@ type Temps struct {
 	NoFetch   bool          // tests: no fetch of PR heads
 	OnRemoved func(thread, line string)
 	KV        kvstore.Table
+	// Place: where a fetch and a checkout run, with the repository's hooks
+	// and git's own upkeep (V0.work-out-of-fyrd); nil is where fyrd runs.
+	Place func(context.Context) context.Context
 
 	mu            sync.Mutex      // the scratch and profile sweep
 	scratchDone   map[string]bool // sessions whose scratch folder this sweep already handled while asleep
@@ -90,6 +94,13 @@ func (tp *Temps) dir() string {
 		return tp.Dir
 	}
 	return os.TempDir()
+}
+
+func (tp *Temps) placed(ctx context.Context) context.Context {
+	if tp.Place == nil {
+		return ctx
+	}
+	return tp.Place(ctx)
 }
 
 func (tp *Temps) logf(f string, a ...any) {
