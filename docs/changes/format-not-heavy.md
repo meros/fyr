@@ -8,3 +8,5 @@
 2. **`-n` runs nothing.** A shell called with `-n`, alone or among other short flags, does not run its script, so the script's body is not read for heavy work. A long option is not a bundle of short flags: `bash --norc gate.sh` runs the script and now counts.
 
 *Tests:* `internal/heavy/format_test.go`.
+
+*Amended by V0.shell-words-not-heavy: the shell's own words (`break`, `exit`) are trivial too.*
