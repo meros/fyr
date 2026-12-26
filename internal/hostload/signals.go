@@ -107,16 +107,20 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 		}
 		l.OomdLimit = s.Tree.OomdLimit()
 	}
-	for _, f := range s.DeskIO {
-		if p, ok := cgroup.ReadPSI(f); ok {
-			v := p.Some
-			l.DeskDisk = &v
-			break
-		}
-	}
+	l.DeskDisk, l.DeskMem = firstSome(s.DeskIO), firstSome(s.DeskMem)
 	psiNow := l.AgentsPressure
 	if psiNow == nil {
 		psiNow = l.CPUPressure
 	}
 	l.Slowdown = s.Probe.Value(s.now(), psiNow)
+}
+
+// firstSome is some avg10 of the first pressure file that can be read, nil for none.
+func firstSome(files []string) *float64 {
+	for _, f := range files {
+		if p, ok := cgroup.ReadPSI(f); ok {
+			return &p.Some
+		}
+	}
+	return nil
 }

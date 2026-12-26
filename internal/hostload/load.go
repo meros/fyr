@@ -75,6 +75,9 @@ type Load struct {
 	// DeskDisk is the owner's programs' io.pressure some avg10, in percent;
 	// absent where it cannot be read apart from the agents' (V0.queue-fast-fair).
 	DeskDisk *float64 `json:"deskDiskPressure,omitempty"`
+	// DeskMem is their memory.pressure some avg10, for the guard and its log
+	// (V0.no-freeze-with-room).
+	DeskMem *float64 `json:"-"`
 	// Jobs: the measured slot holds per class, the newest first.
 	Jobs []jobs.JobClass `json:"jobs,omitempty"`
 	// the suggested heavy jobs, the ones the owner added, and the
@@ -160,9 +163,12 @@ type Sampler struct {
 	// DeskIO are io.pressure files, the first that can be read counts: the
 	// owner's own programs (cgroup.DesktopIO). None: the disk is not read.
 	DeskIO []string
-	Cores  int // default runtime.NumCPU()
-	Now    func() time.Time
-	Slots  Pool // optional
+	// DeskMem are their memory.pressure files (cgroup.DesktopMemory), read
+	// the same way.
+	DeskMem []string
+	Cores   int // default runtime.NumCPU()
+	Now     func() time.Time
+	Slots   Pool // optional
 	// Decision 0029 S1: the slowdown probe and the job records; optional.
 	Probe *cgroup.Slowdown
 	Jobs  *jobs.Jobs
@@ -489,7 +495,7 @@ func (s *Sampler) Signals() resource.Signals {
 		l = s.get()
 	}
 	sig := resource.Signals{Provider: l.Provider, Slowdown: l.Slowdown, Headroom: l.Headroom, Stall: resource.Stall(l.MemoryStall), AgentsStall: resource.Stall(l.AgentsMemoryStall), SwapFull: l.AgentsSwapFull,
-		UnitStall: l.UnitMemoryStall, OomdLimit: l.OomdLimit, DeskDisk: l.DeskDisk}
+		UnitStall: l.UnitMemoryStall, OomdLimit: l.OomdLimit, DeskDisk: l.DeskDisk, DeskMem: l.DeskMem}
 	if l.Capacity != nil {
 		sig.CPU, sig.Memory = l.Capacity.CPU, l.Capacity.Memory
 	}
