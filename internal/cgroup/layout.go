@@ -34,6 +34,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/meros/fyr/internal/proc"
 )
 
 // Layout is where the agents' cgroups are.
@@ -341,11 +343,38 @@ func (t *Tree) BackgroundWrap(name string) func() []string {
 	if t == nil || t.layout != LayoutScope {
 		return nil
 	}
+	return t.probeWrap(name, backgroundWeight)
+}
+
+// probeWrap starts a command in a new probe scope at cpu.weight w.
+func (t *Tree) probeWrap(name, w string) func() []string {
 	name = UnsafeChars.ReplaceAllString(name, "_")
 	return func() []string {
 		unit := fmt.Sprintf("%s%s%s-%d-%d%s", scopePrefix, probePrefix, name, os.Getpid(), t.probeSeq.Add(1), scopeSuffix)
-		return t.sc.prefix(unit, backgroundWeight)
+		return t.sc.prefix(unit, w)
 	}
+}
+
+// WorkPlace places the commands fyrd starts that run a project's own code: a
+// folder's direnv, a Run card, a stage probe, the merge train's gate, git
+// with its hooks (V0.work-out-of-fyrd). They run under the agents' budget at
+// a thread's weight, not in fyrd's interactive unit. In the scope layout each
+// gets a probe scope of its own, no thread's: a daemon it leaves (a shared
+// compile server) stays there, so no thread's end or freeze takes it. In the
+// unit layout they share the self-deploy's group, which is no thread's
+// either. nil without a tree.
+func (t *Tree) WorkPlace() func(context.Context) context.Context {
+	if t == nil {
+		return nil
+	}
+	if t.layout == LayoutScope {
+		wrap := t.probeWrap("work", threadWeight)
+		return func(ctx context.Context) context.Context { return proc.WithWrap(ctx, wrap) }
+	}
+	// Open for fyrd's life: a worktree's post-checkout hook outlives the call
+	// that placed it.
+	placed, _ := proc.WithCgroup(context.Background(), t.Deploy())
+	return func(ctx context.Context) context.Context { return proc.SameCgroup(ctx, placed) }
 }
 
 // ScopeProbe starts one process through the scopes and reports the cgroup it

@@ -81,6 +81,17 @@ func WithCgroup(ctx context.Context, dir string) (context.Context, func()) {
 	return context.WithValue(ctx, cgroupKey{}, f), func() { f.Close() }
 }
 
+// SameCgroup returns ctx with the cgroup of placed (a context from
+// WithCgroup), which must stay open while ctx's commands start. Without one
+// it changes nothing.
+func SameCgroup(ctx, placed context.Context) context.Context {
+	f, ok := placed.Value(cgroupKey{}).(*os.File)
+	if !ok {
+		return ctx
+	}
+	return context.WithValue(ctx, cgroupKey{}, f)
+}
+
 // Group puts cmd in its own process group and bounds its Wait by WaitDelay.
 // Use it for a child without a context (Kill stops it); call it before
 // Start.

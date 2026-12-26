@@ -1,11 +1,14 @@
 package sweep
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/proc"
 )
 
 // sweepRepo is a repository with an origin, .env and node_modules ignored.
@@ -131,8 +134,20 @@ func TestWorktreeSweepRestoreMakesARemovedWorktreeAgain(t *testing.T) {
 	}
 	runGit(t, repo, "branch", "-D", "detached") // its branch went meanwhile: back at the pin
 
+	hook := filepath.Join(runGit(t, repo, "rev-parse", "--absolute-git-dir"), "hooks", "post-checkout")
+	os.MkdirAll(filepath.Dir(hook), 0o755)
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho \"$FYR_PLACED\" >placed\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tp.Place = func(ctx context.Context) context.Context {
+		return proc.WithWrap(ctx, func() []string { return []string{"env", "FYR_PLACED=yes"} })
+	}
 	if ok, err := tp.Restore(filepath.Join(onBranch, "sub")); !ok || err != nil {
 		t.Fatalf("restore: %v %v", ok, err)
+	}
+	// V0.work-out-of-fyrd: the hook runs where Place says.
+	if b, _ := os.ReadFile(filepath.Join(onBranch, "placed")); string(b) != "yes\n" {
+		t.Fatalf("the hook ran unplaced: %q", b)
 	}
 	if b := runGit(t, onBranch, "branch", "--show-current"); b != "on-branch" {
 		t.Fatalf("on branch %q", b)

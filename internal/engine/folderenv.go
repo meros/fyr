@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"maps"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/launchenv"
+	"github.com/meros/fyr/internal/proc"
 )
 
 // direnvPaths are where direnv lives when fyrd's PATH does not have it (a
@@ -119,13 +121,18 @@ func direnvStatusJSON(direnv, dir string) ([]byte, error) {
 	return cmd.Output()
 }
 
-func direnvExportJSON(direnv, dir string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+// direnvExportJSON runs the folder's .envrc, which may start anything (a dev
+// shell's hook that starts a compile server), so ctx says where it runs.
+func direnvExportJSON(ctx context.Context, direnv, dir string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, direnv, "export", "json")
+	cmd := proc.Command(ctx, direnv, "export", "json")
 	cmd.Dir = dir
 	cmd.Env = launchenv.Without(os.Environ(), slices.Concat(launchenv.Names, direnvStateVars))
 	out, err := cmd.Output()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // direnv ended well; a daemon its hook left holds the pipe
+	}
 	if err != nil {
 		log.Printf("folderenv: direnv export json in %s: %v", dir, err)
 		return nil, err
@@ -174,7 +181,10 @@ func folderVars(dir, direnv string, status, export func(direnv, dir string) ([]b
 }
 
 // FolderVars reads the variables an allowed.envrc in or above dir sets and
-// unsets: what fyrd gives agent.Config.FolderEnv.
-func FolderVars(dir string) (set, unset []string) {
-	return folderVars(dir, findDirenv(), direnvStatusJSON, direnvExportJSON)
+// unsets: what fyrd gives agent.Config.FolderEnv. The .envrc runs where ctx
+// says (WorkPlace).
+func FolderVars(ctx context.Context, dir string) (set, unset []string) {
+	return folderVars(dir, findDirenv(), direnvStatusJSON, func(direnv, dir string) ([]byte, error) {
+		return direnvExportJSON(ctx, direnv, dir)
+	})
 }

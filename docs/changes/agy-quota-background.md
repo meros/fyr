@@ -11,3 +11,5 @@ Why, seen on a loaded host: every `agy -p /usage` read ran out of its 20 s (`cli
 Measured on host-a (one read, idle host): before and after are the same 2 s, 0.8 s CPU and 260 MB, because the cost comes from agy itself. What changes is the effect under load. A timeout used to bring another 20 s run a minute later; now the next read waits 5 min, then 10, 20 and 30 min. The read also no longer runs at fyrd's interactive weight.
 
 Tests: `internal/quota/agy_background_test.go` (TestAgySlowReadBacksOff, TestAgyReadRunsWherePlaceSays, TestAgyReadTimeoutEndsWhatAgyStarted), `internal/cgroup/probe_scope_test.go` (TestBackgroundWrapStartsAProbeScopeAtBackgroundWeight).
+
+*Amended by V0.work-out-of-fyrd: a project's code that fyrd starts gets such a scope too, at a thread's weight.*

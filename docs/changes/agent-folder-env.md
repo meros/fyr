@@ -13,3 +13,5 @@
 Without `direnv`, without an `.envrc`, with an unallowed or denied `.envrc`, or if `direnv` fails or times out, the agent starts with `fyrd`'s environment as before. Fyr never allows an `.envrc` itself. One-shot system print jobs (titles, approval judge, search) stay unaffected.
 
 Tests: `internal/engine/folderenv_test.go` (`TestFolderVarsExportsOnlyAnAllowedEnvrc`, `TestFolderVarsRealDirenv`); `internal/agent/folderenv_test.go` (`TestAgentFolderEnvPrecedenceAndIsolation`, `TestAgentFolderEnvReachesSubprocess`).
+
+*Amended by V0.work-out-of-fyrd: the `.envrc` runs in the agents' slice, not in fyrd's cgroup.*
