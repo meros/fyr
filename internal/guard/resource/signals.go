@@ -64,7 +64,17 @@ type Signals struct {
 	// owner's own programs waited for the disk; nil when unread
 	// (V0.queue-fast-fair).
 	DeskDisk *float64
+	// DeskMem is the same for memory (V0.no-freeze-with-room).
+	DeskMem *float64
 }
+
+// DeskMemStall is the wait for memory (percent of the last 10 s) from which
+// the owner's own programs feel it: a fifth of a second in ten.
+const DeskMemStall = 2.0
+
+// DeskFine says the owner's programs are known not to wait for memory; false
+// where this host cannot tell.
+func (s Signals) DeskFine() bool { return s.DeskMem != nil && *s.DeskMem < DeskMemStall }
 
 // DeskDiskCalm: under this the disk is no reason to hold back; DeskDiskBusy:
 // at or over it the owner's programs wait for the disk so much that another
