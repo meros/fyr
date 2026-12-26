@@ -37,28 +37,28 @@ func TestCacheWritesOnlyOnChangeAndAtMostEverySaveGap(t *testing.T) {
 	f.mu.Lock()
 	l.dirty = true // marked, but nothing the file holds changed
 	f.mu.Unlock()
-	f.save(t0.Add(time.Minute), false)
+	f.save(t0.Add(saveGap), false)
 	if written() {
 		t.Fatal("a host whose state did not change was written again")
 	}
 	change("2")
-	f.save(t0.Add(time.Minute+saveEvery), false)
+	f.save(t0.Add(saveGap+saveEvery), false)
 	if !written() {
 		t.Fatal("a change after the gap was not written")
 	}
 	for i := 3; i < 10; i++ { // a busy host: a change every saveEvery
 		change(string(rune('0' + i)))
-		f.save(t0.Add(time.Minute+time.Duration(i-1)*saveEvery), false)
+		f.save(t0.Add(saveGap+time.Duration(i-1)*saveEvery), false)
 	}
 	if written() {
 		t.Fatal("a busy host was written within saveGap")
 	}
-	f.save(t0.Add(time.Minute+saveEvery+saveGap), false)
+	f.save(t0.Add(saveGap+saveEvery+saveGap), false)
 	if !written() {
 		t.Fatal("a busy host's change was not written after saveGap")
 	}
 	change("x")
-	f.save(t0.Add(time.Minute+saveEvery+saveGap+time.Second), true)
+	f.save(t0.Add(saveGap+saveEvery+saveGap+time.Second), true)
 	if !written() {
 		t.Fatal("the front's stop did not write the last change")
 	}

@@ -31,7 +31,7 @@ import (
 
 const (
 	saveEvery = 2 * time.Second
-	saveGap   = 30 * time.Second
+	saveGap   = 2 * time.Minute // V0.front-cache-gap: a cut stop loses at most this much of a cache
 	saveIdle  = 10 * time.Minute
 
 	splitMin  = 256 << 10 // bytes of threads from which a host has a base
