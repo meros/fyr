@@ -35,6 +35,8 @@ system.slice/fyr.service          fyrd and its launcher: root's, not delegated,
 fyr.slice/fyr-agents.slice        the agents' budget and oomd's rule
   fyr-agent-<thread>.scope        one thread: its CLI and everything it started
   fyr-deploy-<pid>-<n>.scope      one command of a self-deploy
+  fyr-agent-probe-work-….scope    one command fyrd runs of a project's code
+                                  (its .envrc, a Run card), and what it left
 ```
 
 - **oomd's rule sits on `fyr-agents.slice`**, from `agentsOomPressureLimit` (default 80 %) and `agentsOomPressureDuration`. Each thread's `job/` and `undeclared/` have `memory.oom.group=1` and its scope does not (V0.oom-group-job): the kernel's OOM killer ends a heavy job and spares its agent, oomd ends a thread's agent, job or undeclared work, and when it ends the agent fyrd ends that thread's work too. Never fyrd. Keep the limit above what Fyr's own throttling produces: throttling at `memory.high` counts as stall too, and the guard has to act first. fyrd logs `guard: near oomd's limit` when the slice's stall comes within 10 points of it (V0.oomd-guard).

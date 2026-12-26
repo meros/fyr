@@ -171,7 +171,11 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 					Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
 			}
 		}
-		out, exit, err = live(ctx, sc.Dir, argv, feed)
+		run := ctx
+		if !sc.Root { // a root run's pkexec is placed by RootArgv, where polkit finds the owner's session
+			run = e.Place.In(ctx)
+		}
+		out, exit, err = live(run, sc.Dir, argv, feed)
 	}
 	if r != nil {
 		e.pressMu.Lock()

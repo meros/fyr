@@ -264,7 +264,7 @@ func (tp *Temps) fetchPulls(common, dir string, now time.Time) {
 	if gitOut(dir, "remote", "get-url", "origin") == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(tp.placed(context.Background()), 2*time.Minute)
 	defer cancel()
 	cmd := gitCmd(ctx, dir, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", "+refs/pull/*/head:refs/fyr/pull/*")
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -336,7 +336,9 @@ func (tp *Temps) Restore(dir string) (bool, error) {
 	repo := r.Common
 	var errs []string
 	try := func(args ...string) bool {
-		out, err := gitRun(repo, gitCheckoutWait, true, append([]string{"worktree", "add", "-q", r.Path}, args...)...)
+		ctx, cancel := context.WithTimeout(tp.placed(context.Background()), gitCheckoutWait)
+		defer cancel()
+		out, err := gitCmd(ctx, repo, append([]string{"worktree", "add", "-q", r.Path}, args...)...).CombinedOutput()
 		if err != nil {
 			errs = append(errs, strings.TrimSpace(string(out)))
 		}

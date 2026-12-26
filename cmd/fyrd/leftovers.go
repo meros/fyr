@@ -62,7 +62,7 @@ func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *hostload.Samp
 		return out
 	},
 		Repos: eng.ProjectFolders, Cwds: func() []string { return sweep.Cwds("") }, Auto: worktrees != "list",
-		KV: h.st, OnRemoved: eng.WorktreeRemoved}
+		KV: h.st, OnRemoved: eng.WorktreeRemoved, Place: eng.Place}
 	mgr.SetRestoreDir(tp.Restore)
 	sampler.Leftovers, sampler.Temps = lt, tp
 	sw := &sweep.Sweeper{Start: leftoverStart, Every: leftovers.LeftoverTick, WorktreesEvery: worktreesEvery,

@@ -1748,6 +1748,7 @@ The values below come from the resource spike on the owner's machine (32 GB, 8 c
 - **Isolation.** With systemd, each session runs in a transient user scope (`systemd-run --user --scope`).
   - The daemon must export `XDG_RUNTIME_DIR`. Without it, the scopes cannot be created.
   - The spike confirmed that cgroup delegation of cpu, io, memory and pids works.
+  - **Built: fyrd's own cgroup holds no project work (V0.work-out-of-fyrd).** What fyrd starts that runs a project's code (a folder's `.envrc`, a Run card that is not root, a stage probe, the merge train's gate, git that makes a worktree or fetches) runs in the agents' slice, in a scope of its own that is no thread's. A daemon it leaves stays there, so the end or the freeze of a thread does not take it.
 
 | Scope | `MemoryHigh` | `MemoryMax` | `MemorySwapMax` | `CPUWeight` | `IOWeight` |
 |---|---|---|---|---|---|

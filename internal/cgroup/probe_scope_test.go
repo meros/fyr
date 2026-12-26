@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/proc"
 )
 
 func TestProbeScopeStartsThroughTheScopePrefix(t *testing.T) {
@@ -159,5 +161,40 @@ func TestBackgroundWrapStartsAProbeScopeAtBackgroundWeight(t *testing.T) {
 	var nilTree *Tree
 	if nilTree.BackgroundWrap("quota") != nil {
 		t.Fatal("a nil tree gives a wrap")
+	}
+}
+
+// V0.work-out-of-fyrd: a project's code starts in a scope of its own under
+// the agents' slice at a thread's weight. The scope is no thread's, so a
+// daemon it leaves goes with none.
+func TestWorkPlaceIsAScopeOfNoThread(t *testing.T) {
+	t.Parallel()
+	o, l, _ := scopeFS(t, false)
+	tr := Setup(o)
+	if tr == nil || tr.Layout() != LayoutScope {
+		t.Fatalf("layout %v: %v", tr, l.lines)
+	}
+	ctx := tr.WorkPlace()(t.Context())
+	unitOf := func() string {
+		cmd := proc.Command(ctx, "direnv", "export", "json")
+		if cmd.Args[0] != o.SystemdRun || !slices.Contains(cmd.Args, "--slice=fyr-agents.slice") || !slices.Contains(cmd.Args, "--property=CPUWeight="+threadWeight) {
+			t.Fatalf("argv %q", cmd.Args)
+		}
+		i := slices.IndexFunc(cmd.Args, func(a string) bool { return strings.HasPrefix(a, "--unit=") })
+		return strings.TrimPrefix(cmd.Args[i], "--unit=")
+	}
+	unit := unitOf()
+	if !strings.HasPrefix(unit, "fyr-agent-probe-work-") {
+		t.Fatalf("unit %q", unit)
+	}
+	if _, _, ok := ScopeThread(unit); ok {
+		t.Fatalf("unit %q reads as a thread", unit)
+	}
+	if again := unitOf(); again == unit {
+		t.Fatalf("two commands share %q", unit)
+	}
+	var none *Tree
+	if none.WorkPlace() != nil {
+		t.Fatal("a nil tree gives a place")
 	}
 }
