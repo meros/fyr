@@ -222,7 +222,7 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
       return (
         <section class="th">
           <Boundary name="Status">
-            <HomeScreen sec={secThreads} needs={moves} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} keys={HOME_KEYS} />
+            <HomeScreen sec={secThreads} needs={moves} projects={store.projects} profiles={byHost} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} listOn={listOn} onOpen={(id) => openThread(id)} onAllNeeds={() => jump("needs")} onRound={openRound} onOpenPlaybook={(id) => openProjectScreen(id, "playbook")} keys={HOME_KEYS} />
           </Boundary>
         </section>
       );

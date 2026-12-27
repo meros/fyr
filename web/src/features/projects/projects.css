@@ -242,3 +242,21 @@ button.pbp{cursor:pointer}
 .pbarea textarea:focus-visible,.pbadd input:focus-visible{outline:2px solid var(--harbour);outline-offset:1px}
 .pbarea textarea.mono{font-family:var(--mono);font-size:var(--fs-13)}
 .set.phone .pbarea textarea.mono{font-family:var(--mono);font-size:var(--fs-16)}
+/* Settings → Projects row right side: optional playbook badge beside thread count */
+.ple{display:inline-flex;align-items:center;gap:8px;flex:none}
+.plpb{flex:none}
+/* V0.playbook-surface: inline playbook suggestion / probe-allow cards under the newest reply (desktop and phone) */
+.pbthread{display:flex;flex-direction:column;gap:8px;margin:8px 0 4px;max-width:680px;min-width:0}
+.pbcard{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--beam-icon);border-radius:var(--ui-radius-s);background:var(--raised);min-width:0}
+.pbcard.suggest-remove{border-left-color:var(--signal-ink)}
+.pbcard-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.pbcard-k{font:var(--t-meta-strong);color:var(--ink-muted)}
+.pbcard-open{font:var(--t-meta);padding:0}
+.pbcard-t{font:var(--t-label);color:var(--ink)}
+.pbcard-b{font:var(--t-body);color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+.pbcard-was{font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
+.pbcard-d{font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
+.pbcard-cmd{display:block;padding:6px 8px;border-radius:var(--ui-radius-xs);background:var(--sunken);color:var(--ink);font:var(--t-mono);overflow-wrap:anywhere;white-space:pre-wrap}
+.pbcard-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.pbcard-e{font:var(--t-meta);color:var(--signal-ink)}
+.pbthread.phone .pbcard-open{min-height:44px;display:inline-flex;align-items:center} /* touch target */

@@ -21,6 +21,8 @@ import { hostVersions } from "../hosts/updates.ts";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import { Button } from "../../ui/index.ts";
+import { ProjectIcon } from "../projects/project-ui.tsx";
+import { playbookWaitingProjects, type WaitingPlaybookProject } from "../projects/playbook.ts";
 import type { ComponentChildren } from "preact";
 import { useFront } from "../../app/front.ts";
 
@@ -46,6 +48,8 @@ interface HomeProps {
   onAllNeeds(): void;
   /** V0.round: start a round over Your move */
   onRound(): void;
+  /** Open a project's Playbook tab when suggestions or broken probes wait */
+  onOpenPlaybook?(projectId: string): void;
   /** the desktop's key hints; the phone has none */
   keys?: [string, string][];
 }
@@ -61,6 +65,7 @@ export function HomeScreen(p: HomeProps) {
   // Today is folded: its numbers explain the day, they are not what needs the owner. Its chart and its token read wait
   // until the owner opens it, and it stays as they left it while the screen is shown.
   const [todayOpen, setTodayOpen] = useState(false);
+  const pbAll = useMemo(() => playbookWaitingProjects(p.projects, p.hosts), [p.projects, p.hosts]);
   const day = longWeekday(p.now);
 
   if (!p.loaded) {
@@ -82,6 +87,7 @@ export function HomeScreen(p: HomeProps) {
   }
   const mode = homeMode({ conn: p.conn, hosts: p.hosts, needs: needs.length });
   const down = mode === "off" ? [] : partlyDown(p.hosts, p.now);
+  const pbWaiting = mode === "off" ? [] : pbAll;
   const dedup = !phone && !!p.listOn;
   return (
     <div class={`home${phone ? " phone" : ""}`} aria-label="Status" data-mode={mode}>
@@ -103,6 +109,7 @@ export function HomeScreen(p: HomeProps) {
             {needs.length > 0 && <RoundButton onRound={p.onRound} />}
           </AllClear>
         )}
+        {pbWaiting.length > 0 && p.onOpenPlaybook && <PlaybookStatus items={pbWaiting} onOpen={p.onOpenPlaybook} />}
         {down.length > 0 && (
           <p class="st-down" role="status">
             {down.join(" · ")}
@@ -202,6 +209,27 @@ export function AllClear({ heading = "Nothing needs you", line, moving, onOpen, 
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Compact Status section listing active projects whose playbook has broken/unallowed probes or pending suggestions. */
+function PlaybookStatus({ items, onOpen }: { items: WaitingPlaybookProject[]; onOpen(id: string): void }) {
+  const total = items.reduce((n, x) => n + x.waiting, 0);
+  return (
+    <section class="st-pb" aria-label="Playbook">
+      <div class="st-bh">
+        <span>Playbook</span>
+        <b class="st-cnt tnum">{total}</b>
+      </div>
+      {items.map((x) => (
+        <button type="button" key={x.id} class={`st-pbr${x.broken ? " bad" : ""}`} onClick={() => onOpen(x.id)}>
+          <ProjectIcon project={x.project} name={x.project.name} size={18} />
+          <span class="st-nlt ell">{x.project.name}</span>
+          <span class={`st-pbm ell${x.broken ? " bad" : ""}`}>{x.summary}</span>
+          <span class="st-nlv">Review</span>
+        </button>
+      ))}
     </section>
   );
 }

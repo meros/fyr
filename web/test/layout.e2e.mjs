@@ -3092,7 +3092,7 @@ try {
   await tapCenter(".m-ih .mmore", "!!document.querySelector('.m-sheet .m-mi')");
   await waitFor(`/need you/.test([...document.querySelectorAll('.m-sheet .m-mi')].find((b) => b.textContent.startsWith('Settings'))?.textContent ?? '')`, { soft: true });
   const more = await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].map((b) => ({ label: b.querySelector('.ell')?.firstChild?.textContent ?? '', right: b.querySelector('.w')?.textContent ?? '', sub: b.querySelector('small')?.textContent ?? '' }))`);
-  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Host load|Settings" && more.find((x) => x.label === "Settings")?.right === "2 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1" /* V0.settings-ia, V0.ux-shell-routing-scope: Filter by project lives in ScopeFilterBar and tool details lives in Settings → This device */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
+  check(more.map((x) => x.label).join("|") === "Select threads|Status|Changes|Host load|Settings" && more.find((x) => x.label === "Settings")?.right === "3 need you" && more.find((x) => x.label === "Settings")?.sub === "Sign-in 1 · Providers 1 · Projects 1" /* V0.settings-ia, V0.playbook-surface, V0.ux-shell-routing-scope: Filter by project lives in ScopeFilterBar and tool details lives in Settings → This device */, `V0.119 phone: the More sheet (${JSON.stringify(more)})`);
 } catch (e) {
   failures.push(`V0.119 phone: ${e.message}`);
 } finally {
@@ -4344,7 +4344,7 @@ for (const [label, w, ht] of [
     // V0.settings-ia: the one count: lab's changed id. The release host-b holds back is not counted while host-b is
     // offline (no press reaches it); its row says so in a grey chip.
     check(hosts?.s === "4 hosts · 1 needs you" && hosts?.badge === "1", `${ctx}: the Hosts nav row ${JSON.stringify(hosts)}`);
-    check(/^\d+ projects$/.test(projects?.s ?? ""), `${ctx}: the Projects summary still counts hosts ${JSON.stringify(projects)}`);
+    check(/^\d+ projects( · \d+ needs? you)?$/.test(projects?.s ?? "") && !/host/i.test(projects?.s ?? ""), `${ctx}: the Projects summary still counts hosts ${JSON.stringify(projects)}`);
     if (!phone) {
       const pj = await evaluate(`({ host: document.querySelectorAll('.setpane .sr.host').length, sub: [...document.querySelectorAll('.setpane .stp-sub')].map(e => e.textContent) })`);
       check(pj.host === 0 && !pj.sub.includes("Hosts"), `${ctx}: Projects still has a Hosts group ${JSON.stringify(pj)}`);

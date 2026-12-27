@@ -18,6 +18,7 @@ import { profilesOf } from "../hosts/hosts.ts";
 import type { HostId } from "../../state/hostid.ts";
 import { ProfilesContext } from "../hosts/host-pick-ui.tsx";
 import { FromThreadMessage, useDirectory } from "../projects/project-ui.tsx";
+import { ThreadPlaybookCards } from "../projects/playbook-ui.tsx";
 import { SentAttachments } from "./attach-ui.tsx";
 import type { ComponentChildren } from "preact";
 import { PreviewCardView, openMarkdownImage } from "./preview-ui.tsx";
@@ -369,6 +370,12 @@ export const Conversation = memo(function Conversation({ events, onAtEnd, thread
           <Boundary name="The next steps">
             <NextSteps />
           </Boundary>
+          {/* V0.playbook-surface: inline Take/Dismiss and Allow probe cards for this thread's playbook items */}
+          {cards && (
+            <Boundary name="Playbook">
+              <ThreadPlaybookCards t={cards.t} />
+            </Boundary>
+          )}
           {/* V0.message-before-start: a new thread's first message waits alone (the start may wait for the machine); no line above nothing */}
           {pending.length > 0 && items.length > 0 && (
             <div class="here" role="separator" aria-label="The agent has read everything above this line">

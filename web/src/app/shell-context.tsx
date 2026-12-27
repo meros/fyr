@@ -163,7 +163,7 @@ export interface InboxSlice {
     rows: Sections;
     guest: Guest | null;
     search: ShellSearch;
-    openProject(id: string): void;
+    openProject(id: string, focus?: string): void;
   };
   list: ListState;
   /** V0.round: the round, and starting one */

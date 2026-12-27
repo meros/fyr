@@ -10,8 +10,10 @@ import type { Thread } from "../../state/types/thread.ts";
 /** Threads and projects for labels deep in the tree, and a way to open a thread or a project. */
 export interface Directory {
   projects: Project[];
+  /** Every project Settings lists (including hidden-on-this-device ones), so door badges match Settings nav badges. */
+  allProjects?: Project[];
   openThread(id: string): void;
-  openProject(id: string): void;
+  openProject(id: string, focus?: string): void;
   /** Open the project picker for a thread (V0.30). */
   pickProject(threadId: string): void;
   /** the project filter on the inbox (V0.135: then a row does not name its project) */

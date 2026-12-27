@@ -134,7 +134,7 @@
 .convo-in>*:has(.isfs){content-visibility:visible;contain:none}
 /* V0.nstep-hover-clip: the next-step chips lift on hover (a themed skin's --ui-hover-y) and cast a shadow; paint
    containment cut the lifted top edge off at the row's box. One short row at the end: nothing to skip. */
-.convo-in>.nsteps{content-visibility:visible;contain:none}
+.convo-in>.nsteps,.convo-in>.pbthread{content-visibility:visible;contain:none}
 /* V0.beam-halo (2): while the owner's own focus is in a decision (a question or approval in the dock, the dock's Run card, a
    Run card in the conversation), the rest of the conversation steps back a little, and returns when focus leaves. It
    follows focus only (U26): an arriving card takes no focus, so it dims nothing. Opacity .9 is the lowest that keeps

@@ -34,6 +34,7 @@ import { PeersPanel, usePeerState } from "../features/hosts/peers-ui.tsx";
 import { configNote } from "../features/hosts/peers.ts";
 import { devicesNeed, devicesSummary } from "../features/hosts/devices.ts";
 import { NAV_GROUPS, deviceSummary, hostsSummary, projectsSummary, providersSummary, type PageId, type PageRef } from "./settings-nav.ts";
+import { playbookWaitingTotal } from "../features/projects/playbook.ts";
 import { Empty, Group, LoadError, Row, SavedMark, Seg, SetContext, Skeleton, Switch, useSaved, useSet } from "./settings-rows.tsx";
 import { ProjectPageEditor, shownHereFor } from "../features/projects/project-editor.tsx";
 export { shownHereFor };
@@ -107,12 +108,14 @@ export function Settings(p: SettingsProps) {
   const blocked = data.all.reduce((n, d) => n + (d.sa?.jobs.filter((j) => j.error).length ?? 0), 0);
   // V0.settings-ia: the one count. The nav's badges, the host tabs on Providers, a host's page and Setup, and (through
   // publishCounts) the desktop's gear and the phone's More row all show these numbers.
+  const projectsWaiting = playbookWaitingTotal(p.projects, p.hosts);
   const counts = countsFrom(
     p.hosts,
     data.all.map((d) => ({ host: d.host, providers: d.providers, blocked: d.sa?.jobs.filter((j) => j.error).length ?? 0, view: d.updates })),
     setupReps,
     devicesNeed(auth.s),
     !!p.offline,
+    projectsWaiting,
   );
   const countsKey = JSON.stringify(counts);
   // Published once every host's providers are read or their read has failed (a failed read counts nothing, at the
@@ -136,7 +139,7 @@ export function Settings(p: SettingsProps) {
     devices: devicesSummary(auth.s),
     hosts: hostsSummary(p.hosts, counts.pages.hosts),
     providers: providersSummary(provs, blocked, read.some((d) => d.providers === null && !!d.provErr)),
-    projects: projectsSummary(settingsProjects(p.projects).length),
+    projects: projectsSummary(settingsProjects(p.projects).length, counts.pages.projects),
     usage: "Quotas, tokens and pace", // V0.usage-page, V0.usage-quota: read only when the page opens
   };
   const badges: Partial<Record<PageId, number>> = counts.pages;

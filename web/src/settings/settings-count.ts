@@ -32,7 +32,7 @@ export interface HostRead {
 
 /** The one count from what was read of every host. The door and Settings' pages both go through here, so they can
  *  differ only in what they read, and test/settings-count.test.ts holds them equal on that. */
-export function countsFrom(hosts: HostInfo[] | undefined, reads: HostRead[], setup: Record<string, SetupReport>, devicesWaiting: number, offline: boolean): SettingsCounts {
+export function countsFrom(hosts: HostInfo[] | undefined, reads: HostRead[], setup: Record<string, SetupReport>, devicesWaiting: number, offline: boolean, projectsWaiting = 0): SettingsCounts {
   const rows = hosts ?? [];
   // a front with one host has one part without a name: its row is the only one
   const rowOf = (name: string) => (reads.length > 1 ? rows.find((h) => h.name === name) : rows[0]);
@@ -40,16 +40,17 @@ export function countsFrom(hosts: HostInfo[] | undefined, reads: HostRead[], set
     reads.map((r) => hostNeeds(r.host, rowOf(r.host.name), { providers: r.providers, blocked: r.blocked, setup: (r.host.id && setup[r.host.id]) || null, view: r.view })),
     devicesWaiting,
     offline,
+    projectsWaiting,
   );
 }
 
 /** The door's reads, and the count from them. An offline host counts nothing and one with no install id cannot be
  *  asked: neither is read. A host whose row carries an update summary is not asked for its updates (the summary is
  *  live, and wins: hosts.ts updateTrouble). With no connection nothing is read. */
-export async function readDoor(api: CountApi, hosts: HostInfo[] | undefined, setup: Record<string, SetupReport>, offline: boolean): Promise<SettingsCounts> {
+export async function readDoor(api: CountApi, hosts: HostInfo[] | undefined, setup: Record<string, SetupReport>, offline: boolean, projectsWaiting = 0): Promise<SettingsCounts> {
   const parts = settingsHosts(hosts);
   const none = (host: SettingsHost): HostRead => ({ host, providers: null, blocked: 0, view: null });
-  if (offline) return countsFrom(hosts, parts.map(none), setup, 0, true);
+  if (offline) return countsFrom(hosts, parts.map(none), setup, 0, true, 0);
   const [reads, auth] = await Promise.all([
     Promise.all(
       parts.map(async (h): Promise<HostRead> => {
@@ -61,7 +62,7 @@ export async function readDoor(api: CountApi, hosts: HostInfo[] | undefined, set
     ),
     api.authState ? api.authState() : null,
   ]);
-  return countsFrom(hosts, reads, setup, auth?.ok ? devicesNeed(auth.data) : 0, false);
+  return countsFrom(hosts, reads, setup, auth?.ok ? devicesNeed(auth.data) : 0, false, projectsWaiting);
 }
 
 // ---- what Settings has read (scoped per Api instance via WeakMap) ----
@@ -165,7 +166,7 @@ export function profilesKey(byHost: HostProfiles): string {
 /** The one count for the gear and the More row; null while unknown. `hosts` is every host Settings lists (the ones
  *  this device hides too: Settings shows them, and the number at the door is the number inside). `offline`: no
  *  connection, so nothing can be pressed and nothing counts. */
-export function useSettingsCounts(api: CountApi, hosts: HostInfo[] | undefined, profiles: string, offline: boolean): SettingsCounts | null {
+export function useSettingsCounts(api: CountApi, hosts: HostInfo[] | undefined, profiles: string, offline: boolean, projectsWaiting = 0): SettingsCounts | null {
   const st = countStateOf(api);
   const [, bump] = useState(0);
   const [again, setAgain] = useState(0);
@@ -201,13 +202,14 @@ export function useSettingsCounts(api: CountApi, hosts: HostInfo[] | undefined, 
       return `${h.id ?? ""}:${h.online ? 1 : 0}:${r?.idWas ? 1 : 0}:${r?.update ? (updateTrouble(r) ? 1 : 0) : ""}:${setupBadge((h.id && k.setup[h.id]) || null)}`;
     }),
     profiles,
+    `pb:${projectsWaiting}`,
   ].join(" ");
   /* eslint-disable react-hooks/exhaustive-deps -- reads when what the count depends on changes (the key) or a re-read is due (again); api/st are fixed for the app's life */
   useEffect(() => {
     if (st.settingsOpen) return; // Settings publishes what its pages show
     if (st.last && st.last.key === key && Date.now() - st.last.at < FRESH_MS) return;
     let live = true;
-    void readDoor(api, hosts, k.setup, offline).then((c) => live && !st.settingsOpen && publish(st, c, key));
+    void readDoor(api, hosts, k.setup, offline, projectsWaiting).then((c) => live && !st.settingsOpen && publish(st, c, key));
     return () => void (live = false);
   }, [st, key, again]);
   /* eslint-enable react-hooks/exhaustive-deps */

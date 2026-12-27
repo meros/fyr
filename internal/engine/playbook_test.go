@@ -65,8 +65,20 @@ func TestProjectLearnTool(t *testing.T) {
 	if st := p.ProbeStages(); len(st) != 2 || st[1].Name != "prod" || st[1].By != core.ByOwner {
 		t.Fatalf("%+v", p.Playbook)
 	}
+	// Another thread writing to a filled single-entry slot gets a suggestion with the existing text.
+	th2 := h.cmd("thread.create", "", core.Args{"cwd": filepath.Join(h.dir, "acme"), "text": "more work"}).ThreadID
+	if out, isErr := callAs(t, h.e, th, "project_learn", map[string]any{"slot": "run", "how": "make run"}); isErr || !strings.Contains(out, "Recorded") {
+		t.Fatalf("initial run: %q", out)
+	}
+	if out, isErr := callAs(t, h.e, th2, "project_learn", map[string]any{"slot": "run", "how": "scripts/debug.sh"}); isErr || !strings.Contains(out, "make run") || !strings.Contains(out, "suggestion") {
+		t.Fatalf("clobber guard: %q", out)
+	}
+	// Removal suggestion on owner entry succeeds with a helpful message.
+	if out, isErr := callAs(t, h.e, th2, "project_learn", map[string]any{"slot": "verify", "remove": true, "evidence": "retired"}); isErr || !strings.Contains(out, "removal suggestion") {
+		t.Fatalf("removal suggestion: %q", out)
+	}
 	read, _ := callAs(t, h.e, th, "project_learn", map[string]any{})
-	for _, want := range []string{"Stage dev: automatic on merge; at https://dev.example.com; Fyr checks it with a probe", "Stage prod, live", "Verify: the owner checks on dev", "Probe of dev: check {sha}"} {
+	for _, want := range []string{"Stage dev: automatic on merge; at https://dev.example.com; Fyr checks it with a probe", "Stage prod, live", "Verify: the owner checks on dev", "Probe of dev: check {sha}", "verify, removal suggested"} {
 		if !strings.Contains(read, want) {
 			t.Fatalf("the playbook does not say %q:\n%s", want, read)
 		}
@@ -379,5 +391,28 @@ func TestProbeAnswersAreKeptAndRunTogether(t *testing.T) {
 	// Another command starts without the old one's answer.
 	if r := h.cmd(core.KindProjectLearn, "", core.Args{"id": pid, "slot": "stage", "name": "dev", "probe": "dev2 {sha}"}); !r.OK || last("dev") != nil {
 		t.Fatalf("%+v %+v", r, last("dev"))
+	}
+}
+
+// TestPlaybookPromptAndAutoExpiry verifies that stage-less projects omit
+// probe/watch prompt boilerplate and ProbeOnce expires stale suggestions.
+func TestPlaybookPromptAndAutoExpiry(t *testing.T) {
+	t.Parallel()
+	h, pid, th := playbookProject(t)
+	pp := h.e.ProjectPrompt(th)
+	if strings.Contains(pp, "deploy:<stage>") {
+		t.Fatalf("stage-less project got deploy-watch instructions:\n%s", pp)
+	}
+	if out, isErr := callAs(t, h.e, th, "project_learn", map[string]any{"slot": "lesson", "name": "stale-tip", "how": "remember this"}); isErr || !strings.Contains(out, "Suggested") {
+		t.Fatalf("suggest: %q", out)
+	}
+	if p := projectByID(h, pid); len(p.Playbook) != 1 {
+		t.Fatalf("expected 1 pending lesson, got %+v", p.Playbook)
+	}
+	// Advance clock 31 days and run ProbeOnce: stale suggestion is pruned.
+	h.e.SetNow(func() time.Time { return time.Now().Add(31 * 24 * time.Hour) })
+	h.e.ProbeOnce(context.Background())
+	if p := projectByID(h, pid); len(p.Playbook) != 0 {
+		t.Fatalf("expected stale suggestion pruned, got %+v", p.Playbook)
 	}
 }

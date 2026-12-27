@@ -5,6 +5,8 @@
 import { useApi } from "../api/api-context.ts";
 import { useContext } from "preact/hooks";
 import { ProfilesContext, useHosts } from "../features/hosts/host-pick-ui.tsx";
+import { playbookWaitingTotal } from "../features/projects/playbook.ts";
+import { useDirectory } from "../features/thread/thread-context.ts";
 import { LINE_ICONS } from "../ui/lucide.ts";
 import { profilesKey, useSettingsCounts } from "./settings-count.ts";
 import { SETTINGS_HOLDS, needLine, needWords } from "./settings-nav.ts";
@@ -15,7 +17,10 @@ import { Badge } from "../ui/index.ts";
  *  ones this device hides too (the shell gives them as `all`), so the number is the one inside. */
 export function useSettingsEntry(): { count: number; need: string; line: string } {
   const hs = useHosts();
-  const c = useSettingsCounts(useApi(), hs.all ?? hs.hosts, profilesKey(useContext(ProfilesContext)), !!hs.offline);
+  const dir = useDirectory();
+  const hosts = hs.all ?? hs.hosts;
+  const projectsWaiting = playbookWaitingTotal(dir.allProjects ?? dir.projects, hosts);
+  const c = useSettingsCounts(useApi(), hosts, profilesKey(useContext(ProfilesContext)), !!hs.offline, projectsWaiting);
   const count = c?.total ?? 0;
   return { count, need: needWords(count), line: (c && needLine(c)) || SETTINGS_HOLDS };
 }

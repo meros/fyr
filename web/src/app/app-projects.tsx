@@ -184,11 +184,11 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
   const allHostsCtx = useMemo(() => ({ ...hostsCtx, hosts: fullStore.hostList }), [hostsCtx, fullStore.hostList]); // V0.207: Settings
 
   /** V0.119, Decision 0049 (Pillar 5.1): a project's page inside Settings on both desktop and phone. */
-  const openProjectScreen = (id: string) => {
-    if (phoneRef.current) navGo({ screen: { name: "settings", page: "projects", sub: id }, sheet: null });
+  const openProjectScreen = (id: string, focus?: string) => {
+    if (phoneRef.current) navGo({ screen: { name: "settings", page: "projects", sub: id, ...(focus ? { focus } : {}) }, sheet: null });
     else {
       modalStack.closeKind("picker");
-      openSettings({ page: "projects", sub: id });
+      openSettings({ page: "projects", sub: id, ...(focus ? { focus } : {}) });
     }
   };
   // V0.app-state-renders: the same object until the projects or the filter change, so a row's project does not
@@ -198,8 +198,8 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
   const dirPickProject = useLatest((id: string) => (phoneRef.current ? navGo({ ...navRef.current, sheet: { kind: "project", ids: [id] } }) : modalStack.openPicker([id])));
   const projectFilter = filterOn ? filterId : null;
   const directory = useMemo<Directory>(
-    () => ({ projects: store.projects, openThread: dirOpenThread, openProject: dirOpenProject, pickProject: dirPickProject, projectFilter, projectGroups: fullStore.projectGroups, groupProvidersByHost: fullStore.groupProvidersByHost }),
-    [store.projects, projectFilter, dirOpenThread, dirOpenProject, dirPickProject, fullStore.projectGroups, fullStore.groupProvidersByHost],
+    () => ({ projects: store.projects, allProjects: fullStore.projects, openThread: dirOpenThread, openProject: dirOpenProject, pickProject: dirPickProject, projectFilter, projectGroups: fullStore.projectGroups, groupProvidersByHost: fullStore.groupProvidersByHost }),
+    [store.projects, fullStore.projects, projectFilter, dirOpenThread, dirOpenProject, dirPickProject, fullStore.projectGroups, fullStore.groupProvidersByHost],
   );
 
   const goalsRef = useLive(store.goals);

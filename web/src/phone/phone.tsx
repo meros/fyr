@@ -153,7 +153,7 @@ export function PhoneApp(p: PhoneSlots) {
           <MHeader onBack={nav.back} title="Status" />
           <Boundary name="Status">
             <div class="m-nbody">
-              <HomeScreen sec={inbox.threads} needs={inbox.moves} projects={store.projects} profiles={profiles} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} onOpen={(id) => nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={nav.back} onRound={round.start} />
+              <HomeScreen sec={inbox.threads} needs={inbox.moves} projects={store.projects} profiles={profiles} hosts={store.hostList} now={now} loaded={store.loaded} conn={store.connShown} onOpen={(id) => nav.go({ screen: { name: "thread", id }, sheet: null })} onAllNeeds={nav.back} onRound={round.start} onOpenPlaybook={(id) => nav.go({ screen: { name: "settings", page: "projects", sub: id, focus: "playbook" }, sheet: null })} />
             </div>
           </Boundary>
         </div>

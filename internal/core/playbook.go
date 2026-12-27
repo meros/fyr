@@ -41,12 +41,14 @@ func namedSlot(slot string) bool { return slot == SlotStage || slot == SlotLesso
 
 // The playbook's limits: it stays a handful of short entries.
 const (
-	MaxStages       = 6
-	MaxLessons      = 12
-	maxPlaybookHow  = 600
-	maxPlaybookCmd  = 500
-	maxPlaybookURL  = 300
-	maxPlaybookNote = 200
+	MaxStages         = 6
+	MaxLessons        = 12
+	MaxPendingLessons = 12
+	SuggestionMaxAge  = 30 * 24 * time.Hour
+	maxPlaybookHow    = 600
+	maxPlaybookCmd    = 500
+	maxPlaybookURL    = 300
+	maxPlaybookNote   = 200
 )
 
 // PlaybookEntry is one slot's entry, or one stage.
@@ -89,7 +91,8 @@ type PlaybookEntry struct {
 	At       time.Time `json:"at"`
 }
 
-// PlaybookSuggestion is an agent's finding for an entry the owner wrote.
+// PlaybookSuggestion is an agent's finding for an entry the owner wrote, a
+// proposed lesson, a proposed removal, or an update to an already-filled slot.
 type PlaybookSuggestion struct {
 	How         string    `json:"how,omitempty"`
 	URL         string    `json:"url,omitempty"`
@@ -97,6 +100,7 @@ type PlaybookSuggestion struct {
 	Deploy      string    `json:"deployCmd,omitempty"`
 	Live        bool      `json:"live,omitempty"`
 	OwnerChecks bool      `json:"ownerChecks,omitempty"`
+	Remove      bool      `json:"remove,omitempty"`
 	Evidence    string    `json:"evidence,omitempty"`
 	Thread      string    `json:"thread,omitempty"`
 	At          time.Time `json:"at"`
@@ -259,6 +263,9 @@ const (
 	// probe, state, exit, note}, kept only for the command it ran. It moves
 	// no stamp: both are this host's.
 	KindProjectProbed = "project.probed"
+	// KindProjectPlaybookPrune drops unreviewed playbook suggestions older than
+	// SuggestionMaxAge without touching active entries: args {id}.
+	KindProjectPlaybookPrune = "project.playbookPrune"
 )
 
 // FieldProjectPlaybook is a playbook entry: the owner's is kept.
@@ -299,6 +306,13 @@ func init() {
 		}
 		return Result{Reply: map[string]any{"id": r.P.ID}}, nil
 	}})
+	RegisterKind(&InputKind{Name: KindProjectPlaybookPrune, On: RecProject, From: observed, Reduce: func(r Rec, _ Input, now time.Time) (Result, error) {
+		pruned := PruneExpiredSuggestions(r.P, now)
+		if pruned {
+			stampPlaybook(r.P, now)
+		}
+		return Result{Reply: map[string]any{"id": r.P.ID, "pruned": pruned}}, nil
+	}})
 	RegisterKind(&InputKind{Name: KindProjectSharedPlaybook, On: RecProject, From: ownerOnly, Reduce: reduceProjectSharedPlaybook})
 }
 
@@ -331,9 +345,73 @@ func stampPlaybook(p *Project, now time.Time) {
 	p.PlaybookAt = now
 }
 
+// HasExpiredSuggestions reports whether any entry in p's playbook holds an
+// unreviewed suggestion at least SuggestionMaxAge old at now.
+func HasExpiredSuggestions(p *Project, now time.Time) bool {
+	if p == nil {
+		return false
+	}
+	for _, e := range p.Playbook {
+		if e.Suggest != nil && !e.Suggest.At.IsZero() && now.Sub(e.Suggest.At) >= SuggestionMaxAge {
+			return true
+		}
+	}
+	return false
+}
+
+// PruneExpiredSuggestions drops unreviewed suggestions older than
+// SuggestionMaxAge: pending-only lessons are removed and edit/removal
+// suggestions on active entries are cleared while keeping the active entry.
+func PruneExpiredSuggestions(p *Project, now time.Time) bool {
+	if p == nil || !HasExpiredSuggestions(p, now) {
+		return false
+	}
+	kept := p.Playbook[:0]
+	for _, e := range p.Playbook {
+		if e.Suggest != nil && !e.Suggest.At.IsZero() && now.Sub(e.Suggest.At) >= SuggestionMaxAge {
+			if e.Slot == SlotLesson && e.How == "" {
+				continue
+			}
+			e.Suggest = nil
+		}
+		kept = append(kept, e)
+	}
+	p.Playbook = kept
+	return true
+}
+
+// dropOldestPendingLesson removes the oldest pending-only lesson suggestion to
+// keep pending lessons within MaxPendingLessons.
+func dropOldestPendingLesson(p *Project) {
+	oldest := -1
+	for i, e := range p.Playbook {
+		if e.Slot != SlotLesson || e.How != "" {
+			continue
+		}
+		if oldest < 0 || e.At.Before(p.Playbook[oldest].At) {
+			oldest = i
+		}
+	}
+	if oldest >= 0 {
+		p.Playbook = slices.Delete(p.Playbook, oldest, oldest+1)
+	}
+}
+
+// pendingLessons counts lesson entries that are only unreviewed suggestions.
+func pendingLessons(p *Project) int {
+	n := 0
+	for _, e := range p.Playbook {
+		if e.Slot == SlotLesson && e.How == "" {
+			n++
+		}
+	}
+	return n
+}
+
 func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 	a := mapArgs(in)
 	p, by := r.P, in.Source.Principal()
+	PruneExpiredSuggestions(p, now)
 	slot, name := a.Str("slot"), strings.ToLower(a.trimmed("name"))
 	if !slices.Contains(PlaybookSlots, slot) {
 		return Result{}, reject(RejectBadArgs, "slot must be one of %s", strings.Join(PlaybookSlots, ", "))
@@ -377,6 +455,14 @@ func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 			return Result{}, reject(RejectNotFound, "%s has no suggestion", what)
 		}
 		s := old.Suggest
+		if take && s.Remove {
+			p.Playbook = slices.Delete(p.Playbook, at, at+1)
+			stampPlaybook(p, now)
+			return Result{Events: event("suggestion"), Reply: map[string]any{"id": p.ID, "key": key, "taken": true, "removed": true}}, nil
+		}
+		if take && old.Slot == SlotLesson && old.How == "" && len(p.Lessons()) >= MaxLessons {
+			return Result{}, reject(RejectBadArgs, "a playbook has at most %d lessons; remove one first", MaxLessons)
+		}
 		e := &p.Playbook[at]
 		e.Suggest = nil
 		if dismiss && old.Slot == SlotLesson && old.How == "" {
@@ -397,12 +483,22 @@ func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{Events: event("suggestion"), Reply: map[string]any{"id": p.ID, "key": key, "taken": take}}, nil
 	}
 	kept := at >= 0 && CanWrite(FieldProjectPlaybook, by, old.By, what) != nil
+	// A filled single-entry slot (verify, run, promote, issue, rollback) written
+	// by another thread is protected from silent clobbering by narrow findings:
+	// an agent's update or removal waits beside it as a suggestion.
+	crossThreadSingle := !namedSlot(slot) && by != ByOwner && at >= 0 && old.How != "" && (a.Str("thread") == "" || old.Thread != a.Str("thread"))
 	if rm, _ := a["remove"].(bool); rm {
-		if kept {
-			return Result{}, CanWrite(FieldProjectPlaybook, by, old.By, what)
-		}
 		if at < 0 {
 			return Result{Reply: map[string]any{"id": p.ID, "key": key, "removed": false}}, nil
+		}
+		if kept || crossThreadSingle {
+			ev, err := clip(a.Str("evidence"), maxPlaybookNote, "evidence")
+			if err != nil {
+				return Result{}, err
+			}
+			p.Playbook[at].Suggest = &PlaybookSuggestion{Remove: true, Evidence: ev, Thread: a.Str("thread"), At: now}
+			stampPlaybook(p, now)
+			return Result{Events: event("suggest"), Reply: map[string]any{"id": p.ID, "key": key, "suggested": true, "remove": true}}, nil
 		}
 		p.Playbook = slices.Delete(p.Playbook, at, at+1)
 		stampPlaybook(p, now)
@@ -440,15 +536,14 @@ func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, reject(RejectBadArgs, "give how: %s in a sentence or two", what)
 	}
 	if slot == SlotLesson && by != ByOwner && !kept {
-		// An agent only suggests a lesson: it reaches
-		// agents once the owner took it, so a lesson an agent wrote waits
-		// with no text of its own.
+		// An agent only suggests a lesson: it reaches agents once the owner
+		// took it. Pending suggestions do not count against MaxLessons.
 		sug := &PlaybookSuggestion{How: e.How, Evidence: e.Evidence, Thread: e.Thread, At: now}
 		if at >= 0 {
 			p.Playbook[at].Suggest = sug
 		} else {
-			if lessons(p) >= MaxLessons {
-				return Result{}, reject(RejectBadArgs, "a playbook has at most %d lessons; tell the owner which one yours would replace", MaxLessons)
+			for pendingLessons(p) >= MaxPendingLessons {
+				dropOldestPendingLesson(p)
 			}
 			p.Playbook = append(p.Playbook, PlaybookEntry{Slot: slot, Name: name, By: by, Thread: e.Thread, At: now, Suggest: sug})
 		}
@@ -461,6 +556,13 @@ func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 		stampPlaybook(p, now)
 		return Result{Events: event("suggest"), Reply: map[string]any{"id": p.ID, "key": key, "suggested": true}}, nil
 	}
+	if crossThreadSingle && e.How != old.How {
+		// Another thread's finding on an already-filled single-entry slot
+		// waits as a suggestion instead of silently clobbering it.
+		p.Playbook[at].Suggest = &PlaybookSuggestion{How: e.How, Evidence: e.Evidence, Thread: e.Thread, At: now}
+		stampPlaybook(p, now)
+		return Result{Events: event("suggest"), Reply: map[string]any{"id": p.ID, "key": key, "suggested": true, "existing": old.How}}, nil
+	}
 	if at >= 0 {
 		if e.Probe == old.Probe {
 			e.Missed, e.Last = old.Missed, old.Last
@@ -470,24 +572,13 @@ func reduceProjectLearn(r Rec, in Input, now time.Time) (Result, error) {
 		if slot == SlotStage && len(p.Stages()) >= MaxStages {
 			return Result{}, reject(RejectBadArgs, "a playbook has at most %d stages; remove one first", MaxStages)
 		}
-		if slot == SlotLesson && lessons(p) >= MaxLessons {
+		if slot == SlotLesson && len(p.Lessons()) >= MaxLessons {
 			return Result{}, reject(RejectBadArgs, "a playbook has at most %d lessons; remove one first", MaxLessons)
 		}
 		p.Playbook = append(p.Playbook, e)
 	}
 	stampPlaybook(p, now)
 	return Result{Events: event("set"), Reply: map[string]any{"id": p.ID, "key": key, "needsAllow": e.Probe != "" && !e.ProbeOK}}, nil
-}
-
-// lessons counts the playbook's lessons, taken or suggested.
-func lessons(p *Project) int {
-	n := 0
-	for _, e := range p.Playbook {
-		if e.Slot == SlotLesson {
-			n++
-		}
-	}
-	return n
 }
 
 // Lessons are the lessons the owner took or wrote, as agents are told them.
@@ -530,7 +621,7 @@ func reduceProjectSharedPlaybook(r Rec, in Input, _ time.Time) (Result, error) {
 	for _, e := range es {
 		ok := slices.Contains(PlaybookSlots, e.Slot) && namedSlot(e.Slot) == (e.Name != "") && !seen[e.Key()] &&
 			len(e.How) <= maxPlaybookHow && len(e.Probe) <= maxPlaybookCmd && len(e.Deploy) <= maxPlaybookCmd && len(e.URL) <= maxPlaybookURL
-		if !ok || (namedSlot(e.Slot) && !stageName.MatchString(e.Name)) || len(es) > MaxStages+MaxLessons+len(PlaybookSlots) {
+		if !ok || (namedSlot(e.Slot) && !stageName.MatchString(e.Name)) || len(es) > MaxStages+MaxLessons+MaxPendingLessons+len(PlaybookSlots) {
 			return Result{}, reject(RejectBadArgs, "playbook has an entry Fyr cannot keep (%s)", e.Key())
 		}
 		seen[e.Key()] = true
@@ -548,9 +639,24 @@ func reduceProjectSharedPlaybook(r Rec, in Input, _ time.Time) (Result, error) {
 	return Result{Events: []Event{{"command", map[string]any{"action": in.Kind, "commandId": in.CmdID}}}, Reply: map[string]any{"id": p.ID}}, nil
 }
 
-// PlaybookLearnPrompt is the line every agent of a project gets: when to write the playbook, and how to act when a
-// change reaches a stage.
-const PlaybookLearnPrompt = `This thread's project keeps a playbook in Fyr: the stages a merged change reaches (dev, prod) with how it gets there and how Fyr can tell, how a change is verified, promoted and rolled back, where issues are filed, and how the app is run. When the owner tells you one of these or corrects you, or you had to work one out, and the playbook does not say it, record it with ` + toolname.Prefix + toolname.ProjectLearn + ` so the next thread knows (` + toolname.Prefix + toolname.ProjectLearn + ` {} reads the playbook). Do not copy what CLAUDE.md or the README already says, unless Fyr needs it: a stage's probe and url. A probe is a shell command Fyr runs itself after each merge ({sha} is the merge commit, {repo} the pull request's owner/name), so nobody has to ask where a change is; it answers at once and never waits for a deploy, because Fyr runs it again each minute and stops it after 30 s; Fyr tells you in a [Fyr] line when a merged change reaches a stage. To act at that moment (verify it there, tell the owner it can be tested), arm ` + toolname.Prefix + toolname.Watch + ` {when: {kind: "condition", change, type: "deploy:<stage>", status: "ok"}}, or {kind: "changeReached", change, phase: "live"} for the live stage. When the owner corrects you on something every later thread here should do differently (what to run before saying done, a check you missed), suggest a lesson: ` + toolname.Prefix + toolname.ProjectLearn + ` {slot: "lesson", name: "<short-name>", how: "<what to do, in a sentence>", evidence: "<what happened>"}; it reaches later agents once the owner takes it.`
+// PlaybookLearnPrompt is the short line every agent of a project gets: when
+// to read or write the playbook, what belongs in lessons vs CLAUDE.md, and how
+// to retire obsolete entries.
+const PlaybookLearnPrompt = `This thread's project keeps a playbook in Fyr (stages, verify, promote, issue, run, rollback, lesson). Read it with ` + toolname.Prefix + toolname.ProjectLearn + ` {} and record missing project workflows with ` + toolname.Prefix + toolname.ProjectLearn + `; do not copy what CLAUDE.md or the README already says unless Fyr needs a stage's probe or url. Keep single-entry slots (verify, run, promote) general—put repo-specific build/test rules in CLAUDE.md, and suggest a lesson ({slot: "lesson", name, how, evidence}) only for owner preferences or cross-repo/host habits every later thread here should follow; it reaches later agents once the owner takes it. To retire an obsolete entry, call ` + toolname.Prefix + toolname.ProjectLearn + ` with remove: true and evidence.`
+
+// PlaybookStagesPrompt is appended to PlaybookLearnPrompt only for projects
+// that actually have stages, keeping stage-less projects free of probe and
+// deploy-watch boilerplate.
+const PlaybookStagesPrompt = `For this project's stages, Fyr runs each allowed probe itself after a merge ({sha}, {repo}; must answer at once, 30 s limit) and reports in a [Fyr] line when a change arrives. Arm ` + toolname.Prefix + toolname.Watch + ` {when: {kind: "condition", change, type: "deploy:<stage>", status: "ok"}} (or {kind: "changeReached", change, phase: "live"} for the live stage) to act then.`
+
+// PlaybookLearnPromptFor returns the playbook guidance line for project p,
+// omitting stage-probe and deploy-watch instructions when p has no stages.
+func PlaybookLearnPromptFor(p *Project) string {
+	if p == nil || len(p.Stages()) == 0 {
+		return PlaybookLearnPrompt
+	}
+	return PlaybookLearnPrompt + " " + PlaybookStagesPrompt
+}
 
 // PlaybookPrompt is the project's playbook for an agent's prompt: one line
 // per filled slot and per lesson the owner took, "" for an empty playbook (a
