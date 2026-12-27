@@ -66,7 +66,7 @@ func ChangeNeedWith(t *Thread, c *Change, on func(repo string) bool) *Need {
 		if askFor(t, d) == c.ID {
 			head, _ := d.Effect.Args["head"].(string)
 			if selfMerges(t, d, on) {
-				return &Need{Cause: CauseAutoMerge, Ask: d.ID, Action: d.Effect.Action, Head: head, Text: SelfMergeText, Muted: true}
+				return &Need{Cause: CauseAutoMerge, Ask: d.ID, Action: d.Effect.Action, Head: head, Text: branchUpdateNeedText(c, head), Muted: true}
 			}
 			text := strings.TrimSpace(d.Effect.Reason)
 			if text == "" {

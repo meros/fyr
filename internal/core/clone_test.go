@@ -221,6 +221,7 @@ func fullTestThread() *Thread {
 			TouchedAt:    testTimePtr(40),
 			AutoApproved: &AutoApproval{Repo: "acme/app", Deploy: true, Head: "h1", At: *testTimePtr(41)},
 			Merging:      &Merging{Head: "h1", At: *testTimePtr(42)},
+			BranchUpdate: &BranchUpdate{From: "h0", Head: "h1", Main: "m1", After: 2, Count: 1, At: *testTimePtr(42)},
 			SettleOnLand: &SettleOnLand{At: *testTimePtr(43), Why: "done", Auto: true},
 			ThenOnLand:   &ThenOnLand{At: *testTimePtr(44), Stage: "dev", Type: CondType("deploy:dev")},
 			AfterOnLand:  "tag",
@@ -425,6 +426,7 @@ func TestCloneThreadDeepEqualAndIsolation(t *testing.T) {
 	*cp.Changes[0].Actions.Runs[0].EndedAt = time.Now()
 	cp.Changes[0].Workspace.Head = "mut"
 	cp.Changes[0].Merging.Head = "mut"
+	cp.Changes[0].BranchUpdate.Head = "mut"
 	cp.Issues[0].Title = "mut"
 	*cp.Issues[0].CheckedAt = time.Now()
 	cp.Refs[0].Branch = "mut"

@@ -200,6 +200,7 @@ func cloneChangeVal(ch Change) Change {
 	ch.TouchedAt = cloneTimePtr(ch.TouchedAt)
 	ch.AutoApproved = clonePtr(ch.AutoApproved)
 	ch.Merging = clonePtr(ch.Merging)
+	ch.BranchUpdate = clonePtr(ch.BranchUpdate)
 	ch.SettleOnLand = clonePtr(ch.SettleOnLand)
 	ch.ThenOnLand = clonePtr(ch.ThenOnLand)
 	return ch

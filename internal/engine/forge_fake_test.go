@@ -22,6 +22,7 @@ type fakeForge struct {
 	commitStatus func(ctx context.Context, repo, sha, name string) (string, error)
 	activeRuns   func(ctx context.Context, repo, sha string) ([]string, error)
 	cancelRun    func(ctx context.Context, repo, id string) error
+	updateBranch func(ctx context.Context, url, expectedHead string) (string, error)
 }
 
 var errNotSet = errors.New("fakeForge: not set")
@@ -89,4 +90,12 @@ func (f *fakeForge) CancelRun(ctx context.Context, repo, id string) error {
 		return errNotSet
 	}
 	return f.cancelRun(ctx, repo, id)
+}
+
+func (f *fakeForge) UpdateBranch(ctx context.Context, url, expectedHead string) (string, error) {
+	f.check("UpdateBranch")
+	if f.updateBranch == nil {
+		return "", errNotSet
+	}
+	return f.updateBranch(ctx, url, expectedHead)
 }
