@@ -336,15 +336,15 @@ func TestStaleAutoMergeAsksFilters(t *testing.T) {
 		t.Fatalf("eligible stale ask: %+v", got)
 	}
 	cases := map[string]func(*Thread){
-		"running":       func(th *Thread) { th.Running = true },
-		"sensitive":     func(th *Thread) { th.Changes[0].PR.Sensitive = true },
-		"stacked":       func(th *Thread) { th.Changes[0].PR.Stacked = true },
-		"baseOpen":      func(th *Thread) { th.Changes[0].PR.BaseOpen = 11 },
-		"missingScope":  func(th *Thread) { th.Changes[0].PR.MissingScope = "workflow" },
-		"mainUnread":    func(th *Thread) { th.Changes[0].PR.Main = ""; th.Changes[0].PR.MainUnread = true },
-		"freshCI":       func(th *Thread) { t := now; th.Changes[0].PR.CIAt = &t },
-		"inMerge":       func(th *Thread) { th.Changes[0].Merging = &Merging{Head: head, At: now} },
-		"conflict":      func(th *Thread) { th.Changes[0].PR.Conflict = true },
+		"running":      func(th *Thread) { th.Running = true },
+		"sensitive":    func(th *Thread) { th.Changes[0].PR.Sensitive = true },
+		"stacked":      func(th *Thread) { th.Changes[0].PR.Stacked = true },
+		"baseOpen":     func(th *Thread) { th.Changes[0].PR.BaseOpen = 11 },
+		"missingScope": func(th *Thread) { th.Changes[0].PR.MissingScope = "workflow" },
+		"mainUnread":   func(th *Thread) { th.Changes[0].PR.Main = ""; th.Changes[0].PR.MainUnread = true },
+		"freshCI":      func(th *Thread) { t := now; th.Changes[0].PR.CIAt = &t },
+		"inMerge":      func(th *Thread) { th.Changes[0].Merging = &Merging{Head: head, At: now} },
+		"conflict":     func(th *Thread) { th.Changes[0].PR.Conflict = true },
 	}
 	for name, mut := range cases {
 		th := CloneThread(base)
