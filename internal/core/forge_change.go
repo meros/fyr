@@ -134,6 +134,13 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		// a refused merge was about the old head; so were its checks and its review, read again below.
 		dropConditions(c, CondMerge, CondTrain) // a push leaves the train
 		dropObserved(c, CondChecks, CondReview)
+		if c.BranchUpdate != nil && c.BranchUpdate.From == "" {
+			if c.BranchUpdate.Head == "" || !samePRHead(p.Head, c.BranchUpdate.Head) {
+				c.BranchUpdate = nil // an outside push resets the branch-update counter
+			} else {
+				c.BranchUpdate.After = 0
+			}
+		}
 	}
 	snap := p
 	snap.Annotations = nil
@@ -183,6 +190,7 @@ func ChangePRObserved(t *Thread, p PR, now time.Time) *Change {
 		// A train's word is about an open PR's place in it:
 		// a merged, closed or missing PR no longer shows "train failed".
 		dropObserved(c, CondTrain)
+		c.BranchUpdate = nil
 	}
 	armBuiltins(t, c, now)
 	if oldState != PRMerged {

@@ -91,6 +91,13 @@ type MergeTrain struct {
 	// trainOrder is, by repo, the passed members of the newest train, in merge
 	// order (auto-merge follows it), and the main it tested them on.
 	trainOrder atomic.Pointer[map[string]trainOrder]
+
+	// Stale-green branch updater for auto-merge repos without scripts/merge-queue.sh
+	// (SPEC 8.4). branchMu never nests with Engine.mu or trainMu.
+	branchMu    sync.Mutex
+	branchSkip  map[string]bool // "pr@head@main": do not retry on this head and main
+	branchTries map[string]int  // "pr@head@main": transient error count
+	branchNudge chan struct{}
 }
 
 // trainHost is what MergeTrain asks of the engine. engineTrainHost adapts
@@ -107,12 +114,26 @@ type trainHost interface {
 	forge() Forge
 	placed(ctx context.Context) context.Context
 	sendTrains(trains []Train)
+	branchUpdateState() (repos map[string]*branchRepoState, folders []string)
+	kickPR(threadID string)
+	now() time.Time
 }
 
 type engineTrainHost struct{ e *Engine }
 
 func newMergeTrain(e *Engine) *MergeTrain {
-	return &MergeTrain{trainEngine: engineTrainHost{e: e}}
+	return &MergeTrain{
+		trainEngine: engineTrainHost{e: e},
+		branchNudge: make(chan struct{}, 1),
+	}
+}
+
+func (h engineTrainHost) now() time.Time { return h.e.Now() }
+
+func (h engineTrainHost) kickPR(threadID string) {
+	if h.e.OnPR != nil {
+		h.e.OnPR(threadID)
+	}
 }
 
 func (h engineTrainHost) allFrozen() bool                     { return h.e.allFrozen() }
@@ -297,8 +318,11 @@ func mainScript(ctx context.Context, dir string) (string, error) {
 }
 
 // TrainLoop looks for a pile-up every TrainEvery and runs one train at a
-// time; between, it lets auto-merge follow the passed trains' order.
+// time; between, it lets auto-merge follow the passed trains' order, and runs
+// the stale-branch updater in its own goroutine so a long train never delays
+// branch updates on other repos.
 func (m *MergeTrain) TrainLoop(ctx context.Context) {
+	go m.branchUpdateLoop(ctx)
 	t := time.NewTicker(TrainEvery)
 	defer t.Stop()
 	for {
@@ -311,12 +335,14 @@ func (m *MergeTrain) TrainLoop(ctx context.Context) {
 	}
 }
 
-// TrainOnce runs the first pile-up it finds as a train, to its end.
+// TrainOnce runs the first pile-up it finds as a train, to its end, and runs
+// one pass of stale-branch updates for auto-merge repos without a merge train.
 func (m *MergeTrain) TrainOnce(ctx context.Context) {
 	if m.trainEngine.allFrozen() { // no train starts; one that runs ends as it would
 		return
 	}
 	m.nudgeTrainOrder()
+	m.updateStaleBranches(ctx)
 	cands, dirs := m.trainCandidates()
 	m.trainMu.Lock()
 	seen := maps.Clone(m.trainSeen)

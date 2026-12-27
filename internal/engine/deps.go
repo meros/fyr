@@ -139,6 +139,9 @@ type Forge interface {
 	ActiveRuns(ctx context.Context, repo, sha string) ([]string, error)
 	// CancelRun cancels the run id of repo.
 	CancelRun(ctx context.Context, repo, id string) error
+	// UpdateBranch merges the PR's base branch into its head branch on GitHub,
+	// bound to expectedHead, and returns the resulting head commit SHA.
+	UpdateBranch(ctx context.Context, url, expectedHead string) (string, error)
 }
 
 // DeployDeps are the deployer's; nil: this host

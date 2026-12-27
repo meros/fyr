@@ -574,6 +574,10 @@ func NextCheck(t *Thread, v *View, now time.Time) *time.Time {
 	if at := mergingCheck(t); at != nil && (out == nil || at.Before(*out)) {
 		out = at
 	}
+	// an in-flight branch update with no news ends after BranchUpdateTimeout.
+	if at := branchUpdateCheck(t); at != nil && (out == nil || at.Before(*out)) {
+		out = at
+	}
 	// the clock re-reduces a live run when its silence
 	// reaches NoProgressAfter.
 	if at := noProgressCheck(t, now); at != nil && (out == nil || at.Before(*out)) {

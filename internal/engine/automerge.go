@@ -72,6 +72,7 @@ func (e *Engine) setAutoMerge(repo string, on bool) error {
 		for _, id := range ids {
 			e.autoApprove(id)
 		}
+		e.nudgeBranchUpdate()
 	}
 	return nil
 }
@@ -148,10 +149,29 @@ func (e *Engine) autoApprove(id string) {
 	e.mu.Lock()
 	t = e.threads[id]
 	var asks []core.AutoMergeArgs
-	if t != nil && len(t.Decisions) > 0 && len(e.autoMerge) > 0 {
-		for _, a := range core.AutoMergeAsks(t) {
-			if e.autoMerge[core.RepoKey(a.Repo)] && !e.trainHoldsLocked(a.Repo, decisionByID(t, a.Decision)) {
-				asks = append(asks, a) // a passed train merges in its order
+	nudgeBranch := false
+	if t != nil && len(e.autoMerge) > 0 {
+		if len(t.Decisions) > 0 {
+			for _, a := range core.AutoMergeAsks(t) {
+				if e.autoMerge[core.RepoKey(a.Repo)] && !e.trainHoldsLocked(a.Repo, decisionByID(t, a.Decision)) {
+					asks = append(asks, a) // a passed train merges in its order
+				}
+			}
+			for _, s := range core.StaleAutoMergeAsks(t) {
+				if e.autoMerge[core.RepoKey(s.Repo)] {
+					nudgeBranch = true
+					break
+				}
+			}
+		}
+		if !nudgeBranch {
+			// A PR in an auto-merge repo may have just merged, closed, or
+			// dropped out of CI, unblocking a queued stale PR in the same repo.
+			for i := range t.Changes {
+				if p := t.Changes[i].PR; p != nil && e.autoMerge[core.RepoKey(p.Repo)] {
+					nudgeBranch = true
+					break
+				}
 			}
 		}
 	}
@@ -160,6 +180,9 @@ func (e *Engine) autoApprove(id string) {
 		if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindAutoMerge, Thread: id, Args: a}); err != nil {
 			log.Printf("thread %s: auto-merge %s: %v", id, a.Decision, err)
 		}
+	}
+	if nudgeBranch {
+		e.nudgeBranchUpdate()
 	}
 }
 

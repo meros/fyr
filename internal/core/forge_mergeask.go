@@ -68,6 +68,9 @@ func mergeGate(t *Thread, d Decision) (askGate, string, string) {
 	case !p.Open():
 		return gateClose, "the PR is not open", "nothing; it is not open any more"
 	case head != "" && !SameHead(p.Head, head):
+		if c.UpdatingBranch(head) {
+			return gateWait, "Updating branch with " + base, ""
+		}
 		return gateClose, fmt.Sprintf("the head moved to %s", shortSHA(p.Head)), "ask again for the new head; Fyr shows it when CI is green on it"
 	case p.BaseOpen > 0:
 		// merged now, it would land in its parent's

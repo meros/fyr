@@ -107,6 +107,9 @@ type Change struct {
 	// flight: from the effect's start until GitHub
 	// reports the PR merged, the merge is refused, or MergingFor passes.
 	Merging *Merging `json:"merging,omitempty"`
+	// BranchUpdate tracks Fyr's automatic update of a stale-green PR's branch
+	// with main on an auto-merge repo without a merge train (SPEC 8.4).
+	BranchUpdate *BranchUpdate `json:"branchUpdate,omitempty"`
 	// SettleOnLand is the agent's word, given with its merge ask, that
 	// nothing is left once this change lands: at the
 	// landing Fyr does what settle_request would, and the merge's success

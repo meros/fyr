@@ -36,6 +36,8 @@ func (forgeAdapter) Claims(t *Thread, _ time.Time, on func(repo string) bool) []
 	if r := ciWait(t); r != "" {
 		// CI the thread waits on.
 		out = append(out, Claim{Kind: ClaimCI, Side: SideMoving, State: Waiting, Reason: r})
+	} else if r := branchUpdateWait(t, on); r != "" {
+		out = append(out, Claim{Kind: ClaimCI, Side: SideMoving, State: Waiting, Reason: r})
 	}
 	return out
 }
@@ -173,8 +175,9 @@ func ciWait(t *Thread) string {
 	return ""
 }
 
-// ForgeBusy reports a change whose PR waits on CI or is being merged.
-func (c *Change) ForgeBusy() bool { return c.PRWaitsOnCI() || c.InMerge() }
+// ForgeBusy reports a change whose PR waits on CI, is being merged, or is
+// updating its branch with main.
+func (c *Change) ForgeBusy() bool { return c.PRWaitsOnCI() || c.InMerge() || BranchUpdateWaiting(c) }
 
 // ForgeNumber is the change's PR number on the forge, or 0.
 func (c *Change) ForgeNumber() int {

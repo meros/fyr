@@ -108,6 +108,9 @@ func selfMerges(t *Thread, d Decision, on func(repo string) bool) bool {
 	if CIStale(c) == "" {
 		return true
 	}
+	if BranchUpdateWaiting(c) {
+		return true
+	}
 	k := condition(c, CondTrain)
 	return k != nil && (k.Status == CondPending || k.Status == CondOK)
 }
@@ -137,6 +140,61 @@ func AutoMergeAsks(t *Thread) []AutoMergeArgs {
 		if repo, why := autoMergeable(t, d); why == "" {
 			out = append(out, AutoMergeArgs{Decision: d.ID, Repo: repo})
 		}
+	}
+	return out
+}
+
+// StaleAsk is an open merge ask whose PR is green on an older main and
+// otherwise ready to auto-merge once CI passes on current main.
+type StaleAsk struct {
+	Decision    string
+	Repo        string
+	PR          string
+	Number      int
+	Head        string
+	Main        string
+	AskedAt     time.Time
+	Updates     int
+	QueuedAfter int
+	Updating    bool
+}
+
+// StaleAutoMergeAsks are the idle thread's open merge asks blocked from
+// auto-merge only by stale CI on a known main (not sensitive, not stacked, no
+// conflict, no missing scope).
+func StaleAutoMergeAsks(t *Thread) []StaleAsk {
+	if t == nil || t.ArchivedAt != nil || t.Running || t.RunningTasks() > 0 {
+		return nil
+	}
+	var out []StaleAsk
+	for _, d := range t.Decisions {
+		repo, why := mergeableBy(t, d, false, false)
+		if why != "" {
+			continue
+		}
+		c := changeByPR(t, mergeAskURL(d))
+		if c == nil || !c.Phase.InFlight() || c.IsDone() || c.Dismissed || c.InMerge() {
+			continue
+		}
+		p := c.PR
+		if p == nil || !p.Open() || p.Stacked || p.BaseOpen > 0 || p.Main == "" || CIStale(c) == "" {
+			continue
+		}
+		s := StaleAsk{
+			Decision: d.ID,
+			Repo:     repo,
+			PR:       p.URL,
+			Number:   p.Number,
+			Head:     p.Head,
+			Main:     p.Main,
+			AskedAt:  d.CreatedAt,
+			Updates:  prevBranchUpdateCount(c, p.Head),
+			Updating: c.UpdatingBranch(p.Head),
+		}
+		if c.BranchUpdate != nil && c.BranchUpdate.After > 0 && SameHead(c.BranchUpdate.Main, p.Main) {
+			s.QueuedAfter = c.BranchUpdate.After
+		}
+		out = append(out, s)
 	}
 	return out
 }

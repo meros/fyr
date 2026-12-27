@@ -936,6 +936,14 @@
           "head": "x",
           "at": "2026-01-01T00:00:00Z"
         },
+        "branchUpdate": {
+          "from": "x",
+          "head": "x",
+          "main": "x",
+          "after": 1,
+          "count": 1,
+          "at": "2026-01-01T00:00:00Z"
+        },
         "settleOnLand": {
           "at": "2026-01-01T00:00:00Z",
           "why": "x",
@@ -1226,6 +1234,12 @@
     ".changes[].autoApproved.deploy",
     ".changes[].merging",
     ".changes[].merging.head",
+    ".changes[].branchUpdate",
+    ".changes[].branchUpdate.from",
+    ".changes[].branchUpdate.head",
+    ".changes[].branchUpdate.main",
+    ".changes[].branchUpdate.after",
+    ".changes[].branchUpdate.count",
     ".changes[].settleOnLand",
     ".changes[].settleOnLand.why",
     ".changes[].settleOnLand.auto",
