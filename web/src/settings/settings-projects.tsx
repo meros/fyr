@@ -14,7 +14,8 @@ import { archivedProjects, isArchived } from "../features/inbox/archived.ts";
 import { type AllSettings } from "./settings-load.ts";
 import { HostParts } from "./settings-providers.tsx";
 import { AutoMergeGroup } from "./settings-automerge.tsx";
-import { Button, cx } from "../ui/index.ts";
+import { Button, Badge, cx } from "../ui/index.ts";
+import { playbookHasBroken, playbookWaiting, playbookWaitingWords } from "../features/projects/playbook.ts";
 import { useFront } from "../app/front.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
@@ -191,11 +192,20 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
                     </div>
                   );
                 const go = () => p.go({ page: "projects", sub: x.id! });
+                const pbWaits = playbookWaiting(x);
+                const pbTitle = pbWaits > 0 ? playbookWaitingWords(x) : undefined;
                 const open = (
                   <button type="button" data-sub={x.id} class={grips ? "plb" : "pli"} style={grips ? undefined : style} onClick={go}>
                     {body}
-                    <span class="plc" title={`${x.threads ?? 0} threads`}>
-                      {threadsWord(x.threads)}
+                    <span class="ple">
+                      {pbWaits > 0 && (
+                        <Badge tone={playbookHasBroken(x) ? "err" : "beam"} class="plpb" title={pbTitle}>
+                          {pbWaits} playbook
+                        </Badge>
+                      )}
+                      <span class="plc" title={`${x.threads ?? 0} threads`}>
+                        {threadsWord(x.threads)}
+                      </span>
                     </span>
                   </button>
                 );
@@ -252,15 +262,23 @@ function BySettingList({ p, list, groups, view, q }: { p: SettingsProps; list: S
           <span class="pbh-t">{b.label}</span>
           <span class="pbh-n">{groupMembersWord(b.rows.length)}</span>
         </div>,
-        ...b.rows.map(({ project: x, v }) => (
-          <button key={x.id} type="button" data-sub={x.id} class="pli" style={{ "--pc": colorVar(x.color, x.name) }} onClick={() => p.go({ page: "projects", sub: x.id! })}>
-            <ProjectIcon project={x} name={x.name} size={28} />
-            <span class="plt">
-              <span class="ell pln">{x.name}</span>
-              <span class={`ell pls2 psrc-${v.source}`}>{v.note ?? (v.source === "alone" ? "No group" : capWord(sourceWords(v)))}</span>
-            </span>
-          </button>
-        )),
+        ...b.rows.map(({ project: x, v }) => {
+          const pbWaits = playbookWaiting(x);
+          return (
+            <button key={x.id} type="button" data-sub={x.id} class="pli" style={{ "--pc": colorVar(x.color, x.name) }} onClick={() => p.go({ page: "projects", sub: x.id! })}>
+              <ProjectIcon project={x} name={x.name} size={28} />
+              <span class="plt">
+                <span class="ell pln">{x.name}</span>
+                <span class={`ell pls2 psrc-${v.source}`}>{v.note ?? (v.source === "alone" ? "No group" : capWord(sourceWords(v)))}</span>
+              </span>
+              {pbWaits > 0 && (
+                <Badge tone={playbookHasBroken(x) ? "err" : "beam"} class="plpb" title={playbookWaitingWords(x)}>
+                  {pbWaits} playbook
+                </Badge>
+              )}
+            </button>
+          );
+        }),
       ])}
       {!list.length && <div class="plempty">No project matches “{q}”.</div>}
     </div>

@@ -66,15 +66,18 @@ const FAILED = [
   ".prv-swb.fail", ".prv-swb.on.fail", ".prv-status.fail", ".prv-status.fail .prv-st", ".prv-note.fail,.prv-sub.fail,.prv-empty.fail",
   ".prv-ck.fail .prv-ckn", ".prv-rv.changes_requested", ".al .err", ".sys.fail", ".toast.err", ".hq-err", ".tile:has(.s-fail)",
   ":is(.pr,.chip.pr,.m-chip.prc).fail", ".st-off .st-ch", ".bdqp.fail",
+  ".st-pbm.bad" /* V0.playbook-surface: a broken or doubted playbook probe on Status */,
+  ".pbcard-e" /* V0.playbook-surface: a failed update on an inline playbook card */,
 ];
 /** a press that destroys or removes, and a diff's removed lines: red by convention, not a state */
 const DESTROYS = [
   ".btn.bad", ".chpark:hover", ".danger-z .sg-c",
   ".hq-acts .btn.danger", ".chg", ".chg-st.deleted", ".chg-n .d", ".dl.del .sg", ".prv-size .d",
   ".mb-diff .r" /* V0.merge-brief: a removed line in a merge card's hunk */,
+  ".pbcard.suggest-remove" /* V0.playbook-surface: an inline card proposing removal of a playbook entry */,
 ];
 const NEEDS_YOU = [
-  ".s-ask", ".chneed", ".pbe-f" /* V0.project-settings-summary: what in a playbook entry waits for the owner */, ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-anchor-go", ".runc-anchor:hover" /* V0.one-decision: the line that points at a waiting Run card */, ".und-ic", ".tund",
+  ".s-ask", ".chneed", ".pbe-f" /* V0.project-settings-summary: what in a playbook entry waits for the owner */, ".pbcard" /* V0.playbook-surface: inline playbook suggestion or probe waiting for the owner */, ".beamdot", ".bdcol.needs h3", ".cv-jn", ".runc", ".runc-root.no", ".runc-anchor-go", ".runc-anchor:hover" /* V0.one-decision: the line that points at a waiting Run card */, ".und-ic", ".tund",
   ".rld-dot.und", ".undb", ".undb-b b", ".ql.und .qlh", ".m-bdg", ".m-ah b", ".m-dots i", ".m-dots i.on", ".ri.att .n", ".sti.att,.sti.att .stc",
   ".sti.att .n", ".pst.needs-login,.pst.needs-key", ".ah", ".ah b", ".ah .qn", ".ap-badge",
   ".tile:has(.s-ask)", "from" /* @keyframes arr-wash: an arrived ask's wash fades */,

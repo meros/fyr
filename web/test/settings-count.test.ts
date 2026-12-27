@@ -84,7 +84,7 @@ test("V0.settings-ia: the door's count is the nav's, before Settings was ever op
       const door = await readDoor(fakeApi(mode).api, hosts, {}, mode === "offline");
       assert.deepEqual(door, await navCounts(hosts, mode, {}), name);
       assert.equal(door.total, want[name], `${name}: ${JSON.stringify(door.pages)}`);
-      assert.equal(door.total, door.pages.providers + door.pages.hosts + door.pages.devices, name);
+      assert.equal(door.total, door.pages.providers + door.pages.hosts + door.pages.devices + door.pages.projects, name);
     }
 });
 
@@ -92,7 +92,10 @@ test("V0.settings-ia: one host whose row carries no update summary: the door rea
   const hosts = hostList(false, "held");
   const { api, asked } = fakeApi("held");
   const door = await readDoor(api, hosts, {}, false);
-  assert.deepEqual(door.pages, { providers: 1, hosts: 1, devices: 1 }, "the held-back release counts at the door");
+  assert.deepEqual(door.pages, { providers: 1, hosts: 1, devices: 1, projects: 0 }, "the held-back release counts at the door");
+  const doorWithPb = await readDoor(api, hosts, {}, false, 2);
+  assert.deepEqual(doorWithPb.pages, { providers: 1, hosts: 1, devices: 1, projects: 2 });
+  assert.equal(doorWithPb.total, 5);
   assert.ok(asked.includes(`updates ${DESK}`));
 });
 

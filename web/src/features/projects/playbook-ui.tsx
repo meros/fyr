@@ -3,7 +3,12 @@
 // correct or remove, an agent's suggestion to take or dismiss, the owner's yes for a stage's probe, and Add.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PlaybookEntry, Project } from "../../state/types/project.ts";
-import { addableSlots, broken, doubted, entryKey, entryTitle, isLiveStage, learnArgs, lessonNameError, pendingLesson, playbookEntries, playbookSummary, playbookWaiting, probeLine, removeEntryAsk, slotTitle, stageHealth, stageNameError, stagesOf, suggestionLines } from "./playbook.ts";
+import type { Thread } from "../../state/types/thread.ts";
+import { addableSlots, broken, doubted, entryKey, entryTitle, isLiveStage, learnArgs, lessonNameError, pendingLesson, playbookEntries, playbookSummary, playbookTarget, playbookWaiting, probeLine, removeEntryAsk, slotTitle, stageHealth, stageNameError, stagesOf, suggestionLines, threadPlaybookItems, type ThreadPlaybookItem } from "./playbook.ts";
+import { projectOf } from "./projects.ts";
+import { useDirectory } from "../thread/thread-context.ts";
+import { useHosts } from "../hosts/host-pick-ui.tsx";
+import { useFront } from "../../app/front.ts";
 import { Group, Row, Switch, useSet } from "../../settings/settings-rows.tsx";
 import { useApi } from "../../api/api-context.ts";
 import { reducedMotion } from "../../ui/motion-ui.tsx";
@@ -206,19 +211,26 @@ export function PlaybookGroup({ project, target, unfolded }: { project: Project;
             {e.evidence && <span class="sr-d">From: {e.evidence}</span>}
             {e.suggest && (
               <div class="pbsug" role="note">
-                <span class="sr-t">{pendingLesson(e) ? "An agent suggests this lesson. Agents here are told it once you take it." : "An agent suggests"}</span>
-                {suggestionLines(e).map((l) => (
-                  <span key={l} class="sr-d pbsugl">
-                    {l}
-                  </span>
-                ))}
+                <span class="sr-t">
+                  {e.suggest.remove
+                    ? "An agent suggests removing this entry."
+                    : pendingLesson(e)
+                      ? "An agent suggests this lesson. Agents here are told it once you take it."
+                      : "An agent suggests"}
+                </span>
+                {!e.suggest.remove &&
+                  suggestionLines(e).map((l) => (
+                    <span key={l} class="sr-d pbsugl">
+                      {l}
+                    </span>
+                  ))}
                 {e.suggest.evidence && <span class="sr-d">From: {e.suggest.evidence}</span>}
                 <span class="pbsugb">
-                  <Button variant="primary" size="sm" class="btn sm p" disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), take: true })}>
-                    Take it
+                  <Button variant={e.suggest.remove ? "danger" : "primary"} size="sm" class={e.suggest.remove ? "btn sm bad" : "btn sm p"} disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), take: true })}>
+                    {e.suggest.remove ? "Remove it" : "Take it"}
                   </Button>
                   <Button size="sm" class="btn sm" disabled={off} onClick={() => void send(key, "project.learn", { ...ref(e), dismiss: true })}>
-                    Dismiss
+                    {e.suggest.remove ? "Keep it" : "Dismiss"}
                   </Button>
                 </span>
               </div>
@@ -308,10 +320,148 @@ function entryLine(e: PlaybookEntry): string {
 
 /** What in an entry waits for the owner: a suggestion to take or dismiss, a probe to allow, one that fails. */
 function entryFlag(e: PlaybookEntry): string | null {
+  if (e.suggest?.remove) return "removal suggested";
   if (e.suggest) return "suggestion waits";
   if (e.slot === "stage") {
     const h = stageHealth(e);
     if (h.state === "ask" || h.state === "bad") return h.word;
   }
   return null;
+}
+
+/** Inline playbook cards rendered under the newest reply (beside NextSteps) on both desktop and phone whenever this
+ *  thread's agent suggested a playbook entry/edit/removal or added an unallowed probe. Never takes focus, never
+ *  interrupts typing (V0.no-interrupt), and disappears once acted on. */
+export function ThreadPlaybookCards({ t }: { t: Thread }) {
+  const dir = useDirectory();
+  const hs = useHosts();
+  const api = useApi();
+  const { phone } = useFront();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [errs, setErrs] = useState<Record<string, string | null>>({});
+  const project = projectOf(t, dir.projects);
+  const items = threadPlaybookItems(project, t.id, t.rid);
+  if (!project || !items.length) return null;
+  const target = playbookTarget(project, t.hostId, hs.all ?? hs.hosts);
+  const off = !!hs.offline || !target?.hostId;
+  const run = async (key: string, args: Record<string, unknown>) => {
+    if (busy !== null || !target?.hostId || !target.id) return;
+    setBusy(key);
+    try {
+      const r = await api.command(target.hostId, "project.learn", undefined, { id: target.id, ...args });
+      setErrs((x) => ({ ...x, [key]: r.ok ? null : (r.error ?? "Could not update the playbook.") }));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const entryRef = (e: PlaybookEntry) => ({ slot: e.slot, ...(e.name ? { name: e.name } : {}) });
+  const btnSize = phone ? undefined : ("sm" as const);
+  return (
+    <div class={phone ? "pbthread phone" : "pbthread"} role="region" aria-label="Playbook">
+      {items.map((it) => (
+        <ThreadPlaybookCard
+          key={it.key}
+          item={it}
+          project={project}
+          btnSize={btnSize}
+          off={off}
+          busy={busy === it.key}
+          error={errs[it.key] ?? null}
+          onOpen={() => project.id && dir.openProject(project.id, "playbook")}
+          onPrimary={() => {
+            if (it.kind === "allow-probe") return void run(it.key, { ...entryRef(it.entry), allow: true });
+            return void run(it.key, { ...entryRef(it.entry), take: true });
+          }}
+          onSecondary={() => {
+            if (it.kind === "allow-probe") {
+              const e = it.entry;
+              const hasOther = !!(e.how || e.url || e.deployCmd);
+              return void run(it.key, hasOther ? learnArgs(target?.id ?? "", e, { probe: "" }) : { ...entryRef(e), remove: true });
+            }
+            return void run(it.key, { ...entryRef(it.entry), dismiss: true });
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ThreadPlaybookCard({
+  item,
+  project,
+  btnSize,
+  off,
+  busy,
+  error,
+  onOpen,
+  onPrimary,
+  onSecondary,
+}: {
+  item: ThreadPlaybookItem;
+  project: Project;
+  btnSize?: "sm";
+  off: boolean;
+  busy: boolean;
+  error: string | null;
+  onOpen(): void;
+  onPrimary(): void;
+  onSecondary(): void;
+}) {
+  const { entry: e, kind, title } = item;
+  const heading =
+    kind === "suggest-lesson"
+      ? `Lesson for ${project.name}`
+      : kind === "suggest-remove"
+        ? `Remove ${title}?`
+        : kind === "allow-probe"
+          ? `Allow probe for ${title}?`
+          : `Update ${title}?`;
+  const primaryLabel = kind === "suggest-lesson" ? "Take lesson" : kind === "suggest-remove" ? "Remove entry" : kind === "allow-probe" ? "Allow probe" : "Take change";
+  const secondaryLabel = kind === "suggest-remove" ? "Keep it" : kind === "allow-probe" ? "Remove probe" : "Dismiss";
+  const evidence = kind === "allow-probe" ? e.evidence : e.suggest?.evidence;
+  return (
+    <div class={`pbcard ${kind}`} role="note">
+      <div class="pbcard-h">
+        <span class="pbcard-k">Playbook · {title}</span>
+        {project.id && (
+          <button type="button" class="lnk pbcard-open" onClick={onOpen}>
+            Playbook
+          </button>
+        )}
+      </div>
+      <div class="pbcard-t">{heading}</div>
+      {kind === "allow-probe" && (
+        <>
+          <code class="pbcard-cmd">{e.probe}</code>
+          <div class="pbcard-d">Fyr runs this after each merge in the project folder; exit 0 means the commit is on {e.name}.</div>
+        </>
+      )}
+      {kind === "suggest-lesson" && <div class="pbcard-b">{e.suggest?.how}</div>}
+      {kind === "suggest-remove" && e.how && <div class="pbcard-was">Currently: {e.how}</div>}
+      {kind === "suggest-edit" && (
+        <>
+          {e.how && (e.suggest?.how ?? "") !== e.how && <div class="pbcard-was">Currently: {e.how}</div>}
+          {suggestionLines(e).map((l) => (
+            <div key={l} class="pbcard-b">
+              {l}
+            </div>
+          ))}
+        </>
+      )}
+      {evidence && <div class="pbcard-d">From: {evidence}</div>}
+      <div class="pbcard-a">
+        <Button variant={kind === "suggest-remove" ? "danger" : "primary"} size={btnSize} loading={busy} disabled={off || busy} onClick={onPrimary}>
+          {primaryLabel}
+        </Button>
+        <Button size={btnSize} disabled={off || busy} onClick={onSecondary}>
+          {secondaryLabel}
+        </Button>
+      </div>
+      {error && (
+        <div class="pbcard-e" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  );
 }

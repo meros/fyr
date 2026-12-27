@@ -210,9 +210,10 @@ export function providersSummary(list: Status[] | null, blocked: number, failed 
   return need ? `${n} · ${need}` : n;
 }
 
-/** "10 projects", "No projects" (V0.125: the hosts have their own page). */
-export function projectsSummary(projects: number): string {
-  return projects ? plural(projects, "project", "projects") : "No projects";
+/** "10 projects", "10 projects · 2 need you", "No projects" (V0.125: the hosts have their own page). */
+export function projectsSummary(projects: number, need = 0): string {
+  const base = projects ? plural(projects, "project", "projects") : "No projects";
+  return need > 0 ? `${base} · ${needWords(need)}` : base;
 }
 
 /** V0.125: "3 hosts", "3 hosts · 1 offline", "3 hosts · 1 needs you"; one host is "One host" (decision 0031 2.6: the same
@@ -258,9 +259,9 @@ export function hostNeeds(
   return { key: part.name, online: part.online && !part.noId, providers: a.providers, blocked: a.blocked, idChanged: !!row?.idWas, update: !!updateTrouble(row, a.view), setup: setupBadge(a.setup) };
 }
 
-type Counted = "providers" | "hosts" | "devices";
+type Counted = "providers" | "hosts" | "devices" | "projects";
 export interface SettingsCounts {
-  /** the nav's badges (Hosts absorbs Setup's required checks) */
+  /** the nav's badges (Hosts absorbs Setup's required checks; Projects counts waiting playbook items) */
   pages: Record<Counted, number>;
   /** the host tabs' badges on Providers and Hosts, plus per-host setup count for the Overview & Setup detail tab */
   tabs: Record<"providers" | "hosts" | "setup", Record<string, number>>;
@@ -271,8 +272,9 @@ export interface SettingsCounts {
 /** The one count (V0.settings-ia, Decision 0049 Pillar 5.1): the desktop gear, the phone's More row, the nav's badges
  *  and the host tabs all read this, so a number on the way in equals the numbers on the way through.
  *  Hosts absorbs Setup's required setup checks so `pages.hosts` = changed id + update trouble + required setup steps
- *  on online hosts. */
-export function settingsCounts(hosts: HostNeeds[], devicesWaiting: number, offline = false): SettingsCounts {
+ *  on online hosts. `projectsWaiting` is the sum of waiting playbook items (suggestions, unallowed or broken probes)
+ *  across active projects on reachable hosts. */
+export function settingsCounts(hosts: HostNeeds[], devicesWaiting: number, offline = false, projectsWaiting = 0): SettingsCounts {
   const tabs: SettingsCounts["tabs"] = { providers: {}, hosts: {}, setup: {} };
   for (const h of hosts) {
     tabs.providers[h.key] = h.online && !offline ? (h.providers?.filter((p) => p.status !== "ready").length ?? 0) + h.blocked : 0;
@@ -281,8 +283,13 @@ export function settingsCounts(hosts: HostNeeds[], devicesWaiting: number, offli
     tabs.hosts[h.key] = offline ? 0 : (h.idChanged ? 1 : 0) + (h.online && h.update ? 1 : 0) + setup;
   }
   const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
-  const pages = { providers: sum(tabs.providers), hosts: sum(tabs.hosts), devices: offline ? 0 : Math.max(0, devicesWaiting) };
-  return { pages, tabs, total: pages.providers + pages.hosts + pages.devices };
+  const pages = {
+    providers: sum(tabs.providers),
+    hosts: sum(tabs.hosts),
+    devices: offline ? 0 : Math.max(0, devicesWaiting),
+    projects: offline ? 0 : Math.max(0, projectsWaiting),
+  };
+  return { pages, tabs, total: pages.providers + pages.hosts + pages.devices + pages.projects };
 }
 
 /** The pages that hold what is counted, by their nav titles and in the nav's order: "Sign-in 1 · Hosts 2 · Providers 1"; "" for

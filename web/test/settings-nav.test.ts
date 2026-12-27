@@ -62,10 +62,12 @@ test("Providers: the count, and what needs the owner", () => {
   assert.equal(providersNeed([ready], 0), "");
 });
 
-test("Projects: the projects only", () => {
+test("Projects: the count, and waiting playbook items", () => {
   assert.equal(projectsSummary(10), "10 projects");
   assert.equal(projectsSummary(1), "1 project");
   assert.equal(projectsSummary(0), "No projects");
+  assert.equal(projectsSummary(10, 1), "10 projects · 1 needs you");
+  assert.equal(projectsSummary(3, 4), "3 projects · 4 need you");
 });
 
 test("V0.125: Hosts: the count, what is offline, what needs the owner", () => {
@@ -98,9 +100,16 @@ test("Decision 0049 (Pillar 5.1): Hosts absorbs Setup's attention badge; nav bad
   assert.deepEqual(c.tabs.providers, { desk: 2, "host-b": 1, lab: 0 });
   assert.deepEqual(c.tabs.setup, { desk: 0, "host-b": 2, lab: 0 });
   assert.deepEqual(c.tabs.hosts, { desk: 0, "host-b": 3, lab: 2 }, "Hosts tab badge includes changed id, update trouble, and required setup checks");
-  assert.deepEqual(c.pages, { providers: 3, hosts: 5, devices: 1 });
+  assert.deepEqual(c.pages, { providers: 3, hosts: 5, devices: 1, projects: 0 });
   assert.equal(c.total, 9);
   assert.equal(needLine(c), "Sign-in 1 · Hosts 5 · Providers 3", "the pages by their nav titles, in the nav's order");
+  const withPb = settingsCounts([host("desk", { providers: [login] })], 0, false, 3);
+  assert.deepEqual(withPb.pages, { providers: 1, hosts: 0, devices: 0, projects: 3 });
+  assert.equal(withPb.total, 4);
+  assert.equal(needLine(withPb), "Providers 1 · Projects 3");
+  const offPb = settingsCounts([host("desk", { providers: [login] })], 1, true, 3);
+  assert.equal(offPb.pages.projects, 0);
+  assert.equal(offPb.total, 0);
 });
 
 test("V0.settings-ia: nothing waits: no count, no line; one host keys its part \"\"", () => {

@@ -2,6 +2,7 @@
 // branch is pushed), in a fixed set of slots. Agents learn it, the owner corrects it, and Fyr runs a stage's probe itself after a merge. Pure.
 
 import type { Change } from "../../state/types/change.ts";
+import type { HostInfo } from "../hosts/hosts.ts";
 import type { PlaybookEntry, Project } from "../../state/types/project.ts";
 
 /** The slots, in the order the page lists them; a stage has a name. */
@@ -114,11 +115,11 @@ export function playbookWaiting(p: Pick<Project, "playbook"> | undefined): numbe
 /** V0.playbook-moments: a stage whose probe did not see the last two merges within a day (the host's DoubtAfter). */
 export const doubted = (e: Pick<PlaybookEntry, "missed">) => (e.missed ?? 0) >= 2;
 
-/** V0.playbook-moments: the slots the owner can still add by hand: a stage (up to six) and a lesson (up to twelve,
- *  V0.playbook-lessons), each note once. */
+/** V0.playbook-moments: the slots the owner can still add by hand: a stage (up to six) and a lesson (up to twelve
+ *  active lessons, V0.playbook-lessons), each note once. Pending lesson suggestions do not consume the lesson cap. */
 export function addableSlots(p: Pick<Project, "playbook"> | undefined): PlaybookEntry["slot"][] {
   const all = p?.playbook ?? [];
-  const count = (s: string) => all.filter((e) => e.slot === s).length;
+  const count = (s: string) => all.filter((e) => e.slot === s && (s !== "lesson" || !pendingLesson(e))).length;
   return PLAYBOOK_SLOTS.filter((s) => (s === "stage" ? count(s) < 6 : s === "lesson" ? count(s) < MAX_LESSONS : !all.some((e) => e.slot === s)));
 }
 
@@ -139,6 +140,7 @@ export function lessonNameError(name: string): string | null {
 export function suggestionLines(e: PlaybookEntry): string[] {
   const s = e.suggest;
   if (!s) return [];
+  if (s.remove) return ["Remove this entry"];
   const out: string[] = [];
   if ((s.how ?? "") !== (e.how ?? "")) out.push(s.how ? s.how : "No text");
   if ((s.url ?? "") !== (e.url ?? "")) out.push(s.url ? `Address: ${s.url}` : "No address");
@@ -147,6 +149,99 @@ export function suggestionLines(e: PlaybookEntry): string[] {
   if (!!s.ownerChecks !== !!e.ownerChecks) out.push(s.ownerChecks ? "You check each change here" : "Nobody is asked to check here");
   if (!!s.live !== !!e.live) out.push(s.live ? "This stage is live" : "This stage is not live");
   return out.length ? out : ["The same as yours"];
+}
+
+/** True when any stage in the playbook has a failing or doubted probe. */
+export function playbookHasBroken(p: Pick<Project, "playbook"> | undefined): boolean {
+  return (p?.playbook ?? []).some((e) => e.slot === "stage" && (broken(e) || doubted(e)));
+}
+
+/** Concise summary of ONLY what waits for the owner on a project's playbook, ordered most urgent first:
+ *  failing probes, doubted probes, probes waiting for yes, suggestions. Empty string when nothing waits. */
+export function playbookWaitingWords(p: Pick<Project, "playbook"> | undefined): string {
+  const all = p?.playbook ?? [];
+  const stages = all.filter((e) => e.slot === "stage");
+  const fails = stages.filter(broken).length;
+  const doubt = stages.filter((e) => doubted(e) && !broken(e)).length;
+  const waits = stages.filter((e) => e.probe && !e.probeOk).length;
+  const sug = all.filter((e) => e.suggest).length;
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  return [
+    fails ? `${n(fails, "probe")} ${fails === 1 ? "fails" : "fail"}` : "",
+    doubt ? `${n(doubt, "probe")} in doubt` : "",
+    waits ? `${n(waits, "probe")} ${waits === 1 ? "waits" : "wait"} for you` : "",
+    sug ? n(sug, "suggestion") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export interface WaitingPlaybookProject {
+  project: Project;
+  id: string;
+  waiting: number;
+  broken: boolean;
+  summary: string;
+}
+
+const projectArchived = (p: Project) => (p.members ?? [p]).every((m) => !!m.archivedAt);
+const projectHasOnlineHost = (p: Project, hosts: readonly Pick<HostInfo, "id" | "online">[] | undefined) => {
+  if (!hosts || hosts.length === 0) return true;
+  const members = p.members ?? [p];
+  return members.some((m) => !m.hostId || hosts.find((h) => h.id === m.hostId)?.online !== false);
+};
+
+/** Active, non-archived projects on reachable hosts that have waiting playbook items (broken/doubted probes first). */
+export function playbookWaitingProjects(projects: readonly Project[], hosts?: readonly Pick<HostInfo, "id" | "online">[]): WaitingPlaybookProject[] {
+  const out: WaitingPlaybookProject[] = [];
+  for (const p of projects) {
+    if (!p.id || p.deleted || projectArchived(p) || !projectHasOnlineHost(p, hosts)) continue;
+    const waiting = playbookWaiting(p);
+    if (waiting <= 0) continue;
+    out.push({ project: p, id: p.id, waiting, broken: playbookHasBroken(p), summary: playbookWaitingWords(p) });
+  }
+  return out.sort((a, b) => Number(b.broken) - Number(a.broken));
+}
+
+/** Total waiting playbook items across active reachable projects, for Settings badges and counts. */
+export function playbookWaitingTotal(projects: readonly Project[], hosts?: readonly Pick<HostInfo, "id" | "online">[]): number {
+  return playbookWaitingProjects(projects, hosts).reduce((sum, x) => sum + x.waiting, 0);
+}
+
+export type ThreadPlaybookKind = "suggest-lesson" | "suggest-edit" | "suggest-remove" | "allow-probe";
+
+export interface ThreadPlaybookItem {
+  key: string;
+  kind: ThreadPlaybookKind;
+  entry: PlaybookEntry;
+  title: string;
+}
+
+const sameThread = (entryThread: string | undefined, threadId: string, threadRid?: string) => !!entryThread && (entryThread === threadId || (!!threadRid && entryThread === threadRid));
+
+/** Waiting playbook suggestions and unallowed probes created by one thread, to render inline under the reply. */
+export function threadPlaybookItems(p: Pick<Project, "playbook"> | undefined, threadId: string, threadRid?: string): ThreadPlaybookItem[] {
+  if (!p?.playbook?.length || !threadId) return [];
+  const out: ThreadPlaybookItem[] = [];
+  for (const e of playbookEntries(p)) {
+    if (e.suggest && sameThread(e.suggest.thread, threadId, threadRid)) {
+      const kind: ThreadPlaybookKind = e.suggest.remove ? "suggest-remove" : pendingLesson(e) ? "suggest-lesson" : "suggest-edit";
+      out.push({ key: entryKey(e), kind, entry: e, title: entryTitle(e) });
+    } else if (e.slot === "stage" && e.probe && !e.probeOk && !e.suggest && sameThread(e.thread, threadId, threadRid)) {
+      out.push({ key: entryKey(e), kind: "allow-probe", entry: e, title: entryTitle(e) });
+    }
+  }
+  return out;
+}
+
+/** Picks the online member record of `project` to send `project.learn` to (preferring `hostId`). */
+export function playbookTarget(project: Project | undefined, hostId: string | undefined, hosts: readonly Pick<HostInfo, "id" | "online">[] | undefined): Project | undefined {
+  if (!project) return undefined;
+  const members = project.members ?? [project];
+  const online = (m: Project) => !hosts?.length || !m.hostId || hosts.find((h) => h.id === m.hostId)?.online !== false;
+  const preferred = hostId ? members.find((m) => m.hostId === hostId) : undefined;
+  if (preferred && online(preferred)) return preferred;
+  return members.find(online);
 }
 
 export interface StageStep {

@@ -59,13 +59,27 @@ func TestPlaybookLessons(t *testing.T) {
 	if e = ps["p1"].Playbook[0]; e.How != "Run make e2e before saying done." || e.Suggest == nil || e.Suggest.How != "Run make e2e-web." {
 		t.Fatalf("finding on a taken lesson: %+v", e)
 	}
-	if _, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "e2e-first", "remove": true}); err == nil {
-		t.Fatal("an agent removed the owner's lesson")
+	// An agent's remove on an owner's lesson suggests removing it instead of failing.
+	if res, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "e2e-first", "remove": true, "evidence": "e2e now runs in make test", "thread": "t3"}); err != nil || res.Reply.(map[string]any)["suggested"] != true || res.Reply.(map[string]any)["remove"] != true {
+		t.Fatalf("removal suggestion: %v %+v", err, res.Reply)
+	}
+	if e = ps["p1"].Playbook[0]; e.How != "Run make e2e before saying done." || e.Suggest == nil || !e.Suggest.Remove || e.Suggest.Evidence != "e2e now runs in make test" {
+		t.Fatalf("removal suggestion entry: %+v", e)
+	}
+	// Dismissing the removal suggestion keeps the owner's lesson intact.
+	if _, err := learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "e2e-first", "dismiss": true}); err != nil || ps["p1"].Playbook[0].Suggest != nil || ps["p1"].Playbook[0].How != "Run make e2e before saying done." {
+		t.Fatalf("dismiss removal: %v %+v", err, ps["p1"].Playbook)
 	}
 	if _, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "e2e-first", "probe": "x {sha}", "how": "y"}); err == nil {
 		t.Fatal("a lesson took a probe")
 	}
-	// The owner's own lesson is theirs at once; the limit holds for both.
+	// Pending lesson suggestions do not count against MaxLessons.
+	for i := 0; i < MaxLessons; i++ {
+		if _, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "pend-" + string(rune('a'+i)), "how": "pending"}); err != nil {
+			t.Fatalf("pending %d: %v", i, err)
+		}
+	}
+	// The owner can still add active lessons up to MaxLessons while pending suggestions wait.
 	for i := 1; i < MaxLessons; i++ {
 		if _, err := learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "l" + string(rune('a'+i)), "how": "do it"}); err != nil {
 			t.Fatal(i, err)
@@ -74,10 +88,15 @@ func TestPlaybookLessons(t *testing.T) {
 	if n := len(ps["p1"].Lessons()); n != MaxLessons {
 		t.Fatalf("lessons: %d", n)
 	}
-	if _, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "one-more", "how": "x"}); err == nil {
-		t.Fatal("an agent's thirteenth lesson was kept")
+	// Taking a pending lesson when active lessons are already at MaxLessons is refused.
+	if _, err := learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "pend-a", "take": true}); err == nil {
+		t.Fatal("taking a thirteenth active lesson succeeded")
 	}
-	if _, err := learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "one-more", "how": "x"}); err == nil {
+	// An agent can still suggest a new lesson even when active lessons are full (oldest pending is dropped at MaxPendingLessons).
+	if res, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "one-more", "how": "x"}); err != nil || res.Reply.(map[string]any)["suggested"] != true {
+		t.Fatalf("agent suggestion with full active lessons: %v %+v", err, res.Reply)
+	}
+	if _, err := learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "one-more-owner", "how": "x"}); err == nil {
 		t.Fatal("the owner's thirteenth lesson was kept")
 	}
 	// A linked member takes the lessons with the playbook.
@@ -126,8 +145,13 @@ func TestPlaybookLearn(t *testing.T) {
 	if _, err := learn(t, ps, FromAgent, Args{"slot": "issue", "how": "Linear"}); err != nil || ps["p1"].Playbook[1].How != "GitHub issues, label bug" || ps["p1"].Playbook[1].Suggest == nil {
 		t.Fatalf("an agent wrote over the owner: %v", err)
 	}
-	if _, err := learn(t, ps, FromAgent, Args{"slot": "issue", "remove": true}); err == nil {
-		t.Fatal("an agent removed the owner's entry")
+	// An agent's remove on an owner's entry records a removal suggestion without deleting it.
+	if res, err := learn(t, ps, FromAgent, Args{"slot": "issue", "remove": true, "evidence": "moved to Jira", "thread": "t2"}); err != nil || res.Reply.(map[string]any)["suggested"] != true || ps["p1"].Playbook[1].How != "GitHub issues, label bug" || ps["p1"].Playbook[1].Suggest == nil || !ps["p1"].Playbook[1].Suggest.Remove {
+		t.Fatalf("removal suggestion on owner entry: %v %+v", err, ps["p1"].Playbook[1])
+	}
+	// Clear the removal suggestion so the rest of the test sees the entry unchanged.
+	if _, err := learn(t, ps, FromOwner, Args{"slot": "issue", "dismiss": true}); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := learn(t, ps, FromOwner, Args{"slot": "stage", "name": "prod", "how": "release tag"}); err != nil {
 		t.Fatal(err)
@@ -356,4 +380,111 @@ func TestProbeAnswerIsTheHosts(t *testing.T) {
 // ReduceProject is ReduceProjectIn with an empty project environment.
 func ReduceProject(ps map[string]*Project, fresh *Project, in Input, now time.Time) (before, after *Project, res Result, err error) {
 	return ReduceProjectIn(ps, ProjectEnv{}, fresh, in, now)
+}
+
+// TestPlaybookRemovalSuggestionTake verifies taking a removal suggestion deletes
+// the owner's entry.
+func TestPlaybookRemovalSuggestionTake(t *testing.T) {
+	t.Parallel()
+	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme"}}
+	if _, err := learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "old-rule", "how": "merge locally"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := learn(t, ps, FromAgent, Args{"slot": "lesson", "name": "old-rule", "remove": true, "evidence": "repo uses PRs now", "thread": "t1"})
+	if err != nil || res.Reply.(map[string]any)["suggested"] != true || res.Reply.(map[string]any)["remove"] != true {
+		t.Fatalf("suggest remove: %v %+v", err, res.Reply)
+	}
+	if len(ps["p1"].Playbook) != 1 || ps["p1"].Playbook[0].Suggest == nil || !ps["p1"].Playbook[0].Suggest.Remove {
+		t.Fatalf("entry: %+v", ps["p1"].Playbook)
+	}
+	res, err = learn(t, ps, FromOwner, Args{"slot": "lesson", "name": "old-rule", "take": true})
+	if err != nil || res.Reply.(map[string]any)["removed"] != true || len(ps["p1"].Playbook) != 0 {
+		t.Fatalf("take removal: %v %+v %+v", err, res.Reply, ps["p1"].Playbook)
+	}
+}
+
+// TestPlaybookSingleSlotClobberGuard verifies that another thread writing to an
+// already-filled single-entry slot creates a suggestion instead of clobbering it,
+// while the same thread can still refine its own entry.
+func TestPlaybookSingleSlotClobberGuard(t *testing.T) {
+	t.Parallel()
+	ps := map[string]*Project{"p1": {ID: "p1", Name: "Acme"}}
+	if _, err := learn(t, ps, FromAgent, Args{"slot": "verify", "how": "Run make test and check http://localhost:7777.", "thread": "t1"}); err != nil {
+		t.Fatal(err)
+	}
+	// Same thread can refine its own entry directly.
+	if res, err := learn(t, ps, FromAgent, Args{"slot": "verify", "how": "Run make test and check localhost:7777.", "thread": "t1"}); err != nil || res.Reply.(map[string]any)["suggested"] == true {
+		t.Fatalf("same thread refine: %v %+v", err, res.Reply)
+	}
+	// A different thread cannot silently clobber the filled slot.
+	res, err := learn(t, ps, FromAgent, Args{"slot": "verify", "how": "Use --mode preview:settings.X", "evidence": "checked settings", "thread": "t2"})
+	if err != nil || res.Reply.(map[string]any)["suggested"] != true || res.Reply.(map[string]any)["existing"] != "Run make test and check localhost:7777." {
+		t.Fatalf("cross-thread overwrite: %v %+v", err, res.Reply)
+	}
+	e := ps["p1"].Playbook[0]
+	if e.How != "Run make test and check localhost:7777." || e.Suggest == nil || e.Suggest.How != "Use --mode preview:settings.X" {
+		t.Fatalf("entry after cross-thread write: %+v", e)
+	}
+	// Cross-thread removal on a filled single-entry slot also waits as a suggestion.
+	res, err = learn(t, ps, FromAgent, Args{"slot": "verify", "remove": true, "evidence": "obsolete", "thread": "t3"})
+	if err != nil || res.Reply.(map[string]any)["suggested"] != true || res.Reply.(map[string]any)["remove"] != true || ps["p1"].Playbook[0].How == "" {
+		t.Fatalf("cross-thread remove: %v %+v", err, res.Reply)
+	}
+}
+
+// TestPlaybookSuggestionExpiry verifies that unreviewed suggestions older than
+// SuggestionMaxAge are automatically pruned while active entries stay intact.
+func TestPlaybookSuggestionExpiry(t *testing.T) {
+	t.Parallel()
+	oldAt := ct0
+	freshAt := ct0.Add(20 * 24 * time.Hour)
+	now := ct0.Add(31 * 24 * time.Hour)
+	p := &Project{
+		ID:   "p1",
+		Name: "Acme",
+		Playbook: []PlaybookEntry{
+			{Slot: SlotLesson, Name: "stale-pending", By: ByAgent, At: oldAt, Suggest: &PlaybookSuggestion{How: "old tip", At: oldAt}},
+			{Slot: SlotLesson, Name: "fresh-pending", By: ByAgent, At: freshAt, Suggest: &PlaybookSuggestion{How: "new tip", At: freshAt}},
+			{Slot: SlotVerify, How: "Owner verify", By: ByOwner, At: oldAt, Suggest: &PlaybookSuggestion{How: "stale edit", At: oldAt}},
+			{Slot: SlotLesson, Name: "active-owner", How: "Always check", By: ByOwner, At: oldAt},
+		},
+	}
+	if !HasExpiredSuggestions(p, now) {
+		t.Fatal("expected expired suggestions")
+	}
+	_, after, res, err := ReduceProject(map[string]*Project{"p1": p}, nil, Input{Source: Observer(ObsDeploy), Kind: KindProjectPlaybookPrune, Args: Args{"id": "p1"}, CmdID: "p"}, now)
+	if err != nil || res.Reply.(map[string]any)["pruned"] != true {
+		t.Fatalf("prune: %v %+v", err, res.Reply)
+	}
+	if len(after.Playbook) != 3 {
+		t.Fatalf("expected 3 entries after prune, got %d: %+v", len(after.Playbook), after.Playbook)
+	}
+	if after.Playbook[0].Name != "fresh-pending" || after.Playbook[0].Suggest == nil {
+		t.Fatalf("fresh pending should remain: %+v", after.Playbook[0])
+	}
+	if after.Playbook[1].Slot != SlotVerify || after.Playbook[1].How != "Owner verify" || after.Playbook[1].Suggest != nil {
+		t.Fatalf("owner entry should remain without stale suggest: %+v", after.Playbook[1])
+	}
+	if after.Playbook[2].Name != "active-owner" || after.Playbook[2].How != "Always check" {
+		t.Fatalf("active owner lesson should remain: %+v", after.Playbook[2])
+	}
+	if HasExpiredSuggestions(after, now) {
+		t.Fatal("should have no expired suggestions left")
+	}
+}
+
+// TestPlaybookLearnPromptFor verifies stage-less projects omit probe/watch
+// boilerplate while projects with stages include it.
+func TestPlaybookLearnPromptFor(t *testing.T) {
+	t.Parallel()
+	stageLess := &Project{ID: "p1", Name: "Lib", Playbook: []PlaybookEntry{{Slot: SlotRun, How: "go test ./...", By: ByOwner}}}
+	withStage := &Project{ID: "p2", Name: "App", Playbook: []PlaybookEntry{{Slot: SlotStage, Name: "prod", How: "tag", By: ByOwner}}}
+	p1 := PlaybookLearnPromptFor(stageLess)
+	p2 := PlaybookLearnPromptFor(withStage)
+	if strings.Contains(p1, "deploy:<stage>") || strings.Contains(p1, "30 s limit") {
+		t.Fatalf("stage-less project got probe/watch boilerplate:\n%s", p1)
+	}
+	if !strings.Contains(p2, "deploy:<stage>") || !strings.Contains(p2, "30 s limit") {
+		t.Fatalf("project with stages missed probe/watch instructions:\n%s", p2)
+	}
 }

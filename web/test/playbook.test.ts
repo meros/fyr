@@ -2,7 +2,7 @@
 // a merged change is among its project's stages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_LESSONS, addableSlots, broken, entryKey, entryTitle, learnArgs, lessonNameError, pendingLesson, newestPlaybook, playbookEntries, playbookSummary, playbookWaiting, probeLine, removeEntryAsk, stageHealth, stageNameError, stageText, stageTrail, stagesOf, suggestionLines } from "../src/features/projects/playbook.ts";
+import { MAX_LESSONS, addableSlots, broken, entryKey, entryTitle, learnArgs, lessonNameError, pendingLesson, newestPlaybook, playbookEntries, playbookHasBroken, playbookSummary, playbookTarget, playbookWaiting, playbookWaitingProjects, playbookWaitingTotal, playbookWaitingWords, probeLine, removeEntryAsk, stageHealth, stageNameError, stageText, stageTrail, stagesOf, suggestionLines, threadPlaybookItems } from "../src/features/projects/playbook.ts";
 import { linkProjects } from "../src/features/projects/projects.ts";
 import type { HostInfo } from "../src/features/hosts/hosts.ts";
 import type { Change } from "../src/state/types/change.ts";
@@ -129,4 +129,51 @@ test("a lesson is named and listed last; a suggested one waits for the owner", (
   assert.ok(addableSlots(q).includes("lesson"));
   const full = { playbook: Array.from({ length: MAX_LESSONS }, (_, i): PlaybookEntry => ({ slot: "lesson", name: `l${i}`, how: "x", by: "owner" })) };
   assert.ok(!addableSlots(full).includes("lesson"));
+  // Pending lesson suggestions do not consume the active lesson cap.
+  const onlyPending = { playbook: Array.from({ length: MAX_LESSONS }, (_, i): PlaybookEntry => ({ slot: "lesson", name: `p${i}`, by: "agent", suggest: { how: "tip" } })) };
+  assert.ok(addableSlots(onlyPending).includes("lesson"));
+});
+
+// V0.playbook-surface: removal suggestions, inline thread cards, waiting summaries, and cross-project aggregation.
+test("removal suggestion, threadPlaybookItems, and waiting project summaries", () => {
+  const hostA = { id: hid("A"), name: "desk", online: true } as HostInfo;
+  const hostOff = { id: hid("B"), name: "mac", online: false } as HostInfo;
+  const rmEntry: PlaybookEntry = { slot: "lesson", name: "old-rule", how: "merge locally", by: "owner", suggest: { remove: true, evidence: "PRs now", thread: "t1" } };
+  const pendLesson: PlaybookEntry = { slot: "lesson", name: "check-ui", by: "agent", thread: "t1", suggest: { how: "Take desktop and phone shots", evidence: "missed phone", thread: "t1" } };
+  const unallowedProbe: PlaybookEntry = { slot: "stage", name: "dev", how: "on merge", probe: "check {sha}", by: "agent", thread: "t1" };
+  const otherThread: PlaybookEntry = { slot: "verify", how: "run tests", by: "owner", suggest: { how: "run e2e", thread: "t2" } };
+  const brokenStage: PlaybookEntry = { slot: "stage", name: "prod", how: "tag", probe: "rel {sha}", probeOk: true, last: { state: "error", exit: 127 }, by: "owner" };
+
+  assert.deepEqual(suggestionLines(rmEntry), ["Remove this entry"]);
+
+  const p1: Project = { id: "A/p1", rid: "p1", hostId: hid("A"), name: "Acme", playbook: [rmEntry, pendLesson, unallowedProbe, otherThread] };
+  const p2: Project = { id: "A/p2", rid: "p2", hostId: hid("A"), name: "Beta", playbook: [brokenStage] };
+  const pArchived: Project = { id: "A/p3", rid: "p3", hostId: hid("A"), name: "Old", archivedAt: "2026-11-01T00:00:00Z", playbook: [brokenStage] };
+  const pOffline: Project = { id: "B/p4", rid: "p4", hostId: hid("B"), name: "Away", playbook: [brokenStage] };
+
+  // Inline thread items match either thread id or rid (multi-host front).
+  const items = threadPlaybookItems(p1, "A/t1", "t1");
+  assert.deepEqual(items.map((x) => [x.key, x.kind]), [
+    ["stage:dev", "allow-probe"],
+    ["lesson:old-rule", "suggest-remove"],
+    ["lesson:check-ui", "suggest-lesson"],
+  ]);
+  assert.deepEqual(threadPlaybookItems(p1, "t2").map((x) => [x.key, x.kind]), [["verify", "suggest-edit"]]);
+  assert.deepEqual(threadPlaybookItems(p1, "t9"), []);
+
+  // Waiting project aggregation skips archived and offline projects and puts broken probes first.
+  const waiting = playbookWaitingProjects([p1, p2, pArchived, pOffline], [hostA, hostOff]);
+  assert.deepEqual(waiting.map((w) => [w.id, w.waiting, w.broken]), [
+    ["A/p2", 1, true],
+    ["A/p1", 4, false],
+  ]);
+  assert.equal(playbookWaitingTotal([p1, p2, pArchived, pOffline], [hostA, hostOff]), 5);
+  assert.equal(playbookHasBroken(p2), true);
+  assert.equal(playbookHasBroken(p1), false);
+  assert.equal(playbookWaitingWords(p2), "1 probe fails");
+  assert.equal(playbookWaitingWords(p1), "1 probe waits for you · 3 suggestions");
+
+  // playbookTarget picks an online member, preferring the thread's host.
+  const linked: Project = { ...p1, members: [pOffline, p1] };
+  assert.equal(playbookTarget(linked, hid("B"), [hostA, hostOff])?.id, "A/p1");
 });

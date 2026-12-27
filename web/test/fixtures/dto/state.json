@@ -1108,6 +1108,7 @@
               "deployCmd": "x",
               "live": true,
               "ownerChecks": true,
+              "remove": true,
               "evidence": "x",
               "thread": "x",
               "at": "2026-01-01T00:00:00Z"
@@ -1998,6 +1999,7 @@
     ".projects[].playbook[].suggest.deployCmd",
     ".projects[].playbook[].suggest.live",
     ".projects[].playbook[].suggest.ownerChecks",
+    ".projects[].playbook[].suggest.remove",
     ".projects[].playbook[].suggest.evidence",
     ".projects[].playbook[].suggest.thread",
     ".projects[].playbook[].thread",

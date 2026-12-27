@@ -33,7 +33,7 @@ func (e *Engine) ProjectPrompt(id string) string {
 	}
 	var out []string
 	if p := e.projects[t.ProjectID]; p != nil {
-		out = append(out, core.PlaybookLearnPrompt)
+		out = append(out, core.PlaybookLearnPromptFor(p))
 		if pb := core.PlaybookPrompt(p); pb != "" {
 			out = append(out, pb)
 		}
@@ -105,11 +105,22 @@ func playbookText(p core.Project) string {
 			fmt.Fprintf(&b, "\n  Deploy command of %s: %s", e.Name, e.Deploy)
 		}
 	}
-	// A lesson that waits for the owner is said here, not in the prompt, so an
-	// agent adds to it instead of suggesting it again.
+	// Pending suggestions are shown here, not in the prompt, so an agent sees
+	// what already waits for the owner instead of duplicating it.
 	for _, e := range p.Playbook {
-		if e.Slot == core.SlotLesson && e.Suggest != nil {
+		if e.Suggest == nil {
+			continue
+		}
+		switch {
+		case e.Slot == core.SlotLesson && e.How == "":
 			fmt.Fprintf(&b, "\n  Lesson %s, suggested and waiting for the owner: %s", e.Name, e.Suggest.How)
+		case e.Suggest.Remove:
+			fmt.Fprintf(&b, "\n  %s, removal suggested and waiting for the owner", e.Key())
+			if e.Suggest.Evidence != "" {
+				fmt.Fprintf(&b, ": %s", e.Suggest.Evidence)
+			}
+		default:
+			fmt.Fprintf(&b, "\n  %s, edit suggested and waiting for the owner: %s", e.Key(), e.Suggest.How)
 		}
 	}
 	return b.String()
@@ -171,16 +182,22 @@ func (e *Engine) LearnProject(self string, a tools.ProjectLearnArgs) (string, er
 		what = "the lesson " + strings.ToLower(a.Name)
 	}
 	if _, rm := args["remove"]; rm {
+		if s, _ := res["suggested"].(bool); s {
+			return fmt.Sprintf("Kept %s in the playbook of %q for now. Your removal suggestion waits for the owner in this thread and on the project's Playbook tab; tell them in a sentence why it is obsolete.", what, p.Name), nil
+		}
 		if removed, _ := res["removed"].(bool); !removed {
 			return fmt.Sprintf("The playbook of %q has no such entry.", p.Name), nil
 		}
 		return fmt.Sprintf("Removed %s from the playbook of %q.", what, p.Name), nil
 	}
 	if s, _ := res["suggested"].(bool); s && slot == core.SlotLesson && !asked {
-		return fmt.Sprintf("Suggested %s for the project %q. It waits on the project's page for the owner to take or dismiss; later agents here are told it once the owner took it. Tell the owner in a sentence what you suggested and why.", what, p.Name), nil
+		return fmt.Sprintf("Suggested %s for the project %q. It waits for the owner to take or dismiss in this thread and on the project's Playbook tab; later agents here are told it once the owner took it. Tell the owner in a sentence what you suggested and why.", what, p.Name), nil
 	}
 	if s, _ := res["suggested"].(bool); s {
-		return fmt.Sprintf("The owner wrote %s in the playbook of %q, so it stands. What you found is kept beside it as a suggestion on the project's page, for the owner to take or dismiss; tell them in a sentence what differs.", what, p.Name), nil
+		if existing, _ := res["existing"].(string); existing != "" {
+			return fmt.Sprintf("Kept %s in the playbook of %q (currently: %q). Your update waits beside it as a suggestion for the owner to take or dismiss; narrow tips usually belong in a lesson or CLAUDE.md.", what, p.Name, existing), nil
+		}
+		return fmt.Sprintf("The owner wrote %s in the playbook of %q, so it stands. What you found is kept beside it as a suggestion in this thread and on the project's Playbook tab, for the owner to take or dismiss; tell them in a sentence what differs.", what, p.Name), nil
 	}
 	out := fmt.Sprintf("Recorded %s in the playbook of %q.", what, p.Name)
 	if needs, _ := res["needsAllow"].(bool); needs {
@@ -194,7 +211,7 @@ func (e *Engine) LearnProject(self string, a tools.ProjectLearnArgs) (string, er
 			}
 			out += " Fyr runs its probe after each merge."
 		} else {
-			out += fmt.Sprintf(" Fyr does not run its probe until the owner allows it: tell them the command and that they allow it in Settings → Projects → %s → Playbook, or by saying so here (then call project_learn again with the same values and ownerAsked: true).", p.Name)
+			out += fmt.Sprintf(" Fyr does not run its probe until the owner allows it: tell them the command and that they can allow it from the card in this thread or in Settings → Projects → %s → Playbook, or by saying so here (then call project_learn again with the same values and ownerAsked: true).", p.Name)
 		}
 	} else if a.Probe != "" {
 		out += " Fyr runs its probe after each merge."
@@ -512,8 +529,28 @@ func (e *Engine) ProbeOnce(ctx context.Context) int {
 			log.Printf("probe: change %s: %v", k.change, err)
 		}
 	}
-	e.stageMoments(e.Now())
+	now := e.Now()
+	e.stageMoments(now)
+	pruneExpiredSuggestions(e, now)
 	return len(due)
+}
+
+// pruneExpiredSuggestions drops unreviewed playbook suggestions older than
+// core.SuggestionMaxAge on any project that holds one.
+func pruneExpiredSuggestions(e *Engine, now time.Time) int {
+	var ids []string
+	e.mu.Lock()
+	for id, p := range e.projects {
+		if core.HasExpiredSuggestions(p, now) {
+			ids = append(ids, id)
+		}
+	}
+	e.mu.Unlock()
+	sort.Strings(ids)
+	for _, id := range ids {
+		e.applyProject(core.Input{Source: core.Observer(core.ObsDeploy), Kind: core.KindProjectPlaybookPrune, CmdID: NewID("prune_"), Args: core.Args{"id": id}})
+	}
+	return len(ids)
 }
 
 // ProbeLoop runs ProbeOnce every ProbeEvery until ctx ends.
