@@ -138,11 +138,11 @@ export function threadActions(t: Thread, where: Where, goal?: Goal): ThreadActio
   out.push(cmd(mark.id, mark.action, mark.label, "state", mark.key ? { key: mark.key } : {}));
   out.push({ id: "project", kind: "sheet", sheet: "project", command: "thread.setProject", label: "Project…", key: "p", group: "thread", ...(why("thread.setProject") ? { disabled: why("thread.setProject") } : {}) });
   out.push(cmd("liveView", "thread.setView", t.liveView ? "Turn off live view" : "Turn on live view", "thread", { args: { on: !t.liveView }, hint: "The agent keeps its state pinned on top" }));
-  // V0.goals-client: the owner makes, joins and leaves a goal; a thread that only started others is never in one by itself.
-  if (goal) out.push({ id: "openGoal", kind: "goal", label: "Open its goal", hint: goal.title, group: "thread" });
+  // V0.goals-client, V0.workspace-ux: the owner makes, joins and leaves a workspace; a thread that only started others is never in one by itself.
+  if (goal) out.push({ id: "openGoal", kind: "goal", label: "Open its workspace", hint: goal.title, group: "thread" });
   if (goal && !goal.finishedAt) {
-    if (goal.lead !== t.id) out.push({ id: "leaveGoal", kind: "goal", label: "Take out of the goal", group: "thread" });
-  } else out.push({ id: "makeGoal", kind: "sheet", sheet: "goal", label: "Make it a goal…", hint: "One row for it and the threads you pick", group: "thread" });
+    if (goal.lead !== t.id) out.push({ id: "leaveGoal", kind: "goal", label: "Take out of workspace", group: "thread" });
+  } else out.push({ id: "makeGoal", kind: "sheet", sheet: "goal", label: "Make it a workspace…", hint: "One row for it and the threads you pick", group: "thread" });
   {
     const d = why("thread.handover");
     out.push({ id: "handover", kind: "sheet", sheet: "handover", command: "thread.handover", label: "Hand over…", hint: "Continue this thread on another provider or host", group: "thread", ...(d ? { disabled: d } : {}) });

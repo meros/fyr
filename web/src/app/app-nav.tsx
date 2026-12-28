@@ -51,6 +51,9 @@ export function usePhoneNav(
     if (cameFromPhone) {
       const fromPhone = routeOfPhoneScreen(navRef.current.screen);
       if (!routesEqual(fromPhone, routeRef.current)) navigateRoute(fromPhone, "auto", "replace");
+    } else if (routeRef.current.kind === "goal" && new URLSearchParams(location.search).has("goal")) {
+      // V0.workspace-ux: legacy ?goal=<hostId>/<id> URLs redirect cleanly to ?ws=<hostId>/<id>.
+      navigateRoute(routeRef.current, "auto", "replace");
     }
     if (isDeskEntry(history.state)) deskAtRef.current = history.state.desk;
     const onPop = (e: PopStateEvent) => {

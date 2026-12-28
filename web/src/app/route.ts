@@ -46,7 +46,7 @@ export function routeUrl(route: AppRoute, currentSearch = ""): string {
     p.set("open", route.id);
     if (route.tab) p.set("tab", route.tab);
   } else if (route.kind === "goal") {
-    p.set("goal", route.id);
+    p.set("ws", route.id);
   } else if (route.kind === "changes") {
     p.set("changes", "");
   } else if (route.kind === "round") {

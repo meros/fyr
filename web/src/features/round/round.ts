@@ -119,6 +119,8 @@ export interface Round {
   at: string | null;
   /** answers on their way to the host */
   sent: string[];
+  /** V0.workspace-ux: when set, this round is scoped to a single workspace id */
+  scope?: string;
 }
 
 /** A card put off this often waits at the end. */
@@ -155,9 +157,9 @@ function withBatches(threads: Thread[], goalOf?: GoalOf): RoundItem[] {
   });
 }
 
-export function startRound(threads: Thread[], goalOf?: GoalOf): Round {
+export function startRound(threads: Thread[], goalOf?: GoalOf, scope?: string): Round {
   const items = withBatches(roundOrder(threads, goalOf), goalOf);
-  return { items, at: items[0]?.key ?? null, sent: [] };
+  return { items, at: items[0]?.key ?? null, sent: [], ...(scope ? { scope } : {}) };
 }
 
 /** How many still wait, the one in view included. */
@@ -177,7 +179,7 @@ function finish(r: Round, key: string, away?: boolean): Round {
   const sent = r.sent.filter((k) => k !== key);
   if (i < 0) return { ...r, sent };
   const items = r.items.map((x) => (x.key === key ? { ...x, done: true, ...(away || x.away ? { away: true } : {}), ...(x.batch && r.sent.includes(key) ? { went: true } : {}) } : x));
-  return { items, sent, at: r.at === key ? nextAt(items, i) : r.at };
+  return { ...r, items, sent, at: r.at === key ? nextAt(items, i) : r.at };
 }
 
 /**
@@ -234,7 +236,7 @@ export function leaveBatch(r: Round, took: readonly string[], gone: ReadonlySet<
   const left = r.items.find((i) => ended(i) && !i.done && !took.includes(i.key) && !gone.has(i.key));
   const inView = list.length > 0 || (place >= 0 && ended(r.items[place]));
   const at = inView ? (left?.key ?? nextAt(items, place)) : r.at;
-  return { items, at, sent: r.sent.filter((k) => !r.items.some((i) => i.key === k && ended(i))) };
+  return { ...r, items, at, sent: r.sent.filter((k) => !r.items.some((i) => i.key === k && ended(i))) };
 }
 
 /** Go on from the end with what was put off or came since. */
@@ -255,7 +257,8 @@ export function decodeRound(v: unknown): Round | undefined {
   const ok = r.items.every((i) => i && typeof i.key === "string" && typeof i.thread === "string" && typeof i.done === "boolean" && typeof i.put === "number");
   if (!ok) return undefined;
   const at = r.items.some((i) => i.key === r.at) ? (r.at as string) : null;
-  return { items: r.items, at, sent: [] };
+  const scope = typeof r.scope === "string" && r.scope ? r.scope : undefined;
+  return { items: r.items, at, sent: [], ...(scope ? { scope } : {}) };
 }
 
 /** A press this soon after a card appeared was meant for the one before it (a double click on Merge). */

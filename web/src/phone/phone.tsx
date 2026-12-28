@@ -128,13 +128,13 @@ export function PhoneApp(p: PhoneSlots) {
         </Boundary>
       )}
       {s.name === "goal" && (
-        <Boundary name="This goal" resetKey={s.id}>
+        <Boundary name="This workspace" resetKey={s.id}>
           <MGoal key={s.id} id={s.id} />
         </Boundary>
       )}
       {s.name === "new" && (
         <Boundary name="New thread">
-          <MNew />
+          <MNew goalId={s.goalId} asLead={s.asLead} />
         </Boundary>
       )}
       {s.name === "changes" && (
@@ -142,7 +142,7 @@ export function PhoneApp(p: PhoneSlots) {
           <MHeader onBack={nav.back} title="Changes" />
           <Boundary name="Changes">
             <div class="m-nbody">
-              <ChangesBoard threads={store.threads} projects={store.projects} filter={filters} trains={store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void commands.run(a, [id], args)} onOpenThread={(id) => nav.go({ screen: { name: "thread", id }, sheet: null })} />
+              <ChangesBoard threads={store.threads} projects={store.projects} goals={store.goals} filter={filters} trains={store.trains} visit={api.boardVisit ? () => api.boardVisit!() : undefined} onRun={(id, a, args) => void commands.run(a, [id], args)} onOpenThread={(id) => nav.go({ screen: { name: "thread", id }, sheet: null })} />
             </div>
           </Boundary>
         </div>
@@ -180,17 +180,22 @@ export function PhoneApp(p: PhoneSlots) {
   );
 }
 
-/** V0.goals-client: a goal's page, the same component as the desktop's pane under the phone's header. */
+/** V0.goals-client, V0.workspace-ux: a workspace's 3-tab page, the same component as desktop under the phone header. */
 function MGoal(p: { id: string }) {
   const { store, now } = useView();
   const nav = useNav();
   const { commands } = useCommands();
   const [renaming, setRenaming] = useState(false);
+  const [addingPoint, setAddingPoint] = useState(false);
   const g = useGoals().goals.find((x) => x.id === p.id);
   return (
     <div class="m-screen m-goal">
-      <MHeader onBack={nav.back} title={g ? goalKicker(g, store.threads, store.projects) : "Goal"} right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} />} />
-      {g ? <GoalBody g={g} threads={store.threads} projects={store.projects} now={now} commands={commands} renaming={renaming} onRenamed={() => setRenaming(false)} /> : <div class="m-empty">{store.loaded ? "This goal is not here anymore." : "Loading…"}</div>}
+      <MHeader onBack={nav.back} title={g ? goalKicker(g, store.threads, store.projects) : "Workspace"} right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} onAddPoint={() => setAddingPoint(true)} />} />
+      {g ? (
+        <GoalBody g={g} threads={store.threads} projects={store.projects} now={now} commands={commands} renaming={renaming} onRenamed={() => setRenaming(false)} addingPoint={addingPoint} onDoneAddingPoint={() => setAddingPoint(false)} />
+      ) : (
+        <div class="m-empty">{store.loaded ? "This workspace is not here anymore." : "Loading…"}</div>
+      )}
     </div>
   );
 }

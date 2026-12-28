@@ -23,8 +23,8 @@ import type { useNavHistory } from "./app-history.tsx";
 import { type ProjectPatch } from "../features/projects/project-editor.tsx";
 import type { Project } from "../state/types/project.ts";
 
-export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "route" | "modalStack" | "phoneRef" | "cmds" | "now" | "filterId" | "filterOn"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "openSettings"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
-  const { api, setStore, fullStore, hostOfId, store, threadsRef, route, modalStack, phoneRef, cmds, now, filterId, filterOn, openThread, openSettings, navGo, navRef, navReplace } = c;
+export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" | "setStore" | "fullStore" | "hostOfId" | "store" | "threadsRef" | "route" | "modalStack" | "phoneRef" | "cmds" | "now" | "filterId" | "filterOn" | "goalFromRef"> & Pick<ReturnType<typeof useThreadActions>, "openThread" | "openSettings"> & Pick<ReturnType<typeof useNavHistory>, "navGo" | "navReplace" | "navRef">) {
+  const { api, setStore, fullStore, hostOfId, store, threadsRef, route, modalStack, phoneRef, cmds, now, filterId, filterOn, goalFromRef, openThread, openSettings, navGo, navRef, navReplace } = c;
   const routeRef = useLive(route);
   const topModalRef = useLive(modalStack.top);
   const openThreadRef = useLive(openThread);
@@ -211,7 +211,9 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     if (a.attachments?.length) args.attachments = a.attachments;
     if (a.title) args.title = a.title;
     if (a.view) args.view = true;
-    if (a.goal) args.goal = true;
+    if (a.goal) args.goal = a.goal;
+    if (a.goalId) args.goalId = a.goalId;
+    if (a.asLead) args.asLead = true;
     if (a.effort) args.effort = a.effort;
     // V0.132: the host the form names (slice 2b: it always names one, else nothing starts); else the project's.
     const on = a.host ?? (a.projectId ? recordOf(store.projects, a.projectId)?.hostId : undefined);
@@ -225,6 +227,7 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
     if (!phoneRef.current) modalStack.closeKind("new");
     if (r.threadId) {
       const id = r.threadId;
+      if (a.goalId && !a.asLead) goalFromRef.current = { thread: id, goal: a.goalId };
       // V0.no-interrupt-hardening: the upsert may arrive after the reply; open once it is there, unless the owner
       // navigated or interacted meanwhile.
       const tryOpen = (n: number) => {
@@ -237,10 +240,10 @@ export function useProjectActions(c: Pick<ReturnType<typeof useAppState>, "api" 
             ? navRef.current.screen.name === "new" && navRef.current.sheet === null
             : curThreadId === startThreadId && (!top || top.kind === "new"));
         if (!moveOnAfterAnswer({ stillOpen, keyAfter: lastKeyAt() > at })) return;
-        // V0.goals-client: a goal opens on its own page; its frame may come after the thread's.
-        const goal = a.goal ? goalsRef.current.find((g) => g.lead === id)?.id : undefined;
+        // V0.goals-client, V0.workspace-ux: a new workspace (or starting a Lead on an existing one) opens its workspace page.
+        const goal = a.asLead && a.goalId ? a.goalId : a.goal ? goalsRef.current.find((g) => g.lead === id)?.id : undefined;
         if ((threadsRef.current[id] && (!a.goal || goal)) || n > 20) {
-          if (phoneRef.current) navReplaceRef.current({ screen: { name: "thread", id: goal ?? id }, sheet: null });
+          if (phoneRef.current) navReplaceRef.current({ screen: goal ? { name: "goal", id: goal } : { name: "thread", id }, sheet: null });
           else openThreadRef.current(goal ?? id);
           return;
         }

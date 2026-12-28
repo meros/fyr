@@ -146,7 +146,7 @@ export function useKeyboard(
     if (goal && ("eurx".includes(k) || (!picked.size && "s#p".includes(k)))) {
       e.preventDefault();
       if (k === "e" && !goal.finishedAt) void goalsShell.finish(goal);
-      else cmds.notify(goal.finishedAt ? "This goal is finished." : "That key is for one thread. Open the goal to reach its threads.");
+      else cmds.notify(goal.finishedAt ? "This workspace is closed." : "That key is for one thread. Open the workspace to reach its threads.");
       return;
     }
     switch (k) {
@@ -209,7 +209,7 @@ export function useKeyboard(
       case "x": {
         e.preventDefault();
         if (!sel) return;
-        if (goalById(sel)) return cmds.notify("A goal is not picked with threads. Choose All threads to pick its own.");
+        if (goalById(sel)) return cmds.notify("A workspace is not picked with threads. Choose All threads to pick its own.");
         const n = new Set(picked);
         if (n.has(sel)) n.delete(sel);
         else n.add(sel);

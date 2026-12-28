@@ -21,6 +21,7 @@ interface Rec {
   id: string;
   title: string;
   titleBy?: string;
+  projects?: string[];
   lead: string;
   threads: string[];
   points: Point[];
@@ -146,9 +147,10 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
     const offer = ready && g.notYet !== print(g, mine);
     const waits = Object.values(needs).some((n) => n > 0) || offer;
     const last = mine.map((t) => t.activityAt ?? t.updatedAt).sort().at(-1) ?? g.createdAt;
+    const emptyOpen = !g.threads.length && !g.finishedAt;
     return {
-      id: g.id, title: g.title, titleBy: g.titleBy, lead: g.lead, threads: g.threads, points, projectId: all.get(g.lead)?.projectId, createdAt: g.createdAt, updatedAt: g.updatedAt, finishedAt: g.finishedAt,
-      done, section: waits ? "needs" : moving.length ? "working" : "seen", needs, moving: moving.length, waiting: moving.filter((t) => t.attention.state === "waiting").length, ready, offer, unread: mine.some((t) => t.attention.state === "done"), activityAt: last,
+      id: g.id, title: g.title, titleBy: g.titleBy, projects: g.projects ?? [], lead: g.lead, threads: g.threads, points, projectId: g.projects?.[0] ?? (g.lead ? all.get(g.lead)?.projectId : undefined), createdAt: g.createdAt, updatedAt: g.updatedAt, finishedAt: g.finishedAt,
+      done, section: waits ? "needs" : moving.length || emptyOpen ? "working" : "seen", needs, moving: moving.length, waiting: moving.filter((t) => t.attention.state === "waiting").length, ready, offer, unread: mine.some((t) => t.attention.state === "done"), activityAt: last,
       rules: g.rules ?? {}, acts: (g.acts ?? []).map((a, i, acts) => ({ ...a, ...(a.rule === "settle" && acts.findIndex((x) => x.thread === a.thread) === i && all.get(a.thread)?.settledAt ? { undo: true } : {}) })),
     };
   };
@@ -170,16 +172,32 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
       }, 20);
     },
     after(action: string, args: Args, r: Reply) {
-      if (action !== "thread.create" || !args.goal || !r.ok || !r.threadId) return;
-      make(r.threadId, [], String(args.title || args.text || "New goal").slice(0, 80));
+      if (action !== "thread.create" || !r.ok || !r.threadId) return;
+      if (typeof args.goalId === "string" && args.goalId) {
+        const g = recs.find((x) => x.id === args.goalId);
+        if (g && !g.finishedAt) {
+          if (!g.threads.includes(r.threadId)) g.threads = [...g.threads, r.threadId];
+          if (args.asLead === true) g.lead = r.threadId;
+          g.updatedAt = iso();
+          setTimeout(() => api.emit(), 0);
+        }
+        return;
+      }
+      if (!args.goal) return;
+      const m = typeof args.goal === "object" && args.goal !== null ? (args.goal as Args) : null;
+      const title = String(m?.title || args.title || args.text || "New workspace").slice(0, 80);
+      const projects = m ? strs(m.projects) : strs(args.projects);
+      make(r.threadId, [], title, projects);
     },
-    /** A goal's command; null: not one, the fixture server takes it. */
+    /** A workspace's command; null: not one, the fixture server takes it. */
     command(action: string, a: Args): Reply | null {
       if (!action.startsWith("goal.") && action !== "mock.act") return null;
       if (action === "goal.create") {
-        const lead = threads().find((t) => t.id === a.lead);
-        if (!lead) return { ok: false, error: "no such thread" };
-        return { ok: true, result: { id: make(lead.id, strs(a.threads), String(a.title || lead.title)) } };
+        const leadId = typeof a.lead === "string" ? a.lead.trim() : "";
+        const lead = leadId ? threads().find((t) => t.id === leadId) : undefined;
+        if (leadId && !lead) return { ok: false, error: "no such thread" };
+        const title = String(a.title || lead?.title || "New workspace");
+        return { ok: true, result: { id: make(leadId, strs(a.threads), title, strs(a.projects)) } };
       }
       const g = recs.find((x) => x.id === a.id);
       if (!g) return { ok: false, error: `no goal ${String(a.id)}` };
@@ -187,7 +205,9 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
       switch (action) {
         case "goal.update":
           if (a.title) [g.title, g.titleBy] = [String(a.title), "owner"];
-          if (a.lead) g.lead = String(a.lead);
+          if (a.clearLead === true || a.lead === "") g.lead = "";
+          else if (typeof a.lead === "string" && a.lead) g.lead = a.lead;
+          if ("projects" in a) g.projects = strs(a.projects);
           break;
         case "goal.points":
           for (const x of Array.isArray(a.points) ? (a.points as Args[]) : []) {
@@ -215,10 +235,14 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
           p.tickedAt = a.on ? iso() : undefined;
           break;
         }
-        case "goal.threads":
-          for (const x of recs) if (x !== g) x.threads = x.threads.filter((id) => !strs(a.add).includes(id));
-          g.threads = [...new Set([...g.threads, ...strs(a.add)])].filter((id) => id === g.lead || !strs(a.remove).includes(id));
+        case "goal.threads": {
+          const add = strs(a.add);
+          const rem = strs(a.remove);
+          for (const x of recs) if (x !== g) x.threads = x.threads.filter((id) => !add.includes(id));
+          g.threads = [...new Set([...g.threads, ...add])].filter((id) => !rem.includes(id));
+          if (g.lead && !g.threads.includes(g.lead)) g.lead = "";
           break;
+        }
         case "goal.rule": {
           const { [String(a.rule)]: since, ...rest } = g.rules ?? {};
           g.rules = a.on ? { ...rest, [String(a.rule)]: since ?? iso() } : rest;
@@ -249,11 +273,14 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
       return { ok: true, result: { id: g.id } };
     },
   };
-  function make(lead: string, others: string[], title: string): string {
+  function make(lead: string, others: string[], title: string, projects: string[] = []): string {
     const id = `goal_new${next++}`;
-    const threadsOf = [...new Set([lead, ...others])];
-    for (const x of recs) x.threads = x.threads.filter((t) => !threadsOf.includes(t));
-    recs = [...recs, { id, title, lead, threads: threadsOf, points: [], removed: [], createdAt: iso(), updatedAt: iso() }];
+    const threadsOf = lead ? [...new Set([lead, ...others])] : [...new Set(others)];
+    for (const x of recs) {
+      x.threads = x.threads.filter((t) => !threadsOf.includes(t));
+      if (x.lead && !x.threads.includes(x.lead)) x.lead = "";
+    }
+    recs = [...recs, { id, title, projects, lead, threads: threadsOf, points: [], removed: [], createdAt: iso(), updatedAt: iso() }];
     setTimeout(() => api.emit(), 0);
     return id;
   }

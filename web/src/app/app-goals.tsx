@@ -1,11 +1,12 @@
-// V0.goals-client (decision 0050): what the owner does to a goal, for both fronts: make one, change its list, take a
-// thread in or out, finish it and delete it. Every command is the owner's press; nothing here runs by itself. A hook of
-// the App in app.tsx; the screens read it through GoalsContext.
+// V0.goals-client, V0.workspace-ux (decisions 0050, 0054): what the owner does to a workspace, for both fronts: make
+// one, change its list, take a thread in or out, manage lead and projects, close it and delete it. Every command is
+// the owner's press; nothing here runs by itself. A hook of the App in app.tsx; screens read it through GoalsContext.
 
 import { createContext } from "preact";
 import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { useLatest, useLive } from "./latest.ts";
 import { finishPlan, goalOffer, isGoalId, type Goal, type GoalPoint, type GoalRule, type InboxView } from "../features/goals/goals.ts";
+import type { HostId } from "../state/hostid.ts";
 import type { MenuEntry } from "../ui/menu.ts";
 import type { Thread } from "../state/types/thread.ts";
 import type { useAppState } from "./app-state.tsx";
@@ -13,26 +14,38 @@ import type { useThreadActions } from "./app-actions.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
 export interface GoalsShell {
-  /** every goal of the hosts in view: the open ones and those finished lately */
+  /** every workspace of the hosts in view: the open ones and those closed lately */
   goals: readonly Goal[];
-  /** the goal each thread is in */
+  /** the workspace each thread is in */
   of: ReadonlyMap<string, Goal>;
-  /** null: no open goal, so the inbox has no switch */
+  /** null: no open workspace, so the inbox has no switch */
   view: InboxView | null;
   setView(v: InboxView): void;
-  /** open a goal's page */
+  /** V0.workspace-core: whether `hostId` advertises capabilities.workspaces for multi-project / owner-led commands */
+  canWorkspaces(hostId: HostId): boolean;
+  /** open a workspace's page */
   open(id: string): void;
-  /** the sheet that makes a goal of a thread, or puts it in one */
+  /** the sheet that makes a workspace of a thread, or puts it in one */
   make(thread: string): void;
-  /** a thread from the goal's page: closing it comes back here */
+  /** open the Add threads sheet for an existing workspace (works for owner-led workspaces too) */
+  addThreads(g: Goal): void;
+  /** open NewThreadFormView pre-bound to this workspace (or asLead to start a Lead thread) */
+  newThread(g: Goal, asLead?: boolean): void;
+  /** a thread from the workspace's page: closing it comes back here */
   openThread(g: Goal, id: string, tab?: string): void;
-  /** the open thread came from this goal's page, so the owner has not left the page for good */
+  /** the open thread came from this workspace's page, so the owner has not left the page for good */
   away(id: string): boolean;
   /** one of `goalMenu` */
   act(act: GoalAct, g: Goal): void;
-  /** the new goal's id, or null */
+  /** the new workspace's id, or null */
   create(lead: Thread, threads: readonly string[], title: string): Promise<string | null>;
+  /** V0.workspace-ux: create an owner-led workspace with 0 threads (requires capabilities.workspaces) */
+  createWorkspace(hostId: HostId, title: string, projects: readonly string[]): Promise<string | null>;
   rename(g: Goal, title: string): Promise<boolean>;
+  /** V0.workspace-ux: set or step down Lead (null clears Lead; requires capabilities.workspaces) */
+  setLead(g: Goal, threadId: string | null): Promise<boolean>;
+  /** V0.workspace-ux: update ordered host project IDs in scope (requires capabilities.workspaces) */
+  setProjects(g: Goal, projects: readonly string[]): Promise<boolean>;
   addPoint(g: Goal, text: string): Promise<boolean>;
   editPoint(g: Goal, p: GoalPoint, patch: { text?: string; check?: boolean }): Promise<boolean>;
   removePoint(g: Goal, p: GoalPoint): Promise<boolean>;
@@ -45,7 +58,7 @@ export interface GoalsShell {
   notYet(g: Goal): Promise<boolean>;
   reopen(g: Goal): Promise<boolean>;
   remove(g: Goal): Promise<boolean>;
-  /** one of the goal's rules on or off (V0.goal-rules) */
+  /** one of the workspace's rules on or off (V0.goal-rules) */
   rule(g: Goal, rule: GoalRule, on: boolean): Promise<boolean>;
   /** brings back a thread that a rule settled */
   unsettle(thread: string): void;
@@ -55,25 +68,55 @@ export interface GoalsShell {
 
 const no = () => Promise.resolve(false);
 const NONE: GoalsShell = {
-  goals: [], of: new Map(), view: null, setView: () => {}, open: () => {}, make: () => {}, openThread: () => {}, away: () => false, act: () => {}, create: () => Promise.resolve(null), rename: no, addPoint: no, editPoint: no, removePoint: no, markDone: no, tick: no, join: no, leave: no, finish: no, notYet: no, reopen: no, remove: no, rule: no, unsettle: () => {}, noOffer: () => {},
+  goals: [],
+  of: new Map(),
+  view: null,
+  setView: () => {},
+  canWorkspaces: () => false,
+  open: () => {},
+  make: () => {},
+  addThreads: () => {},
+  newThread: () => {},
+  openThread: () => {},
+  away: () => false,
+  act: () => {},
+  create: () => Promise.resolve(null),
+  createWorkspace: () => Promise.resolve(null),
+  rename: no,
+  setLead: no,
+  setProjects: no,
+  addPoint: no,
+  editPoint: no,
+  removePoint: no,
+  markDone: no,
+  tick: no,
+  join: no,
+  leave: no,
+  finish: no,
+  notYet: no,
+  reopen: no,
+  remove: no,
+  rule: no,
+  unsettle: () => {},
+  noOffer: () => {},
 };
 
 export const GoalsContext = createContext<GoalsShell>(NONE);
 export const useGoals = () => useContext(GoalsContext);
 
-/** How many threads `t` started, when Fyr offers to follow them as one goal; 0: no offer. */
+/** How many threads `t` started, when Fyr offers to follow them as one workspace; 0: no offer. */
 export function useGoalOffer(t: Thread, threads: Record<string, Thread>): number {
   const { of } = useGoals();
   return useMemo(() => goalOffer(t, threads, of), [t, threads, of]);
 }
 
-/** What a goal's row offers in its menu, on both fronts. */
+/** What a workspace's row offers in its menu, on both fronts. */
 export type GoalAct = "open" | "finish" | "reopen" | "delete";
 export function goalMenu(g: Goal, where: "row" | "page"): { id: GoalAct; label: string; hint?: string; key?: string }[] {
   const all: { id: GoalAct; label: string; hint?: string; key?: string }[] = [
     { id: "open", label: "Open" },
-    g.finishedAt ? { id: "reopen", label: "Reopen the goal" } : { id: "finish", label: "Finish the goal…", hint: "Settles its threads. You can undo it.", key: "e" },
-    { id: "delete", label: "Delete the goal…", hint: "Takes the grouping away. No thread is touched." },
+    g.finishedAt ? { id: "reopen", label: "Reopen workspace" } : { id: "finish", label: "Close workspace…", hint: "Settles its threads. You can undo it.", key: "e" },
+    { id: "delete", label: "Delete workspace…", hint: "Takes the grouping away. No thread is touched." },
   ];
   return where === "page" ? all.filter((a) => a.id !== "open") : all;
 }
@@ -91,15 +134,17 @@ export function useGoalActions(
   const { api, store, cmds, phoneRef, modalStack, goalOf, inboxView, setInboxView, route, nav, phone, goalFromRef, navGo, navRef, navBack, navigateRoute, goHome } = c;
   const storeRef = useLive(store);
   const routeRef = useLive(route);
-  /** goals with a command on its way: a second press sends nothing */
+  /** workspaces with a command on its way: a second press sends nothing */
   const busy = useRef(new Set<string>());
-  // Set while the open thread was opened from a goal's page: leaving it goes back there.
+  // Set while the open thread was opened from a workspace's page: leaving it goes back there.
   const threadId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : route.kind === "thread" ? route.id : null;
   useEffect(() => {
     if (goalFromRef.current && goalFromRef.current.thread !== threadId) goalFromRef.current = null;
   }, [threadId, goalFromRef]);
   const gone = useRef(false);
   useEffect(() => () => void (gone.current = true), []);
+
+  const canWorkspaces = (hostId: HostId): boolean => storeRef.current.hosts[hostId]?.capabilities?.workspaces === true;
 
   const run = async (g: Pick<Goal, "id" | "hostId">, action: string, args: Record<string, unknown> = {}): Promise<{ ok: boolean; id?: string }> => {
     const key = `${action}:${g.id}:${JSON.stringify(args)}`;
@@ -131,6 +176,14 @@ export function useGoalActions(
     if (phoneRef.current) navGo({ ...navRef.current, sheet: { kind: "goal", ids: [thread] } });
     else modalStack.openGoal(thread);
   };
+  const addThreads = (g: Goal) => {
+    if (phoneRef.current) navGo({ ...navRef.current, sheet: { kind: "goal", goalId: g.id, ...(g.lead ? { ids: [g.lead] } : {}) } });
+    else modalStack.openGoalAdd(g.id);
+  };
+  const newThread = (g: Goal, asLead = false) => {
+    if (phoneRef.current) navGo({ screen: { name: "new", goalId: g.id, ...(asLead ? { asLead: true } : {}) }, sheet: null });
+    else modalStack.openNew({ goalId: g.id, ...(asLead ? { asLead: true } : {}) });
+  };
 
   const join = async (g: Goal, threads: readonly string[]) => {
     const { ok } = await run(g, "goal.threads", { add: threads });
@@ -140,13 +193,26 @@ export function useGoalActions(
 
   const finish = async (g: Goal): Promise<boolean> => {
     const plan = finishPlan(g, storeRef.current.threads);
-    if (plan.stops.length) {
-      const names = plan.stops.slice(0, 4).map((t) => `“${t.title || "Untitled"}”`);
-      const more = plan.stops.length - names.length;
+    const hasBranchWarn = plan.unpushed.length > 0 || plan.openPrs.length > 0;
+    if (plan.stops.length || hasBranchWarn) {
+      const parts: string[] = [];
+      if (plan.stops.length) {
+        const names = plan.stops.slice(0, 4).map((t) => `“${t.title || "Untitled"}”`);
+        const more = plan.stops.length - names.length;
+        parts.push(`${plan.stops.length === 1 ? "1 thread still works" : `${plan.stops.length} threads still work`} and would stop: ${names.join(", ")}${more ? ` and ${more} more` : ""}.`);
+      }
+      if (hasBranchWarn) {
+        const bParts = [
+          plan.unpushed.length ? (plan.unpushed.length === 1 ? "1 local branch has unpushed commits" : `${plan.unpushed.length} local branches have unpushed commits`) : "",
+          plan.openPrs.length ? (plan.openPrs.length === 1 ? "1 pull request is still open" : `${plan.openPrs.length} pull requests are still open`) : "",
+        ].filter(Boolean);
+        parts.push(`${bParts.join(" and ")}. Their branches stay as they are.`);
+      }
+      parts.push(plan.stops.length ? "Undo brings the threads back; a run that stopped stays stopped." : "You can undo closing the workspace.");
       const yes = await modalStack.askConfirm({
-        title: `Finish “${g.title}”?`,
-        text: `${plan.stops.length === 1 ? "1 thread still works" : `${plan.stops.length} threads still work`} and would stop: ${names.join(", ")}${more ? ` and ${more} more` : ""}. Undo brings the threads back; a run that stopped stays stopped.`,
-        confirm: "Finish and stop them",
+        title: `Close “${g.title}”?`,
+        text: parts.join(" "),
+        confirm: plan.stops.length ? "Close and stop them" : "Close workspace",
         danger: true,
       });
       if (!yes) return false;
@@ -159,18 +225,18 @@ export function useGoalActions(
     const took = rest.length ? await cmds.took("thread.settle", rest, { now: true }) : [];
     if (stops.size) took.push(...(await cmds.took("thread.settle", [...stops])));
     if (!(await run(g, "goal.finish")).ok) {
-      if (took.length) cmds.offerUndo(`Settled ${took.length === 1 ? "1 thread" : `${took.length} threads`}, but the goal is still open`, () => undoing(...took.map((id) => () => api.command(g.hostId, "thread.unsettle", id))));
+      if (took.length) cmds.offerUndo(`Settled ${took.length === 1 ? "1 thread" : `${took.length} threads`}, but the workspace is still open`, () => undoing(...took.map((id) => () => api.command(g.hostId, "thread.unsettle", id))));
       return false;
     }
     const kept = ids.length - took.length;
-    const said = [`Finished “${g.title}”`, took.length ? `settled ${took.length === 1 ? "1 thread" : `${took.length} threads`}` : "", kept ? `${kept} could not settle` : "", plan.kept ? `${plan.kept} pinned kept` : ""].filter(Boolean).join("; ");
+    const said = [`Closed “${g.title}”`, took.length ? `settled ${took.length === 1 ? "1 thread" : `${took.length} threads`}` : "", kept ? `${kept} could not settle` : "", plan.kept ? `${plan.kept} pinned kept` : ""].filter(Boolean).join("; ");
     cmds.offerUndo(said, () => undoing(() => send(g, "goal.reopen", {}), ...took.map((id) => () => api.command(g.hostId, "thread.unsettle", id))));
     return true;
   };
 
   const remove = async (g: Goal): Promise<boolean> => {
     const n = g.threads.length;
-    const yes = await modalStack.askConfirm({ title: `Delete “${g.title}”?`, text: `Its list goes. ${n === 1 ? "Its thread stays as it is, on its own in the inbox." : `Its ${n} threads stay as they are, each on its own in the inbox.`}`, confirm: "Delete the goal", danger: true });
+    const yes = await modalStack.askConfirm({ title: `Delete “${g.title}”?`, text: `Its list goes. ${n === 0 ? "No thread is affected." : n === 1 ? "Its thread stays as it is, on its own in the inbox." : `Its ${n} threads stay as they are, each on its own in the inbox.`}`, confirm: "Delete workspace", danger: true });
     if (!yes) return false;
     const { ok } = await run(g, "goal.delete");
     if (!ok || gone.current) return ok;
@@ -195,8 +261,11 @@ export function useGoalActions(
 
   const acts = {
     setView: useLatest(setInboxView),
+    canWorkspaces: useLatest(canWorkspaces),
     open: useLatest(open),
     make: useLatest(make),
+    addThreads: useLatest(addThreads),
+    newThread: useLatest(newThread),
     openThread: useLatest(openThread),
     away: useLatest((id: string) => goalFromRef.current?.goal === id),
     act: useLatest(runGoalAct),
@@ -204,7 +273,33 @@ export function useGoalActions(
       const r = await run({ id: "", hostId: lead.hostId }, "goal.create", { lead: lead.id, threads: [lead.id, ...threads], ...(title.trim() ? { title: title.trim() } : {}) });
       return r.ok ? (r.id ?? null) : null;
     }),
+    createWorkspace: useLatest(async (hostId: HostId, title: string, projects: readonly string[]) => {
+      if (!canWorkspaces(hostId)) {
+        cmds.showError("Update this host to create owner-led workspaces.");
+        return null;
+      }
+      const r = await run({ id: "", hostId }, "goal.create", {
+        ...(title.trim() ? { title: title.trim() } : {}),
+        ...(projects.length ? { projects: [...projects] } : {}),
+      });
+      return r.ok ? (r.id ?? null) : null;
+    }),
     rename: useLatest(async (g: Goal, title: string) => (await run(g, "goal.update", { title })).ok),
+    setLead: useLatest(async (g: Goal, threadId: string | null) => {
+      if (!canWorkspaces(g.hostId)) {
+        cmds.showError("Update this host to change the workspace lead.");
+        return false;
+      }
+      const args = threadId ? { lead: threadId } : { clearLead: true, lead: "" };
+      return (await run(g, "goal.update", args)).ok;
+    }),
+    setProjects: useLatest(async (g: Goal, projects: readonly string[]) => {
+      if (!canWorkspaces(g.hostId)) {
+        cmds.showError("Update this host to edit workspace projects.");
+        return false;
+      }
+      return (await run(g, "goal.update", { projects: [...projects] })).ok;
+    }),
     addPoint: useLatest(async (g: Goal, text: string) => (await run(g, "goal.points", { points: [{ text }] })).ok),
     editPoint: useLatest(async (g: Goal, p: GoalPoint, patch: { text?: string; check?: boolean }) => (await run(g, "goal.points", { points: [{ id: p.id, ...patch }] })).ok),
     removePoint: useLatest(async (g: Goal, p: GoalPoint) => {

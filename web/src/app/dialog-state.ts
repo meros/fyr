@@ -12,22 +12,28 @@ export type BaseModalKind = "new" | "snooze" | "picker" | "handover" | "goal";
 export type OverlayModalKind = "folderPicker" | "confirm" | "merge";
 export type ModalKind = BaseModalKind | OverlayModalKind;
 
+/** V0.workspace-ux: optional workspace binding when opening NewThreadFormView from inside a workspace. */
+export interface NewThreadTarget {
+  goalId: string;
+  asLead?: boolean;
+}
+
 export type ModalEntry =
-  | { kind: "new"; id: number }
+  | { kind: "new"; id: number; workspace?: NewThreadTarget }
   | { kind: "snooze"; id: number; ids: string[] }
   | { kind: "picker"; id: number; ids: string[] }
   | { kind: "handover"; id: number; threadId: string; all: boolean }
-  | { kind: "goal"; id: number; threadId: string }
+  | { kind: "goal"; id: number; threadId?: string; goalId?: string }
   | { kind: "folderPicker"; id: number; options: PickOptions; resolve: (path: string | null) => void }
   | { kind: "confirm"; id: number; ask: Ask; resolve: (ok: boolean) => void }
   | { kind: "merge"; id: number; ask: MergeAsk; resolve: (ok: boolean) => void };
 
 export type ModalInput =
-  | { kind: "new" }
+  | { kind: "new"; workspace?: NewThreadTarget }
   | { kind: "snooze"; ids: string[] }
   | { kind: "picker"; ids: string[] }
   | { kind: "handover"; threadId: string; all: boolean }
-  | { kind: "goal"; threadId: string }
+  | { kind: "goal"; threadId?: string; goalId?: string }
   | { kind: "folderPicker"; options: PickOptions; resolve: (path: string | null) => void }
   | { kind: "confirm"; ask: Ask; resolve: (ok: boolean) => void }
   | { kind: "merge"; ask: MergeAsk; resolve: (ok: boolean) => void };
@@ -109,11 +115,12 @@ export function useModalStack() {
 
   const actions = useMemo(
     () => ({
-      openNew: () => dispatch({ type: "push", entry: { kind: "new" } }),
+      openNew: (workspace?: NewThreadTarget) => dispatch({ type: "push", entry: { kind: "new", ...(workspace ? { workspace } : {}) } }),
       openSnoozeDialog: (ids: string[]) => dispatch({ type: "push", entry: { kind: "snooze", ids } }),
       openPicker: (ids: string[]) => dispatch({ type: "push", entry: { kind: "picker", ids } }),
       openHandover: (threadId: string, all = false) => dispatch({ type: "push", entry: { kind: "handover", threadId, all } }),
       openGoal: (threadId: string) => dispatch({ type: "push", entry: { kind: "goal", threadId } }),
+      openGoalAdd: (goalId: string) => dispatch({ type: "push", entry: { kind: "goal", goalId } }),
       pickFolder: (options: PickOptions = {}): Promise<string | null> =>
         new Promise((resolve) => {
           for (const m of stackRef.current) if (m.kind === "folderPicker") settleAndCancel(m);

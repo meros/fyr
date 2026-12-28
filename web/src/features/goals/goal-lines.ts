@@ -15,11 +15,53 @@ export function threadLine(t: Thread): string {
 
 /** The threads behind a point, those that wait for the owner first. */
 export function pointThreads(g: Goal, p: GoalPoint, threads: Record<string, Thread>): Thread[] {
-  const ids = new Set([...p.threads, ...p.changes.flatMap((c) => (c.off ? [] : [c.thread]))]);
+  const ids = new Set([
+    ...p.threads,
+    ...p.changes.flatMap((c) => (c.off ? [] : [c.thread])),
+    ...p.runs.flatMap((r) => (r.off ? [] : [r.thread])),
+  ]);
   return goalThreads({ ...g, threads: g.threads.filter((id) => ids.has(id)) }, threads);
 }
 
 const changes = (n: number) => (n === 1 ? "1 change" : `${n} changes`);
+
+/** Active linked Run card proofs on a point, paired with their thread offer and last run. */
+export interface PointRunProof {
+  thread: string;
+  action: string;
+  why: string;
+  command: string;
+  status: "ok" | "running" | "failed" | "waiting";
+  at?: string;
+}
+
+export function pointRunProofs(p: GoalPoint, threads: Record<string, Thread>): PointRunProof[] {
+  const out: PointRunProof[] = [];
+  for (const l of p.runs) {
+    if (l.off) continue;
+    const t = threads[l.thread];
+    const offer = t?.offers.find((o) => o.id === l.action);
+    const run = [...(t?.runs ?? [])].reverse().find((r) => r.action === l.action);
+    const why = offer?.why || offer?.label || run?.label || "Run command";
+    const command = offer?.command || "";
+    let status: PointRunProof["status"] = "waiting";
+    let at = l.okAt;
+    if (run) {
+      if (run.running) status = "running";
+      else if (run.ok) {
+        status = "ok";
+        at = run.endedAt ?? run.at;
+      } else {
+        status = "failed";
+        at = run.endedAt ?? run.at;
+      }
+    } else if (l.okAt) {
+      status = "ok";
+    }
+    out.push({ thread: l.thread, action: l.action, why, command, status, at });
+  }
+  return out;
+}
 
 /** The line under a point: how far it is, then what happens, waits or is missing now. The two parts stand apart, since
  *  the page puts the way to the threads between them, where no cut line hides it. */
@@ -27,7 +69,10 @@ export function pointLine(g: Goal, p: GoalPoint, threads: Record<string, Thread>
   if (p.state === "done") {
     if (p.check) return ["You ticked it", p.tickedAt ? whenLabel(p.tickedAt, now) : ""];
     const at = p.changes.flatMap((c) => c.landedAt ?? []).sort().at(-1);
-    return [p.landed ? `${changes(p.landed)} landed` : "Done", at ? whenLabel(at, now) : ""];
+    if (p.landed) return [`${changes(p.landed)} landed`, at ? whenLabel(at, now) : ""];
+    const okRunAt = p.runs.flatMap((r) => (!r.off && r.okAt ? [r.okAt] : [])).sort().at(-1);
+    if (p.runs.some((r) => !r.off)) return ["Proven by Run", okRunAt ? whenLabel(okRunAt, now) : ""];
+    return ["Done", at ? whenLabel(at, now) : ""];
   }
   const far = p.landed && p.landed === p.work ? `${changes(p.landed)} landed` : p.work > 1 ? `${p.landed} of ${changes(p.work)} landed` : "";
   const t = p.open ? threads[p.open] : undefined;

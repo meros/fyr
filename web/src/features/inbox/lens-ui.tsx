@@ -237,6 +237,60 @@ export function ProjectFilter({ f, now, unit = "thread" }: { f: FilterView; now:
   );
 }
 
+const WS_FILTER_ICON = (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+);
+
+/** V0.workspace-ux: Workspace filter in ScopeFilterBar (used by ChangesBoard on both fronts). */
+export function WorkspaceFilter({ f, unit = "change" }: { f: FilterView; unit?: "thread" | "change" }) {
+  const { phone } = useFront();
+  const list = f.workspaces ?? [];
+  if (!list.length || !f.setWorkspace) return null;
+  const picked = list.find((c) => c.selected);
+  const waits = list.some((c) => c.waits && !c.selected);
+  const n = (x: number) => `${x.toLocaleString()} ${unit}${x === 1 ? "" : "s"} in view`;
+  const items = (): MenuEntry[] => [
+    { id: ALL, label: "All workspaces", on: !picked },
+    { sep: true },
+    ...list.map(({ goal: g, n: k, selected, waits: w }): MenuItem => ({
+      id: g.id,
+      label: g.title || "Untitled",
+      on: selected,
+      hint: `${g.title || "Untitled"}: ${n(k)}`,
+      end: w ? <i class="pfd" aria-label="waits for you" /> : <span class="lq tnum">{k}</span>,
+    })),
+  ];
+  return (
+    <MenuButton
+      class={cx("pfb", picked && "on", phone && "phone")}
+      title={picked ? `Showing workspace ${picked.goal.title}: ${n(picked.n)}. Click to choose another.` : "Filter by workspace"}
+      label={picked ? `Workspace filter: ${picked.goal.title}` : "Filter by workspace"}
+      menu="Workspaces"
+      items={items}
+      onPick={(it) => f.setWorkspace?.(it.id === ALL ? null : it.id)}
+    >
+      {picked ? (
+        <span class="pfbi">
+          {WS_FILTER_ICON}
+          <span class="ell">{picked.goal.title || "Untitled"}</span>
+        </span>
+      ) : (
+        <>
+          {WS_FILTER_ICON}
+          <span class="ell">Workspaces</span>
+        </>
+      )}
+      {waits && <i class="pfd" aria-label="a workspace waits for you" />}
+      {CHEVRON}
+    </MenuButton>
+  );
+}
+
 /** The faint count of a section in a lens; Settled has none (it only grows, so its number is never news). */
 export function lensCount(k: SectionKey, n: number, fmt: (n: number) => string): string {
   return k === "settled" || n === 0 ? "" : fmt(n);

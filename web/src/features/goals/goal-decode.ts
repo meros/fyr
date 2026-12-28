@@ -129,7 +129,7 @@ export interface Goal {
 export const GOAL_RULES: readonly { rule: GoalRule; label: string; desc: string }[] = [
   { rule: "settle", label: "Settle a thread when its agent is done", desc: "Only if nothing waits for you. It stays listed here." },
   { rule: "restart", label: "Restart a thread that a crash or a reboot stopped", desc: "Once. If it stops again you get a card." },
-  { rule: "hold", label: "Hold pushes until I look", desc: "Except when the whole goal stands still." },
+  { rule: "hold", label: "Hold pushes until I look", desc: "Except when the whole workspace stands still." },
 ];
 export const ACT_WORDS: Record<GoalRule, string> = { settle: "Settled", restart: "Restarted", hold: "Held" };
 

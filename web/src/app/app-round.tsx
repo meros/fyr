@@ -64,10 +64,14 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
     }
     const inView = was.current;
     was.current = true;
-    const arrivals = [...Object.values(searchable), ...askRows];
+    const scopeId = round?.scope;
+    const scopedGoal = scopeId ? store.goals.find((g) => g.id === scopeId) : undefined;
+    const scopeArrivals = (all: Thread[]) =>
+      scopedGoal ? all.filter((t) => t.goal?.id === scopedGoal.id || scopedGoal.threads.includes(t.id)) : all;
+    const arrivals = scopeArrivals([...Object.values(searchable), ...askRows, ...(scopedGoal ? goalAskRows([scopedGoal]) : [])]);
     const finish = finishing(askRows);
     setRound((r) => (r ? syncRound(r, new Set([...present].filter(([k, t]) => k === r.at || !finishCovers(t, goalOf, finish)).map(([k]) => k)), arrivals, inView, goalOf) : startRound(arrivals, goalOf)));
-  }, [on, present, searchable, askRows, goalOf, store.loaded]);
+  }, [on, present, searchable, askRows, goalOf, store.loaded, store.goals, round?.scope]);
 
   // The card in view keeps the thread as it last was when someone else answers it, so nothing changes under the owner.
   const at = on ? (round?.at ?? null) : null;
@@ -256,13 +260,25 @@ export function useRoundActions(
     // A shared card has no thread of its own: each merge opens its own.
     open: (tab) => roundThread?.goal ? ((roundFromRef.current = roundThread.goal.id), goalsShell.open(roundThread.goal.id)) : id && !roundMerges.length && toThread(id, tab ?? (kind === "merge" ? "changes" : "conv"), true),
     openThread: (x) => toThread(x),
-    close: () => (phoneRef.current ? navBack() : goHome()),
+    close: () => {
+      const scope = roundRef.current?.scope;
+      if (phoneRef.current) navBack();
+      else if (scope) navigateRoute({ kind: "goal", id: scope });
+      else goHome();
+    },
     early: () => Date.now() - roundShown.current.since < PRESS_GRACE_MS,
   };
 
-  /** Start round: a new one over what waits now. */
-  const openRound = () => {
-    setRound(startRound([...Object.values(searchable), ...askRows], goalOf));
+  /** Start round: a new one over what waits now (or scoped to one workspace when workspaceId is given). */
+  const openRound = (workspaceId?: string) => {
+    const g = workspaceId ? goalsShell.goals.find((x) => x.id === workspaceId) : undefined;
+    const rows = g
+      ? [
+          ...g.threads.flatMap((tid) => (searchable[tid] ? [searchable[tid]] : [])),
+          ...goalAskRows([g]),
+        ]
+      : [...Object.values(searchable), ...askRows];
+    setRound(startRound(rows, goalOf, g?.id));
     if (phoneRef.current) navGo({ screen: { name: "round" }, sheet: null });
     else navigateRoute({ kind: "round" });
   };

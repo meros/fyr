@@ -11,6 +11,7 @@ import { shortID, type HostInfo } from "../hosts/hosts.ts";
 import { shortHostNames } from "../hosts/host-load.ts";
 import { findProject, matchProjects, projectOf } from "../projects/projects.ts";
 import { isQuiet } from "../snooze-quiet/quiet.ts";
+import { openGoals, workspaceHasProject, type Goal } from "../goals/goals.ts";
 import { isOpen, sectionOf, type SectionKey } from "./inbox-order.ts";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
@@ -50,16 +51,26 @@ export interface ProjectChip {
   waits?: boolean;
 }
 
-/** The filters as the app computed them (V0.134, V0.169), shared by Inbox and ChangesBoard on desktop and phone. */
+export interface WorkspaceChip {
+  goal: Goal;
+  n: number;
+  selected: boolean;
+  waits?: boolean;
+}
+
+/** The filters as the app computed them (V0.134, V0.169, V0.workspace-ux), shared by Inbox and ChangesBoard on desktop and phone. */
 export interface FilterView {
   hosts: HostChip[];
   projects: ProjectChip[];
+  /** V0.workspace-ux: optional Workspace filter chips (used by ChangesBoard in ScopeFilterBar). */
+  workspaces?: WorkspaceChip[];
   sel: FilterSel;
   /** V0.169: turn a host off, or back on; V0.204: on the only host on, turn every host back on */
   /** V0.client-refs: by the chip's key (the host's install id) */
   toggleHost(key: string): void;
   setProject(id: string | null): void;
-  /** every host on and no project picked */
+  setWorkspace?(id: string | null): void;
+  /** every host on and no project/workspace picked */
   clear(): void;
   /** filterEmpty: null, or the second line of the empty state */
   empty: string | null;
@@ -106,15 +117,22 @@ export function liveProject(sel: FilterSel, projects: Project[]): string | null 
   return findProject(projects, sel.project)?.id ?? null; // decision 0034: any member's id names its project
 }
 
-/** The threads both rows let through: on a host that is on, and in the picked project. */
-export function applyFilters(threads: Record<string, Thread>, sel: FilterSel, projects: Project[]): Record<string, Thread> {
+/** The threads both rows let through: on a host that is on, and in the picked project (or leading an open workspace
+ *  whose `projects[]` includes the picked project via Link, decision 0034 + 0054). */
+export function applyFilters(threads: Record<string, Thread>, sel: FilterSel, projects: Project[], goals?: readonly Goal[]): Record<string, Thread> {
   const project = liveProject(sel, projects);
   if (!sel.hostsOff.length && !project) return threads;
   const off = sel.hostsOff.length ? new Set(sel.hostsOff) : null;
+  const leadForProject = new Set<string>();
+  if (project && goals?.length) {
+    for (const g of openGoals(goals)) {
+      if (g.lead && workspaceHasProject(g, project, projects)) leadForProject.add(g.lead);
+    }
+  }
   const out: Record<string, Thread> = {};
   for (const id in threads) {
     const t = threads[id];
-    if ((!off || !off.has(threadHostKey(t))) && projectOk(t, project, projects)) out[t.id] = t;
+    if ((!off || !off.has(threadHostKey(t))) && (projectOk(t, project, projects) || leadForProject.has(t.id))) out[t.id] = t;
   }
   return out;
 }
@@ -127,6 +145,8 @@ interface FilterInput {
   sel: FilterSel;
   open: Open;
   now: number;
+  /** V0.workspace-ux: open workspaces whose `projects[]` also keep linked project chips active */
+  goals?: readonly Goal[];
 }
 
 /** The chips to show, group by group; a group with nothing to show is empty. */
@@ -139,6 +159,7 @@ export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: Pr
   const nameOf = new Map<string, string>();
   const perProject = new Map<string, number>();
   const waits = new Set<string>();
+  const seenThreadProjects = new Map<string, Set<string>>();
   for (const id in o.threads) {
     const t = o.threads[id];
     if (isQuiet(t, o.now) || !inView(t, o.open)) continue;
@@ -150,6 +171,37 @@ export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: Pr
       if (pid) {
         perProject.set(pid, (perProject.get(pid) ?? 0) + 1);
         if (t.attention.section === "needs") waits.add(pid);
+        let set = seenThreadProjects.get(t.id);
+        if (!set) seenThreadProjects.set(t.id, (set = new Set()));
+        set.add(pid);
+      }
+    }
+  }
+
+  // V0.workspace-ux (decision 0034 + 0054): a project is also active if any open workspace's `projects[]`
+  // (matched via Link) includes it on an active host.
+  if (o.goals?.length) {
+    for (const g of openGoals(o.goals)) {
+      const host = g.hostId;
+      const hasInViewMember = g.threads.some((tid) => o.threads[tid] && !isQuiet(o.threads[tid], o.now) && inView(o.threads[tid], o.open));
+      if (!g.threads.length && !perHost.has(host)) {
+        perHost.set(host, 1);
+      }
+      if (off && off.has(host)) continue;
+      const memberPids = new Set<string>();
+      for (const tid of g.threads) {
+        for (const pid of seenThreadProjects.get(tid) ?? []) memberPids.add(pid);
+      }
+      const wsPids = g.projects.length ? g.projects : g.projectId ? [g.projectId] : [];
+      const seenWsCanon = new Set<string>();
+      for (const rawPid of wsPids) {
+        const canon = findProject(o.projects, rawPid);
+        if (!canon?.id || seenWsCanon.has(canon.id) || isQuiet(canon, o.now)) continue;
+        seenWsCanon.add(canon.id);
+        if (!memberPids.has(canon.id) && (hasInViewMember || !g.threads.length || g.section !== "seen")) {
+          perProject.set(canon.id, (perProject.get(canon.id) ?? 0) + 1);
+        }
+        if (g.section === "needs") waits.add(canon.id);
       }
     }
   }

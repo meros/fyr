@@ -79,7 +79,9 @@ export function overlayModal(s: Shell, entry: ModalEntry, isTop: boolean) {
 export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
   const { store, rawStore, byHost, modalStack, projectActions, filterId, create, picked, setPicked, openProjectScreen, cmds, openThread, goalsShell, snoozeList, snooze } = s;
   switch (entry.kind) {
-    case "new":
+    case "new": {
+      const wsGoal = entry.workspace ? store.goals.find((g) => g.id === entry.workspace!.goalId) : undefined;
+      const capabilities = Object.fromEntries(Object.entries(store.hosts).map(([h, hs]) => [h, hs.capabilities]));
       return (
         <NewThreadDialog
           key={entry.id}
@@ -88,15 +90,26 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
           hosts={store.hostList}
           projects={store.projects}
           threads={Object.values(store.threads)}
+          goals={store.goals}
+          capabilities={capabilities}
           projectGroups={store.projectGroups}
           groupProviders={store.groupProvidersByHost}
           projectFilter={filterId}
           clockOffset={store.clockOffset}
+          workspace={wsGoal ? { goal: wsGoal, asLead: entry.workspace?.asLead } : undefined}
           onClose={() => modalStack.closeModal(entry.id)}
           onCreate={create}
+          onCreateWorkspace={async (host, title, projects) => {
+            const id = await goalsShell.createWorkspace(host, title, projects);
+            if (!id) return "Could not create the workspace";
+            modalStack.closeModal(entry.id);
+            goalsShell.open(id);
+            return null;
+          }}
           onNewProject={(name, folder, host, groupId) => projectActions.create(name, folder, [], host, groupId)}
         />
       );
+    }
     case "picker":
       return (
         <ProjectOverlay
@@ -147,12 +160,14 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
       );
     }
     case "goal": {
-      const t = store.threads[entry.threadId];
-      if (!t) return null;
+      const t = entry.threadId ? store.threads[entry.threadId] : undefined;
+      const g = entry.goalId ? store.goals.find((x) => x.id === entry.goalId) : undefined;
+      if (!t && !g) return null;
       return (
         <GoalOverlay
           key={entry.id}
           lead={t}
+          goal={g}
           threads={store.threads}
           onClose={() => modalStack.closeModal(entry.id)}
           onDone={(goal) => {

@@ -210,6 +210,7 @@ export function createMockApi(scenario: string): Api {
         ...(h.id === deskId && st.stall ? { stall: { ...(st.stall as object), host: h.name } } : {}),
         ...(h.id === deskId && mockTrains.length ? { trains: startHosts.length ? stampTrains(mockTrains, h.id) : mockTrains } : {}),
         ...(h.id === deskId ? { goals: goalsNow() } : {}),
+        capabilities: { workspaces: true },
         ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
     }

@@ -33,10 +33,10 @@ test("principle 3: a merge names no commit on its button; the commit stands in t
   assert.match(e.happens, /a1b2c3d/);
 });
 
-test("principle 4: a goal's count names the first thing that waits", () => {
+test("principle 4 & 12: a workspace's row puts the subject before the count", () => {
   const q = needsThread("t2", "asking", "answer", { title: "Checkout", decisions: [{ id: "q", kind: "ask", questions: [{ question: "Which store?", options: [] }] } as Decision] });
   const [g] = decodeGoals([{ id: "goal_1", title: "Shop", lead: q.id, section: "needs", needs: { answer: 1, merge: 1 } }], TH);
-  assert.equal(goalLine(g, { [q.id]: q }), "1 choice, 1 to merge: Which store?");
+  assert.equal(goalLine(g, { [q.id]: q }), "Which store? · 1 choice, 1 to merge");
 });
 
 test("principle 4: a goal's point says how far its work is, not only that it is not done", () => {

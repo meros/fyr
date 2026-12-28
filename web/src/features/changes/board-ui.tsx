@@ -6,6 +6,7 @@ import { useHosts } from "../hosts/host-pick-ui.tsx";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
+import type { Goal } from "../goals/goals.ts";
 import { boardFilterView, boardItems, columns, finishedSince, greenMerges, mergeAllGreen, untouchedItems, type BoardItem, cardHost } from "./board.ts";
 import { useApi } from "../../api/api-context.ts";
 import { useAsk } from "../../ui/confirm-ui.tsx";
@@ -28,6 +29,8 @@ import { Chevron } from "../../ui/Glyphs.tsx";
 interface BoardProps {
   threads: Record<string, Thread>;
   projects: Project[];
+  /** V0.workspace-ux: workspaces for the Workspace filter in ScopeFilterBar. */
+  goals?: readonly Goal[];
   /** Shared host & project filter from the shell (Inbox + ChangesBoard stay in sync). */
   filter?: FilterView;
   /** a thread command, for example action.run */
@@ -48,6 +51,7 @@ export function ChangesBoard(p: BoardProps) {
   const { phone } = useFront();
   const [localProject, setLocalProject] = useState<string | null>(null);
   const [localHostsOff, setLocalHostsOff] = useState<string[]>([]);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [showEnded, setShowEnded] = useState(false);
   const [showSettled, setShowSettled] = useState(boardSettledPref); // V0.78 (#54): remembered per device
@@ -80,18 +84,18 @@ export function ChangesBoard(p: BoardProps) {
   );
   const baseFilter = p.filter ?? fallbackBase;
   const scopeFilter = useMemo(
-    () => boardFilterView(p.threads, p.projects, hosts, baseFilter, { ended: showEnded, settled: showSettled }),
-    [p.threads, p.projects, hosts, baseFilter, showEnded, showSettled],
+    () => boardFilterView(p.threads, p.projects, hosts, baseFilter, { ended: showEnded, settled: showSettled, goals: p.goals, workspaceId, setWorkspace: setWorkspaceId }),
+    [p.threads, p.projects, hosts, baseFilter, showEnded, showSettled, p.goals, workspaceId],
   );
   const projectId = baseFilter.sel.project;
   const hostsOff = baseFilter.sel.hostsOff;
-  const filter = { projectId, hostsOff, q, ended: showEnded, settled: showSettled };
+  const filter = { projectId, workspaceId, goals: p.goals, hostsOff, q, ended: showEnded, settled: showSettled };
   const items = boardItems(p.threads, p.projects, filter);
   const cols = columns(items, showEnded, now);
   const stale = untouchedItems(items, now);
   const finished = seenAt === undefined ? [] : finishedSince(p.threads, p.projects, seenAt, filter);
   const total = items.length;
-  const hasScopeFilter = !!projectId || hostsOff.length > 0;
+  const hasScopeFilter = !!projectId || !!workspaceId || hostsOff.length > 0;
   // V0.97: Merge all green: one merge per ready PR, one after another, each bound to the head shown here.
   const api = useApi();
   const ask = useAsk();

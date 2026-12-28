@@ -303,10 +303,10 @@ const SCREENS = [
   { name: "round: a question (V0.round)", url: "?mock=1&round", ready: "!!document.querySelector('.rd-in .m-op')" },
   { name: "round: merges on one card (V0.round-merges)", url: "?mock=1&calm=1&merges=4&round", ready: "document.querySelectorAll('.rd-m').length === 4" },
   { name: "round: nothing waits (V0.round)", url: "?mock=rail&calm=1&round", ready: "!!document.querySelector('.rd-end .st-clear')" },
-  { name: "inbox with goals (V0.goals-client)", url: "?mock=1&goals=1", ready: "!!document.querySelector('.gbar')" },
-  { name: "a goal (V0.goals-client)", url: "?mock=1&goals=1&goal=goal_search", field: ".m-cmp .in", ready: "!!document.querySelector('.gl')" },
-  { name: "a large goal (V0.goal-progress)", url: "?mock=rail&goals=big&goal=goal_big", field: ".m-cmp .in", ready: "!!document.querySelector('.gfold')" },
-  { name: "round: finish a goal (V0.goals-client)", url: "?mock=1&calm=1&goals=1&round", ready: "!!document.querySelector('.rd .gbar')" },
+  { name: "inbox with workspaces (V0.workspace-ux)", url: "?mock=1&goals=1", ready: "!!document.querySelector('.gbar')" },
+  { name: "a workspace (V0.workspace-ux)", url: "?mock=1&goals=1&ws=goal_search", field: ".m-cmp .in", ready: "!!document.querySelector('.gl')" },
+  { name: "a large workspace (V0.goal-progress)", url: "?mock=rail&goals=big&ws=goal_big", field: ".m-cmp .in", ready: "!!document.querySelector('.gfold')" },
+  { name: "round: close a workspace (V0.workspace-ux)", url: "?mock=1&calm=1&goals=1&round", ready: "!!document.querySelector('.rd .gbar')" },
   { name: "update banner (V0.39)", url: "?mock=rail&deploy=drain" },
   { name: "merge train (V0.train-home)", url: "?mock=rail&train=broke&changes" },
   { name: "update mark (V0.update-off-top)", url: "?mock=rail&deploy=build" },
@@ -10059,18 +10059,19 @@ section("V0.goals-client", async (h) => {
       // Without a goal the inbox has nothing new in it.
       await at("?mock=1", "!!document.querySelector('[data-id=t_ask]')");
       check(await evaluate("!document.querySelector('.gswitch, .gbar')"), `V0.goals-client ${on}: an inbox without goals shows a goal control`);
-      // One row in place of its threads, once.
+      // One row in place of its threads, once (3-line subject-first WorkspaceRow).
       await at("?mock=1&goals=1", "!!document.querySelector('[data-id=goal_search] .gbar')");
       const row = await evaluate(`({ n: document.querySelectorAll('[data-id=goal_search]').length, segs: document.querySelectorAll('[data-id=goal_search] .gbar i').length, text: document.querySelector('[data-id=goal_search]').textContent, member: !!document.querySelector('[data-id=t_ask], [data-id=t_w1]'), wide: document.documentElement.scrollWidth - innerWidth })`);
-      check(row.n === 1 && row.segs === 6 && row.text.includes("1 choice, 1 to merge") && row.text.includes("1 of 6 done") && !row.member && row.wide <= 1, `V0.goals-client ${on} row: ${JSON.stringify(row)}`);
+      check(row.n === 1 && row.segs === 6 && row.text.includes("1 choice, 1 to merge") && row.text.includes("1/6") && !row.member && row.wide <= 1, `V0.goals-client ${on} row: ${JSON.stringify(row)}`);
       await evaluate(`${button(".gswitch", "All threads")}.click()`);
       await waitFor("!!document.querySelector('[data-id=t_ask]') && !document.querySelector('[data-id=goal_search]')", { what: `All threads on the ${on}` });
-      await evaluate(`${button(".gswitch", "Goals")}.click()`);
-      await waitFor("!!document.querySelector('[data-id=goal_search]')", { what: `Goals on the ${on}` });
+      await evaluate(`${button(".gswitch", "Grouped")}.click()`);
+      await waitFor("!!document.querySelector('[data-id=goal_search]')", { what: `Grouped on the ${on}` });
 
-      // The page: add a point, take it out, bring it back, tick the owner's check.
+      // The page: legacy ?goal= redirects to ?ws=; add a point, take it out, bring it back, tick the owner's check.
       await evaluate("localStorage.clear()"); // the other front's last look is kept per device
       await at("?mock=1&goals=1&goal=goal_search", "document.querySelectorAll('.gp [data-point]').length === 6");
+      await waitFor("location.search.includes('ws=goal_search')", { what: `?goal= redirect to ?ws= on the ${on}` });
       await evaluate(type(field, "The demo is recorded"));
       await waitFor(`!${button(".gp-f", "Add")}.disabled`);
       await evaluate(`${button(".gp-f", "Add")}.click()`);
@@ -10103,6 +10104,11 @@ section("V0.goals-client", async (h) => {
       check(edit.v === "my own words" && edit.on, `V0.goals-client ${on}: the lead's edit took the owner's words: ${JSON.stringify(edit)}`);
       await evaluate(`${button(".gp-e", "Save")}.click()`);
       await waitFor("!document.querySelector('.gp-e') && document.querySelector('.gp').textContent.includes('my own words')", { what: `the words kept as a new point on the ${on}` });
+      // Switch to Changes tab and Details tab (3-tab Workspace page).
+      await evaluate(`${button(".gl-tabs", "Changes")}.click()`);
+      await waitFor("!!document.querySelector('.ws-chg-tab, .gs-n')", { what: `Changes tab on the ${on}` });
+      await evaluate(`${button(".gl-tabs", "Details")}.click()`);
+      await waitFor("document.querySelectorAll('.gr [role=switch]').length === 3", { what: `Details tab on the ${on}` });
       // V0.goal-rules-client: a switch moves by a press and sends the owner's command; what a rule did is listed, waits
       // behind a press when it comes while the page is open, moves nothing, and a settle can be undone.
       const sw = (rule) => `document.querySelector('[data-rule=${rule}] [role=switch]')`;
@@ -10126,50 +10132,69 @@ section("V0.goals-client", async (h) => {
       await waitFor(`document.querySelectorAll('.ga li').length === 3 && !!${button(".ga", "Undo")}`, { what: `the new line on the ${on}` });
       await evaluate(`${button(".ga", "Undo")}.click()`);
       await waitFor(`!${button(".ga", "Undo")} && document.querySelectorAll('.ga li').length === 3`, { what: `the undone settle on the ${on}` });
-      // A point opens the thread behind it, and leaving the thread comes back.
+      // Back to Overview: a point opens the thread behind it, and leaving the thread comes back.
+      await evaluate(`${button(".gl-tabs", "Overview")}.click()`);
+      await waitFor("!!document.querySelector('[data-point=p2] button.gp-t')", { what: `Overview tab on the ${on}` });
       await evaluate("document.querySelector('[data-point=p2] button.gp-t').click()");
       await waitFor("location.search.includes('open=t_ask')", { what: `the thread behind a point on the ${on}` });
       if (phone) await evaluate("document.querySelector('.m-thread .m-tr1 button').click()");
       else await key("Escape");
-      await waitFor("location.search.includes('goal=goal_search') && !!document.querySelector('.gl')", { what: `back on the goal's page on the ${on}` });
-      check(await evaluate("document.querySelectorAll('.gn li').length > 0"), `V0.goals-client ${on}: opening a line emptied "Since you last looked"`);
+      await waitFor("location.search.includes('ws=goal_search') && !!document.querySelector('.gl')", { what: `back on the workspace page on the ${on}` });
+      // Since you last looked is a collapsed disclosure on Overview; opening it still holds the news.
+      await evaluate("document.querySelector('.ws-news-fold .ui-disc-btn').click()");
+      await waitFor("document.querySelectorAll('.ws-news-fold .gn li').length > 0", { what: `Since you last looked disclosure on the ${on}` });
 
       await evaluate("sessionStorage.clear()"); // the other front's round is kept per tab
-      // The round: the last card is the goal's. On the page: Finish and its undo.
+      // The round: the last card is the workspace's. On the page: Close and its undo.
       await at("?mock=1&calm=1&goals=1&round", "!!document.querySelector('.rd .gbar')");
       await evaluate(`${button(".rd", "Not yet")}.click()`);
       await waitFor("!!document.querySelector('.rd-end')", { what: `the end of the round on the ${on}` });
-      await at("?mock=1&calm=1&goals=1&goal=goal_flake", `!!${button(".gh", "Finish")}`);
-      await evaluate(`${button(".gh", "Finish")}.click()`);
-      await waitFor(`!!${button(".gh", "Reopen")} && !!(${toast})`, { what: `the finished goal on the ${on}` });
+      await at("?mock=1&calm=1&goals=1&ws=goal_flake", `!!${button(".gh", "Close")}`);
+      await evaluate(`${button(".gh", "Close")}.click()`);
+      await waitFor(`!!${button(".gh", "Reopen")} && !!(${toast})`, { what: `the closed workspace on the ${on}` });
       await evaluate(`(${toast}).click()`);
-      await waitFor(`!!${button(".gh", "Finish")}`, { what: `the goal open again on the ${on}` });
+      await waitFor(`!!${button(".gh", "Close")}`, { what: `the workspace open again on the ${on}` });
+
+      // Owner-led 0-thread 0-point multi-project workspace created via goal.create renders cleanly on desktop, 390px, and 360px.
+      if (phone) {
+        await openScreen({ url: "?mock=1&goals=1", ready: "!!document.querySelector('[data-id=goal_search]')" }, 360, 740);
+      } else {
+        await navigate(`${origin}/?mock=1&goals=1`, "!!document.querySelector('[data-id=goal_search]')");
+      }
+      await evaluate("window.__fyrGoal('goal.create', { title: 'Very long multi-repo workspace title for acme-wm and acme-bar coordination without truncation issues', lead: '', threads: [], projects: ['p_web', 'p_fyr'] })");
+      await waitFor("!!document.querySelector('[data-id=goal_new1]')", { what: `owner-led workspace row on the ${on}` });
+      const emptyRow = await evaluate("({ text: document.querySelector('[data-id=goal_new1]').textContent, bar: !!document.querySelector('[data-id=goal_new1] .gbar'), wide: document.documentElement.scrollWidth - innerWidth })");
+      check(!emptyRow.bar && emptyRow.text.includes("No threads yet") && emptyRow.wide <= 1, `V0.workspace-ux empty row ${on}: ${JSON.stringify(emptyRow)}`);
+      await evaluate("document.querySelector('[data-id=goal_new1]').click()");
+      await waitFor("!!document.querySelector('.gl-foot')", { what: `owner-led workspace page on the ${on}` });
+      const ownerLed = await evaluate("({ bar: !!document.querySelector('.gh .gbar'), doneWhen: !!document.querySelector('section[aria-label=\"Done when\"]'), foot: document.querySelector('.gl-foot')?.textContent ?? '', wide: document.documentElement.scrollWidth - innerWidth })");
+      check(!ownerLed.bar && !ownerLed.doneWhen && ownerLed.foot.includes("+ New thread") && ownerLed.foot.includes("Start lead") && ownerLed.wide <= 1, `V0.workspace-ux owner-led ${on}: ${JSON.stringify(ownerLed)}`);
 
       // The offer: after the third thread it started; No ends it.
       await at("?mock=1&open=t_w3", "!!document.querySelector('.th .convo, .m-thread .convo')");
-      check(await evaluate("!document.querySelector('.goffer')"), `V0.goals-client ${on}: a goal is offered after one thread`);
+      check(await evaluate("!document.querySelector('.goffer')"), `V0.goals-client ${on}: a workspace is offered after one thread`);
       await evaluate("window.__fyrThread('t_w1', { parent: 't_w3' }); window.__fyrThread('t_w4', { parent: 't_w3' })");
       await waitFor("!!document.querySelector('.goffer')", { what: `the offer on the ${on}` });
       await evaluate(`${button(".goffer", "No")}.click()`);
       await waitFor("!document.querySelector('.goffer')", { what: `the offer gone on the ${on}` });
       if (!phone) {
-        // A goal opened from the round goes back to it.
+        // A workspace opened from the round goes back to it.
         await evaluate("sessionStorage.clear()");
         await navigate(`${origin}/?mock=1&calm=1&goals=1&round`, "!!document.querySelector('.rd .gbar')");
         await evaluate("document.querySelector('.rd .rd-open').click()");
-        await waitFor("!!document.querySelector('.gl')", { what: "the goal opened from the round" });
+        await waitFor("!!document.querySelector('.gl')", { what: "the workspace opened from the round" });
         await key("Escape");
-        await waitFor("!!document.querySelector('.rd .gbar')", { what: "the round again after the goal" });
-        // e on a goal that still works warns before it stops anything.
-        await navigate(`${origin}/?mock=1&goals=1&goal=goal_search`, "!!document.querySelector('.gl')");
+        await waitFor("!!document.querySelector('.rd .gbar')", { what: "the round again after the workspace" });
+        // e on a workspace that still works warns before it stops anything.
+        await navigate(`${origin}/?mock=1&goals=1&ws=goal_search`, "!!document.querySelector('.gl')");
         await key("e");
-        await waitFor("[...document.querySelectorAll('.dlg, [role=dialog], [role=alertdialog]')].some((d) => d.textContent.includes('would stop'))", { what: "the warning before finishing a goal that works" });
-        // A thread settled from the goal's page gives the page back, and its run has stopped.
-        await navigate(`${origin}/?mock=1&goals=1&goal=goal_search`, "!!document.querySelector('.gl')");
+        await waitFor("[...document.querySelectorAll('.dlg, [role=dialog], [role=alertdialog]')].some((d) => d.textContent.includes('would stop'))", { what: "the warning before closing a workspace that works" });
+        // A thread settled from the workspace's page gives the page back, and its run has stopped.
+        await navigate(`${origin}/?mock=1&goals=1&ws=goal_search`, "!!document.querySelector('.gl')");
         await evaluate("document.querySelector('.gt [data-id=t_w2] .gt-b').click()");
         await waitFor("location.search.includes('open=t_w2')");
         await key("e");
-        await waitFor("location.search.includes('goal=goal_search')", { what: "the goal's page after its thread was settled" });
+        await waitFor("location.search.includes('ws=goal_search')", { what: "the workspace's page after its thread was settled" });
       }
     }
   } catch (e) {
@@ -10181,15 +10206,15 @@ section("V0.goals-client", async (h) => {
 // several threads shows them in place, and the lead's words are there; a point that gets done keeps its place.
 section("V0.goal-progress", async (h) => {
   const { openScreen, navigate, evaluate, waitFor } = h;
-  const url = "?mock=rail&goals=big&goal=goal_big";
-  const ready = "document.querySelectorAll('.gfold').length === 2";
+  const url = "?mock=rail&goals=big&ws=goal_big";
+  const ready = "document.querySelectorAll('.gfold').length === 3";
   const fold = (word) => `[...document.querySelectorAll('.gfold button')].find((b) => b.textContent.includes('${word}'))`;
   try {
     for (const phone of [false, true]) {
       const on = phone ? "phone" : "desktop";
       await (phone ? openScreen({ url, ready }, 390, 844) : navigate(`${origin}/${url}`, ready));
       const at = await evaluate("({ points: document.querySelectorAll('.gp [data-point]').length, rows: document.querySelectorAll('.gt [data-id]').length, says: document.querySelector('.gl-say')?.textContent ?? '', head: document.querySelector('.gh-w').textContent, stuck: document.querySelector('[data-point=p6]').textContent, wide: document.querySelector('.gl-b').scrollWidth - document.querySelector('.gl-b').clientWidth, low: [...document.querySelectorAll('.gfold button')].some((b) => b.offsetHeight < 44) })");
-      check(at.points === 8 && at.rows === 6 && at.says.includes("8 of 11 points are close") && at.head.startsWith("3 of 11 done · 1 choice") && at.stuck.includes("Fyr has seen no merge") && at.wide <= 0 && !(phone && at.low), `V0.goal-progress ${on}: ${JSON.stringify(at)}`);
+      check(at.points === 8 && at.rows === 6 && at.says.includes("8 of 11 points are close") && at.head.includes("1 choice") && at.head.includes("3 of 11 done") && at.stuck.includes("Fyr has seen no merge") && at.wide <= 0 && !(phone && at.low), `V0.goal-progress ${on}: ${JSON.stringify(at)}`);
       await evaluate("document.querySelector('[data-point=p2] .gp-t').click()");
       await waitFor("document.querySelectorAll('[data-point=p2] .gt li').length === 7", { what: `the threads behind a point on the ${on}` });
       await evaluate(`${fold("done")}.click()`);
@@ -10215,7 +10240,7 @@ section("V0.one-needs-count", async (h) => {
   const click = (sel, word) => evaluate(`[...document.querySelectorAll('${sel}')].find((b) => b.textContent.trim().startsWith('${word}')).click()`);
   try {
     for (const phone of [false, true])
-      for (const [view, want] of [["Goals", 8], ["All threads", 7]]) {
+      for (const [view, want] of [["Grouped", 8], ["All threads", 7]]) {
         const ctx = `V0.one-needs-count ${phone ? "phone" : "desktop"}, ${view}`;
         const at = (url, ready) => (phone ? openScreen({ url, ready }, 390, 844) : navigate(`${origin}/${url}`, ready));
         await at("?mock=1&goals=1", "!!document.querySelector('.gswitch')");

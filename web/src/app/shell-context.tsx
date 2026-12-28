@@ -166,8 +166,8 @@ export interface InboxSlice {
     openProject(id: string, focus?: string): void;
   };
   list: ListState;
-  /** V0.round: the round, and starting one */
-  round: { view: RoundView; start(): void };
+  /** V0.round, V0.workspace-ux: the round, and starting one (optionally scoped to one workspace) */
+  round: { view: RoundView; start(workspaceId?: string): void };
 }
 
 /** Every slice in one object: what ShellProvider takes. */

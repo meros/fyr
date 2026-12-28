@@ -15,6 +15,7 @@ import { effortsFor } from "../providers/providers.ts";
 import type { Quota } from "../providers/quota.ts";
 import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
+import type { Goal, HostCapabilities } from "../goals/goal-decode.ts";
 import { sendArgs, type Chip } from "../thread/attach.ts";
 import { baseName } from "../projects/paths.ts";
 
@@ -36,8 +37,12 @@ export interface NewThreadArgs {
   effort?: string;
   /** V0.132: the host it starts on (slice 2b: always named, by install id) */
   host?: HostId;
-  /** V0.goals-client: it leads a goal made with it */
-  goal?: boolean;
+  /** V0.goals-client, V0.workspace-ux: starts a new workspace with this thread as Lead */
+  goal?: boolean | { title?: string; projects?: string[] };
+  /** V0.workspace-ux: joins an existing workspace on creation */
+  goalId?: string;
+  /** V0.workspace-ux: joins an existing owner-led workspace as Lead */
+  asLead?: boolean;
 }
 
 // ---- the one remembered-defaults record ----
@@ -100,6 +105,30 @@ export function saveRemembered(kv: KeyValue | null, r: Remembered): void {
   }
 }
 
+/** V0.workspace-ux: last-used project per workspace for 1-tap project pills in NewThreadFormView. */
+export const WS_PROJECT_KEY = "fyr.wsProject";
+
+export function loadWsProject(kv: KeyValue | null, wsId: string): string | undefined {
+  if (!kv || !wsId) return undefined;
+  try {
+    const j = parse(kv.getItem(WS_PROJECT_KEY));
+    return str(j[wsId]);
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveWsProject(kv: KeyValue | null, wsId: string, projectId: string): void {
+  if (!kv || !wsId || !projectId) return;
+  try {
+    const j = parse(kv.getItem(WS_PROJECT_KEY));
+    const entries = Object.entries(j).filter(([k, v]) => k !== wsId && typeof v === "string");
+    kv.setItem(WS_PROJECT_KEY, JSON.stringify(Object.fromEntries([[wsId, projectId], ...entries.slice(0, 49)])));
+  } catch {
+    /* storage blocked */
+  }
+}
+
 // ---- the form ----
 
 export interface FormCtx {
@@ -112,6 +141,10 @@ export interface FormCtx {
   quotas?: Quota[];
   /** Decision 0046, V0.provider-pick: host threads for live loadByAccount */
   threads?: Thread[];
+  /** V0.workspace-ux: existing workspaces for learning multi-project favorites */
+  goals?: readonly Goal[];
+  /** V0.workspace-core: host capabilities by install id for rolling-upgrade checks */
+  capabilities?: Record<string, HostCapabilities>;
   /** Decision 0046, V0.provider-pick: host-aligned clock ms (defaults to Date.now()) */
   now?: number;
   /** Decision 0047: replicated project groups, for group-inherited provider policies and StrictProviders */
@@ -123,6 +156,8 @@ export interface FormCtx {
 export interface NewThreadForm {
   /** undefined: No project; null: not chosen yet (the projects may still be loading) */
   projectId: string | undefined | null;
+  /** V0.workspace-ux: ordered selected project IDs in Workspace mode (multi-select) */
+  workspaceProjects?: string[];
   /** a project made in this form, until the host's copy arrives (V0.30) */
   made: Project | null;
   /** the project list is open */
@@ -237,7 +272,20 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
   const back = mine?.project && (mine.project.id === undefined || list.some((x) => x.id === mine.project!.id)) ? mine.project : undefined;
   // V0.dialogs-review (12): the New project step stays open with its name; only its folder, a path on the other
   // host, goes. `reset` says what went.
-  let next: NewThreadForm = { ...f, host, byHost, picked: mine?.picked ?? "", draft: f.draft ? { name: f.draft.name, folder: "", ...(f.draft.groupId ? { groupId: f.draft.groupId } : {}) } : null, picking: false };
+  // V0.workspace-ux: map multi-select workspaceProjects onto the new host via Link where possible.
+  const mappedWsProjects = (f.workspaceProjects ?? []).flatMap((pid) => {
+    const m = memberOn(findProject(ctx.projects, pid), host);
+    return m?.id ? [m.id] : [];
+  });
+  let next: NewThreadForm = {
+    ...f,
+    host,
+    byHost,
+    picked: mine?.picked ?? "",
+    draft: f.draft ? { name: f.draft.name, folder: "", ...(f.draft.groupId ? { groupId: f.draft.groupId } : {}) } : null,
+    picking: false,
+    ...(f.workspaceProjects ? { workspaceProjects: mappedWsProjects } : {}),
+  };
   let own = !!back;
   if (back) next = { ...next, projectId: back.id };
   else if (f.projectId !== undefined) {
@@ -461,6 +509,31 @@ export function pickModel(f: NewThreadForm, profile: string, model: string): New
   return { ...f, profile, model, note: "" };
 }
 
+/** V0.workspace-ux: effective ordered project IDs selected in Workspace mode on the form's host. */
+export function workspaceProjectIds(f: NewThreadForm): string[] {
+  if (f.workspaceProjects) return f.workspaceProjects;
+  return f.projectId ? [f.projectId] : [];
+}
+
+/** V0.workspace-ux: toggle a project in Workspace mode multi-select, keeping projectId synced to workspaceProjects[0]
+ *  so Lead folder & provider defaults follow ws.Projects[0]. */
+export function toggleWorkspaceProject(f: NewThreadForm, pr: Project, ctx: FormCtx, last: Remembered = {}): NewThreadForm {
+  if (!pr.id) return f;
+  const cur = workspaceProjectIds(f);
+  const nextIds = cur.includes(pr.id) ? cur.filter((id) => id !== pr.id) : [...cur, pr.id];
+  const first = nextIds.length ? formProjects(f, ctx).find((x) => x.id === nextIds[0]) ?? null : null;
+  const chosen = chooseProject({ ...f, workspaceProjects: nextIds }, first, ctx, last);
+  return { ...chosen, picking: f.picking, workspaceProjects: nextIds, hand: { ...chosen.hand, project: true } };
+}
+
+/** V0.workspace-ux: set exact ordered project IDs in Workspace mode (e.g. from a learned multi-project favorite). */
+export function setWorkspaceProjects(f: NewThreadForm, ids: readonly string[], ctx: FormCtx, last: Remembered = {}): NewThreadForm {
+  const uniq = [...new Set(ids.filter(Boolean))];
+  const first = uniq.length ? formProjects(f, ctx).find((x) => x.id === uniq[0]) ?? null : null;
+  const chosen = chooseProject({ ...f, workspaceProjects: uniq }, first, ctx, last);
+  return { ...chosen, workspaceProjects: uniq, hand: { ...chosen.hand, project: true } };
+}
+
 /** V0.63: a project made in the form is picked at once. V0.dialogs-review: it is the owner's pick by hand, whichever
  *  button made it (the step's own, or Start with the step open), so the draft keeps it (`draftOf`): a thread that
  *  then fails to start is not filed in the default project the next time. */
@@ -468,12 +541,27 @@ export function madeProject(f: NewThreadForm, id: string, name: string, folder: 
   const on = formHost(f, ctx);
   const np: Project = { ...localProject(id, name, folder, groupId), ...(on ? { hostId: on, host: ctx.hosts?.find((h) => h.id === on)?.name } : {}) }; // V0.132: made on the form's host
   const next = chooseProject({ ...f, made: np, draft: null }, np, { ...ctx, projects: [...ctx.projects.filter((x) => x.id !== id), np] });
-  return { ...next, hand: { ...next.hand, project: true } };
+  const wsProjects = f.goal ? [...new Set([...workspaceProjectIds(f), id])] : f.workspaceProjects;
+  return { ...next, ...(wsProjects ? { workspaceProjects: wsProjects } : {}), hand: { ...next.hand, project: true } };
 }
 
 /** What thread.create gets; `pid` is the project (made just now when the New project step was open). */
-export function createArgs(f: NewThreadForm, ctx: FormCtx, send: { text: string; attachments?: string[] }, pid: string | undefined, effort?: string): NewThreadArgs {
+export function createArgs(
+  f: NewThreadForm,
+  ctx: FormCtx,
+  send: { text: string; attachments?: string[] },
+  pid: string | undefined,
+  effort?: string,
+  opts?: { canWorkspaces?: boolean; goalId?: string; asLead?: boolean },
+): NewThreadArgs {
   const m = makingProject(f);
+  const wsProjects = f.goal ? [...new Set([...workspaceProjectIds(f), ...(pid ? [pid] : [])])] : [];
+  const effectivePid = f.goal && wsProjects.length ? wsProjects[0] : pid;
+  const goalArg: NewThreadArgs["goal"] = !f.goal
+    ? undefined
+    : opts?.canWorkspaces && (wsProjects.length > 0 || f.title.trim())
+      ? { ...(f.title.trim() ? { title: f.title.trim() } : {}), ...(wsProjects.length ? { projects: wsProjects } : {}) }
+      : true;
   return {
     cwd: m && !f.picked ? m.folder || undefined : formFolder(f, ctx).cwd,
     text: send.text,
@@ -482,9 +570,11 @@ export function createArgs(f: NewThreadForm, ctx: FormCtx, send: { text: string;
     model: f.model,
     effort: f.effortPick && effort ? effort : undefined,
     title: f.title.trim() || undefined,
-    projectId: pid,
+    projectId: effectivePid,
     view: f.liveView || undefined,
-    ...(f.goal ? { goal: true } : {}),
+    ...(goalArg !== undefined ? { goal: goalArg } : {}),
+    ...(opts?.goalId ? { goalId: opts.goalId } : {}),
+    ...(opts?.asLead ? { asLead: true } : {}),
     host: formHost(f, ctx),
   };
 }
@@ -730,15 +820,15 @@ export const DRAFT_ENTER_NOTE = "This is the draft, unchanged. Press Enter again
 // ---- V0.dialogs-review: the form's words, one spelling for the desktop dialog and the phone screen ----
 
 /** The prompt's placeholder; "the agent", never a provider's name (the provider is a choice of this form). */
-export function promptPlaceholder(hasFiles: boolean, goal = false): string {
-  if (goal) return "What do you want done?";
+export function promptPlaceholder(hasFiles: boolean, goal = false, canWorkspaces = false): string {
+  if (goal) return canWorkspaces ? "Optional — leave empty for an owner-led workspace, or write a prompt to start a lead" : "What do you want done?";
   return hasFiles ? "Add a note (optional)" : "What should the agent do?";
 }
 
-/** V0.goals-client: what starting a goal means, shown once Goal is chosen. */
-export const GOAL_HELP = "One thread leads it, writes a short “done when” list from your words and starts others when it needs to. You get one row in the inbox.";
-/** Why Start is off for a goal with no words: its list comes from them. */
-export const GOAL_EMPTY = "Say what you want done: the goal's list comes from your words.";
+/** V0.workspace-ux (decision 0054): 1-line finishability framing in Workspace mode. */
+export const GOAL_HELP = "For one focused effort — close when done.";
+/** Why Start is off for a workspace with no words on an older host without capabilities.workspaces. */
+export const GOAL_EMPTY = "Say what you want done to start a workspace on this host.";
 
 /** What Live view does, as text beside the box on both fronts (a tooltip does not exist on a phone). */
 export const LIVE_VIEW_HELP = "The agent keeps a page of its state pinned above the conversation.";

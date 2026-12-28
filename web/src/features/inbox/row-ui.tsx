@@ -14,7 +14,7 @@ import type { Api } from "../../api/contract.ts";
 import { waits, type HeavyEntry } from "../hosts/heavy-queue.ts";
 import { ThreadHeavy } from "../hosts/heavy-queue-ui.tsx";
 import { RowUndeclared, useRowUndeclared } from "../hosts/undeclared-ui.tsx";
-import { RowProject, RowProjectName, StartedBy } from "../projects/project-ui.tsx";
+import { RowProject, RowProjectName, StartedBy, ThreadsContext } from "../projects/project-ui.tsx";
 import { ProfilesContext, UsualContext, useHosts } from "../hosts/host-pick-ui.tsx";
 import { HostMark } from "../hosts/host-mark-ui.tsx";
 import { rowProvider } from "../hosts/hosts.ts";
@@ -32,7 +32,7 @@ import { groupTasks, workingLine } from "../thread/tasks.ts";
 import { WakeChip } from "../thread/wake-ui.tsx";
 import { DeliveryChip, hasDelivery } from "../thread/delivery-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
-import { goalDoneText, goalNeedsText, type Goal } from "../goals/goals.ts";
+import { goalDoneShort, goalNeedsText, workspaceMetaLine, type Goal } from "../goals/goals.ts";
 import { GoalBar } from "../goals/goal-bar-ui.tsx";
 import { useFront } from "../../app/front.ts";
 
@@ -290,13 +290,27 @@ export function ThreadRow(p: ThreadRowProps) {
   return p.t.goal ? <GoalRow {...p} g={p.t.goal} /> : <PlainRow {...p} />;
 }
 
-/** V0.goals-client: a goal's one row, the same shape in every section and on both fronts: its title, what it needs or
- *  what moves, "4 of 6 done", and a thin bar with a segment per point. It stands in place of its threads' rows. */
+/** V0.workspace-ux (decision 0054, INFORMATION.md Rule 12): a 360px/390px-safe, uniform 3-line WorkspaceRow:
+ *  - Row 1: [StateIcon] + fixed 18px workspace mark + full-width title + [Age] (never 3 stacked icons eating title width).
+ *  - Row 2 (subject FIRST): `<subject> · <count>` so 360px truncation never clips the subject into an orphan count.
+ *  - Row 3 (uniform slot): thin GoalBar + `4/6` when points exist, else quiet single-line metadata (`acme-wm · acme-bar · 2 ready to merge`). */
+const WS_MARK = (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+);
+
 function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowProps & { g: Goal }) {
   const st = t.attention.state;
   const host = rowHost(t, useHosts().hosts);
   const needs = goalNeedsText(g);
   const line = t.attention.reason;
+  const allThreads = useContext(ThreadsContext);
+  const { projects } = useDirectory();
+  const hasPoints = g.points.length > 0;
   return (
     <div {...attrs} class={`rw grow${st === "done" ? " dn" : ""}${guest ? " guest" : ""}${extra}`}>
       {lead ?? (
@@ -304,7 +318,14 @@ function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowPr
           <StateIcon state={st} />
         </span>
       )}
-      <RowHead t={t} />
+      <span class={`hd wshd${t.title ? "" : " untitled"}`} style={{ "--ri": "18px" }}>
+        <span class="rpi wsmark" aria-hidden="true">
+          {WS_MARK}
+        </span>
+        <span class="t" title={t.title}>
+          {t.title || "Untitled"}
+        </span>
+      </span>
       <RowAge host={host} when={relTime(t.activityAt ?? t.updatedAt, now)} />
       <span class="m">
         <span class="ell">
@@ -312,9 +333,17 @@ function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowPr
           {pre}
           {line && (needs ? <b class={stateClass(st)}>{line}</b> : line)}
         </span>
-        <span class="gdone tnum">{goalDoneText(g)}</span>
       </span>
-      <GoalBar g={g} />
+      <span class="ws-r3">
+        {hasPoints ? (
+          <>
+            <GoalBar g={g} />
+            <span class="gdone tnum">{goalDoneShort(g)}</span>
+          </>
+        ) : (
+          <span class="ws-meta ell">{workspaceMetaLine(g, allThreads, projects)}</span>
+        )}
+      </span>
     </div>
   );
 }
@@ -460,7 +489,7 @@ function needButton(change: Change, need: ChangeNeed): string {
   return need.cause === "ask" || canMerge ? needLook(need).button : "";
 }
 
-function NeedButton({ t, change, need }: { t: Thread; change: Change; need: ChangeNeed }) {
+export function NeedButton({ t, change, need }: { t: Thread; change: Change; need: ChangeNeed }) {
   const api = useApi();
   const askMerge = useMerge();
   const look = needLook(need);

@@ -11,6 +11,7 @@ import { rowProjectName } from "../inbox/rows.ts";
 import { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory } from "../thread/thread-context.ts";
 import { ThreadText } from "../thread/thread-links-ui.tsx";
 import { CheckIcon, Chevron } from "../../ui/Glyphs.tsx";
+import { Button } from "../../ui/index.ts";
 import { firstLine } from "../../ui/format.ts";
 
 export { DirectoryContext, ThreadsContext, ThreadTitlesContext, useDirectory, type Directory };
@@ -173,7 +174,34 @@ interface NewRow {
  *  V0.dialogs-review (2): under typed text the matches come first and New project “text” after them, so the first row
  *  is what Enter takes (projects.ts `enterAction`). `initialQuery` is the search's text when the list opens (the name
  *  typed in the New project step, after Back from it). */
-export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus, newRow, extra, initialQuery = "" }: { projects: Project[]; selectedId?: string | null; onPick(p: Project | null): void; allLabel?: string; autoFocus?: boolean; newRow?: NewRow; extra?: ComponentChildren; initialQuery?: string }) {
+export function ProjectList({
+  projects,
+  selectedId,
+  selectedIds,
+  multi,
+  onPick,
+  onToggle,
+  onDone,
+  allLabel,
+  autoFocus,
+  newRow,
+  extra,
+  initialQuery = "",
+}: {
+  projects: Project[];
+  selectedId?: string | null;
+  /** V0.workspace-ux: ordered selected project IDs in multi-select mode */
+  selectedIds?: readonly string[];
+  multi?: boolean;
+  onPick(p: Project | null): void;
+  onToggle?(p: Project): void;
+  onDone?(): void;
+  allLabel?: string;
+  autoFocus?: boolean;
+  newRow?: NewRow;
+  extra?: ComponentChildren;
+  initialQuery?: string;
+}) {
   const [q, setQ] = useState(initialQuery);
   const ref = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -205,10 +233,13 @@ export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus,
   // Keyboard: Enter in the search takes the first row under typed text (a match, else New project); arrows walk the
   // rows and back to the search.
   const options = () => [...(box.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+  const pickedSet = multi ? new Set(selectedIds ?? []) : null;
+  const isSelected = (p: Project) => (pickedSet ? !!p.id && pickedSet.has(p.id) : !!selectedId && p.id === selectedId);
+  const pickRow = (p: Project) => (multi && onToggle ? onToggle(p) : onPick(p));
   const onSearchKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && act) {
       e.preventDefault();
-      if ("pick" in act) onPick(act.pick);
+      if ("pick" in act) pickRow(act.pick);
       else newRow?.onNew(act.create);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -226,9 +257,9 @@ export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus,
   return (
     <div class="plist">
       <input ref={ref} class="pq" type="search" placeholder={newRow ? "Search, or name a new project" : "Search projects"} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={onSearchKey} aria-label="Search projects" autocapitalize="off" />
-      <div class="pls" role="listbox" ref={box} onKeyDown={onListKey}>
+      <div class="pls" role="listbox" aria-multiselectable={multi || undefined} ref={box} onKeyDown={onListKey}>
         {!typed && newItem}
-        {allLabel && !q && (
+        {allLabel && !q && !multi && (
           <button class={`pli none${!selectedId ? " on" : ""}`} role="option" aria-selected={!selectedId} onClick={() => onPick(null)}>
             <span class="pi all" />
             <span class="plt">
@@ -237,21 +268,32 @@ export function ProjectList({ projects, selectedId, onPick, allLabel, autoFocus,
             {!selectedId && <span class="plc"><CheckIcon /></span>}
           </button>
         )}
-        {list.map((p) => (
-          <button class={`pli${selectedId && p.id === selectedId ? " on" : ""}${takes(p) ? " ent" : ""}`} role="option" aria-selected={!!selectedId && p.id === selectedId} style={{ "--pc": colorVar(p.color, p.name) }} onClick={() => onPick(p)}>
-            <ProjectIcon project={p} name={p.name} size={28} />
-            <span class="plt">
-              <span class="ell pln">{p.name}</span>
-              <span class="ell pls2">{projectSubtitle(p)}</span>
-            </span>
-            {/* the count says what it counts (a bare number beside a keyboard-driven list reads as a key) */}
-            {takes(p) ? <kbd class="plk">⏎</kbd> : selectedId && p.id === selectedId ? <span class="plc"><CheckIcon /></span> : p.threads ? <span class="plc">{p.threads} {p.threads === 1 ? "thread" : "threads"}</span> : null}
-          </button>
-        ))}
+        {list.map((p) => {
+          const on = isSelected(p);
+          return (
+            <button key={p.id ?? p.name} class={`pli${on ? " on" : ""}${takes(p) ? " ent" : ""}`} role="option" aria-selected={on} style={{ "--pc": colorVar(p.color, p.name) }} onClick={() => pickRow(p)}>
+              <ProjectIcon project={p} name={p.name} size={28} />
+              <span class="plt">
+                <span class="ell pln">{p.name}</span>
+                <span class="ell pls2">{projectSubtitle(p)}</span>
+              </span>
+              {/* the count says what it counts (a bare number beside a keyboard-driven list reads as a key) */}
+              {takes(p) && !multi ? <kbd class="plk">⏎</kbd> : on ? <span class="plc"><CheckIcon /></span> : p.threads ? <span class="plc">{p.threads} {p.threads === 1 ? "thread" : "threads"}</span> : null}
+            </button>
+          );
+        })}
         {typed && newItem}
         {!list.length && !newRow && <div class="plempty">No project matches “{q}”.</div>}
         {extra}
       </div>
+      {multi && onDone && (
+        <div class="pl-foot">
+          <span class="pl-foot-n">{pickedSet!.size ? `${pickedSet!.size} selected` : "None selected"}</span>
+          <Button variant="primary" size="sm" onClick={onDone}>
+            Done
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
