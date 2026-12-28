@@ -21,14 +21,15 @@ export function MNew(p: { goalId?: string; asLead?: boolean }) {
       hosts={store.hostList}
       threads={Object.values(store.threads)}
       goals={store.goals}
+      stacks={store.stacks}
       capabilities={capabilities}
       projectFilter={filters.sel.project}
       clockOffset={store.clockOffset}
       workspace={wsGoal ? { goal: wsGoal, asLead: p.asLead } : undefined}
       onClose={nav.back}
       onCreate={actions.create}
-      onCreateWorkspace={async (host, title, projects) => {
-        const id = await goals.createWorkspace(host, title, projects);
+      onCreateWorkspace={async (host, title, projects, stackId) => {
+        const id = await goals.createWorkspace(host, title, projects, stackId);
         if (!id) return "Could not create the workspace";
         nav.replace({ screen: { name: "goal", id }, sheet: null });
         return null;

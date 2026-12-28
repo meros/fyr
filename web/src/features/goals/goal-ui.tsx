@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useGoals, goalMenuEntries, type GoalAct } from "../../app/app-goals.tsx";
 import { useInbox } from "../../app/shell-context.tsx";
 import { useApi } from "../../api/api-context.ts";
+import { useHosts } from "../hosts/host-pick-ui.tsx";
+import type { HostInfo } from "../hosts/hosts.ts";
 import { Composer, PhoneComposer } from "../thread/composer.tsx";
 import type { ThreadCommands } from "../../state/commands.ts";
 import { whenLabel } from "../../ui/format.ts";
@@ -28,12 +30,20 @@ import {
   goalLine,
   goalThreads,
   looksWith,
+  tryButtonLabel,
+  tryRunSummary,
   workspaceCandidates,
+  workspaceLiveLabel,
   workspacePrimaryAction,
   workspaceProjectNames,
   type Goal,
   type GoalPoint,
+  type TryProblem,
 } from "./goals.ts";
+import { shipCandidates } from "./ship.ts";
+import { ShipSheetOverlay } from "./ship-ui.tsx";
+import { SaveStackOverlay } from "./stack-save-ui.tsx";
+import { stackSummary, type Stack } from "../projects/stacks.ts";
 import { goalNews, newsLines } from "./goal-news.ts";
 import { leadSays, pointLine, pointRunProofs, pointThreads, threadLine } from "./goal-lines.ts";
 import { lookWindow } from "../inbox/home.ts";
@@ -55,7 +65,7 @@ import { baseName } from "../projects/paths.ts";
 import { useAsk } from "../../ui/confirm-ui.tsx";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
-import { AnchoredOverlay, Button, Input, NoticeBar, SegmentedControl, cx } from "../../ui/index.ts";
+import { AnchoredOverlay, Button, Callout, CodeWell, Input, NoticeBar, SegmentedControl, cx } from "../../ui/index.ts";
 import { Disclosure } from "../../ui/Disclosure.tsx";
 import { Overlay } from "../../ui/Overlay.tsx";
 import { useFront } from "../../app/front.ts";
@@ -528,18 +538,244 @@ function workspaceChanges(g: Goal, threads: Record<string, Thread>, projects: Pr
   return boardItems(mine, projects, { settled: true });
 }
 
-function WorkspaceChanges({ g, items, projects, commands }: { g: Goal; items: BoardItem[]; projects: Project[]; commands: ThreadCommands }) {
+/** Inline dirty / conflict / error callout after a workspace.try press (never steals focus per SPEC U26). */
+function TryProblemCallout({
+  problem,
+  busy,
+  onAskCommit,
+  onBuildHead,
+  onDismiss,
+}: {
+  problem: TryProblem;
+  busy: boolean;
+  onAskCommit(threadId: string, branch: string): Promise<boolean>;
+  onBuildHead(): void;
+  onDismiss(): void;
+}) {
+  const { phone } = useFront();
+  const [asked, setAsked] = useState<ReadonlySet<string>>(() => new Set());
+  const [asking, setAsking] = useState<string | null>(null);
+
+  const askOne = async (threadId: string, branch: string) => {
+    if (asking) return;
+    setAsking(threadId + ":" + branch);
+    const ok = await onAskCommit(threadId, branch);
+    setAsking(null);
+    if (ok) setAsked((s) => new Set(s).add(threadId + ":" + branch));
+  };
+
+  if (problem.kind === "dirty") {
+    const single = !problem.multiBranch && problem.dirty.length === 1 ? problem.dirty[0] : null;
+    return (
+      <Callout tone={problem.multiBranch ? "err" : "beam"} role="alert" class="ws-try-prob">
+        <div class="ws-try-prob-h">
+          <span>{problem.message}</span>
+          <button type="button" class="ws-try-x" aria-label="Dismiss warning" onClick={onDismiss}>
+            <CloseIcon />
+          </button>
+        </div>
+        {problem.dirty.length > 0 && (
+          <ul class="ws-try-list">
+            {problem.dirty.map((d) => {
+              const key = `${d.threadId ?? ""}:${d.branch}`;
+              const wasAsked = asked.has(key);
+              const label = d.projectName ? `${d.projectName} (${d.branch})` : d.branch;
+              return (
+                <li key={key} class="ws-try-item">
+                  <span class="ell">
+                    <b>{label}</b>
+                    {d.dirtyFiles > 0 ? ` · ${d.dirtyFiles} ${d.dirtyFiles === 1 ? "uncommitted file" : "uncommitted files"}` : ""}
+                  </span>
+                  {d.threadId && (
+                    <Button
+                      size={phone ? undefined : "xs"}
+                      variant="ghost"
+                      loading={asking === key}
+                      disabled={asking !== null || wasAsked}
+                      onClick={() => void askOne(d.threadId!, d.branch)}
+                    >
+                      {wasAsked ? "Asked to commit" : "Ask thread to commit"}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {single && (
+          <div class="ws-try-acts">
+            <Button size={phone ? undefined : "sm"} loading={busy} disabled={busy} onClick={onBuildHead}>
+              Build HEAD anyway
+            </Button>
+          </div>
+        )}
+      </Callout>
+    );
+  }
+
+  if (problem.kind === "conflict") {
+    return (
+      <Callout tone="err" role="alert" class="ws-try-prob">
+        <div class="ws-try-prob-h">
+          <span>{problem.message}</span>
+          <button type="button" class="ws-try-x" aria-label="Dismiss error" onClick={onDismiss}>
+            <CloseIcon />
+          </button>
+        </div>
+        {(problem.branchA || problem.branchB) && (
+          <p class="gs-n">
+            {[problem.project, problem.branchA && problem.branchB ? `${problem.branchA} ↔ ${problem.branchB}` : problem.branchA || problem.branchB].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        {problem.conflictedFiles.length > 0 && (
+          <ul class="ws-try-files mono">
+            {problem.conflictedFiles.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        )}
+      </Callout>
+    );
+  }
+
+  return (
+    <Callout tone="err" role="alert" class="ws-try-prob">
+      <div class="ws-try-prob-h">
+        <span>{problem.message}</span>
+        <button type="button" class="ws-try-x" aria-label="Dismiss error" onClick={onDismiss}>
+          <CloseIcon />
+        </button>
+      </div>
+    </Callout>
+  );
+}
+
+/** Local integration strip on the Changes tab: live status, Try / Rollback buttons, and collapsible TryRun output
+ *  (folded by default once done per INFORMATION.md Rule 7). */
+function TrySection({
+  g,
+  stack,
+  hosts,
+  now,
+  tryBusy,
+  rollbackBusy,
+  onTry,
+  onRollback,
+}: {
+  g: Goal;
+  stack?: Stack;
+  hosts: readonly HostInfo[];
+  now: number;
+  tryBusy: boolean;
+  rollbackBusy: boolean;
+  onTry(): void;
+  onRollback(): void;
+}) {
+  const { phone } = useFront();
+  const goals = useGoals();
+  const liveText = workspaceLiveLabel(g, hosts, false);
+  const tr = g.tryRun;
+  const canTry = !g.finishedAt && !!(stack?.tryCmd && stack.tryAllowed);
+  const needsTryApproval = !g.finishedAt && !!(stack?.tryCmd && !stack.tryAllowed);
+  const canRollback = !g.finishedAt && !!g.liveSlot && !!(stack?.rollbackCmd && stack.rollbackAllowed);
+  if (!stack && !g.liveSlot && !tr) return null;
+
+  return (
+    <section class="gs ws-try-sec" aria-label="Local build">
+      <div class="ws-try-bar">
+        <div class="ws-try-info">
+          <span class={cx("ws-try-st", g.liveSlot && "live", !!g.liveSlot?.movedBranches && "stale")}>
+            {liveText || (stack ? `${stack.name} · not live` : "Local build")}
+          </span>
+          {needsTryApproval && stack && (
+            <button type="button" class="lnk ws-try-lnk" onClick={() => goals.openStack(stack.id)}>
+              Allow try command in Settings
+            </button>
+          )}
+        </div>
+        <div class="ws-try-btns">
+          {canTry && (
+            <Button
+              size={phone ? undefined : "sm"}
+              loading={tryBusy || (tr?.running && tr.kind === "try")}
+              disabled={tryBusy || !!tr?.running}
+              onClick={onTry}
+            >
+              {tryButtonLabel(g)}
+            </Button>
+          )}
+          {canRollback && (
+            <Button
+              variant="ghost"
+              size={phone ? undefined : "sm"}
+              loading={rollbackBusy || (tr?.running && tr.kind === "rollback")}
+              disabled={rollbackBusy || !!tr?.running}
+              onClick={onRollback}
+            >
+              {tr?.running && tr.kind === "rollback" ? "Rolling back…" : "Rollback"}
+            </Button>
+          )}
+        </div>
+      </div>
+      {tr && (
+        <Disclosure
+          key={`${tr.kind}:${tr.at}:${tr.running ? "live" : "done"}`}
+          defaultOpen={!!tr.running}
+          class={cx("gfold ws-try-out", !tr.running && !tr.ok && "bad")}
+          summary={<span class={cx(!tr.running && !tr.ok && "ws-try-fail")}>{tryRunSummary(tr, now)}</span>}
+        >
+          <div class="ws-try-out-b">
+            {tr.error && <div class="ws-err">{tr.error}</div>}
+            {tr.output ? <CodeWell class="offout">{tr.output}</CodeWell> : <p class="gs-n">{tr.running ? "Waiting for output…" : "No output."}</p>}
+          </div>
+        </Disclosure>
+      )}
+    </section>
+  );
+}
+
+function WorkspaceChanges({
+  g,
+  items,
+  threads,
+  projects,
+  hosts,
+  stack,
+  now,
+  commands,
+  tryBusy,
+  rollbackBusy,
+  onTry,
+  onRollback,
+  onOpenShip,
+}: {
+  g: Goal;
+  items: BoardItem[];
+  threads: Record<string, Thread>;
+  projects: Project[];
+  hosts: readonly HostInfo[];
+  stack?: Stack;
+  now: number;
+  commands: ThreadCommands;
+  tryBusy: boolean;
+  rollbackBusy: boolean;
+  onTry(): void;
+  onRollback(): void;
+  onOpenShip(): void;
+}) {
   const { phone } = useFront();
   const goals = useGoals();
   const api = useApi();
   const ask = useAsk();
   const ready = useMemo(() => greenMerges(items), [items]);
+  const shippable = useMemo(() => shipCandidates(g, threads, projects, stack), [g, threads, projects, stack]);
   const [merging, setMerging] = useState(false);
   const [mergeErrs, setMergeErrs] = useState<Record<string, string>>({});
 
   const groups = useMemo(() => {
     const order = new Map<string, number>();
-    g.projects.forEach((pid, idx) => {
+    const orderedIds = stack?.projects.length ? stack.projects.map((sp) => sp.projectId) : g.projects;
+    orderedIds.forEach((pid, idx) => {
       const p = findProject(projects, pid) ?? recordOf(projects, pid);
       if (p?.id) order.set(p.id, idx);
     });
@@ -559,7 +795,7 @@ function WorkspaceChanges({ g, items, projects, commands }: { g: Goal; items: Bo
       const ob = order.get(b.key) ?? 1e6;
       return oa - ob || a.name.localeCompare(b.name);
     });
-  }, [g.projects, items, projects]);
+  }, [g.projects, stack, items, projects]);
 
   const mergeAll = async () => {
     const names = ready.map((m) => `#${baseName(m.pr)} at ${shortHead(m.args.head)}`).join(", ");
@@ -580,74 +816,89 @@ function WorkspaceChanges({ g, items, projects, commands }: { g: Goal; items: Bo
     }
   };
 
-  if (!items.length) {
-    return (
-      <section class="gs" aria-label="Changes">
-        <p class="gs-n">No local branches or pull requests in this workspace yet.</p>
-      </section>
-    );
-  }
-
   return (
     <div class="ws-chg-tab">
-      {ready.length >= 2 && (
+      <TrySection
+        g={g}
+        stack={stack}
+        hosts={hosts}
+        now={now}
+        tryBusy={tryBusy}
+        rollbackBusy={rollbackBusy}
+        onTry={onTry}
+        onRollback={onRollback}
+      />
+      {((!g.finishedAt && shippable.length > 0) || ready.length >= 2) && (
         <div class="ws-chg-bar">
-          <Button variant="primary" size={phone ? undefined : "sm"} loading={merging} disabled={merging} onClick={() => void mergeAll()}>
-            {merging ? "Merging…" : `Merge all ready (${ready.length})`}
-          </Button>
+          {!g.finishedAt && shippable.length > 0 && (
+            <Button size={phone ? undefined : "sm"} onClick={onOpenShip}>
+              Ship local changes…
+            </Button>
+          )}
+          {ready.length >= 2 && (
+            <Button variant="primary" size={phone ? undefined : "sm"} loading={merging} disabled={merging} onClick={() => void mergeAll()}>
+              {merging ? "Merging…" : `Merge all ready (${ready.length})`}
+            </Button>
+          )}
         </div>
       )}
-      {groups.map((grp) => (
-        <section key={grp.key} class="gs ws-chg-grp" aria-label={grp.name}>
-          <h2 class="ws-chg-h">
-            <span class="ws-chg-ht">
-              {grp.project && <ProjectIcon project={grp.project} name={grp.name} size={16} />}
-              <span class="ell">{grp.name}</span>
-            </span>
-            <span class="gs-n tnum">{grp.items.length}</span>
-          </h2>
-          <div class="ws-chg-list">
-            {grp.items.map((i) => {
-              const err = mergeErrs[`${i.thread.id}/${i.change.id}`];
-              const from = (
-                <button type="button" class="bdfrom" onClick={() => goals.openThread(g, i.thread.id, "changes")} title="Open the thread">
-                  <span class="ell">{i.thread.title || "Untitled thread"}</span>
-                  <span aria-hidden="true">
-                    <Chevron />
-                  </span>
-                </button>
-              );
-              const card = (
-                <ChangeCard
-                  key={`${i.thread.id}/${i.change.id}`}
-                  c={i.change}
-                  cwd={i.thread.cwd}
-                  from={from}
-                  thread={i.thread}
-                  stages={stagesOf(i.project)}
-                  project={i.project}
-                  onRun={(a, args) => void commands.run(a, [i.thread.id], args)}
-                />
-              );
-              if (!err) return card;
-              return (
-                <div key={`${i.thread.id}/${i.change.id}`} class="bdmerged">
-                  {card}
-                  <div class="bderr" role="alert">
-                    Not merged: {err}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {!items.length ? (
+        <section class="gs" aria-label="Changes">
+          <p class="gs-n">No local branches or pull requests in this workspace yet.</p>
         </section>
-      ))}
+      ) : (
+        groups.map((grp) => (
+          <section key={grp.key} class="gs ws-chg-grp" aria-label={grp.name}>
+            <h2 class="ws-chg-h">
+              <span class="ws-chg-ht">
+                {grp.project && <ProjectIcon project={grp.project} name={grp.name} size={16} />}
+                <span class="ell">{grp.name}</span>
+              </span>
+              <span class="gs-n tnum">{grp.items.length}</span>
+            </h2>
+            <div class="ws-chg-list">
+              {grp.items.map((i) => {
+                const err = mergeErrs[`${i.thread.id}/${i.change.id}`];
+                const from = (
+                  <button type="button" class="bdfrom" onClick={() => goals.openThread(g, i.thread.id, "changes")} title="Open the thread">
+                    <span class="ell">{i.thread.title || "Untitled thread"}</span>
+                    <span aria-hidden="true">
+                      <Chevron />
+                    </span>
+                  </button>
+                );
+                const card = (
+                  <ChangeCard
+                    key={`${i.thread.id}/${i.change.id}`}
+                    c={i.change}
+                    cwd={i.thread.cwd}
+                    from={from}
+                    thread={i.thread}
+                    stages={stagesOf(i.project)}
+                    project={i.project}
+                    onRun={(a, args) => void commands.run(a, [i.thread.id], args)}
+                  />
+                );
+                if (!err) return card;
+                return (
+                  <div key={`${i.thread.id}/${i.change.id}`} class="bdmerged">
+                    {card}
+                    <div class="bderr" role="alert">
+                      Not merged: {err}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))
+      )}
     </div>
   );
 }
 
-/** Projects management inside the Details tab (add/remove projects on this workspace's host). */
-function WorkspaceProjects({ g, projects }: { g: Goal; projects: Project[] }) {
+/** Projects & Stack management inside the Details tab (add/remove projects, 1-press Save as stack…, or view/edit attached Stack). */
+function WorkspaceProjects({ g, projects, stack, onSaveStack }: { g: Goal; projects: Project[]; stack?: Stack; onSaveStack(): void }) {
   const { phone } = useFront();
   const goals = useGoals();
   const canWs = goals.canWorkspaces(g.hostId);
@@ -664,17 +915,43 @@ function WorkspaceProjects({ g, projects }: { g: Goal; projects: Project[] }) {
     [g.projects, projects],
   );
   const available = useMemo(() => hostProjects.filter((p) => p.id && !g.projects.includes(p.id)), [hostProjects, g.projects]);
+  const canSaveStack = !g.finishedAt && canWs && g.projects.length >= 2 && !g.stackId;
 
   return (
     <section class="gs" aria-label="Projects">
       <h2>
         <span>Projects</span>
-        {!g.finishedAt && canWs && available.length > 0 && (
-          <Button ref={btnRef} variant="ghost" size={phone ? undefined : "sm"} disabled={busy} onClick={() => setPicking(true)}>
-            + Add project…
-          </Button>
-        )}
+        <span class="gs-acts">
+          {canSaveStack && (
+            <Button variant="ghost" size={phone ? undefined : "sm"} disabled={busy} onClick={onSaveStack}>
+              Save as stack…
+            </Button>
+          )}
+          {!g.finishedAt && canWs && available.length > 0 && (
+            <Button ref={btnRef} variant="ghost" size={phone ? undefined : "sm"} disabled={busy} onClick={() => setPicking(true)}>
+              + Add project…
+            </Button>
+          )}
+        </span>
       </h2>
+      {stack && (
+        <div class="ws-stk-card">
+          <div class="ws-stk-card-b">
+            <b class="ell">Stack: {stack.name}</b>
+            <span class="gs-n ell">{stackSummary(stack, projects)}</span>
+          </div>
+          <div class="ws-stk-card-a">
+            <Button variant="ghost" size={phone ? undefined : "sm"} onClick={() => goals.openStack(stack.id)}>
+              Edit stack
+            </Button>
+            {!g.finishedAt && canWs && (
+              <Button variant="ghost" size={phone ? undefined : "sm"} disabled={busy} onClick={() => press(() => goals.setStack(g, ""))}>
+                Detach
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       {selected.length === 0 ? (
         <p class="gs-n">No projects assigned to this workspace yet.</p>
       ) : (
@@ -731,11 +1008,15 @@ function GoalTitle({ g, renaming, done }: { g: Goal; renaming: boolean; done(): 
 }
 
 /** The workspace's ⋯ menu, in the header of both fronts. */
-export function GoalMenu({ g, onRename, onAddPoint }: { g: Goal; onRename(): void; onAddPoint?(): void }) {
+export function GoalMenu({ g, onRename, onAddPoint, onSaveStack }: { g: Goal; onRename(): void; onAddPoint?(): void; onSaveStack?(): void }) {
   const goals = useGoals();
+  const canWs = goals.canWorkspaces(g.hostId);
   const items: MenuEntry[] = [
     { id: "rename", label: "Rename…" },
     ...(!g.finishedAt && !g.points.length && onAddPoint ? [{ id: "addPoint", label: "Add point", hint: "Track a “done when” checklist" }] : []),
+    ...(!g.finishedAt && canWs && g.projects.length >= 2 && !g.stackId && onSaveStack
+      ? [{ id: "saveStack", label: "Save as stack…", hint: "Reuse these projects with Try and ship order" }]
+      : []),
     ...goalMenuEntries(g, "page"),
   ];
   return (
@@ -745,16 +1026,20 @@ export function GoalMenu({ g, onRename, onAddPoint }: { g: Goal; onRename(): voi
       onPick={(id) => {
         if (id === "rename") onRename();
         else if (id === "addPoint") onAddPoint?.();
+        else if (id === "saveStack") onSaveStack?.();
         else goals.act(id as GoalAct, g);
       }}
     />
   );
 }
 
-/** V0.workspace-ux: single-line ellipsized project list (`acme-wm · acme-bar`), never wrapping chips. */
-export function goalKicker(g: Goal, threads: Record<string, Thread>, projects: Project[]): string {
+/** V0.workspace-ux, V0.workspace-stacks-ui: single-line ellipsized project list + Live status
+ *  (`acme-wm · acme-bar · Live on host-a`, or `acme-wm · acme-bar · Live · 2 new` when stale), never wrapping chips. */
+export function goalKicker(g: Goal, threads: Record<string, Thread>, projects: Project[], hosts?: readonly Pick<HostInfo, "id" | "name">[]): string {
   const names = workspaceProjectNames(g, threads, projects);
-  return names.length ? names.join(" · ") : "Workspace";
+  const live = workspaceLiveLabel(g, hosts, true);
+  const base = names.length ? names : ["Workspace"];
+  return [...base, ...(live ? [live] : [])].join(" · ");
 }
 
 /** The start of the lead's last message, marked as its words; a press opens the thread, where all of it stands. While
@@ -780,25 +1065,80 @@ export function GoalBody({
   onRenamed,
   addingPoint = false,
   onDoneAddingPoint,
+  savingStack = false,
+  onOpenSaveStack,
+  onDoneSavingStack,
   ...p
-}: GoalPageProps & { renaming: boolean; onRenamed(): void; addingPoint?: boolean; onDoneAddingPoint?(): void }) {
+}: GoalPageProps & {
+  renaming: boolean;
+  onRenamed(): void;
+  addingPoint?: boolean;
+  onDoneAddingPoint?(): void;
+  savingStack?: boolean;
+  onOpenSaveStack?(): void;
+  onDoneSavingStack?(): void;
+}) {
   const { g, threads, projects, now, commands } = p;
   // the phone's buttons keep their touch size; the desktop's are small
   const { phone } = useFront();
   const goals = useGoals();
+  const { hosts } = useHosts();
   const { round } = useInbox();
   const canWs = goals.canWorkspaces(g.hostId);
   const [busy, press] = usePress();
+  const [tryBusy, setTryBusy] = useState(false);
+  const [rollbackBusy, setRollbackBusy] = useState(false);
+  const [tryProblem, setTryProblem] = useState<TryProblem | null>(null);
+  const [shipping, setShipping] = useState(false);
+  const [localSaveStack, setLocalSaveStack] = useState(false);
   const [tab, setTab] = useState<WorkspaceTab>("overview");
   useEffect(() => {
     if (addingPoint) setTab("overview");
   }, [addingPoint]);
+  useEffect(() => {
+    setTryProblem(null);
+  }, [g.id]);
+
+  const stack = useMemo(() => (g.stackId ? goals.stacks.find((s) => s.id === g.stackId) : undefined), [g.stackId, goals.stacks]);
+  const canTry = !g.finishedAt && !!(stack?.tryCmd && stack.tryAllowed);
+  const showSaveStack = savingStack || localSaveStack;
+  const closeSaveStack = () => {
+    setLocalSaveStack(false);
+    onDoneSavingStack?.();
+  };
+  const openSaveStack = () => {
+    if (onOpenSaveStack) onOpenSaveStack();
+    else setLocalSaveStack(true);
+  };
+
+  const runTry = async (allowDirtyHead = false) => {
+    if (tryBusy) return;
+    setTryBusy(true);
+    setTryProblem(null);
+    try {
+      const prob = await goals.tryWorkspace(g, allowDirtyHead);
+      if (prob) setTryProblem(prob);
+    } finally {
+      setTryBusy(false);
+    }
+  };
+
+  const runRollback = async () => {
+    if (rollbackBusy) return;
+    setRollbackBusy(true);
+    try {
+      await goals.rollbackWorkspace(g);
+    } finally {
+      setRollbackBusy(false);
+    }
+  };
 
   const lead = g.lead ? threads[g.lead] : undefined;
   const plan = finishPlan(g, threads);
   const line = goalLine(g, threads);
   const cta = workspacePrimaryAction(g, threads);
   const wsChanges = useMemo(() => workspaceChanges(g, threads, projects), [g, threads, projects]);
+  const shipList = useMemo(() => shipCandidates(g, threads, projects, stack), [g, threads, projects, stack]);
   const activeRules = Object.keys(g.rules).length;
 
   const tabs: readonly { value: WorkspaceTab; label: string }[] = [
@@ -828,11 +1168,23 @@ export function GoalBody({
         <header class="gh">
           <GoalTitle g={g} renaming={renaming} done={onRenamed} />
           {g.points.length > 0 && <GoalBar g={g} />}
-          {/* Fixed-height status strip (subject FIRST + 1 specific primary CTA). */}
+          {/* Fixed-height status strip (subject FIRST + compact Try + 1 specific primary CTA). */}
           <div class="gh-s">
             <span class="gh-w ell" role="status">
               {statusText || (g.threads.length ? `${g.threads.length} ${g.threads.length === 1 ? "thread" : "threads"}` : "No threads yet")}
             </span>
+            {canTry && (
+              <Button
+                size={phone ? undefined : "sm"}
+                class="gh-try"
+                loading={tryBusy || (g.tryRun?.running && g.tryRun.kind === "try")}
+                disabled={tryBusy || !!g.tryRun?.running}
+                title={`Run ${stack!.name} Try command`}
+                onClick={() => void runTry(false)}
+              >
+                {tryButtonLabel(g)}
+              </Button>
+            )}
             {cta?.kind === "reopen" && (
               <Button size={phone ? undefined : "sm"} loading={busy} onClick={() => press(() => goals.reopen(g))}>
                 Reopen
@@ -866,6 +1218,15 @@ export function GoalBody({
               </Button>
             )}
           </div>
+          {tryProblem && (
+            <TryProblemCallout
+              problem={tryProblem}
+              busy={tryBusy}
+              onAskCommit={(tid, branch) => goals.askCommit(tid, branch, "try")}
+              onBuildHead={() => void runTry(true)}
+              onDismiss={() => setTryProblem(null)}
+            />
+          )}
         </header>
         <div class="gl-tabs">
           <SegmentedControl options={tabs} value={tab} onChange={setTab} label="Workspace sections" />
@@ -878,15 +1239,50 @@ export function GoalBody({
             <NewsFold {...p} />
           </>
         )}
-        {tab === "changes" && <WorkspaceChanges g={g} items={wsChanges} projects={projects} commands={commands} />}
+        {tab === "changes" && (
+          <WorkspaceChanges
+            g={g}
+            items={wsChanges}
+            threads={threads}
+            projects={projects}
+            hosts={hosts}
+            stack={stack}
+            now={now}
+            commands={commands}
+            tryBusy={tryBusy}
+            rollbackBusy={rollbackBusy}
+            onTry={() => void runTry(false)}
+            onRollback={() => void runRollback()}
+            onOpenShip={() => setShipping(true)}
+          />
+        )}
         {tab === "details" && (
           <>
-            <WorkspaceProjects g={g} projects={projects} />
+            <WorkspaceProjects g={g} projects={projects} stack={stack} onSaveStack={openSaveStack} />
             <GoalRules g={g} />
             <GoalActs g={g} threads={threads} now={now} />
           </>
         )}
       </div>
+      {shipping && shipList.length > 0 && (
+        <ShipSheetOverlay
+          g={g}
+          candidates={shipList}
+          projects={projects}
+          stack={stack}
+          onClose={() => setShipping(false)}
+          onAskCommit={(c) => goals.askCommit(c.thread.id, c.branch, "ship")}
+          onShip={(branches, ordered) => goals.shipWorkspace(g, branches, ordered)}
+        />
+      )}
+      {showSaveStack && (
+        <SaveStackOverlay
+          g={g}
+          projects={projects}
+          onClose={closeSaveStack}
+          onSave={(args) => goals.saveStack(g, args)}
+        />
+      )}
       {/* Single-purpose bottom footer (NO dual-mode composer; SPEC U26 safe). */}
       {g.lead ? (
         composer ? (
@@ -943,18 +1339,33 @@ export function GoalBody({
 
 /** The desktop's pane. */
 export function GoalPane(p: Omit<GoalPageProps, "phone"> & { onClose(): void }) {
+  const { hosts } = useHosts();
   const [renaming, setRenaming] = useState(false);
   const [addingPoint, setAddingPoint] = useState(false);
+  const [savingStack, setSavingStack] = useState(false);
+  const kicker = goalKicker(p.g, p.threads, p.projects, hosts);
+  const liveFull = workspaceLiveLabel(p.g, hosts, false);
   return (
     <section class="th glpane" aria-label="Workspace">
       <header class="glh">
-        <span class="glh-k ell">{goalKicker(p.g, p.threads, p.projects)}</span>
-        <GoalMenu g={p.g} onRename={() => setRenaming(true)} onAddPoint={() => setAddingPoint(true)} />
+        <span class="glh-k ell" title={liveFull ? `${kicker} (${liveFull})` : kicker}>
+          {kicker}
+        </span>
+        <GoalMenu g={p.g} onRename={() => setRenaming(true)} onAddPoint={() => setAddingPoint(true)} onSaveStack={() => setSavingStack(true)} />
         <button type="button" class="x" onClick={p.onClose} aria-label="Close workspace pane" title="Close (Esc)">
           <CloseIcon />
         </button>
       </header>
-      <GoalBody {...p} renaming={renaming} onRenamed={() => setRenaming(false)} addingPoint={addingPoint} onDoneAddingPoint={() => setAddingPoint(false)} />
+      <GoalBody
+        {...p}
+        renaming={renaming}
+        onRenamed={() => setRenaming(false)}
+        addingPoint={addingPoint}
+        onDoneAddingPoint={() => setAddingPoint(false)}
+        savingStack={savingStack}
+        onOpenSaveStack={() => setSavingStack(true)}
+        onDoneSavingStack={() => setSavingStack(false)}
+      />
     </section>
   );
 }

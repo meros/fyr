@@ -180,19 +180,37 @@ export function PhoneApp(p: PhoneSlots) {
   );
 }
 
-/** V0.goals-client, V0.workspace-ux: a workspace's 3-tab page, the same component as desktop under the phone header. */
+/** V0.goals-client, V0.workspace-ux, V0.workspace-stacks-ui: a workspace's 3-tab page, the same component as desktop under the phone header. */
 function MGoal(p: { id: string }) {
   const { store, now } = useView();
   const nav = useNav();
   const { commands } = useCommands();
   const [renaming, setRenaming] = useState(false);
   const [addingPoint, setAddingPoint] = useState(false);
+  const [savingStack, setSavingStack] = useState(false);
   const g = useGoals().goals.find((x) => x.id === p.id);
   return (
     <div class="m-screen m-goal">
-      <MHeader onBack={nav.back} title={g ? goalKicker(g, store.threads, store.projects) : "Workspace"} right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} onAddPoint={() => setAddingPoint(true)} />} />
+      <MHeader
+        onBack={nav.back}
+        title={g ? goalKicker(g, store.threads, store.projects, store.hostList) : "Workspace"}
+        right={g && <GoalMenu g={g} onRename={() => setRenaming(true)} onAddPoint={() => setAddingPoint(true)} onSaveStack={() => setSavingStack(true)} />}
+      />
       {g ? (
-        <GoalBody g={g} threads={store.threads} projects={store.projects} now={now} commands={commands} renaming={renaming} onRenamed={() => setRenaming(false)} addingPoint={addingPoint} onDoneAddingPoint={() => setAddingPoint(false)} />
+        <GoalBody
+          g={g}
+          threads={store.threads}
+          projects={store.projects}
+          now={now}
+          commands={commands}
+          renaming={renaming}
+          onRenamed={() => setRenaming(false)}
+          addingPoint={addingPoint}
+          onDoneAddingPoint={() => setAddingPoint(false)}
+          savingStack={savingStack}
+          onOpenSaveStack={() => setSavingStack(true)}
+          onDoneSavingStack={() => setSavingStack(false)}
+        />
       ) : (
         <div class="m-empty">{store.loaded ? "This workspace is not here anymore." : "Loading…"}</div>
       )}

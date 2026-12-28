@@ -2,6 +2,8 @@
 // its threads and their changes (internal/core/goalview.go); this is that rule in short, so a press in the mock moves
 // the row, the page and the round as it does on a host. It starts with no goals unless the address asks for them.
 import type { ThreadDTO } from "../state/types/thread.ts";
+import type { Change } from "../state/types/change.ts";
+import { suggestEnvSlug, validEnvSlug } from "../features/projects/stacks.ts";
 import { NOT_RUNNING, base } from "./mock-fixtures.ts";
 
 interface Point {
@@ -22,6 +24,7 @@ interface Rec {
   title: string;
   titleBy?: string;
   projects?: string[];
+  stackId?: string;
   lead: string;
   threads: string[];
   points: Point[];
@@ -32,6 +35,25 @@ interface Rec {
   notYet?: string;
   rules?: Record<string, string>;
   acts?: { thread: string; rule: string; at: string }[];
+  tryRun?: { kind: "try" | "rollback"; running?: boolean; ok?: boolean; exit?: number; output?: string; error?: string; at: string; endedAt?: string; heads?: Record<string, string> };
+}
+interface StackRec {
+  id: string;
+  name: string;
+  projects: { projectId: string; envSlug: string }[];
+  tryCmd?: string;
+  tryAllowed?: boolean;
+  rollbackCmd?: string;
+  rollbackAllowed?: boolean;
+  notes?: string;
+  updatedAt: string;
+}
+interface LiveSlotRec {
+  stackId: string;
+  workspaceId: string;
+  heads?: Record<string, string>;
+  at: string;
+  movedBranches?: number;
 }
 type Reply = { ok: boolean; error?: string; threadId?: string; result?: Record<string, unknown> };
 type Args = Record<string, unknown>;
@@ -53,17 +75,101 @@ const BIG: { point: number; title: string; at: "done" | "said" | "wait" | "ask";
   ...["A plan for the switch", "Rename the settings", "Fix a flaky upload test"].map((title) => ({ point: 0, title, at: "done" as const })),
 ];
 export function bigGoalThreads(now: number): ThreadDTO[] {
-  const lead = base("t_big", "Plan the new importer", now, 6, { running: true, runStartedAt: new Date(now - 6 * 60_000).toISOString(), attention: { state: "working", section: "working", reason: "" }, said: "**8 of 11 points are close:** the orders of two large shops are left, and the phone page waits for your choice of layout.", activity: "Reading another thread" });
+  const at = (min: number) => new Date(now - min * 60_000).toISOString();
+  const lead = base("t_big", "Plan the new importer", now, 6, { running: true, runStartedAt: new Date(now - 6 * 60_000).toISOString(), attention: { state: "working", section: "working", reason: "" }, said: "**8 of 11 points are close:** the orders of two large shops are left, and the phone page waits for your choice of layout.", activity: "Reading another thread", projectId: "p_web" });
+  const bigChanges: Record<number, { project?: string; projectId?: string; changes: Change[] }> = {
+    // Clean unpushed local branch (no PR) + dirty branch on another repo for Ship local changes…
+    10: {
+      project: "acme/web",
+      projectId: "p_web",
+      changes: [
+        {
+          id: "c_big_wm_local",
+          key: "acme-wm:feat/style-proto",
+          kind: "code",
+          title: "Wire style protocol frame",
+          branch: "feat/style-proto",
+          phase: "working",
+          phaseBy: "observed",
+          conditions: [{ type: "pushed", status: "pending", reason: "2 commits not pushed", source: "observed", at: at(5) }],
+          createdAt: at(40),
+          updatedAt: at(5),
+        },
+        {
+          id: "c_big_wm_dirty",
+          key: "acme-wm:fix/focus-ring",
+          kind: "code",
+          title: "Fix focus ring flicker",
+          branch: "fix/focus-ring",
+          phase: "working",
+          phaseBy: "observed",
+          conditions: [
+            { type: "pushed", status: "pending", reason: "1 commit not pushed", source: "observed", at: at(4) },
+            { type: "clean", status: "pending", reason: "2 files changed, not committed", source: "observed", at: at(4) },
+          ],
+          createdAt: at(30),
+          updatedAt: at(4),
+        },
+      ],
+    },
+    // Existing PR #42 with unpushed commits AND enforced CondAfter pending badge ("Waiting for acme-wm #108")
+    14: {
+      project: "acme/ops",
+      projectId: "p_ops",
+      changes: [
+        {
+          id: "c_big_bar_pr",
+          key: "acme-bar:feat/status-bar",
+          kind: "code",
+          title: "Consume style frames in status bar",
+          branch: "feat/status-bar",
+          phase: "review",
+          phaseBy: "observed",
+          pr: { url: "https://github.com/acme/ops/pull/42", repo: "acme/ops", number: 42, title: "Consume style frames in status bar", state: "OPEN", checks: "pass", review: "APPROVED", conflict: false, head: "4b9e0d1234567890" },
+          conditions: [
+            { type: "after", status: "pending", reason: "Waiting for acme-wm #108", source: "observed", at: at(6) },
+            { type: "pushed", status: "pending", reason: "3 commits not pushed", source: "observed", at: at(6) },
+          ],
+          createdAt: at(50),
+          updatedAt: at(6),
+        },
+      ],
+    },
+    // Running thread with local branch (disabled "Still working" in Ship sheet) + failed CondAfter badge
+    16: {
+      project: "acme/ops",
+      projectId: "p_ops",
+      changes: [
+        {
+          id: "c_big_bar_run",
+          key: "acme-bar:feat/import-log",
+          kind: "code",
+          title: "Stream import logs to bar",
+          branch: "feat/import-log",
+          phase: "working",
+          phaseBy: "observed",
+          conditions: [
+            { type: "pushed", status: "pending", reason: "1 commit not pushed", source: "observed", at: at(3) },
+            { type: "after", status: "fail", reason: "Upstream acme-wm #99 was closed/reverted", source: "observed", at: at(3) },
+          ],
+          createdAt: at(25),
+          updatedAt: at(3),
+        },
+      ],
+    },
+  };
   return [
     lead,
     ...BIG.map((x, i): ThreadDTO => {
       const ago = x.at === "done" ? 300 + i * 70 : 3 + i;
       const when = new Date(now - ago * 60_000).toISOString();
       const attention: ThreadDTO["attention"] = x.at === "done" ? { state: "settled", section: "settled", reason: "" } : x.at === "said" ? { state: "working", section: "working", reason: "" } : x.at === "wait" ? { state: "waiting", section: "working", reason: x.line! } : { state: "asking", section: "needs", group: "answer", reason: "" };
+      const extraChg = bigChanges[i];
       return base(`t_big${i}`, x.title, now, ago, {
         unavailable: { ...NOT_RUNNING }, attention, summary: x.line ?? "Merged and checked.",
         ...(x.at === "done" ? { settledAt: when } : x.at === "said" ? { running: true, runStartedAt: when, said: x.line } : {}),
         ...(x.at === "ask" ? { decisions: [{ id: `d_big${i}`, kind: "ask", createdAt: when, questions: [{ question: "Should the phone show the errors above the file or below it?", header: "Layout", options: [{ label: "Above", recommended: true }, { label: "Below" }] }] }] } : {}),
+        ...(extraChg ? { project: extraChg.project, projectId: extraChg.projectId, changes: extraChg.changes } : { projectId: "p_web" }),
       } as Partial<ThreadDTO>);
     }),
   ];
@@ -74,8 +180,16 @@ function bigGoal(now: number): Rec {
   const of = (n: number) => BIG.flatMap((x, i) => (x.point === n ? [`t_big${i}`] : []));
   const pt = (n: number, text: string, more: Partial<Point> = {}): Point => ({ id: `p${n}`, text, by: "claude", threads: of(n), ...more });
   return {
-    id: "goal_big", title: "Shops can import their orders without our help", titleBy: "owner", lead: "t_big", threads: ["t_big", ...BIG.map((_, i) => `t_big${i}`)], removed: [], createdAt: at(4200), updatedAt: at(3),
+    id: "goal_big", title: "Shops can import their orders without our help", titleBy: "owner", projects: ["p_web", "p_ops"], stackId: "stk_acme_stack", lead: "t_big", threads: ["t_big", ...BIG.map((_, i) => `t_big${i}`)], removed: [], createdAt: at(4200), updatedAt: at(3),
     rules: { settle: at(4000) }, acts: BIG.flatMap((x, i) => (x.at === "done" ? [{ thread: `t_big${i}`, rule: "settle", at: at(300 + i * 70) }] : [])),
+    tryRun: {
+      kind: "try",
+      ok: true,
+      exit: 0,
+      output: "Assembled acme-wm (8f2a1c4) + acme-bar (4b9e0d2)\nBuilt and switched on host-a in 12.4s\n",
+      at: at(18),
+      endedAt: at(17),
+    },
     points: [
       pt(1, "A file from any of the three old systems is read without changes to it", { landed: true, part: [4, 4] }),
       pt(2, "Every order is in the new table, for the large shops too, and the totals are the same as before", { part: [5, 7] }),
@@ -89,6 +203,35 @@ function bigGoal(now: number): Rec {
       pt(10, "The guide for shops is rewritten", {}),
       pt(11, "A shop owner did it alone while we watched", { by: "claude", check: true }),
     ],
+  };
+}
+
+function mockInitialStacks(mode: string | null, now: number): { stacks: StackRec[]; liveSlots: LiveSlotRec[] } {
+  const at = (min: number) => new Date(now - min * 60_000).toISOString();
+  if (!mode) return { stacks: [], liveSlots: [] };
+  const acmeStack: StackRec = {
+    id: "stk_acme_stack",
+    name: "acme-wm + acme-bar",
+    projects: [
+      { projectId: "p_web", envSlug: "ACME_WM" },
+      { projectId: "p_ops", envSlug: "ACME_BAR" },
+    ],
+    tryCmd: "CARGO_TARGET_DIR=$FYR_WS_CACHE_DIR/cargo ./scripts/try-acme.sh",
+    tryAllowed: true,
+    rollbackCmd: "./scripts/rollback-acme.sh",
+    rollbackAllowed: true,
+    notes: "Build acme-wm before acme-bar on host-a.",
+    updatedAt: at(60),
+  };
+  if (mode === "big") {
+    return {
+      stacks: [acmeStack],
+      liveSlots: [{ stackId: acmeStack.id, workspaceId: "goal_big", heads: { p_web: "8f2a1c4", p_ops: "4b9e0d2" }, at: at(17), movedBranches: 2 }],
+    };
+  }
+  return {
+    stacks: [acmeStack],
+    liveSlots: [],
   };
 }
 
@@ -118,7 +261,11 @@ function fixture(now: number): Rec[] {
 
 export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settle: (thread: string) => void) {
   let recs = mode === "big" ? [bigGoal(Date.now())] : mode ? fixture(Date.now()) : [];
+  const init = mockInitialStacks(mode, Date.now());
+  let stacks: StackRec[] = init.stacks;
+  let liveSlots: LiveSlotRec[] = init.liveSlots;
   let next = 1;
+  let nextStack = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const iso = () => new Date().toISOString();
 
@@ -148,10 +295,13 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
     const waits = Object.values(needs).some((n) => n > 0) || offer;
     const last = mine.map((t) => t.activityAt ?? t.updatedAt).sort().at(-1) ?? g.createdAt;
     const emptyOpen = !g.threads.length && !g.finishedAt;
+    const slot = !g.finishedAt ? liveSlots.find((l) => l.workspaceId === g.id && (!g.stackId || l.stackId === g.stackId)) : undefined;
     return {
-      id: g.id, title: g.title, titleBy: g.titleBy, projects: g.projects ?? [], lead: g.lead, threads: g.threads, points, projectId: g.projects?.[0] ?? (g.lead ? all.get(g.lead)?.projectId : undefined), createdAt: g.createdAt, updatedAt: g.updatedAt, finishedAt: g.finishedAt,
+      id: g.id, title: g.title, titleBy: g.titleBy, projects: g.projects ?? [], ...(g.stackId ? { stackId: g.stackId } : {}), lead: g.lead, threads: g.threads, points, projectId: g.projects?.[0] ?? (g.lead ? all.get(g.lead)?.projectId : undefined), createdAt: g.createdAt, updatedAt: g.updatedAt, finishedAt: g.finishedAt,
       done, section: waits ? "needs" : moving.length || emptyOpen ? "working" : "seen", needs, moving: moving.length, waiting: moving.filter((t) => t.attention.state === "waiting").length, ready, offer, unread: mine.some((t) => t.attention.state === "done"), activityAt: last,
       rules: g.rules ?? {}, acts: (g.acts ?? []).map((a, i, acts) => ({ ...a, ...(a.rule === "settle" && acts.findIndex((x) => x.thread === a.thread) === i && all.get(a.thread)?.settledAt ? { undo: true } : {}) })),
+      ...(slot ? { liveSlot: { stackId: slot.stackId, at: slot.at, ...(slot.heads ? { heads: slot.heads } : {}), ...(slot.movedBranches ? { movedBranches: slot.movedBranches } : {}) } } : {}),
+      ...(g.tryRun ? { tryRun: g.tryRun } : {}),
     };
   };
   const print = (g: Rec, mine: ThreadDTO[]) => [...mine.map((t) => `${t.id}${t.rev ?? 0}`), ...g.points.map((p) => p.id + p.text)].join();
@@ -159,10 +309,14 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
   const api = {
     /** set by the stream: sends the whole list, as the host does */
     emit: () => {},
+    emitStacks: () => {},
+    emitLiveSlots: () => {},
     list: () => {
       const all = new Map(threads().map((t) => [t.id, t]));
       return recs.map((g) => view(g, all));
     },
+    listStacks: () => stacks.map((s) => ({ ...s, projects: s.projects.map((p) => ({ ...p })) })),
+    listLiveSlots: () => liveSlots.map((l) => ({ stackId: l.stackId, workspaceId: l.workspaceId, at: l.at, ...(l.heads ? { heads: { ...l.heads } } : {}) })),
     /** A thread moved, so its goal may have: one frame for a burst of them. */
     moved() {
       if (!recs.length) return;
@@ -187,17 +341,149 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
       const m = typeof args.goal === "object" && args.goal !== null ? (args.goal as Args) : null;
       const title = String(m?.title || args.title || args.text || "New workspace").slice(0, 80);
       const projects = m ? strs(m.projects) : strs(args.projects);
-      make(r.threadId, [], title, projects);
+      const stackId = m && typeof m.stackId === "string" ? m.stackId : undefined;
+      make(r.threadId, [], title, projects, stackId);
     },
-    /** A workspace's command; null: not one, the fixture server takes it. */
+    /** A workspace or stack command; null: not one, the fixture server takes it. */
     command(action: string, a: Args): Reply | null {
+      if (action.startsWith("stack.")) {
+        const parseProjs = (raw: unknown): { ok: true; items: { projectId: string; envSlug: string }[] } | { ok: false; error: string } => {
+          if (!Array.isArray(raw) || !raw.length) return { ok: false, error: "a stack needs at least one project" };
+          const used = new Set<string>();
+          const seen = new Set<string>();
+          const items: { projectId: string; envSlug: string }[] = [];
+          for (const x of raw) {
+            const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+            const projectId = String(o.projectId ?? "").trim();
+            if (!projectId) return { ok: false, error: "each stack project needs a projectId" };
+            if (seen.has(projectId)) return { ok: false, error: `duplicate projectId ${projectId}` };
+            seen.add(projectId);
+            const rawSlug = String(o.envSlug ?? "").trim();
+            const envSlug = rawSlug || suggestEnvSlug(projectId, used);
+            if (!validEnvSlug(envSlug)) return { ok: false, error: `envSlug "${envSlug}" must match ^[A-Z][A-Z0-9_]*$` };
+            if (used.has(envSlug)) return { ok: false, error: `duplicate envSlug "${envSlug}"` };
+            used.add(envSlug);
+            items.push({ projectId, envSlug });
+          }
+          return { ok: true, items };
+        };
+        if (action === "stack.create") {
+          const name = String(a.name ?? "").trim();
+          if (!name) return { ok: false, error: "a stack needs a name" };
+          const pr = parseProjs(a.projects);
+          if (!pr.ok) return { ok: false, error: pr.error };
+          const id = `stk_new${nextStack++}`;
+          const rec: StackRec = {
+            id,
+            name,
+            projects: pr.items,
+            ...(typeof a.tryCmd === "string" && a.tryCmd.trim() ? { tryCmd: a.tryCmd.trim(), tryAllowed: false } : {}),
+            ...(typeof a.rollbackCmd === "string" && a.rollbackCmd.trim() ? { rollbackCmd: a.rollbackCmd.trim(), rollbackAllowed: false } : {}),
+            ...(typeof a.notes === "string" && a.notes.trim() ? { notes: a.notes.trim() } : {}),
+            updatedAt: iso(),
+          };
+          stacks = [...stacks, rec];
+          setTimeout(() => api.emitStacks(), 0);
+          return { ok: true, result: { id } };
+        }
+        const st = stacks.find((x) => x.id === a.id);
+        if (!st) return { ok: false, error: `no stack ${String(a.id)}` };
+        if (action === "stack.delete") {
+          stacks = stacks.filter((x) => x !== st);
+          liveSlots = liveSlots.filter((l) => l.stackId !== st.id);
+          for (const g of recs) if (g.stackId === st.id) g.stackId = undefined;
+          setTimeout(() => (api.emitStacks(), api.emitLiveSlots(), api.emit()), 0);
+          return { ok: true, result: { id: st.id } };
+        }
+        if (action === "stack.update") {
+          if ("name" in a) {
+            const name = String(a.name ?? "").trim();
+            if (!name) return { ok: false, error: "a stack needs a name" };
+            st.name = name;
+          }
+          if ("projects" in a) {
+            const pr = parseProjs(a.projects);
+            if (!pr.ok) return { ok: false, error: pr.error };
+            st.projects = pr.items;
+          }
+          let tryEdited = false;
+          if ("tryCmd" in a) {
+            const nextCmd = String(a.tryCmd ?? "").trim();
+            if (nextCmd !== (st.tryCmd ?? "")) {
+              st.tryCmd = nextCmd || undefined;
+              st.tryAllowed = false;
+              tryEdited = true;
+            }
+          }
+          if ("tryAllowed" in a && !tryEdited) {
+            if (a.tryAllowed === true && !st.tryCmd) return { ok: false, error: "cannot allow an empty tryCmd" };
+            st.tryAllowed = a.tryAllowed === true;
+          }
+          let rbEdited = false;
+          if ("rollbackCmd" in a) {
+            const nextCmd = String(a.rollbackCmd ?? "").trim();
+            if (nextCmd !== (st.rollbackCmd ?? "")) {
+              st.rollbackCmd = nextCmd || undefined;
+              st.rollbackAllowed = false;
+              rbEdited = true;
+            }
+          }
+          if ("rollbackAllowed" in a && !rbEdited) {
+            if (a.rollbackAllowed === true && !st.rollbackCmd) return { ok: false, error: "cannot allow an empty rollbackCmd" };
+            st.rollbackAllowed = a.rollbackAllowed === true;
+          }
+          if ("notes" in a) st.notes = String(a.notes ?? "").trim() || undefined;
+          st.updatedAt = iso();
+          setTimeout(() => api.emitStacks(), 0);
+          return { ok: true, result: { id: st.id } };
+        }
+        return { ok: false, error: `no action ${action}` };
+      }
+      if (action === "workspace.try") {
+        const g = recs.find((x) => x.id === a.id);
+        if (!g) return { ok: false, error: `no workspace ${String(a.id)}` };
+        const st = g.stackId ? stacks.find((x) => x.id === g.stackId) : undefined;
+        if (!st) return { ok: false, error: "workspace has no stack attached" };
+        if (!st.tryCmd || !st.tryAllowed) return { ok: false, error: "stack try command is not allowed; allow it in Settings first" };
+        const injected = (globalThis as { __fyrTryError?: Reply }).__fyrTryError;
+        if (injected && !a.allowDirtyHead) {
+          delete (globalThis as { __fyrTryError?: Reply }).__fyrTryError;
+          return injected;
+        }
+        const nowIso = iso();
+        g.tryRun = { kind: "try", ok: true, exit: 0, output: `Built ${st.name} on host\nSwitched live slot.\n`, at: nowIso, endedAt: nowIso };
+        liveSlots = [...liveSlots.filter((l) => l.stackId !== st.id), { stackId: st.id, workspaceId: g.id, at: nowIso, movedBranches: 0 }];
+        g.updatedAt = nowIso;
+        setTimeout(() => (api.emitLiveSlots(), api.emit()), 0);
+        return { ok: true, result: { id: g.id, stackId: st.id, running: false } };
+      }
+      if (action === "workspace.rollback") {
+        const g = recs.find((x) => x.id === a.id);
+        const sid = typeof a.stackId === "string" && a.stackId ? a.stackId : g?.stackId;
+        const st = sid ? stacks.find((x) => x.id === sid) : undefined;
+        if (!st) return { ok: false, error: "workspace has no stack attached" };
+        if (!st.rollbackCmd || !st.rollbackAllowed) return { ok: false, error: "stack rollback command is not allowed" };
+        const nowIso = iso();
+        if (g) g.tryRun = { kind: "rollback", ok: true, exit: 0, output: `Rolled back ${st.name}\n`, at: nowIso, endedAt: nowIso };
+        liveSlots = liveSlots.filter((l) => l.stackId !== st.id);
+        setTimeout(() => (api.emitLiveSlots(), api.emit()), 0);
+        return { ok: true, result: { id: g?.id ?? "", stackId: st.id } };
+      }
+      if (action === "workspace.ship") {
+        const g = recs.find((x) => x.id === a.id);
+        if (!g) return { ok: false, error: `no workspace ${String(a.id)}` };
+        const branches = Array.isArray(a.branches) ? a.branches : [];
+        if (!branches.length) return { ok: false, error: "select at least one branch to ship" };
+        return { ok: true, result: { id: g.id, shipped: branches, ordered: a.ordered === true } };
+      }
       if (!action.startsWith("goal.") && action !== "mock.act") return null;
       if (action === "goal.create") {
         const leadId = typeof a.lead === "string" ? a.lead.trim() : "";
         const lead = leadId ? threads().find((t) => t.id === leadId) : undefined;
         if (leadId && !lead) return { ok: false, error: "no such thread" };
         const title = String(a.title || lead?.title || "New workspace");
-        return { ok: true, result: { id: make(leadId, strs(a.threads), title, strs(a.projects)) } };
+        const stackId = typeof a.stackId === "string" && a.stackId ? a.stackId : undefined;
+        return { ok: true, result: { id: make(leadId, strs(a.threads), title, strs(a.projects), stackId) } };
       }
       const g = recs.find((x) => x.id === a.id);
       if (!g) return { ok: false, error: `no goal ${String(a.id)}` };
@@ -208,6 +494,7 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
           if (a.clearLead === true || a.lead === "") g.lead = "";
           else if (typeof a.lead === "string" && a.lead) g.lead = a.lead;
           if ("projects" in a) g.projects = strs(a.projects);
+          if ("stackId" in a) g.stackId = typeof a.stackId === "string" && a.stackId ? a.stackId : undefined;
           break;
         case "goal.points":
           for (const x of Array.isArray(a.points) ? (a.points as Args[]) : []) {
@@ -273,14 +560,14 @@ export function mockGoals(mode: string | null, threads: () => ThreadDTO[], settl
       return { ok: true, result: { id: g.id } };
     },
   };
-  function make(lead: string, others: string[], title: string, projects: string[] = []): string {
+  function make(lead: string, others: string[], title: string, projects: string[] = [], stackId?: string): string {
     const id = `goal_new${next++}`;
     const threadsOf = lead ? [...new Set([lead, ...others])] : [...new Set(others)];
     for (const x of recs) {
       x.threads = x.threads.filter((t) => !threadsOf.includes(t));
       if (x.lead && !x.threads.includes(x.lead)) x.lead = "";
     }
-    recs = [...recs, { id, title, projects, lead, threads: threadsOf, points: [], removed: [], createdAt: iso(), updatedAt: iso() }];
+    recs = [...recs, { id, title, projects, ...(stackId ? { stackId } : {}), lead, threads: threadsOf, points: [], removed: [], createdAt: iso(), updatedAt: iso() }];
     setTimeout(() => api.emit(), 0);
     return id;
   }

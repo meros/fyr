@@ -10285,6 +10285,95 @@ section("V0.one-needs-count", async (h) => {
   }
 });
 
+// V0.workspace-stacks-ui: Settings → Projects → Stacks editor, Save as stack…, Live on <host> & stale commits,
+// 1-tap Try/Rollback with dirty warning, selective per-branch Ship sheet, and CondAfter dependency badges across
+// desktop (1280×800) and phone (390×844 and 360×740) with zero horizontal overflow and U26 stability.
+section("V0.workspace-stacks-ui", async (h) => {
+  const { openScreen, navigate, evaluate, waitFor } = h;
+  const btn = (root, text) => `[...document.querySelectorAll('${root} button')].find((b) => b.textContent.trim().includes('${text}'))`;
+  const clickBtn = (root, text) => evaluate(`${btn(root, text)}.click()`);
+  try {
+    for (const [label, phone, w, ht] of [
+      ["desktop", false, 1280, 800],
+      ["phone 390", true, 390, 844],
+      ["phone 360", true, 360, 740],
+    ]) {
+      const open = (url, ready) => (phone ? openScreen({ url, ready }, w, ht) : navigate(`${origin}/${url}`, ready));
+
+      // 1. Settings → Projects → Stacks card & Stack editor (EnvSlug + TryCmd edit reset warning).
+      await open("?mock=rail&goals=big&settings=projects", "!!document.querySelector('.stkcard .stkrow')");
+      const stacksCard = await evaluate("({ text: document.querySelector('.stkcard').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(stacksCard.text.includes("acme-wm + acme-bar") && stacksCard.text.includes("Live") && stacksCard.wide <= 1, `V0.workspace-stacks-ui ${label} Settings Stacks card: ${JSON.stringify(stacksCard)}`);
+      await evaluate("document.querySelector('.stkcard .stkrow').click()");
+      await waitFor("document.body.innerText.includes('FYR_WS_DIR_ACME_WM')", { what: `Stack editor on ${label}` });
+      const stackEdit = await evaluate("({ text: document.body.innerText, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(stackEdit.text.includes("FYR_WS_DIR_ACME_WM") && stackEdit.text.includes("FYR_WS_DIR_ACME_BAR") && stackEdit.text.includes("Allow try command") && stackEdit.wide <= 1, `V0.workspace-stacks-ui ${label} Stack editor: ${JSON.stringify({ wide: stackEdit.wide })}`);
+
+      // 2. Inbox WorkspaceRow shows Live slot status without overflow.
+      await open("?mock=rail&goals=big", "!!document.querySelector('[data-id=goal_big]')");
+      const rowInfo = await evaluate("({ text: document.querySelector('[data-id=goal_big]').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(rowInfo.text.includes("Live · 2 new") && rowInfo.wide <= 1, `V0.workspace-stacks-ui ${label} Inbox Live row: ${JSON.stringify(rowInfo)}`);
+
+      // 3. Workspace page: single-line kicker with Live status, Try · 2 new button, dirty single-branch warning + Build HEAD anyway.
+      await open("?mock=rail&goals=big&ws=goal_big", "!!document.querySelector('.gh-try')");
+      const headerInfo = await evaluate("({ kicker: (document.querySelector('.glh-k') || document.querySelector('.m-nt'))?.textContent ?? '', tryText: document.querySelector('.gh-try').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(headerInfo.kicker.includes("Live · 2 new") && headerInfo.tryText.includes("Try · 2 new") && headerInfo.wide <= 1, `V0.workspace-stacks-ui ${label} header: ${JSON.stringify(headerInfo)}`);
+
+      await evaluate(`window.__fyrTryError = { ok: false, error: 'acme-wm (fix/focus) has uncommitted files not in HEAD', result: { code: 'dirty', multiBranch: false, dirty: [{ projectName: 'acme-wm', branch: 'fix/focus', threadId: 't_big10', changeId: 'c_big_wm_dirty', dirtyFiles: 2 }] } }`);
+      await evaluate("document.querySelector('.gh-try').click()");
+      await waitFor("!!document.querySelector('.ws-try-prob')", { what: `dirty Try warning on ${label}` });
+      const dirtyInfo = await evaluate("({ text: document.querySelector('.ws-try-prob').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(dirtyInfo.text.includes("Ask thread to commit") && dirtyInfo.text.includes("Build HEAD anyway") && dirtyInfo.wide <= 1, `V0.workspace-stacks-ui ${label} dirty warning: ${JSON.stringify(dirtyInfo)}`);
+      await clickBtn(".ws-try-prob", "Build HEAD anyway");
+      await waitFor("!document.querySelector('.ws-try-prob') && document.querySelector('.gh-try').textContent.trim() === 'Try'", { what: `Build HEAD anyway cleared warning on ${label}` });
+
+      // 4. Changes tab: Try/Rollback, folded TryRun output, CondAfter badges, and Ship local changes… sheet.
+      await clickBtn(".gl-tabs", "Changes");
+      await waitFor("!!document.querySelector('.ws-try-sec') && !!document.querySelector('.chdep.pending')", { what: `Changes tab with CondAfter badges on ${label}` });
+      const chgInfo = await evaluate("({ text: document.querySelector('.ws-chg-tab').textContent, pending: document.querySelector('.chdep.pending')?.textContent ?? '', fail: document.querySelector('.chdep.fail')?.textContent ?? '', outOpen: !!document.querySelector('.ws-try-out .offout'), wide: document.documentElement.scrollWidth - innerWidth })");
+      check(
+        chgInfo.pending.includes("Waiting for acme-wm #108") &&
+          chgInfo.fail.includes("Upstream acme-wm #99 was closed/reverted") &&
+          chgInfo.text.includes("Rollback") &&
+          chgInfo.text.includes("Ship local changes") &&
+          !chgInfo.outOpen &&
+          chgInfo.wide <= 1,
+        `V0.workspace-stacks-ui ${label} Changes tab: ${JSON.stringify(chgInfo)}`,
+      );
+
+      await clickBtn(".ws-chg-bar", "Ship local changes");
+      await waitFor("!!document.querySelector('.ws-ship')", { what: `Ship local changes overlay on ${label}` });
+      const shipInfo = await evaluate("({ text: document.querySelector('.ws-ship').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(
+        shipInfo.text.includes("Push & open PR") &&
+          shipInfo.text.includes("Push 3 new commits to PR #42") &&
+          shipInfo.text.includes("Still working") &&
+          shipInfo.text.includes("Uncommitted edits") &&
+          shipInfo.text.includes("Ask to commit") &&
+          shipInfo.text.includes("Merge in stack order") &&
+          shipInfo.text.includes("Ship 2 branches") &&
+          !shipInfo.text.includes("Combine into 1 PR") &&
+          shipInfo.wide <= 1,
+        `V0.workspace-stacks-ui ${label} Ship sheet: ${JSON.stringify({ wide: shipInfo.wide })}`,
+      );
+      await clickBtn(".ws-ship", "Cancel");
+      await waitFor("!document.querySelector('.ws-ship')", { what: `Ship sheet closed on ${label}` });
+
+      // 5. Details tab: attached Stack card, detach reveals Save as stack… overlay pre-filled with EnvSlugs.
+      await clickBtn(".gl-tabs", "Details");
+      await waitFor("!!document.querySelector('.ws-stk-card')", { what: `Details tab Stack card on ${label}` });
+      await clickBtn(".ws-stk-card", "Detach");
+      await waitFor(`!!${btn(".gl-b", "Save as stack")}`, { what: `Save as stack button after detach on ${label}` });
+      await clickBtn(".gl-b", "Save as stack");
+      await waitFor("!!document.querySelector('.ws-savestk')", { what: `Save as stack overlay on ${label}` });
+      const saveInfo = await evaluate("({ text: document.querySelector('.ws-savestk').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      check(saveInfo.text.includes("FYR_WS_DIR_ACME_WEB") && saveInfo.text.includes("FYR_WS_DIR_ACME_OPS") && saveInfo.wide <= 1, `V0.workspace-stacks-ui ${label} Save as stack overlay: ${JSON.stringify({ wide: saveInfo.wide })}`);
+    }
+  } catch (e) {
+    failures.push(`V0.workspace-stacks-ui: ${e.message}`);
+  }
+});
+
 // Start the longest jobs first (LPT): V0.196 waits 10 real seconds for the auto-close clock, so starting it at t=0
 // hides it behind the rest of the pool instead of stretching the tail.
 const slowFirst = /^(V0\.196 auto-close|V0\.118 .* done|V0\.127 |V0\.189|V0\.184 |V0\.31 |V0\.169 |V0\.dialogs-review|V0\.137|V0\.reorder-one)/;

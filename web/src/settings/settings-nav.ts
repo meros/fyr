@@ -157,8 +157,19 @@ export function parsePage(s: string | null | undefined): PageRef {
   if (page === "providers" && two) return { page, host: dec(sub.slice(0, j)), sub: dec(sub.slice(j + 1)) };
   if (page === "projects" && two) {
     const first = dec(sub.slice(0, j));
-    const second = dec(sub.slice(j + 1));
+    const rest = sub.slice(j + 1);
+    const second = dec(rest);
     if (first === "group" && second) return { page, sub: `group/${second}` };
+    if (first === "stack" && rest) {
+      const k = rest.indexOf("/");
+      if (k > 0 && k < rest.length - 1) {
+        const a = dec(rest.slice(0, k));
+        const b = dec(rest.slice(k + 1));
+        if (b === "new") return { page, sub: "stack/new", host: a };
+        return { page, sub: `stack/${a}/${b}`, host: a };
+      }
+      return { page, sub: `stack/${second}` };
+    }
     if (first && first !== "new" && second) return { page, sub: first, focus: second };
   }
   if (page === "hosts" && two) {
@@ -173,6 +184,11 @@ export function parsePage(s: string | null | undefined): PageRef {
 export function pageUrl(r: PageRef): string {
   if (!r.sub) return r.page;
   if (r.page === "projects" && r.sub.startsWith("group/")) return `projects/group/${encodeURIComponent(r.sub.slice("group/".length))}`;
+  if (r.page === "projects" && r.sub.startsWith("stack/")) {
+    const tail = r.sub.slice("stack/".length);
+    if (tail === "new" && r.host) return `projects/stack/${encodeURIComponent(r.host)}/new`;
+    return `projects/stack/${tail.split("/").map(encodeURIComponent).join("/")}`;
+  }
   if ((r.page === "hosts" || r.page === "projects") && r.focus) return `${r.page}/${encodeURIComponent(r.sub)}/${encodeURIComponent(r.focus)}`;
   return r.host ? `${r.page}/${encodeURIComponent(r.host)}/${encodeURIComponent(r.sub)}` : `${r.page}/${encodeURIComponent(r.sub)}`;
 }

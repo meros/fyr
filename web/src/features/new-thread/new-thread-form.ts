@@ -37,6 +37,7 @@ import {
   makingProject,
   pickModel,
   pickProfile,
+  pickWorkspaceStack,
   restoreDraft,
   saveDraft,
   saveRemembered,
@@ -52,6 +53,7 @@ import {
 } from "./new-thread.ts";
 import { projectChip, findProject, memberOn, recordOf } from "../projects/projects.ts";
 import type { Goal } from "../goals/goal-decode.ts";
+import type { Stack } from "../projects/stacks.ts";
 import { strictEmptyError } from "../providers/provider-policy.ts";
 import { findGroup } from "../projects/project-groups.ts";
 import { effortsFor, startEffort } from "../providers/providers.ts";
@@ -69,8 +71,8 @@ export interface NewThreadFormOptions extends FormCtx {
   workspace?: { goal: Goal; asLead?: boolean };
   /** thread.create; resolves to the host's error text, or null */
   onCreate(a: NewThreadArgs): Promise<string | null>;
-  /** V0.workspace-ux: goal.create for an owner-led workspace (empty prompt in Workspace mode); returns error or null */
-  onCreateWorkspace?(host: HostId, title: string, projects: readonly string[]): Promise<string | null>;
+  /** V0.workspace-ux, V0.workspace-stacks-ui: goal.create for an owner-led workspace (empty prompt in Workspace mode); returns error or null */
+  onCreateWorkspace?(host: HostId, title: string, projects: readonly string[], stackId?: string): Promise<string | null>;
   /** V0.30, V0.63: project.create; V0.132: on the form's host; Decision 0047: optional groupId */
   onNewProject(name: string, folder: string, host: HostId, groupId?: string): Promise<{ error: string | null; id?: string }>;
   /** Decision 0034: the project gets a member on that host (by install id), in that folder */
@@ -112,7 +114,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   // A quiet project the draft was written for is offered while its picks wait, as the picked one is.
   const offered = createProjects(o.projects, now, keep.current, waiting.current?.project || undefined);
   const quietCount = o.projects.filter((x) => isQuiet(x, now)).length;
-  const ctx: FormCtx = { projects: offered, profiles: o.profiles, hosts: o.hosts, quotas, threads: o.threads, goals: o.goals, capabilities: o.capabilities, now, projectGroups: o.projectGroups, groupProviders: o.groupProviders };
+  const ctx: FormCtx = { projects: offered, profiles: o.profiles, hosts: o.hosts, quotas, threads: o.threads, goals: o.goals, stacks: o.stacks, capabilities: o.capabilities, now, projectGroups: o.projectGroups, groupProviders: o.groupProviders };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
   const wsDefaultProject = useMemo(() => {
@@ -303,6 +305,8 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
   const canWorkspaces = !!(here && o.capabilities?.[here]?.workspaces === true);
   const validHostProjects = new Set(formProjects(f, ctx).map((p) => p.id).filter(Boolean));
   const wsProjectIds = workspaceProjectIds(f).filter((id) => validHostProjects.has(id));
+  const hostStacks = useMemo(() => (o.stacks ?? []).filter((s) => !!here && s.hostId === here), [o.stacks, here]);
+  const selectedStack = useMemo(() => (f.stackId ? hostStacks.find((s) => s.id === f.stackId) : undefined), [f.stackId, hostStacks]);
   const wsPills = useMemo(() => {
     if (!wsBound || wsBound.asLead) return [] as Project[];
     return wsBound.goal.projects.flatMap((pid) => {
@@ -353,7 +357,7 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
       sent.current = true;
       let e: string | null;
       if (ownerLedCreate && o.onCreateWorkspace) {
-        e = await o.onCreateWorkspace(on, f.title, nextWsIds);
+        e = await o.onCreateWorkspace(on, f.title, nextWsIds, f.stackId);
       } else {
         e = await o.onCreate(
           createArgs(f, ctx, plan.args, pid, effort, {
@@ -425,6 +429,13 @@ export function useNewThreadForm(o: NewThreadFormOptions) {
     canWorkspaces,
     wsProjectIds,
     wsPills,
+    hostStacks,
+    selectedStack,
+    pickWsStack: (st: Stack) => {
+      waiting.current = null;
+      touch();
+      setF((x) => pickWorkspaceStack(x, st, ctxRef.current, last));
+    },
     toggleWsProject: (pr: Project) => {
       waiting.current = null;
       touch();

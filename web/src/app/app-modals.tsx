@@ -91,6 +91,7 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
           projects={store.projects}
           threads={Object.values(store.threads)}
           goals={store.goals}
+          stacks={store.stacks}
           capabilities={capabilities}
           projectGroups={store.projectGroups}
           groupProviders={store.groupProvidersByHost}
@@ -99,8 +100,8 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
           workspace={wsGoal ? { goal: wsGoal, asLead: entry.workspace?.asLead } : undefined}
           onClose={() => modalStack.closeModal(entry.id)}
           onCreate={create}
-          onCreateWorkspace={async (host, title, projects) => {
-            const id = await goalsShell.createWorkspace(host, title, projects);
+          onCreateWorkspace={async (host, title, projects, stackId) => {
+            const id = await goalsShell.createWorkspace(host, title, projects, stackId);
             if (!id) return "Could not create the workspace";
             modalStack.closeModal(entry.id);
             goalsShell.open(id);

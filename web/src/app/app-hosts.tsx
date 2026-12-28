@@ -81,6 +81,8 @@ export function useHostActions(c: Pick<ReturnType<typeof useAppState>, "api" | "
       device={settingsDevice}
       projects={fullStore.projects}
       projectGroups={fullStore.projectGroups}
+      stacks={fullStore.stacks}
+      liveSlots={fullStore.liveSlots}
       groupProvidersByHost={fullStore.groupProvidersByHost}
       profilesByHost={byHost}
       now={now}

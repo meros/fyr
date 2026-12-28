@@ -8,6 +8,8 @@ import { quietNote } from "../features/snooze-quiet/quiet.ts";
 import { ProjectIcon } from "../features/projects/project-ui.tsx";
 import { Empty, Group, Row, useSet } from "./settings-rows.tsx";
 import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, sourceWords, VIEW_KEYS, type ViewKey } from "../features/projects/project-groups.ts";
+import { activeTabId, type HostTabItem } from "../features/hosts/host-tabs.ts";
+import { stackSummary } from "../features/projects/stacks.ts";
 import { storedGet, storedSet } from "../state/prefs.ts";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../features/inbox/reorder-ui.tsx";
 import { archivedProjects, isArchived } from "../features/inbox/archived.ts";
@@ -70,6 +72,13 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
   const archived = archivedProjects(p.projects);
   const allSaved = settingsProjects(p.projects);
   const groups = p.projectGroups ?? [];
+  const stacks = p.stacks ?? [];
+  const liveSlots = p.liveSlots ?? [];
+  const addressableHosts = (p.hosts ?? []).filter((h) => !!h.id);
+  const stackHostTabs: HostTabItem[] = addressableHosts.map((h) => ({ id: h.name, name: h.name, label: h.name, offline: !h.online }));
+  const stackHostName = addressableHosts.length > 1 ? activeTabId(stackHostTabs, ui.hostPick) : addressableHosts[0]?.name;
+  const stackHost = addressableHosts.find((h) => h.name === stackHostName) ?? addressableHosts[0];
+  const visibleStacks = stackHost?.id ? stacks.filter((st) => st.hostId === stackHost.id) : stacks;
   const list = searchProjects(all, q);
   const ro = useReorder(
     all.map((x) => x.id!),
@@ -129,6 +138,65 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
                   end={
                     <>
                       <span class="pgcnt">{groupMembersWord(count)}</span>
+                      <span class="chev" aria-hidden="true"><Chevron /></span>
+                    </>
+                  }
+                />
+              );
+            })
+          )}
+        </Group>
+      )}
+      {!mode && (
+        <Group
+          title="Stacks"
+          label="Stacks"
+          class="stkcard"
+          end={
+            <span class="stk-head-end">
+              {addressableHosts.length > 1 && stackHost && (
+                <select
+                  class="stk-host-sel"
+                  aria-label="Stacks host"
+                  value={stackHost.name}
+                  onChange={(e) => ui.setHostPick((e.target as HTMLSelectElement).value)}
+                >
+                  {addressableHosts.map((h) => (
+                    <option key={h.id} value={h.name}>
+                      {h.online ? h.name : `${h.name} (offline)`}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Button
+                size="sm"
+                class="btn sm"
+                disabled={env.readOnly || (!!stackHost && !stackHost.online)}
+                data-sub="stack/new"
+                onClick={() => p.go({ page: "projects", sub: "stack/new", ...(stackHost && addressableHosts.length > 1 ? { host: stackHost.name } : {}) })}
+              >
+                + New stack
+              </Button>
+            </span>
+          }
+        >
+          {visibleStacks.length === 0 ? (
+            <Row desc="Combine projects you build and ship together, with optional Try and Rollback commands." />
+          ) : (
+            visibleStacks.map((st) => {
+              const live = liveSlots.find((l) => l.stackId === st.id);
+              return (
+                <Row
+                  key={st.id}
+                  class="stkrow"
+                  onClick={() => p.go({ page: "projects", sub: `stack/${st.id}` })}
+                  data={{ sub: `stack/${st.id}` }}
+                  title={st.name}
+                  ell
+                  desc={stackSummary(st, p.projects, live)}
+                  end={
+                    <>
+                      {live && <Badge tone="ok">Live</Badge>}
                       <span class="chev" aria-hidden="true"><Chevron /></span>
                     </>
                   }

@@ -174,11 +174,20 @@ interface NewRow {
  *  V0.dialogs-review (2): under typed text the matches come first and New project “text” after them, so the first row
  *  is what Enter takes (projects.ts `enterAction`). `initialQuery` is the search's text when the list opens (the name
  *  typed in the New project step, after Back from it). */
+export interface StackPickItem {
+  id: string;
+  name: string;
+  sub: string;
+  selected?: boolean;
+}
+
 export function ProjectList({
   projects,
   selectedId,
   selectedIds,
   multi,
+  stacks,
+  onPickStack,
   onPick,
   onToggle,
   onDone,
@@ -193,6 +202,9 @@ export function ProjectList({
   /** V0.workspace-ux: ordered selected project IDs in multi-select mode */
   selectedIds?: readonly string[];
   multi?: boolean;
+  /** V0.workspace-stacks-ui: saved Stacks shown at the top of the Workspace Projects picker */
+  stacks?: readonly StackPickItem[];
+  onPickStack?(id: string): void;
   onPick(p: Project | null): void;
   onToggle?(p: Project): void;
   onDone?(): void;
@@ -217,6 +229,8 @@ export function ProjectList({
   /* eslint-enable react-hooks/exhaustive-deps */
   const list = matchProjects(projects, q);
   const typed = !!q.trim();
+  const needle = q.trim().toLowerCase();
+  const matchedStacks = (stacks ?? []).filter((s) => !needle || s.name.toLowerCase().includes(needle) || s.sub.toLowerCase().includes(needle));
   // The row Enter takes is marked (⏎), so the owner sees which project a typed part of a name means.
   const act = enterAction(list, q, !!newRow);
   const takes = (p: Project) => !!act && "pick" in act && act.pick === p;
@@ -258,6 +272,28 @@ export function ProjectList({
     <div class="plist">
       <input ref={ref} class="pq" type="search" placeholder={newRow ? "Search, or name a new project" : "Search projects"} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={onSearchKey} aria-label="Search projects" autocapitalize="off" />
       <div class="pls" role="listbox" aria-multiselectable={multi || undefined} ref={box} onKeyDown={onListKey}>
+        {matchedStacks.length > 0 && onPickStack && (
+          <>
+            <div class="pl-sec">Stacks</div>
+            {matchedStacks.map((st) => (
+              <button key={`stk:${st.id}`} type="button" class={`pli pli-stk${st.selected ? " on" : ""}`} role="option" aria-selected={!!st.selected} data-stack-pick={st.id} onClick={() => onPickStack(st.id)}>
+                <span class="pi all" aria-hidden="true">
+                  ⊞
+                </span>
+                <span class="plt">
+                  <span class="ell pln">{st.name}</span>
+                  <span class="ell pls2">{st.sub || "Saved stack"}</span>
+                </span>
+                {st.selected && (
+                  <span class="plc">
+                    <CheckIcon />
+                  </span>
+                )}
+              </button>
+            ))}
+            {list.length > 0 && <div class="pl-sec">Projects</div>}
+          </>
+        )}
         {!typed && newItem}
         {allLabel && !q && !multi && (
           <button class={`pli none${!selectedId ? " on" : ""}`} role="option" aria-selected={!selectedId} onClick={() => onPick(null)}>

@@ -5,7 +5,9 @@
 import { createContext } from "preact";
 import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { useLatest, useLive } from "./latest.ts";
-import { finishPlan, goalOffer, isGoalId, type Goal, type GoalPoint, type GoalRule, type InboxView } from "../features/goals/goals.ts";
+import { finishPlan, goalOffer, isGoalId, parseTryError, type Goal, type GoalPoint, type GoalRule, type InboxView, type TryProblem } from "../features/goals/goals.ts";
+import { commitPrompt } from "../features/goals/ship.ts";
+import { hostDisplayName, type HostLiveSlot, type Stack, type StackProject } from "../features/projects/stacks.ts";
 import type { HostId } from "../state/hostid.ts";
 import type { MenuEntry } from "../ui/menu.ts";
 import type { Thread } from "../state/types/thread.ts";
@@ -16,6 +18,9 @@ import type { useNavHistory } from "./app-history.tsx";
 export interface GoalsShell {
   /** every workspace of the hosts in view: the open ones and those closed lately */
   goals: readonly Goal[];
+  /** V0.workspace-stacks-ui: every host's owner-only stacks and active live slots */
+  stacks: readonly Stack[];
+  liveSlots: readonly HostLiveSlot[];
   /** the workspace each thread is in */
   of: ReadonlyMap<string, Goal>;
   /** null: no open workspace, so the inbox has no switch */
@@ -25,6 +30,8 @@ export interface GoalsShell {
   canWorkspaces(hostId: HostId): boolean;
   /** open a workspace's page */
   open(id: string): void;
+  /** V0.workspace-stacks-ui: open a Stack editor in Settings → Projects */
+  openStack(stackId: string): void;
   /** the sheet that makes a workspace of a thread, or puts it in one */
   make(thread: string): void;
   /** open the Add threads sheet for an existing workspace (works for owner-led workspaces too) */
@@ -39,13 +46,25 @@ export interface GoalsShell {
   act(act: GoalAct, g: Goal): void;
   /** the new workspace's id, or null */
   create(lead: Thread, threads: readonly string[], title: string): Promise<string | null>;
-  /** V0.workspace-ux: create an owner-led workspace with 0 threads (requires capabilities.workspaces) */
-  createWorkspace(hostId: HostId, title: string, projects: readonly string[]): Promise<string | null>;
+  /** V0.workspace-ux, V0.workspace-stacks-ui: create an owner-led workspace with 0 threads (requires capabilities.workspaces) */
+  createWorkspace(hostId: HostId, title: string, projects: readonly string[], stackId?: string): Promise<string | null>;
   rename(g: Goal, title: string): Promise<boolean>;
   /** V0.workspace-ux: set or step down Lead (null clears Lead; requires capabilities.workspaces) */
   setLead(g: Goal, threadId: string | null): Promise<boolean>;
   /** V0.workspace-ux: update ordered host project IDs in scope (requires capabilities.workspaces) */
   setProjects(g: Goal, projects: readonly string[]): Promise<boolean>;
+  /** V0.workspace-stacks-ui: attach or detach a Stack on a workspace */
+  setStack(g: Goal, stackId: string): Promise<boolean>;
+  /** V0.workspace-stacks-ui: 1-press Save as stack… — creates Stack, optionally allows TryCmd, and attaches it to g */
+  saveStack(g: Goal, args: { name: string; projects: StackProject[]; tryCmd: string; allowTry: boolean }): Promise<string | null>;
+  /** V0.workspace-stacks-ui: run owner-triggered workspace.try immediately; returns null on launch or structured TryProblem */
+  tryWorkspace(g: Goal, allowDirtyHead?: boolean): Promise<TryProblem | null>;
+  /** V0.workspace-stacks-ui: run owner-triggered workspace.rollback immediately */
+  rollbackWorkspace(g: Goal): Promise<string | null>;
+  /** V0.workspace-stacks-ui: run selective per-branch workspace.ship; returns error string or null */
+  shipWorkspace(g: Goal, branches: { thread: string; change: string }[], ordered: boolean): Promise<string | null>;
+  /** V0.workspace-stacks-ui: 1-tap Ask thread to commit on a dirty branch */
+  askCommit(threadId: string, branch: string, purpose: "ship" | "try"): Promise<boolean>;
   addPoint(g: Goal, text: string): Promise<boolean>;
   editPoint(g: Goal, p: GoalPoint, patch: { text?: string; check?: boolean }): Promise<boolean>;
   removePoint(g: Goal, p: GoalPoint): Promise<boolean>;
@@ -69,11 +88,14 @@ export interface GoalsShell {
 const no = () => Promise.resolve(false);
 const NONE: GoalsShell = {
   goals: [],
+  stacks: [],
+  liveSlots: [],
   of: new Map(),
   view: null,
   setView: () => {},
   canWorkspaces: () => false,
   open: () => {},
+  openStack: () => {},
   make: () => {},
   addThreads: () => {},
   newThread: () => {},
@@ -85,6 +107,12 @@ const NONE: GoalsShell = {
   rename: no,
   setLead: no,
   setProjects: no,
+  setStack: no,
+  saveStack: () => Promise.resolve("Unavailable"),
+  tryWorkspace: () => Promise.resolve({ kind: "error", message: "Unavailable" }),
+  rollbackWorkspace: () => Promise.resolve("Unavailable"),
+  shipWorkspace: () => Promise.resolve("Unavailable"),
+  askCommit: no,
   addPoint: no,
   editPoint: no,
   removePoint: no,
@@ -127,12 +155,13 @@ export function goalMenuEntries(g: Goal, where: "row" | "page" = "row"): MenuEnt
 }
 
 export function useGoalActions(
-  c: Pick<ReturnType<typeof useAppState>, "api" | "store" | "cmds" | "phoneRef" | "modalStack" | "goalOf" | "inboxView" | "setInboxView" | "route" | "nav" | "phone" | "goalFromRef"> &
+  c: Pick<ReturnType<typeof useAppState>, "api" | "store" | "fullStore" | "cmds" | "phoneRef" | "modalStack" | "goalOf" | "inboxView" | "setInboxView" | "route" | "nav" | "phone" | "goalFromRef"> &
     Pick<ReturnType<typeof useNavHistory>, "navGo" | "navRef" | "navBack"> &
-    Pick<ReturnType<typeof useThreadActions>, "navigateRoute" | "goHome">,
+    Pick<ReturnType<typeof useThreadActions>, "navigateRoute" | "goHome" | "openSettings">,
 ) {
-  const { api, store, cmds, phoneRef, modalStack, goalOf, inboxView, setInboxView, route, nav, phone, goalFromRef, navGo, navRef, navBack, navigateRoute, goHome } = c;
+  const { api, store, fullStore, cmds, phoneRef, modalStack, goalOf, inboxView, setInboxView, route, nav, phone, goalFromRef, navGo, navRef, navBack, navigateRoute, goHome, openSettings } = c;
   const storeRef = useLive(store);
+  const fullRef = useLive(fullStore);
   const routeRef = useLive(route);
   /** workspaces with a command on its way: a second press sends nothing */
   const busy = useRef(new Set<string>());
@@ -172,6 +201,10 @@ export function useGoalActions(
     if (phoneRef.current) navGo({ screen: { name: "goal", id }, sheet: null });
     else navigateRoute({ kind: "goal", id });
   };
+  const openStack = (stackId: string) => {
+    if (phoneRef.current) navGo({ screen: { name: "settings", page: "projects", sub: `stack/${stackId}` }, sheet: null });
+    else openSettings({ page: "projects", sub: `stack/${stackId}` });
+  };
   const make = (thread: string) => {
     if (phoneRef.current) navGo({ ...navRef.current, sheet: { kind: "goal", ids: [thread] } });
     else modalStack.openGoal(thread);
@@ -194,8 +227,16 @@ export function useGoalActions(
   const finish = async (g: Goal): Promise<boolean> => {
     const plan = finishPlan(g, storeRef.current.threads);
     const hasBranchWarn = plan.unpushed.length > 0 || plan.openPrs.length > 0;
-    if (plan.stops.length || hasBranchWarn) {
+    const isLive = !!g.liveSlot;
+    const hostName = hostDisplayName(g.hostId, fullRef.current.hostList);
+    const stack = g.stackId ? fullRef.current.stacks.find((s) => s.id === g.stackId) : undefined;
+    const canRollback = isLive && !!(stack?.rollbackCmd && stack.rollbackAllowed);
+    let rollbackCheck: { label: string; checked: boolean } | undefined;
+    if (plan.stops.length || hasBranchWarn || isLive) {
       const parts: string[] = [];
+      if (isLive) {
+        parts.push(`This workspace is currently live on ${hostName}.`);
+      }
       if (plan.stops.length) {
         const names = plan.stops.slice(0, 4).map((t) => `“${t.title || "Untitled"}”`);
         const more = plan.stops.length - names.length;
@@ -209,13 +250,22 @@ export function useGoalActions(
         parts.push(`${bParts.join(" and ")}. Their branches stay as they are.`);
       }
       parts.push(plan.stops.length ? "Undo brings the threads back; a run that stopped stays stopped." : "You can undo closing the workspace.");
+      if (canRollback) rollbackCheck = { label: `Also roll back ${hostName}`, checked: false };
       const yes = await modalStack.askConfirm({
         title: `Close “${g.title}”?`,
         text: parts.join(" "),
+        ...(rollbackCheck ? { check: rollbackCheck } : {}),
         confirm: plan.stops.length ? "Close and stop them" : "Close workspace",
         danger: true,
       });
       if (!yes) return false;
+    }
+    if (rollbackCheck?.checked) {
+      const rb = await api.command(g.hostId, "workspace.rollback", undefined, { id: g.id });
+      if (!rb.ok) {
+        cmds.showError(rb.error ?? `Could not start rollback on ${hostName}`);
+        return false;
+      }
     }
     const ids = plan.settle.map((t) => t.id);
     // The owner has just confirmed these stop: the plain settle stops a run. The others go as a bulk, which the host
@@ -263,6 +313,7 @@ export function useGoalActions(
     setView: useLatest(setInboxView),
     canWorkspaces: useLatest(canWorkspaces),
     open: useLatest(open),
+    openStack: useLatest(openStack),
     make: useLatest(make),
     addThreads: useLatest(addThreads),
     newThread: useLatest(newThread),
@@ -273,7 +324,7 @@ export function useGoalActions(
       const r = await run({ id: "", hostId: lead.hostId }, "goal.create", { lead: lead.id, threads: [lead.id, ...threads], ...(title.trim() ? { title: title.trim() } : {}) });
       return r.ok ? (r.id ?? null) : null;
     }),
-    createWorkspace: useLatest(async (hostId: HostId, title: string, projects: readonly string[]) => {
+    createWorkspace: useLatest(async (hostId: HostId, title: string, projects: readonly string[], stackId?: string) => {
       if (!canWorkspaces(hostId)) {
         cmds.showError("Update this host to create owner-led workspaces.");
         return null;
@@ -281,6 +332,7 @@ export function useGoalActions(
       const r = await run({ id: "", hostId }, "goal.create", {
         ...(title.trim() ? { title: title.trim() } : {}),
         ...(projects.length ? { projects: [...projects] } : {}),
+        ...(stackId ? { stackId } : {}),
       });
       return r.ok ? (r.id ?? null) : null;
     }),
@@ -299,6 +351,54 @@ export function useGoalActions(
         return false;
       }
       return (await run(g, "goal.update", { projects: [...projects] })).ok;
+    }),
+    setStack: useLatest(async (g: Goal, stackId: string) => {
+      if (!canWorkspaces(g.hostId)) {
+        cmds.showError("Update this host to attach a stack.");
+        return false;
+      }
+      return (await run(g, "goal.update", { stackId })).ok;
+    }),
+    saveStack: useLatest(async (g: Goal, a: { name: string; projects: StackProject[]; tryCmd: string; allowTry: boolean }): Promise<string | null> => {
+      const created = await api.command(g.hostId, "stack.create", undefined, {
+        name: a.name,
+        projects: a.projects,
+        ...(a.tryCmd ? { tryCmd: a.tryCmd } : {}),
+      });
+      if (!created.ok || typeof created.result?.id !== "string") return created.error ?? "Could not create the stack.";
+      const sid = created.result.id;
+      if (a.tryCmd && a.allowTry) {
+        const allowed = await api.command(g.hostId, "stack.update", undefined, { id: sid, tryAllowed: true });
+        if (!allowed.ok) return allowed.error ?? "Stack saved, but could not allow try command.";
+      }
+      const attached = await api.command(g.hostId, "goal.update", undefined, { id: g.id, stackId: sid });
+      if (!attached.ok) return attached.error ?? "Stack saved, but could not attach it to this workspace.";
+      cmds.notify(`Saved and attached stack “${a.name}”`);
+      return null;
+    }),
+    tryWorkspace: useLatest(async (g: Goal, allowDirtyHead = false): Promise<TryProblem | null> => {
+      const r = await api.command(g.hostId, "workspace.try", undefined, { id: g.id, ...(allowDirtyHead ? { allowDirtyHead: true } : {}) });
+      if (r.ok) return null;
+      return parseTryError(r, g.hostId, storeRef.current.threads);
+    }),
+    rollbackWorkspace: useLatest(async (g: Goal): Promise<string | null> => {
+      const r = await api.command(g.hostId, "workspace.rollback", undefined, { id: g.id });
+      if (r.ok) return null;
+      const err = r.error ?? "Rollback could not start.";
+      cmds.showError(err);
+      return err;
+    }),
+    shipWorkspace: useLatest(async (g: Goal, branches: { thread: string; change: string }[], ordered: boolean): Promise<string | null> => {
+      const r = await api.command(g.hostId, "workspace.ship", undefined, { id: g.id, branches, ordered });
+      if (!r.ok) return r.error ?? "Could not ship the selected branches.";
+      cmds.notify(branches.length === 1 ? "Sent ship instruction to 1 branch" : `Sent ship instructions to ${branches.length} branches`);
+      return null;
+    }),
+    askCommit: useLatest(async (threadId: string, branch: string, purpose: "ship" | "try"): Promise<boolean> => {
+      const text = commitPrompt(branch, purpose);
+      const ok = await cmds.send(threadId, { text });
+      if (ok) cmds.notify(`Asked thread to commit ${branch}`);
+      return ok;
     }),
     addPoint: useLatest(async (g: Goal, text: string) => (await run(g, "goal.points", { points: [{ text }] })).ok),
     editPoint: useLatest(async (g: Goal, p: GoalPoint, patch: { text?: string; check?: boolean }) => (await run(g, "goal.points", { points: [{ id: p.id, ...patch }] })).ok),
@@ -328,8 +428,8 @@ export function useGoalActions(
     unsettle: useLatest((thread: string) => void cmds.run("thread.unsettle", [thread])),
     noOffer: useLatest((thread: string) => void cmds.run("thread.noGoalOffer", [thread])),
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the steps keep their identity (useLatest); a screen draws again when the goals or the view change
-  const shell = useMemo<GoalsShell>(() => ({ goals: store.goals, of: goalOf, view: inboxView, ...acts }), [store.goals, goalOf, inboxView]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the steps keep their identity (useLatest); a screen draws again when the goals, stacks, liveSlots or view change
+  const shell = useMemo<GoalsShell>(() => ({ goals: store.goals, stacks: fullStore.stacks, liveSlots: fullStore.liveSlots, of: goalOf, view: inboxView, ...acts }), [store.goals, fullStore.stacks, fullStore.liveSlots, goalOf, inboxView]);
 
   const goalById = (id: string | null | undefined): Goal | undefined => (isGoalId(id) ? store.goals.find((g) => g.id === id) : undefined);
   return { goalsShell: shell, goalById };

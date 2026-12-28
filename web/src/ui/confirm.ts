@@ -30,6 +30,8 @@ export interface Ask {
   choice?: { label: string; options: { value: string; label: string }[]; value: string };
   /** V0.72: an optional line of text; the sheet writes it back here */
   reason?: { label: string; value: string; max?: number };
+  /** V0.workspace-stacks-ui: an optional checkbox action (e.g. "Also roll back host-a"); written back here */
+  check?: { label: string; checked: boolean };
 }
 
 /** V0.dialogs-review: where a confirmation's focus starts. A red one (it destroys something) starts on Cancel, so

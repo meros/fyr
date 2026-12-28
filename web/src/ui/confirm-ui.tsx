@@ -27,6 +27,7 @@ export function ConfirmDialog({ a, isTop = true, onDone }: { a: Ask; isTop?: boo
   const [copied, setCopied] = useState(false);
   const [pick, setPick] = useState(a.choice?.value ?? "");
   const [why, setWhy] = useState(a.reason?.value ?? "");
+  const [checked, setChecked] = useState(a.check?.checked ?? false);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const topRef = useRef(isTop);
@@ -99,6 +100,20 @@ export function ConfirmDialog({ a, isTop = true, onDone }: { a: Ask; isTop?: boo
               setWhy(v);
             }}
           />
+        </label>
+      )}
+      {a.check && (
+        <label class="cfm-chk">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => {
+              const v = (e.target as HTMLInputElement).checked;
+              a.check!.checked = v;
+              setChecked(v);
+            }}
+          />
+          <span>{a.check.label}</span>
         </label>
       )}
       {c && (

@@ -9,6 +9,7 @@ import { AddProvider } from "./settings-provider-add.tsx";
 import { AddHostButton, HostPill, HostPage, HostsPage, HostsReorderButton } from "./settings-hosts.tsx";
 import { projectsPage } from "./settings-projects.tsx";
 import { GroupPage, NewGroupPage } from "./settings-group.tsx";
+import { NewStackPage, StackPage, type StackActions } from "./settings-stack.tsx";
 import { findGroup, groupMembers } from "../features/projects/project-groups.ts";
 import { type HostTabItem } from "../features/hosts/host-tabs.ts";
 import { HostTabs } from "../features/hosts/host-tabs-ui.tsx";
@@ -436,6 +437,63 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       };
     }
     case "projects": {
+      // Decision 0054, V0.workspace-stacks-ui: host-local Stack sub-pages (`projects/stack/new` and `projects/stack/<id>`).
+      const stackActions: StackActions = {
+        create: async (host, args) => {
+          const r = await p.api.command(host, "stack.create", undefined, args);
+          return r.ok ? { error: null, id: typeof r.result?.id === "string" ? r.result.id : undefined } : { error: r.error ?? "Could not create the stack." };
+        },
+        update: async (host, args) => {
+          const r = await p.api.command(host, "stack.update", undefined, args);
+          return r.ok ? null : (r.error ?? "Could not update the stack.");
+        },
+        delete: async (host, id) => {
+          const r = await p.api.command(host, "stack.delete", undefined, { id });
+          return r.ok ? null : (r.error ?? "Could not delete the stack.");
+        },
+      };
+      if (at.sub === "stack/new") {
+        return {
+          title: "New stack",
+          parent: "Projects",
+          body: (
+            <NewStackPage
+              hosts={p.hosts ?? []}
+              projects={p.projects}
+              pickedHost={at.host ?? ui.hostPick}
+              onPickHost={ui.setHostPick}
+              actions={stackActions}
+              onCancel={() => go({ page: "projects" })}
+              onCreated={(id) => (p.replace ?? go)({ page: "projects", sub: `stack/${id}` })}
+            />
+          ),
+        };
+      }
+      if (at.sub?.startsWith("stack/")) {
+        const sid = at.sub.slice("stack/".length);
+        const stacks = p.stacks ?? [];
+        const stack = stacks.find((x) => x.id === sid || x.id.endsWith(`/${sid}`));
+        const liveSlot = stack ? (p.liveSlots ?? []).find((l) => l.stackId === stack.id) : undefined;
+        return {
+          title: stack?.name ?? "Stack",
+          parent: "Projects",
+          body: stack ? (
+            <StackPage
+              key={stack.id}
+              stack={stack}
+              projects={p.projects}
+              hosts={p.hosts ?? []}
+              liveSlot={liveSlot}
+              actions={stackActions}
+              onDeleted={() => go({ page: "projects" })}
+            />
+          ) : (
+            <Group>
+              <Empty text="This stack is not here anymore." />
+            </Group>
+          ),
+        };
+      }
       // Decision 0047: project group sub-pages (`projects/group/new` and `projects/group/<id>`).
       if (at.sub === "group/new") {
         const saveGroup = p.projectActions.saveGroup ?? (async (args: Record<string, unknown>) => {

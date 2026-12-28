@@ -52,6 +52,15 @@ export function openConditions(c: Pick<Change, "conditions">) {
   return [...list.filter((k) => k.status === "fail"), ...list.filter((k) => k.status === "pending")];
 }
 
+/** V0.workspace-stacks-ui (decision 0054): host-projected CondAfter dependency gate on a change, if pending or failed.
+ *  Rendered as a dedicated dependency badge (never raw "after" text per INFORMATION.md Rule 3). */
+export function afterCondition(c: Pick<Change, "conditions">): { status: "pending" | "fail"; text: string } | null {
+  const k = (c.conditions ?? []).find((x) => x.type === "after" && (x.status === "pending" || x.status === "fail"));
+  if (!k) return null;
+  const fallback = k.status === "fail" ? "Upstream dependency closed or reverted" : "Waiting for upstream dependency";
+  return { status: k.status as "pending" | "fail", text: k.reason || fallback };
+}
+
 /** Why an action cannot be pressed now, or null; mirrors the host (V0.60 (3)). */
 export function unavailable(o: Offer, runs: OfferRun[] | undefined, c?: Pick<Change, "phase" | "revisions">): string | null {
   if (c) {

@@ -17,6 +17,8 @@
 .rw.grow .ws-r3>.gbar{flex:1;min-width:0}
 .rw.grow .gdone{flex:none;font:var(--t-meta);color:var(--ink-muted)}
 .rw.grow .ws-meta{flex:1;min-width:0;font:var(--t-meta);color:var(--ink-muted)}
+.rw.grow .ws-live-tag{flex:0 1 auto;max-width:50%;font:var(--t-meta-strong);color:var(--calm)}
+.rw.grow .ws-live-tag.stale{color:var(--ink-muted)}
 /* the page */
 .glpane{flex:1;min-height:0;overflow:hidden}
 .glh{flex:none;display:flex;align-items:center;gap:4px;height:48px;padding:0 12px 0 24px;border-bottom:1px solid var(--line)}
@@ -94,10 +96,56 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gn .ell{flex:1;min-width:0}
 .gn-w{flex:none;font:var(--t-meta);color:var(--ink-muted)}
 /* Changes tab inside workspace */
-.ws-chg-tab{display:flex;flex-direction:column;gap:20px;min-width:0}
-.ws-chg-bar{display:flex;justify-content:flex-end}
+.ws-chg-tab{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ws-chg-bar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .ws-chg-h .ws-chg-ht{display:flex;align-items:center;gap:8px;min-width:0}
 .ws-chg-list{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* Local build / Try / Rollback section */
+.ws-try-sec{padding:10px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);gap:8px}
+.ws-try-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.ws-try-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ws-try-st{font:var(--t-label);color:var(--ink-muted);overflow-wrap:anywhere}
+.ws-try-st.live{color:var(--calm)}
+.ws-try-st.live.stale{color:var(--ink)}
+.ws-try-lnk{align-self:flex-start;padding:0;font:var(--t-meta-strong);color:var(--harbour)}
+.ws-try-btns{display:flex;align-items:center;gap:6px;flex:none}
+.ws-try-out-b{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.ws-try-fail{color:var(--signal-ink)}
+.ws-try-prob{display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+.ws-try-prob-h{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;font:var(--t-label);overflow-wrap:anywhere}
+.ws-try-x{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:var(--ui-radius-xs);color:var(--ink-muted)}
+.ws-try-x:hover{background:var(--sunken);color:var(--ink)}
+.ws-try-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ws-try-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font:var(--t-meta)}
+.ws-try-acts{display:flex;justify-content:flex-end;gap:8px}
+.ws-try-files{margin:0;padding:0 0 0 20px;font:var(--t-mono-s);color:var(--ink);overflow-wrap:anywhere}
+.ws-err{font:var(--t-meta);color:var(--signal-ink);overflow-wrap:anywhere}
+/* Attached stack card inside Details tab */
+.ws-stk-card{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);min-width:0}
+.ws-stk-card-b{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ws-stk-card-b b{font:var(--t-label);color:var(--ink)}
+.ws-stk-card-a{display:flex;align-items:center;gap:4px;flex:none}
+/* Save as stack & Ship overlays */
+.ws-fld{display:flex;flex-direction:column;gap:4px;font:var(--t-meta-strong);color:var(--ink-muted);min-width:0}
+.ws-stk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ws-stk-item{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--surface)}
+.ws-stk-row{display:flex;align-items:center;gap:8px;min-width:0}
+.ws-stk-row b{flex:1;min-width:0;font:var(--t-label);color:var(--ink)}
+.ws-slug-in{width:130px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:var(--ui-radius-xs);background:var(--raised);color:var(--ink);font:var(--t-mono-s)}
+.ws-slug-in.bad{border-color:var(--signal-ink)}
+.ws-stk-env{font:var(--t-mono-s);color:var(--ink-muted);padding-left:24px;overflow-wrap:anywhere}
+.ws-stk-cmd{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-mono-s);resize:vertical}
+.ws-ship-r{display:flex;align-items:center;gap:8px;min-width:0;border-bottom:1px solid var(--line)}
+.ws-ship-r:last-child{border-bottom:0}
+.ws-ship-lbl{flex:1;min-width:0}
+.ws-ship-r.dis .ws-ship-lbl{opacity:.72;cursor:default}
+.ws-ship-h{display:flex;align-items:center;gap:6px;min-width:0}
+.ws-ship-h b{min-width:0}
+.ws-ship-proj{flex:none;font:var(--t-meta);color:var(--ink-muted)}
+.ws-ship-why{color:var(--ink-muted)}
+.ws-ship-ord{border-top:1px solid var(--line);padding-top:10px}
+/* ProjectList stacks section header */
+.pl-sec{padding:6px 10px 2px;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted)}
 /* Details tab: Projects list */
 .ws-proj-r{min-height:36px;padding:6px 8px}
 .ws-proj-r .ell{flex:1;min-width:0;font:var(--t-label);color:var(--ink)}
@@ -131,7 +179,7 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gk-r{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 4px;border-radius:var(--ui-radius-s);cursor:pointer}
 .gk-r:hover{background:var(--sunken)}
 .gk-r input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--harbour)}
-.gk-f{display:flex;justify-content:flex-end}
+.gk-f{display:flex;justify-content:flex-end;gap:8px}
 .gk-o{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;padding-top:12px;border-top:1px solid var(--line);font:var(--t-meta);color:var(--ink-muted)}
 .gk-o .ui-btn{max-width:100%;min-width:0}
 /* New: Thread or Workspace, plus 1-tap workspace project pills */
@@ -178,6 +226,11 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gk.phone{padding:0 16px calc(16px + env(safe-area-inset-bottom))}
 .gk.phone .gk-h{font:var(--tm-copy)}
 .gk.phone .gk-r{min-height:48px}
-.gk.phone .gk-f .ui-btn{width:100%;min-height:48px}
+.gk.phone .gk-f{flex-wrap:wrap}
+.gk.phone .gk-f .ui-btn{flex:1;min-height:48px}
+.gk.phone .ws-slug-in{height:44px;font-size:var(--fs-16)}
+.gk.phone .ws-stk-cmd{font-size:var(--fs-16)}
+.gl.phone .ws-try-x{width:44px;height:44px}
+.gl.phone .ws-try-lnk{min-height:44px;display:inline-flex;align-items:center}
 .rd.phone .rd-gl{font:var(--tm-copy)}
 .m-new .nt-wspill{min-height:44px;padding:6px 12px;font:var(--tm-label)}
