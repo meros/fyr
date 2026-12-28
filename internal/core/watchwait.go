@@ -100,6 +100,8 @@ func watchText(t *Thread, w When, now time.Time) string {
 		return fmt.Sprintf("wakes after %d min idle", max(1, w.Ms/60_000))
 	case WhenDepLanded:
 		return "waiting for an upstream change to land"
+	case WhenHostIdle:
+		return fmt.Sprintf("waiting for the computer to be calm for %s", calmFor(w.Ms))
 	}
 	return "watching"
 }
@@ -221,4 +223,12 @@ func capital(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+// calmFor is a hostIdle watch's spell in a few words: "90 s", "5 min".
+func calmFor(ms int64) string {
+	if ms < 120_000 {
+		return fmt.Sprintf("%d s", max(1, ms/1000))
+	}
+	return fmt.Sprintf("%d min", ms/60_000)
 }

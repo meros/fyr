@@ -133,6 +133,8 @@ function describeWatchWhen(when: unknown): string {
       return "When the current run ends";
     case "idleFor":
       return typeof w.ms === "number" ? `After idle for ${Math.round(w.ms / 1000)} s` : "After idle";
+    case "hostIdle":
+      return typeof w.ms === "number" ? `When the computer has been calm for ${Math.round(w.ms / 1000)} s` : "When the computer is calm";
     default:
       return JSON.stringify(when, null, 2);
   }

@@ -136,6 +136,7 @@ func fullTestThread() *Thread {
 		NoGoalOffer: true,
 		GoalActs:    []GoalAct{{Goal: "goal_1", Rule: GoalRuleSettle, At: *testTimePtr(15)}},
 		DepLanded:   map[string]DepLandedFact{"t_up/c_up": {Thread: "t_up", Change: "c_up", Project: "acme-wm", Repo: "acme/acme-wm", PRURL: "https://example.com/acme/acme-wm/pull/108", PRNumber: 108, MergeSHA: "deadbeef1234", At: *testTimePtr(16)}},
+		HostCalm:    &HostCalmFact{At: *testTimePtr(17), For: 90_000},
 		Changes: []Change{{
 			ID:         "c_1",
 			Key:        "app:feat",
@@ -420,6 +421,7 @@ func TestCloneThreadDeepEqualAndIsolation(t *testing.T) {
 	cp.Decisions[0].Effect.Facts.Kinds[0] = "mut"
 	cp.HeldAsks[0].Input.([]any)[0] = "mut"
 	cp.NotYet["https://example.com/acme/app/pull/1"] = "mut"
+	cp.HostCalm.For = 1
 	cp.DepLanded["t_up/c_up"] = DepLandedFact{Thread: "mut", Change: "mut"}
 	cp.Changes[0].Targets[0] = "mut"
 	cp.Changes[0].PR.FailedChecks[0] = "mut"

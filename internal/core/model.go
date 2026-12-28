@@ -126,6 +126,10 @@ type Thread struct {
 	// over one Thread (SPEC 5.1, decision 0054).
 	DepLanded map[string]DepLandedFact `json:"depLanded,omitempty"`
 
+	// HostCalm is the host's last grant of a calm spell to this thread, for
+	// its hostIdle watch (V0.watch-host-idle).
+	HostCalm *HostCalmFact `json:"hostCalm,omitempty"`
+
 	// slim marks a cold thread's row (SlimThread):
 	// never stored, never reduced. JSON drops it.
 	slim bool

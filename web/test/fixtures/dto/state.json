@@ -576,6 +576,10 @@
             "at": "2026-01-01T00:00:00Z"
           }
         },
+        "hostCalm": {
+          "at": "2026-01-01T00:00:00Z",
+          "for": 1
+        },
         "rev": 1,
         "attention": {
           "state": "x",
@@ -1965,6 +1969,7 @@
     ".threads[].depLanded.*.pr",
     ".threads[].depLanded.*.prNumber",
     ".threads[].depLanded.*.mergeSha",
+    ".threads[].hostCalm",
     ".threads[].attention.reason",
     ".threads[].attention.group",
     ".threads[].attention.word",

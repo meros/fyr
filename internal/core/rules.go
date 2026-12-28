@@ -161,6 +161,7 @@ const (
 	WhenNothingOpen = "nothingOpen"   // no adapter has open work on the thread (NothingOpen)
 	WhenWatchGone   = "watchGone"     // {rule}: the thread's watch with that id is no longer armed (it fired or was cancelled)
 	WhenDepLanded   = "changeLanded"  // {change}: observed upstream workspace landing in t.DepLanded (decision 0054)
+	WhenHostIdle    = "hostIdle"      // anchored: {ms}: the host granted this thread a calm spell of ms after arming (hostidle.go)
 )
 
 // whenNoOpenPR is a legacy alias for nothingOpen kept for stored Rules.
@@ -169,7 +170,7 @@ const whenNoOpenPR = "noOpenPR"
 // AgentWhens are the kinds the agent may use in its own Rules.
 // workDone only alone and with then settle (it was
 // settle_when done).
-var AgentWhens = []string{WhenRunEnded, WhenReached, WhenCondition, WhenAt, WhenQuota, WhenIdleFor, WhenHeadMoved, WhenDepLanded, WhenWorkDone}
+var AgentWhens = []string{WhenRunEnded, WhenReached, WhenCondition, WhenAt, WhenQuota, WhenIdleFor, WhenHeadMoved, WhenDepLanded, WhenHostIdle, WhenWorkDone}
 
 // All is the Condition that holds when all of ws hold.
 func All(ws ...When) When { return When{All: ws} }
@@ -253,6 +254,8 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 	case WhenDepLanded:
 		_, ok := t.DepLanded[w.Change]
 		return truth(ok)
+	case WhenHostIdle:
+		return hostIdleEval(t, w, armed)
 	}
 	c := FindChange(t, w.Change)
 	if c == nil {
@@ -329,7 +332,7 @@ func (w When) nextCheck(t *Thread) *time.Time {
 // anchored reports a Condition made true by an event after the Rule was
 // armed (7.2), not by the current state.
 func (w When) anchored() bool {
-	return w.has(WhenRunEnded, WhenAt, WhenQuota, WhenMoved, WhenHeadMoved)
+	return w.has(WhenRunEnded, WhenAt, WhenQuota, WhenMoved, WhenHeadMoved, WhenHostIdle)
 }
 
 // anchor takes the snapshot of the anchored kinds in w.
@@ -338,6 +341,8 @@ func (w When) anchor(t *Thread, armed map[string]string) {
 		switch x.Kind {
 		case WhenRunEnded:
 			armed["run"] = strconv.Itoa(t.RunEnds)
+		case WhenHostIdle:
+			armed["hostCalm"] = hostCalmAnchor(t)
 		case WhenMoved:
 			if c := FindChange(t, x.Change); c != nil {
 				armed["change:"+c.ID] = changeDigest(c)
@@ -897,6 +902,10 @@ func checkAgentWhen(t *Thread, w *When, depth int) error {
 	case WhenIdleFor:
 		if w.Ms <= 0 {
 			return errors.New("idleFor needs ms > 0")
+		}
+	case WhenHostIdle:
+		if w.Ms < HostIdleMin || w.Ms > HostIdleMax {
+			return fmt.Errorf("hostIdle needs ms from %d (30 s) to %d (24 h)", HostIdleMin, HostIdleMax)
 		}
 	case WhenDepLanded:
 		th, ch, ok := strings.Cut(strings.TrimSpace(w.Change), "/")

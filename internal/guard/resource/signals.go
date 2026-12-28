@@ -66,6 +66,13 @@ type Signals struct {
 	DeskDisk *float64
 	// DeskMem is the same for memory (V0.no-freeze-with-room).
 	DeskMem *float64
+	// HostBusy is the share of the host's cores busy (0 to 1), HostIO the
+	// host's io.pressure and CPUPressure its cpu.pressure (some avg10,
+	// percent); nil when unread. Only the calm-host watch reads them
+	// (V0.watch-host-idle).
+	HostBusy    *float64
+	HostIO      *float64
+	CPUPressure *float64
 }
 
 // DeskMemStall is the wait for memory (percent of the last 10 s) from which

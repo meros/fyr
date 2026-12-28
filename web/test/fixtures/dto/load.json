@@ -330,6 +330,8 @@
       "unitMemoryStall": 1.5,
       "oomdLimit": 1.5,
       "deskDiskPressure": 1.5,
+      "hostBusy": 1.5,
+      "hostIoPressure": 1.5,
       "jobs": [
         {
           "class": "x",
@@ -619,6 +621,8 @@
     "[].unitMemoryStall",
     "[].oomdLimit",
     "[].deskDiskPressure",
+    "[].hostBusy",
+    "[].hostIoPressure",
     "[].jobs",
     "[].jobs[].cpuPct",
     "[].jobs[].memPct",

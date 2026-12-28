@@ -569,6 +569,10 @@
         "at": "2026-01-01T00:00:00Z"
       }
     },
+    "hostCalm": {
+      "at": "2026-01-01T00:00:00Z",
+      "for": 1
+    },
     "rev": 1,
     "attention": {
       "state": "x",
@@ -1408,6 +1412,7 @@
     ".depLanded.*.pr",
     ".depLanded.*.prNumber",
     ".depLanded.*.mergeSha",
+    ".hostCalm",
     ".attention.reason",
     ".attention.group",
     ".attention.word",
