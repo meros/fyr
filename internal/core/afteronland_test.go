@@ -102,7 +102,7 @@ func TestMergeAskWithAfterStoresTrimsTruncatesAndShowsInState(t *testing.T) {
 	if !strings.Contains(st, "after merge: cut release tag and verify next build") {
 		t.Fatalf("StateText missing after merge: %q", st)
 	}
-	line := ChangeLine(c)
+	line := ChangeLine(th, c)
 	if !strings.Contains(line, "after merge: cut release tag and verify next build") {
 		t.Fatalf("ChangeLine missing after merge: %q", line)
 	}

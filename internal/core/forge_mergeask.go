@@ -464,6 +464,15 @@ func heldNeed(t *Thread, c *Change) *Need {
 	return nil
 }
 
+// heldText is what a change's held merge ask waits for, or "" with none: the
+// agent reads it where it reads the change (V0.state-held-ask).
+func heldText(t *Thread, c *Change) string {
+	if n := heldNeed(t, c); n != nil {
+		return n.Text
+	}
+	return ""
+}
+
 // askElsewhere is the other thread's merge ask on the same PR and head as
 // req, or nil.
 func askElsewhere(others []OtherAsk, req EffectReq) *OtherAsk {

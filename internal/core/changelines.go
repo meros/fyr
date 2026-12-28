@@ -30,10 +30,10 @@ func ListedOpen(c *Change) bool {
 	return false
 }
 
-// ChangeLine is one change in one line: full id, the PR as
+// ChangeLine is one change of t in one line: full id, the PR as
 // owner/repo#N or else the key, the title, the phase, and the failed or
-// pending facts in a few words.
-func ChangeLine(c *Change) string {
+// pending facts and a held merge ask in a few words.
+func ChangeLine(t *Thread, c *Change) string {
 	var b strings.Builder
 	b.WriteString(c.ID)
 	switch {
@@ -55,6 +55,9 @@ func ChangeLine(c *Change) string {
 		case CondPending:
 			facts = append(facts, string(k.Type)+" pending")
 		}
+	}
+	if w := heldText(t, c); w != "" {
+		facts = append(facts, "merge ask held: "+TruncHead(w, 80))
 	}
 	if c.Parked != nil {
 		facts = append(facts, "parked")
@@ -121,9 +124,10 @@ func OpenChangesText(t *Thread) string {
 // stateOpenChanges is fyr_state's changes part: the open
 // changes in fyr_state's own form within ListCap characters, and how many
 // done changes are left out.
-func stateOpenChanges(b *strings.Builder, cs []Change, now time.Time) {
+func stateOpenChanges(b *strings.Builder, t *Thread, now time.Time) {
+	cs := t.Changes
 	if len(cs) == 0 {
-		stateChanges(b, nil, now)
+		stateChanges(b, t, nil, now)
 		return
 	}
 	var blocks []string
@@ -134,7 +138,7 @@ func stateOpenChanges(b *strings.Builder, cs []Change, now time.Time) {
 			continue
 		}
 		var one strings.Builder
-		stateChanges(&one, cs[i:i+1], now)
+		stateChanges(&one, t, cs[i:i+1], now)
 		blocks = append(blocks, strings.TrimSuffix(strings.TrimPrefix(one.String(), "changes:\n"), "\n"))
 	}
 	head := fmt.Sprintf("changes: %d open", len(blocks))

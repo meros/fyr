@@ -1342,7 +1342,7 @@ Each session gets Fyr's MCP server (V0.12, 16.2). A tool call becomes an Input w
 | `threads {query?, state?}` | read | The owner's other threads (5.11, V0.22). |
 | `thread_read {id, last?}` | read | Another thread's last `last` messages (default 30, at most 500), tool calls between them counted; says when older events were not read (5.11, V0.22, V0.thread-read-messages). |
 | `show {path? \| html? \| url?, entry?, title?, caption?, size?, full?}` | `record` (observer `host`) | Appends a preview event: an image, a sandboxed HTML page or folder, or a screenshot of a URL (V0.19, V0.47). |
-| `fyr_state {about?}` | read | The thread's records in one compact text (5.11, 5.14). |
+| `fyr_state {about?}` | read | The thread's records in one compact text (5.11, 5.14). A change whose merge ask is held says so and why, as `merge ask held: Waiting for CI: 6 of 7 checks done`; `change_list` and the `workspace` manifest say the same on the change's line (V0.state-held-ask). |
 
 ### 5.13 Actions and the press
 

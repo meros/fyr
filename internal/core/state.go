@@ -18,13 +18,13 @@ func StateText(t *Thread, about string, now time.Time) (string, error) {
 	switch about {
 	case "":
 		stateThread(&b, t, now)
-		stateOpenChanges(&b, t.Changes, now)
+		stateOpenChanges(&b, t, now)
 		stateView(&b, t, now)
 		stateRules(&b, t.Rules, "")
 	case "thread", "settle":
 		stateThread(&b, t, now)
 	case "changes":
-		stateOpenChanges(&b, t.Changes, now)
+		stateOpenChanges(&b, t, now)
 	case "view":
 		stateView(&b, t, now)
 	case "rules":
@@ -38,7 +38,7 @@ func StateText(t *Thread, about string, now time.Time) (string, error) {
 		if c == nil {
 			return "", fmt.Errorf("%w: about is thread, changes, view, rules, settle or a change's id or key; no change %q", ErrBadArgs, about)
 		}
-		stateChanges(&b, []Change{*c}, now)
+		stateChanges(&b, t, []Change{*c}, now)
 	}
 	out := strings.TrimSpace(b.String())
 	if out == "" {
@@ -94,11 +94,14 @@ func stateThread(b *strings.Builder, t *Thread, now time.Time) {
 	if n := len(t.Decisions); n > 0 {
 		fmt.Fprintf(b, " · %d question(s) wait for the owner", n)
 	}
+	if n := len(t.HeldAsks); n > 0 {
+		fmt.Fprintf(b, " · %d merge ask(s) held", n)
+	}
 	b.WriteString("\n")
 	stateActions(b, "  thread actions", t.Actions)
 }
 
-func stateChanges(b *strings.Builder, cs []Change, now time.Time) {
+func stateChanges(b *strings.Builder, t *Thread, cs []Change, now time.Time) {
 	if len(cs) == 0 {
 		b.WriteString("changes: none\n")
 		return
@@ -118,6 +121,9 @@ func stateChanges(b *strings.Builder, cs []Change, now time.Time) {
 		fmt.Fprintf(b, " · updated %s\n", ago(c.UpdatedAt, now))
 		if p := ParkedText(&c); p != "" {
 			fmt.Fprintf(b, "  %s\n", p)
+		}
+		if w := heldText(t, &c); w != "" {
+			fmt.Fprintf(b, "  merge ask held: %s\n", w)
 		}
 		if c.AfterOnLand != "" {
 			fmt.Fprintf(b, "  after merge: %s\n", c.AfterOnLand)
