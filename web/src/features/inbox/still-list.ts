@@ -1,7 +1,7 @@
 // V0.207, V0.open-row-glides: the list keeps its place. A stable order (`trackArrivals` and the order in store.ts) keeps
 // a row from moving under the owner; a row that changes state moves at once, the open one too, and glides there; j/k
 // walks from where the open row was (`stillRows`). One implementation for both fronts.
-import { SECTIONS, isPinned, isUnread, naturalAt, sectionOf, type Arrival, type SectionKey, type Sections } from "./inbox-order.ts";
+import { SECTIONS, groupOf, isPinned, isUnread, naturalAt, sectionOf, type Arrival, type SectionKey, type Sections } from "./inbox-order.ts";
 import { needsGroupRank } from "./rows.ts";
 import type { Thread } from "../../state/types/thread.ts";
 
@@ -47,6 +47,8 @@ export interface RowPlace {
   id: string;
   section: SectionKey;
   index: number;
+  /** V0.workspace-section: the workspace whose group it was a row of (section "workspaces") */
+  group?: string;
 }
 
 const HELD: SectionKey[] = ["needs", "stopped", "seen", "working"];
@@ -58,6 +60,8 @@ export function placeOf(sec: Sections, id: string | null): RowPlace | null {
     const index = sec[section].findIndex((t) => t.id === id);
     if (index >= 0) return { id, section, index };
   }
+  const at = groupOf(sec, id);
+  if (at && !at.rest) return { id, section: "workspaces", index: sec.groups[at.goal].members.findIndex((t) => t.id === id), group: at.goal };
   return null;
 }
 
@@ -72,10 +76,17 @@ function withPinned(out: Sections): Sections {
  */
 export function stillRows(live: Sections, open: RowPlace | null): Sections {
   if (!open) return live;
-  const row = HELD.flatMap((k) => live[k]).find((t) => t.id === open.id);
-  if (!row) return live;
-  const out: Sections = { ...live };
-  for (const k of HELD) out[k] = live[k].filter((t) => t.id !== open.id);
+  // A workspace that no longer asks has its fixed row, but its place in Your move is where j goes on from.
+  const row = HELD.flatMap((k) => live[k]).find((t) => t.id === open.id) ?? groupOf(live, open.id)?.thread ?? live.workspaces.find((t) => t.id === open.id && open.section !== "workspaces");
+  if (!row || (open.group && !live.groups[open.group])) return live;
+  const without = (l: Thread[]) => l.filter((t) => t.id !== open.id);
+  const groups = Object.fromEntries(Object.entries(live.groups).map(([k, g]) => [k, { ...g, members: without(g.members), rest: without(g.rest) }]));
+  const out: Sections = { ...live, groups };
+  for (const k of HELD) out[k] = without(live[k]);
+  if (open.group) {
+    groups[open.group].members.splice(open.index, 0, row);
+    return withPinned(out);
+  }
   out[open.section] = [...out[open.section].slice(0, open.index), row, ...out[open.section].slice(open.index)];
   return withPinned(out);
 }

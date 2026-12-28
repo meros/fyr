@@ -12,6 +12,7 @@ import { stateLine } from "../features/inbox/rows.ts";
 import { LONG_PRESS_MS, idle, longPressCancelled, swipeAvail, swipeArmed, swipeEnd, swipeMove, swipeOffset, swipeStart, type Swipe, type SwipeAvail } from "../ui/gesture.ts";
 import { ThreadRow, rowClockEqual, type RowDensity } from "../features/inbox/row-ui.tsx";
 import type { Api } from "../api/contract.ts";
+import { rowKey, rowSection } from "../features/inbox/inbox-order.ts";
 import { GUEST_TEXT, type GuestWhy } from "../features/inbox/selection.ts";
 import type { CommandsSlice, InboxSlice, ListState, ShellNav } from "../app/shell-context.tsx";
 import { goalDoneText } from "../features/goals/goals.ts";
@@ -27,6 +28,9 @@ type MRowProps = {
   density: RowDensity;
   /** V0.137: the queue's "#2" */
   lead?: VNode;
+  /** V0.workspace-section: see ThreadRowProps */
+  ws?: string;
+  line?: string;
   now: number;
   selecting: boolean;
   picked: boolean;
@@ -43,7 +47,7 @@ export type RowLive = { nav: ShellNav; list: ListState } & Pick<CommandsSlice, "
 
 /** What a row of the list draws from the shell's slices. V0.app-state-renders: only these, so a row re-renders when its
  *  thread, the clock, selection mode, its pick or its guest note changes, not on every update of the app. */
-export function mrowProps(p: { now: number; list: ListState; inbox: Pick<InboxSlice["inbox"], "guest"> }, live: { readonly current: RowLive }, t: Thread, api?: Pick<Api, "load">): Omit<MRowProps, "t" | "density" | "lead"> {
+export function mrowProps(p: { now: number; list: ListState; inbox: Pick<InboxSlice["inbox"], "guest"> }, live: { readonly current: RowLive }, t: Thread, api?: Pick<Api, "load">): Omit<MRowProps, "t" | "density" | "lead" | "ws" | "line"> {
   // V0.109: no row is marked here. The phone shows the inbox or one thread, never both, so there is no open thread
   // beside the list for a mark to follow; the desktop marks the open thread's row (app.tsx, selection.ts).
   return { now: p.now, selecting: p.list.selecting, picked: p.list.picked.has(t.id), guest: p.inbox.guest?.id === t.id ? p.inbox.guest.why : undefined, live, api };
@@ -52,7 +56,7 @@ export function mrowProps(p: { now: number; list: ListState; inbox: Pick<InboxSl
 /** A row with swipes (right settles, left snoozes), long press (actions) and selection. V0.native-feel: the row follows
  *  the finger without a render, a flick commits, and it leaves or returns on a spring that starts at the finger's speed. */
 export const MRow = memo(
-  function MRow({ t, density, lead: own, now, selecting, picked, guest, live }: MRowProps) {
+  function MRow({ t, density, lead: own, now, selecting, picked, guest, live, ws, line }: MRowProps) {
   const avail: SwipeAvail = useMemo(() => swipeAvail(t), [t]);
   const availRef = useRef(avail);
   availRef.current = avail;
@@ -230,7 +234,7 @@ export const MRow = memo(
     }
     const p = live.current;
     if (p.list.selecting) {
-      if (t.goal) return p.commands.notify("A goal is not selected with threads. Choose All threads to pick its own.");
+      if (t.goal) return p.commands.notify("A workspace is not selected with threads. Unfold it to pick its own.");
       const n = new Set(p.list.picked);
       if (n.has(t.id)) n.delete(t.id);
       else n.add(t.id);
@@ -243,9 +247,9 @@ export const MRow = memo(
   const side = under ? (under.dir > 0 ? avail.right : avail.left) : null;
   const lead = selecting && !t.goal ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
   const pre = t.hostOffline ? <MHost t={t} /> : undefined;
-  const body = <ThreadRow t={t} now={now} density={density} lead={lead} pre={pre} guest={guest} />;
+  const body = <ThreadRow t={t} now={now} density={density} lead={lead} pre={pre} guest={guest} ws={ws} line={line} />;
   return (
-    <div ref={boxRef} class={`m-swp${picked ? " picked" : ""}${moving ? " moving" : ""}`} data-mk={`row:${t.id}`} data-sec={t.attention.section}>
+    <div ref={boxRef} class={`m-swp${picked ? " picked" : ""}${moving ? " moving" : ""}`} data-mk={`row:${rowKey(t)}`} data-sec={rowSection(t)}>
       {under && side && (
         <div class={`m-under ${under.dir > 0 ? "l" : "r"} ${!side.ok ? "no" : under.dir > 0 ? "set" : "snz"}${under.armed ? " armed" : ""}`}>
           {side.ok && under.dir > 0 && <StateIcon state="settled" size={16} />}
@@ -256,7 +260,7 @@ export const MRow = memo(
       {hint && <div key={hint.seq} class="m-under l no show">{hint.text}</div>}
       <div
         ref={rowRef}
-        data-id={t.id}
+        data-id={rowKey(t)}
         class="m-mv"
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -265,7 +269,7 @@ export const MRow = memo(
         onClick={onClick}
         onContextMenu={(e) => e.preventDefault()}
         role="button"
-        aria-label={`${t.goal ? `Goal: ${t.title}, ${[t.attention.reason, goalDoneText(t.goal)].filter(Boolean).join(", ")}` : `${t.title}, ${stateLine(t)}`}${guest ? `, ${GUEST_TEXT[guest].tag}` : ""}`}
+        aria-label={`${t.goal ? `Workspace: ${t.title}, ${[line ?? t.attention.reason, goalDoneText(t.goal)].filter(Boolean).join(", ")}` : `${t.title}, ${stateLine(t)}`}${guest ? `, ${GUEST_TEXT[guest].tag}` : ""}`}
       >
         {body}
       </div>
@@ -275,6 +279,8 @@ export const MRow = memo(
   a.t === b.t &&
   a.density === b.density &&
   a.lead === b.lead &&
+  a.ws === b.ws &&
+  a.line === b.line &&
   a.selecting === b.selecting &&
   a.picked === b.picked &&
   a.guest === b.guest &&

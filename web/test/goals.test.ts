@@ -2,7 +2,7 @@
 // it, and the offer to make one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, donePointsToFold, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneShort, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, workspaceCandidates, workspaceMetaLine, workspacePrimaryAction, type Goal } from "../src/features/goals/goals.ts";
+import { GOAL_RULES, actsUpTo, decodeGoals, donePointsToFold, finishPlan, finishText, goalAsk, goalAskRows, goalCandidates, goalDoneShort, goalDoneText, goalDraftLine, goalLine, goalMatches, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, goalsInView, isGoalId, looksWith, workspaceCandidates, workspaceMetaLine, workspacePrimaryAction, type Goal } from "../src/features/goals/goals.ts";
 import { goalNews, newsLines } from "../src/features/goals/goal-news.ts";
 import { leadSays, pointLine, pointRunProofs, pointThreads, threadLine } from "../src/features/goals/goal-lines.ts";
 import { threadActions } from "../src/features/thread/actions.ts";
@@ -13,7 +13,7 @@ import { parseRoute, routeUrl } from "../src/app/route.ts";
 import { notificationOptions, parsePayload } from "../src/pwa/push.ts";
 import { stampGoals } from "../src/api/hostfeed.ts";
 import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/state/store.ts";
-import { finishedToSettle, sections, selectAllIds, settleGroupToSettle } from "../src/features/inbox/inbox-order.ts";
+import { finishedToSettle, selectAllIds, settleGroupToSettle } from "../src/features/inbox/inbox-order.ts";
 import type { Thread } from "../src/state/types/thread.ts";
 import { hid, needsThread, snapshot, TH, thread } from "./helpers.ts";
 
@@ -143,30 +143,19 @@ test("V0.goal-progress: news says a piece of work once", () => {
   assert.deepEqual(newsLines([n("a", "settled"), n("a", "merged"), n("a", "merged"), n("a", "started"), n("b", "settled"), n("b", "started"), n("c", "started")]).map((x) => x.thread + x.kind), ["amerged", "amerged", "bsettled", "cstarted"]);
 });
 
-test("in Goals a goal is one row in place of its threads", () => {
-  const all = byId([t1, t2, t3]);
-  const g = goal();
-  const out = foldGoals(all, [g], all);
-  assert.deepEqual(Object.keys(out).sort(), ["goal_00a1", "t3"]);
-  const sec = sections(out);
-  assert.deepEqual(sec.needs.map((t) => t.id), ["goal_00a1"]);
-  assert.equal(goalRow(g, all), out["goal_00a1"], "the same object while nothing on the row changed");
-});
-
-test("without a goal, and with a finished one, the list is the threads as they are", () => {
-  const all = byId([t1, t2, t3]);
-  assert.equal(foldGoals(all, [], all), all);
-  assert.equal(foldGoals(all, [goal({ finishedAt: "2026-11-14T09:00:00Z" })], all), all);
-});
-
-test("pinned and settled members are behind their goal too; a goal the filters leave nothing of is gone", () => {
-  const pinned = { ...t1, pinnedAt: "2026-11-14T08:00:00Z" };
+test("the workspaces in view: open ones with a thread the filters show, oldest first", () => {
+  const ids = (gs: Goal[]) => gs.map((g) => g.id);
   const settled = thread("t2", "settled", "settled", { settledAt: "2026-11-14T08:50:00Z" });
-  const all = byId([pinned, settled, t3]);
-  assert.deepEqual(Object.keys(foldGoals(all, [goal()], all)).sort(), ["goal_00a1", "t3"]);
-  assert.deepEqual(Object.keys(foldGoals(byId([t3]), [goal()], all)), ["t3"]);
-  assert.deepEqual(Object.keys(foldGoals(byId([settled, t3]), [goal()], all)).sort(), ["goal_00a1", "t3"], "one thread in view is enough");
-  assert.ok(foldGoals({}, [goal()], {})["goal_00a1"], "its threads are not held here: the goal still shows");
+  const all = byId([t1, settled, t3]);
+  assert.deepEqual(ids(goalsInView(all, [goal({ finishedAt: "2026-11-14T09:00:00Z" })], all)), []);
+  assert.deepEqual(ids(goalsInView(byId([t3]), [goal()], all)), [], "the filters leave nothing of it");
+  assert.deepEqual(ids(goalsInView(byId([settled, t3]), [goal()], all)), ["goal_00a1"], "one thread in view is enough");
+  assert.deepEqual(ids(goalsInView({}, [goal()], {})), ["goal_00a1"], "its threads are not held here: it still shows");
+  assert.deepEqual(ids(goalsInView({}, [goal()], {}, { hostsOff: [TH] })), []);
+  const young = goal({ id: "goal_young", threads: [], createdAt: "2026-11-14T08:30:00Z", activityAt: "2026-11-14T08:31:00Z" });
+  assert.deepEqual(ids(goalsInView(all, [young, goal({ activityAt: "2026-11-14T09:59:00Z" })], all)), ["goal_00a1", "goal_young"], "activity does not order them");
+  const g = goal();
+  assert.equal(goalRow(g, all), goalRow(g, all), "the same object while nothing on the row changed");
 });
 
 test("the row's section, group and icon follow the host's facts", () => {
@@ -189,13 +178,9 @@ test("no bulk settle takes a goal's row", () => {
   assert.deepEqual(selectAllIds([row, offer, t3]), ["t3"]);
 });
 
-test("search finds a goal by its title and its points, and otherwise its threads", () => {
-  const all = byId([t1, t2, t3]);
-  const find = (q: string, matches: Thread[]) => Object.keys(searchGoals(byId(matches), [goal()], all, all, q)).sort();
-  assert.deepEqual(find("importer", []), ["goal_00a1"]);
-  assert.deepEqual(find("csv", [t2]), ["goal_00a1"], "the point has the word: the goal stands for its thread");
-  assert.deepEqual(find("reader", [t2]), ["t2"]);
-  assert.deepEqual(Object.keys(searchGoals({}, [goal()], byId([t3]), all, "importer")), [], "not past the filter");
+test("search finds a workspace by its title and its points", () => {
+  assert.ok(goalMatches(goal(), "importer") && goalMatches(goal(), "csv"));
+  assert.ok(!goalMatches(goal(), "reader"), "a thread's title finds the thread");
 });
 
 test("what only the owner does for the workspace: close it, or judge a check", () => {
@@ -272,7 +257,6 @@ test("a thread's goal is the open one before a finished one", () => {
   const old = goal({ id: "goal_01", finishedAt: "2026-11-14T09:00:00Z" });
   assert.equal(goalsByThread([goal(), old]).get("t2")?.id, "goal_00a1");
   assert.equal(goalsByThread([old]).get("t2")?.id, "goal_01");
-  assert.deepEqual([decodeInboxView(null), decodeInboxView("threads"), decodeInboxView("x")], ["goals", "threads", "goals"]);
 });
 
 test("V0.goals-client: the round keeps a goal's threads together, and asks for the goal itself last once", () => {
@@ -294,8 +278,8 @@ test("V0.goals-client: the round keeps a goal's threads together, and asks for t
   assert.equal(at(roundOrder([done, own], goalsByThread([goal({ offer: true })]))), own.id, "Finish settles its threads: one press, not two");
   assert.equal(at(roundOrder([done], of)), "t2");
   assert.ok(finishCovers(done, of, finishing([own])) && !finishCovers(done, of, finishing([check])) && !finishCovers(ts[0], of, finishing([own])));
-  // V0.one-needs-count: the number shown anywhere is what a fresh round holds; with no Finish card in the list (All
-  // threads) a settle offer counts for itself.
+  // V0.one-needs-count: the number shown anywhere is what a fresh round holds; with no Finish card in the list a
+  // settle offer counts for itself.
   const offered = goalsByThread([goal({ offer: true })]);
   const [a, x] = ts;
   for (const [rows, n] of [[[a, x, done, own], 3], [[a, x, done], 3], [[done], 1], [[], 0]] as [Thread[], number][]) {

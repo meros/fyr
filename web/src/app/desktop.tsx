@@ -57,7 +57,7 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
   const { commands: cmds } = useCommands();
   const {
     inbox: { sec, threads: secThreads, moves, rows, guest, search },
-    list: { sectionOpen, toggleSection, expanded, onExpand, picked, setPicked },
+    list: { sectionOpen, toggleSection, expanded, onExpand, unfolded, onFold, picked, setPicked },
     round: { view: roundView, start: openRound },
   } = useInbox();
   const { thread: opened, gated: gatedThread, arrival: arrivedHere, setArrival, card, onCard } = useOpen();
@@ -275,6 +275,8 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
             picked={picked}
             open={sectionOpen}
             expanded={expanded}
+            unfolded={unfolded}
+            onFold={onFold}
             query={search.query}
             searchRef={searchRef}
             searchable={search.list}

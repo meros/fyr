@@ -1,5 +1,7 @@
 # V0.goals-client: goals on the desktop and the phone
 
+*Amended by V0.workspace-section: a workspace has a fixed row in a section of its own, its threads that wait are rows of Your move, and the switch Goals / All threads is gone.*
+
 → step 2 of decision 0050, second part; adds SPEC 13.6b; amends 3.19 (nothing in the record), 13.6a (the round), 13.8 (New). Builds on V0.goals-record.
 
 *Amended by V0.goal-progress: the row, the page's order of facts and what folds; the lead's last words stand on the page.*

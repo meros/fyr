@@ -55,6 +55,10 @@ export interface ThreadRowProps {
   attrs?: Record<string, unknown>;
   /** V0.192: the row is here only because it is the current thread */
   guest?: GuestWhy;
+  /** V0.workspace-section: the thread's workspace, by name, on a row drawn outside its workspace's group */
+  ws?: string;
+  /** V0.workspace-section: the words of a workspace's fixed row (goals.ts `groupLine`), which depend on its fold */
+  line?: string;
 }
 
 /** V0.section-heads: what a section header shows, on both fronts: the fold chevron, the section's icon, its name and its
@@ -294,21 +298,53 @@ export function ThreadRow(p: ThreadRowProps) {
  *  - Row 1: [StateIcon] + fixed 18px workspace mark + full-width title + [Age] (never 3 stacked icons eating title width).
  *  - Row 2 (subject FIRST): `<subject> · <count>` so 360px truncation never clips the subject into an orphan count.
  *  - Row 3 (uniform slot): thin GoalBar + `4/6` when points exist, else quiet single-line metadata (`acme-wm · acme-bar · 2 ready to merge`). */
-const WS_MARK = (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-  </svg>
-);
+const WS_MARK = <StateIcon state="workspaces" size={14} />;
 
-function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowProps & { g: Goal }) {
+/** V0.workspace-section: the workspace a row's thread is in. A long name is cut at half the line, so that what waits, after it,
+ *  is read on a narrow phone too; the whole name is on hover. */
+function RowWorkspace({ name, sep }: { name: string; sep: boolean }) {
+  return (
+    <>
+      <span class="wsof" title={`In the workspace ${name}`}>
+        {name}
+      </span>
+      {sep && " · "}
+    </>
+  );
+}
+
+/** V0.workspace-section: the arrow of a workspace's fixed row, the only thing that unfolds its group. It is a button of its
+ *  own (Tab, Enter and Space), as the row's name opens the workspace. `none`: there is no thread to show, so no arrow. */
+export function GroupFold({ title, open, none, onToggle }: { title: string; open: boolean; none?: boolean; onToggle(): void }) {
+  const { phone } = useFront();
+  if (none) return <span class="wsf none" aria-hidden="true" />;
+  const what = `${open ? "Hide" : "Show"} the threads of ${title || "this workspace"}`;
+  return (
+    <button
+      type="button"
+      class={`wsf${open ? " open" : ""}`}
+      aria-expanded={open}
+      aria-label={what}
+      title={phone ? undefined : what}
+      onClick={(e) => {
+        e.stopPropagation(); // the row opens the workspace
+        onToggle();
+        if (e.detail) e.currentTarget.blur(); // as sectionHead: a click leaves the keys with the list
+      }}
+    >
+      <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.5 2.5 8 6l-3.5 3.5" />
+      </svg>
+    </button>
+  );
+}
+
+function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest, line: own }: ThreadRowProps & { g: Goal }) {
   const st = t.attention.state;
   const hosts = useHosts().hosts;
   const host = rowHost(t, hosts);
-  const needs = goalNeedsText(g);
-  const line = t.attention.reason;
+  const needs = own === undefined ? goalNeedsText(g) : "";
+  const line = own ?? t.attention.reason;
   const allThreads = useContext(ThreadsContext);
   const { projects } = useDirectory();
   const hasPoints = g.points.length > 0;
@@ -337,7 +373,8 @@ function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowPr
           {line && (needs ? <b class={stateClass(st)}>{line}</b> : line)}
         </span>
       </span>
-      <span class="ws-r3">
+      {/* What it asks in Your move is one thing; how far it is stands on its fixed row. */}
+      {!t.goalAsk && <span class="ws-r3">
         {hasPoints ? (
           <>
             <GoalBar g={g} />
@@ -353,12 +390,12 @@ function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowPr
             {workspaceMetaLine(g, allThreads, projects, hosts)}
           </span>
         )}
-      </span>
+      </span>}
     </div>
   );
 }
 
-function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, attrs, guest }: ThreadRowProps) {
+function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, attrs, guest, ws }: ThreadRowProps) {
   const look = useFront();
   const st = t.attention.state;
   const isNeeds = density === "needs";
@@ -397,7 +434,9 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
             </>
           )}
           {pre}
-          <RowFrom t={t} more name provider={provider} />
+          {ws && <RowWorkspace name={ws} sep />}
+          {/* the workspace says more of where the row belongs than its project and the thread that started it */}
+          <RowFrom t={t} more name={!ws} provider={provider} />
           {rowDetail(t, { keys: look.keys })}
         </span>
         {(chip || wake) && (
@@ -433,8 +472,8 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
   const hasChg = hasChange(t) || hasDelivery(t); // V0.delivery-row: the slot shows a delivery when there is no PR
   const chips = sub || load || hasChg || wake || !!inlineAction;
   const sw = wake && !!t.settledAt;
-  const hasInline = !!(guest || pre || provider || detail || service);
-  const hasMeta = !!(t.parent || alert || chips || hasInline);
+  const hasInline = !!(guest || pre || ws || provider || detail || service);
+  const hasMeta = !!((t.parent && !ws) || alert || chips || hasInline);
   const hasAge = !!(host || when);
   return (
     <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${alert ? " has-lead" : ""}${hasMeta ? "" : " no-meta"}${hasAge ? "" : " no-age"}${extra}`}>
@@ -442,7 +481,7 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
       <RowHead t={t} />
       {hasMeta && (
         <span class="m">
-          {t.parent && <StartedBy parentId={t.parent} link={look.link} mark />}
+          {t.parent && !ws && <StartedBy parentId={t.parent} link={look.link} mark />}
           {alert && (
             <span class="ell lead">
               <RowHeavyStatus id={t.id} heavy={heavy} und={!!und} now={now} />
@@ -452,6 +491,7 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
             <i class="ell">
               {guest && <GuestTag why={guest} />}
               {pre}
+              {ws && <RowWorkspace name={ws} sep={!!(provider || detail)} />}
               {provider && <RowFrom t={t} more={!!detail} name={false} provider={provider} />}
               {detail}
               {service && <ThreadService text={service} />}

@@ -2,7 +2,7 @@
 // another thread, a notification, ?open=, the keyboard, a new thread). The list keeps no cursor of its own.
 // V0.186: a folded section stays folded. V0.192: the current thread's row still shows, alone, in its place (Guest).
 import { asObject } from "../../api/decode.ts";
-import { SECTIONS, isOpen, matchesQuery, sectionOf, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
+import { SECTIONS, groupOf, isOpen, matchesQuery, restKey, sectionOf, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
 import type { Thread } from "../../state/types/thread.ts";
 
 type Open = Partial<Record<SectionKey, boolean>>;
@@ -21,6 +21,17 @@ export function decodeSectionOpen(v: unknown): Open | undefined {
     if (typeof x === "boolean") out[key] = x;
   }
   return out;
+}
+
+/** V0.workspace-section: the workspaces the owner unfolded (and their finished lines, `restKey`), remembered per device. All are
+ *  folded at first, and only the owner's press changes one. The newest are kept: a closed workspace's key is never read again. */
+export const UNFOLDED_KEY = "fyr.workspacesOpen";
+const UNFOLDED_MAX = 200;
+export const decodeUnfolded = (v: unknown): ReadonlySet<string> | undefined => (Array.isArray(v) ? new Set(v.filter((x): x is string => typeof x === "string")) : undefined);
+export function toggledFold(had: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  const out = [...had].filter((x) => x !== key);
+  if (!had.has(key)) out.push(key);
+  return new Set(out.slice(-UNFOLDED_MAX));
 }
 
 /** The row the list marks: the open thread; with nothing open, the last thread opened (where j/k starts). */
@@ -57,7 +68,7 @@ export function foldedRow(sec: Sections, id: string | null, open: Open): { secti
 }
 
 /** V0.192: why the current thread's row is in the list although the list would not draw it. */
-export type GuestWhy = "filter" | "quiet" | "folded";
+export type GuestWhy = "filter" | "quiet" | "folded" | "group";
 
 /** V0.192: the one row that punches through: the current thread, hidden by a filter, a quiet project or a fold. */
 export interface Guest {
@@ -70,6 +81,7 @@ export const GUEST_TEXT: Record<GuestWhy, { tag: string; hint: string }> = {
   filter: { tag: "Outside filter", hint: "The filters hide this thread. It stays here while it is the current thread." },
   quiet: { tag: "Quiet project", hint: "Its project is in quiet hours. It stays here while it is the current thread." },
   folded: { tag: "In folded section", hint: "This section is folded. The row stays here while it is the current thread." },
+  group: { tag: "In folded workspace", hint: "Its workspace is folded. The row stays here while it is the current thread." },
 };
 
 /** V0.192: why the current thread must be added to the list's threads; null when it is there already or stays out.
@@ -84,9 +96,15 @@ export function hiddenWhy(t: Thread | undefined, o: { shown: Record<string, Thre
 /** V0.192: the guest row, given the sections that hold it (`rows`) and `hidden` from hiddenWhy. V0.phone-no-guest: the
  *  phone marks no row at all (V0.109 (5)), so it never has a current thread to punch through with: `phone` leaves the
  *  filters, quiet hours and the folds alone there. */
-export function guestOf(rows: Sections, id: string | null, hidden: "filter" | "quiet" | null, open: Open, phone = false): Guest | null {
+export function guestOf(rows: Sections, id: string | null, hidden: "filter" | "quiet" | null, open: Open, phone = false, unfolded: ReadonlySet<string> = new Set()): Guest | null {
   if (phone || !id) return null;
   if (hidden) return { id, why: hidden };
+  // V0.workspace-section: a thread behind its workspace's fold, or behind the group's last line
+  const at = groupOf(rows, id);
+  if (at) {
+    if (!isOpen("workspaces", open)) return { id, why: "folded" };
+    return unfolded.has(at.goal) && (!at.rest || unfolded.has(restKey(at.goal))) ? null : { id, why: "group" };
+  }
   return foldedRow(rows, id, open) ? { id, why: "folded" } : null;
 }
 

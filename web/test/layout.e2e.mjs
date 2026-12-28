@@ -10063,7 +10063,7 @@ section("V0.thread-favorites", async (h) => {
   }
 });
 
-// V0.goals-client: a goal's row stands in for its threads, its page edits the list, and the round finishes it; on both
+// V0.goals-client: a workspace's fixed row (V0.workspace-section holds its group), its page edits the list, and the round finishes it; on both
 // fronts with the same components.
 section("V0.goals-client", async (h) => {
   const { openScreen, navigate, evaluate, waitFor, key } = h;
@@ -10078,15 +10078,11 @@ section("V0.goals-client", async (h) => {
       const at = (url, ready) => (phone ? openScreen({ url, ready }, 390, 844) : navigate(`${origin}/${url}`, ready));
       // Without a goal the inbox has nothing new in it.
       await at("?mock=1", "!!document.querySelector('[data-id=t_ask]')");
-      check(await evaluate("!document.querySelector('.gswitch, .gbar')"), `V0.goals-client ${on}: an inbox without goals shows a goal control`);
-      // One row in place of its threads, once (3-line subject-first WorkspaceRow).
+      check(await evaluate("!document.querySelector('.rw.grow, [data-mk*=workspaces]')"), `V0.goals-client ${on}: an inbox without goals shows a goal control`);
+      // One fixed row, once; the threads that wait are rows of Your move.
       await at("?mock=1&goals=1", "!!document.querySelector('[data-id=goal_search] .gbar')");
-      const row = await evaluate(`({ n: document.querySelectorAll('[data-id=goal_search]').length, segs: document.querySelectorAll('[data-id=goal_search] .gbar i').length, text: document.querySelector('[data-id=goal_search]').textContent, member: !!document.querySelector('[data-id=t_ask], [data-id=t_w1]'), wide: document.documentElement.scrollWidth - innerWidth })`);
-      check(row.n === 1 && row.segs === 6 && row.text.includes("1 choice, 1 to merge") && row.text.includes("1/6") && !row.member && row.wide <= 1, `V0.goals-client ${on} row: ${JSON.stringify(row)}`);
-      await evaluate(`${button(".gswitch", "All threads")}.click()`);
-      await waitFor("!!document.querySelector('[data-id=t_ask]') && !document.querySelector('[data-id=goal_search]')", { what: `All threads on the ${on}` });
-      await evaluate(`${button(".gswitch", "Grouped")}.click()`);
-      await waitFor("!!document.querySelector('[data-id=goal_search]')", { what: `Grouped on the ${on}` });
+      const row = await evaluate(`({ n: document.querySelectorAll('[data-id=goal_search]').length, segs: document.querySelectorAll('[data-id=goal_search] .gbar i').length, text: document.querySelector('[data-id=goal_search]').textContent, asks: document.querySelector('[data-id=t_ask]')?.closest('[data-sec]').dataset.sec, member: !!document.querySelector('[data-id=t_w1]'), wide: document.documentElement.scrollWidth - innerWidth })`);
+      check(row.n === 1 && row.segs === 6 && row.text.includes("2 in Your move · 3 moving") && row.text.includes("1/6") && row.asks === "needs" && !row.member && row.wide <= 1, `V0.goals-client ${on} row: ${JSON.stringify(row)}`);
 
       // The page: legacy ?goal= redirects to ?ws=; add a point, take it out, bring it back, tick the owner's check.
       await evaluate("localStorage.clear()"); // the other front's last look is kept per device
@@ -10222,6 +10218,97 @@ section("V0.goals-client", async (h) => {
   }
 });
 
+// V0.workspace-section: the open workspaces have a section of their own after Your move. A thread that waits is a row of Your
+// move with its workspace's name; the others are in their workspace's group, which only the owner's press folds and unfolds.
+section("V0.workspace-section", async (h) => {
+  const { openScreen, navigate, evaluate, waitFor, key } = h;
+  const ids = "[...document.querySelectorAll('.list [data-id], .m-list [data-id]')].map((x) => x.dataset.id)";
+  const group = "[...document.querySelectorAll('.wsg [data-id]')].map((x) => x.dataset.id).join()";
+  const fixed = "[...document.querySelectorAll('.list [data-id^=goal_], .m-list [data-id^=goal_]')].map((x) => x.dataset.id).join()";
+  const arrow = (id) => `document.querySelector('[data-id=${id}] .wsf')`;
+  const open = (id) => `${arrow(id)}.getAttribute('aria-expanded') === 'true'`;
+  const long = "A workspace with a very long name about acme-wm and acme-bar that no narrow phone can show on one line";
+  try {
+    for (const [on, phone, w, ht] of [["desktop", false, 1280, 800], ["phone 390", true, 390, 844], ["phone 320", true, 320, 640]]) {
+      const ctx = `V0.workspace-section ${on}`;
+      const at = (url, ready) => (phone ? openScreen({ url, ready }, w, ht) : navigate(`${origin}/${url}`, ready));
+      const ready = "!!document.querySelector('[data-id=goal_search] .wsf')";
+      const wide = "Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.list, .m-list')].map((x) => x.scrollWidth - x.clientWidth))";
+      await at("?mock=1&goals=1", ready);
+      await evaluate("localStorage.removeItem('fyr.workspacesOpen')");
+      await at("?mock=1&goals=1", ready);
+
+      // The order of the sections, folded at first, the oldest workspace first, and each row once.
+      const first = await evaluate(`({ secs: [...document.querySelectorAll('[data-mk^="sec:"]')].map((x) => x.dataset.mk.slice(4)).join(), groups: document.querySelectorAll('.wsg').length, fixed: ${fixed}, ids: ${ids}, ask: document.querySelector('[data-id=t_ask]').textContent, merge: document.querySelector('[data-id=t_effect]').closest('[data-sec]').dataset.sec, own: document.querySelector('[data-id="ask:goal_flake"]')?.closest('[data-sec]').dataset.sec, wide: ${wide} })`);
+      check(/^(pinned,)?needs,workspaces,/.test(first.secs) && first.groups === 0 && first.fixed === "goal_flake,goal_search,goal_swedish", `${ctx}: the section: ${JSON.stringify(first)}`);
+      check(new Set(first.ids).size === first.ids.length, `${ctx}: a row is drawn twice: ${first.ids.join()}`);
+      check(first.ask.includes("The map search is fast on a phone") && first.merge === "needs" && first.own === "needs" && first.wide <= 1, `${ctx}: what waits is not in Your move with its workspace: ${JSON.stringify(first)}`);
+
+      // The arrow unfolds, by a press and by Enter on it; the name opens the workspace; the fold is kept on the device.
+      const box = await evaluate(`(() => { const r = ${arrow("goal_search")}.getBoundingClientRect(); return { w: r.width, h: r.height, tag: ${arrow("goal_search")}.tagName, tab: ${arrow("goal_search")}.tabIndex, label: ${arrow("goal_search")}.getAttribute('aria-label') }; })()`);
+      check(box.tag === "BUTTON" && box.tab === 0 && box.label.includes("The map search") && (!phone || (box.w >= 44 && box.h >= 44)), `${ctx}: the arrow: ${JSON.stringify(box)}`);
+      await evaluate(`${arrow("goal_search")}.click()`);
+      await waitFor(open("goal_search"), { what: `${ctx}: the unfolded group` });
+      const g = await evaluate(`({ group: ${group}, ids: ${ids}, note: document.querySelector('.wsn')?.textContent ?? '', url: location.search, wide: ${wide}, low: [...document.querySelectorAll('.wsg [data-id], .wsr')].some((x) => x.offsetHeight < 44) })`);
+      check(g.group === "t_w1,t_w2,t_w3" && g.note.includes("2 wait in Your move") && !g.url.includes("ws=") && new Set(g.ids).size === g.ids.length && g.wide <= 1 && !(phone && g.low), `${ctx}: the group: ${JSON.stringify(g)}`);
+      await at("?mock=1&goals=1", ready);
+      check(await evaluate(open("goal_search")), `${ctx}: a reload folded the group`);
+      if (!phone) {
+        await evaluate(`${arrow("goal_search")}.focus()`);
+        await key("Enter");
+        await waitFor(`!(${open("goal_search")})`, { what: `${ctx}: Enter on the arrow folds` });
+        check(await evaluate("!location.search.includes('ws=')"), `${ctx}: Enter on the arrow opened the workspace`);
+        await key("Enter");
+        await waitFor(open("goal_search"), { what: `${ctx}: Enter on the arrow unfolds` });
+        await evaluate("document.activeElement.blur()");
+        // With the marked row: g w goes to the section, → unfolds, ← folds, and j walks into the group.
+        await key("g");
+        await key("w");
+        await waitFor("document.querySelector('[aria-selected=true]')?.dataset.sec === 'workspaces'", { what: `${ctx}: g w` });
+        // goal_flake is first, but it is marked at its Close in Your move.
+        const marked = await evaluate("document.querySelector('[aria-selected=true]').dataset.id");
+        check(marked === "goal_search", `${ctx}: g w marks ${marked}`);
+        await key("ArrowLeft");
+        await waitFor(`!(${open(marked)})`, { what: `${ctx}: ← folds` });
+        await key("ArrowRight");
+        await waitFor(open(marked), { what: `${ctx}: → unfolds again` });
+      }
+
+      // News folds, unfolds and reorders nothing, also while the owner types; a thread that stops waiting comes to its group.
+      await evaluate(`${open("goal_flake")} && ${arrow("goal_flake")}.click()`);
+      if (!phone) await evaluate("(document.querySelector('.search input, input[type=search], .list input') ?? document.body).focus()");
+      const was = await evaluate(`({ fixed: ${fixed}, focus: document.activeElement?.tagName })`);
+      await evaluate("window.__fyrThread('t_w4', { lastActivityAt: new Date().toISOString(), title: 'News in the last workspace' }); window.__fyrThread('t_ask', { attention: { state: 'working', section: 'working', reason: 'Goes on' } })");
+      await waitFor(`${group}.includes('t_ask')`, { what: `${ctx}: the answered thread in its group` });
+      const news = await evaluate(`({ fixed: ${fixed}, focus: document.activeElement?.tagName, open: ${open("goal_search")}, others: ${open("goal_swedish")} || ${open("goal_flake")}, group: ${group} })`);
+      check(news.fixed === was.fixed && news.focus === was.focus && news.open && !news.others, `${ctx}: news moved the workspaces: ${JSON.stringify({ was, news })}`);
+
+      // A long name leaves room for what waits, on the row in Your move too, and nothing is wider than the screen.
+      await evaluate(`window.__fyrGoal('goal.update', { id: 'goal_search', title: ${JSON.stringify(long)} })`);
+      await waitFor(`document.querySelector('[data-id=goal_search]').textContent.includes('acme-bar')`, { what: `${ctx}: the long name` });
+      const cut = await evaluate(`(() => { const e = document.querySelector('[data-id=t_effect] .wsof'); return { share: e.offsetWidth / e.parentElement.offsetWidth, wide: ${wide} }; })()`);
+      check(cut.share <= 0.51 && cut.wide <= 1, `${ctx}: a long name: ${JSON.stringify(cut)}`);
+
+      // The name opens the workspace.
+      await evaluate("document.querySelector('[data-id=goal_swedish]').click()");
+      await waitFor("location.search.includes('ws=goal_swedish')", { what: `${ctx}: the name opens the workspace` });
+
+      // A large one: its settled threads are one line until a press, which leaves the group as it is.
+      await at("?mock=rail&goals=big", "!!document.querySelector('[data-id=goal_big] .wsf')");
+      await evaluate(`${open("goal_big")} || ${arrow("goal_big")}.click()`);
+      await waitFor("!!document.querySelector('.wsr')", { what: `${ctx}: the large workspace's last line` });
+      const big = await evaluate(`({ n: document.querySelectorAll('.wsg [data-id]').length, line: document.querySelector('.wsr').textContent, wide: ${wide} })`);
+      check(big.n === 5 && big.line.includes("17 settled") && big.wide <= 1, `${ctx}: a large workspace: ${JSON.stringify(big)}`);
+      await evaluate("document.querySelector('.wsr').click()");
+      await waitFor("document.querySelectorAll('.wsg [data-id]').length === 22", { what: `${ctx}: its settled threads` });
+      check(await evaluate(`${wide} <= 1 && document.querySelector('.wsr').getAttribute('aria-expanded') === 'true'`), `${ctx}: the settled threads are wider than the screen`);
+      await evaluate("localStorage.removeItem('fyr.workspacesOpen')"); // the fold is kept per device: the next front starts folded
+    }
+  } catch (e) {
+    failures.push(`V0.workspace-section: ${e.message}`);
+  }
+});
+
 // V0.goal-progress: a large goal: finished points and settled threads are one line each until a press, a point with
 // several threads shows them in place, and the lead's words are there; a point that gets done keeps its place.
 section("V0.goal-progress", async (h) => {
@@ -10253,19 +10340,17 @@ section("V0.goal-progress", async (h) => {
 });
 
 // V0.one-needs-count: the header of Your move, the rail or the bottom bar, the window title, the status screen and a
-// round started now all say the same number, in Goals and in All threads, on both fronts.
+// round started now all say the same number with workspaces open: their threads that wait and what they ask themselves (V0.workspace-section).
 section("V0.one-needs-count", async (h) => {
   const { openScreen, navigate, evaluate, waitFor } = h;
   const num = (sel) => `(() => { const e = document.querySelector('${sel}'); return e ? Number(/\\d+/.exec(e.textContent)?.[0] ?? 0) : null; })()`;
-  const click = (sel, word) => evaluate(`[...document.querySelectorAll('${sel}')].find((b) => b.textContent.trim().startsWith('${word}')).click()`);
   try {
     for (const phone of [false, true])
-      for (const [view, want] of [["Grouped", 8], ["All threads", 7]]) {
-        const ctx = `V0.one-needs-count ${phone ? "phone" : "desktop"}, ${view}`;
+      {
+        const want = 8;
+        const ctx = `V0.one-needs-count ${phone ? "phone" : "desktop"}`;
         const at = (url, ready) => (phone ? openScreen({ url, ready }, 390, 844) : navigate(`${origin}/${url}`, ready));
-        await at("?mock=1&goals=1", "!!document.querySelector('.gswitch')");
-        await click(".gswitch button", view);
-        await waitFor(`[...document.querySelectorAll('.gswitch button')].find((b) => b.textContent === '${view}').getAttribute('aria-pressed') === 'true'`, { what: ctx });
+        await at("?mock=1&goals=1", "!!document.querySelector('[data-mk=\"sec:workspaces\"]')");
         // V0.needs-count-title-flake: an effect writes the title after the render that moved the button.
         await waitFor(`Number(/^\\((\\d+)\\)/.exec(document.title)?.[1]) === ${num('[data-mk="sec:needs"] .sti')}`, { what: `${ctx}: the window title says the header's number` });
         const got = {

@@ -230,6 +230,8 @@ function desktopInbox(threads: ReturnType<typeof thread>[], calls: Calls): Compo
       picked: new Set<string>(),
       open: {},
       expanded: {},
+      unfolded: new Set<string>(),
+      onFold: noop,
       query: "",
       searchRef: { current: null },
       searchable: [],

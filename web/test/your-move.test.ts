@@ -14,7 +14,7 @@ const blocked = (id: string, reason: string, extra: Partial<Thread> = {}) => thr
 const need = (cause: string, muted = false) => ({ need: { cause, muted } }) as unknown as Change;
 
 test("V0.your-move, V0.ux-inbox-vocabulary-queue: the linear sections in visual = g1–g6 order", () => {
-  assert.deepEqual(SECTIONS.map((s) => s.label), ["Your move", "Stopped", "Finished", "Moving without you", "Snoozed", "Settled"]);
+  assert.deepEqual(SECTIONS.map((s) => s.label), ["Your move", "Workspaces", "Stopped", "Finished", "Moving without you", "Snoozed", "Settled"]);
 });
 
 test("V0.row-group-code: a row lands in the group the host's code names, whatever its reason says", () => {

@@ -1,7 +1,7 @@
 // Rail and inbox list, as the rail direction (decision 0006) and orthogonal shell (decision 0049) draw them.
 
 import type { HostProfiles } from "../hosts/hosts.ts";
-import { type ComponentChildren, type Ref } from "preact";
+import { type ComponentChildren, type Ref, type VNode } from "preact";
 import { memo } from "preact/compat";
 import { useLatest } from "../../app/latest.ts";
 import type { Thread } from "../../state/types/thread.ts";
@@ -14,9 +14,8 @@ import { useApi } from "../../api/api-context.ts";
 import type { Api } from "../../api/contract.ts";
 import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
-import { InboxViewSwitch } from "../goals/goal-bar-ui.tsx";
 import { type Guest, type GuestWhy } from "./selection.ts";
-import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
+import { SECTIONS, rowKey, rowSection, type SectionKey, type Sections } from "./inbox-order.ts";
 import { connLabel, connWords, type Conn } from "../../state/store.ts";
 import { BrandMark, StateIcon } from "../../ui/icons.tsx";
 import { count } from "../../ui/format.ts";
@@ -73,17 +72,17 @@ export const Rail = memo(function Rail(p: RailProps) {
       <button type="button" class={`brand${p.homeOn ? " on" : ""}`} aria-current={p.homeOn ? "page" : undefined} title="Fyr · Status" aria-label="Status" onClick={p.onHome}>
         <BrandMark size={32} lit={p.yours > 0} />
       </button>
-      {SECTIONS.map((s) => {
+      {SECTIONS.filter((s) => s.key !== "workspaces" || p.sec.workspaces.length).map((s) => {
         const rows = p.sec[s.key].length;
         const n = s.key === "needs" ? p.yours : rows;
-        const g = s.g ? ` (g${s.g})` : "";
+        const g = ` (g${s.g})`;
         return (
           <button class={`ri${s.key === "needs" && n > 0 ? " att" : ""}${p.active === s.key && rows > 0 ? " on" : ""}`} data-sec={s.key} title={n ? `${s.label}: ${n}${g}` : `${s.label}: none`} disabled={rows === 0} onClick={() => p.onJump(s.key)}>
             <StateIcon state={s.state} />
             {/* V0.lens-quiet: Your move's count is the loud one; the others are faint, and Settled has none */}
             <span class="n">{lensCount(s.key, n, count)}</span>
             <span class="l">{s.short}</span>
-            {s.g && <span class="k">g{s.g}</span>}
+            <span class="k">g{s.g}</span>
           </button>
         );
       })}
@@ -147,15 +146,19 @@ interface RowProps {
   picked: boolean;
   guest?: GuestWhy;
   onOpen(id: string): void;
+  /** V0.workspace-section: see ThreadRowProps */
+  lead?: VNode;
+  ws?: string;
+  line?: string;
 }
 
 function rowAttrs({ t, sel, onOpen }: Pick<RowProps, "t" | "sel" | "onOpen">) {
-  return { "data-id": t.id, "data-mk": `row:${t.id}`, "data-sec": t.attention.section, onClick: () => onOpen(t.id), role: "option", "aria-selected": sel };
+  return { "data-id": rowKey(t), "data-mk": `row:${rowKey(t)}`, "data-sec": rowSection(t), onClick: () => onOpen(t.id), role: "option", "aria-selected": sel };
 }
 
 const DeskRow = memo(
   function DeskRow(p: RowProps) {
-    return <ThreadRow t={p.t} now={p.now} density={p.density} guest={p.guest} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
+    return <ThreadRow t={p.t} now={p.now} density={p.density} guest={p.guest} lead={p.lead} ws={p.ws} line={p.line} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
   },
   (a, b) =>
     a.t === b.t &&
@@ -163,6 +166,9 @@ const DeskRow = memo(
     a.sel === b.sel &&
     a.picked === b.picked &&
     a.guest === b.guest &&
+    a.lead === b.lead &&
+    a.ws === b.ws &&
+    a.line === b.line &&
     a.onOpen === b.onOpen &&
     a.api === b.api &&
     rowClockEqual(a.t, a.density, a.now, b.now, a.api),
@@ -190,6 +196,9 @@ interface InboxProps {
   picked: Set<string>;
   open: Partial<Record<SectionKey, boolean>>;
   expanded: Partial<Record<SectionKey, boolean>>;
+  /** V0.workspace-section */
+  unfolded: ReadonlySet<string>;
+  onFold(key: string): void;
   query: string;
   searchRef: Ref<HTMLInputElement>;
   onQuery(q: string): void;
@@ -254,7 +263,6 @@ export function Inbox(p: InboxProps) {
           </IconButton>
         }
       />
-      <InboxViewSwitch />
       {p.quietHits > 0 && <QuietGate now={p.now} what="search" />}
       <div class={`list${p.picked.size ? " picking" : ""}`} role="listbox" aria-label="Threads" onClick={(e) => e.target === e.currentTarget && p.onBackground?.()}>
         {p.setup}
@@ -268,13 +276,15 @@ export function Inbox(p: InboxProps) {
           now={p.now}
           open={p.open}
           expanded={p.expanded}
+          unfolded={p.unfolded}
+          onFold={p.onFold}
           onToggle={p.onToggle}
           onExpand={p.onExpand}
           onSettleAll={p.onSettleAll}
           onResumeAll={p.onResumeAll}
           onRound={p.onRound}
           onOpenThread={p.onClick}
-          renderRow={(t, { density, queue: a }) =>
+          renderRow={(t, { density, queue: a, lead, ws, line, marked = true }) =>
             a ? (
               <ThreadRow
                 key={t.id}
@@ -287,7 +297,7 @@ export function Inbox(p: InboxProps) {
                 attrs={{ ...rowAttrs({ t, sel: p.selected === t.id, onOpen }), ref: a.attrs.ref }}
               />
             ) : (
-              <DeskRow key={t.id} t={t} now={p.now} api={api} density={density} sel={p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
+              <DeskRow key={t.id} t={t} now={p.now} api={api} density={density} lead={lead} ws={ws} line={line} sel={marked && p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
             )
           }
         />

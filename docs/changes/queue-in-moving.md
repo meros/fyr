@@ -1,5 +1,7 @@
 # V0.queue-in-moving: a thread that waits to run is a row in Moving without you, and the owner orders the queue from there
 
+*Amended by V0.workspace-section: a queued thread of a workspace is in its workspace's group; Reorder queue on Moving's header still holds it.*
+
 → V0.137, V0.163, V0.199, V0.waiting-folds, V0.admission-tidy, V0.grow-waits-moving, V0.stable-groups, SPEC 13.1 (U1). *Replaces V0.137's section "Waiting to run" (and V0.waiting-folds, which folded it); V0.137's numbering, priority waits, one part per host and `host.slotOrder` stand.*
 
 A thread that waits for a heavy job moves without the owner as much as one that runs: nothing is asked of them. Its own section made it jump out of Moving when its job queued and back when the job started, so a row moved under the owner for a reason that is not news, and the list had a seventh section that came and went.

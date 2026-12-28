@@ -25,7 +25,7 @@ import type { useGoalActions } from "./app-goals.tsx";
 export function useKeyboard(
   c: Pick<
     ReturnType<typeof useAppState>,
-    "store" | "route" | "setLastOpen" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "modalStack" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "order" | "walkRows" | "viewThread" | "roundFromRef" | "goalFromRef"
+    "store" | "route" | "setLastOpen" | "sel" | "zone" | "setZone" | "picked" | "setPicked" | "modalStack" | "setCards" | "query" | "setQuery" | "setHelp" | "searchRef" | "phone" | "phoneRef" | "cmds" | "pendingOpen" | "setPendingOpen" | "order" | "walkRows" | "sec" | "unfolded" | "toggleFold" | "viewThread" | "roundFromRef" | "goalFromRef"
   > &
     Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> &
     Pick<ReturnType<typeof useThreadActions>, "openThread" | "goHome" | "closeThread" | "openSettings" | "target" | "settle" | "settleGroup" | "archive" | "openSnooze" | "snoozeList" | "snooze" | "markUnseen"> &
@@ -35,7 +35,7 @@ export function useKeyboard(
     Pick<ReturnType<typeof useRoundActions>, "openRound" | "onRoundKey"> &
     Pick<ReturnType<typeof useGoalActions>, "goalById" | "goalsShell">,
 ) {
-  const { store, route, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, order, walkRows, viewThread, decision, card, openThread, goHome, closeThread, openSettings, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, navGo, roundFromRef, openRound, onRoundKey, goalById, goalsShell, goalFromRef } = c;
+  const { store, route, setLastOpen, sel, zone, setZone, picked, setPicked, modalStack, setCards, query, setQuery, setHelp, searchRef, phone, phoneRef, cmds, pendingOpen, setPendingOpen, order, walkRows, sec, unfolded, toggleFold, viewThread, decision, card, openThread, goHome, closeThread, openSettings, target, settle, settleGroup, archive, openSnooze, snoozeList, snooze, markUnseen, submitAsk, answers, nextNeeding, toggleList, jump, navGo, roundFromRef, openRound, onRoundKey, goalById, goalsShell, goalFromRef } = c;
   // ---- keyboard ----
   const gPending = useRef(0);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -107,11 +107,11 @@ export function useKeyboard(
       return;
     }
 
-    // g1–g6
-    if (gPending.current && Date.now() - gPending.current < 1500 && /^[1-6]$/.test(k)) {
+    // g1–g6, and gw for Workspaces (V0.workspace-section)
+    if (gPending.current && Date.now() - gPending.current < 1500 && /^[1-6w]$/.test(k)) {
       gPending.current = 0;
       e.preventDefault();
-      const g = SECTIONS.find((s) => s.g === Number(k));
+      const g = SECTIONS.find((s) => s.g === k);
       if (g) jump(g.key);
       return;
     }
@@ -147,6 +147,12 @@ export function useKeyboard(
       e.preventDefault();
       if (k === "e" && !goal.finishedAt) void goalsShell.finish(goal);
       else cmds.notify(goal.finishedAt ? "This workspace is closed." : "That key is for one thread. Open the workspace to reach its threads.");
+      return;
+    }
+    // V0.workspace-section: the arrow of the marked workspace, from the keys.
+    if (goal && !goal.finishedAt && zone === "list" && !e.defaultPrevented && (k === "ArrowRight" || k === "ArrowLeft") && sec.groups[goal.id]) {
+      e.preventDefault();
+      if (unfolded.has(goal.id) !== (k === "ArrowRight")) toggleFold(goal.id);
       return;
     }
     switch (k) {
@@ -209,7 +215,7 @@ export function useKeyboard(
       case "x": {
         e.preventDefault();
         if (!sel) return;
-        if (goalById(sel)) return cmds.notify("A workspace is not picked with threads. Choose All threads to pick its own.");
+        if (goalById(sel)) return cmds.notify("A workspace is not picked with threads. Unfold it to pick its own.");
         const n = new Set(picked);
         if (n.has(sel)) n.delete(sel);
         else n.add(sel);

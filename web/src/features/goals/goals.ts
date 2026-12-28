@@ -9,7 +9,9 @@ import { findProject, projectOf, recordOf } from "../projects/projects.ts";
 import { hostDisplayName } from "../projects/stacks.ts";
 import { afterCondition, changeList, ended, isDone, rowNeed } from "../thread/offers.ts";
 import { dockRun } from "../thread/runcard.ts";
+import { onHold } from "../snooze-quiet/hold.ts";
 import type { HostInfo } from "../hosts/hosts.ts";
+import type { WorkspaceGroup } from "../inbox/inbox-order.ts";
 import { ref, type HostId } from "../../state/hostid.ts";
 import type { Change } from "../../state/types/change.ts";
 import type { Project } from "../../state/types/project.ts";
@@ -370,7 +372,7 @@ function standIn(g: Goal, attention: Attention): Thread {
 
 const rowCache = new WeakMap<Goal, Thread>();
 
-/** The workspace's one row, in the shape of a thread: the list sorts, keeps still, walks and counts it as it does a thread.
+/** The workspace's fixed row, in the shape of a thread: the list keeps it still and walks it as it does a thread.
  *  The same object while the workspace and the line it shows are the same, so an unchanged row is not drawn again. */
 export function goalRow(g: Goal, threads: Record<string, Thread>): Thread {
   const at = goalAttention(g, threads);
@@ -396,8 +398,8 @@ export function goalAsk(g: Goal): GoalAsk | null {
 
 const askCache = new WeakMap<Goal, Thread>();
 
-/** The workspaces that ask something of their own, as rows for the round and the status screen: their threads' asks are there
- *  as the threads themselves. */
+/** The workspaces that ask something of their own, as rows for Your move, the round and the status screen: their threads' asks
+ *  are there as the threads themselves. */
 export function goalAskRows(goals: readonly Goal[]): Thread[] {
   return goals.flatMap((g) => {
     const had = askCache.get(g);
@@ -408,7 +410,7 @@ export function goalAskRows(goals: readonly Goal[]): Thread[] {
       ask.kind === "finish"
         ? { section: "needs", state: "blocked", group: "settle", word: "Close", subject: "Every point is done", reason: "Close: Every point is done" }
         : { section: "needs", state: "blocked", group: "approve", word: "Check", subject: ask.point!.text, reason: `Check: ${ask.point!.text}` };
-    const t = standIn(g, at);
+    const t: Thread = { ...standIn(g, at), goalAsk: true };
     askCache.set(g, t);
     return [t];
   });
@@ -421,58 +423,74 @@ export interface FoldScope {
   hostsOff?: readonly string[];
 }
 
-/** The Grouped inbox: each workspace's row in place of its threads. `visible` are the threads the filters and the quiet
- *  hours let through: a workspace shows when one of its threads does, when its `projects[]` matches the active project
- *  filter (Link-aware, decision 0034), or when Fyr holds none of its threads here and its host is on. */
-export function foldGoals(
-  visible: Record<string, Thread>,
-  goals: readonly Goal[],
-  all: Record<string, Thread>,
-  row = (g: Goal) => goalRow(g, all),
-  scope?: FoldScope,
-): Record<string, Thread> {
-  const open = openGoals(goals);
-  if (!open.length) return visible;
+/** V0.workspace-section: the open workspaces the inbox shows, in their fixed order: the oldest first, so a new one goes last
+ *  and nothing a thread does moves one. `visible` are the threads the filters and the quiet hours let through: a workspace
+ *  shows when one of its threads does, when its `projects[]` matches the active project filter (Link-aware, decision 0034),
+ *  or when Fyr holds none of its threads here and its host is on. */
+export function goalsInView(visible: Record<string, Thread>, goals: readonly Goal[], all: Record<string, Thread>, scope?: FoldScope): Goal[] {
   const off = scope?.hostsOff?.length ? new Set(scope.hostsOff) : null;
-  const out = { ...visible };
-  for (const g of open) {
-    if (off && off.has(g.hostId)) continue;
+  const seen = (g: Goal): boolean => {
+    if (off?.has(g.hostId)) return false;
     const known = g.threads.filter((id) => all[id]);
-    const projectHit = !!(scope?.project && scope.projects && workspaceHasProject(g, scope.project, scope.projects));
-    if (scope?.project && scope.projects) {
-      if (!projectHit && !known.some((id) => visible[id])) continue;
-    } else if (known.length && !known.some((id) => visible[id])) {
-      continue;
-    }
-    for (const id of known) delete out[id];
-    out[g.id] = row(g) ?? goalRow(g, all);
-  }
-  return out;
+    if (known.some((id) => visible[id])) return true;
+    return scope?.project && scope.projects ? workspaceHasProject(g, scope.project, scope.projects) : !known.length;
+  };
+  const at = (g: Goal) => Date.parse(g.createdAt) || 0;
+  return openGoals(goals)
+    .filter(seen)
+    .sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : 1));
 }
 
-const hasWords = (text: string, q: string) => q.toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w));
+/** A search finds a workspace by the words of its title or of a point. */
+export function goalMatches(g: Goal, q: string): boolean {
+  const text = [g.title, ...g.points.map((p) => p.text)].join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((w) => text.includes(w));
+}
 
-/** A search in Grouped view: the workspace's row when its title or a point has the words, in place of its threads;
- *  else the threads that match, each on its own row. `matches` are the threads the search found, `visible` all it could find. */
-export function searchGoals(
-  matches: Record<string, Thread>,
-  goals: readonly Goal[],
-  visible: Record<string, Thread>,
-  all: Record<string, Thread>,
-  q: string,
-  row?: (g: Goal) => Thread,
-  scope?: FoldScope,
-): Record<string, Thread> {
-  const hit = openGoals(goals).filter((g) => hasWords([g.title, ...g.points.map((p) => p.text)].join(" "), q));
-  if (!hit.length) return matches;
-  const rows = foldGoals(visible, hit, all, row, scope);
-  const out = { ...matches };
-  for (const g of hit) {
-    if (!rows[g.id]) continue;
-    for (const id of g.threads) delete out[id];
-    out[g.id] = rows[g.id];
-  }
-  return out;
+/** The words on a workspace's fixed row (V0.workspace-section): where the owner finds what waits, what stands still, and what
+ *  moves, with one thread named while the group is folded. Its threads that wait are rows of Your move, not repeated here. */
+export function groupLine(g: Goal, group: WorkspaceGroup, threads: Record<string, Thread>, open: boolean): string {
+  const held = group.members.filter(onHold).length;
+  const isStopped = (t: Thread) => t.attention.section === "seen" && t.attention.group === "stopped";
+  const stopped = group.members.filter(isStopped).length;
+  const moves = group.members.filter((t) => !isStopped(t) && !onHold(t));
+  const pinned = group.pinned.filter((t) => t.attention.section === "needs").length;
+  const about = open ? undefined : (moves.filter((t) => t.id !== g.lead).at(-1)?.title ?? "");
+  const parts = [
+    group.yours ? `${group.yours} in Your move` : "",
+    pinned ? `${pinned} pinned ${pinned === 1 ? "waits" : "wait"} for you` : "",
+    stopped ? `${stopped} stopped` : "",
+    held ? `${held} on hold` : "",
+    moves.length ? `${moves.length} moving${about ? `: ${about}` : ""}` : "",
+  ].filter(Boolean);
+  if (parts.length) return parts.join(" · ");
+  if (!g.threads.length) return "No threads yet";
+  const local = workspaceLocalBranches(g, threads);
+  if (local) return local === 1 ? "1 local branch" : `${local} local branches`;
+  return restLine(group);
+}
+
+/** The one line that stands for what is over or put away in a group: "3 finished, 1 unread · 1 snoozed · 12 settled". */
+export function restLine(group: Pick<WorkspaceGroup, "rest">): string {
+  const n = (f: (t: Thread) => boolean) => group.rest.filter(f).length;
+  const snoozed = n((t) => t.attention.section === "snoozed");
+  const settled = n((t) => t.attention.section === "settled");
+  const finished = group.rest.length - snoozed - settled;
+  const unread = n((t) => t.attention.section === "seen" && t.attention.state === "done");
+  return [finished && `${finished} finished${unread ? `, ${unread} unread` : ""}`, snoozed && `${snoozed} snoozed`, settled && `${settled} settled`].filter(Boolean).join(" · ");
+}
+
+/** Where the group's other threads are, so that none is only missing: "1 waits in Your move · 2 hidden by the filters". */
+export function elsewhereLine(group: Pick<WorkspaceGroup, "yours" | "pinned" | "lone">, hidden: { filter: number; quiet: number }): string {
+  return [
+    group.yours && `${group.yours} ${group.yours === 1 ? "waits" : "wait"} in Your move`,
+    group.pinned.length && `${group.pinned.length} pinned at the top`,
+    group.lone && `${group.lone} found by the search, below`,
+    hidden.filter && `${hidden.filter} hidden by the filters`,
+    hidden.quiet && `${hidden.quiet} in quiet hours`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** What Close workspace does to its threads: which settle, which run now and stop, which stay pinned,
@@ -567,11 +585,6 @@ export function goalDraftLine(g: Goal): string {
   // Once work has landed the list is no draft any more.
   return g.points.every((p) => p.by !== "owner" && p.state !== "done" && !p.landed) ? "Written from your words. Change it whenever you like; the work does not wait for it." : "";
 }
-
-/** V0.goals-client: which inbox this device shows once there is an open workspace: Grouped, or All threads. */
-export const INBOX_VIEW_KEY = "fyr.inboxView";
-export type InboxView = "goals" | "threads";
-export const decodeInboxView = (v: string | null): InboxView => (v === "threads" ? "threads" : "goals");
 
 /** V0.goals-client: when this device last looked at each workspace's page (ms); the newest hundred are kept. */
 export const GOAL_LOOK_KEY = "fyr.goalLook";
