@@ -91,7 +91,7 @@
       "inputSchema": {
         "properties": {
           "after": {
-            "description": "Changes this one builds on (a stack), by id or key. With worktree, the new branch starts from the first one's branch.",
+            "description": "Changes this one builds on: by id or key in this thread (with worktree, a same-repo change starts the new branch from its branch), or a workspace reference (\u003cthread\u003e/\u003cchange\u003e, \u003cproject\u003e:\u003cbranch\u003e, or \u003cowner/repo\u003e#\u003cN\u003e) to enforce cross-repo/cross-thread merge order.",
             "items": {
               "type": "string"
             },
@@ -1069,7 +1069,7 @@
             "type": "string"
           },
           "when": {
-            "description": "A condition over Fyr's records (never the network). One of: {\"kind\":\"runEnded\"} (your current run ends); {\"kind\":\"changeReached\",\"change\":\u003cid, key or PR URL\u003e,\"phase\":\u003cphase\u003e} (landed is a merge; live is also landed); {\"kind\":\"condition\",\"change\":\u003cid or key\u003e,\"type\":\"checks\"|\"review\"|\"conflict\"|\"deploy\"|...,\"status\":\"ok\"|\"fail\"|\"pending\"} (review: fail on a requested change or on any unresolved review thread, whoever left it and also when the review only commented; ok when approved with no thread open; pending while a required review waits; otherwise no review condition, so an ok watch never fires on a PR nobody must approve); {\"kind\":\"headMoved\",\"change\":\u003cid, key or PR URL\u003e} (the change's PR head differs from the head when you armed it: a push by anyone, a bot, a person or you; fires once, and never on checks or reviews alone); {\"kind\":\"at\",\"at\":\u003cRFC 3339 time\u003e}; {\"kind\":\"quota\",\"provider\":\u003cprofile id, optional (default this thread's)\u003e,\"window\":\u003c\"5 h\"|\"7 d\"|\"7 d Opus\"|..., a window the provider reports, optional\u003e} (when that provider's quota window resets; refused when no fresh reset time is known); {\"kind\":\"idleFor\",\"ms\":\u003cn\u003e} (nothing happened on the thread for n ms); {\"kind\":\"workDone\"} (only alone, with then settle: no run or task is live, nothing waits for the owner, and no PR or branch of yours is still open); or {\"any\":[...]}, {\"all\":[...]}, {\"not\":{...}}.",
+            "description": "A condition over Fyr's records (never the network). One of: {\"kind\":\"runEnded\"} (your current run ends); {\"kind\":\"changeReached\",\"change\":\u003cid, key or PR URL\u003e,\"phase\":\u003cphase\u003e} (landed is a merge; live is also landed); {\"kind\":\"changeLanded\",\"change\":\u003cthread/change, project:branch, owner/repo#N, or PR URL in this workspace\u003e} (fires when that sibling workspace change lands, delivering its project/repo, PR and mergeSha; if already landed, returns the landing fact immediately); {\"kind\":\"condition\",\"change\":\u003cid or key\u003e,\"type\":\"checks\"|\"review\"|\"conflict\"|\"deploy\"|...,\"status\":\"ok\"|\"fail\"|\"pending\"} (review: fail on a requested change or on any unresolved review thread, whoever left it and also when the review only commented; ok when approved with no thread open; pending while a required review waits; otherwise no review condition, so an ok watch never fires on a PR nobody must approve); {\"kind\":\"headMoved\",\"change\":\u003cid, key or PR URL\u003e} (the change's PR head differs from the head when you armed it: a push by anyone, a bot, a person or you; fires once, and never on checks or reviews alone); {\"kind\":\"at\",\"at\":\u003cRFC 3339 time\u003e}; {\"kind\":\"quota\",\"provider\":\u003cprofile id, optional (default this thread's)\u003e,\"window\":\u003c\"5 h\"|\"7 d\"|\"7 d Opus\"|..., a window the provider reports, optional\u003e} (when that provider's quota window resets; refused when no fresh reset time is known); {\"kind\":\"idleFor\",\"ms\":\u003cn\u003e} (nothing happened on the thread for n ms); {\"kind\":\"workDone\"} (only alone, with then settle: no run or task is live, nothing waits for the owner, and no PR or branch of yours is still open); or {\"any\":[...]}, {\"all\":[...]}, {\"not\":{...}}.",
             "type": "object"
           }
         },
@@ -1078,12 +1078,37 @@
       "name": "watch"
     },
     {
-      "description": "The workspace this thread is in: its projects, member threads, observed changes across repos, and optional \"done when\" points. Call with nothing to read the live workspace manifest. points writes the list: a new point is {text}, an edit is {id, text}. Link work to a point with point and a change, an owner-approved Run card (run), or a thread (default: this thread), because Fyr works out from observed facts when a point is done. The owner's words and checks are kept, only the owner ticks a check, and only they make or finish a workspace.",
+      "description": "The workspace this thread is in: its projects, member threads, observed changes across repos, enforced merge dependencies (deps), and optional \"done when\" points. Call with nothing to read the live workspace manifest. points writes the list: a new point is {text}, an edit is {id, text}. Link work to a point with point and a change, an owner-approved Run card (run), or a thread (default: this thread), because Fyr works out from observed facts when a point is done. deps adds or removes enforced cross-thread/cross-repo merge dependencies [{from, after, remove?}]. The owner's words and checks are kept, only the owner ticks a check, and only they make or finish a workspace.",
       "inputSchema": {
         "properties": {
           "change": {
             "description": "The change that serves the point: its id, key or PR URL.",
             "type": "string"
+          },
+          "deps": {
+            "description": "Add or remove enforced cross-thread/cross-repo merge dependencies [{from, after, remove?}]; cycles are rejected.",
+            "items": {
+              "properties": {
+                "after": {
+                  "description": "Upstream change that must land first: \u003cthread\u003e/\u003cchange\u003e, \u003cproject\u003e:\u003cbranch\u003e, \u003cowner/repo\u003e#\u003cN\u003e, or a change id/key in this workspace.",
+                  "type": "string"
+                },
+                "from": {
+                  "description": "Downstream change that waits to merge: \u003cthread\u003e/\u003cchange\u003e, \u003cproject\u003e:\u003cbranch\u003e, \u003cowner/repo\u003e#\u003cN\u003e, or a change id/key in this thread.",
+                  "type": "string"
+                },
+                "remove": {
+                  "description": "true to remove this dependency.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "from",
+                "after"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "point": {
             "description": "The id of the point to link work to.",

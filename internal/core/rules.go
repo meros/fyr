@@ -160,6 +160,7 @@ const (
 	WhenWorkDone    = "workDone"      // no work goes on, nothing waits for the owner, nothing is open
 	WhenNothingOpen = "nothingOpen"   // no adapter has open work on the thread (NothingOpen)
 	WhenWatchGone   = "watchGone"     // {rule}: the thread's watch with that id is no longer armed (it fired or was cancelled)
+	WhenDepLanded   = "changeLanded"  // {change}: observed upstream workspace landing in t.DepLanded (decision 0054)
 )
 
 // whenNoOpenPR is a legacy alias for nothingOpen kept for stored Rules.
@@ -168,7 +169,7 @@ const whenNoOpenPR = "noOpenPR"
 // AgentWhens are the kinds the agent may use in its own Rules.
 // workDone only alone and with then settle (it was
 // settle_when done).
-var AgentWhens = []string{WhenRunEnded, WhenReached, WhenCondition, WhenAt, WhenQuota, WhenIdleFor, WhenHeadMoved, WhenWorkDone}
+var AgentWhens = []string{WhenRunEnded, WhenReached, WhenCondition, WhenAt, WhenQuota, WhenIdleFor, WhenHeadMoved, WhenDepLanded, WhenWorkDone}
 
 // All is the Condition that holds when all of ws hold.
 func All(ws ...When) When { return When{All: ws} }
@@ -249,6 +250,9 @@ func (w When) eval(t *Thread, armed map[string]string, now time.Time) tri {
 	case WhenWatchGone:
 		x := FindRule(t, w.Rule)
 		return truth(x == nil || x.Status != RuleArmed)
+	case WhenDepLanded:
+		_, ok := t.DepLanded[w.Change]
+		return truth(ok)
 	}
 	c := FindChange(t, w.Change)
 	if c == nil {
@@ -371,10 +375,14 @@ func changeDigest(c *Change) string {
 	return fmt.Sprintf("%016x", h.Sum64())
 }
 
-// changeOf is the change a Condition names first, or "".
+// changeOf is the change a Condition names first, or "". Cross-thread
+// WhenDepLanded refs are skipped because they do not refer to a local change.
 func (w When) changeOf() string {
 	out := ""
 	w.walk(func(x When) bool {
+		if x.Kind == WhenDepLanded {
+			return false
+		}
 		out = x.Change
 		return out != ""
 	})
@@ -730,6 +738,9 @@ func fire(r Rec, id string, onView bool, now time.Time, res *Result) {
 				data["at"] = *q.At
 			}
 		}
+		if fs := depLandedFactsFor(r.T, rule.When); len(fs) > 0 {
+			data["depLanded"] = fs
+		}
 		if err != nil {
 			data["reason"] = err.Error()
 		}
@@ -887,6 +898,12 @@ func checkAgentWhen(t *Thread, w *When, depth int) error {
 		if w.Ms <= 0 {
 			return errors.New("idleFor needs ms > 0")
 		}
+	case WhenDepLanded:
+		th, ch, ok := strings.Cut(strings.TrimSpace(w.Change), "/")
+		if !ok || th == "" || ch == "" {
+			return errors.New("changeLanded needs a workspace change reference (<thread>/<change>)")
+		}
+		w.Change = th + "/" + ch
 	}
 	return nil
 }
@@ -987,6 +1004,26 @@ func stripQuotaAt(w When) When {
 		w.Not = &n
 	}
 	return w
+}
+
+// depLandedFactsFor collects the persisted DepLandedFacts referenced by any
+// WhenDepLanded nodes inside w that have landed on t.
+func depLandedFactsFor(t *Thread, w When) []DepLandedFact {
+	if t == nil || len(t.DepLanded) == 0 {
+		return nil
+	}
+	var out []DepLandedFact
+	seen := map[string]bool{}
+	w.walk(func(x When) bool {
+		if x.Kind == WhenDepLanded && !seen[x.Change] {
+			if f, ok := t.DepLanded[x.Change]; ok {
+				seen[x.Change] = true
+				out = append(out, f)
+			}
+		}
+		return false
+	})
+	return out
 }
 
 // quotaWhen returns the first WhenQuota node inside w, or nil.

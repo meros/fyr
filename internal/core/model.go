@@ -121,9 +121,28 @@ type Thread struct {
 	// GoalActs are what Fyr did here under a goal's rules, newest last.
 	GoalActs []GoalAct `json:"goalActs,omitempty"`
 
+	// DepLanded records observed landings of upstream workspace changes, keyed
+	// by canonical "<thread>/<change>", so cross-thread watches evaluate purely
+	// over one Thread (SPEC 5.1, decision 0054).
+	DepLanded map[string]DepLandedFact `json:"depLanded,omitempty"`
+
 	// slim marks a cold thread's row (SlimThread):
 	// never stored, never reduced. JSON drops it.
 	slim bool
+}
+
+// DepLandedFact is an observed landing of an upstream workspace change,
+// projected by the host onto a downstream thread so WhenDepLanded evaluates
+// purely over one Thread (SPEC 5.1, decision 0054).
+type DepLandedFact struct {
+	Thread   string    `json:"thread"`
+	Change   string    `json:"change"`
+	Project  string    `json:"project,omitempty"`
+	Repo     string    `json:"repo,omitempty"`
+	PRURL    string    `json:"pr,omitempty"`
+	PRNumber int       `json:"prNumber,omitempty"`
+	MergeSHA string    `json:"mergeSha,omitempty"`
+	At       time.Time `json:"at"`
 }
 
 // HandoverLink points to the counterpart thread on another host after a

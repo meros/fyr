@@ -98,6 +98,8 @@ func watchText(t *Thread, w When, now time.Time) string {
 		return "waiting for the run to end"
 	case WhenIdleFor:
 		return fmt.Sprintf("wakes after %d min idle", max(1, w.Ms/60_000))
+	case WhenDepLanded:
+		return "waiting for an upstream change to land"
 	}
 	return "watching"
 }
@@ -165,6 +167,14 @@ func conditionWords(typ CondType, status CondStatus, change string) string {
 		return change + " to have no conflict"
 	case CondDeploy:
 		name = "the deploy"
+	case CondAfter:
+		switch status {
+		case CondFail:
+			return "an upstream dependency of " + change + " to fail"
+		case CondPending:
+			return "an upstream dependency of " + change + " to wait"
+		}
+		return "upstream dependencies of " + change + " to land"
 	default:
 		name = strings.NewReplacer("_", " ", "-", " ", ":", " ").Replace(name)
 	}

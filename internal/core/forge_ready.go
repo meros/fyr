@@ -45,6 +45,32 @@ func Ready(pr *PR, threadRunning bool) string {
 	return ""
 }
 
+// afterBlock returns why host-projected CondAfter blocks a merge of c, or "".
+func afterBlock(c *Change) string {
+	if c == nil {
+		return ""
+	}
+	if k := condition(c, CondAfter); k != nil && (k.Status == CondPending || k.Status == CondFail) {
+		if k.Reason != "" {
+			return k.Reason
+		}
+		if k.Status == CondFail {
+			return "Upstream dependency did not land"
+		}
+		return "Waiting for upstream dependency"
+	}
+	return ""
+}
+
+// ChangeReady is Ready for a Change, also gating on host-projected CondAfter:
+// returns "" whenever CondAfter is pending or failed (decision 0054).
+func ChangeReady(c *Change, threadRunning bool) string {
+	if c == nil || afterBlock(c) != "" {
+		return ""
+	}
+	return Ready(c.PR, threadRunning)
+}
+
 // checksWait is why a merge of args.pr waits for CI, or "": Fyr
 // reads its checks as pending, which is also an empty check list on a repo
 // with CI (the poller decides that). A repo with no CI reads none and does
@@ -53,6 +79,9 @@ func Ready(pr *PR, threadRunning bool) string {
 func checksWait(t *Thread, args map[string]any) string {
 	url, _ := args["pr"].(string)
 	c := changeByPR(t, url)
+	if why := afterBlock(c); why != "" {
+		return why
+	}
 	if c != nil && c.PR != nil && c.PR.Open() {
 		if why := ScopeBlock(c.PR); why != "" {
 			return why // GitHub would refuse it

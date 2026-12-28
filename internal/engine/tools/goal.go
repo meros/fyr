@@ -20,6 +20,8 @@ type goalHost interface {
 	ApplyGoal(self, id, kind string, args core.Args) error
 	// GoalText is the goal id as self reads it; false when it is gone.
 	GoalText(self, id string) (string, bool)
+	// ResolveWorkspaceChange resolves a change ref inside self's workspace.
+	ResolveWorkspaceChange(self, ref string, allowMissing bool) (core.ChangeRef, error)
 }
 
 type goalPoint struct {
@@ -31,17 +33,24 @@ type goalPoint struct {
 	Restore bool `json:"restore,omitempty" mcp:"hidden"`
 }
 
+type goalDepArg struct {
+	From   string `json:"from" mcp:"required" desc:"Downstream change that waits to merge: <thread>/<change>, <project>:<branch>, <owner/repo>#<N>, or a change id/key in this thread."`
+	After  string `json:"after" mcp:"required" desc:"Upstream change that must land first: <thread>/<change>, <project>:<branch>, <owner/repo>#<N>, or a change id/key in this workspace."`
+	Remove bool   `json:"remove,omitempty" desc:"true to remove this dependency."`
+}
+
 type goalArgs struct {
-	Points []goalPoint `json:"points"`
-	Title  string      `json:"title" desc:"A short title for the workspace, when the owner gave none."`
-	Point  string      `json:"point" desc:"The id of the point to link work to."`
-	Change string      `json:"change" desc:"The change that serves the point: its id, key or PR URL."`
-	Run    string      `json:"run" desc:"The id of an owner-approved Run card (e.g. run-1) that serves the point."`
-	Thread string      `json:"thread" desc:"The thread the change, Run card or work is in. Default: this thread."`
+	Points []goalPoint  `json:"points"`
+	Title  string       `json:"title" desc:"A short title for the workspace, when the owner gave none."`
+	Point  string       `json:"point" desc:"The id of the point to link work to."`
+	Change string       `json:"change" desc:"The change that serves the point: its id, key or PR URL."`
+	Run    string       `json:"run" desc:"The id of an owner-approved Run card (e.g. run-1) that serves the point."`
+	Thread string       `json:"thread" desc:"The thread the change, Run card or work is in. Default: this thread."`
+	Deps   []goalDepArg `json:"deps" desc:"Add or remove enforced cross-thread/cross-repo merge dependencies [{from, after, remove?}]; cycles are rejected."`
 }
 
 func workspaceTool(h Host) mcp.Tool {
-	return mcp.Typed(toolname.Workspace, "The workspace this thread is in: its projects, member threads, observed changes across repos, and optional \"done when\" points. Call with nothing to read the live workspace manifest. points writes the list: a new point is {text}, an edit is {id, text}. Link work to a point with point and a change, an owner-approved Run card (run), or a thread (default: this thread), because Fyr works out from observed facts when a point is done. The owner's words and checks are kept, only the owner ticks a check, and only they make or finish a workspace.",
+	return mcp.Typed(toolname.Workspace, "The workspace this thread is in: its projects, member threads, observed changes across repos, enforced merge dependencies (deps), and optional \"done when\" points. Call with nothing to read the live workspace manifest. points writes the list: a new point is {text}, an edit is {id, text}. Link work to a point with point and a change, an owner-approved Run card (run), or a thread (default: this thread), because Fyr works out from observed facts when a point is done. deps adds or removes enforced cross-thread/cross-repo merge dependencies [{from, after, remove?}]. The owner's words and checks are kept, only the owner ticks a check, and only they make or finish a workspace.",
 		func(_ context.Context, self string, a goalArgs) (string, error) {
 			id, title, ok := h.GoalOf(self)
 			if !ok {
@@ -58,6 +67,25 @@ func workspaceTool(h Host) mcp.Tool {
 			}
 			if a.Title != "" {
 				if err := h.ApplyGoal(self, id, core.KindGoalUpdate, core.Args{"title": a.Title}); err != nil {
+					return "", err
+				}
+			}
+			for _, d := range a.Deps {
+				fromRef, err := h.ResolveWorkspaceChange(self, d.From, d.Remove)
+				if err != nil {
+					return "", fmt.Errorf("dep from %q: %w", d.From, err)
+				}
+				afterRef, err := h.ResolveWorkspaceChange(self, d.After, d.Remove)
+				if err != nil {
+					return "", fmt.Errorf("dep after %q: %w", d.After, err)
+				}
+				if err := h.ApplyGoal(self, id, core.KindGoalDep, core.Args{
+					"fromThread":  fromRef.Thread,
+					"fromChange":  fromRef.Change,
+					"afterThread": afterRef.Thread,
+					"afterChange": afterRef.Change,
+					"remove":      d.Remove,
+				}); err != nil {
 					return "", err
 				}
 			}

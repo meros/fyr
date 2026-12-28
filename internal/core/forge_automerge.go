@@ -77,7 +77,7 @@ func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) 
 		return "", "Fyr has not read the PR"
 	case !SameHead(c.PR.Head, head):
 		return "", HeadMoved
-	case Ready(c.PR, running) != ReadyMerge:
+	case ChangeReady(c, running) != ReadyMerge:
 		return "", "The PR is not ready to merge"
 	case fresh && CIStale(c) != "": // the green must have seen today's main
 		return "", CIStaleWhy + ": Fyr merges it after a green on current main"

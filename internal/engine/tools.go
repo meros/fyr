@@ -11,10 +11,21 @@ import (
 	"github.com/meros/fyr/internal/mcp"
 )
 
+// toolsHost adapts *Engine to tools.Host without growing Engine's method count.
+type toolsHost struct{ *Engine }
+
+func (h toolsHost) ResolveWorkspaceChange(self, ref string, allowMissing bool) (core.ChangeRef, error) {
+	return resolveWorkspaceChange(h.Engine, self, ref, allowMissing)
+}
+
+func (h toolsHost) ResolveDepWhen(thread string, w *core.When) ([]core.DepLandedFact, error) {
+	return resolveDepWhen(h.Engine, thread, w)
+}
+
 // Tools registers the agent MCP tools on an MCP server.
 func (e *Engine) Tools(s *mcp.Server) {
-	e.changeTools(s)     // change_open, change_update, change_request, pr_create
-	tools.Register(s, e) // every other tool, behind tools.Host
+	e.changeTools(s)                // change_open, change_update, change_request, pr_create
+	tools.Register(s, toolsHost{e}) // every other tool, behind tools.Host
 
 	for name, instead := range Retired {
 		s.Retire(name, instead)

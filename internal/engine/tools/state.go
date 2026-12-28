@@ -31,7 +31,7 @@ func stateTool(h Host) mcp.Tool {
 }
 
 // watchWhenDesc describes watch's when: the kinds of condition.
-const watchWhenDesc = `A condition over Fyr's records (never the network). One of: {"kind":"runEnded"} (your current run ends); {"kind":"changeReached","change":<id, key or PR URL>,"phase":<phase>} (landed is a merge; live is also landed); {"kind":"condition","change":<id or key>,"type":"checks"|"review"|"conflict"|"deploy"|...,"status":"ok"|"fail"|"pending"} (review: fail on a requested change or on any unresolved review thread, whoever left it and also when the review only commented; ok when approved with no thread open; pending while a required review waits; otherwise no review condition, so an ok watch never fires on a PR nobody must approve); {"kind":"headMoved","change":<id, key or PR URL>} (the change's PR head differs from the head when you armed it: a push by anyone, a bot, a person or you; fires once, and never on checks or reviews alone); {"kind":"at","at":<RFC 3339 time>}; {"kind":"quota","provider":<profile id, optional (default this thread's)>,"window":<"5 h"|"7 d"|"7 d Opus"|..., a window the provider reports, optional>} (when that provider's quota window resets; refused when no fresh reset time is known); {"kind":"idleFor","ms":<n>} (nothing happened on the thread for n ms); {"kind":"workDone"} (only alone, with then settle: no run or task is live, nothing waits for the owner, and no PR or branch of yours is still open); or {"any":[...]}, {"all":[...]}, {"not":{...}}.`
+const watchWhenDesc = `A condition over Fyr's records (never the network). One of: {"kind":"runEnded"} (your current run ends); {"kind":"changeReached","change":<id, key or PR URL>,"phase":<phase>} (landed is a merge; live is also landed); {"kind":"changeLanded","change":<thread/change, project:branch, owner/repo#N, or PR URL in this workspace>} (fires when that sibling workspace change lands, delivering its project/repo, PR and mergeSha; if already landed, returns the landing fact immediately); {"kind":"condition","change":<id or key>,"type":"checks"|"review"|"conflict"|"deploy"|...,"status":"ok"|"fail"|"pending"} (review: fail on a requested change or on any unresolved review thread, whoever left it and also when the review only commented; ok when approved with no thread open; pending while a required review waits; otherwise no review condition, so an ok watch never fires on a PR nobody must approve); {"kind":"headMoved","change":<id, key or PR URL>} (the change's PR head differs from the head when you armed it: a push by anyone, a bot, a person or you; fires once, and never on checks or reviews alone); {"kind":"at","at":<RFC 3339 time>}; {"kind":"quota","provider":<profile id, optional (default this thread's)>,"window":<"5 h"|"7 d"|"7 d Opus"|..., a window the provider reports, optional>} (when that provider's quota window resets; refused when no fresh reset time is known); {"kind":"idleFor","ms":<n>} (nothing happened on the thread for n ms); {"kind":"workDone"} (only alone, with then settle: no run or task is live, nothing waits for the owner, and no PR or branch of yours is still open); or {"any":[...]}, {"all":[...]}, {"not":{...}}.`
 
 type watchArgs struct {
 	When   json.RawMessage `json:"when"`
@@ -58,6 +58,26 @@ func watchTool(h Host) mcp.Tool {
 			if err := h.ResolveQuotaWhen(ctx, th, &w); err != nil {
 				return "", err
 			}
+			already, err := h.ResolveDepWhen(th, &w)
+			if err != nil {
+				return "", err
+			}
+			for _, f := range already {
+				if _, err := h.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindDepLanded, Thread: th, Args: f}); err != nil {
+					return "", err
+				}
+			}
+			var alreadyText string
+			if len(already) > 0 {
+				parts := make([]string, len(already))
+				for i, f := range already {
+					parts[i] = core.FormatDepLandedFact(f)
+				}
+				alreadyText = strings.Join(parts, "; ")
+				if w.Kind == core.WhenDepLanded && a.Then == "notify" {
+					return "Already landed: " + alreadyText + ". No watch armed.", nil
+				}
+			}
 			id := newID("w_")
 			out, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindRuleArm, Thread: th,
 				Args: core.RuleArmArgs{ID: id, When: w, Then: a.Then, Note: a.Note}})
@@ -65,9 +85,17 @@ func watchTool(h Host) mcp.Tool {
 				return "", err
 			}
 			r, _ := out.(core.Rule)
+			if alreadyText != "" && a.Then == "notify" {
+				if cur, ok := h.Thread(th); ok && core.FindRule(&cur, r.ID) == nil {
+					return "Already landed: " + alreadyText + ". Watch fired immediately; no watch remains armed.", nil
+				}
+			}
 			note := ""
 			if a.Then == "settle" {
 				note = h.PinNote(th)
+			}
+			if alreadyText != "" {
+				note += " (already landed: " + alreadyText + ")"
 			}
 			verb := "Armed"
 			if r.ID != id && strings.HasPrefix(r.ID, "w_") { // a retry

@@ -1012,6 +1012,11 @@ func checkWhenInvalid(t *Thread, w When) string {
 		if w.Change != "" && FindChange(t, w.Change) == nil {
 			return fmt.Sprintf("when=%s references missing change %q", w.Kind, w.Change)
 		}
+	case WhenDepLanded:
+		th, ch, ok := strings.Cut(w.Change, "/")
+		if !ok || th == "" || ch == "" {
+			return fmt.Sprintf("when=%s has invalid ref %q", w.Kind, w.Change)
+		}
 	}
 	return ""
 }

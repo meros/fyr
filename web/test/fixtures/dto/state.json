@@ -558,6 +558,18 @@
             "at": "2026-01-01T00:00:00Z"
           }
         ],
+        "depLanded": {
+          "key": {
+            "thread": "x",
+            "change": "x",
+            "project": "x",
+            "repo": "x",
+            "pr": "x",
+            "prNumber": 1,
+            "mergeSha": "x",
+            "at": "2026-01-01T00:00:00Z"
+          }
+        },
         "rev": 1,
         "attention": {
           "state": "x",
@@ -1248,6 +1260,18 @@
             ]
           }
         ],
+        "deps": [
+          {
+            "from": {
+              "thread": "x",
+              "change": "x"
+            },
+            "after": {
+              "thread": "x",
+              "change": "x"
+            }
+          }
+        ],
         "createdAt": "2026-01-01T00:00:00Z",
         "updatedAt": "2026-01-01T00:00:00Z",
         "finishedAt": "2026-01-01T00:00:00Z",
@@ -1869,6 +1893,12 @@
     ".threads[].handedOverTo",
     ".threads[].handedOverTo.hostName",
     ".threads[].goalActs",
+    ".threads[].depLanded",
+    ".threads[].depLanded.*.project",
+    ".threads[].depLanded.*.repo",
+    ".threads[].depLanded.*.pr",
+    ".threads[].depLanded.*.prNumber",
+    ".threads[].depLanded.*.mergeSha",
     ".threads[].attention.reason",
     ".threads[].attention.group",
     ".threads[].attention.word",
@@ -2105,6 +2135,7 @@
     ".goals[].removed[].runs[].okAt",
     ".goals[].removed[].runs[].off",
     ".goals[].removed[].threads",
+    ".goals[].deps",
     ".goals[].finishedAt",
     ".goals[].notYet",
     ".goals[].rules",
