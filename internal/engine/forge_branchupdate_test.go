@@ -464,3 +464,149 @@ func TestStaleBranchUpdateWaitsForInFlightMerge(t *testing.T) {
 		t.Fatalf("called = %d, want 1 after #10 landed", called)
 	}
 }
+
+// SPEC 8.4: when GitHub's updatePullRequestBranch succeeds without error yet
+// still returns the pre-update headRefOid (async merge commit creation), Fyr
+// keeps the branch update active instead of aborting, so when the next PR poll
+// observes the new merge commit the merge ask rebinds and auto-merges once CI
+// turns green rather than closing with "the head moved".
+func TestStaleBranchUpdateAsyncStaleHeadRebindsOnNextPoll(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	const repo = "acme/solo"
+	sha := func(tag string, n int) string { return fmt.Sprintf("%s%02d%036d", tag, n, 0) }
+	url := fmt.Sprintf("https://github.com/%s/pull/10", repo)
+	t0 := time.Now().Add(-time.Hour)
+	at := func(m int) *time.Time { x := t0.Add(time.Duration(m) * time.Minute); return &x }
+	oldHead, newHead, main1 := sha("aa", 10), sha("bb", 10), sha("cc", 1)
+
+	id := h.create("pr 10")
+	h.wait(id, "done", state(core.Done))
+	observe := func(p core.PR) {
+		coretest.Patch(h.e, id, func(t *core.Thread, now time.Time) []core.Event {
+			core.PRObserved(t, p, now)
+			return nil
+		})
+	}
+	observe(core.PR{
+		URL: url, Repo: repo, Number: 10, State: core.PROpen,
+		Checks: core.ChecksPass, Head: oldHead, MergeState: "CLEAN", Base: "main",
+		Main: main1, MainAt: at(10), CIAt: at(5),
+	})
+	c := changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "settle": true}); isErr {
+		t.Fatalf("change_request: %s", out)
+	}
+
+	calls := 0
+	kicked := false
+	h.e.OnPR = func(threadID string) {
+		if threadID == id {
+			kicked = true
+		}
+	}
+	h.e.Forge = &fakeForge{
+		e: h.e, t: t,
+		updateBranch: func(context.Context, string, string) (string, error) {
+			calls++
+			// Mutation succeeded with no error, but GitHub returned the old head.
+			return oldHead, nil
+		},
+	}
+	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": repo, "on": true}); !r.OK {
+		t.Fatalf("set autoMerge: %+v", r)
+	}
+
+	h.e.TrainOnce(context.Background())
+	if calls != 1 {
+		t.Fatalf("UpdateBranch calls = %d, want 1", calls)
+	}
+	if !kicked {
+		t.Fatal("expected PR poller kick when mutation succeeded with unchanged head")
+	}
+	c = changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if !c.UpdatingBranch(oldHead) {
+		t.Fatalf("BranchUpdate.From cleared prematurely: %+v", c.BranchUpdate)
+	}
+
+	// Next poll observes the merge commit GitHub created asynchronously.
+	observe(core.PR{
+		URL: url, Repo: repo, Number: 10, State: core.PROpen,
+		Checks: core.ChecksPending, Head: newHead, MergeState: "UNKNOWN", Base: "main",
+		Main: main1, MainAt: at(10), ChecksDone: 0, ChecksTotal: 2,
+	})
+	th, _ := h.e.Thread(id)
+	if len(th.HeldAsks) != 1 || th.HeldAsks[0].Effect.Args["head"] != newHead {
+		t.Fatalf("ask not rebound on async merge commit: dec=%d held=%+v", len(th.Decisions), th.HeldAsks)
+	}
+	c = changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if c.SettleOnLand == nil {
+		t.Fatal("SettleOnLand lost across async branch update")
+	}
+
+	// Fresh CI passes on newHead: auto-merge lands it!
+	observe(core.PR{
+		URL: url, Repo: repo, Number: 10, State: core.PROpen,
+		Checks: core.ChecksPass, Head: newHead, MergeState: "CLEAN", Base: "main",
+		Main: main1, MainAt: at(10), CIAt: at(12),
+	})
+	eventually(t, "#10 auto-merged on async updated head", func() bool { return h.r.n() == 1 })
+	h.r.mu.Lock()
+	call0 := h.r.calls[0]
+	h.r.mu.Unlock()
+	if call0.Args["head"] != newHead || call0.Args["pr"] != url {
+		t.Fatalf("merged %+v, want #10@%s", call0, newHead)
+	}
+}
+
+// SPEC 8.4: when GitHub explicitly reports the PR branch is already up to date
+// (ErrAlreadyUpToDate), Fyr aborts the branch update, skips retrying on that
+// head/main, and leaves the merge ask open for the owner.
+func TestStaleBranchUpdateAlreadyUpToDateSkipsAndLeavesAskOpen(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	const repo = "acme/solo"
+	head := "aaaa100000000000000000000000000000000000"
+	main1 := "cccc010000000000000000000000000000000000"
+	url := fmt.Sprintf("https://github.com/%s/pull/10", repo)
+	t0 := time.Now().Add(-time.Hour)
+	at := func(m int) *time.Time { x := t0.Add(time.Duration(m) * time.Minute); return &x }
+
+	id := h.create("pr 10")
+	h.wait(id, "done", state(core.Done))
+	coretest.Patch(h.e, id, func(t *core.Thread, now time.Time) []core.Event {
+		core.PRObserved(t, core.PR{
+			URL: url, Repo: repo, Number: 10, State: core.PROpen,
+			Checks: core.ChecksPass, Head: head, MergeState: "CLEAN", Base: "main",
+			Main: main1, MainAt: at(10), CIAt: at(5),
+		}, now)
+		return nil
+	})
+	c := changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "settle": true}); isErr {
+		t.Fatalf("change_request: %s", out)
+	}
+
+	calls := 0
+	h.e.Forge = &fakeForge{
+		e: h.e, t: t,
+		updateBranch: func(context.Context, string, string) (string, error) {
+			calls++
+			return "", fmt.Errorf("%w: Pull request branch is already up to date.", github.ErrAlreadyUpToDate)
+		},
+	}
+	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": repo, "on": true}); !r.OK {
+		t.Fatalf("set autoMerge: %+v", r)
+	}
+
+	h.e.TrainOnce(context.Background())
+	h.e.TrainOnce(context.Background())
+	if calls != 1 {
+		t.Fatalf("UpdateBranch calls = %d, want 1", calls)
+	}
+	th, _ := h.e.Thread(id)
+	c = changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if len(th.Decisions) != 1 || c.UpdatingBranch("") {
+		t.Fatalf("already-up-to-date did not leave ask open cleanly: dec=%d bu=%+v", len(th.Decisions), c.BranchUpdate)
+	}
+}

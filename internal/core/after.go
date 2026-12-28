@@ -38,6 +38,8 @@ type afterStep struct {
 var afterSteps = []afterStep{
 	{"merge.stale", "first: a merge left in flight too long is dropped before anything reads the change's need (V0.merge-in-flight)",
 		func(p *afterPass) { dropStaleMerging(p.t, p.now) }},
+	{"branch.rebind", "before branch.stale and merge.gate: an accepted async branch update whose new head was observed rebinds its merge ask before expiry or head-moved close (V0.stale-branch-update)",
+		func(p *afterPass) { p.events(rebindAcceptedBranchUpdate(p.t, p.now)...) }},
 	{"branch.stale", "with merge.stale: an in-flight branch update left too long is cleared before merge.gate reads it (V0.stale-branch-update)",
 		func(p *afterPass) { dropStaleBranchUpdate(p.t, p.now) }},
 	{"merge.mark", "after merge.stale, before the rules: a merge this Input started is in flight for everything below (V0.merge-in-flight)",
