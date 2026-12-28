@@ -74,6 +74,9 @@ export interface ListState {
   nameSection(k: SectionKey): void;
   expanded: Partial<Record<SectionKey, boolean>>;
   onExpand(k: SectionKey): void;
+  /** V0.workspace-section: the workspaces the owner unfolded, and the press that folds or unfolds one */
+  unfolded: ReadonlySet<string>;
+  onFold(key: string): void;
   picked: Set<string>;
   setPicked(s: Set<string>): void;
   selecting: boolean;

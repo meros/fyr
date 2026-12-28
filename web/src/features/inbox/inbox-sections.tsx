@@ -1,20 +1,23 @@
 // Shared pinned + section list for the desktop inbox (inbox.tsx) and the phone inbox (phone.tsx).
 // Differences between the two fronts are limited to touch size, hover tooltips and keyboard hints.
 
-import { Fragment, type ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { Fragment, type ComponentChildren, type VNode } from "preact";
+import { useContext, useEffect, useMemo, useState } from "preact/hooks";
 import type { Thread } from "../../state/types/thread.ts";
 import { QueueOrder, queuedRows, useSlotQueue, type SlotRowArgs } from "./slot-queue-ui.tsx";
 import { InvariantCards } from "../hosts/invariants-ui.tsx";
-import { NeedsGroupHead, PIN_ICON, ResumeAllButton, SectionTitle, SettleAllButton, sectionHead, type RowDensity } from "./row-ui.tsx";
-import { SECTIONS, type SectionKey, type Sections } from "./inbox-order.ts";
+import { GroupFold, NeedsGroupHead, PIN_ICON, ResumeAllButton, SectionTitle, SettleAllButton, sectionHead, type RowDensity } from "./row-ui.tsx";
+import { SECTIONS, restKey, rowKey, type SectionKey, type Sections } from "./inbox-order.ts";
 import { StateIcon } from "../../ui/icons.tsx";
 import { count } from "../../ui/format.ts";
 import { stripCount } from "../../app/mobile.ts";
 import { lensCount } from "./lens-ui.tsx";
 import { Button } from "../../ui/index.ts";
 import type { Guest } from "./selection.ts";
-import { inboxSectionView } from "./inbox-sections.ts";
+import { groupView, heldIds, inboxSectionView } from "./inbox-sections.ts";
+import { elsewhereLine, groupLine, restLine } from "../goals/goals.ts";
+import { useGoals } from "../../app/app-goals.tsx";
+import { ThreadsContext } from "../thread/thread-context.ts";
 import { useFront } from "../../app/front.ts";
 
 export interface InboxSectionsProps {
@@ -29,6 +32,10 @@ export interface InboxSectionsProps {
   now: number;
   open: Partial<Record<SectionKey, boolean>>;
   expanded: Partial<Record<SectionKey, boolean>>;
+  /** V0.workspace-section: the workspaces the owner unfolded, and the finished lines in them (`restKey`) */
+  unfolded?: ReadonlySet<string>;
+  /** the arrow of a workspace's row, or its finished line */
+  onFold?(key: string): void;
   /** phone multi-select mode hides Reorder queue and Settle all */
   selecting?: boolean;
   onToggle(k: SectionKey): void;
@@ -41,8 +48,22 @@ export interface InboxSectionsProps {
   onRound?(): void;
   onOpenThread(id: string): void;
   /** Renders one row; `queue` is set while reordering the queue in Moving. */
-  renderRow(t: Thread, ctx: { density: RowDensity; queue?: SlotRowArgs }): ComponentChildren;
+  renderRow(t: Thread, ctx: RowContext): ComponentChildren;
 }
+
+export interface RowContext {
+  density: RowDensity;
+  queue?: SlotRowArgs;
+  /** V0.workspace-section: a workspace's fixed row: its arrow, and its words */
+  lead?: VNode;
+  line?: string;
+  /** false: the row is not marked although it is the open one, because its workspace's ask in Your move is */
+  marked?: boolean;
+  /** V0.workspace-section: the workspace of a thread drawn outside its group */
+  ws?: string;
+}
+
+const NONE: ReadonlySet<string> = new Set();
 
 export function InboxSections(p: InboxSectionsProps) {
   const { phone } = useFront();
@@ -54,6 +75,56 @@ export function InboxSections(p: InboxSectionsProps) {
   useEffect(() => {
     if (!anyQueued) setOrdering(false);
   }, [anyQueued]);
+
+  const goalOf = useGoals().of;
+  const all = useContext(ThreadsContext);
+  const unfolded = p.unfolded ?? NONE;
+  const held = useMemo(() => heldIds(p.rows), [p.rows]);
+  const inOrder = ordering ? queuedRows(queue, Object.values(p.rows.groups).flatMap((g) => [...g.members, ...g.rest])) : [];
+  /** A row of a thread outside its workspace's group says which workspace it is in. */
+  const lone = (t: Thread, ctx: RowContext) => {
+    const g = t.goal ? undefined : goalOf.get(t.id);
+    return p.renderRow(t, g && !g.finishedAt ? { ...ctx, ws: g.title || "Untitled" } : ctx);
+  };
+  const workspace = (t: Thread) => {
+    const g = t.goal!;
+    const group = p.rows.groups[t.id];
+    const v = groupView(g, group, { unfolded, guest: p.guest, threads: all, drawn: held, now: p.now, ordering: inOrder });
+    const elsewhere = elsewhereLine(group, v.hidden);
+    const rest = restLine(group);
+    return (
+      <Fragment key={t.id}>
+        {p.renderRow(t, {
+          density: "compact",
+          lead: <GroupFold title={t.title} open={v.open} none={!v.any} onToggle={() => p.onFold?.(g.id)} />,
+          line: groupLine(g, group, all, v.open),
+          marked: !p.rows.needs.some((x) => x.goalAsk && x.id === t.id),
+        })}
+        {(v.open || v.members.length + v.rest.length > 0) && (
+          <div class={phone ? "wsg phone" : "wsg"} role="group" aria-label={`Threads of ${t.title || "this workspace"}`}>
+            {v.members.map((m) => p.renderRow(m, { density: "compact" }))}
+            {v.open && v.held.n > 0 && (
+              <NeedsGroupHead mk={`hold:${g.id}`} label={`${v.held.n} on hold`} action={v.held.ids.length > 0 && p.onResumeAll && !p.selecting ? <ResumeAllButton onResume={() => p.onResumeAll?.(v.held.ids)} /> : undefined} />
+            )}
+            {v.open && elsewhere && (
+              <div class="wsn" data-mk={`wsn:${g.id}`}>
+                {elsewhere}
+              </div>
+            )}
+            {v.open && rest && (
+              <button type="button" class={`wsr${v.restOpen ? " open" : ""}`} data-mk={`wsr:${g.id}`} aria-expanded={v.restOpen} onClick={(e) => (p.onFold?.(restKey(g.id)), e.detail && e.currentTarget.blur())}>
+                <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 2.5 8 6l-3.5 3.5" />
+                </svg>
+                <span class="ell">{rest}</span>
+              </button>
+            )}
+            {v.rest.map((m) => p.renderRow(m, { density: "compact" }))}
+          </div>
+        )}
+      </Fragment>
+    );
+  };
 
   const Wrap = phone ? "section" : "div";
   const idPrefix = phone ? "m-sec-" : "sec-";
@@ -68,10 +139,11 @@ export function InboxSections(p: InboxSectionsProps) {
           <div class={phone ? "m-sec" : "sec"} data-mk="sec:pinned">
             <SectionTitle label="Pinned" icon={PIN_ICON} n={p.sec.pinned.length} shown={fmt(p.sec.pinned.length)} mk="pinned" />
           </div>
-          {p.rows.pinned.map((t) => p.renderRow(t, { density: "compact" }))}
+          {p.rows.pinned.map((t) => lone(t, { density: "compact" }))}
         </Wrap>
       )}
       {SECTIONS.map((s) => {
+        if (s.key === "workspaces" && !p.rows.workspaces.length) return null; // V0.workspace-section: no open workspace, no section
         const v = inboxSectionView({
           key: s.key,
           sec: p.sec,
@@ -139,9 +211,13 @@ export function InboxSections(p: InboxSectionsProps) {
             </div>
             {v.ord && <QueueOrder queue={queue} threads={v.inQueue} row={(t, a) => p.renderRow(t, { density: "compact", queue: a })} />}
             {s.key === "needs" && <InvariantCards now={p.now} onOpen={p.onOpenThread} />}
+            {/* The current thread behind the folded section, alone (V0.192). */}
+            {s.key === "workspaces" && !v.open && Object.values(p.rows.groups).flatMap((g) => [...g.members, ...g.rest]).filter((t) => t.id === p.guest?.id).map((t) => lone(t, { density: "compact" }))}
             {v.shown.map((t) =>
-              s.key === "needs" ? (
-                <Fragment key={t.id}>
+              s.key === "workspaces" ? (
+                workspace(t)
+              ) : s.key === "needs" ? (
+                <Fragment key={rowKey(t)}>
                   {v.heads[t.id] && (
                     <NeedsGroupHead
                       label={v.heads[t.id]}
@@ -152,7 +228,7 @@ export function InboxSections(p: InboxSectionsProps) {
                       }
                     />
                   )}
-                  {p.renderRow(t, { density: "needs" })}
+                  {lone(t, { density: "needs" })}
                 </Fragment>
               ) : v.holds[t.id] ? (
                 <Fragment key={t.id}>
@@ -161,10 +237,10 @@ export function InboxSections(p: InboxSectionsProps) {
                     label={v.holds[t.id].label}
                     action={v.holds[t.id].ids.length > 0 && p.onResumeAll && !p.selecting ? <ResumeAllButton onResume={() => p.onResumeAll?.(v.holds[t.id].ids)} /> : undefined}
                   />
-                  {p.renderRow(t, { density: "compact" })}
+                  {lone(t, { density: "compact" })}
                 </Fragment>
               ) : (
-                p.renderRow(t, { density: "compact" })
+                lone(t, { density: "compact" })
               ),
             )}
             {v.hasMore && (

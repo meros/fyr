@@ -43,9 +43,9 @@ test("opening (Mark seen) moves it from unread to seen inside Finished; Mark uns
 });
 
 test("the linear sections match g1–g6 in exact visual = shortcut order", () => {
-  assert.deepEqual(SECTIONS.map((s) => s.key), ["needs", "stopped", "seen", "working", "snoozed", "settled"]);
+  assert.deepEqual(SECTIONS.map((s) => s.key), ["needs", "workspaces", "stopped", "seen", "working", "snoozed", "settled"]);
   const g = Object.fromEntries(SECTIONS.filter((s) => s.g).map((s) => [s.key, s.g]));
-  assert.deepEqual(g, { needs: 1, stopped: 2, seen: 3, working: 4, snoozed: 5, settled: 6 });
+  assert.deepEqual(g, { needs: "1", workspaces: "w", stopped: "2", seen: "3", working: "4", snoozed: "5", settled: "6" });
   const help = keyHints({ zone: "list", view: null, card: null, hasSelection: false, picked: 0, failed: false, undo: false, running: false, inText: false } as never);
   assert.ok(help.some(([k]) => k === "g1–6"), "the shortcuts help lists g1–6");
 });

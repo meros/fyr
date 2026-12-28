@@ -21,7 +21,7 @@ export function useContextMenu(c: Pick<ReturnType<typeof useAppState>, "store" |
       const el = e.target as Element | null;
       const at = targetAt(el, selection, threadsRef.current);
       // V0.goals-client: a goal's row has the goal's own menu; a thread's knows the goal it is in.
-      const g = at.kind === "none" ? goalRef.current.goalById((el?.closest?.("[data-id]") as HTMLElement | null)?.dataset.id) : undefined;
+      const g = at.kind === "none" ? goalRef.current.goalById((el?.closest?.("[data-id]") as HTMLElement | null)?.dataset.id?.replace(/^ask:/, "")) : undefined;
       const target: MenuTarget = g ? { kind: "goal", g, items: goalMenuEntries(g) } : at.kind === "thread" ? { ...at, goal: goalRef.current.goalsShell.of.get(at.t.id) } : at;
       const items = menuFor(target);
       if (items === null) return; // text fields keep the browser menu (spelling, Paste)

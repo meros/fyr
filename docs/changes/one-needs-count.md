@@ -1,5 +1,7 @@
 # V0.one-needs-count: one number for what waits for the owner
 
+*Amended by V0.workspace-section: there is one view, so a workspace's own asks always count (point 3).*
+
 → amends SPEC 13.6b; replaces the counts of V0.goals-client.
 
 In the Goals view the header of Your move and the rail said 7 while the status screen and the round said 8: the first two counted rows, and a goal's row can hold several threads that wait. "Start round" beside 7 opened 8 left.

@@ -298,11 +298,12 @@ export function lensCount(k: SectionKey, n: number, fmt: (n: number) => string):
 
 /** The phone's section lens (V0.lens-quiet): one button that names the section in view. Your move's count is loud on it
  *  while another section is in view; the menu lists every section with its icon, Your move's count loud and the
- *  others' faint. An empty section is still a place to go, as its band in the list is. */
+ *  others' faint. An empty section is still a place to go, as its band in the list is; Workspaces has neither while none is
+ *  open. */
 export function SectionLens({ sec, yours, active, fmt, onJump }: { sec: Sections; /** V0.one-needs-count: Your move's number */ yours: number; active: SectionKey | null; fmt(n: number): string; onJump(k: SectionKey): void }) {
   const at = SECTIONS.find((s) => s.key === (active ?? "needs")) ?? SECTIONS[0];
   const items = (): MenuEntry[] =>
-    SECTIONS.map((s) => {
+    SECTIONS.filter((s) => s.key !== "workspaces" || sec.workspaces.length).map((s) => {
       const n = s.key === "needs" ? yours : sec[s.key].length;
       const c = lensCount(s.key, n, fmt);
       return {

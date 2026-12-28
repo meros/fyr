@@ -22,7 +22,6 @@ import { HomeScreen } from "../features/inbox/home-ui.tsx";
 import { RoundScreen, RoundTools } from "../features/round/round-ui.tsx";
 import { useGoals } from "../app/app-goals.tsx";
 import { GoalBody, GoalMenu, goalKicker } from "../features/goals/goal-ui.tsx";
-import { InboxViewSwitch } from "../features/goals/goal-bar-ui.tsx";
 import { stripHosts, stripNews } from "../features/hosts/host-load.ts";
 import { resumeHeld } from "../features/snooze-quiet/hold.ts";
 import { SECTIONS, matchesQuery, selectAllIds, sweptUnread, type SectionKey } from "../features/inbox/inbox-order.ts";
@@ -405,7 +404,6 @@ function MInbox() {
           leading={<SectionLens sec={inbox.sec} yours={inbox.moves.length} active={active} fmt={stripCount} onJump={jump} />}
         />
       )}
-      {!list.selecting && <InboxViewSwitch />}
       {head.conn === "offline" && (
         <div class="m-cstrip" role="status">
           <span class="ell">Reconnecting…</span>
@@ -445,6 +443,8 @@ function MInbox() {
           now={now}
           open={list.sectionOpen}
           expanded={list.expanded}
+          unfolded={list.unfolded}
+          onFold={list.onFold}
           selecting={list.selecting}
           onToggle={list.toggleSection}
           onExpand={list.onExpand}
@@ -452,13 +452,13 @@ function MInbox() {
           onResumeAll={(ids) => resumeHeld(commands, ids)}
           onRound={round.start}
           onOpenThread={(id) => nav.go({ screen: { name: "thread", id }, sheet: null })}
-          renderRow={(t, { density, queue: a }) =>
+          renderRow={(t, { density, queue: a, lead, ws, line }) =>
             a ? (
               <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
                 <MRow t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density="compact" lead={a.lead} />
               </div>
             ) : (
-              <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density={density} />
+              <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density={density} lead={lead} ws={ws} line={line} />
             )
           }
         />
@@ -500,9 +500,10 @@ function MSearch() {
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
   const needle = q.trim().toLowerCase();
-  // V0.goals-client: in Goals the hits are the inbox's own: a goal's row where its words match, else the threads.
-  const folded = useGoals().view === "goals";
-  const hits = !needle ? [] : (folded ? [...inbox.sec.pinned, ...SECTIONS.flatMap((x) => inbox.sec[x.key])] : all.filter((t) => matchesQuery(t, needle))).slice(0, 200);
+  // V0.workspace-section: the workspaces whose words match, then the threads whose own do, each with its workspace's name.
+  const goalOf = useGoals().of;
+  const hits = !needle ? [] : [...inbox.sec.workspaces, ...all.filter((t) => matchesQuery(t, needle))].slice(0, 200);
+  const wsOf = (t: Thread) => (goalOf.get(t.id)?.finishedAt === undefined ? goalOf.get(t.id)?.title : undefined);
   const ai = useAiSearch(q, all);
   return (
     <div class="m-screen">
@@ -539,7 +540,7 @@ function MSearch() {
         {needle && hits.length === 0 && !quietHits && <div class="m-empty">No title or project has “{q.trim()}”.</div>}
         {!needle && <div class="m-empty">Find a thread by its title, project or PR number, or describe it and ask AI.</div>}
         {hits.map((t) => (
-          <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density="compact" />
+          <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density="compact" ws={wsOf(t)} />
         ))}
       </div>
     </div>

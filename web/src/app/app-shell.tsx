@@ -81,6 +81,8 @@ export function shellSlices(s: Shell, opened: Thread | undefined): ShellSlices {
       nameSection: s.nameSection,
       expanded: s.expanded,
       onExpand: (k) => (markListFilter(), s.setExpanded((x) => ({ ...x, [k]: true }))),
+      unfolded: s.unfolded,
+      onFold: s.toggleFold,
       picked: s.picked,
       setPicked: s.setPicked,
       selecting: s.selecting,

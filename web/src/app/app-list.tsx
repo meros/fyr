@@ -46,7 +46,8 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
       setListPref(true);
     }
     nameSection(k);
-    const first = sec[k][0];
+    // V0.workspace-section: a workspace that asks is marked at its ask in Your move, so the jump takes the first one marked here.
+    const first = k === "workspaces" ? sec[k].find((t) => !sec.needs.some((n) => n.id === t.id)) : sec[k][0];
     document.getElementById(`sec-${k}`)?.scrollIntoView({ block: "start" });
     if (first) {
       // V0.109: the row g1–g6 marks is the open thread.
@@ -58,7 +59,6 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
 
   // V0.109, V0.186: the open thread's row is drawn when its section is open.
   const openId = route.kind === "thread" ? route.id : null;
-  // V0.goals-client: in Goals that row is its goal's (`sel`).
   const openRow = route.kind === "thread" || route.kind === "goal" ? sel : null;
   const openSection = openRow && listed[openRow] ? sectionOf(listed[openRow]) : openId && store.threads[openId] ? sectionOf(store.threads[openId]) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- expands the open thread's section only when the open thread, the open section or whether it is listed changes; on every rows update it would re-expand a section the owner folded */
@@ -75,7 +75,8 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
     if (!sel) return;
     const id = CSS.escape(sel);
     const raf = requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`.list [data-id="${id}"]`);
+      // V0.workspace-section: a workspace that asks is marked at its ask in Your move
+      const el = document.querySelector<HTMLElement>(`.list [data-id="ask:${id}"]`) ?? document.querySelector<HTMLElement>(`.list [data-id="${id}"]`);
       if (!el) return;
       const list = el.closest<HTMLElement>(".list");
       if (list) {

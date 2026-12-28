@@ -267,15 +267,15 @@ function playStill(before: Map<string, Snap>, after: Map<string, Snap>, els: Map
 }
 
 /** Keeps the anchor row at its height when the list changes, then plays the change. `sig` is what the list draws (the
- *  rows, the open sections, the counts) as one string; `sectionOf` says where a thread is now, for a row that leaves
- *  into a folded section. */
-export function useListAnchor(sig: string, open: string | null, sectionOf?: (id: string) => string | null): void {
+ *  rows, the open sections, the counts) as one string; `bandOf` says which element a row that is not
+ *  drawn went into: the band of a folded section, or its workspace's row (V0.workspace-section). */
+export function useListAnchor(sig: string, open: string | null, bandOf?: (id: string) => string | null): void {
   const last = useRef(sig);
   // Read during the render, while the screen still shows the old list.
   const mark = useRef<Mark | null>(null);
   if (sig !== last.current) mark.current = measure(open);
-  const where = useRef(sectionOf);
-  where.current = sectionOf;
+  const where = useRef(bandOf);
+  where.current = bandOf;
   useLayoutEffect(() => {
     last.current = sig;
     const m = mark.current;
@@ -299,9 +299,7 @@ export function useListAnchor(sig: string, open: string | null, sectionOf?: (id:
       view: { top: L.top, bottom: L.bottom },
       moveMs: LIST_MS,
       tuckTo: (k) => {
-        if (!k.startsWith("row:")) return null;
-        const s = where.current?.(k.slice(4));
-        return s ? `sec:${s}` : null;
+        return k.startsWith("row:") ? (where.current?.(k.slice(4)) ?? null) : null;
       },
     });
     play(m, after, els, plan);

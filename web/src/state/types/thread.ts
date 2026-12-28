@@ -340,6 +340,9 @@ export interface Thread extends ThreadDTO {
   unavailable: Record<string, string>;
   /** V0.goals-client: set on the row that stands in for a goal, and on no real thread (goals.ts `goalRow`) */
   goal?: import("../../features/goals/goals.ts").Goal;
+  /** V0.workspace-section: this stand-in is what the workspace itself asks (Close, a check), a row of Your move beside its
+   *  fixed row in Workspaces (goals.ts `goalAskRows`) */
+  goalAsk?: true;
 }
 
 /** V0.delivered: what a thread delivered and where (core.Delivery). */
