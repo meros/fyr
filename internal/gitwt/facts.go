@@ -45,6 +45,9 @@ func runner(dir string) (run func(args ...string) (string, bool), hung func() bo
 // Facts reads the branch facts of a checkout after a run: branch, base, commits ahead of the base, unpushed commits and
 // changed files. Outside git, or on a timeout, only what was read is set.
 func Facts(dir string) core.GitFacts {
+	if IsTryWorktree(dir) {
+		return core.GitFacts{}
+	}
 	git, _ := runner(dir)
 	var g core.GitFacts
 	g.Branch, _ = git("branch", "--show-current")
@@ -52,6 +55,9 @@ func Facts(dir string) core.GitFacts {
 		return g
 	}
 	g.Path, _ = git("rev-parse", "--show-toplevel")
+	if IsTryWorktree(g.Path) {
+		return core.GitFacts{}
+	}
 	origin := false
 	if u, ok := git("remote", "get-url", "origin"); ok {
 		g.Repo, origin = NormalizeRemote(u), true

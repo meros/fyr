@@ -451,6 +451,8 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Partial: partial, Deploy: s.Engine.DeployState(time.Now()), Stall: s.Engine.StallState(time.Now()), Trains: trainsOrNil(s.Engine.TrainState()), Freeze: freezeOrNil(s.Engine.FreezeAll()),
 		ProjectGroups: s.projectGroups(), GroupProviders: s.groupProviders(),
 		Goals:        s.Engine.Goals(),
+		Stacks:       s.Engine.Stacks(),
+		LiveSlots:    s.Engine.LiveSlots(),
 		Capabilities: &api.Capabilities{Workspaces: true},
 	})
 }

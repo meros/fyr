@@ -371,8 +371,10 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		return rejected(err)
 	}
 	var prunedGoals map[string]*core.Goal
+	var prunedStacks map[string]*core.Stack
 	if after == nil {
 		prunedGoals = core.PruneGoalProject(e.goals, id.ID, now)
+		prunedStacks = core.PruneStackProject(e.stacks, id.ID, now)
 	}
 	reply := api.Reply{OK: true, Status: 200, Result: res.Reply}
 	if _, err := e.st.Write(func(tx *store.Tx) error {
@@ -385,6 +387,11 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		}
 		for _, g := range prunedGoals {
 			if err := tx.PutGoal(g); err != nil {
+				return err
+			}
+		}
+		for _, st := range prunedStacks {
+			if err := tx.PutStack(st); err != nil {
 				return err
 			}
 		}
@@ -408,6 +415,11 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		nextGoals := maps.Clone(e.goals)
 		maps.Copy(nextGoals, prunedGoals)
 		e.goals = nextGoals
+	}
+	if len(prunedStacks) > 0 {
+		nextStacks := maps.Clone(e.stacks)
+		maps.Copy(nextStacks, prunedStacks)
+		e.stacks = nextStacks
 	}
 	// The counts of the projects that took or lost threads change; the
 	// threads in it show its name and quiet hours.
@@ -449,6 +461,9 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 	}
 	if len(prunedGoals) > 0 {
 		e.sendGoals()
+	}
+	if len(prunedStacks) > 0 {
+		e.sendStacks()
 	}
 	for _, d := range e.Projects() {
 		if frames[d.ID] {

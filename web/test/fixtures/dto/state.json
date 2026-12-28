@@ -358,6 +358,9 @@
             "argv": [
               "x"
             ],
+            "env": [
+              "x"
+            ],
             "cwd": "x",
             "timeoutSec": 1,
             "prompt": "x",
@@ -414,6 +417,9 @@
               "run": "x",
               "effect": "x",
               "argv": [
+                "x"
+              ],
+              "env": [
                 "x"
               ],
               "cwd": "x",
@@ -863,6 +869,9 @@
                 "run": "x",
                 "effect": "x",
                 "argv": [
+                  "x"
+                ],
+                "env": [
                   "x"
                 ],
                 "cwd": "x",
@@ -1343,7 +1352,59 @@
             "at": "2026-01-01T00:00:00Z",
             "undo": true
           }
-        ]
+        ],
+        "liveSlot": {
+          "stackId": "x",
+          "heads": {
+            "key": "x"
+          },
+          "at": "2026-01-01T00:00:00Z",
+          "movedBranches": 1
+        },
+        "tryRun": {
+          "kind": "x",
+          "running": true,
+          "ok": true,
+          "exit": 1,
+          "output": "x",
+          "error": "x",
+          "at": "2026-01-01T00:00:00Z",
+          "endedAt": "2026-01-01T00:00:00Z",
+          "heads": {
+            "key": "x"
+          }
+        }
+      }
+    ],
+    "stacks": [
+      {
+        "id": "x",
+        "name": "x",
+        "projects": [
+          {
+            "projectId": "x",
+            "envSlug": "x"
+          }
+        ],
+        "tryCmd": "x",
+        "tryAllowed": true,
+        "rollbackCmd": "x",
+        "rollbackAllowed": true,
+        "notes": "x",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "liveSlots": [
+      {
+        "stackId": "x",
+        "workspaceId": "x",
+        "heads": {
+          "key": "x"
+        },
+        "branchHeads": {
+          "key": "x"
+        },
+        "at": "2026-01-01T00:00:00Z"
       }
     ],
     "hosts": [
@@ -1490,6 +1551,8 @@
     ".goals[].threads",
     ".goals[].points",
     ".goals[].points",
+    ".stacks[].projects",
+    ".liveSlots[].heads",
     ".hosts[].profiles"
   ],
   "optional": [
@@ -1704,6 +1767,7 @@
     ".threads[].changes[].offers[].on",
     ".threads[].changes[].offers[].effect",
     ".threads[].changes[].offers[].argv",
+    ".threads[].changes[].offers[].env",
     ".threads[].changes[].offers[].cwd",
     ".threads[].changes[].offers[].timeoutSec",
     ".threads[].changes[].offers[].prompt",
@@ -1773,6 +1837,7 @@
     ".threads[].offers[].on",
     ".threads[].offers[].effect",
     ".threads[].offers[].argv",
+    ".threads[].offers[].env",
     ".threads[].offers[].cwd",
     ".threads[].offers[].timeoutSec",
     ".threads[].offers[].prompt",
@@ -1805,6 +1870,7 @@
     ".threads[].live.offers[].on",
     ".threads[].live.offers[].effect",
     ".threads[].live.offers[].argv",
+    ".threads[].live.offers[].env",
     ".threads[].live.offers[].cwd",
     ".threads[].live.offers[].timeoutSec",
     ".threads[].live.offers[].prompt",
@@ -2171,6 +2237,25 @@
     ".goals[].still",
     ".goals[].acts",
     ".goals[].acts[].undo",
+    ".goals[].liveSlot",
+    ".goals[].liveSlot.heads",
+    ".goals[].liveSlot.movedBranches",
+    ".goals[].tryRun",
+    ".goals[].tryRun.running",
+    ".goals[].tryRun.ok",
+    ".goals[].tryRun.exit",
+    ".goals[].tryRun.output",
+    ".goals[].tryRun.error",
+    ".goals[].tryRun.endedAt",
+    ".goals[].tryRun.heads",
+    ".stacks",
+    ".stacks[].tryCmd",
+    ".stacks[].tryAllowed",
+    ".stacks[].rollbackCmd",
+    ".stacks[].rollbackAllowed",
+    ".stacks[].notes",
+    ".liveSlots",
+    ".liveSlots[].branchHeads",
     ".hosts",
     ".hosts[].since",
     ".hosts[].error",

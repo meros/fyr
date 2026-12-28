@@ -83,6 +83,14 @@ var kinds = map[string]Class{
 	"goal.tick":    Write,
 	"goal.update":  Write,
 
+	"stack.create": Write,
+	"stack.delete": Write,
+	"stack.update": Write,
+
+	"workspace.rollback": Write,
+	"workspace.ship":     Write,
+	"workspace.try":      Write,
+
 	"project.archive":           Write,
 	"project.create":            Write,
 	"project.delete":            Write,

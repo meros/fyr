@@ -383,6 +383,7 @@ func (e Effect) CheckPayloads() error {
 // Script is an exact command: argv in dir, within a time limit.
 type Script struct {
 	Argv       []string `json:"argv"`
+	Env        []string `json:"env,omitempty"`
 	Dir        string   `json:"dir,omitempty"`
 	TimeoutSec int      `json:"timeoutSec,omitempty"`
 	// Root runs argv as root through pkexec.

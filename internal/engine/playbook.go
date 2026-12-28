@@ -43,6 +43,11 @@ func (e *Engine) ProjectPrompt(id string) string {
 	if dir := core.WorkspaceDirectoryPrompt(g, t.ProjectID, e.projects); dir != "" {
 		out = append(out, dir)
 	}
+	if g != nil && g.StackID != "" {
+		if sn := core.StackNotesPrompt(e.stacks[g.StackID]); sn != "" {
+			out = append(out, sn)
+		}
+	}
 	if gp := core.GoalPrompt(g, id); gp != "" {
 		out = append(out, gp)
 	}

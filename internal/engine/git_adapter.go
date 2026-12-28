@@ -75,3 +75,35 @@ func hookRunning(path string) bool { return gitwt.HookRunning(path) }
 func prepareTargetWorktree(ctx context.Context, dir string, g *core.HandoverGit) (string, string) {
 	return gitwt.PrepareTargetWorktree(ctx, dir, g)
 }
+
+// isTryWorktree reports whether path is an ephemeral _try-* worktree (decision 0054).
+func isTryWorktree(path string) bool { return gitwt.IsTryWorktree(path) }
+
+// tryWorktreeShort returns the short folder suffix for wsID.
+func tryWorktreeShort(wsID string) string { return gitwt.TryWorktreeShort(wsID) }
+
+// tryWorktreePath returns <main>/.claude/worktrees/_try-<ws-short>.
+func tryWorktreePath(main, wsID string) string { return gitwt.TryWorktreePath(main, wsID) }
+
+// repoHeadSHA returns the full HEAD SHA of dir, or "" if not a git repo.
+func repoHeadSHA(ctx context.Context, dir string) string { return gitwt.RepoHeadSHA(ctx, dir) }
+
+type (
+	tryBranch         = gitwt.TryBranch
+	tryAssembleReq    = gitwt.TryAssembleReq
+	tryAssembleResult = gitwt.TryAssembleResult
+	tryDirtyError     = gitwt.TryDirtyError
+	tryConflictError  = gitwt.TryConflictError
+)
+
+func assembleTry(ctx context.Context, req tryAssembleReq) (tryAssembleResult, error) {
+	return gitwt.AssembleTry(ctx, req)
+}
+
+func removeTryWorktree(ctx context.Context, repoDir, wsID string) error {
+	return gitwt.RemoveTryWorktree(ctx, repoDir, wsID)
+}
+
+func pruneOrphanTryWorktrees(ctx context.Context, repoDirs []string, activeShortIDs map[string]bool, busyPath func(path string) bool) []string {
+	return gitwt.PruneOrphanTryWorktrees(ctx, repoDirs, activeShortIDs, busyPath)
+}

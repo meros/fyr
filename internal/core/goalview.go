@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -96,6 +97,11 @@ type GoalView struct {
 	// rules, newest first.
 	Still string        `json:"still,omitempty"`
 	Acts  []GoalActView `json:"acts,omitempty"`
+	// LiveSlot is non-nil when this workspace currently holds its stack's
+	// HostLiveSlot on this host (decision 0054).
+	LiveSlot *WorkspaceLiveView `json:"liveSlot,omitempty"`
+	// TryRun is the live or last Try / Rollback execution for this workspace.
+	TryRun *WorkspaceTryRun `json:"tryRun,omitempty"`
 }
 
 // goalChange is a change behind a point, as the point reads it.
@@ -509,7 +515,76 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 		v.Section = WorkingSec
 	}
 	v.Still, v.Acts = goalStill(g, &v, env), goalActs(g, env)
+	v.LiveSlot = workspaceLiveView(g, env)
+	if tr := env.TryRuns[g.ID]; tr != nil {
+		v.TryRun = CloneTryRun(tr)
+	}
 	return v
+}
+
+func sameSHA(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	return a == b || strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
+}
+
+func workspaceLiveView(g *Goal, env GoalEnv) *WorkspaceLiveView {
+	if g == nil || g.StackID == "" || env.LiveSlots == nil {
+		return nil
+	}
+	slot := env.LiveSlots[g.StackID]
+	if slot == nil || slot.WorkspaceID != g.ID {
+		return nil
+	}
+	lv := &WorkspaceLiveView{
+		StackID: slot.StackID,
+		Heads:   maps.Clone(slot.Heads),
+		At:      slot.At,
+	}
+	moved := 0
+	for _, tid := range g.Threads {
+		th := env.look(tid)
+		if th == nil {
+			continue
+		}
+		for i := range th.T.Changes {
+			c := &th.T.Changes[i]
+			if !c.Phase.InFlight() || c.IsDone() || c.Branch == "" {
+				continue
+			}
+			cur := changeHead(c)
+			ref := ChangeRef{Thread: tid, Change: c.ID}.String()
+			if len(slot.BranchHeads) > 0 {
+				rec, exists := slot.BranchHeads[ref]
+				if !exists || (cur != "" && !sameSHA(cur, rec)) {
+					moved++
+				}
+				continue
+			}
+			if cur == "" {
+				continue
+			}
+			pid := workspaceChangeProjectID(th.T, c, env.Projects)
+			if rec, ok := slot.Heads[pid]; ok && rec != "" && !sameSHA(cur, rec) {
+				moved++
+			}
+		}
+	}
+	lv.MovedBranches = moved
+	return lv
+}
+
+func workspaceChangeProjectID(t *Thread, c *Change, projects map[string]*Project) string {
+	if projects != nil && c != nil && c.Workspace != nil && c.Workspace.Path != "" {
+		if pid := MatchFolder(projects, c.Workspace.Path); pid != "" {
+			return pid
+		}
+	}
+	if t != nil {
+		return t.ProjectID
+	}
+	return ""
 }
 
 // count adds th, which waits for the owner, under its move.
@@ -694,6 +769,33 @@ func WorkspaceText(g *Goal, self string, env GoalEnv) string {
 	}
 	if g.FinishedAt != nil {
 		b.WriteString(" · finished")
+	}
+	if g.StackID != "" {
+		if st := env.Stacks[g.StackID]; st != nil {
+			fmt.Fprintf(&b, "\nstack: %s (%s)", st.Name, st.ID)
+		} else {
+			fmt.Fprintf(&b, "\nstack: %s", g.StackID)
+		}
+		if v.LiveSlot != nil {
+			fmt.Fprintf(&b, "\nliveSlot: live on this host (since %s)", v.LiveSlot.At.UTC().Format(time.RFC3339))
+			if v.LiveSlot.MovedBranches == 1 {
+				b.WriteString(" · 1 branch moved since last try")
+			} else if v.LiveSlot.MovedBranches > 1 {
+				fmt.Fprintf(&b, " · %d branches moved since last try", v.LiveSlot.MovedBranches)
+			}
+		} else if slot := env.LiveSlots[g.StackID]; slot != nil && slot.WorkspaceID != "" {
+			fmt.Fprintf(&b, "\nliveSlot: held by workspace %s (since %s)", slot.WorkspaceID, slot.At.UTC().Format(time.RFC3339))
+		}
+	}
+	if v.TryRun != nil {
+		switch {
+		case v.TryRun.Running:
+			fmt.Fprintf(&b, "\nlastTry: %s running (started %s)", v.TryRun.Kind, v.TryRun.At.UTC().Format(time.RFC3339))
+		case v.TryRun.OK:
+			fmt.Fprintf(&b, "\nlastTry: %s ok (exit 0)", v.TryRun.Kind)
+		default:
+			fmt.Fprintf(&b, "\nlastTry: %s failed (exit %d)", v.TryRun.Kind, v.TryRun.Exit)
+		}
 	}
 	if len(g.Projects) > 0 {
 		b.WriteString("\nprojects:\n")

@@ -195,6 +195,10 @@ type State[T, P, F any] struct {
 	Trains any `json:"trains,omitempty"`
 	// Goals are the host's goals with their points' states: the open ones and those finished in the last 30 days.
 	Goals []core.GoalView `json:"goals,omitempty"`
+	// Stacks are the host's owner-only multi-repo stacks (decision 0054).
+	Stacks []core.Stack `json:"stacks,omitempty"`
+	// LiveSlots are the host's active live stack slots keyed by stackId (decision 0054).
+	LiveSlots []core.HostLiveSlot `json:"liveSlots,omitempty"`
 	// Hosts are a front's hosts; a host sends none.
 	Hosts []Host `json:"hosts,omitempty"`
 	// ProjectOrder is the owner's project order, one list of ids across a

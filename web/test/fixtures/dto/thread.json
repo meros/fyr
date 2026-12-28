@@ -351,6 +351,9 @@
         "argv": [
           "x"
         ],
+        "env": [
+          "x"
+        ],
         "cwd": "x",
         "timeoutSec": 1,
         "prompt": "x",
@@ -407,6 +410,9 @@
           "run": "x",
           "effect": "x",
           "argv": [
+            "x"
+          ],
+          "env": [
             "x"
           ],
           "cwd": "x",
@@ -858,6 +864,9 @@
             "argv": [
               "x"
             ],
+            "env": [
+              "x"
+            ],
             "cwd": "x",
             "timeoutSec": 1,
             "prompt": "x",
@@ -1201,6 +1210,7 @@
     ".changes[].offers[].on",
     ".changes[].offers[].effect",
     ".changes[].offers[].argv",
+    ".changes[].offers[].env",
     ".changes[].offers[].cwd",
     ".changes[].offers[].timeoutSec",
     ".changes[].offers[].prompt",
@@ -1270,6 +1280,7 @@
     ".offers[].on",
     ".offers[].effect",
     ".offers[].argv",
+    ".offers[].env",
     ".offers[].cwd",
     ".offers[].timeoutSec",
     ".offers[].prompt",
@@ -1302,6 +1313,7 @@
     ".live.offers[].on",
     ".live.offers[].effect",
     ".live.offers[].argv",
+    ".live.offers[].env",
     ".live.offers[].cwd",
     ".live.offers[].timeoutSec",
     ".live.offers[].prompt",

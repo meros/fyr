@@ -234,7 +234,7 @@ func (f *Front) load(l *link, st map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	env := map[string]any{}
-	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders", "goals", "capabilities"} {
+	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders", "goals", "stacks", "liveSlots", "capabilities"} {
 		if v, ok := st[k]; ok {
 			env[k] = v
 		}
@@ -481,6 +481,30 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			was := l.goals
 			l.env["goals"], l.goals = d["goals"], goalsOf(d["goals"])
 			f.goalsLocked(l, was)
+			l.dirty = true
+			f.mu.Unlock()
+		}
+		f.publishFrame(l, ev, data)
+	case stream.FrameStacks: // decision 0054: the host's stacks, a list; kept for a reload
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			if ss, _ := d["stacks"].([]any); len(ss) > 0 {
+				l.env["stacks"] = ss
+			} else {
+				delete(l.env, "stacks")
+			}
+			l.dirty = true
+			f.mu.Unlock()
+		}
+		f.publishFrame(l, ev, data)
+	case stream.FrameLiveSlots: // decision 0054: the host's active live slots; kept for a reload
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			if ls, _ := d["liveSlots"].([]any); len(ls) > 0 {
+				l.env["liveSlots"] = ls
+			} else {
+				delete(l.env, "liveSlots")
+			}
 			l.dirty = true
 			f.mu.Unlock()
 		}

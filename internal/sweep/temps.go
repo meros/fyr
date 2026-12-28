@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/meros/fyr/internal/gitwt"
 	"github.com/meros/fyr/internal/kvstore"
 	"github.com/meros/fyr/internal/procfs"
 )
@@ -250,7 +251,7 @@ func (tp *Temps) SweepWorktrees() {
 		}
 		fetched := false
 		for _, w := range wts {
-			if w.main {
+			if w.main || gitwt.IsTryWorktree(w.path) {
 				continue
 			}
 			if _, err := os.Stat(w.path); err != nil {

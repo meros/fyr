@@ -44,6 +44,7 @@ type ActionSpec struct {
 	Run    RunKind  `json:"run"`
 	Effect string   `json:"effect,omitempty"` // fyr: a key of FyrEffects
 	Argv   []string `json:"argv,omitempty"`   // script
+	Env    []string `json:"env,omitempty"`    // extra KEY=VALUE environment entries passed via exec.Cmd.Env
 	Cwd    string   `json:"cwd,omitempty"`
 	// TimeoutSec bounds a script; 0 is 600.
 	TimeoutSec int    `json:"timeoutSec,omitempty"`
@@ -111,6 +112,9 @@ func (a ActionSpec) digest() string {
 		if a.Optional { // older digests stay as they were
 			fmt.Fprint(h, "\x00optional")
 		}
+	}
+	if len(a.Env) > 0 { // older digests without Env stay identical
+		fmt.Fprintf(h, "\x00%q", a.Env)
 	}
 	return fmt.Sprintf("%016x", h.Sum64())
 }
@@ -610,7 +614,7 @@ func reducePress(r Rec, in Input, now time.Time) (Result, error) {
 		if dir == "" {
 			dir = t.Cwd
 		}
-		sc := &Script{Argv: a.Argv, Dir: dir, TimeoutSec: a.TimeoutSec, Root: a.Root}
+		sc := &Script{Argv: a.Argv, Env: slices.Clone(a.Env), Dir: dir, TimeoutSec: a.TimeoutSec, Root: a.Root}
 		if approved {
 			sc.Approval = &approval
 		}

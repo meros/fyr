@@ -161,12 +161,28 @@ export function stampTrains(raw: unknown, host: HostId): unknown {
   return raw;
 }
 
-/** V0.goals-client, V0.workspace-core, V0.workspace-deps-watch: a workspace/goal and every host-local ref it names, as refs. Takes the state's list and the stream's `{ goals }`. */
+/** V0.goals-client, V0.workspace-core, V0.workspace-deps-watch, V0.workspace-stacks-try-ship: a workspace/goal and every host-local ref it names, as refs. Takes the state's list and the stream's `{ goals }`. */
 export function stampGoals(raw: unknown, host: HostId): unknown {
   const id = (v: unknown) => (typeof v === "string" && v ? ref(host, v) : v);
   const ids = (v: unknown) => (Array.isArray(v) ? v.map(id) : v);
   const list = (v: unknown, f: (o: Record<string, unknown>) => Record<string, unknown>) => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? f(x as Record<string, unknown>) : x)) : v);
+  const refKeys = (v: unknown) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) out[ref(host, k)] = val;
+    return out;
+  };
   const changeRef = (v: unknown) => (v && typeof v === "object" ? { ...(v as Record<string, unknown>), thread: id((v as Record<string, unknown>).thread) } : v);
+  const liveSlot = (v: unknown) => {
+    if (!v || typeof v !== "object") return v;
+    const o = v as Record<string, unknown>;
+    return { ...o, ...(o.stackId ? { stackId: id(o.stackId) } : {}), ...(o.heads ? { heads: refKeys(o.heads) } : {}) };
+  };
+  const tryRun = (v: unknown) => {
+    if (!v || typeof v !== "object") return v;
+    const o = v as Record<string, unknown>;
+    return { ...o, ...(o.heads ? { heads: refKeys(o.heads) } : {}) };
+  };
   const goals = (v: unknown) =>
     list(v, (g) => ({
       ...g,
@@ -179,6 +195,8 @@ export function stampGoals(raw: unknown, host: HostId): unknown {
       ...(g.still ? { still: id(g.still) } : {}),
       ...(g.acts ? { acts: list(g.acts, (a) => ({ ...a, thread: id(a.thread) })) } : {}),
       ...(g.deps ? { deps: list(g.deps, (d) => ({ ...d, from: changeRef(d.from), after: changeRef(d.after) })) } : {}),
+      ...(g.liveSlot ? { liveSlot: liveSlot(g.liveSlot) } : {}),
+      ...(g.tryRun ? { tryRun: tryRun(g.tryRun) } : {}),
       points: list(g.points, (p) => ({
         ...p,
         open: id(p.open),
@@ -189,6 +207,59 @@ export function stampGoals(raw: unknown, host: HostId): unknown {
     }));
   if (Array.isArray(raw)) return goals(raw);
   return raw && typeof raw === "object" ? { ...raw, goals: goals((raw as { goals?: unknown }).goals) } : raw;
+}
+
+/** V0.workspace-stacks-try-ship: a host's stacks with id and projects[].projectId stamped as refs. */
+export function stampStacks(raw: unknown, host: HostId): unknown {
+  const id = (v: unknown) => (typeof v === "string" && v ? ref(host, v) : v);
+  const stampList = (v: unknown) =>
+    Array.isArray(v)
+      ? v.map((x) => {
+          if (!x || typeof x !== "object") return x;
+          const s = x as Record<string, unknown>;
+          return {
+            ...s,
+            id: id(s.id),
+            ...(Array.isArray(s.projects)
+              ? {
+                  projects: s.projects.map((p) => {
+                    if (!p || typeof p !== "object") return p;
+                    const po = p as Record<string, unknown>;
+                    return { ...po, projectId: id(po.projectId) };
+                  }),
+                }
+              : {}),
+          };
+        })
+      : v;
+  if (Array.isArray(raw)) return stampList(raw);
+  return raw && typeof raw === "object" ? { ...raw, stacks: stampList((raw as { stacks?: unknown }).stacks) } : raw;
+}
+
+/** V0.workspace-stacks-try-ship: a host's active live slots with stackId, workspaceId and heads keys stamped as refs. */
+export function stampLiveSlots(raw: unknown, host: HostId): unknown {
+  const id = (v: unknown) => (typeof v === "string" && v ? ref(host, v) : v);
+  const refKeys = (v: unknown) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) out[ref(host, k)] = val;
+    return out;
+  };
+  const stampList = (v: unknown) =>
+    Array.isArray(v)
+      ? v.map((x) => {
+          if (!x || typeof x !== "object") return x;
+          const s = x as Record<string, unknown>;
+          return {
+            ...s,
+            stackId: id(s.stackId),
+            workspaceId: id(s.workspaceId),
+            ...(s.heads ? { heads: refKeys(s.heads) } : {}),
+          };
+        })
+      : v;
+  if (Array.isArray(raw)) return stampList(raw);
+  return raw && typeof raw === "object" ? { ...raw, liveSlots: stampList((raw as { liveSlots?: unknown }).liveSlots) } : raw;
 }
 
 export function stampDeploy(d: DeployProgress, host: HostId): DeployProgress {
@@ -234,6 +305,8 @@ function stampState(state: StateDTO, h: HostInfo & { id: HostId }): StateDTO {
     ...(state.stall && typeof state.stall === "object" ? { stall: { ...(state.stall as object), host: h.name } } : {}),
     ...(state.trains ? { trains: stampTrains(state.trains, h.id) } : {}),
     ...(state.goals ? { goals: stampGoals(state.goals, h.id) } : {}),
+    ...(state.stacks ? { stacks: stampStacks(state.stacks, h.id) } : {}),
+    ...(state.liveSlots ? { liveSlots: stampLiveSlots(state.liveSlots, h.id) } : {}),
   };
 }
 

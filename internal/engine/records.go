@@ -355,7 +355,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 	cwd := t.Cwd
 	var paths []string
 	for _, c := range t.Changes {
-		if c.Workspace != nil && c.Workspace.Path != "" && c.Phase.InFlight() {
+		if c.Workspace != nil && c.Workspace.Path != "" && c.Phase.InFlight() && !isTryWorktree(c.Workspace.Path) {
 			paths = append(paths, c.Workspace.Path)
 		}
 	}
@@ -424,22 +424,27 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		}
 	}
 	seen := map[string]bool{cwd: true}
-	if folder != nil && folder.Branch != "" {
+	if folder != nil && folder.Branch != "" && !isTryWorktree(folder.Path) && !isTryWorktree(cwd) {
 		f := *folder
 		if f.Path == "" {
 			f.Path = cwd
 		}
-		seen[f.Path] = true
-		land(core.KindGitObserved, f)
+		if !isTryWorktree(f.Path) {
+			seen[f.Path] = true
+			land(core.KindGitObserved, f)
+		}
 	}
 	for _, p := range paths {
-		if seen[p] {
+		if seen[p] || isTryWorktree(p) {
 			continue
 		}
 		seen[p] = true
 		g := git.Facts(p)
 		if g.Path == "" {
 			g.Path = p
+		}
+		if isTryWorktree(g.Path) {
+			continue
 		}
 		land(core.KindGitObserved, g)
 	}

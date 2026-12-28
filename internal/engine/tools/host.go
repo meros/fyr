@@ -99,6 +99,7 @@ func Register(s *mcp.Server, h Host) {
 		viewUnchangedTool(h),
 		watchTool(h), // SPEC 7
 		workspaceTool(h),
+		workspaceTryTool(h),
 	} {
 		s.Add(t)
 	}

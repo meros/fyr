@@ -218,6 +218,12 @@ type GoalEnv struct {
 	On func(repo string) bool
 	// Projects are the host's projects by id (optional).
 	Projects map[string]*Project
+	// Stacks are the host's stacks by id (optional).
+	Stacks map[string]*Stack
+	// LiveSlots are the host's active live slots by stack id (optional).
+	LiveSlots map[string]*HostLiveSlot
+	// TryRuns are the live or last Try/Rollback runs by workspace id (optional).
+	TryRuns map[string]*WorkspaceTryRun
 	// goals are the host's goals, set by ReduceGoal.
 	goals map[string]*Goal
 }
@@ -274,6 +280,28 @@ func PruneGoalProject(gs map[string]*Goal, projectID string, now time.Time) map[
 		if len(c.Projects) == 0 {
 			c.Projects = nil
 		}
+		c.UpdatedAt = now
+		if wrote == nil {
+			wrote = map[string]*Goal{}
+		}
+		wrote[id] = c
+	}
+	return wrote
+}
+
+// PruneGoalStack returns clones of every goal whose StackID equals stackID,
+// with StackID cleared and UpdatedAt set to now.
+func PruneGoalStack(gs map[string]*Goal, stackID string, now time.Time) map[string]*Goal {
+	if stackID == "" {
+		return nil
+	}
+	var wrote map[string]*Goal
+	for id, g := range gs {
+		if g.StackID != stackID {
+			continue
+		}
+		c := CloneGoal(g)
+		c.StackID = ""
 		c.UpdatedAt = now
 		if wrote == nil {
 			wrote = map[string]*Goal{}
@@ -437,8 +465,22 @@ func init() {
 			if a.Lead != "" {
 				threads = []string{a.Lead}
 			}
+			projs := union(nil, a.Projects)
+			stackID := strings.TrimSpace(a.StackID)
+			if stackID != "" && r.GoalEnv.Stacks != nil {
+				st := r.GoalEnv.Stacks[stackID]
+				if st == nil {
+					return Result{}, reject(RejectNotFound, "no stack %q", stackID)
+				}
+				if len(projs) == 0 {
+					projs = union(nil, st.ProjectIDs())
+				}
+			}
+			if err := validateGoalProjects(projs, r.GoalEnv); err != nil {
+				return Result{}, err
+			}
 			g.Title, g.Lead, g.Threads, g.Points, g.CreatedAt = goalTitle(a.Title), a.Lead, threads, []GoalPoint{}, now
-			g.Projects, g.StackID = union(nil, a.Projects), a.StackID
+			g.Projects, g.StackID = projs, stackID
 			return goalDone(g, in, nil), nil
 		}},
 		{Name: KindGoalJoin, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
@@ -614,10 +656,19 @@ func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 		}
 	}
 	g.Projects = a.strList("projects")
+	g.StackID = a.trimmed("stackId")
+	if g.StackID != "" && r.GoalEnv.Stacks != nil {
+		st := r.GoalEnv.Stacks[g.StackID]
+		if st == nil {
+			return Result{}, reject(RejectNotFound, "no stack %q", g.StackID)
+		}
+		if len(g.Projects) == 0 {
+			g.Projects = union(nil, st.ProjectIDs())
+		}
+	}
 	if err := validateGoalProjects(g.Projects, r.GoalEnv); err != nil {
 		return Result{}, err
 	}
-	g.StackID = a.trimmed("stackId")
 	g.Title, g.TitleBy = goalTitle(a.Str("title")), ByOwner
 	if a.trimmed("title") == "" {
 		if lead != nil {
@@ -720,7 +771,11 @@ func reduceGoalUpdate(r Rec, in Input, _ time.Time) (Result, error) {
 		if by != ByOwner {
 			return Result{}, reject(RejectRights, "only the owner sets a workspace's stack")
 		}
-		g.StackID = a.trimmed("stackId")
+		sid := a.trimmed("stackId")
+		if sid != "" && r.GoalEnv.Stacks != nil && r.GoalEnv.Stacks[sid] == nil {
+			return Result{}, reject(RejectNotFound, "no stack %q", sid)
+		}
+		g.StackID = sid
 	}
 	return res, nil
 }
