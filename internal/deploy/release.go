@@ -53,6 +53,8 @@ type Releases struct {
 	Channel string
 	mu      sync.Mutex
 	tags    map[string]string // commit → the version tag the channel found it under
+	cmps    map[string]compared
+	gitDown bool // the last ls-remote of deployable failed, and the log says so
 }
 
 // Name is owner/name of the repo the releases come from (the changelog links to it).
@@ -94,10 +96,16 @@ func (r *Releases) Deployable(ctx context.Context) (string, error) {
 // cannot say.
 func (r *Releases) mainHead(ctx context.Context) (string, error) {
 	sha, err := r.lsRemote(ctx, release.Deployable)
+	r.mu.Lock()
+	first := err != nil && !r.gitDown
+	r.gitDown = err != nil
+	r.mu.Unlock()
 	if err == nil {
 		return sha, nil
 	}
-	log.Printf("deployable by git: %v; asking the API", err)
+	if first {
+		log.Printf("deployable by git: %v; asking the API", err)
+	}
 	return r.tagCommit(ctx, release.Deployable)
 }
 
@@ -186,8 +194,45 @@ func slimComparison(b []byte) ([]byte, error) {
 	return json.Marshal(c)
 }
 
-// compare is one GitHub compare of base...head.
+// compared is a compare's kept answer. Two commits compare the same for
+// good, so an answer stands; a failure is tried again after compareRetry.
+type compared struct {
+	c   comparison
+	err error
+	at  time.Time
+}
+
+const (
+	compareKeep  = 16
+	compareRetry = 10 * time.Minute
+)
+
+// compare is one GitHub compare of base...head. The watcher may ask for the
+// same one each minute, and an anonymous host has 60 API calls an hour, so
+// the answer is kept.
 func (r *Releases) compare(ctx context.Context, base, head string) (comparison, error) {
+	key := base + "..." + head
+	r.mu.Lock()
+	k, ok := r.cmps[key]
+	r.mu.Unlock()
+	if ok && (k.err == nil || r.now().Sub(k.at) < compareRetry) {
+		return k.c, k.err
+	}
+	c, err := r.askCompare(ctx, base, head)
+	var limited errRateLimited
+	if errors.As(err, &limited) || ctx.Err() != nil {
+		return c, err // api holds its calls until the limit resets
+	}
+	r.mu.Lock()
+	if r.cmps == nil || len(r.cmps) >= compareKeep {
+		r.cmps = map[string]compared{}
+	}
+	r.cmps[key] = compared{c, err, r.now()}
+	r.mu.Unlock()
+	return c, err
+}
+
+func (r *Releases) askCompare(ctx context.Context, base, head string) (comparison, error) {
 	var c comparison
 	b, err := r.apiSlim(ctx, "repos/"+r.repo()+"/compare/"+url.PathEscape(base)+"..."+url.PathEscape(head), slimComparison)
 	if err != nil {

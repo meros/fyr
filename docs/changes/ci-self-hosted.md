@@ -7,3 +7,5 @@
 4. **Main: every push, not hourly**. `test.yml` runs on each push to main on the same runner: gitleaks over the history, `make test` with the layout timing budgets, `nix build.#fyr`, then the signed release. The Nix install and cache steps are gone (the server has nix and a warm store). Runs queue; a newer push replaces a waiting run, so the newest main is what is released. The release key (`FYR_RELEASE_KEY`) is now used on the runner during that step.
 5. **Fallback.** `scripts/ci-local.sh` is the fallback for a PR when the runner is down; its `local/test` counts the same.
 6. **Safety.** A self-hosted runner runs whatever a workflow says. Since V0.public-repo the repository is public: a fork PR runs nothing until the owner approves it, and the job skips fork PRs.
+
+*Amended by V0.fast-to-installed: a push to main whose tree a PR's gate passed on goes straight to the release.*

@@ -83,10 +83,10 @@
           meta.platforms = pkgs.lib.platforms.linux;
         };
 
-        # Build-only variant of fyr for PR CI (pr.yml, scripts/ci-local.sh, scripts/merge-queue.sh),
+        # Build-only variant of fyr for the gates on a host (scripts/ci-local.sh, scripts/merge-queue.sh),
         # where `make test-ci` already ran `go test ./...` right before `nix build`. It still verifies
         # the Nix sandbox build, fyr-web (npmDepsHash), and goModules (vendorHash). `fyr` keeps
-        # `doCheck = true` for main's test.yml and NixOS builds.
+        # `doCheck = true` for pr.yml, test.yml and NixOS builds.
         fyr-nocheck = fyr.overrideAttrs (_: { doCheck = false; });
 
         # The Linux app (decision 0038): Fyr's window, tray item and

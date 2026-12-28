@@ -140,8 +140,8 @@ func TestRateLimitHoldsUntilReset(t *testing.T) {
 		return true
 	}
 	r := g.releases()
-	r.compare(context.Background(), oldSHA, relSHA)
-	r.compare(context.Background(), oldSHA, relSHA)
+	r.askCompare(context.Background(), oldSHA, relSHA)
+	r.askCompare(context.Background(), oldSHA, relSHA)
 	if len(g.requests()) != 2 {
 		t.Fatalf("a plain 403 held the next call: %v", g.requests())
 	}
@@ -166,6 +166,7 @@ func TestAPIAsksAgainWithETag(t *testing.T) {
 	}
 	r := g.releases()
 	for i := 0; i < 2; i++ {
+		r.cmps = nil // ask GitHub, not the kept answer
 		if n, ok := r.Behind(context.Background(), oldSHA, relSHA); !ok || n != 4 {
 			t.Fatalf("read %d: behind %d %v", i, n, ok)
 		}
