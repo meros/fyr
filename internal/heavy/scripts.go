@@ -23,32 +23,32 @@ import (
 // may be quick when an agent types it on one file; a script that runs it runs
 // it over a package or a repo.
 var Inner = []Pattern{
-	{"tsc", `(?:\S*/)?tsc(?:\s|$)`},
-	{"vitest", `(?:\S*/)?vitest(?:\s|$)`},
-	{"jest", `(?:\S*/)?jest(?:\s|$)`},
-	{"eslint", `(?:\S*/)?eslint(?:\s|$)`},
-	{"playwright test", `(?:\S*/)?playwright\s+test\b`},
-	{"turbo", `(?:\S*/)?turbo\s+(?:run\s+)?\w`},
-	{"next build", `next\s+build\b`},
-	{"vite build", `vite\s+build\b`},
-	{"webpack", `(?:\S*/)?webpack(?:\s|$)`},
-	{"nx", `nx\s+(?:run-many|affected|run)\b`},
-	{"lerna run", `lerna\s+run\b`},
-	{"mocha", `(?:\S*/)?mocha(?:\s|$)`},
-	{"cargo", `cargo\s+(?:\+\S+\s+)?(?:test|build|clippy|nextest|check)\b`},
-	{"go test", `go\s+test\b`},
-	{"pytest", `pytest\b`},
-	{"nix build", `nix` + nixFlags + `\s+build\b`},
-	{"nix flake check", `nix` + nixFlags + `\s+flake` + nixFlags + `\s+check\b`},
-	{"nix-build", `nix-build\b`},
-	{"yarn workspaces foreach", `yarn\s+workspaces\s+foreach\b`},
-	{"pnpm -r", `pnpm\s+(?:-r|--recursive)\b`},
+	{Name: "tsc", Re: `(?:\S*/)?tsc(?:\s|$)`},
+	{Name: "vitest", Re: `(?:\S*/)?vitest(?:\s|$)`},
+	{Name: "jest", Re: `(?:\S*/)?jest(?:\s|$)`},
+	{Name: "eslint", Re: `(?:\S*/)?eslint(?:\s|$)`},
+	{Name: "playwright test", Re: `(?:\S*/)?playwright\s+test\b`},
+	{Name: "turbo", Re: `(?:\S*/)?turbo\s+(?:run\s+)?\w`},
+	{Name: "next build", Re: `next\s+build\b`},
+	{Name: "vite build", Re: `vite\s+build\b`},
+	{Name: "webpack", Re: `(?:\S*/)?webpack(?:\s|$)`},
+	{Name: "nx", Re: `nx\s+(?:run-many|affected|run)\b`},
+	{Name: "lerna run", Re: `lerna\s+run\b`},
+	{Name: "mocha", Re: `(?:\S*/)?mocha(?:\s|$)`},
+	{Name: "cargo", Re: `cargo\s+(?:\+\S+\s+)?(?:test|build|clippy|nextest|check)\b`},
+	{Name: "go test", Re: `go\s+test\b`},
+	{Name: "pytest", Re: `pytest\b`},
+	{Name: "nix build", Re: `nix` + nixFlags + `\s+build\b`},
+	{Name: "nix flake check", Re: `nix` + nixFlags + `\s+flake` + nixFlags + `\s+check\b`},
+	{Name: "nix-build", Re: `nix-build\b`},
+	{Name: "yarn workspaces foreach", Re: `yarn\s+workspaces\s+foreach\b`},
+	{Name: "pnpm -r", Re: `pnpm\s+(?:-r|--recursive)\b`},
 }
 
 var innerRules = func() []rule {
 	var rs []rule
 	for _, p := range Inner {
-		rs = append(rs, rule{p.Name, regexp.MustCompile(`^(?:` + p.Re + `)`), false})
+		rs = append(rs, rule{p.Name, regexp.MustCompile(`^(?:` + p.Re + `)`), false, false})
 	}
 	return rs
 }()
