@@ -8,7 +8,7 @@ import { isGoalId } from "../features/goals/goals.ts";
 
 /** V0.119, Decision 0049 (Pillar 5.1): Settings is the nav screen (no page), a page, or a page's sub-page
  *  (a provider, Add provider, a project `projects/<id>`, a project group, a host, or `hosts/add`). */
-export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "goal"; id: string } | { name: "new" } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" } | { name: "round" };
+export type Screen = { name: "inbox" } | { name: "thread"; id: string; tab?: string; /** V0.quiet-header: the PR the PR tab opens on, from a PR row in Details (not in the URL) */ pr?: string } | { name: "goal"; id: string } | { name: "new"; goalId?: string; asLead?: boolean } | { name: "search" } | { name: "settings"; page?: PageId; sub?: string; host?: string; /** V0.settings-ia, Decision 0049: the tab or section of a host's or project's page a link lands on */ focus?: string } | { name: "changes" } | { name: "status" } | { name: "round" };
 
 export type SheetKind = "actions" | "snooze" | "thread-menu" | "details" | "menu" | "project" | "handover" | "load" | "goal";
 
@@ -16,6 +16,8 @@ export interface Sheet {
   kind: SheetKind;
   /** the thread(s) the sheet acts on */
   ids?: string[];
+  /** V0.workspace-ux: target workspace when adding threads to an owner-led workspace */
+  goalId?: string;
   /** V0.quota-account-out: Hand over opened from "Hand over all": the threads waiting on the same account go too */
   all?: boolean;
 }
@@ -41,7 +43,7 @@ export function urlFor(n: Nav, currentSearch = ""): string {
   if (s.name === "thread") {
     p.set("open", s.id);
     if (s.tab) p.set("tab", s.tab);
-  } else if (s.name === "goal") p.set("goal", s.id); // V0.goals-client
+  } else if (s.name === "goal") p.set("ws", s.id); // V0.workspace-ux (decision 0054)
   else if (s.name === "new") p.set("new", "");
   else if (s.name === "search") p.set("search", "");
   else if (s.name === "settings") p.set("settings", s.page ? pageUrl({ page: s.page, sub: s.sub, host: s.host, focus: s.focus }) : "");

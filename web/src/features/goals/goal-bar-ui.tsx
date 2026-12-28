@@ -17,11 +17,11 @@ export function GoalBar({ g }: { g: Goal }) {
 }
 
 const VIEWS: readonly { value: InboxView; label: string }[] = [
-  { value: "goals", label: "Goals" },
+  { value: "goals", label: "Grouped" },
   { value: "threads", label: "All threads" },
 ];
 
-/** Goals or All threads, over the list; nothing at all while there is no open goal. */
+/** Grouped or All threads, over the list; nothing at all while there is no open workspace. */
 export function InboxViewSwitch() {
   const { phone } = useFront();
   const { view, setView } = useGoals();

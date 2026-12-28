@@ -179,13 +179,13 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
       const g = goalById(route.id);
       if (g)
         return (
-          <Boundary name="This goal" resetKey={g.id}>
+          <Boundary name="This workspace" resetKey={g.id}>
             <GoalPane key={g.id} g={g} threads={store.threads} projects={store.projects} now={now} commands={cmds} onClose={closeThread} />
           </Boundary>
         );
       return (
         <section class="th empty-th">
-          <div class="sys">{store.loaded ? "This goal is not here anymore." : store.connShown === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
+          <div class="sys">{store.loaded ? "This workspace is not here anymore." : store.connShown === "offline" ? "Fyr is not reachable. Retrying…" : "Connecting…"}</div>
         </section>
       );
     }
@@ -200,6 +200,7 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
               <ChangesBoard
                 threads={store.threads}
                 projects={store.projects}
+                goals={store.goals}
                 filter={filterView}
                 trains={store.trains}
                 onRun={(id, a, args) => void cmds.run(a, [id], args)}

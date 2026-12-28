@@ -39,12 +39,12 @@ function RuleSwitch({ g, rule, label, desc }: { g: Goal; rule: GoalRule; label: 
   );
 }
 
-/** The switches. A finished goal has none: finishing ended its rules. */
+/** The switches. A closed workspace has none: closing ended its rules. */
 export function GoalRules({ g }: { g: Goal }) {
   if (g.finishedAt) return null;
   return (
-    <section class="gs" aria-label="What this goal may do alone">
-      <h2>What this goal may do alone</h2>
+    <section class="gs" aria-label="What this workspace may do alone">
+      <h2>What this workspace may do alone</h2>
       <ul class="gr">
         {GOAL_RULES.map((r) => (
           <RuleSwitch key={r.rule} g={g} {...r} />

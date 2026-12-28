@@ -2,14 +2,14 @@
 // it, and the offer to make one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, donePointsToFold, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, type Goal } from "../src/features/goals/goals.ts";
+import { GOAL_RULES, actsUpTo, decodeInboxView, decodeGoals, donePointsToFold, finishPlan, finishText, foldGoals, goalAsk, goalAskRows, goalCandidates, goalDoneShort, goalDoneText, goalDraftLine, goalLine, goalNeedsText, goalOffer, goalRow, goalThreads, goalsByThread, isGoalId, looksWith, searchGoals, workspaceCandidates, workspaceMetaLine, workspacePrimaryAction, type Goal } from "../src/features/goals/goals.ts";
 import { goalNews, newsLines } from "../src/features/goals/goal-news.ts";
-import { leadSays, pointLine, pointThreads, threadLine } from "../src/features/goals/goal-lines.ts";
+import { leadSays, pointLine, pointRunProofs, pointThreads, threadLine } from "../src/features/goals/goal-lines.ts";
 import { threadActions } from "../src/features/thread/actions.ts";
-import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/features/round/round.ts";
+import { decodeRound, finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/features/round/round.ts";
 import { pickThreadNotice } from "../src/features/thread/thread-notice.ts";
-import { parseUrl } from "../src/app/nav.ts";
-import { parseRoute } from "../src/app/route.ts";
+import { parseUrl, urlFor } from "../src/app/nav.ts";
+import { parseRoute, routeUrl } from "../src/app/route.ts";
 import { notificationOptions, parsePayload } from "../src/pwa/push.ts";
 import { stampGoals } from "../src/api/hostfeed.ts";
 import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/state/store.ts";
@@ -73,24 +73,26 @@ test("a host that gets its install id takes its goals along", () => {
   assert.deepEqual([g.id, g.hostId, g.lead, g.points[0].open, g.points[0].changes[0].thread], ["NEW/goal_00a1", "NEW", "NEW/t1", "NEW/t2", "NEW/t2"]);
 });
 
-test("the words: what it needs, else what moves", () => {
+test("the words: what it needs, else what moves (subject-first, never 'No list yet')", () => {
   assert.equal(goalNeedsText(goal()), "1 choice, 1 to merge");
   assert.equal(goalNeedsText(goal({ needs: { answer: 2, run: 1, unblock: 1, check: 1 } })), "2 choices, 1 to run, 1 to unblock, 1 to check");
-  assert.equal(goalNeedsText(goal({ needs: { settle: 1 }, offer: true })), "Ready to finish");
+  assert.equal(goalNeedsText(goal({ needs: { settle: 1 }, offer: true })), "Ready to close");
   const moving = goal({ needs: {}, section: "working", moving: 1 });
   assert.equal(goalLine(moving, byId([t1, t2])), "The lead is working");
   assert.equal(goalLine(goal({ needs: {}, section: "working", moving: 2 }), {}), "2 threads moving");
   assert.equal(goalLine(goal({ needs: {}, section: "seen" }), {}), "");
   assert.equal(goalDoneText(goal()), "1 of 2 done");
-  assert.equal(goalDoneText(goal({ points: [] })), "No list yet");
+  assert.equal(goalDoneText(goal({ points: [] })), "");
+  assert.equal(goalDoneShort(goal()), "1/2");
+  assert.equal(goalDoneShort(goal({ points: [] })), "");
 });
 
-test("V0.goal-progress: several that move are counted by what they do, and the newest that works is named", () => {
+test("V0.goal-progress, V0.workspace-ux: several that move put the subject first before the count", () => {
   const waits = thread("t3", "waiting", "working", { title: "Soak test" });
   const g = (o: object) => goal({ needs: {}, section: "working", ...o });
   const works = thread("t4", "working", "working", { title: "Faster orders" });
-  assert.equal(goalLine(g({ moving: 3, waiting: 1, threads: ["t1", "t4", "t3"] }), byId([t1, waits, works])), "2 working, 1 waiting: Faster orders");
-  assert.equal(goalLine(g({ moving: 2, waiting: 2, threads: ["t1", "t3"] }), byId([thread("t1", "waiting", "working"), waits])), "2 waiting: Soak test");
+  assert.equal(goalLine(g({ moving: 3, waiting: 1, threads: ["t1", "t4", "t3"] }), byId([t1, waits, works])), "Faster orders · 2 working, 1 waiting");
+  assert.equal(goalLine(g({ moving: 2, waiting: 2, threads: ["t1", "t3"] }), byId([thread("t1", "waiting", "working"), waits])), "Soak test · 2 waiting");
   assert.equal(goalLine(g({ moving: 1, waiting: 1, threads: ["t1"] }), byId([thread("t1", "waiting", "working", { attention: { state: "waiting", section: "working", reason: "Wakes 17:00" } })])), "Wakes 17:00");
 });
 
@@ -196,12 +198,12 @@ test("search finds a goal by its title and its points, and otherwise its threads
   assert.deepEqual(Object.keys(searchGoals({}, [goal()], byId([t3]), all, "importer")), [], "not past the filter");
 });
 
-test("what only the owner does for the goal: finish it, or judge a check", () => {
+test("what only the owner does for the workspace: close it, or judge a check", () => {
   assert.equal(goalAsk(goal())?.point?.id, "p2");
   assert.equal(goalAsk(goal({ offer: true }))?.kind, "finish");
   assert.equal(goalAsk(goal({ offer: true, finishedAt: "2026-11-14T09:00:00Z" })), null);
   const [row] = goalAskRows([goal({ offer: true })]);
-  assert.deepEqual([row.attention.section, row.attention.word, row.attention.group], ["needs", "Finish", "settle"]);
+  assert.deepEqual([row.attention.section, row.attention.word, row.attention.group], ["needs", "Close", "settle"]);
   assert.deepEqual(goalAskRows([goal({ points: [] })]), []);
 });
 
@@ -259,9 +261,9 @@ test("its threads: those that wait, what moves, then the rest", () => {
   assert.deepEqual(goalThreads(goal({ threads: ["t1", "t9", "t2"] }), byId([t1, t2, done])).map((t) => t.id), ["t2", "t1", "t9"]);
 });
 
-test("a draft says whose words it is in until the owner changes it", () => {
+test("a draft says whose words it is in until the owner changes it; 0-point workspaces never nag", () => {
   assert.match(goalDraftLine(goal({ points: [{ id: "p1", text: "x", by: "claude", state: "moving" }] })), /your words/);
-  assert.match(goalDraftLine(goal({ points: [] })), /lead thread writes/);
+  assert.equal(goalDraftLine(goal({ points: [] })), "");
   assert.equal(goalDraftLine(goal({ points: [{ id: "p1", text: "x", by: "owner", state: "open" }] })), "");
   assert.equal(goalDraftLine(goal({ points: [{ id: "p1", text: "x", by: "claude", state: "moving", landed: 1, work: 2 }] })), "", "work has landed: no draft");
 });
@@ -401,6 +403,8 @@ test("V0.workspace-core: stampGoals and decodeGoals preserve lead: \"\", project
   // Deep-link /?ws=<hostId>/<wsId> works on both desktop and phone, and push payload carries url.
   assert.deepEqual(parseUrl("?ws=H1/goal_ws1").screen, { name: "goal", id: "H1/goal_ws1" });
   assert.deepEqual(parseRoute("?ws=H1/goal_ws1"), { kind: "goal", id: "H1/goal_ws1" });
+  assert.equal(routeUrl({ kind: "goal", id: "H1/goal_ws1" }, "?goal=H1/goal_ws1"), "/?ws=H1%2Fgoal_ws1");
+  assert.equal(urlFor({ screen: { name: "goal", id: "H1/goal_ws1" }, sheet: null }, "?goal=H1/goal_ws1"), "/?ws=H1%2Fgoal_ws1");
   const pl = parsePayload(JSON.stringify({ title: "Protocol v1", body: "Nothing moves", state: "blocked", host: "H1", url: "/?ws=H1/goal_ws1" }));
   const opts = notificationOptions(pl, 1000);
   assert.deepEqual(opts.data, { threadId: undefined, state: "blocked", url: "/?ws=H1/goal_ws1" });
@@ -434,4 +438,72 @@ test("V0.workspace-deps-watch: stampGoals, decodeGoals, and moveHostInStore stam
   assert.deepEqual(moved.deps, [
     { from: { thread: "NEW/t2", change: "c_bar" }, after: { thread: "NEW/t1", change: "c_wm" } },
   ]);
+});
+
+test("V0.workspace-ux: 0-thread, idle local branches, Row 3 metadata, primary CTA, Run proofs, Close warnings, and scoped Round", () => {
+  const projects = [
+    { id: "p_wm", name: "acme-wm", host: "host-a", hostId: TH },
+    { id: "p_bar", name: "acme-bar", host: "host-a", hostId: TH },
+  ];
+
+  // Even if an older host sent section: "seen" for a 0-thread open workspace, goalRow shows honest waiting ("No threads yet").
+  const emptyWs = goal({ id: "goal_empty", lead: "", threads: [], projects: ["p_wm", "p_bar"], points: [], section: "seen", needs: {}, moving: 0, unread: true });
+  const emptyRow = goalRow(emptyWs, {});
+  assert.deepEqual([emptyRow.attention.section, emptyRow.attention.state, emptyRow.attention.reason], ["working", "waiting", "No threads yet"]);
+  assert.equal(workspaceMetaLine(emptyWs, {}, projects), "acme-wm · acme-bar · No threads yet");
+
+  // Idle workspace with unpushed local branches shows honest status ("2 local branches"), never false green done.
+  const ch = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, key: id, title: id, kind: "code", phase: "working", phaseBy: "observed", createdAt: "2026-11-14T08:00:00Z", updatedAt: "2026-11-14T08:00:00Z", conditions: [], offers: [], ...extra,
+  });
+  const idle1 = thread("t_loc1", "done", "seen", { changes: [ch("c1")] as never });
+  const idle2 = thread("t_loc2", "seen", "seen", { changes: [ch("c2")] as never });
+  const localWs = goal({ id: "goal_loc", lead: "", threads: ["t_loc1", "t_loc2"], projects: ["p_wm", "p_bar"], points: [], section: "seen", needs: {}, moving: 0, unread: true });
+  const localRow = goalRow(localWs, byId([idle1, idle2]));
+  assert.deepEqual([localRow.attention.state, localRow.attention.reason], ["seen", "2 local branches"]);
+  assert.equal(workspaceMetaLine(localWs, byId([idle1, idle2]), projects), "acme-wm · acme-bar · 2 local branches");
+  assert.equal(finishPlan(localWs, byId([idle1, idle2])).unpushed.length, 2);
+
+  // Ready merges use plain words ("2 ready to merge"), never CI color jargon ("green").
+  const ready1 = thread("t_r1", "asking", "needs", { changes: [ch("c3", { phase: "review", ready: "Merge", pr: { number: 10, url: "https://example.com/pull/10", state: "OPEN", title: "WM" } })] as never });
+  const ready2 = thread("t_r2", "asking", "needs", { changes: [ch("c4", { phase: "review", ready: "Merge", pr: { number: 11, url: "https://example.com/pull/11", state: "OPEN", title: "Bar" } })] as never });
+  const readyWs = goal({ id: "goal_ready", lead: "", threads: ["t_r1", "t_r2"], projects: ["p_wm", "p_bar"], points: [], section: "needs", needs: { merge: 2 } });
+  const meta = workspaceMetaLine(readyWs, byId([ready1, ready2]), projects);
+  assert.equal(meta, "acme-wm · acme-bar · 2 ready to merge");
+  assert.doesNotMatch(meta, /green/i);
+
+  // Specific primary CTA: Answer / Merge / Run / Approve when 1 waits, Round N when >= 2 wait, Close when ready.
+  const tAsk = needsThread("t_a", "asking", "answer", { decisions: [{ id: "d1", kind: "ask", questions: [{ question: "Which?", options: [] }] }] as never });
+  const tMerge = needsThread("t_m", "blocked", "approve", { decisions: [{ id: "d2", kind: "effect", effect: { action: "pr.merge", args: {} } }] as never });
+  const tRun = needsThread("t_r", "blocked", "approve", { attention: { section: "needs", state: "blocked", group: "approve", word: "Run", reason: "Run" } });
+  assert.equal(workspacePrimaryAction(goal({ threads: ["t_a"], needs: { answer: 1 }, points: [] }), byId([tAsk]))?.kind, "thread");
+  assert.equal((workspacePrimaryAction(goal({ threads: ["t_a"], needs: { answer: 1 }, points: [] }), byId([tAsk])) as { label?: string })?.label, "Answer");
+  assert.equal((workspacePrimaryAction(goal({ threads: ["t_m"], needs: { merge: 1 }, points: [] }), byId([tMerge])) as { label?: string })?.label, "Merge");
+  assert.equal((workspacePrimaryAction(goal({ threads: ["t_r"], needs: { run: 1 }, points: [] }), byId([tRun])) as { label?: string })?.label, "Run");
+  assert.deepEqual(workspacePrimaryAction(goal({ threads: ["t_a", "t_m"], needs: { answer: 1, merge: 1 }, points: [] }), byId([tAsk, tMerge])), { kind: "round", count: 2 });
+  assert.deepEqual(workspacePrimaryAction(goal({ threads: ["t1"], needs: {}, ready: true, offer: true, points: [{ id: "p1", text: "ok", by: "owner", state: "done" }] }), byId([t1])), { kind: "close", offer: true });
+
+  // Run-proven point shows Run card why + command inline and "Proven by Run" when done.
+  const tProof = thread("t_p", "seen", "seen", {
+    offers: [{ id: "run-1", label: "Smoke test", why: "Verify compositor and bar together", command: "make smoke-test", request: true, run: "script", by: "agent", digest: "d" }] as never,
+    runs: [{ action: "run-1", label: "Smoke test", by: "owner", at: "2026-11-14T09:00:00Z", ok: true, exit: 0 }] as never,
+  });
+  const wsProof = goal({
+    threads: ["t_p"],
+    points: [{ id: "p1", text: "Stack boots cleanly", by: "owner", state: "done", runs: [{ thread: "t_p", action: "run-1", linkedAt: "2026-11-14T08:50:00Z", okAt: "2026-11-14T09:00:00Z" }] }],
+  });
+  const proofs = pointRunProofs(wsProof.points[0], byId([tProof]));
+  assert.equal(proofs.length, 1);
+  assert.deepEqual([proofs[0].why, proofs[0].command, proofs[0].status], ["Verify compositor and bar together", "make smoke-test", "ok"]);
+  assert.equal(pointLine(wsProof, wsProof.points[0], byId([tProof]), NOW)[0], "Proven by Run");
+
+  // Owner-led workspace candidates list host threads matching projects[] and other open threads.
+  const cand = workspaceCandidates(emptyWs, byId([thread("t_c1", "seen", "seen", { projectId: "p_wm" }), thread("t_c2", "seen", "seen", { projectId: "p_other" })]), new Map());
+  assert.deepEqual(cand.project.map((t) => t.id), ["t_c1"]);
+  assert.deepEqual(cand.other.map((t) => t.id), ["t_c2"]);
+
+  // Workspace-scoped Round preserves scope through decodeRound.
+  const scoped = startRound([tAsk, tMerge], new Map(), "goal_ws1");
+  assert.equal(scoped.scope, "goal_ws1");
+  assert.equal(decodeRound(scoped)?.scope, "goal_ws1");
 });

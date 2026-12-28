@@ -6,7 +6,8 @@ import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import { changeList, ended, isDone, needsOwner } from "../thread/offers.ts";
 import { findProject, projectOf } from "../projects/projects.ts";
-import { clickHost, hostKey, type FilterView, type HostChip, type ProjectChip } from "../inbox/filters.ts";
+import { clickHost, hostKey, type FilterView, type HostChip, type ProjectChip, type WorkspaceChip } from "../inbox/filters.ts";
+import { openGoals, type Goal } from "../goals/goals.ts";
 import { shortHostNames } from "../hosts/host-load.ts";
 import { shortID, type HostInfo } from "../hosts/hosts.ts";
 
@@ -30,6 +31,10 @@ export interface BoardItem {
 interface BoardFilter {
   /** null: every project */
   projectId?: string | null;
+  /** V0.workspace-ux: null: every workspace */
+  workspaceId?: string | null;
+  /** V0.workspace-ux: workspaces for resolving workspaceId membership */
+  goals?: readonly Goal[];
   /** V0.ux-shell-routing-scope: hosts turned off (shared with inbox filterSel.hostsOff) */
   hostsOff?: readonly string[];
   /** matches the change's title, key, targets and group, and the thread's title */
@@ -61,6 +66,8 @@ export function boardItems(threads: Record<string, Thread>, projects: Project[],
 
 function collect(threads: Record<string, Thread>, projects: Project[], f: BoardFilter, keep: (c: Change) => boolean): BoardItem[] {
   const q = (f.q ?? "").trim().toLowerCase();
+  const ws = f.workspaceId ? f.goals?.find((g) => g.id === f.workspaceId) : undefined;
+  const wsThreads = ws ? new Set(ws.threads) : null;
   const out: BoardItem[] = [];
   for (const t of Object.values(threads)) {
     if (t.archivedAt) continue;
@@ -68,6 +75,7 @@ function collect(threads: Record<string, Thread>, projects: Project[], f: BoardF
     // settled filter covers; its changes come trimmed and none needs the owner.
     if (t.cold && f.settled) continue;
     if (f.hostsOff?.length && f.hostsOff.includes(t.hostId)) continue;
+    if (wsThreads && !wsThreads.has(t.id)) continue;
     const project = projectOf(t, projects);
     if (f.projectId && project?.id !== (findProject(projects, f.projectId)?.id ?? f.projectId)) continue;
     const away = !f.settled && putAway(t);
@@ -268,7 +276,7 @@ export function boardFilterView(
   projects: Project[],
   hostList: HostInfo[],
   base: FilterView,
-  opts: { ended?: boolean; settled?: boolean } = {},
+  opts: { ended?: boolean; settled?: boolean; goals?: readonly Goal[]; workspaceId?: string | null; setWorkspace?: (id: string | null) => void } = {},
 ): FilterView {
   const allUnfiltered = boardItems(threads, projects, { ended: opts.ended, settled: opts.settled });
   const perHost = new Map<string, number>();
@@ -328,9 +336,26 @@ export function boardFilterView(
     }));
   const shownProjects = projectChips.length > 1 || projectChips.some((c) => c.selected) ? projectChips : [];
 
+  // V0.workspace-ux: Workspace filter chips for ChangesBoard ScopeFilterBar.
+  const openWs = openGoals(opts.goals ?? []);
+  const wsChips: WorkspaceChip[] = openWs
+    .filter((g) => !off.has(g.hostId) || g.id === opts.workspaceId)
+    .map((g) => {
+      const set = new Set(g.threads);
+      const mine = hostFiltered.filter((i) => set.has(i.thread.id));
+      return {
+        goal: g,
+        n: mine.length,
+        selected: g.id === opts.workspaceId,
+        ...(mine.some((i) => columnOf(i.change) === "needs") ? { waits: true } : {}),
+      };
+    })
+    .filter((c) => c.selected || c.n > 0);
+
   return {
     hosts,
     projects: shownProjects,
+    ...(wsChips.length && opts.setWorkspace ? { workspaces: wsChips, setWorkspace: opts.setWorkspace } : {}),
     sel: base.sel,
     toggleHost: (key) => {
       // Delegate to base when host is in base.hosts; if only on board, still toggle via base.toggleHost.
@@ -343,7 +368,10 @@ export function boardFilterView(
       base.toggleHost(key);
     },
     setProject: base.setProject,
-    clear: base.clear,
+    clear: () => {
+      opts.setWorkspace?.(null);
+      base.clear();
+    },
     empty: null,
   };
 }

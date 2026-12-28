@@ -11,6 +11,8 @@ import {
   formHost,
   groupFor,
   pickModel,
+  setWorkspaceProjects,
+  workspaceProjectIds,
   type FormCtx,
   type NewThreadForm,
   type Remembered,
@@ -38,6 +40,8 @@ export interface FavoriteCombo {
   /** The project record on `host`, or undefined for "No project". */
   project?: Project;
   projectId?: string;
+  /** V0.workspace-ux: ordered project IDs for a learned multi-project workspace combo. */
+  projectIds?: string[];
   projectName: string;
   profile: string;
   profileName: string;
@@ -127,9 +131,6 @@ interface Bucket {
  * archived/quiet/unknown projects, unavailable or policy-disallowed providers, and disabled/off models.
  */
 export function learnFavorites(ctx: FormCtx, opts: LearnOptions = {}): FavoriteCombo[] {
-  const threads = ctx.threads;
-  if (!threads?.length) return [];
-
   const limit = opts.limit ?? FAVORITES_LIMIT;
   if (limit <= 0) return [];
   const halfLifeMs = Math.max(1, opts.halfLifeDays ?? FAVORITES_HALF_LIFE_DAYS) * DAY_MS;
@@ -150,6 +151,7 @@ export function learnFavorites(ctx: FormCtx, opts: LearnOptions = {}): FavoriteC
   }
   if (!onlineHosts.size) return [];
 
+  const threads = ctx.threads ?? [];
   const buckets = new Map<string, Bucket>();
 
   for (const t of threads) {
@@ -208,11 +210,58 @@ export function learnFavorites(ctx: FormCtx, opts: LearnOptions = {}): FavoriteC
     b.efforts.set(eff, (b.efforts.get(eff) ?? 0) + weight);
   }
 
-  if (!buckets.size) return [];
+  // V0.workspace-ux: learn multi-project workspace combinations into the single Favorites strip.
+  const wsBuckets = new Map<string, { host: HostId; hostName?: string; projects: Project[]; ids: string[]; score: number; count: number; lastAt: number }>();
+  for (const g of ctx.goals ?? []) {
+    if (g.projects.length < 2 || !onlineHosts.has(g.hostId)) continue;
+    const resolved: Project[] = [];
+    for (const pid of g.projects) {
+      const rec = recordOf(ctx.projects, pid);
+      if (rec && (!isMulti || !rec.hostId || rec.hostId === g.hostId)) resolved.push(rec);
+    }
+    if (resolved.length < 2) continue;
+    const ids = resolved.map((p) => p.id!);
+    const key = `ws${KEY_SEP}${g.hostId}${KEY_SEP}${ids.join(",")}`;
+    const at = Date.parse(g.activityAt || g.updatedAt || g.createdAt) || 0;
+    const weight = at > 0 ? Math.pow(2, -Math.max(0, now - at) / halfLifeMs) : 0.25;
+    let b = wsBuckets.get(key);
+    if (!b) {
+      b = { host: g.hostId, hostName: hostNames.get(g.hostId), projects: resolved, ids, score: 0, count: 0, lastAt: 0 };
+      wsBuckets.set(key, b);
+    }
+    b.score += weight;
+    b.count += 1;
+    if (at > b.lastAt) b.lastAt = at;
+  }
+
+  if (!buckets.size && !wsBuckets.size) return [];
 
   const ambiguous = ambiguousModelsByHost(ctx.profiles, onlineHosts);
 
   const list: FavoriteCombo[] = [];
+  for (const b of wsBuckets.values()) {
+    const showHost = !!rowHost({ host: b.hostName, hostId: b.host }, ctx.hosts);
+    list.push({
+      key: `ws${KEY_SEP}${b.host}${KEY_SEP}${b.ids.join(",")}`,
+      host: b.host,
+      hostName: b.hostName,
+      project: b.projects[0],
+      projectId: b.ids[0],
+      projectIds: b.ids,
+      projectName: b.projects.map((p) => p.name).join(" · "),
+      profile: "",
+      profileName: "Workspace",
+      model: "",
+      modelLabel: "Workspace",
+      showProfile: false,
+      effort: "",
+      showEffort: false,
+      showHost,
+      score: b.score,
+      count: b.count,
+      lastAt: b.lastAt,
+    });
+  }
   for (const b of buckets.values()) {
     let bestEffort = "";
     let bestEffortScore = -1;
@@ -262,10 +311,15 @@ export function learnFavorites(ctx: FormCtx, opts: LearnOptions = {}): FavoriteC
   return list.slice(0, limit);
 }
 
-/** True when the form's current host, project, provider, model, and effort match `fav`. */
+/** True when the form's current host, project(s), provider, model, and effort match `fav`. */
 export function matchesFavorite(f: NewThreadForm, ctx: FormCtx, fav: FavoriteCombo): boolean {
   if (f.creating !== null) return false;
   if (formHost(f, ctx) !== fav.host) return false;
+  if (fav.projectIds?.length) {
+    if (!f.goal) return false;
+    const cur = workspaceProjectIds(f);
+    return cur.length === fav.projectIds.length && cur.every((id, i) => id === fav.projectIds![i]);
+  }
   const curPid = f.projectId ?? undefined;
   if (curPid !== fav.projectId) return false;
   if (f.profile !== fav.profile || f.model !== fav.model) return false;
@@ -295,6 +349,17 @@ export function applyFavorite(f: NewThreadForm, fav: FavoriteCombo, ctx: FormCtx
   const fromHost = formHost(f, ctx);
   const hostChanged = fav.host !== fromHost;
   let next = hostChanged ? { ...chooseHost(f, fav.host, ctx, last), reset: "" } : f;
+  if (fav.projectIds?.length) {
+    next = setWorkspaceProjects({ ...next, goal: true }, fav.projectIds, ctx, last);
+    return {
+      ...next,
+      hand: {
+        ...next.hand,
+        ...(hostChanged ? { host: true } : {}),
+        project: true,
+      },
+    };
+  }
   next = chooseProject(next, fav.project ?? null, ctx, last);
   next = { ...pickModel(next, fav.profile, fav.model), effortPick: fav.effort };
   return {
@@ -324,11 +389,11 @@ function relativeAge(at: number, now: number): string {
 
 /** Accessible full description and tooltip for a favorite chip. */
 export function favoriteTitle(fav: FavoriteCombo, now: number): string {
-  const parts = [fav.projectName, fav.profileName];
-  if (fav.model) parts.push(fav.modelLabel);
+  const parts = fav.projectIds?.length ? [fav.projectName, "Workspace"] : [fav.projectName, fav.profileName];
+  if (!fav.projectIds?.length && fav.model) parts.push(fav.modelLabel);
   if (fav.effort) parts.push(fav.effort);
   if (fav.showHost && fav.hostName) parts.push(`on ${fav.hostName}`);
-  const uses = fav.count === 1 ? "1 thread" : `${fav.count} threads`;
+  const uses = fav.projectIds?.length ? (fav.count === 1 ? "1 workspace" : `${fav.count} workspaces`) : fav.count === 1 ? "1 thread" : `${fav.count} threads`;
   const age = relativeAge(fav.lastAt, now);
   parts.push(age ? `${uses}, last ${age}` : uses);
   return parts.join(" · ");

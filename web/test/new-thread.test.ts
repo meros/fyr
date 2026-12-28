@@ -1,7 +1,9 @@
 // #41: one New thread model for desktop and phone, with one remembered-defaults record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseHost, chooseProject, createArgs, forProject, initialForm, loadRemembered, NEW_THREAD_KEY, pickProfile, saveRemembered, settleForm, type FormCtx } from "../src/features/new-thread/new-thread.ts";
+import { chooseHost, chooseProject, createArgs, forProject, GOAL_HELP, initialForm, loadRemembered, loadWsProject, NEW_THREAD_KEY, pickProfile, saveRemembered, saveWsProject, settleForm, setWorkspaceProjects, toggleWorkspaceProject, workspaceProjectIds, type FormCtx, type NewThreadForm } from "../src/features/new-thread/new-thread.ts";
+import { applyFavorite, learnFavorites, matchesFavorite } from "../src/features/projects/favorites.ts";
+import { decodeGoals } from "../src/features/goals/goal-decode.ts";
 import type { Profile, Project } from "../src/state/types/project.ts";
 import { hid, TH } from "./helpers.ts";
 
@@ -105,4 +107,49 @@ test("forProject offers a limited provider only to its projects", () => {
   assert.deepEqual(forProject(ps, { id: "ref", rid: "p1" }).map((p) => p.id), ["a", "b"]);
   assert.deepEqual(forProject(ps, { id: "ref", rid: "p2" }).map((p) => p.id), ["a"]);
   assert.deepEqual(forProject(ps, undefined).map((p) => p.id), ["a"]);
+});
+
+test("V0.workspace-ux: multi-project Workspace mode, 1-tap workspace project persistence, and learned multi-project favorites", () => {
+  assert.equal(GOAL_HELP, "For one focused effort — close when done.");
+  const wsProjects: Project[] = [
+    { id: "p_wm", name: "acme-wm", folder: "/srv/acme-wm", host: "host-a", hostId: TH },
+    { id: "p_bar", name: "acme-bar", folder: "/srv/acme-bar", host: "host-a", hostId: TH },
+  ];
+  const [ws] = decodeGoals(
+    [{ id: "goal_1", title: "Protocol v1", lead: "", threads: [], projects: ["p_wm", "p_bar"], createdAt: "2026-11-10T10:00:00Z", updatedAt: "2026-11-10T12:00:00Z", activityAt: "2026-11-10T12:00:00Z" }],
+    TH,
+  );
+  const wsCtx: FormCtx = { ...one(wsProjects, profiles), goals: [ws], now: Date.parse("2026-11-11T12:00:00Z") };
+
+  // Multi-select toggle keeps projectId synced to ws.Projects[0] so Lead defaults to the first project.
+  let f: NewThreadForm = { ...settleForm(initialForm(), wsCtx, "p_wm", {}), goal: true };
+  f = toggleWorkspaceProject(f, wsProjects[1], wsCtx);
+  assert.deepEqual(workspaceProjectIds(f), ["p_wm", "p_bar"]);
+  assert.equal(f.projectId, "p_wm");
+  const args = createArgs(f, wsCtx, { text: "Coordinate protocol" }, f.projectId ?? undefined, undefined, { canWorkspaces: true });
+  assert.deepEqual(args.goal, { projects: ["p_wm", "p_bar"] });
+  assert.equal(args.projectId, "p_wm");
+
+  // Legacy host without capabilities.workspaces falls back to boolean goal: true.
+  const legacyArgs = createArgs(f, wsCtx, { text: "Coordinate protocol" }, "p_wm", undefined, { canWorkspaces: false });
+  assert.equal(legacyArgs.goal, true);
+
+  // Starting a thread or Lead inside an existing workspace carries goalId and asLead.
+  const leadArgs = createArgs(setWorkspaceProjects(f, ["p_wm"], wsCtx), wsCtx, { text: "Lead it" }, "p_wm", undefined, { canWorkspaces: true, goalId: ws.id, asLead: true });
+  assert.deepEqual([leadArgs.goalId, leadArgs.asLead], [ws.id, true]);
+
+  // 1-tap workspace project pill persistence.
+  const kv = memory();
+  saveWsProject(kv, ws.id, "p_bar");
+  assert.equal(loadWsProject(kv, ws.id), "p_bar");
+
+  // Learned multi-project workspace favorites appear in the single Favorites strip and apply cleanly.
+  const favs = learnFavorites(wsCtx);
+  const wsFav = favs.find((x) => x.projectIds?.length === 2);
+  assert.ok(wsFav, "multi-project workspace combo learned");
+  assert.equal(wsFav.projectName, "acme-wm · acme-bar");
+  const applied = applyFavorite(settleForm(initialForm(), wsCtx, null, {}), wsFav, wsCtx);
+  assert.equal(applied.goal, true);
+  assert.deepEqual(workspaceProjectIds(applied), ["p_wm", "p_bar"]);
+  assert.equal(matchesFavorite(applied, wsCtx, wsFav), true);
 });

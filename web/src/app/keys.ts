@@ -46,7 +46,7 @@ export function keyHints(c: HintContext): Hint[] {
   h.push(["j/k", "move"]);
   if (c.hasSelection) h.push(["⏎", c.zone === "thread" && c.view === "open" && !c.card ? "write" : "open"]);
   h.push(["n", "next needing you"]);
-  if (c.goal) h.push(["e", "finish the goal"]); // V0.goals-client: the other keys are for one thread
+  if (c.goal) h.push(["e", "close workspace"]); // V0.workspace-ux: the other keys are for one thread
   else if (c.hasSelection || c.view) h.push(["e", "settle"], ["s", "snooze"], ["#", "archive"], ["u", "unseen"], ["x", "select"]);
   if (c.picked > 0) h.push(["⇧E", `settle ${c.picked}`]);
   else if (c.hasSelection) h.push(["⇧E", "settle group"]);

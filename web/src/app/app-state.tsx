@@ -223,8 +223,8 @@ export function useAppState() {
   const goalRows = steadyGoals.threads;
   // V0.project-archive: a thread shelved with its archived project is out of the inbox, its counts and search.
   const listThreads = useMemo(() => inboxThreads(steady.threads, fullStore.projects), [steady.threads, fullStore.projects]);
-  // V0.134: host AND project.
-  const filtered = useMemo(() => applyFilters(listThreads, filterSel, store.projects), [listThreads, store.projects, filterSel]);
+  // V0.134, V0.workspace-ux: host AND project (Link-aware; keeps cross-project Leads of workspaces including project P in All threads).
+  const filtered = useMemo(() => applyFilters(listThreads, filterSel, store.projects, goalsOpen), [listThreads, store.projects, filterSel, goalsOpen]);
   // What search and the filter may reach: no quiet threads (V0.114).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it
   const searchable = useMemo(() => reachable(filtered, Date.now() + store.clockOffset), [filtered, quietClock, store.clockOffset]);
@@ -254,14 +254,15 @@ export function useAppState() {
     }
     return out;
   }, [searchable, query]);
-  /** V0.goals-client: the list in Goals has each goal's row in place of its threads; in All threads, and without a
-   *  goal, it is the threads as they are. */
+  /** V0.goals-client, V0.workspace-ux: the list in Grouped has each workspace's row in place of its threads (matching
+   *  multi-project `ws.projects` via Link); in All threads, and without an open workspace, it is the threads as they are. */
+  const foldScope = useMemo(() => ({ project: filterSel.project ? filterId : null, projects: store.projects, hostsOff: filterSel.hostsOff }), [filterSel.project, filterSel.hostsOff, filterId, store.projects]);
   const shown = useMemo(() => {
     if (!foldOn) return found;
     const q = query.trim();
     const row = (g: Goal) => goalRows[g.id];
-    return q ? searchGoals(found, goalsOpen, searchable, listThreads, q, row) : foldGoals(searchable, goalsOpen, listThreads, row);
-  }, [foldOn, found, query, goalsOpen, searchable, listThreads, goalRows]);
+    return q ? searchGoals(found, goalsOpen, searchable, listThreads, q, row, foldScope) : foldGoals(searchable, goalsOpen, listThreads, row, foldScope);
+  }, [foldOn, found, query, goalsOpen, searchable, listThreads, goalRows, foldScope]);
   const queue = useSlotQueue(); // V0.137
   // V0.queue-in-moving: the queued threads are in Moving; a new Set only when who is queued changes, not on each poll
   const queuedKey = [...queuedIds(queue)].sort().join(" ");
@@ -274,9 +275,9 @@ export function useAppState() {
    *  the inbox without goals, so there a goal asks nothing of its own (V0.one-needs-count). */
   const askRows = useMemo(() => {
     if (!foldOn || !goalsOpen.length) return EMPTY_THREADS;
-    const inView = foldGoals(searchable, goalsOpen, listThreads);
+    const inView = foldGoals(searchable, goalsOpen, listThreads, undefined, foldScope);
     return goalAskRows(goalsOpen.filter((g) => inView[g.id]));
-  }, [foldOn, goalsOpen, searchable, listThreads]);
+  }, [foldOn, goalsOpen, searchable, listThreads, foldScope]);
   /** The threads in their sections, for what asks about threads and not rows: the status screen, the round, n/N. */
   const secThreads = useMemo(() => {
     if (shown === found && !askRows.length) return sec;
@@ -291,8 +292,9 @@ export function useAppState() {
   // V0.134, V0.169: the host and project filters, shared by Inbox and ChangesBoard on both fronts.
   /* eslint-disable react-hooks/exhaustive-deps -- quietClock is the timer that re-evaluates the quiet hours against Date.now(); the memo does not read it */
   const filterView = useMemo<FilterView>(() => {
-    const chips = activeFilters({ threads: store.threads, projects: store.projects, hosts: store.hostList, sel: filterSel, open: sectionOpen, now: Date.now() + store.clockOffset });
+    const chips = activeFilters({ threads: store.threads, projects: store.projects, hosts: store.hostList, sel: filterSel, open: sectionOpen, now: Date.now() + store.clockOffset, goals: goalsOpen });
     const locked = !!filterSel.project && chips.projects.some((c) => c.selected && isQuiet(c.project, Date.now() + store.clockOffset));
+    const emptySource = foldOn ? foldGoals(searchable, goalsOpen, listThreads, (g) => goalRows[g.id], foldScope) : searchable;
     return {
       ...chips,
       sel: filterSel,
@@ -300,9 +302,9 @@ export function useAppState() {
       setProject: setProjectFilter,
       clear: () => (setHostsOff([]), setProjectFilter(null)),
       // V0.114: a locked quiet project shows its gate instead.
-      empty: locked ? null : filterEmpty(searchable, filterSel, sectionOpen),
+      empty: locked ? null : filterEmpty(emptySource, filterSel, sectionOpen),
     };
-  }, [store.threads, store.projects, store.hostList, filterSel, sectionOpen, searchable, quietClock, store.clockOffset]);
+  }, [store.threads, store.projects, store.hostList, filterSel, sectionOpen, searchable, quietClock, store.clockOffset, goalsOpen, foldOn, listThreads, goalRows, foldScope]);
   /* eslint-enable react-hooks/exhaustive-deps */
   const limits = useMemo(() => {
     const l: Partial<Record<SectionKey, number>> = {};

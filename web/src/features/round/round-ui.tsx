@@ -255,10 +255,10 @@ function FinishBody({ v, t }: BodyProps) {
   return (
     <PlainCard
       state="settled"
-      header="Finish the goal"
+      header="Close workspace"
       lead={<Lead text={`${g.title} is done`} />}
       actions={[
-        { id: "finish", kind: "primary", label: "Finish", kbd: "1", dataKey: "1", loading: busy === "finish", disabled: !!busy, onClick: () => go("finish") },
+        { id: "finish", kind: "primary", label: "Close", kbd: "1", dataKey: "1", loading: busy === "finish", disabled: !!busy, onClick: () => go("finish") },
         { id: "notYet", kind: "secondary", label: "Not yet", kbd: "2", dataKey: "2", disabled: !!busy, title: "Asked again only after something changed", onClick: () => go("notYet") },
       ]}
     >
@@ -302,7 +302,7 @@ function CheckBody({ v, t }: BodyProps) {
             void v.goal("tick", g).finally(() => setBusy(false));
           },
         },
-        { id: "open", kind: "secondary", label: "Open the goal", kbd: "t", onClick: () => v.open() },
+        { id: "open", kind: "secondary", label: "Open workspace", kbd: "t", onClick: () => v.open() },
       ]}
     >
       <p class="rd-why">A point of “{g.title}”, {goalDoneText(g)}. Fyr cannot check it.</p>
@@ -399,7 +399,7 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now }: RoundProps) 
           <div class="rd-ctx">
             {where && <span class="rd-proj ell">{where}</span>}
             {v.kind !== "merges" && (
-              <button type="button" class="rd-open" title={t.goal ? "Open the goal" : "Open the thread; back returns here"} onClick={() => v.open()}>
+              <button type="button" class="rd-open" title={t.goal ? "Open workspace" : "Open the thread; back returns here"} onClick={() => v.open()}>
                 <span class="ell">{t.title || "Untitled"}</span>
                 <span aria-hidden="true"><Chevron /></span>
                 {!phone && <Kbd>t</Kbd>}

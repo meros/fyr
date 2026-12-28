@@ -6,9 +6,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Project, ProjectGroup, ProviderPolicy } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
+import type { Goal, HostCapabilities } from "../goals/goal-decode.ts";
 import type { HostInfo, HostProfiles } from "../hosts/hosts.ts";
 import type { HostId } from "../../state/hostid.ts";
-import { colorVar } from "../projects/projects.ts";
+import { colorVar, recordOf } from "../projects/projects.ts";
 import { favoriteTitle } from "../projects/favorites.ts";
 import { folderNote, folderValue, GOAL_HELP, LIVE_VIEW_HELP, moreSummary, promptPlaceholder, type NewThreadArgs } from "./new-thread.ts";
 import { useNewThreadForm, type NewThreadFormOptions } from "./new-thread-form.ts";
@@ -37,12 +38,17 @@ export interface NewThreadFormViewProps {
   hosts?: HostInfo[];
   projects: Project[];
   threads?: Thread[];
+  goals?: readonly Goal[];
+  capabilities?: Record<string, HostCapabilities>;
   projectGroups?: ProjectGroup[];
   groupProviders?: Record<string, Record<string, ProviderPolicy>>;
   projectFilter: string | null;
   clockOffset?: number;
+  /** V0.workspace-ux: pre-bound workspace when opened from + New thread or Start lead… inside a workspace */
+  workspace?: { goal: Goal; asLead?: boolean };
   onClose(): void;
   onCreate(a: NewThreadArgs): Promise<string | null>;
+  onCreateWorkspace?(host: HostId, title: string, projects: readonly string[]): Promise<string | null>;
   onNewProject(name: string, folder: string, host: HostId, groupId?: string): Promise<{ error: string | null; id?: string }>;
 }
 
@@ -156,13 +162,47 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
   const quotaHost = (p.hosts?.length ?? 0) > 1 ? hostName : undefined;
   const now = Date.now() + (p.clockOffset ?? 0);
 
+  const wsBound = p.workspace;
+  const multiProjectMode = !wsBound && !!f.goal && n.canWorkspaces;
+  const wsSelectedProjects = multiProjectMode
+    ? n.wsProjectIds.flatMap((id) => {
+        const pr = recordOf(n.projects, id);
+        return pr ? [pr] : [];
+      })
+    : [];
+
+  // V0.workspace-ux: 1-tap workspace project pills when spawning a thread from inside an existing workspace.
+  const wsPillStrip = n.wsPills.length > 0 && (
+    <div class="nt-wspills" role="group" aria-label="Workspace projects">
+      {n.wsPills.map((pr) => {
+        const on = f.projectId === pr.id;
+        return (
+          <button
+            key={pr.id}
+            type="button"
+            class={`nt-wspill${on ? " on" : ""}`}
+            aria-pressed={on}
+            onClick={() => {
+              n.choose(pr);
+              toPrompt();
+            }}
+          >
+            <ProjectIcon project={pr} name={pr.name} size={16} />
+            <span>{pr.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   // V0.thread-favorites: shared learned favorites strip on both fronts. Phone uses a single-row horizontal scroll
   // with 44 px touch targets so favorites never push the prompt off a 390 px screen.
   const favoriteChips = n.favorites.length > 0 && (
     <div class={phone ? "ntf-list m-ntf" : "ntf-list"} role="group" aria-label="Favorite project and model combinations">
       {n.favorites.map((fav) => {
         const active = n.isFavoriteActive(fav);
-        const modelText = fav.showProfile && fav.model ? `${fav.profileName} · ${fav.modelLabel}` : fav.showProfile ? fav.profileName : fav.modelLabel;
+        const isWsFav = !!fav.projectIds?.length;
+        const modelText = isWsFav ? "Workspace" : fav.showProfile && fav.model ? `${fav.profileName} · ${fav.modelLabel}` : fav.showProfile ? fav.profileName : fav.modelLabel;
         return (
           <button
             key={fav.key}
@@ -178,7 +218,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
             {fav.project ? <ProjectIcon project={fav.project} name={fav.projectName} size={16} /> : <span class="pi all" aria-hidden="true" />}
             <span class="ntf-p ell">{fav.projectName}</span>
             <span class="ntf-sep" aria-hidden="true" />
-            <span class="pdot" style={fav.profileColor ? { background: fav.profileColor } : undefined} aria-hidden="true" />
+            {!isWsFav && <span class="pdot" style={fav.profileColor ? { background: fav.profileColor } : undefined} aria-hidden="true" />}
             <span class="ntf-m ell">{modelText}</span>
             {fav.showEffort && <span class="ntf-tag">{fav.effort}</span>}
             {fav.showHost && fav.hostName && <span class="ntf-host">{fav.hostName}</span>}
@@ -230,8 +270,8 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
       // step (unanchored DialogScrim) so FolderPicker can layer cleanly above it without triggering outside-click dismiss.
       anchor={!phone && f.creating === null ? pickRef : undefined}
       place="below"
-      label={f.creating !== null ? "New project" : "Project"}
-      title={f.creating !== null ? "New project" : "Project"}
+      label={f.creating !== null ? "New project" : multiProjectMode ? "Projects" : "Project"}
+      title={f.creating !== null ? "New project" : multiProjectMode ? "Projects" : "Project"}
       dialogClass="wide"
       sheetClass="m-psheet"
       portal={phone}
@@ -248,12 +288,19 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           <ProjectList
             projects={n.projects}
             selectedId={f.projectId ?? null}
+            selectedIds={multiProjectMode ? n.wsProjectIds : undefined}
+            multi={multiProjectMode}
             autoFocus={!phone}
             allLabel="No project"
             initialQuery={n.listQuery}
             newRow={{ fromThread: false, sub: "A name, and a folder if you like", onNew: n.startCreating }}
             onPick={(pr) => {
               n.choose(pr);
+              toPrompt();
+            }}
+            onToggle={(pr) => n.toggleWsProject(pr)}
+            onDone={() => {
+              n.closePicker();
               toPrompt();
             }}
             extra={<QuietHidden count={n.quiet.count} />}
@@ -279,7 +326,30 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
     </AnchoredOverlay>
   );
 
-  const projectButton = (
+  const projectButton = multiProjectMode ? (
+    <button
+      ref={pickRef}
+      type="button"
+      class={phone ? "m-dchip m-ppick" : "ppick"}
+      onClick={n.togglePicking}
+      aria-expanded={pickerOpen}
+      aria-haspopup="dialog"
+      style={wsSelectedProjects[0] ? { "--pc": colorVar(wsSelectedProjects[0].color, wsSelectedProjects[0].name) } : undefined}
+    >
+      {wsSelectedProjects[0] ? <ProjectIcon project={wsSelectedProjects[0]} name={wsSelectedProjects[0].name} size={28} /> : <span class="pi all" />}
+      <span class="plt">
+        <span class="ell pln">{wsSelectedProjects.length ? wsSelectedProjects.map((x) => x.name).join(" · ") : "No projects"}</span>
+        <span class="ell pls2">
+          {wsSelectedProjects.length === 0
+            ? "Pick one or more projects on this host"
+            : wsSelectedProjects.length === 1
+              ? chip.sub
+              : `${wsSelectedProjects.length} projects · lead defaults to ${wsSelectedProjects[0].name}`}
+        </span>
+      </span>
+      <span class="chev">{pickerOpen ? I.up : I.down}</span>
+    </button>
+  ) : (
     <button
       ref={pickRef}
       type="button"
@@ -340,42 +410,51 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
     </details>
   );
 
-  // V0.goals-client: one thread, as always, or a goal that this thread leads. In the header on both fronts, where it
-  // takes no height: on a small phone the Skills tile must stay above the Start bar.
-  const kindField = (
+  // V0.workspace-ux (decision 0054): Thread | Workspace toggle in header (fits 360px phone header with "New").
+  const kindField = !wsBound && (
     <SegmentedControl
       class="nt-kind"
       options={[
-        { value: "thread", label: "One thread" },
-        { value: "goal", label: "Goal" },
+        { value: "thread", label: "Thread" },
+        { value: "goal", label: "Workspace" },
       ]}
       value={f.goal ? "goal" : "thread"}
       onChange={(v) => n.set({ goal: v === "goal" })}
       label="What to start"
     />
   );
-  const goalHelp = f.goal && <p class="srcl nt-goal">{GOAL_HELP}</p>;
+  const goalHelp = !wsBound && f.goal && <p class="srcl nt-goal">{GOAL_HELP}</p>;
+  const wsContextNote = wsBound && (
+    <p class="nt-ws-ctx">
+      {wsBound.asLead ? `Starts the lead thread for “${wsBound.goal.title}”` : `In workspace “${wsBound.goal.title}”`}
+    </p>
+  );
+  const projectLabel = multiProjectMode ? "Projects" : "Project";
+  const phoneTitle = wsBound ? (wsBound.asLead ? "Start lead" : "New thread") : "New";
+  const desktopTitle = wsBound ? (wsBound.asLead ? "Start lead" : "New thread") : f.goal ? "New workspace" : "New thread";
 
   if (phone) {
     return (
       <div class="m-screen m-new" data-fyr-busy="">
-        <MHeader onBack={() => void close()} title={f.goal ? "New goal" : "New thread"} close right={kindField} />
+        <MHeader onBack={() => void close()} title={phoneTitle} close right={kindField} />
         <div class="m-nbody" ref={bodyRef} onDrop={att.onDrop} onDragOver={att.onDragOver}>
+          {wsContextNote}
           {goalHelp}
           <div class="m-defs">
+            {wsPillStrip}
             {favoriteChips && (
               <>
                 <div class="m-dl">Favorites</div>
                 {favoriteChips}
               </>
             )}
-            <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />
+            {!wsBound && <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />}
             {f.reset && (
               <div class="m-mnote" role="status">
                 {f.reset}
               </div>
             )}
-            <div class="m-dl">Project</div>
+            <div class="m-dl">{projectLabel}</div>
             {projectButton}
             {missingButton}
           </div>
@@ -387,7 +466,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
             rows={3}
             value={f.text}
             aria-label="Prompt"
-            placeholder={promptPlaceholder(att.chips.length > 0, f.goal)}
+            placeholder={promptPlaceholder(att.chips.length > 0, !wsBound && !!f.goal, n.canWorkspaces)}
             onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
             onKeyDown={(e) => void slash.onKeyDown(e)}
             onPaste={att.onPaste}
@@ -428,30 +507,32 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
 
   return (
     <>
-      <DialogScrim onClose={() => void close()} onBack={() => void close()} label="New thread" cls="wide" onKeyDown={onDesktopKey}>
+      <DialogScrim onClose={() => void close()} onBack={() => void close()} label={desktopTitle} cls="wide" onKeyDown={onDesktopKey}>
         <div class="dh">
-          <b>{f.goal ? "New goal" : "New thread"}</b>
+          <b>{desktopTitle}</b>
           {kindField}
           <button type="button" class="x" data-close onClick={() => void close()} aria-label="Close" title="Close (Esc)">
             <CloseIcon />
           </button>
         </div>
         <div class="db nt" ref={bodyRef} data-fyr-busy="">
+          {wsContextNote}
           {goalHelp}
+          {wsPillStrip}
           {favoriteChips && (
             <div class="fld ntf-fld">
               <span title="Learned from your recent and frequent threads">Favorites</span>
               {favoriteChips}
             </div>
           )}
-          <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />
+          {!wsBound && <HostField value={n.host} onPick={n.chooseHost} quiet what="The thread runs there. The projects, folders and providers below are that host's." />}
           {f.reset && (
             <span class="srcl mnote" role="status">
               {f.reset}
             </span>
           )}
           <div class="fld">
-            <span>Project</span>
+            <span>{projectLabel}</span>
             {projectButton}
             {missingButton}
           </div>
@@ -464,7 +545,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
               rows={5}
               value={f.text}
               aria-label="Prompt"
-              placeholder={promptPlaceholder(att.chips.length > 0, f.goal)}
+              placeholder={promptPlaceholder(att.chips.length > 0, !wsBound && !!f.goal, n.canWorkspaces)}
               onInput={(e) => n.set({ text: (e.target as HTMLTextAreaElement).value })}
               onPaste={att.onPaste}
               onDrop={att.onDrop}

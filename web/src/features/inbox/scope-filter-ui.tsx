@@ -7,7 +7,7 @@ import type { FilterView } from "./filters.ts";
 import { HostMark } from "../hosts/host-mark-ui.tsx";
 import { isQuiet } from "../snooze-quiet/quiet.ts";
 import { QuietGate } from "../snooze-quiet/quiet-ui.tsx";
-import { ProjectFilter } from "./lens-ui.tsx";
+import { ProjectFilter, WorkspaceFilter } from "./lens-ui.tsx";
 import { Button, Chip, SearchInput, cx } from "../../ui/index.ts";
 
 export interface ScopeSearchProps {
@@ -64,6 +64,7 @@ export function ScopeFilterBar({ filter, now, unit = "thread", search, leading, 
           />
         )}
         <ProjectFilter f={filter} now={now} unit={unit} />
+        <WorkspaceFilter f={filter} unit={unit} />
         {trailing}
       </div>
       <FilterRow f={filter} now={now} unit={unit} openProject={openProject} />

@@ -158,14 +158,16 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
       </MSheet>
     );
   }
-  // V0.goals-client: a goal's row, held: what the desktop's right-click on it offers.
+  // V0.goals-client, V0.workspace-ux: a workspace's row, held: what the desktop's right-click on it offers.
   const g = !t && sheet.kind === "actions" ? goals.goals.find((x) => x.id === ids[0]) : undefined;
   if (g) {
     const [first, last] = [goalMenu(g, "row").filter((a) => a.id !== "delete"), goalMenu(g, "row").filter((a) => a.id === "delete")];
+    const done = goalDoneText(g);
+    const sub = [done, g.threads.length === 0 ? "No threads yet" : g.threads.length === 1 ? "1 thread" : `${g.threads.length} threads`].filter(Boolean).join(" · ");
     return (
       <MSheet onClose={close} label={g.title}>
         <div class="m-shh ell">{g.title}</div>
-        <div class="dsub ell">{[goalDoneText(g), g.threads.length === 1 ? "1 thread" : `${g.threads.length} threads`].join(" · ")}</div>
+        <div class="dsub ell">{sub}</div>
         {[first, last].map((list, k) => (
           <div key={list[0].id} class={`m-mig${k ? " rule" : ""}`} role="group">
             {list.map((a) => (
@@ -176,10 +178,12 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
       </MSheet>
     );
   }
-  if (!t) return null;
   if (sheet.kind === "goal") {
-    return <GoalOverlay lead={t} threads={store.threads} onClose={close} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />;
+    const targetGoal = sheet.goalId ? goals.goals.find((x) => x.id === sheet.goalId) : undefined;
+    if (!t && !targetGoal) return null;
+    return <GoalOverlay lead={t} goal={targetGoal} threads={store.threads} onClose={close} onDone={(goal) => (goal ? goScreen({ screen: { name: "goal", id: goal }, sheet: null })() : close())} />;
   }
+  if (!t) return null;
   if (sheet.kind === "actions" || sheet.kind === "thread-menu") {
     const peek = sheet.kind === "actions";
     const d = currentDecision(t);

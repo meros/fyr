@@ -3,6 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activeFilters, applyFilters, clickHost, filterEmpty, inView, threadHost, toggleHost, type FilterSel } from "../src/features/inbox/filters.ts";
+import { decodeGoals, foldGoals } from "../src/features/goals/goals.ts";
+import { boardFilterView, boardItems } from "../src/features/changes/board.ts";
+import { linkProjects } from "../src/features/projects/projects.ts";
 import { parseJson, strings } from "../src/api/decode.ts";
 import type { HostInfo } from "../src/features/hosts/hosts.ts";
 import type { Project } from "../src/state/types/project.ts";
@@ -147,4 +150,61 @@ test("the empty state: a filter is on and nothing it lets through is in view", (
   assert.equal(filterEmpty(threads, S(["desk"]), {}), "2 more in folded sections.");
   assert.equal(filterEmpty({}, S([], "p_web"), {}), "");
   assert.equal(filterEmpty(threads, S(["desk"]), { settled: true }), null, "a thread in view: no empty state");
+});
+
+test("V0.workspace-ux: Link-aware ScopeFilterBar keeps workspace projects active, filters Grouped & All threads, and filters ChangesBoard by workspace", () => {
+  const hA = hid("host-a");
+  const hB = hid("host-b");
+  const hs = [H("host-a"), H("host-b")];
+  const linked = linkProjects(
+    [
+      P("host-a/p_wm", "acme-wm", { host: "host-a", hostId: hA, link: "lnk_wm" }),
+      P("host-b/p_wm", "acme-wm", { host: "host-b", hostId: hB, link: "lnk_wm" }),
+      P("host-a/p_bar", "acme-bar", { host: "host-a", hostId: hA }),
+      P("host-a/p_ops", "acme-ops", { host: "host-a", hostId: hA }),
+    ],
+    hs,
+  );
+  const lead = thread("host-a/t_lead", "working", "working", { title: "Cross-repo lead", host: "host-a", hostId: hA, projectId: "host-a/p_ops" });
+  const barWorker = thread("host-a/t_bar", "working", "working", {
+    title: "Fix bar flicker",
+    host: "host-a",
+    hostId: hA,
+    projectId: "host-a/p_bar",
+    changes: [{ id: "c_bar", key: "c_bar", title: "Fix flicker", kind: "code", phase: "review", phaseBy: "observed", createdAt: "2026-11-17T10:00:00Z", updatedAt: "2026-11-17T11:00:00Z", conditions: [], offers: [] }] as never,
+  });
+  const unrelated = thread("host-a/t_other", "seen", "seen", {
+    title: "Unrelated ops",
+    host: "host-a",
+    hostId: hA,
+    projectId: "host-a/p_ops",
+    changes: [{ id: "c_ops", key: "c_ops", title: "Ops change", kind: "code", phase: "review", phaseBy: "observed", createdAt: "2026-11-17T10:00:00Z", updatedAt: "2026-11-17T11:00:00Z", conditions: [], offers: [] }] as never,
+  });
+  const [ws] = decodeGoals(
+    [{ id: "host-a/goal_proto", title: "Protocol v1", lead: lead.id, threads: [lead.id, barWorker.id], projects: ["host-a/p_wm", "host-a/p_bar"], section: "working", moving: 2 }],
+    hA,
+  );
+  const all = byId(lead, barWorker, unrelated);
+
+  // activeFilters counts acme-wm (matched via Link) active even though no thread is directly in acme-wm!
+  const chips = activeFilters({ threads: all, projects: linked, hosts: hs, sel: S(), open: {}, now: NOW, goals: [ws] });
+  assert.ok(chips.projects.some((c) => c.project.name === "acme-wm"), "acme-wm stays active via open workspace projects[]");
+
+  // Filtering by host-b's linked member of acme-wm includes the cross-project Lead in All threads.
+  const filtered = applyFilters(all, S([], "host-b/p_wm"), linked, [ws]);
+  assert.deepEqual(Object.keys(filtered), [lead.id]);
+
+  // Filtering in Grouped shows the workspace including acme-wm (Link-aware).
+  const grouped = foldGoals(filtered, [ws], all, undefined, { project: "host-b/p_wm", projects: linked, hostsOff: [] });
+  assert.ok(grouped[ws.id], "workspace shows in Grouped when its projects[] includes the filtered linked project");
+
+  // ChangesBoard Workspace filter narrows changes to that workspace and exposes Workspace chips in ScopeFilterBar.
+  const baseView = { hosts: chips.hosts, projects: chips.projects, sel: S(), toggleHost: () => {}, setProject: () => {}, clear: () => {}, empty: null };
+  let pickedWs: string | null = null;
+  const bfv = boardFilterView(all, linked, hs, baseView, { goals: [ws], workspaceId: null, setWorkspace: (id) => (pickedWs = id) });
+  assert.equal(bfv.workspaces?.length, 1);
+  assert.equal(bfv.workspaces?.[0].goal.id, ws.id);
+  bfv.setWorkspace?.(ws.id);
+  assert.equal(pickedWs, ws.id);
+  assert.deepEqual(boardItems(all, linked, { workspaceId: ws.id, goals: [ws] }).map((i) => i.change.id), ["c_bar"]);
 });
