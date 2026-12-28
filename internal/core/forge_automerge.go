@@ -51,20 +51,17 @@ func RepoKey(s string) string {
 }
 
 // autoMergeable is the repo of the PR that the open merge ask d acts on when
-// Fyr may merge it now with no press, or why not: the PR is ready ("Merge", which needs green checks and an idle thread) on the head the
-// ask named, and the merge guard passes.
+// Fyr may merge it now with no press, or why not: the PR is ready for
+// auto-merge (green checks or confirmed no-CI, CLEAN or HAS_HOOKS) on the
+// head the ask named, fresh on current main when CI exists, and the merge
+// guard passes. Because the ask is explicitly bound to a head, a live run or
+// background task in the thread does not hold it back.
 func autoMergeable(t *Thread, d Decision) (repo, why string) {
-	return mergeableByFyr(t, d, t.Running || t.RunningTasks() > 0)
+	return mergeableBy(t, d, true)
 }
 
-// mergeableByFyr is autoMergeable with the thread's run given: false asks
-// whether Fyr merges it once the run is over.
-func mergeableByFyr(t *Thread, d Decision, running bool) (repo, why string) {
-	return mergeableBy(t, d, running, true)
-}
-
-// mergeableBy is mergeableByFyr; fresh false leaves out the fresh-CI rule.
-func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) {
+// mergeableBy is autoMergeable; fresh false leaves out the fresh-CI rule.
+func mergeableBy(t *Thread, d Decision, fresh bool) (repo, why string) {
 	if d.Kind != DecisionEffect || d.Effect == nil || d.Effect.Action != FyrMerge {
 		return "", "not a merge ask"
 	}
@@ -77,7 +74,7 @@ func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) 
 		return "", "Fyr has not read the PR"
 	case !SameHead(c.PR.Head, head):
 		return "", HeadMoved
-	case ChangeReady(c, running) != ReadyMerge:
+	case !changeAutoMergeReady(c):
 		return "", "The PR is not ready to merge"
 	case fresh && CIStale(c) != "": // the green must have seen today's main
 		return "", CIStaleWhy + ": Fyr merges it after a green on current main"
@@ -91,13 +88,13 @@ func mergeableBy(t *Thread, d Decision, running, fresh bool) (repo, why string) 
 	return c.PR.Repo, ""
 }
 
-// selfMerges reports a merge ask Fyr will merge by itself once the thread's
-// run and tasks are over, in a repo of the setting.
+// selfMerges reports a merge ask Fyr will merge by itself in a repo of the
+// setting.
 func selfMerges(t *Thread, d Decision, on func(repo string) bool) bool {
 	if on == nil {
 		return false
 	}
-	repo, why := mergeableBy(t, d, false, false)
+	repo, why := mergeableBy(t, d, false)
 	if why != "" || !on(repo) {
 		return false
 	}
@@ -159,16 +156,17 @@ type StaleAsk struct {
 	Updating    bool
 }
 
-// StaleAutoMergeAsks are the idle thread's open merge asks blocked from
+// StaleAutoMergeAsks are the thread's open merge asks blocked from
 // auto-merge only by stale CI on a known main (not sensitive, not stacked, no
-// conflict, no missing scope).
+// conflict, no missing scope), including while the thread runs or has
+// background tasks.
 func StaleAutoMergeAsks(t *Thread) []StaleAsk {
-	if t == nil || t.ArchivedAt != nil || t.Running || t.RunningTasks() > 0 {
+	if t == nil || t.ArchivedAt != nil {
 		return nil
 	}
 	var out []StaleAsk
 	for _, d := range t.Decisions {
-		repo, why := mergeableBy(t, d, false, false)
+		repo, why := mergeableBy(t, d, false)
 		if why != "" {
 			continue
 		}

@@ -122,15 +122,287 @@ func TestOnlyAnObserverAutoApproves(t *testing.T) {
 	}
 }
 
-func TestAutoMergeWaitsWhileTheThreadRuns(t *testing.T) {
+// SPEC V0.102, V0.automerge-noci-and-running: an explicit head-bound merge ask
+// auto-merges while the thread is running or has background tasks; a push that
+// moves the head still closes the ask.
+func TestAutoMergeProceedsWhileThreadRunsOrHasTasks(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
 	url := "https://github.com/acme/app/pull/88"
-	th := askMerge(t, url, now)
-	th, _, _, _ = Reduce(th, &View{}, greenPR(url, "abc1234def5678", now), now)
-	th.Running = true // the agent may still push
-	if got := AutoMergeAsks(th); len(got) != 0 {
-		t.Fatalf("offered while the run goes on: %+v", got)
+	const head = "abc1234def5678"
+
+	t.Run("running", func(t *testing.T) {
+		th := askMerge(t, url, now)
+		th, _, _, err := Reduce(th, &View{}, greenPR(url, head, now), now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th.Running = true
+		th.RunStartedAt = &now
+		asks := AutoMergeAsks(th)
+		if len(asks) != 1 || asks[0] != (AutoMergeArgs{Decision: "d_merge", Repo: "acme/app"}) {
+			t.Fatalf("AutoMergeAsks while running = %+v, want 1", asks)
+		}
+		th, _, res, err := Reduce(th, &View{}, autoIn("acme/app"), now)
+		if err != nil {
+			t.Fatalf("KindAutoMerge while running: %v", err)
+		}
+		if len(res.Effects) != 1 || res.Effects[0].AsRun().Request.Args["head"] != head {
+			t.Fatalf("effects = %+v", res.Effects)
+		}
+		if vs := CheckThread(th, &View{}, now, acmeOn); len(vs) != 0 {
+			t.Fatalf("invariants violated while running: %+v", vs)
+		}
+	})
+
+	t.Run("background task", func(t *testing.T) {
+		th := askMerge(t, url, now)
+		th, _, _, err := Reduce(th, &View{}, greenPR(url, head, now), now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th.Tasks = []Task{{ID: "k1", Status: TaskRunning, Background: true, Type: "local_bash"}}
+		asks := AutoMergeAsks(th)
+		if len(asks) != 1 || asks[0] != (AutoMergeArgs{Decision: "d_merge", Repo: "acme/app"}) {
+			t.Fatalf("AutoMergeAsks with running task = %+v, want 1", asks)
+		}
+		th, _, res, err := Reduce(th, &View{}, autoIn("acme/app"), now)
+		if err != nil {
+			t.Fatalf("KindAutoMerge with running task: %v", err)
+		}
+		if len(res.Effects) != 1 || res.Effects[0].AsRun().Request.Args["head"] != head {
+			t.Fatalf("effects = %+v", res.Effects)
+		}
+		if vs := CheckThread(th, &View{}, now, acmeOn); len(vs) != 0 {
+			t.Fatalf("invariants violated with running task: %+v", vs)
+		}
+	})
+
+	t.Run("head moved while running invalidates ask", func(t *testing.T) {
+		th := askMerge(t, url, now)
+		th, _, _, err := Reduce(th, &View{}, greenPR(url, head, now), now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th.Running = true
+		th.RunStartedAt = &now
+		later := now.Add(time.Minute)
+		th, _, _, err = Reduce(th, &View{}, greenPR(url, "fff0000aaaa1111", later), later)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := AutoMergeAsks(th); len(got) != 0 || len(th.Decisions) != 0 {
+			t.Fatalf("moved head while running still offered: %+v %+v", got, th.Decisions)
+		}
+	})
+}
+
+// SPEC V0.102, V0.112, V0.automerge-noci-and-running: confirmed no-CI repos
+// (ChecksNone) auto-merge when opted in, while ChecksPending still waits and
+// core.Ready stays empty for ChecksNone.
+func TestAutoMergeConfirmedNoCIRepo(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
+	const head = "abc1234def5678"
+	url := "https://github.com/acme/infra/pull/12"
+	infraOn := func(repo string) bool { return RepoKey(repo) == "acme/infra" }
+	off := func(string) bool { return false }
+
+	makeNoCI := func(t *testing.T, mut func(*PR)) *Thread {
+		t.Helper()
+		p := PR{
+			URL: url, Repo: "acme/infra", Number: 12, State: PROpen,
+			Checks: ChecksNone, MergeState: "CLEAN", Head: head, CheckedAt: &now,
+		}
+		if mut != nil {
+			mut(&p)
+		}
+		th := &Thread{ID: "t_noci", Title: "Infra", Cwd: "/w/infra", CreatedAt: now, UpdatedAt: now}
+		th, _, _, err := Reduce(th, &View{}, Input{
+			Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: th.ID, Args: p,
+		}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th.Decisions = []Decision{{
+			ID: "d_merge", Kind: DecisionEffect, CreatedAt: now,
+			Effect: &EffectReq{Action: FyrMerge, Args: map[string]any{"pr": url, "head": head, "change": th.Changes[0].ID}},
+		}}
+		return th
+	}
+
+	for _, ms := range []string{"CLEAN", "HAS_HOOKS"} {
+		th := makeNoCI(t, func(p *PR) { p.MergeState = ms })
+		if got := Ready(th.Changes[0].PR, false); got != "" {
+			t.Fatalf("%s: Ready(ChecksNone) = %q, want empty", ms, got)
+		}
+		if got := CIStale(&th.Changes[0]); got != "" {
+			t.Fatalf("%s: CIStale(ChecksNone) = %q, want empty", ms, got)
+		}
+		asks := AutoMergeAsks(th)
+		if len(asks) != 1 || asks[0] != (AutoMergeArgs{Decision: "d_merge", Repo: "acme/infra"}) {
+			t.Fatalf("%s: AutoMergeAsks = %+v, want 1", ms, asks)
+		}
+		if !selfMerges(th, th.Decisions[0], infraOn) {
+			t.Fatalf("%s: selfMerges = false, want true", ms)
+		}
+		if selfMerges(th, th.Decisions[0], off) {
+			t.Fatalf("%s: selfMerges when repo off = true, want false", ms)
+		}
+		if got := ownerAsks(th, infraOn); len(got) != 0 {
+			t.Fatalf("%s: ownerAsks = %+v, want empty", ms, got)
+		}
+		if !PushQuiet(th, Asking, infraOn) {
+			t.Fatalf("%s: PushQuiet(Asking) = false, want true", ms)
+		}
+		if PushQuiet(th, Asking, off) {
+			t.Fatalf("%s: PushQuiet(Asking, off) = true, want false", ms)
+		}
+		if vs := CheckThread(th, &View{}, now, infraOn); len(vs) != 0 {
+			t.Fatalf("%s: invariants violated: %+v", ms, vs)
+		}
+		th2, _, res, err := Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindAutoMerge, Thread: th.ID,
+			Args: AutoMergeArgs{Decision: "d_merge", Repo: "acme/infra"},
+		}, now)
+		if err != nil {
+			t.Fatalf("%s: KindAutoMerge: %v", ms, err)
+		}
+		if len(res.Effects) != 1 || res.Effects[0].AsRun().Request.Args["auto"] != "acme/infra" {
+			t.Fatalf("%s: effects = %+v", ms, res.Effects)
+		}
+		if vs := CheckThread(th2, &View{}, now, infraOn); len(vs) != 0 {
+			t.Fatalf("%s: invariants after auto-merge: %+v", ms, vs)
+		}
+	}
+
+	blocked := map[string]func(*Thread){
+		"checks pending (V0.112)": func(th *Thread) { th.Changes[0].PR.Checks = ChecksPending },
+		"checks unset":            func(th *Thread) { th.Changes[0].PR.Checks = "" },
+		"checks fail":             func(th *Thread) { th.Changes[0].PR.Checks = ChecksFail },
+		"closed":                  func(th *Thread) { th.Changes[0].PR.State = PRClosed },
+		"draft":                   func(th *Thread) { th.Changes[0].PR.Draft = true },
+		"conflict":                func(th *Thread) { th.Changes[0].PR.Conflict = true },
+		"mergeState BLOCKED":      func(th *Thread) { th.Changes[0].PR.MergeState = "BLOCKED" },
+		"mergeState BEHIND":       func(th *Thread) { th.Changes[0].PR.MergeState = "BEHIND" },
+		"mergeState UNKNOWN":      func(th *Thread) { th.Changes[0].PR.MergeState = "UNKNOWN" },
+		"mergeState empty":        func(th *Thread) { th.Changes[0].PR.MergeState = "" },
+		"github autoMerge":        func(th *Thread) { th.Changes[0].PR.AutoMerge = true },
+		"sensitive label":         func(th *Thread) { th.Changes[0].PR.Sensitive = true },
+		"sensitive arg":           func(th *Thread) { th.Decisions[0].Effect.Args["sensitive"] = "prod" },
+		"missing workflow scope":  func(th *Thread) { th.Changes[0].PR.MissingScope = "workflow" },
+		"head mismatch":           func(th *Thread) { th.Changes[0].PR.Head = "fff0000aaaa1111" },
+		"condAfter pending": func(th *Thread) {
+			setCondition(&th.Changes[0], CondAfter, CondPending, "waiting on upstream", ByObserved, now)
+		},
+	}
+	for name, mut := range blocked {
+		th := makeNoCI(t, nil)
+		mut(th)
+		if got := AutoMergeAsks(th); len(got) != 0 {
+			t.Errorf("%s: AutoMergeAsks = %+v, want empty", name, got)
+		}
+		if selfMerges(th, th.Decisions[0], infraOn) {
+			t.Errorf("%s: selfMerges = true, want false", name)
+		}
+	}
+}
+
+// SPEC V0.102, V0.automerge-noci-and-running: when an auto-merge with settle:true
+// lands while the thread is running or has background tasks, settleOnLand waits
+// until the thread is idle before settling.
+func TestAutoMergeWhileRunningSettleOnLandWaitsForIdle(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 16, 13, 0, 0, 0, time.UTC)
+	const head = "abc1234def5678"
+	url := "https://github.com/acme/app/pull/88"
+
+	th := &Thread{ID: "t1", Title: "Fix", Cwd: "/w/app", CreatedAt: now, UpdatedAt: now}
+	th.Running = true
+	th.RunStartedAt = &now
+	th, _, _, err := Reduce(th, &View{}, greenPR(url, head, now), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{
+		Source: FromAgent, Kind: KindChangeRequest, Thread: "t1",
+		Args: ChangeRequest{
+			ID: "d_merge", Change: th.Changes[0].ID, Ask: AskMerge,
+			Settle: true, SettleAuto: true,
+			Args: map[string]any{"pr": url, "head": head},
+		},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Auto-merge fires while the thread is still running.
+	asks := AutoMergeAsks(th)
+	if len(asks) != 1 {
+		t.Fatalf("AutoMergeAsks while running = %+v, want 1", asks)
+	}
+	th, _, res, err := Reduce(th, &View{}, autoIn("acme/app"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ef := res.Effects[0]
+	if th.Changes[0].SettleOnLand == nil {
+		t.Fatal("SettleOnLand dropped on auto-merge")
+	}
+	if vs := CheckThread(th, &View{}, now, acmeOn); len(vs) != 0 {
+		t.Fatalf("invariants while merging during run: %+v", vs)
+	}
+
+	// Merge succeeds and PR lands while the thread is still running and has a task.
+	th.Tasks = []Task{{ID: "k1", Status: TaskRunning, Background: true, Type: "local_bash"}}
+	t1 := now.Add(time.Minute)
+	th, _, _, err = Reduce(th, &View{}, Input{
+		Source: FromEffect("fx1"), Kind: KindEffectResult, Thread: "t1",
+		Args: EffectResult{Effect: ef, OK: true, Text: "merged"},
+	}, t1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, _, _, err = Reduce(th, &View{}, Input{
+		Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: "t1",
+		Args: PR{URL: url, Repo: "acme/app", Number: 88, State: PRMerged, Checks: ChecksPass, Head: head, CheckedAt: &t1},
+	}, t1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Settle.At != nil {
+		t.Fatalf("settled while still running: %+v", th.Settle)
+	}
+	if th.SettleAsk == nil || !th.SettleAsk.Auto {
+		t.Fatalf("SettleAsk = %+v, want auto delivery waiting for idle", th.SettleAsk)
+	}
+	if vs := CheckThread(th, &View{}, t1, acmeOn); len(vs) != 0 {
+		t.Fatalf("invariants after land during run: %+v", vs)
+	}
+
+	// Run ends, but background task still runs: still must not settle.
+	t2 := t1.Add(time.Minute)
+	th, _, _, err = Reduce(th, &View{}, Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Thread: "t1", Args: RunEndedArgs{}}, t2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Settle.At != nil {
+		t.Fatalf("settled while background task still running: %+v", th.Settle)
+	}
+
+	// Background task ends: now idle, so settleDelivered settles the thread.
+	t3 := t2.Add(time.Minute)
+	th, _, _, err = Reduce(th, &View{}, Input{
+		Source: Observer(ObsProcess), Kind: KindTask, Thread: "t1",
+		Args: TaskArgs{Task: Task{ID: "k1", Status: TaskCompleted}},
+	}, t3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Settle.At == nil {
+		t.Fatalf("did not settle once run and task ended: settleAsk=%+v", th.SettleAsk)
+	}
+	if vs := CheckThread(th, &View{}, t3, acmeOn); len(vs) != 0 {
+		t.Fatalf("invariants after settle: %+v", vs)
 	}
 }
 

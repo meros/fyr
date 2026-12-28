@@ -71,6 +71,22 @@ func ChangeReady(c *Change, threadRunning bool) string {
 	return Ready(c.PR, threadRunning)
 }
 
+// changeAutoMergeReady reports whether c is ready for Fyr's auto-merge in an
+// opted-in repo: not blocked by an upstream CondAfter dependency, and its PR
+// is open, not a draft, has passed checks or is confirmed no-CI (ChecksNone,
+// never ChecksPending), has no conflict, merge state CLEAN or HAS_HOOKS, and
+// no GitHub auto-merge set.
+func changeAutoMergeReady(c *Change) bool {
+	if c == nil || afterBlock(c) != "" {
+		return false
+	}
+	pr := c.PR
+	if !pr.Open() || pr.Draft || (pr.Checks != ChecksPass && pr.Checks != ChecksNone) || pr.Conflict || pr.AutoMerge {
+		return false
+	}
+	return pr.MergeState == "CLEAN" || pr.MergeState == "HAS_HOOKS"
+}
+
 // checksWait is why a merge of args.pr waits for CI, or "": Fyr
 // reads its checks as pending, which is also an empty check list on a repo
 // with CI (the poller decides that). A repo with no CI reads none and does
