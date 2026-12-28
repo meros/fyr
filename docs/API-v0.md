@@ -165,7 +165,7 @@ Other types may appear; the client ignores them.
 {"commandId": "client-made unique id", "action": "thread.send", "threadId": "t_…", "args": {"text": "…", "images": [{"mediaType": "image/png", "data": "<base64>"}]}}
 ```
 
-Reply `200 {"ok": true, "threadId": "t_…"}` (`thread.send` and `thread.create` add `"result": {"messageId": "…"}`, the id of the message's `user` event, V0.33), or `409 {"ok": false, "error": "reason"}` when the action is unavailable, `400` for bad arguments. The same `commandId` twice returns the first reply and changes nothing (I7).
+Reply `200 {"ok": true, "threadId": "t_…"}` (`thread.send` and `thread.create` add `"result": {"messageId": "…"}`, the id of the message's `user` event, V0.33), or `409 {"ok": false, "error": "reason"}` when the action is unavailable, `400` for bad arguments. The same `commandId` twice returns the first reply and changes nothing (I7). An optional `"origin": "round"` says the owner gave it in the Round; the command's event records it, and any other value is dropped (V0.round-measure).
 
 Actions and their args:
 
@@ -512,7 +512,7 @@ Served per host at `/api/h/<hostId>/…` (the front caches the settings reads wh
 - `GET /api/threads/{id}/load` (V0.thread-load-header): the thread's CPU and memory history over the last ten minutes, peak memory, and heavy-job queue entry: `{"every", "history": [LoadPoint], "peak"?, "procs"?, "queue"?}`; `?procs=1` includes the processes currently in its cgroup.
 - `GET /api/autoDeploy`, `GET /api/autoMerge`, `GET /api/systemAgents`: per-host automation and system-agent settings (`Settings → Automation` and `Settings → Providers`).
 - `POST /api/search {"query": "…", "ids"?: ["t_…"]}`: searches threads on that host (V0.ai-search); answers `{"hits": [{"id": "t_…", "why": "…"}]}` (`429` while another search runs, `502` on model error).
-- `POST /api/threads/{id}/focus` and `POST /api/board/visit`: tells the host which thread or board the owner is looking at so PR/git polling prioritises it.
+- `POST /api/threads/{id}/focus` and `POST /api/board/visit`: tells the host which thread or board the owner is looking at so PR/git polling prioritises it. The first focus beat of a device's visit to a thread also writes a `thread.opened {device}` event on it (V0.round-measure).
 
 ## Quota (SPEC 0.5 V0.44)
 

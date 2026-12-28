@@ -19,6 +19,7 @@ import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import type { useNavHistory } from "./app-history.tsx";
+import { fromRound } from "../api/origin.ts";
 
 const ROUND_KEY = "fyr.round";
 const NONE: ReadonlyMap<string, Thread> = new Map();
@@ -168,13 +169,16 @@ export function useRoundActions(
     if (roundOn && !phone && !isDeskEntry(history.state)) recordRoute({ kind: "round" }, "auto");
   }, [roundOn, phone]);
 
+  const id = roundThread?.id;
+
   /** The owner's answer to the card in view. What no longer waits, or is on its way already, sends nothing. */
   const act = async (fn: () => Promise<boolean>): Promise<boolean> => {
     if (!key || goneRef.current || roundRef.current?.at !== key || roundRef.current.sent.includes(key)) return false;
     setRound((r) => r && roundSent(r, key));
     let ok = false;
     try {
-      ok = await fn();
+      // V0.round-measure: the commands this answer sends say they came from the Round.
+      ok = await fromRound([id, roundThread?.goal?.id ?? (id ? goalOf.get(id)?.id : undefined)], fn);
     } finally {
       setRound((r) => r && (ok ? roundAnswered(r, key) : roundRefused(r, key)));
     }
@@ -191,7 +195,7 @@ export function useRoundActions(
     const took: string[] = [];
     for (const m of list) {
       const d = currentDecision(m.thread);
-      if (!d || !(await answers.mergeOne(m.thread.id, d).catch(() => false))) continue;
+      if (!d || !(await fromRound([m.thread.id], () => answers.mergeOne(m.thread.id, d)).catch(() => false))) continue;
       took.push(m.item.key);
       setRound((r) => r && roundAnswered(r, m.item.key));
     }
@@ -199,7 +203,6 @@ export function useRoundActions(
     setRound((r) => r && leaveBatch(r, took, new Set([...gones(mergesRef.current)].filter((k) => !took.includes(k)))));
   };
 
-  const id = roundThread?.id;
   const toThread = (thread: string, tab?: string, from = false) => {
     if (from) roundFromRef.current = thread;
     if (phoneRef.current) navGo({ screen: { name: "thread", id: thread, ...(tab ? { tab } : {}) }, sheet: null });

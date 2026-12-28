@@ -50,6 +50,7 @@ import (
 
 type Server struct {
 	Engine  *engine.Engine
+	opens   opens        // what each device shows, so a focus beat writes thread.opened once per visit (opened.go)
 	MCP     http.Handler // agents' MCP endpoint; optional
 	BuildID string
 	// ID is this install's key id (decision 0026), in the state.
@@ -1193,7 +1194,8 @@ func (s *Server) boardVisit(w http.ResponseWriter, r *http.Request) {
 	api.WriteJSON(w, 200, map[string]any{"seenAt": seen})
 }
 
-// focus takes a front's presence beat for one of this host's threads: {device} raises its CPU weight, {device, off} drops it.
+// focus takes a front's presence beat for one of this host's threads: {device} raises its CPU weight, {device, off} drops it;
+// the first beat of a visit also writes a thread.opened event (V0.round-measure).
 func (s *Server) focus(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Device string `json:"device"`
@@ -1212,6 +1214,12 @@ func (s *Server) focus(w http.ResponseWriter, r *http.Request) {
 	if s.Focus != nil {
 		s.Focus(b.Device, r.PathValue("id"), !b.Off)
 	}
+	// V0.round-measure: the first beat of a visit is a thread.opened event.
+	actor, front := "", ""
+	if p, ok := principal.From(r.Context()); ok {
+		actor, front = string(p.Kind)+":"+p.ID, p.Front
+	}
+	s.threadShown(b.Device, r.PathValue("id"), !b.Off, actor, front)
 	w.WriteHeader(http.StatusNoContent)
 }
 

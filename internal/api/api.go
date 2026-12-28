@@ -21,6 +21,9 @@ type Cmd struct {
 	Action    string    `json:"action"`
 	ThreadID  string    `json:"threadId,omitempty"`
 	Args      core.Args `json:"args,omitempty"`
+	// Origin is the screen the owner answered on (V0.round-measure): "round",
+	// or empty. The command's event records it.
+	Origin string `json:"origin,omitempty"`
 }
 
 type Reply struct {

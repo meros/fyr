@@ -21,6 +21,7 @@ import { decodeChanges, decodeFilePatch } from "../features/changes/changes.ts";
 import { parsePlan } from "../features/thread/handover.ts";
 import { failed, newCommandId, UNREACHABLE, type Api, type PushReply, type Result } from "./contract.ts";
 import { createStreamController } from "./stream.ts";
+import { commandOrigin } from "./origin.ts";
 
 /** A command may run git or start a worktree before it answers; its tries are bounded by this, each. */
 const COMMAND_TIMEOUT_MS = 60_000;
@@ -63,10 +64,10 @@ export function createHttpApi(): Api {
     }
   };
 
-  const post = async (path: string, action: string, threadId: string | undefined, args: Record<string, unknown> | undefined): Promise<CommandReply> => {
+  const post = async (path: string, action: string, threadId: string | undefined, args: Record<string, unknown> | undefined, origin?: string): Promise<CommandReply> => {
     // One commandId for every try: the host applies it once (I7), so a restart during a deploy is ridden out
     // (SPEC 0.5 V0.13).
-    const body = { commandId: newCommandId(), action, threadId, args: args ?? {} };
+    const body = { commandId: newCommandId(), action, threadId, args: args ?? {}, ...(origin ? { origin } : {}) };
     let reply: CommandReply = failed(UNREACHABLE);
     const { gaveUp } = await sendWithRetry(
       async () => {
@@ -134,7 +135,8 @@ export function createHttpApi(): Api {
     reconnect: () => stream.reconnect(),
     async command(host, action, threadId, args) {
       // The host knows its own ids: the refs of its records go out bare, and the ids in the reply come back as refs.
-      const r = await post(hostPath(host, "/command"), action, threadId ? bare(host, threadId) : threadId, unrefDeep(host, args));
+      const origin = commandOrigin(action, threadId, args); // V0.round-measure: read with the refs, before they go out bare
+      const r = await post(hostPath(host, "/command"), action, threadId ? bare(host, threadId) : threadId, unrefDeep(host, args), origin);
       if (!r.ok) return r;
       return {
         ...r,

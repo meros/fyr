@@ -26,7 +26,11 @@ func (e *Engine) CommandAs(c api.Cmd, actor, front string) api.Reply {
 	if c.CommandID == "" {
 		return api.Reply{Error: "commandId is required", Status: 400}
 	}
-	return e.submit(core.Input{Source: core.FromOwner, Kind: c.Action, Thread: c.ThreadID, Args: c.Args, CmdID: c.CommandID, Actor: actor, Front: front})
+	origin := ""
+	if c.Origin == core.OriginRound { // any other value is dropped: an older or newer client still gets its command
+		origin = c.Origin
+	}
+	return e.submit(core.Input{Source: core.FromOwner, Kind: c.Action, Thread: c.ThreadID, Args: c.Args, CmdID: c.CommandID, Actor: actor, Front: front, Origin: origin})
 }
 
 // submit sends a command's Input down the one path: the owner's commands

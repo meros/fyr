@@ -791,7 +791,7 @@ type GrantBody = { coordinator: EntityId;
 Before and after each run, the `git` module writes the worktree's full tree to `refs/fyr/checkpoints/<entityId>/<runId>/{before,after}`. It uses a temporary index. These checkpoints make `thread.fork` at a run, rollback and replay possible. Built: the Changes tab reads git directly (V0.25, V0.65).
 
 ### 3.11 User presence
-Built (V0.20, V0.54): a client that shows a thread while its page is visible sends `POST /api/front/presence {host, threadId, device}` every 20 s; the front counts the thread as watched for 45 s and sends no push for it.
+Built (V0.20, V0.54): a client that shows a thread while its page is visible sends `POST /api/front/presence {host, threadId, device}` every 20 s; the front counts the thread as watched for 45 s and sends no push for it. The front forwards each beat to the thread's host (V0.85); the first beat of a device's visit to a thread, a beat for another thread or one after 2 minutes without a beat, makes the host write one `thread.opened {device}` event on it, which changes no record and reaches no agent (V0.round-measure).
 
 **Post-v1** (presence per device):
 - **Per device.** Each client reports `user.presence(state: "active" | "inactive" | "away")` for its own device to every connected host. A client reports at most once a minute, and on each change.
@@ -2237,6 +2237,7 @@ Your move answered one card at a time, in place. One component on both fronts (t
 - **The thread.** Each card opens its thread on the tab that holds it; Back, `Esc` or an answer there returns to the same place in the round.
 - **The end.** "That was all", what still moves and the next wake-up (as All clear, 13.6), or how many were put off with Go on. Without an answer from Fyr it is Host unreachable.
 - The round is kept in the tab's session, so a reload for a new build keeps it. Nothing in it is written by a model.
+- **Measured (V0.round-measure).** Every command an answer in the round sends carries `origin: "round"`, which its event records; a device that starts showing a thread writes `thread.opened` (3.11). Together they count the thread switches per answered card.
 - **Goals (V0.goals-client).** Threads of one open goal are grouped by the goal instead of by project, and their cards name it. A goal has two cards of its own (3.19): **Finish**, when the host offers it ("<goal> is done", its points, and what Finish settles; Finish or Not yet; its threads' own settle offers have no card while it is offered), and **Check**, for an owner's check whose turn it is (It is done, or Open the goal). Both are known by the goal and what is asked.
 
 ### 13.6b Goals (V0.goals-client, 3.19, decision 0050)

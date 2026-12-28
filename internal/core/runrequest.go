@@ -522,6 +522,9 @@ func withActor(ev map[string]any, in Input) map[string]any {
 			ev["front"] = in.Front
 		}
 	}
+	if in.Origin != "" {
+		ev["origin"] = in.Origin
+	}
 	return ev
 }
 
