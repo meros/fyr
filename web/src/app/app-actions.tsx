@@ -6,7 +6,7 @@ import { useRef } from "preact/hooks";
 import { useLive } from "./latest.ts";
 import type { Thread } from "../state/types/thread.ts";
 import { resumeHeld } from "../features/snooze-quiet/hold.ts";
-import { bulkSettle, bulkSettleText, sectionOf } from "../features/inbox/inbox-order.ts";
+import { bulkSettle, bulkSettleText, groupOf, sectionOf } from "../features/inbox/inbox-order.ts";
 import { afterSettle } from "../features/inbox/selection.ts";
 import { leaveAfterHost } from "../features/thread/leave.ts";
 import { closeView, markedUnseen, openView } from "../state/seen.ts";
@@ -119,8 +119,6 @@ export function useThreadActions(
     if (phoneRef.current) return;
     const cur = routeRef.current;
     if (cur.kind === "thread" && (roundFromRef.current === cur.id || goalFromRef.current?.thread === cur.id) && ids.includes(cur.id)) return closeThread();
-    // V0.goals-client: a goal's row stays when one of its threads leaves; the goal's page is the place to go on from.
-    if (cur.kind === "thread" && ids.includes(cur.id) && isGoalId(selRef.current)) return navigateRoute({ kind: "goal", id: selRef.current! });
     const to = afterSettle(orderRef.current, selRef.current, ids, walkRowsRef.current);
     if (to === "stay") return;
     if (to === "home") return cur.kind === "thread" ? closeThread() : setLastOpen(null);
@@ -163,8 +161,11 @@ export function useThreadActions(
     let ids = [...picked];
     const sweep = !ids.length; // V0.189: the marked row's whole section; picked rows are the owner's explicit choice
     if (sweep && sel) {
+      // V0.workspace-section: a row of a workspace is in its group, not in a section
+      const at = groupOf(sec, sel);
       const k = sectionOf(store.threads[sel] ?? selRow);
-      if (k) ids = sec[k].map((t) => t.id);
+      if (at) ids = [...sec.groups[at.goal].members, ...sec.groups[at.goal].rest].map((t) => t.id);
+      else if (k) ids = sec[k].map((t) => t.id);
     }
     setPicked(new Set());
     return leaveAfterHost(settleBulk(ids, { sweep }), leaveGone);

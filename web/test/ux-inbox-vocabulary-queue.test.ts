@@ -42,12 +42,13 @@ test("Pillar 3.1: the linear sections match g1–g6 and no section closes by its
   assert.deepEqual(
     SECTIONS.map((s) => [s.g, s.key, s.label]),
     [
-      [1, "needs", "Your move"],
-      [2, "stopped", "Stopped"],
-      [3, "seen", "Finished"],
-      [4, "working", "Moving without you"],
-      [5, "snoozed", "Snoozed"],
-      [6, "settled", "Settled"],
+      ["1", "needs", "Your move"],
+      ["w", "workspaces", "Workspaces"],
+      ["2", "stopped", "Stopped"],
+      ["3", "seen", "Finished"],
+      ["4", "working", "Moving without you"],
+      ["5", "snoozed", "Snoozed"],
+      ["6", "settled", "Settled"],
     ],
   );
   for (const gone of ["AUTO_HIDE_MS", "AUTO_HIDE_SECTIONS", "hideStep", "hideClocks"]) assert.deepEqual(used(gone), [], `${gone}: Snoozed and Settled no longer close after 10 s`);

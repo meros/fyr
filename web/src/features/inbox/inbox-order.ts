@@ -6,19 +6,21 @@ import type { QueueEntry } from "./slot-queue.ts";
 import { isAvailable, ts } from "../../state/store.ts";
 import type { AttentionState, Thread } from "../../state/types/thread.ts";
 
-export type SectionKey = "needs" | "stopped" | "seen" | "working" | "snoozed" | "settled";
+export type SectionKey = "needs" | "workspaces" | "stopped" | "seen" | "working" | "snoozed" | "settled";
 
 /** V0.your-move, V0.ux-inbox-vocabulary-queue: linear sections whose visual order matches g1–g6.
  *  V0.hold-and-stopped: Stopped holds the threads that ended with nothing Fyr can see them wait for and no word from the
  *  agent of what it delivered; Finished only those whose agent reported a delivery. Finished merges unread and seen (unread sorted first with bold title + unread dot, then seen); Moving without you
  *  holds running, waiting and queued threads (V0.queue-in-moving). */
-export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState | "stopped"; g?: number }[] = [
-  { key: "needs", label: "Your move", short: "Yours", state: "asking", g: 1 },
-  { key: "stopped", label: "Stopped", short: "Stopped", state: "stopped", g: 2 },
-  { key: "seen", label: "Finished", short: "Finished", state: "seen", g: 3 },
-  { key: "working", label: "Moving without you", short: "Moving", state: "working", g: 4 },
-  { key: "snoozed", label: "Snoozed", short: "Snoozed", state: "snoozed", g: 5 },
-  { key: "settled", label: "Settled", short: "Settled", state: "settled", g: 6 },
+export const SECTIONS: { key: SectionKey; label: string; short: string; state: AttentionState | "stopped" | "workspaces"; g: string }[] = [
+  { key: "needs", label: "Your move", short: "Yours", state: "asking", g: "1" },
+  // V0.workspace-section: drawn only while there is an open workspace; `gw`, so that g1–g6 stay where the fingers know them.
+  { key: "workspaces", label: "Workspaces", short: "Spaces", state: "workspaces", g: "w" },
+  { key: "stopped", label: "Stopped", short: "Stopped", state: "stopped", g: "2" },
+  { key: "seen", label: "Finished", short: "Finished", state: "seen", g: "3" },
+  { key: "working", label: "Moving without you", short: "Moving", state: "working", g: "4" },
+  { key: "snoozed", label: "Snoozed", short: "Snoozed", state: "snoozed", g: "5" },
+  { key: "settled", label: "Settled", short: "Settled", state: "settled", g: "6" },
 ];
 
 // ---- sections and order ----
@@ -86,7 +88,45 @@ function compareSeen(a: Thread, b: Thread): number {
 
 /** Each section's threads, pinned ones included (counts and badges follow attention), and `pinned`: the pinned threads
  * in the normal order (section order, then the section's own order), which the lists draw above every section (V0.104). */
-export type Sections = Record<SectionKey, Thread[]> & { pinned: Thread[] };
+export type Sections = Record<SectionKey, Thread[]> & { pinned: Thread[]; /** V0.workspace-section: what is behind each row of `workspaces`, by its id */ groups: Readonly<Record<string, WorkspaceGroup>> };
+
+/** V0.workspace-section: an open workspace's threads by where the list draws them, each in one place. The order is the one
+ *  they joined the workspace in, so no thread's news moves a row. */
+export interface WorkspaceGroup {
+  /** rows of the group: what moves, is on hold or stopped */
+  members: Thread[];
+  /** behind the group's last line: finished, snoozed and settled */
+  rest: Thread[];
+  /** in the Pinned block */
+  pinned: Thread[];
+  /** how many cards of Your move are the workspace's: its threads', and its own */
+  yours: number;
+  /** found by the search by their own words, so drawn as rows of their own sections */
+  lone: number;
+}
+
+/** What `sections` cannot read from the threads themselves about the workspaces' members. */
+export interface Grouping {
+  /** the search found these by their own words: they are not put behind a fold */
+  lone?: ReadonlySet<string>;
+  /** their settle offer is answered by their workspace's Close (round.ts `finishCovers`): no row of their own in Your move */
+  covered?: ReadonlySet<string>;
+}
+
+/** The key of a group's last line among the unfolded ones: the finished threads unfold apart from the group. */
+export const restKey = (goalId: string): string => `${goalId}#rest`;
+
+/** The group that holds a thread as a row, and whether it is behind the group's last line. */
+export function groupOf(sec: Pick<Sections, "groups">, id: string | null): { goal: string; rest: boolean; thread: Thread } | null {
+  if (!id) return null;
+  for (const goal in sec.groups) {
+    const g = sec.groups[goal];
+    const member = g.members.find((t) => t.id === id);
+    const thread = member ?? g.rest.find((t) => t.id === id);
+    if (thread) return { goal, rest: !member, thread };
+  }
+  return null;
+}
 
 /** Sections that show only their header line until opened (the design draws Snoozed and Settled this way). */
 export const COLLAPSED_BY_DEFAULT: SectionKey[] = ["snoozed", "settled"];
@@ -134,6 +174,7 @@ export function unpinned(list: Thread[]): Thread[] {
  *  (`state: "done"`) and seen (`state: "seen"`) threads, with unread sorted first. V0.hold-and-stopped: the host sends a
  *  stopped thread in section "seen" with the group "stopped", so an older client still shows it. */
 export function sectionOf(t: Thread): SectionKey | null {
+  if (t.goal) return t.goalAsk ? "needs" : "workspaces";
   switch (t.attention?.section) {
     case "seen":
       return t.attention.group === "stopped" ? "stopped" : "seen";
@@ -147,6 +188,12 @@ export function sectionOf(t: Thread): SectionKey | null {
   }
 }
 
+/** The row's own key in the list: a workspace that asks has two rows, its fixed one and its ask in Your move. */
+export const rowKey = (t: Thread): string => (t.goalAsk ? `ask:${t.id}` : t.id);
+
+/** The section a row is drawn in, for the list's motion: a workspace's fixed row never leaves its own. */
+export const rowSection = (t: Thread): string => (t.goal && !t.goalAsk ? "workspaces" : t.attention.section);
+
 /** The threads the hosts' heavy-job queues hold (waiting for room or to grow their slot), by id. */
 export function queuedIds(queue: readonly QueueEntry[]): Set<string> {
   return new Set(queue.filter((e) => !e.priority).map((e) => e.owner));
@@ -159,15 +206,42 @@ export function queuedIds(queue: readonly QueueEntry[]): Set<string> {
  *  V0.stable-groups: `arrivals` (still-list.ts) is when each thread came into its group: Your move (inside each group),
  *  Moving and unread rows in Finished are oldest first by that time, so a new row goes last and later activity does not
  *  move a row. V0.ux-inbox-vocabulary-queue: Finished sorts unread rows first (by arrival), followed by seen rows (by seenAt). */
-export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}): Sections {
-  const out: Sections = { needs: [], stopped: [], seen: [], working: [], snoozed: [], settled: [], pinned: [] };
+export function sections(threads: Record<string, Thread>, queue: readonly QueueEntry[] = [], arrivals: Readonly<Record<string, Arrival>> = {}, grouping: Grouping = {}): Sections {
+  const groups: Record<string, WorkspaceGroup> = {};
+  const out: Sections = { needs: [], workspaces: [], stopped: [], seen: [], working: [], snoozed: [], settled: [], pinned: [], groups };
+  // V0.workspace-section: a workspace's row takes its threads out of the sections, but for those that wait for the owner,
+  // the pinned ones and those a search found.
+  const home = new Map<string, WorkspaceGroup>();
+  const place = new Map<string, number>();
+  for (const id in threads) {
+    const t = threads[id];
+    if (!t.goal || t.goalAsk) continue;
+    const g = (groups[t.id] = { members: [], rest: [], pinned: [], yours: 0, lone: 0 });
+    for (const x of t.goal.threads) if (!home.has(x)) home.set(x, g), place.set(x, place.size);
+  }
   const queued = queue.length ? queuedIds(queue) : null;
   for (const id in threads) {
     const t = threads[id];
     const k = sectionOf(t);
-    if (k && k !== "needs" && queued?.has(t.id)) out.working.push(t);
-    else if (k) out[k].push(t);
+    if (!k) continue;
+    const at = k !== "needs" && k !== "workspaces" && queued?.has(t.id) ? "working" : k;
+    const g = t.goal ? undefined : home.get(t.id);
+    if (g && !isPinned(t)) {
+      const covered = at === "needs" && !!grouping.covered?.has(t.id);
+      if (at === "needs" && !covered) g.yours++;
+      else if (!covered && grouping.lone?.has(t.id)) g.lone++;
+      else {
+        (at === "working" || at === "stopped" ? g.members : g.rest).push(t);
+        continue;
+      }
+    } else if (g) g.pinned.push(t);
+    if (t.goalAsk && groups[t.id]) groups[t.id].yours++;
+    out[at].push(t);
   }
+  const joined = (a: Thread, b: Thread) => place.get(a.id)! - place.get(b.id)!;
+  for (const id in groups) groups[id].members.sort(joined), groups[id].rest.sort(joined);
+  const born = (t: Thread) => ts(t.createdAt);
+  if (out.workspaces.length > 1) out.workspaces.sort((a, b) => born(a) - born(b) || compareId(a.id, b.id));
   const byArrival = compareArrival(arrivals);
   if (out.needs.length > 1) out.needs.sort(compareNeeds(arrivals));
   const unreadFirst = (a: Thread, b: Thread): number => {
@@ -189,9 +263,12 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
   return out;
 }
 
-/** Flat order used by j/k: the pinned threads, then the fixed section order. A limit counts a section's unpinned rows. */
-export function flatOrder(sec: Sections, limits?: Partial<Record<SectionKey, number>>): string[] {
+/** Flat order used by j/k: the pinned threads, then the fixed section order. A limit counts a section's unpinned rows.
+ *  V0.workspace-section: under a workspace's row its threads, when `unfolded` has it (left out: all of them). A workspace that
+ *  asks something of its own is in it once, at its row in Your move. */
+export function flatOrder(sec: Sections, limits?: Partial<Record<SectionKey, number>>, unfolded?: ReadonlySet<string>): string[] {
   const ids: string[] = [];
+  const asks = new Set((limits?.needs ?? Infinity) > 0 ? sec.needs.filter((t) => t.goalAsk).map((t) => t.id) : []);
   for (let i = 0; i < sec.pinned.length; i++) ids.push(sec.pinned[i].id);
   for (let i = 0; i < SECTIONS.length; i++) {
     const key = SECTIONS[i].key;
@@ -201,10 +278,17 @@ export function flatOrder(sec: Sections, limits?: Partial<Record<SectionKey, num
     let added = 0;
     for (let j = 0; j < list.length && added < lim; j++) {
       const t = list[j];
-      if (!isPinned(t)) {
+      if (isPinned(t)) continue;
+      added++;
+      if (key !== "workspaces") {
         ids.push(t.id);
-        added++;
+        continue;
       }
+      if (!asks.has(t.id)) ids.push(t.id);
+      if (unfolded && !unfolded.has(t.id)) continue;
+      const g = sec.groups[t.id];
+      for (const x of g?.members ?? []) ids.push(x.id);
+      if (!unfolded || unfolded.has(restKey(t.id))) for (const x of g?.rest ?? []) ids.push(x.id);
     }
   }
   return ids;

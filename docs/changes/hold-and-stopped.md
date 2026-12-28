@@ -1,5 +1,7 @@
 # V0.hold-and-stopped: a paused thread is on hold and says who holds it, and Finished holds only threads whose agent said what it delivered
 
+*Amended by V0.workspace-section: a workspace's threads on hold or stopped are in its group, with Resume all there.*
+
 → SPEC 3.20 (new), 5.12, 5.14, 6.1, 6.2a, 7.4, 13.1 U1. *Amends V0.thread-claims (a thread with no claim left is no longer finished by that alone), V0.ux-inbox-vocabulary-queue (1) (six sections, `g1` to `g6`), V0.delivered, V0.settle-subgroup and V0.189 (what Settle all takes), V0.row-group-code (two more group codes), V0.settle-merge-fixes (4).*
 
 **The cause.** Finished meant "Fyr found nothing this thread waits for". A pause was only words: when a lead's agent, told by the owner to pause, wrote "stop and wait" to a dozen threads, each stopped, had no claim left and went to Finished, one press of Settle all away from being put away. The pause message even armed the settle: a message of another agent to a settled thread arms "settle when done", so a thread that had just been told to wait settled itself when the reply was written.

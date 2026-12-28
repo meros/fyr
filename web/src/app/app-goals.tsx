@@ -5,7 +5,7 @@
 import { createContext } from "preact";
 import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
 import { useLatest, useLive } from "./latest.ts";
-import { finishPlan, goalOffer, isGoalId, parseTryError, type Goal, type GoalPoint, type GoalRule, type InboxView, type TryProblem } from "../features/goals/goals.ts";
+import { finishPlan, goalOffer, isGoalId, parseTryError, type Goal, type GoalPoint, type GoalRule, type TryProblem } from "../features/goals/goals.ts";
 import { commitPrompt } from "../features/goals/ship.ts";
 import { hostDisplayName, type HostLiveSlot, type Stack, type StackProject } from "../features/projects/stacks.ts";
 import type { HostId } from "../state/hostid.ts";
@@ -23,9 +23,6 @@ export interface GoalsShell {
   liveSlots: readonly HostLiveSlot[];
   /** the workspace each thread is in */
   of: ReadonlyMap<string, Goal>;
-  /** null: no open workspace, so the inbox has no switch */
-  view: InboxView | null;
-  setView(v: InboxView): void;
   /** V0.workspace-core: whether `hostId` advertises capabilities.workspaces for multi-project / owner-led commands */
   canWorkspaces(hostId: HostId): boolean;
   /** open a workspace's page */
@@ -91,8 +88,6 @@ const NONE: GoalsShell = {
   stacks: [],
   liveSlots: [],
   of: new Map(),
-  view: null,
-  setView: () => {},
   canWorkspaces: () => false,
   open: () => {},
   openStack: () => {},
@@ -155,11 +150,11 @@ export function goalMenuEntries(g: Goal, where: "row" | "page" = "row"): MenuEnt
 }
 
 export function useGoalActions(
-  c: Pick<ReturnType<typeof useAppState>, "api" | "store" | "fullStore" | "cmds" | "phoneRef" | "modalStack" | "goalOf" | "inboxView" | "setInboxView" | "route" | "nav" | "phone" | "goalFromRef"> &
+  c: Pick<ReturnType<typeof useAppState>, "api" | "store" | "fullStore" | "cmds" | "phoneRef" | "modalStack" | "goalOf" | "route" | "nav" | "phone" | "goalFromRef"> &
     Pick<ReturnType<typeof useNavHistory>, "navGo" | "navRef" | "navBack"> &
     Pick<ReturnType<typeof useThreadActions>, "navigateRoute" | "goHome" | "openSettings">,
 ) {
-  const { api, store, fullStore, cmds, phoneRef, modalStack, goalOf, inboxView, setInboxView, route, nav, phone, goalFromRef, navGo, navRef, navBack, navigateRoute, goHome, openSettings } = c;
+  const { api, store, fullStore, cmds, phoneRef, modalStack, goalOf, route, nav, phone, goalFromRef, navGo, navRef, navBack, navigateRoute, goHome, openSettings } = c;
   const storeRef = useLive(store);
   const fullRef = useLive(fullStore);
   const routeRef = useLive(route);
@@ -310,7 +305,6 @@ export function useGoalActions(
   };
 
   const acts = {
-    setView: useLatest(setInboxView),
     canWorkspaces: useLatest(canWorkspaces),
     open: useLatest(open),
     openStack: useLatest(openStack),
@@ -428,8 +422,8 @@ export function useGoalActions(
     unsettle: useLatest((thread: string) => void cmds.run("thread.unsettle", [thread])),
     noOffer: useLatest((thread: string) => void cmds.run("thread.noGoalOffer", [thread])),
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the steps keep their identity (useLatest); a screen draws again when the goals, stacks, liveSlots or view change
-  const shell = useMemo<GoalsShell>(() => ({ goals: store.goals, stacks: fullStore.stacks, liveSlots: fullStore.liveSlots, of: goalOf, view: inboxView, ...acts }), [store.goals, fullStore.stacks, fullStore.liveSlots, goalOf, inboxView]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the steps keep their identity (useLatest); a screen draws again when the goals, stacks or liveSlots change
+  const shell = useMemo<GoalsShell>(() => ({ goals: store.goals, stacks: fullStore.stacks, liveSlots: fullStore.liveSlots, of: goalOf, ...acts }), [store.goals, fullStore.stacks, fullStore.liveSlots, goalOf]);
 
   const goalById = (id: string | null | undefined): Goal | undefined => (isGoalId(id) ? store.goals.find((g) => g.id === id) : undefined);
   return { goalsShell: shell, goalById };

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activeFilters, applyFilters, clickHost, filterEmpty, inView, threadHost, toggleHost, type FilterSel } from "../src/features/inbox/filters.ts";
-import { decodeGoals, foldGoals } from "../src/features/goals/goals.ts";
+import { decodeGoals, goalsInView } from "../src/features/goals/goals.ts";
 import { boardFilterView, boardItems } from "../src/features/changes/board.ts";
 import { linkProjects } from "../src/features/projects/projects.ts";
 import { parseJson, strings } from "../src/api/decode.ts";
@@ -190,13 +190,12 @@ test("V0.workspace-ux: Link-aware ScopeFilterBar keeps workspace projects active
   const chips = activeFilters({ threads: all, projects: linked, hosts: hs, sel: S(), open: {}, now: NOW, goals: [ws] });
   assert.ok(chips.projects.some((c) => c.project.name === "acme-wm"), "acme-wm stays active via open workspace projects[]");
 
-  // Filtering by host-b's linked member of acme-wm includes the cross-project Lead in All threads.
+  // Filtering by host-b's linked member of acme-wm includes the cross-project Lead.
   const filtered = applyFilters(all, S([], "host-b/p_wm"), linked, [ws]);
   assert.deepEqual(Object.keys(filtered), [lead.id]);
 
-  // Filtering in Grouped shows the workspace including acme-wm (Link-aware).
-  const grouped = foldGoals(filtered, [ws], all, undefined, { project: "host-b/p_wm", projects: linked, hostsOff: [] });
-  assert.ok(grouped[ws.id], "workspace shows in Grouped when its projects[] includes the filtered linked project");
+  // The workspace that includes acme-wm shows (Link-aware).
+  assert.deepEqual(goalsInView(filtered, [ws], all, { project: "host-b/p_wm", projects: linked, hostsOff: [] }).map((g) => g.id), [ws.id]);
 
   // ChangesBoard Workspace filter narrows changes to that workspace and exposes Workspace chips in ScopeFilterBar.
   const baseView = { hosts: chips.hosts, projects: chips.projects, sel: S(), toggleHost: () => {}, setProject: () => {}, clear: () => {}, empty: null };

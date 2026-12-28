@@ -22,8 +22,17 @@ export function stateClass(s: AttentionState): string {
   return CLS[s] ?? "";
 }
 
-function shape(s: AttentionState | "stopped") {
+function shape(s: AttentionState | "stopped" | "workspaces") {
   switch (s) {
+    case "workspaces":
+      return (
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="2" width="4.8" height="4.8" rx="1" />
+          <rect x="9.2" y="2" width="4.8" height="4.8" rx="1" />
+          <rect x="2" y="9.2" width="4.8" height="4.8" rx="1" />
+          <rect x="9.2" y="9.2" width="4.8" height="4.8" rx="1" />
+        </g>
+      );
     case "asking":
       return (
         <>
@@ -84,10 +93,11 @@ function shape(s: AttentionState | "stopped") {
 }
 
 /** `stopped` (V0.hold-and-stopped) is the section's own icon, in the ink of a seen thread; the rows in it keep the dot or
- *  the square that says unread or seen. */
-export function StateIcon({ state, size = 16 }: { state: AttentionState | "stopped"; size?: number }) {
+ *  the square that says unread or seen. `workspaces` (V0.workspace-section) is that section's, and a workspace's mark. */
+export function StateIcon({ state, size = 16 }: { state: AttentionState | "stopped" | "workspaces"; size?: number }) {
+  const own = state === "stopped" || state === "workspaces";
   return (
-    <svg class={`ic ${stateClass(state === "stopped" ? "seen" : state)}`} width={size} height={size} viewBox="0 0 16 16" aria-label={state === "stopped" ? "Stopped" : stateLabel(state)} role="img">
+    <svg class={`ic ${stateClass(own ? "seen" : state)}`} width={size} height={size} viewBox="0 0 16 16" aria-label={state === "stopped" ? "Stopped" : state === "workspaces" ? "Workspaces" : stateLabel(state)} role="img">
       {shape(state)}
     </svg>
   );

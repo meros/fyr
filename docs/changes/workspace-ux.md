@@ -1,5 +1,7 @@
 # V0.workspace-ux: phone-first 3-tab Workspace UX, multi-project New, and Link-aware filters
 
+*Amended by V0.workspace-section: the inbox row's second line says where its threads are, and there is no Grouped / All threads.*
+
 Implements Phase 3 of decision 0054 (`docs/decisions/0054-workspaces-and-stacks.md`) across desktop and phone in sync (`SPEC 13.6b`, `13.8`, `U26`).
 
 **Situations addressed (`docs/INFORMATION.md`):**
