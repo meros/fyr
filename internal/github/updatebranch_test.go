@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/meros/fyr/internal/core"
 )
@@ -111,11 +112,15 @@ func TestUpdateBranchErrors(t *testing.T) {
 			},
 		},
 		{
-			name:     "already up to date returns current head",
-			node:     `{"data":{"repository":{"pullRequest":{"id":"PR_1","state":"OPEN","headRefOid":"` + headA + `","mergeable":"MERGEABLE"}}}}`,
-			mutOut:   `{"errors":[{"message":"Pull request branch is already up to date."}]}`,
-			mutErr:   errors.New("gh api: exit status 1"),
-			wantHead: headA,
+			name:   "already up to date returns error",
+			node:   `{"data":{"repository":{"pullRequest":{"id":"PR_1","state":"OPEN","headRefOid":"` + headA + `","mergeable":"MERGEABLE"}}}}`,
+			mutOut: `{"errors":[{"message":"Pull request branch is already up to date."}]}`,
+			mutErr: errors.New("gh api: exit status 1"),
+			checkErr: func(t *testing.T, err error) {
+				if !BranchAlreadyUpToDate(err) || !errors.Is(err, ErrAlreadyUpToDate) {
+					t.Fatalf("err = %v, want ErrAlreadyUpToDate", err)
+				}
+			},
 		},
 		{
 			name:   "workflow scope refusal learned",
@@ -157,4 +162,74 @@ func TestUpdateBranchErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// SPEC 8.4: when updatePullRequestBranch succeeds without error yet returns
+// the pre-update headRefOid (async merge commit creation or read-replica lag),
+// UpdateBranch polls prNodeQuery briefly to observe the new merge commit, and
+// returns (oldHead, nil) distinct from an explicit already-up-to-date error if
+// it has not surfaced yet.
+func TestUpdateBranchPollsStaleHeadAfterMutation(t *testing.T) {
+	old := branchUpdateBackoff
+	branchUpdateBackoff = []time.Duration{0, 0, 0}
+	t.Cleanup(func() { branchUpdateBackoff = old })
+
+	const (
+		url     = "https://github.com/acme/app/pull/19"
+		oldHead = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		newHead = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	)
+
+	t.Run("observes new head on follow-up read", func(t *testing.T) {
+		gc := testClient()
+		reads := 0
+		gh := func(_ context.Context, args ...string) ([]byte, error) {
+			joined := strings.Join(args, " ")
+			switch {
+			case strings.Contains(joined, "api -i user"):
+				return []byte("HTTP/2.0 200 OK\r\n\r\n{}"), nil
+			case strings.Contains(joined, "pullRequest(number: $number)"):
+				reads++
+				head := oldHead
+				if reads >= 3 {
+					head = newHead
+				}
+				return []byte(`{"data":{"repository":{"pullRequest":{"id":"PR_19","state":"OPEN","headRefOid":"` + head + `","mergeable":"MERGEABLE"}}}}`), nil
+			case strings.Contains(joined, "updatePullRequestBranch"):
+				return []byte(`{"data":{"updatePullRequestBranch":{"pullRequest":{"headRefOid":"` + oldHead + `"}}}}`), nil
+			default:
+				return nil, errors.New("unexpected call: " + joined)
+			}
+		}
+		got, err := gc.updateBranch(context.Background(), gh, url, oldHead)
+		if err != nil || got != newHead {
+			t.Fatalf("updateBranch = (%q, %v), want (%q, nil) (reads=%d)", got, err, newHead, reads)
+		}
+	})
+
+	t.Run("returns old head without error when async update has not surfaced yet", func(t *testing.T) {
+		gc := testClient()
+		reads := 0
+		gh := func(_ context.Context, args ...string) ([]byte, error) {
+			joined := strings.Join(args, " ")
+			switch {
+			case strings.Contains(joined, "api -i user"):
+				return []byte("HTTP/2.0 200 OK\r\n\r\n{}"), nil
+			case strings.Contains(joined, "pullRequest(number: $number)"):
+				reads++
+				return []byte(`{"data":{"repository":{"pullRequest":{"id":"PR_19","state":"OPEN","headRefOid":"` + oldHead + `","mergeable":"MERGEABLE"}}}}`), nil
+			case strings.Contains(joined, "updatePullRequestBranch"):
+				return []byte(`{"data":{"updatePullRequestBranch":{"pullRequest":{"headRefOid":"` + oldHead + `"}}}}`), nil
+			default:
+				return nil, errors.New("unexpected call: " + joined)
+			}
+		}
+		got, err := gc.updateBranch(context.Background(), gh, url, oldHead)
+		if err != nil || got != oldHead {
+			t.Fatalf("updateBranch = (%q, %v), want (%q, nil)", got, err, oldHead)
+		}
+		if wantReads := 1 + len(branchUpdateBackoff); reads != wantReads {
+			t.Fatalf("reads = %d, want %d", reads, wantReads)
+		}
+	})
 }

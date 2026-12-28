@@ -320,6 +320,18 @@ func (m *MergeTrain) updateStaleBranches(ctx context.Context) {
 			}
 
 		case err == nil:
+			// GitHub accepted updatePullRequestBranch without error yet still
+			// reported the pre-update headRefOid (async merge commit creation
+			// or read-replica lag). Keep BranchUpdate active so the next PR
+			// poll rebinds the merge ask instead of closing it as "the head moved".
+			m.markBranchSkip(first.key())
+			_ = m.applyBranchUpdate(first.Thread, core.BranchUpdateArgs{
+				PR: first.PR, OldHead: first.Head, Main: first.Main, Phase: core.BranchUpdateAccepted,
+			})
+			m.trainEngine.kickPR(first.Thread)
+			log.Printf("auto-merge: #%d (%s) branch update accepted; waiting for new head on next poll", first.Number, repo)
+
+		case github.BranchAlreadyUpToDate(err):
 			m.markBranchSkip(first.key())
 			_ = m.applyBranchUpdate(first.Thread, core.BranchUpdateArgs{
 				PR: first.PR, OldHead: first.Head, Main: first.Main, Phase: core.BranchUpdateAbort,

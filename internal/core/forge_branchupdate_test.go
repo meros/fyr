@@ -365,3 +365,137 @@ func TestStaleAutoMergeAsksFilters(t *testing.T) {
 		}
 	}
 }
+
+// SPEC 8.4: an accepted async branch update rebinds the merge ask as soon as
+// the PR poller observes the new merge commit (whether before or after
+// BranchUpdateAccepted arrives) and expires after BranchUpdateAcceptedTimeout
+// if no new head appears.
+func TestBranchUpdateAcceptedRebindsAndExpires(t *testing.T) {
+	t.Parallel()
+	const (
+		url     = "https://github.com/acme/app/pull/42"
+		oldHead = "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		newHead = "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+		mainSHA = "9999999ccccccccccccccccccccccccccccccccc"
+	)
+
+	t.Run("rebinds when poll observes new head after accepted", func(t *testing.T) {
+		now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+		th := stalePRThread(t, url, oldHead, mainSHA, now)
+		var err error
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindBranchUpdate, Thread: th.ID,
+			Args: BranchUpdateArgs{PR: url, OldHead: oldHead, Main: mainSHA, Phase: BranchUpdateStart},
+		}, now.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tAcc := now.Add(2 * time.Second)
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindBranchUpdate, Thread: th.ID,
+			Args: BranchUpdateArgs{PR: url, OldHead: oldHead, Main: mainSHA, Phase: BranchUpdateAccepted},
+		}, tAcc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !th.Changes[0].BranchUpdate.Accepted {
+			t.Fatalf("Accepted not set: %+v", th.Changes[0].BranchUpdate)
+		}
+		if chk := NextCheck(th, &View{}, tAcc); chk == nil || !chk.Equal(tAcc.Add(BranchUpdateAcceptedTimeout)) {
+			t.Fatalf("NextCheck = %v, want %v", chk, tAcc.Add(BranchUpdateAcceptedTimeout))
+		}
+
+		// Poll observes the async merge commit 100s later.
+		tPoll := tAcc.Add(100 * time.Second)
+		var res Result
+		th, _, res, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: th.ID,
+			Args: PR{
+				URL: url, Repo: "acme/app", Number: 42, State: PROpen,
+				Checks: ChecksPending, MergeState: "UNKNOWN", Head: newHead, Base: "main",
+				ChecksDone: 0, ChecksTotal: 2, CheckedAt: &tPoll,
+			},
+		}, tPoll)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(th.HeldAsks) != 1 || str(th.HeldAsks[0].Effect.Args["head"]) != newHead {
+			t.Fatalf("ask not rebound: dec=%d held=%+v", len(th.Decisions), th.HeldAsks)
+		}
+		if th.Changes[0].SettleOnLand == nil || wakes(res) {
+			t.Fatalf("settle=%+v wakes=%v", th.Changes[0].SettleOnLand, wakes(res))
+		}
+		u := th.Changes[0].BranchUpdate
+		if u == nil || u.From != "" || u.Accepted || u.Head != newHead || u.Count != 1 {
+			t.Fatalf("BranchUpdate after rebind = %+v", u)
+		}
+	})
+
+	t.Run("rebinds immediately if poll already observed new head before accepted", func(t *testing.T) {
+		now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+		th := stalePRThread(t, url, oldHead, mainSHA, now)
+		var err error
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindBranchUpdate, Thread: th.ID,
+			Args: BranchUpdateArgs{PR: url, OldHead: oldHead, Main: mainSHA, Phase: BranchUpdateStart},
+		}, now.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tPoll := now.Add(2 * time.Second)
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsGitHub), Kind: KindPRObserved, Thread: th.ID,
+			Args: PR{
+				URL: url, Repo: "acme/app", Number: 42, State: PROpen,
+				Checks: ChecksPending, MergeState: "UNKNOWN", Head: newHead, Base: "main",
+				ChecksDone: 1, ChecksTotal: 3, CheckedAt: &tPoll,
+			},
+		}, tPoll)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindBranchUpdate, Thread: th.ID,
+			Args: BranchUpdateArgs{PR: url, OldHead: oldHead, Main: mainSHA, Phase: BranchUpdateAccepted},
+		}, now.Add(3*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(th.HeldAsks) != 1 || str(th.HeldAsks[0].Effect.Args["head"]) != newHead {
+			t.Fatalf("ask not rebound immediately on accepted: dec=%d held=%+v", len(th.Decisions), th.HeldAsks)
+		}
+		if th.Changes[0].PR.ChecksDone != 1 || th.Changes[0].PR.ChecksTotal != 3 {
+			t.Fatalf("poller snapshot overwritten: %+v", th.Changes[0].PR)
+		}
+	})
+
+	t.Run("expires cleanly if head never moves", func(t *testing.T) {
+		now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+		th := stalePRThread(t, url, oldHead, mainSHA, now)
+		var err error
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindBranchUpdate, Thread: th.ID,
+			Args: BranchUpdateArgs{PR: url, OldHead: oldHead, Main: mainSHA, Phase: BranchUpdateStart},
+		}, now.Add(time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tAcc := now.Add(2 * time.Second)
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindBranchUpdate, Thread: th.ID,
+			Args: BranchUpdateArgs{PR: url, OldHead: oldHead, Main: mainSHA, Phase: BranchUpdateAccepted},
+		}, tAcc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, _, _, err = Reduce(th, &View{}, Input{
+			Source: Observer(ObsHost), Kind: KindClock, Thread: th.ID,
+		}, tAcc.Add(BranchUpdateAcceptedTimeout))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if th.Changes[0].UpdatingBranch("") || len(th.Decisions) != 1 {
+			t.Fatalf("after expiry: bu=%+v dec=%d", th.Changes[0].BranchUpdate, len(th.Decisions))
+		}
+	})
+}
