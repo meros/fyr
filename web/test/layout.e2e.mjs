@@ -8208,16 +8208,34 @@ const pageScale = async (send) => {
   const m = (await send("Page.getLayoutMetrics")).result;
   return Math.round((m.cssVisualViewport ?? m.visualViewport).scale * 1000) / 1000;
 };
-for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.165 fullscreen ${front}`, async ({ send, evaluate, waitFor, settle, navigate, openScreen, key, shot }) => {
+for (const [front, w, hh] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.165 fullscreen ${front}`, async ({ send, evaluate, poll, waitFor, settle, navigate, openScreen, key, shot }) => {
   const ctx = `V0.165 fullscreen ${front}`;
   const phone = front === "phone";
   // A real press (a user gesture, so the Fullscreen API may run): a tap on the phone, a mouse click on the desktop.
   // The point is taken once it holds still for two frames: entries under content-visibility: auto take their real
   // height as they draw, so the card can move just after a layer closes. It must also hit the button itself
   // (elementFromPoint), not a layer that is still closing above it: a press there missed (V0.fix-flakes).
-  const press = async (sel) => {
+  // V0.fullscreen-press-routing: elementFromPoint is the page's own answer, but the browser routes input by the last
+  // frame it drew. Just after an HTML preview leaves full screen, that frame still has the preview's sandboxed iframe
+  // (a process of its own) over the button, and the press went into the iframe; a slow machine drew the next frame up
+  // to 2 s later. So the pointer moves to the button
+  // first, and the press follows once a move has arrived there; touch waits for it too. A move presses nothing: the
+  // one press still has to work.
+  const pointOf = async (sel) => {
     const c = await evaluate(`new Promise((done) => { let last = '', n = 0, f = 0; const step = () => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return done(null); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const p = [r.left + r.width / 2, r.top + r.height / 2]; const hit = document.elementFromPoint(p[0], p[1]); const k = p.join(',') + (hit && el.contains(hit) ? '' : ' covered'); if ((k === last && !k.endsWith('covered') && ++n >= 2) || ++f > 120) return done(p); if (k !== last) n = 0; last = k; requestAnimationFrame(step); }; step(); })`);
     if (!c) throw new Error(`no element ${sel}`);
+    return c;
+  };
+  const press = async (sel) => {
+    await evaluate(`(() => { window.__moveAt ??= (addEventListener('mousemove', (e) => { if (e.isTrusted) window.__moveAt.el = e.target; }, true), {}); return true; })()`);
+    let c;
+    let round = 0;
+    await poll(async () => {
+      c = await pointOf(sel);
+      await evaluate(`(window.__moveAt.el = null, true)`);
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c[0] + (round++ % 2), y: c[1] }); // a new point each round: a move to the same one may be dropped
+      return evaluate(`!!document.querySelector(${JSON.stringify(sel)})?.contains(window.__moveAt.el)`);
+    }, { what: `the pointer to reach ${sel}` });
     if (phone) {
       await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c[0], y: c[1] }] });
       await sleep(40);
@@ -8284,10 +8302,15 @@ try {
       check(/scale\(1\.25\)/.test(z.t) && /125/.test(z.label) && z.vv === 1 && z.fw === z.sw, `${ctx}: zoom in does not scale the HTML page alone, with its layout as it is (${JSON.stringify(z)})`);
       await shot(`v0165-html-full-${front}.png`);
     }
+    // V0.fullscreen-press-routing: back in its card, the frame takes no pointer for a moment and then takes it again.
+    await evaluate(`(() => { const f = document.querySelector('.pv.isfs iframe'); window.__rest = false; if (f) new MutationObserver(() => { if (f.style.pointerEvents === 'none') window.__rest = true; }).observe(f, { attributes: true, attributeFilter: ['style'] }); return true; })()`);
     await leave(how, ".pv.isfs .fz-x");
     await waitFor(`!document.querySelector('.pv.isfs') && !document.fullscreenElement`, { soft: true });
     await settle();
     const out = await evaluate(STATE);
+    await waitFor(`window.__rest && document.querySelector('.pv.html iframe')?.style.pointerEvents === ''`, { soft: true });
+    const rest = await evaluate(`({ rested: window.__rest, now: document.querySelector('.pv.html iframe')?.style.pointerEvents ?? null })`);
+    check(rest.rested && rest.now === "", `${ctx}: after ${how} the HTML preview's frame did not give its input area to the browser again (${JSON.stringify(rest)})`);
     check(!out.card && !out.fs && /open=t_w3/.test(out.url), `${ctx}: ${how} did not leave the HTML preview's full screen (${JSON.stringify(out)}) (events ${await LOG()})`);
   }
   // V0.fullscreen-holds-layout: full screen widens a narrow window past the phone breakpoint (or a phone turned on its

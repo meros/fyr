@@ -11,3 +11,5 @@
 3. It did not happen again: 0 failures in 16 runs of `FYR_LAYOUT_ONLY="V0.165 fullscreen"` alone beside 16 busy loops on 8 CPUs, and 0 in 24 runs of `FYR_LAYOUT_ONLY="V0.165"`, four at a time beside 24 busy loops. The only failures in those runs were the phone image zoom's double tap, which has its own fix.
 
 **What changes.** The section records the page's events from the moment the thread is drawn: `fullscreenchange` (with the element), `fullscreenerror`, `popstate` (with the state's layer ids), every `pushState`, keys, `mousedown` and `click` with their point and target, and `resize`, each with its time. Each check that a layer opened or closed quotes that list when it fails. The next failure then shows whether the press reached the button, whether a layer was pushed, and which event ended it, so the cause can be fixed from the log.
+
+*Amended by V0.fullscreen-press-routing: the log caught it. The browser sent the press to the preview's frame, by the full-screen layout.*
