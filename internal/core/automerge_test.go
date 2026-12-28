@@ -292,6 +292,9 @@ func TestAutoMergeConfirmedNoCIRepo(t *testing.T) {
 		"sensitive arg":           func(th *Thread) { th.Decisions[0].Effect.Args["sensitive"] = "prod" },
 		"missing workflow scope":  func(th *Thread) { th.Changes[0].PR.MissingScope = "workflow" },
 		"head mismatch":           func(th *Thread) { th.Changes[0].PR.Head = "fff0000aaaa1111" },
+		"condAfter pending": func(th *Thread) {
+			setCondition(&th.Changes[0], CondAfter, CondPending, "waiting on upstream", ByObserved, now)
+		},
 	}
 	for name, mut := range blocked {
 		th := makeNoCI(t, nil)

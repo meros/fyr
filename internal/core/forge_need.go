@@ -29,7 +29,7 @@ const (
 )
 
 // SelfMergeText is the muted line of a merge Fyr will do by itself.
-const SelfMergeText = "Merges by itself when this turn ends"
+const SelfMergeText = "Merges by itself"
 
 // FixingCI is the muted line of a CI failure while the agent runs.
 const FixingCI = "Agent is fixing CI"
