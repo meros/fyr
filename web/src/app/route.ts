@@ -14,7 +14,7 @@ export type AppRoute =
 export const HOME_ROUTE: AppRoute = { kind: "home" };
 
 /** Parameters owned by routing (stripped when building a new route URL; all others such as `mock` stay). */
-const ROUTE_PARAMS = ["open", "tab", "dialog", "page", "settings", "project", "changes", "status", "round", "goal"] as const;
+const ROUTE_PARAMS = ["open", "tab", "dialog", "page", "settings", "project", "changes", "status", "round", "goal", "ws"] as const;
 
 export function parseRoute(search: string): AppRoute {
   const p = new URLSearchParams(search);
@@ -23,7 +23,7 @@ export function parseRoute(search: string): AppRoute {
     const tab = p.get("tab") ?? undefined;
     return tab ? { kind: "thread", id: open, tab } : { kind: "thread", id: open };
   }
-  const goal = p.get("goal");
+  const goal = p.get("ws") || p.get("goal");
   if (goal) return { kind: "goal", id: goal };
   const project = p.get("project");
   if (project) return { kind: "settings", at: { page: "projects", sub: project } };

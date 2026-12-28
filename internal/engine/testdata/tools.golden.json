@@ -418,54 +418,6 @@
       "name": "fyr_state"
     },
     {
-      "description": "The goal this thread is in: what must be true for it to be done (its points) and the threads that work on it. Call it with nothing to read it. points writes the list: a new point is {text}, an edit is {id, text}. Link the work to its point with point and a change (or a thread; with neither, this thread), because Fyr works out from merged changes when a point is done. The owner's words and their own checks are kept, only the owner ticks a check, and only they make or finish a goal.",
-      "inputSchema": {
-        "properties": {
-          "change": {
-            "description": "The change that serves the point: its id, key or PR URL.",
-            "type": "string"
-          },
-          "point": {
-            "description": "The id of the point to link work to.",
-            "type": "string"
-          },
-          "points": {
-            "items": {
-              "properties": {
-                "check": {
-                  "description": "Only the owner can judge it, for example how it feels on their phone.",
-                  "type": "boolean"
-                },
-                "id": {
-                  "description": "The point to change; leave it out for a new one.",
-                  "type": "string"
-                },
-                "remove": {
-                  "type": "boolean"
-                },
-                "text": {
-                  "description": "One short line in the owner's terms: what is true when it is done.",
-                  "type": "string"
-                }
-              },
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "thread": {
-            "description": "The thread the change or the work is in. Default: this thread.",
-            "type": "string"
-          },
-          "title": {
-            "description": "A short title for the goal, when the owner gave none.",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "name": "goal"
-    },
-    {
       "description": "Set this host's mark in Fyr: its icon and colour. Fyr fills only the fields the owner has not set and says which it kept. icon is a glyph name or one emoji.",
       "inputSchema": {
         "properties": {
@@ -1124,6 +1076,58 @@
         "type": "object"
       },
       "name": "watch"
+    },
+    {
+      "description": "The workspace this thread is in: its projects, member threads, observed changes across repos, and optional \"done when\" points. Call with nothing to read the live workspace manifest. points writes the list: a new point is {text}, an edit is {id, text}. Link work to a point with point and a change, an owner-approved Run card (run), or a thread (default: this thread), because Fyr works out from observed facts when a point is done. The owner's words and checks are kept, only the owner ticks a check, and only they make or finish a workspace.",
+      "inputSchema": {
+        "properties": {
+          "change": {
+            "description": "The change that serves the point: its id, key or PR URL.",
+            "type": "string"
+          },
+          "point": {
+            "description": "The id of the point to link work to.",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "properties": {
+                "check": {
+                  "description": "Only the owner can judge it, for example how it feels on their phone.",
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "The point to change; leave it out for a new one.",
+                  "type": "string"
+                },
+                "remove": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "description": "One short line in the owner's terms: what is true when it is done.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "run": {
+            "description": "The id of an owner-approved Run card (e.g. run-1) that serves the point.",
+            "type": "string"
+          },
+          "thread": {
+            "description": "The thread the change, Run card or work is in. Default: this thread.",
+            "type": "string"
+          },
+          "title": {
+            "description": "A short title for the workspace, when the owner gave none.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "workspace"
     }
   ]
 }

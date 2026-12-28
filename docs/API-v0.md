@@ -171,7 +171,7 @@ Actions and their args:
 
 | action | args |
 |---|---|
-| `thread.create` (no `threadId`) | `cwd?`, `text`, `projectId?` (file it there by hand; without `cwd` it starts in the project's folder, V0.42, V0.55), `images?`, `profile?`, `model?`, `effort?` (V0.50: `low`…`max`; empty is the provider's default when the model takes effort), `title?`, `view?: true` (start with a live view, V0.37), `goal?: true \| {title?}` (it leads a new goal) or `goalId?`, `point?` (it joins one; V0.goals-record). Without `cwd` and without a project folder the host makes a fresh `~/.local/share/fyr/scratch/<YYYYMMDD-HHMMSS>-<slug>` (V0.42) |
+| `thread.create` (no `threadId`) | `cwd?`, `text`, `projectId?` (file it there by hand; without `cwd` it starts in the project's folder, V0.42, V0.55), `images?`, `profile?`, `model?`, `effort?` (V0.50: `low`…`max`; empty is the provider's default when the model takes effort), `title?`, `view?: true` (start with a live view, V0.37), `goal?: true \| {title?, projects?, stackId?}` (it leads a new workspace) or `goalId?`, `point?`, `asLead?` (it joins a workspace, optionally as mid-flight Lead; V0.goals-record, V0.workspace-core). Without `cwd` and without a project folder the host makes a fresh `~/.local/share/fyr/scratch/<YYYYMMDD-HHMMSS>-<slug>` (V0.42) |
 | `thread.send` | `text`, `images?`, `from?: "view"` (a press in the live view, V0.37) |
 | `thread.setView` | `on: bool`: turn the live view on or off (V0.37). The running agent can fill the view at once (V0.107); its next process gets the view's prompt |
 | `thread.answer` | `decisionId`, then `answers: {question: label}` for `ask` (multi-select: labels joined with ", "; Other: the free text) and `skipped: [question]` for the questions the owner left without an answer (V0.ask-cancel: at least one question must be answered), or `allow: bool` for `approval` and `effect` |
@@ -440,23 +440,24 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 - A request other than the stream, `/mcp`, attachments, previews, update files, forwarded connections, handover export/import, and `GET /api/threads/{id}/files` answers `503` (never gzipped) with `Content-Type: application/json`, header `X-Fyr-Stalled: 1`, and body `{"ok": false, "error": "Fyr did not answer in time: …", "code": "host-stalled"}` after 35 s (`GET /api/threads/{id}/pr`), 125 s (`POST /api/search`), 10 s (other GET/HEAD), or 60 s (other methods).
 - V0.181: a front that gets that 503 from a host, or a `stall` frame, asks the host for its state; while it gets no answer the host is offline (`hosts[].online: false`, `hosts[].error: "stalled: …"`, a link error of kind `stalled`) and is served from the front's cache, as a host that went away. It is online again when it answers.
 
-## Goals (SPEC 3.19, V0.goals-record)
+## Goals / Workspaces (SPEC 3.19, V0.goals-record, V0.workspace-core)
 
-- `GET /api/state` has `goals` (absent without one): the open goals and those finished in the last 30 days, oldest first, each `{"id": "goal_…", "title", "titleBy"?, "lead", "threads": ["t_…"], "points": [{"id": "p1", "text", "by", "check"?, "tickedAt"?, "changes"?: [{"thread", "change", "landedAt"?, "off"?}], "threads"?, "state": "open|moving|yours|done", "open"?: "t_…", "landed"?, "work"?, "begun"?, "missing"?}], "removed"?, "createdAt", "updatedAt", "finishedAt"?, "projectId"?, "done": 4, "section": "needs|working|seen", "needs": {"answer"?, "merge"?, "run"?, "allow"?, "unblock"?, "settle"?, "check"?}, "moving": 1, "waiting": 0, "ready"?, "offer"?, "unread"?, "activityAt", "rules"?: {"settle"?: "<since>", "restart"?, "hold"?}, "still"?: "t_…", "acts"?: [{"thread", "rule": "settle|restart", "at", "undo"?}]}`. `still` is the thread to open when the goal stands still; `acts` is what Fyr did under the rules, newest first, with `undo` while `thread.unsettle` takes the settle back (V0.goal-rules). `open` is the thread to open for the point. States are worked out on the host; a client derives none.
+- `GET /api/state` advertises `capabilities: {"workspaces": true}` so clients can safely gate workspace features across rolling upgrades (decision 0031, 0054).
+- `GET /api/state` has `goals` (absent without one): the open workspaces and those finished in the last 30 days, oldest first, each `{"id": "goal_…", "title", "titleBy"?, "projects"?: ["p_…"], "stackId"?, "lead"?, "threads": ["t_…"], "points": [{"id": "p1", "text", "by", "check"?, "tickedAt"?, "changes"?: [{"thread", "change", "landedAt"?, "off"?}], "runs"?: [{"thread", "action", "linkedAt", "okAt"?, "off"?}], "threads"?, "state": "open|moving|yours|done", "open"?: "t_…", "landed"?, "work"?, "begun"?, "missing"?}], "removed"?, "createdAt", "updatedAt", "finishedAt"?, "projectId"?, "done": 4, "section": "needs|working|seen", "needs": {"answer"?, "merge"?, "run"?, "allow"?, "unblock"?, "settle"?, "check"?}, "moving": 1, "waiting": 0, "ready"?, "offer"?, "unread"?, "activityAt", "rules"?: {"settle"?: "<since>", "restart"?, "hold"?}, "still"?: "t_…|goal_…", "acts"?: [{"thread", "rule": "settle|restart", "at", "undo"?}]}`. `lead` is optional (`""` = owner-led). `still` is the thread (or workspace id when owner-led with no waiting thread) to open when the workspace stands still; `acts` is what Fyr did under the rules, newest first, with `undo` while `thread.unsettle` takes the settle back (V0.goal-rules). `open` is the thread to open for the point. States are worked out on the host; a client derives none.
 - Stream `event: goals` `data: {"goals": [...]}`, the same list, when anything in it moved. A front keeps the newest per host, serves it in that host's state, and sends the frame on with `host: <id>`.
 
-Commands, on `POST /api/command` without a `threadId`; all are the owner's, and the result is `{"id"}`:
+Commands, on `POST /api/command` without a `threadId` (`workspace.*` aliases are accepted for every `goal.*` command); all are the owner's, and the result is `{"id"}`:
 
 | Action | Args |
 |---|---|
-| `goal.create` | `lead`, `threads?`, `title?` (the lead's title without one): a goal of threads that run already; the lead is asked for its points |
-| `goal.update` | `id`, `title?`, `lead?` (a member) |
+| `goal.create` | `lead?` (optional; `""` = owner-led), `projects?` (ordered project ids), `stackId?`, `threads?` (0+ allowed), `title?` |
+| `goal.update` | `id`, `title?`, `lead?` (member thread id to promote, or `""` / `clearLead: true` to demote to owner-led), `projects?` (ordered project ids), `stackId?` |
 | `goal.points` | `id`, `points: [{id?, text?, check?, remove?, restore?}]`: without an `id` a new point; `restore` brings a removed one back with its links |
-| `goal.link` | `id`, `point`, `thread`, `change?`, `off?` |
+| `goal.link` | `id`, `point`, `thread`, `change?`, `run?` (owner-approved Run card action id), `off?` |
 | `goal.tick` | `id`, `point`, `on`: only on a check, else `409` |
-| `goal.threads` | `id`, `add?`, `remove?`: lists of thread ids; the lead cannot be removed |
-| `goal.rule` | `id`, `rule` (`settle`, `restart`, `hold`), `on`: what Fyr may do alone in the goal; `409` on a finished one (V0.goal-rules) |
-| `goal.finish`, `goal.reopen`, `goal.notYet`, `goal.delete` | `id`. Finish settles no thread: the client settles them with `thread.settle` |
+| `goal.threads` | `id`, `add?`, `remove?`: lists of thread ids; removing the lead clears `lead` to `""`, and removing the last thread is allowed |
+| `goal.rule` | `id`, `rule` (`settle`, `restart`, `hold`), `on`: what Fyr may do alone in the workspace; `409` on a finished one (V0.goal-rules) |
+| `goal.finish`, `goal.reopen`, `goal.notYet`, `goal.delete` | `id`. Finish settles no thread: the client settles them with `thread.settle`. Reopen never auto-promotes `lead` |
 
 `thread.noGoalOffer` (with a `threadId`) ends the offer to make the thread a goal; the thread then carries `noGoalOffer: true`.
 

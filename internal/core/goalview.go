@@ -199,6 +199,62 @@ func (x goalChange) side(on func(string) bool) PointState {
 	return PointOpen
 }
 
+// goalRun is an owner-approved Run card behind a point, as the point reads it.
+type goalRun struct {
+	link GoalRunLink
+	th   *GoalThread // nil: the thread is gone or left the workspace
+	spec *ActionSpec // standing offer on the thread, if present
+	run  *ActionRun  // live lastRunOf(th.T.Runs, link.Action, OnThread)
+}
+
+type runProofState int
+
+const (
+	runProofMissing  runProofState = iota
+	runProofAwaiting               // spec present, never run yet -> PointYours
+	runProofRunning                // live run currently running -> PointMoving
+	runProofFailed                 // live run ended !OK -> re-opens point
+	runProofOK                     // live run ended OK, or cold/trimmed fallback OkAt != nil
+)
+
+func (x goalRun) state() runProofState {
+	// Live-check lastRunOf first: a failed re-run ALWAYS beats stale OkAt.
+	if x.run != nil {
+		switch {
+		case x.run.Running:
+			return runProofRunning
+		case x.run.OK:
+			return runProofOK
+		default:
+			return runProofFailed
+		}
+	}
+	if x.spec != nil && x.spec.Request {
+		return runProofAwaiting
+	}
+	// Cold/trimmed fallback only when no live run or standing unrun spec exists.
+	if x.link.OkAt != nil {
+		return runProofOK
+	}
+	return runProofMissing
+}
+
+func (g *Goal) runsOf(p *GoalPoint, env GoalEnv) []goalRun {
+	var out []goalRun
+	for _, l := range p.Runs {
+		if l.Off || !slices.Contains(g.Threads, l.Thread) {
+			continue
+		}
+		x := goalRun{link: l, th: g.member(env, l.Thread)}
+		if x.th != nil {
+			x.spec = findThreadOffer(x.th.T, l.Action)
+			x.run = lastRunOf(x.th.T.Runs, l.Action, OnThread)
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
 // linkedState is a point's state from its links alone, and the thread to
 // open for it.
 func (g *Goal) linkedState(p *GoalPoint, env GoalEnv) (PointState, string) {
@@ -209,20 +265,41 @@ func (g *Goal) linkedState(p *GoalPoint, env GoalEnv) (PointState, string) {
 			newest, at = id, th.T.ActivityAt
 		}
 	}
-	landed, all := 0, true
+	landed, allChanges := 0, true
 	for _, x := range g.changesOf(p, env) {
 		seen(x.link.Thread, x.th)
 		switch {
 		case x.landed():
 			landed++
 		case !x.dropped():
-			all = false
+			allChanges = false
 		}
 		switch x.side(env.On) {
 		case PointYours:
 			yours = firstOf(yours, x.link.Thread)
 		case PointMoving:
 			moving = firstOf(moving, x.link.Thread)
+		}
+	}
+	okRuns, allRunsOK := 0, true
+	for _, x := range g.runsOf(p, env) {
+		seen(x.link.Thread, x.th)
+		switch x.state() {
+		case runProofOK:
+			okRuns++
+		case runProofAwaiting:
+			allRunsOK = false
+			yours = firstOf(yours, x.link.Thread)
+		case runProofRunning:
+			allRunsOK = false
+			moving = firstOf(moving, x.link.Thread)
+		default:
+			allRunsOK = false
+			if x.th.yours() {
+				yours = firstOf(yours, x.link.Thread)
+			} else if x.th.moving() {
+				moving = firstOf(moving, x.link.Thread)
+			}
 		}
 	}
 	works := false
@@ -237,7 +314,7 @@ func (g *Goal) linkedState(p *GoalPoint, env GoalEnv) (PointState, string) {
 		}
 	}
 	switch {
-	case landed > 0 && all && !works:
+	case landed+okRuns > 0 && allChanges && allRunsOK && !works:
 		return PointDone, newest
 	case yours != "":
 		return PointYours, yours
@@ -249,11 +326,13 @@ func (g *Goal) linkedState(p *GoalPoint, env GoalEnv) (PointState, string) {
 
 // begun reports that something is linked to the point.
 func (p *GoalPoint) begun() bool {
-	return len(p.Threads) > 0 || slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off })
+	return len(p.Threads) > 0 ||
+		slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off }) ||
+		slices.ContainsFunc(p.Runs, func(l GoalRunLink) bool { return !l.Off })
 }
 
-// progress is how much of the work behind a point landed, and what keeps a
-// point nobody works on from being done.
+// progress is how much of the work behind a point landed/succeeded, and what
+// keeps a point nobody works on from being done.
 func (g *Goal) progress(p *GoalPoint, env GoalEnv) (landed, work int, missing string) {
 	claimed, reverted, open := 0, 0, ""
 	for _, x := range g.changesOf(p, env) {
@@ -274,16 +353,37 @@ func (g *Goal) progress(p *GoalPoint, env GoalEnv) (landed, work int, missing st
 			}
 		}
 	}
-	left := work - landed - claimed - reverted
+	runFailed, runPending, failedWhy := 0, 0, ""
+	for _, x := range g.runsOf(p, env) {
+		work++
+		switch x.state() {
+		case runProofOK:
+			landed++
+		case runProofFailed:
+			runFailed++
+			if x.spec != nil && x.spec.Why != "" {
+				failedWhy = firstOf(failedWhy, x.spec.Why)
+			}
+		default:
+			runPending++
+		}
+	}
+	leftChanges := (work - len(g.runsOf(p, env))) - (landed - countOKRuns(g.runsOf(p, env))) - claimed - reverted
 	switch {
 	case !p.begun():
 	case reverted > 0:
 		missing = "A change behind it was reverted"
-	case left > 1:
-		missing = fmt.Sprintf("%d changes have not landed", left)
-	case left == 1 && open != "":
+	case runFailed > 0 && failedWhy != "":
+		missing = "Run failed: " + failedWhy
+	case runFailed > 0:
+		missing = "A linked run failed"
+	case runPending > 0:
+		missing = "A linked run has not succeeded"
+	case leftChanges > 1:
+		missing = fmt.Sprintf("%d changes have not landed", leftChanges)
+	case leftChanges == 1 && open != "":
 		missing = "Not landed: " + open
-	case left == 1:
+	case leftChanges == 1:
 		missing = "1 change has not landed"
 	case claimed > 0:
 		missing = "The agent says it landed, but Fyr has seen no merge"
@@ -293,11 +393,29 @@ func (g *Goal) progress(p *GoalPoint, env GoalEnv) (landed, work int, missing st
 	return landed, work, missing
 }
 
-// tickHolds reports that the owner's tick still stands: no change behind the
-// point was opened after it and is still open.
+func countOKRuns(rs []goalRun) int {
+	n := 0
+	for _, r := range rs {
+		if r.state() == runProofOK {
+			n++
+		}
+	}
+	return n
+}
+
+// tickHolds reports that the owner's tick still stands: no change or run behind
+// the point was opened/linked after it and is still open.
 func (g *Goal) tickHolds(p *GoalPoint, env GoalEnv) bool {
-	return p.TickedAt != nil && !slices.ContainsFunc(g.changesOf(p, env), func(x goalChange) bool {
+	if p.TickedAt == nil {
+		return false
+	}
+	if slices.ContainsFunc(g.changesOf(p, env), func(x goalChange) bool {
 		return x.c != nil && x.c.CreatedAt.After(*p.TickedAt) && !x.landed() && !x.dropped()
+	}) {
+		return false
+	}
+	return !slices.ContainsFunc(g.runsOf(p, env), func(x goalRun) bool {
+		return x.link.LinkedAt.After(*p.TickedAt) && x.state() != runProofOK
 	})
 }
 
@@ -321,7 +439,7 @@ func PointStates(g *Goal, env GoalEnv) ([]PointState, []string) {
 			states[i] = PointDone
 		case states[i] == PointDone:
 			states[i] = PointYours // the work is done; the owner judges it
-		case len(p.Threads) == 0 && !slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off }):
+		case !p.begun():
 			// A check with no work of its own waits for the rest of the goal.
 			if rest && !slices.ContainsFunc(g.Threads, func(id string) bool { return env.look(id).moving() }) {
 				states[i] = PointYours
@@ -351,6 +469,9 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 	if lead := env.look(g.Lead); lead != nil {
 		v.ProjectID = lead.T.ProjectID
 	}
+	if v.ProjectID == "" && len(g.Projects) > 0 {
+		v.ProjectID = g.Projects[0]
+	}
 	openWork := false
 	for _, id := range g.Threads {
 		th := env.look(id)
@@ -376,7 +497,8 @@ func ViewGoal(g *Goal, env GoalEnv) GoalView {
 	switch {
 	case v.Needs.sum() > 0 || v.Offer:
 		v.Section = NeedsYou
-	case v.Moving > 0:
+	case v.Moving > 0 || (g.FinishedAt == nil && len(g.Threads) == 0):
+		// An empty newly created open workspace stays in WorkingSec (never SeenSec/Finished).
 		v.Section = WorkingSec
 	}
 	v.Still, v.Acts = goalStill(g, &v, env), goalActs(g, env)
@@ -408,7 +530,7 @@ func goalPrint(g *Goal, env GoalEnv) string {
 	states, _ := PointStates(g, env)
 	for i := range g.Points {
 		p := &g.Points[i]
-		fmt.Fprintf(h, "%s|%s|%v|%s|%v|%v\n", p.ID, p.Text, p.Check, states[i], p.Threads, len(g.changesOf(p, env)))
+		fmt.Fprintf(h, "%s|%s|%v|%s|%v|%v|%v\n", p.ID, p.Text, p.Check, states[i], p.Threads, len(g.changesOf(p, env)), len(g.runsOf(p, env)))
 	}
 	for _, id := range g.Threads {
 		fmt.Fprint(h, id)
@@ -445,17 +567,146 @@ func GoalLandings(g *Goal, env GoalEnv, now time.Time) map[string][]GoalLink {
 	return out
 }
 
-// GoalText is the goal as the agent's goal tool reads it.
+// GoalRunUpdates returns run links whose persisted OkAt differs from live
+// observed ActionRun state: setting OkAt when a run passed, and clearing OkAt
+// when a re-run failed so the point re-opens.
+func GoalRunUpdates(g *Goal, env GoalEnv, now time.Time) map[string][]GoalRunLink {
+	var out map[string][]GoalRunLink
+	for i := range g.Points {
+		p := &g.Points[i]
+		for _, x := range g.runsOf(p, env) {
+			if x.run == nil || x.run.Running {
+				continue
+			}
+			switch {
+			case x.run.OK && x.link.OkAt == nil:
+				at := now
+				if x.run.EndedAt != nil {
+					at = *x.run.EndedAt
+				} else if !x.run.At.IsZero() {
+					at = x.run.At
+				}
+				l := x.link
+				l.OkAt = &at
+				if out == nil {
+					out = map[string][]GoalRunLink{}
+				}
+				out[p.ID] = append(out[p.ID], l)
+			case !x.run.OK && x.link.OkAt != nil:
+				l := x.link
+				l.OkAt = nil
+				if out == nil {
+					out = map[string][]GoalRunLink{}
+				}
+				out[p.ID] = append(out[p.ID], l)
+			}
+		}
+	}
+	return out
+}
+
+// GoalQuietUntil reports whether workspace g is quiet at now: only when EVERY
+// project in g.Projects AND every open (unsettled, unarchived) member thread is
+// quiet. Returns the earliest end time across those quiet stretches, or false
+// if any is not quiet (or if g has neither projects nor open member threads).
+func GoalQuietUntil(g *Goal, env GoalEnv, projectQuiet func(projectID string) (time.Time, bool)) (time.Time, bool) {
+	if g == nil || projectQuiet == nil {
+		return time.Time{}, false
+	}
+	var earliest time.Time
+	checked := false
+	check := func(pid string) bool {
+		if pid == "" {
+			return false
+		}
+		until, ok := projectQuiet(pid)
+		if !ok {
+			return false
+		}
+		if !checked || until.Before(earliest) {
+			earliest = until
+		}
+		checked = true
+		return true
+	}
+	for _, pid := range g.Projects {
+		if !check(pid) {
+			return time.Time{}, false
+		}
+	}
+	for _, tid := range g.Threads {
+		th := env.look(tid)
+		if th == nil || th.T.Settle.At != nil || th.T.ArchivedAt != nil {
+			continue
+		}
+		if !check(th.T.ProjectID) {
+			return time.Time{}, false
+		}
+	}
+	return earliest, checked
+}
+
+// GoalPriority returns the maximum priority across g.Projects (high > normal > low).
+// An empty project list returns "" (normal).
+func GoalPriority(g *Goal, resolve func(projectID string) ResolvedProject) string {
+	if g == nil || len(g.Projects) == 0 || resolve == nil {
+		return ""
+	}
+	best := -2
+	for _, pid := range g.Projects {
+		r := resolve(pid).Rank()
+		if r > best {
+			best = r
+		}
+	}
+	switch {
+	case best > 0:
+		return PriorityHigh
+	case best < 0:
+		return PriorityLow
+	default:
+		return ""
+	}
+}
+
+// GoalText is the workspace/goal live manifest as the agent's workspace (and
+// goal alias) tool reads it.
 func GoalText(g *Goal, self string, env GoalEnv) string {
+	return WorkspaceText(g, self, env)
+}
+
+// WorkspaceText returns host-observed live facts for a workspace: projects,
+// member threads, observed changes across all projects, and points (including
+// linked Run cards with their why and command).
+func WorkspaceText(g *Goal, self string, env GoalEnv) string {
 	var b strings.Builder
 	v := ViewGoal(g, env)
-	fmt.Fprintf(&b, "goal %q · %d of %d done", g.Title, v.Done, len(v.Points))
+	fmt.Fprintf(&b, "workspace %q · %d of %d done", g.Title, v.Done, len(v.Points))
+	if g.Lead == "" {
+		b.WriteString(" · owner-led")
+	}
 	if g.FinishedAt != nil {
 		b.WriteString(" · finished")
 	}
-	b.WriteString("\npoints:\n")
+	if len(g.Projects) > 0 {
+		b.WriteString("\nprojects:\n")
+		for _, pid := range g.Projects {
+			if p := env.Projects[pid]; p != nil {
+				fmt.Fprintf(&b, "- %s (%s)", p.Name, p.ID)
+				if p.Folder != "" {
+					fmt.Fprintf(&b, ": %s", p.Folder)
+				}
+				b.WriteByte('\n')
+			} else {
+				fmt.Fprintf(&b, "- %s\n", pid)
+			}
+		}
+	} else {
+		b.WriteByte('\n')
+	}
+	b.WriteString("points:\n")
 	if len(v.Points) == 0 {
-		b.WriteString("  none yet\n")
+		b.WriteString("  none\n")
 	}
 	for _, p := range v.Points {
 		fmt.Fprintf(&b, "- %s %s: %s", p.ID, p.State, p.Text)
@@ -466,7 +717,7 @@ func GoalText(g *Goal, self string, env GoalEnv) string {
 			b.WriteString(" (the owner's words)")
 		}
 		if p.Work > 0 {
-			fmt.Fprintf(&b, " · %d of %d changes landed", p.Landed, p.Work)
+			fmt.Fprintf(&b, " · %d of %d done", p.Landed, p.Work)
 		}
 		if p.Missing != "" {
 			fmt.Fprintf(&b, " · not done: %s", p.Missing)
@@ -476,25 +727,147 @@ func GoalText(g *Goal, self string, env GoalEnv) string {
 		}
 		for _, l := range p.Changes {
 			if !l.Off {
-				fmt.Fprintf(&b, " · change %s of %s", l.Change, l.Thread)
+				fmt.Fprintf(&b, " · change %s/%s", l.Thread, l.Change)
 			}
 		}
-		b.WriteString("\n")
+		for _, x := range g.runsOf(&p.GoalPoint, env) {
+			fmt.Fprintf(&b, " · run %s/%s (%s)", x.link.Thread, x.link.Action, runProofLabel(x.state()))
+			if x.spec != nil {
+				if x.spec.Why != "" {
+					fmt.Fprintf(&b, " why=%q", x.spec.Why)
+				}
+				if x.spec.Command != "" {
+					fmt.Fprintf(&b, " cmd=%q", x.spec.Command)
+				}
+			}
+		}
+		b.WriteByte('\n')
 	}
 	b.WriteString("threads:\n")
+	if len(g.Threads) == 0 {
+		b.WriteString("  none\n")
+	}
+	var changeLines []string
 	for _, id := range g.Threads {
 		th := env.look(id)
 		if th == nil {
 			continue
 		}
 		fmt.Fprintf(&b, "- %s %s: %s", id, th.Att.State, th.T.Title)
+		if th.T.ProjectID != "" {
+			if p := env.Projects[th.T.ProjectID]; p != nil {
+				fmt.Fprintf(&b, " [project %s]", p.Name)
+			} else {
+				fmt.Fprintf(&b, " [project %s]", th.T.ProjectID)
+			}
+		}
 		if id == g.Lead {
 			b.WriteString(" (lead)")
 		}
 		if id == self {
 			b.WriteString(" (this thread)")
 		}
-		b.WriteString("\n")
+		b.WriteByte('\n')
+		for i := range th.T.Changes {
+			changeLines = append(changeLines, formatWorkspaceChange(id, th.T, &th.T.Changes[i], env.Projects))
+		}
+	}
+	b.WriteString("changes:\n")
+	if len(changeLines) == 0 {
+		b.WriteString("  none\n")
+	} else {
+		for _, l := range changeLines {
+			b.WriteString(l)
+			b.WriteByte('\n')
+		}
 	}
 	return b.String()
+}
+
+func runProofLabel(st runProofState) string {
+	switch st {
+	case runProofOK:
+		return "passed"
+	case runProofRunning:
+		return string(TaskRunning)
+	case runProofAwaiting:
+		return "awaiting approval"
+	case runProofFailed:
+		return "failed"
+	default:
+		return "missing"
+	}
+}
+
+func formatWorkspaceChange(threadID string, t *Thread, c *Change, projects map[string]*Project) string {
+	var parts []string
+	parts = append(parts, fmt.Sprintf("- %s/%s", threadID, c.ID))
+	if proj := workspaceChangeProject(t, c, projects); proj != "" {
+		parts = append(parts, "project="+proj)
+	}
+	if repo := RecordRepo(c); repo != "" {
+		parts = append(parts, "repo="+repo)
+	} else if repo := c.ForgeRepo(); repo != "" {
+		parts = append(parts, "repo="+repo)
+	}
+	if c.Branch != "" {
+		parts = append(parts, "branch="+c.Branch)
+	}
+	if c.Workspace != nil && c.Workspace.Path != "" {
+		parts = append(parts, "worktree="+c.Workspace.Path)
+	}
+	if head := changeHead(c); head != "" {
+		if len(head) > 12 {
+			head = head[:12]
+		}
+		parts = append(parts, "head="+head)
+	}
+	if len(c.Revisions) > 0 {
+		if sum := c.Revisions[len(c.Revisions)-1].Summary; sum != "" {
+			parts = append(parts, "ahead="+sum)
+		}
+	}
+	if k := condition(c, CondClean); k != nil && k.Status == CondPending {
+		if k.Reason != "" {
+			parts = append(parts, "dirty="+k.Reason)
+		} else {
+			parts = append(parts, "dirty=true")
+		}
+	}
+	if k := condition(c, CondPushed); k != nil && k.Status == CondPending && k.Reason != "" {
+		parts = append(parts, "unpushed="+k.Reason)
+	}
+	parts = append(parts, "phase="+string(c.Phase))
+	if u := c.ForgeURL(); u != "" {
+		parts = append(parts, "pr="+u)
+	}
+	if k := condition(c, CondChecks); k != nil {
+		ch := "checks=" + string(k.Status)
+		if k.Reason != "" {
+			ch += "(" + k.Reason + ")"
+		}
+		parts = append(parts, ch)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func workspaceChangeProject(t *Thread, c *Change, projects map[string]*Project) string {
+	if projects == nil {
+		if t != nil {
+			return t.ProjectID
+		}
+		return ""
+	}
+	if c != nil && c.Workspace != nil && c.Workspace.Path != "" {
+		if pid := MatchFolder(projects, c.Workspace.Path); pid != "" && projects[pid] != nil {
+			return projects[pid].Name
+		}
+	}
+	if t != nil && t.ProjectID != "" {
+		if p := projects[t.ProjectID]; p != nil {
+			return p.Name
+		}
+		return t.ProjectID
+	}
+	return ""
 }

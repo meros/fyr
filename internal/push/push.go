@@ -97,6 +97,9 @@ type Payload struct {
 	// "" from a host that reports no id; the tap then opens by id alone.
 	Host  string `json:"host,omitempty"`
 	State string `json:"state"`
+	// URL is an optional deep-link path (e.g. "/?ws=<hostId>/<wsId>") when the
+	// notification targets a workspace rather than a single thread.
+	URL string `json:"url,omitempty"`
 	// Origin is the thread's host and project; nil for a push about no
 	// thread, which every device gets. It is not sent.
 	Origin *Origin `json:"-"`
@@ -329,6 +332,8 @@ func Topic(pl Payload) string {
 		if pl.Host != "" {
 			id = pl.Host + "/" + id // two hosts' threads with one id are two topics
 		}
+	case pl.URL != "":
+		id = "url:" + pl.URL
 	case pl.State == "summary":
 		title := pl.Title
 		if title == "" {

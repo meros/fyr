@@ -19,18 +19,22 @@ import (
 // a point is at is worked out from facts each time it is read (goalview.go)
 // and never stored.
 
-// Goal is the record.
+// Goal is the record (evolving into Workspace per decision 0054).
 type Goal struct {
 	ID    string `json:"id"` // "goal_<16 hex>"
 	Title string `json:"title"`
 	// TitleBy is who wrote the title: ByOwner, ByAgent, or "" for one Fyr
 	// took from the first message.
 	TitleBy string `json:"titleBy,omitempty"`
-	// Lead is the thread that plans the goal and that the goal page's
-	// composer writes to; it is one of Threads.
-	Lead string `json:"lead"`
-	// Threads are the members in the order they joined. A thread is in at
-	// most one goal that is not finished (ReduceGoal keeps it).
+	// Projects are the ordered host project IDs in scope for this workspace.
+	Projects []string `json:"projects,omitempty"`
+	// StackID is the optional Stack reference (populated in Phase 5).
+	StackID string `json:"stackId,omitempty"`
+	// Lead is the optional thread that leads the workspace and that the page's
+	// composer writes to; "" means owner-led. Never auto-promoted.
+	Lead string `json:"lead,omitempty"`
+	// Threads are the members in the order they joined (0 or more allowed). A
+	// thread is in at most one workspace that is not finished (ReduceGoal keeps it).
 	Threads []string    `json:"threads"`
 	Points  []GoalPoint `json:"points"`
 	// Removed are the points taken away last, newest last, for the undo; an
@@ -59,10 +63,24 @@ type GoalPoint struct {
 	// Check: the owner's own check, done only by their tick.
 	Check    bool       `json:"check,omitempty"`
 	TickedAt *time.Time `json:"tickedAt,omitempty"`
-	// Changes and Threads are the work behind the point.
-	Changes []GoalLink `json:"changes,omitempty"`
-	Threads []string   `json:"threads,omitempty"`
+	// Changes, Runs and Threads are the work behind the point.
+	Changes []GoalLink    `json:"changes,omitempty"`
+	Runs    []GoalRunLink `json:"runs,omitempty"`
+	Threads []string      `json:"threads,omitempty"`
 }
+
+// GoalRunLink links a point to an owner-approved Run card (ActionSpec.Request == true).
+// Keyed by (Thread, Action) matching core.ActionRun.
+type GoalRunLink struct {
+	Thread   string     `json:"thread"`
+	Action   string     `json:"action"` // e.g. "run-1"
+	LinkedAt time.Time  `json:"linkedAt"`
+	OkAt     *time.Time `json:"okAt,omitempty"` // fallback once ActionRun is trimmed/cold
+	Off      bool       `json:"off,omitempty"`
+}
+
+// same reports a link to the same Run card.
+func (l GoalRunLink) same(o GoalRunLink) bool { return l.Thread == o.Thread && l.Action == o.Action }
 
 // GoalLink names a change of a member thread. LandedAt is when the host saw
 // it land: the thread forgets an ended change after a month, the goal does
@@ -109,20 +127,27 @@ const (
 )
 
 // GoalStartArgs is goal.start's.
-type GoalStartArgs struct{ Lead, Title string }
+type GoalStartArgs struct {
+	Lead     string
+	Title    string
+	Projects []string
+	StackID  string
+}
 
 // GoalJoinArgs is goal.join's: Point is the point the new thread works on,
-// or "".
+// or "". AsLead joins the new thread as the workspace's lead.
 type GoalJoinArgs struct {
 	Goal, Thread, Point string
+	AsLead              bool
 	// Undo takes a thread out again whose start failed.
 	Undo bool
 }
 
-// GoalLandedArgs is goal.landed's: the landed changes behind each point.
+// GoalLandedArgs is goal.landed's: the landed changes and synced run proofs behind each point.
 type GoalLandedArgs struct {
 	Goal   string
 	Landed map[string][]GoalLink
+	Runs   map[string][]GoalRunLink
 }
 
 // GoalUnlinkedArgs is goal.unlinked's: the points GoalUnlinked named.
@@ -131,11 +156,12 @@ type GoalUnlinkedArgs struct {
 	Points []string
 }
 
-// GoalToldArgs is goal.told's: a line for the agent, and whether it starts a
-// turn.
+// GoalToldArgs is goal.told's: a line for the agent, whether it starts a turn,
+// and an optional coalescing key (default "goal").
 type GoalToldArgs struct {
 	What string
 	Wake bool
+	Key  string
 }
 
 // PointArg is one item of goal.points: without an id it adds a point.
@@ -153,6 +179,8 @@ type GoalEnv struct {
 	Look func(id string) *GoalThread
 	// On is the auto-merge setting (see ComputeWith).
 	On func(repo string) bool
+	// Projects are the host's projects by id (optional).
+	Projects map[string]*Project
 	// goals are the host's goals, set by ReduceGoal.
 	goals map[string]*Goal
 }
@@ -177,6 +205,7 @@ func CloneGoal(g *Goal) *Goal {
 		return nil
 	}
 	c := *g
+	c.Projects = slices.Clone(g.Projects)
 	c.Threads = slices.Clone(g.Threads)
 	c.Points = clonePoints(g.Points)
 	c.Removed = clonePoints(g.Removed)
@@ -186,9 +215,34 @@ func CloneGoal(g *Goal) *Goal {
 func clonePoints(ps []GoalPoint) []GoalPoint {
 	out := slices.Clone(ps)
 	for i := range out {
-		out[i].Changes, out[i].Threads = slices.Clone(out[i].Changes), slices.Clone(out[i].Threads)
+		out[i].Changes, out[i].Runs, out[i].Threads = slices.Clone(out[i].Changes), slices.Clone(out[i].Runs), slices.Clone(out[i].Threads)
 	}
 	return out
+}
+
+// PruneGoalProject returns clones of every goal whose Projects list contained
+// projectID, with projectID removed and UpdatedAt set to now.
+func PruneGoalProject(gs map[string]*Goal, projectID string, now time.Time) map[string]*Goal {
+	if projectID == "" {
+		return nil
+	}
+	var wrote map[string]*Goal
+	for id, g := range gs {
+		if !slices.Contains(g.Projects, projectID) {
+			continue
+		}
+		c := CloneGoal(g)
+		c.Projects = slices.DeleteFunc(c.Projects, func(p string) bool { return p == projectID })
+		if len(c.Projects) == 0 {
+			c.Projects = nil
+		}
+		c.UpdatedAt = now
+		if wrote == nil {
+			wrote = map[string]*Goal{}
+		}
+		wrote[id] = c
+	}
+	return wrote
 }
 
 // Point is the goal's point with this id, or nil.
@@ -245,11 +299,12 @@ func ReduceGoal(gs map[string]*Goal, env GoalEnv, fresh *Goal, in Input, now tim
 			}
 			o = CloneGoal(o)
 			o.Threads = slices.DeleteFunc(o.Threads, func(t string) bool { return slices.Contains(g.Threads, t) })
-			if len(o.Threads) == 0 {
-				return nil, Result{}, reject(RejectConflict, "that would leave the goal %q without a thread; delete or finish it first", o.Title)
+			if o.Threads == nil {
+				o.Threads = []string{}
 			}
-			if !slices.Contains(o.Threads, o.Lead) {
-				o.Lead = o.Threads[0]
+			// Never auto-promote Threads[0] to Lead: leaving/moving Lead makes it owner-led.
+			if o.Lead != "" && !slices.Contains(o.Threads, o.Lead) {
+				o.Lead = ""
 			}
 			o.UpdatedAt = now
 			wrote[oid] = o
@@ -304,11 +359,12 @@ func init() {
 				o := GoalOf(r.GoalEnv.goals, t)
 				return o != nil && o.ID != g.ID
 			})
-			if len(g.Threads) == 0 {
-				return Result{}, reject(RejectConflict, "its threads are in other goals now")
+			if g.Threads == nil {
+				g.Threads = []string{}
 			}
-			if !slices.Contains(g.Threads, g.Lead) {
-				g.Lead = g.Threads[0]
+			// Never auto-promote Threads[0] to Lead on reopen.
+			if g.Lead != "" && !slices.Contains(g.Threads, g.Lead) {
+				g.Lead = ""
 			}
 			g.FinishedAt, g.NotYet = nil, ""
 			return goalDone(r.G, in, nil), nil
@@ -328,7 +384,12 @@ func init() {
 				return Result{}, err
 			}
 			g := r.G
-			g.Title, g.Lead, g.Threads, g.Points, g.CreatedAt = goalTitle(a.Title), a.Lead, []string{a.Lead}, []GoalPoint{}, now
+			threads := []string{}
+			if a.Lead != "" {
+				threads = []string{a.Lead}
+			}
+			g.Title, g.Lead, g.Threads, g.Points, g.CreatedAt = goalTitle(a.Title), a.Lead, threads, []GoalPoint{}, now
+			g.Projects, g.StackID = union(nil, a.Projects), a.StackID
 			return goalDone(g, in, nil), nil
 		}},
 		{Name: KindGoalJoin, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
@@ -339,6 +400,12 @@ func init() {
 			if a.Undo {
 				gone := func(t string) bool { return t == a.Thread }
 				r.G.Threads = slices.DeleteFunc(r.G.Threads, gone)
+				if r.G.Threads == nil {
+					r.G.Threads = []string{}
+				}
+				if a.AsLead && r.G.Lead == a.Thread {
+					r.G.Lead = ""
+				}
 				for i := range r.G.Points {
 					r.G.Points[i].Threads = slices.DeleteFunc(r.G.Points[i].Threads, gone)
 				}
@@ -346,6 +413,12 @@ func init() {
 			}
 			if r.G.FinishedAt != nil {
 				return Result{}, reject(RejectConflict, "the goal %q is finished", r.G.Title)
+			}
+			if a.AsLead {
+				if r.G.Lead != "" && r.G.Lead != a.Thread {
+					return Result{}, reject(RejectConflict, "the workspace %q already has a lead", r.G.Title)
+				}
+				r.G.Lead = a.Thread
 			}
 			if a.Point != "" {
 				p := r.G.Point(a.Point)
@@ -355,7 +428,7 @@ func init() {
 				p.Threads, p.TickedAt = union(p.Threads, []string{a.Thread}), nil
 			}
 			r.G.Threads = union(r.G.Threads, []string{a.Thread})
-			return goalDone(r.G, in, map[string]any{"thread": a.Thread, "point": a.Point}), nil
+			return goalDone(r.G, in, map[string]any{"thread": a.Thread, "point": a.Point, "asLead": a.AsLead}), nil
 		}},
 		{Name: KindGoalLanded, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
 			a, err := argsOf[GoalLandedArgs](in)
@@ -371,6 +444,11 @@ func init() {
 						}
 					} else {
 						p.Changes = append(p.Changes, l)
+					}
+				}
+				for _, l := range a.Runs[p.ID] {
+					if j := slices.IndexFunc(p.Runs, l.same); j >= 0 && !p.Runs[j].Off {
+						p.Runs[j].OkAt = l.OkAt
 					}
 				}
 			}
@@ -421,7 +499,11 @@ func goalTitle(s string) string {
 
 // told is the Follow that tells thread's agent what.
 func told(thread, what string, wake bool) Input {
-	return Input{Source: Observer(ObsHost), Kind: KindGoalTold, Thread: thread, Args: GoalToldArgs{What: what, Wake: wake}}
+	return toldKey(thread, "", what, wake)
+}
+
+func toldKey(thread, key, what string, wake bool) Input {
+	return Input{Source: Observer(ObsHost), Kind: KindGoalTold, Thread: thread, Args: GoalToldArgs{What: what, Wake: wake, Key: key}}
 }
 
 func goalNotices(r Reduced) []Notice {
@@ -429,7 +511,11 @@ func goalNotices(r Reduced) []Notice {
 	if r.In.Kind != KindGoalTold || !ok {
 		return nil
 	}
-	n := Notice{About: "thread", Key: "goal", What: a.What}
+	key := a.Key
+	if key == "" {
+		key = "goal"
+	}
+	n := Notice{About: "thread", Key: key, What: a.What}
 	if a.Wake {
 		n.Urgency = Wake
 	}
@@ -452,30 +538,60 @@ func (a Args) strList(k string) []string {
 	return out
 }
 
-// reduceGoalCreate makes a goal of threads that run already: the owner chose
-// each of them.
+func validateGoalProjects(ps []string, env GoalEnv) error {
+	if env.Projects == nil {
+		return nil
+	}
+	for _, id := range ps {
+		if env.Projects[id] == nil {
+			return reject(RejectNotFound, "no project %q", id)
+		}
+	}
+	return nil
+}
+
+// reduceGoalCreate makes a workspace/goal of 0+ threads and optional projects
+// and lead ("" = owner-led).
 func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 	a, g := mapArgs(in), r.G
 	g.Lead = a.trimmed("lead")
-	lead := r.GoalEnv.look(g.Lead)
-	if lead == nil {
-		return Result{}, reject(RejectNotFound, "no thread %q to lead the goal", g.Lead)
+	var lead *GoalThread
+	if g.Lead != "" {
+		lead = r.GoalEnv.look(g.Lead)
+		if lead == nil {
+			return Result{}, reject(RejectNotFound, "no thread %q to lead the goal", g.Lead)
+		}
 	}
+	g.Projects = a.strList("projects")
+	if err := validateGoalProjects(g.Projects, r.GoalEnv); err != nil {
+		return Result{}, err
+	}
+	g.StackID = a.trimmed("stackId")
 	g.Title, g.TitleBy = goalTitle(a.Str("title")), ByOwner
 	if a.trimmed("title") == "" {
-		g.Title, g.TitleBy = goalTitle(lead.T.Title), ""
+		if lead != nil {
+			g.Title, g.TitleBy = goalTitle(lead.T.Title), ""
+		} else {
+			g.Title, g.TitleBy = goalTitle(""), ""
+		}
 	}
-	g.Threads = union([]string{g.Lead}, a.strList("threads"))
+	threads := []string{}
+	if g.Lead != "" {
+		threads = union([]string{g.Lead}, a.strList("threads"))
+	} else {
+		threads = union(threads, a.strList("threads"))
+	}
+	g.Threads = threads
 	for _, id := range g.Threads {
 		if r.GoalEnv.look(id) == nil {
 			return Result{}, reject(RejectNotFound, "no thread %q", id)
 		}
 	}
 	g.Points, g.CreatedAt = []GoalPoint{}, now
-	res := goalDone(g, in, map[string]any{"threads": g.Threads})
+	res := goalDone(g, in, map[string]any{"threads": g.Threads, "projects": g.Projects})
 	for _, id := range g.Threads {
 		if id == g.Lead {
-			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner made the goal %q of this thread's work, and this thread leads it. %s", g.Title, leadText), true))
+			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner made the workspace %q of this thread's work, and this thread leads it. %s", g.Title, leadText), true))
 		} else {
 			res.Follow = append(res.Follow, told(id, joinedText(g), false))
 		}
@@ -483,12 +599,12 @@ func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 	return res, nil
 }
 
-// leadText asks the lead for the points: each one
-// closed by a fact or by the owner's judgement.
-const leadText = "Write what must be true for it to be done as 3 to 7 short points with the tool goal {points: [{text}]}, in the owner's terms. Each point is closed by a change Fyr sees merge (link it with goal {point, change}), or is a check: true that the owner judges when the work ends, not after a period. An audit is a check or your own PR. Keep the list finite. The owner sees the points as a draft and may change them; do not wait for that, go on with the work."
+// leadText explains optional points to the lead: each point is closed by an
+// observed fact (merged change or approved Run card) or by the owner's check.
+const leadText = "Points are optional: for structured goals or releases, you may write short \"done when\" points with workspace {points: [{text}]} in the owner's terms (leave the list empty for iterative local work). Each point is closed by a merged change (workspace {point, change}), an owner-approved Run card (workspace {point, run}), or a check: true that the owner judges. Keep any list finite; the owner may edit it and you do not need to wait before working."
 
 func joinedText(g *Goal) string {
-	return fmt.Sprintf("The owner put this thread in the goal %q. Link what you do to its point with the tool goal {point, change}; goal {} reads the goal.", g.Title)
+	return fmt.Sprintf("The owner put this thread in the workspace %q. Call workspace {} to read live projects, threads, changes and points; link work to a point with workspace {point, change} or workspace {point, run}.", g.Title)
 }
 
 func reduceGoalUpdate(r Rec, in Input, _ time.Time) (Result, error) {
@@ -500,15 +616,60 @@ func reduceGoalUpdate(r Rec, in Input, _ time.Time) (Result, error) {
 		}
 		g.Title, g.TitleBy = goalTitle(t), by
 	}
-	if l := a.trimmed("lead"); l != "" && l != g.Lead {
+	rawLead, hasLead := a["lead"]
+	clearLead, _ := a["clearLead"].(bool)
+	if hasLead || clearLead {
 		if by != ByOwner {
 			return Result{}, reject(RejectRights, "only the owner chooses a goal's lead")
 		}
-		if !slices.Contains(g.Threads, l) {
-			return Result{}, reject(RejectBadArgs, "the lead must be one of the goal's threads")
+		l := ""
+		if !clearLead && rawLead != nil {
+			s, ok := rawLead.(string)
+			if !ok {
+				return Result{}, reject(RejectBadArgs, "lead must be a thread id or empty")
+			}
+			l = strings.TrimSpace(s)
 		}
-		g.Lead = l
-		res.Follow = append(res.Follow, told(l, fmt.Sprintf("This thread now leads the goal %q. goal {} reads it.", g.Title), false))
+		switch {
+		case l == "":
+			if g.Lead != "" {
+				prev := g.Lead
+				g.Lead = ""
+				res.Follow = append(res.Follow, toldKey(prev, "workspace:members", fmt.Sprintf("The owner stepped this thread down as lead of the workspace %q; the owner now leads it.", g.Title), false))
+			}
+		case !slices.Contains(g.Threads, l):
+			return Result{}, reject(RejectBadArgs, "the lead must be one of the goal's threads")
+		case l != g.Lead:
+			prev := g.Lead
+			g.Lead = l
+			if prev == "" {
+				manifest := WorkspaceText(g, l, r.GoalEnv)
+				res.Follow = append(res.Follow, toldKey(l, "workspace:members", fmt.Sprintf("This thread now leads the workspace %q.\n\n%s", g.Title, manifest), false))
+				for _, mid := range g.Threads {
+					if mid != l {
+						res.Follow = append(res.Follow, toldKey(mid, "workspace:members", fmt.Sprintf("The owner made thread %s the lead of the workspace %q.", l, g.Title), false))
+					}
+				}
+			} else {
+				res.Follow = append(res.Follow, toldKey(l, "workspace:members", fmt.Sprintf("This thread now leads the workspace %q. workspace {} reads it.", g.Title), false))
+			}
+		}
+	}
+	if _, hasProjects := a["projects"]; hasProjects {
+		if by != ByOwner {
+			return Result{}, reject(RejectRights, "only the owner chooses a workspace's projects")
+		}
+		ps := a.strList("projects")
+		if err := validateGoalProjects(ps, r.GoalEnv); err != nil {
+			return Result{}, err
+		}
+		g.Projects = ps
+	}
+	if _, hasStack := a["stackId"]; hasStack {
+		if by != ByOwner {
+			return Result{}, reject(RejectRights, "only the owner sets a workspace's stack")
+		}
+		g.StackID = a.trimmed("stackId")
 	}
 	return res, nil
 }
@@ -608,16 +769,20 @@ func (g *Goal) nextPoint() string {
 	return "p" + strconv.Itoa(n+1)
 }
 
-// reduceGoalLink ties a change or a thread of the goal to a point. New work
-// on a point the owner ticked opens it again. Only the owner takes a link
-// away: without it an agent could make a point done by dropping what is not.
-func reduceGoalLink(r Rec, in Input, _ time.Time) (Result, error) {
+// reduceGoalLink ties a change, an owner-approved Run card, or a thread of the
+// workspace to a point. New work on a point the owner ticked opens it again.
+// Only the owner takes a link away: without it an agent could make a point done
+// by dropping what is not.
+func reduceGoalLink(r Rec, in Input, now time.Time) (Result, error) {
 	a, g := mapArgs(in), r.G
 	p := g.Point(a.trimmed("point"))
 	if p == nil {
 		return Result{}, reject(RejectNotFound, "no point %q in this goal", a.Str("point"))
 	}
-	id, ref := a.trimmed("thread"), a.trimmed("change")
+	id, ref, runID := a.trimmed("thread"), a.trimmed("change"), a.trimmed("run")
+	if ref != "" && runID != "" {
+		return Result{}, reject(RejectBadArgs, "give either change or run, not both")
+	}
 	off, _ := a["off"].(bool)
 	if off && in.Source.Principal() != ByOwner {
 		return Result{}, reject(RejectRights, "only the owner takes a link off a point")
@@ -626,6 +791,9 @@ func reduceGoalLink(r Rec, in Input, _ time.Time) (Result, error) {
 		return Result{}, reject(RejectBadArgs, "thread %q is not in this goal", id)
 	}
 	data := map[string]any{"point": p.ID, "thread": id, "off": off}
+	if runID != "" {
+		return reduceGoalLinkRun(r, in, g, p, id, runID, off, data, now)
+	}
 	if ref == "" {
 		switch {
 		case off:
@@ -662,6 +830,74 @@ func reduceGoalLink(r Rec, in Input, _ time.Time) (Result, error) {
 	return goalDone(g, in, data), nil
 }
 
+func reduceGoalLinkRun(r Rec, in Input, g *Goal, p *GoalPoint, threadID, runID string, off bool, data map[string]any, now time.Time) (Result, error) {
+	data["run"] = runID
+	th := r.GoalEnv.look(threadID)
+	var okAt *time.Time
+	if !off {
+		if th == nil {
+			return Result{}, reject(RejectNotFound, "no thread %q", threadID)
+		}
+		spec := findThreadOffer(th.T, runID)
+		lr := lastRunOf(th.T.Runs, runID, OnThread)
+		switch {
+		case spec != nil && !spec.Request:
+			return Result{}, reject(RejectBadArgs, "action %q on thread %s is not an owner-approved Run card", runID, threadID)
+		case spec == nil && (lr == nil || !lr.Request):
+			return Result{}, reject(RejectNotFound, "thread %s has no Run card %q", threadID, runID)
+		}
+		if lr != nil && !lr.Running && lr.OK {
+			at := lr.At
+			if lr.EndedAt != nil {
+				at = *lr.EndedAt
+			}
+			okAt = &at
+		}
+	}
+	l := GoalRunLink{Thread: threadID, Action: runID, LinkedAt: now, OkAt: okAt}
+	i := slices.IndexFunc(p.Runs, l.same)
+	switch {
+	case off && i >= 0:
+		p.Runs[i].Off = true
+	case off:
+		l.Off = true
+		p.Runs = append(p.Runs, l)
+	case i < 0:
+		// A replacement Run card from the same thread supersedes any earlier
+		// failed non-Off Run link on the same point cleanly.
+		if th != nil {
+			p.Runs = slices.DeleteFunc(p.Runs, func(e GoalRunLink) bool {
+				if e.Off || e.Thread != threadID || e.Action == runID {
+					return false
+				}
+				lr := lastRunOf(th.T.Runs, e.Action, OnThread)
+				return lr != nil && !lr.Running && !lr.OK
+			})
+		}
+		p.Runs, p.TickedAt = append(p.Runs, l), nil
+	case p.Runs[i].Off:
+		if in.Source.Principal() != ByOwner {
+			return Result{}, reject(RejectRights, "the owner took this run off the point")
+		}
+		p.Runs[i].Off, p.Runs[i].LinkedAt, p.Runs[i].OkAt, p.TickedAt = false, now, okAt, nil
+	default:
+		p.Runs[i].OkAt = okAt
+	}
+	return goalDone(g, in, data), nil
+}
+
+func findThreadOffer(t *Thread, id string) *ActionSpec {
+	if t == nil {
+		return nil
+	}
+	for i := range t.Offers {
+		if t.Offers[i].ID == id {
+			return &t.Offers[i]
+		}
+	}
+	return nil
+}
+
 func reduceGoalTick(r Rec, in Input, now time.Time) (Result, error) {
 	a := mapArgs(in)
 	p := r.G.Point(a.trimmed("point"))
@@ -692,12 +928,16 @@ func reduceGoalThreads(r Rec, in Input, _ time.Time) (Result, error) {
 	}
 	res := goalDone(g, in, map[string]any{"add": add, "remove": remove})
 	for _, id := range remove {
-		if id == g.Lead {
-			return Result{}, reject(RejectConflict, "this thread leads the goal; choose another lead first")
-		}
 		if slices.Contains(g.Threads, id) {
 			g.Threads = slices.DeleteFunc(g.Threads, func(t string) bool { return t == id })
-			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner took this thread out of the goal %q; it is separate work now.", g.Title), false))
+			if g.Threads == nil {
+				g.Threads = []string{}
+			}
+			// Removing Lead clears Lead to owner-led (never auto-promote).
+			if id == g.Lead {
+				g.Lead = ""
+			}
+			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner took this thread out of the workspace %q; it is separate work now.", g.Title), false))
 		}
 	}
 	for _, id := range add {
@@ -709,43 +949,86 @@ func reduceGoalThreads(r Rec, in Input, _ time.Time) (Result, error) {
 			res.Follow = append(res.Follow, told(id, joinedText(g), false))
 		}
 	}
+	if len(add) > 0 && g.Lead != "" {
+		if lead := r.GoalEnv.look(g.Lead); lead != nil {
+			busy := lead.T.Running || lead.T.RunningTasks() > 0
+			res.Follow = append(res.Follow, toldKey(g.Lead, "workspace:members", fmt.Sprintf("The owner added %s to the workspace %q. workspace {} reads the workspace.", strings.Join(add, ", "), g.Title), !busy))
+		}
+	}
 	return res, nil
 }
 
-// GoalPrompt is what the prompt of an agent in thread says about the goal it
-// is in: a line or two.
+// WorkspaceDirectoryPrompt returns a static ~60-token directory of the
+// workspace's projects for prompt injection (SPEC 3.18 prompt-cache friendly:
+// changes only when g.Projects or g.Title changes). Returns "" when g is nil
+// or has no projects.
+func WorkspaceDirectoryPrompt(g *Goal, threadProjectID string, projects map[string]*Project) string {
+	if g == nil || len(g.Projects) == 0 {
+		return ""
+	}
+	var lines []string
+	for _, pid := range g.Projects {
+		p := projects[pid]
+		if p == nil {
+			continue
+		}
+		line := fmt.Sprintf("  - %s (%s)", p.Name, p.ID)
+		if p.Folder != "" {
+			line += ": " + p.Folder
+		}
+		if pid == threadProjectID {
+			line += " (this thread's folder)"
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Workspace %q spans:\n", g.Title)
+	for _, l := range lines {
+		b.WriteString(l)
+		b.WriteByte('\n')
+	}
+	b.WriteString("  Call workspace {} for live threads, branches, worktree paths, SHAs, and PRs.\n")
+	b.WriteString(`  Call project_learn {project: "<name>"} for another project's playbook, and thread_new {project: "<name>", ...} to start work there.`)
+	return b.String()
+}
+
+// GoalPrompt is what the prompt of an agent in thread says about the workspace
+// it is in: a line or two.
 func GoalPrompt(g *Goal, thread string) string {
 	if g == nil {
 		return ""
 	}
 	if thread == g.Lead {
-		s := fmt.Sprintf("This thread leads the goal %q: a level above threads that the owner sees as one row. goal {} reads its points and threads. The goal's page shows the start of your last message to the owner, so begin it with where the goal stands. Threads you start with thread_new join it; give them the point they work on, or separate: true for work that does not belong to it.", g.Title)
+		s := fmt.Sprintf("This thread leads the workspace %q: a working room above threads that the owner sees as one row. workspace {} reads its live projects, threads, changes and points. The workspace page shows the start of your last message to the owner, so begin it with where the workspace stands. Threads you start with thread_new join it; give them the point they work on if points exist, or separate: true for work that does not belong to it.", g.Title)
 		if len(g.Points) == 0 {
-			s += " It has no points yet. " + leadText
+			s += " " + leadText
 			if g.TitleBy == "" {
-				s += " Give the goal a short title in the same call (title)."
+				s += " Give the workspace a short title in the same call (title) if helpful."
 			}
 		}
 		return s
 	}
-	s := fmt.Sprintf("This thread is part of the goal %q.", g.Title)
+	s := fmt.Sprintf("This thread is part of the workspace %q.", g.Title)
 	for _, p := range g.Points {
 		if slices.Contains(p.Threads, thread) {
 			s += fmt.Sprintf(" It works on the point %s: %q.", p.ID, p.Text)
 		}
 	}
-	return s + " goal {} reads the goal; link a change that serves another point with goal {point, change}."
+	return s + " workspace {} reads the workspace; link work to a point with workspace {point, change} or workspace {point, run}."
 }
 
-// unlinked reports a point no fact can close: not a check, and no change or
-// thread behind it.
+// unlinked reports a point no fact can close: not a check, and no change,
+// run or thread behind it.
 func (p *GoalPoint) unlinked() bool {
-	return !p.Check && len(p.Threads) == 0 && !slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off })
+	return !p.Check && !p.begun()
 }
 
 // unclosable reports a point no fact will close: nothing is linked to it, or
-// what is linked ended without a landing Fyr saw. Its threads are all settled
-// or gone, so nobody is on it.
+// what is linked ended without a landing/ok run Fyr saw. Its threads are all
+// settled or gone, so nobody is on it.
 func (g *Goal) unclosable(p *GoalPoint, env GoalEnv) bool {
 	if p.Check {
 		return false
@@ -758,14 +1041,14 @@ func (g *Goal) unclosable(p *GoalPoint, env GoalEnv) bool {
 	}
 	over := func(id string) bool { th := g.member(env, id); return th == nil || th.T.Settle.At != nil }
 	return !slices.ContainsFunc(p.Threads, func(id string) bool { return !over(id) }) &&
-		!slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off && !over(l.Thread) })
+		!slices.ContainsFunc(p.Changes, func(l GoalLink) bool { return !l.Off && !over(l.Thread) }) &&
+		!slices.ContainsFunc(p.Runs, func(l GoalRunLink) bool { return !l.Off && !over(l.Thread) })
 }
 
 // GoalUnlinked are the points to name to the lead now, or nil: those no fact can close, once the goal's work
-// looks finished. That is the lead asking to settle (or settled), or every
-// other point that is not a check done and no member moving. Once per goal.
+// looks finished. Skips 0-point workspaces and owner-led workspaces (no lead).
 func GoalUnlinked(g *Goal, env GoalEnv) []string {
-	if g.FinishedAt != nil || g.UnlinkedTold != nil {
+	if g.FinishedAt != nil || g.UnlinkedTold != nil || len(g.Points) == 0 || g.Lead == "" {
 		return nil
 	}
 	var ids []string
@@ -799,14 +1082,14 @@ func GoalUnlinked(g *Goal, env GoalEnv) []string {
 }
 
 // reduceGoalUnlinked tells the lead, once, which points no fact can close
-// and the two ways out. It changes no point.
+// and the ways out. It changes no point.
 func reduceGoalUnlinked(r Rec, in Input, now time.Time) (Result, error) {
 	a, err := argsOf[GoalUnlinkedArgs](in)
 	if err != nil {
 		return Result{}, err
 	}
 	g := r.G
-	if g.FinishedAt != nil || g.UnlinkedTold != nil {
+	if g.FinishedAt != nil || g.UnlinkedTold != nil || g.Lead == "" {
 		return Result{}, nil
 	}
 	var names []string
@@ -825,8 +1108,8 @@ func reduceGoalUnlinked(r Rec, in Input, now time.Time) (Result, error) {
 		return Result{}, nil
 	}
 	g.UnlinkedTold = &now
-	what := fmt.Sprintf("In the goal %q no fact can show these points done: %s. "+
-		"Link the change that did it by name with goal {point, change} (a thread linked to two points brings its changes to neither), or rewrite it as a check the owner judges now (goal {points: [{id, check: true}]}); "+
+	what := fmt.Sprintf("In the workspace %q no fact can show these points done: %s. "+
+		"Link the change or approved Run card that did it with workspace {point, change} or workspace {point, run} (a thread linked to two points brings its changes to neither), or rewrite it as a check the owner judges now (workspace {points: [{id, check: true}]}); "+
 		"a point the owner wrote is theirs to change, so ask them. Never tick, finish or remove it.", g.Title, strings.Join(names, ", "))
 	res := goalDone(g, in, map[string]any{"points": a.Points})
 	res.Follow = []Input{told(g.Lead, what, true)}

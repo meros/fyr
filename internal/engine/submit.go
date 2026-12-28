@@ -40,6 +40,12 @@ func (e *Engine) CommandAs(c api.Cmd, actor, front string) api.Reply {
 // thread, a project, or the host for a kind whose reply waits for its run
 // (a declared host command, hostcmd.go) or its effects.
 func (e *Engine) submit(in core.Input) api.Reply {
+	// Accept workspace.* wire command aliases for goal.* during transition (decision 0054).
+	if rest, ok := strings.CutPrefix(in.Kind, "workspace."); ok {
+		if cand := "goal." + rest; core.Kinds[cand] != nil {
+			in.Kind = cand
+		}
+	}
 	k := core.Kinds[in.Kind]
 	if k == nil || !slices.Contains(k.From, in.Source.Principal()) {
 		return api.Reply{Error: "unknown action " + in.Kind, Status: 400}
@@ -139,8 +145,12 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		in.Args = args
 	}
 	dropGoal := func() {}
+	var joinedGoalID string
+	var joinedAsLead bool
+	var emptyText bool
 	if fresh != nil { // before the agent starts, so its prompt names the goal
-		undo, r := e.goalForNew(fresh.ID, in.Args.(core.Args))
+		cArgs := in.Args.(core.Args)
+		undo, r := e.goalForNew(fresh.ID, cArgs)
 		if !r.OK {
 			if scratch != "" {
 				os.Remove(scratch)
@@ -148,6 +158,12 @@ func (e *Engine) submit(in core.Input) api.Reply {
 			return r
 		}
 		dropGoal = undo
+		joinedGoalID = cArgs.Str("goalId")
+		joinedAsLead, _ = cArgs["asLead"].(bool)
+		emptyText = strings.TrimSpace(cArgs.Str("text")) == ""
+		if joinedGoalID != "" && joinedAsLead {
+			seedLeadFirstMessage(e, joinedGoalID, fresh.ID, cArgs)
+		}
 	}
 	tally := e.approvalTally(in) // before the answer closes the decision
 	p, err := e.apply(in, fresh)
@@ -161,6 +177,13 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		return rejected(err)
 	}
 	e.publish(p)
+	if fresh != nil && joinedGoalID != "" && !p.replayed {
+		initiator := in.From
+		if initiator == "" {
+			initiator = in.Source.Principal()
+		}
+		afterGoalJoin(e, joinedGoalID, fresh.ID, joinedAsLead, initiator, emptyText)
+	}
 	if tally != nil && !p.replayed {
 		if r := e.applyProject(*tally); !r.OK {
 			log.Printf("thread %s: count the approval's shape: %s", in.Thread, r.Error)

@@ -33,18 +33,19 @@ type goalPoint struct {
 
 type goalArgs struct {
 	Points []goalPoint `json:"points"`
-	Title  string      `json:"title" desc:"A short title for the goal, when the owner gave none."`
+	Title  string      `json:"title" desc:"A short title for the workspace, when the owner gave none."`
 	Point  string      `json:"point" desc:"The id of the point to link work to."`
 	Change string      `json:"change" desc:"The change that serves the point: its id, key or PR URL."`
-	Thread string      `json:"thread" desc:"The thread the change or the work is in. Default: this thread."`
+	Run    string      `json:"run" desc:"The id of an owner-approved Run card (e.g. run-1) that serves the point."`
+	Thread string      `json:"thread" desc:"The thread the change, Run card or work is in. Default: this thread."`
 }
 
-func goalTool(h Host) mcp.Tool {
-	return mcp.Typed(toolname.Goal, "The goal this thread is in: what must be true for it to be done (its points) and the threads that work on it. Call it with nothing to read it. points writes the list: a new point is {text}, an edit is {id, text}. Link the work to its point with point and a change (or a thread; with neither, this thread), because Fyr works out from merged changes when a point is done. The owner's words and their own checks are kept, only the owner ticks a check, and only they make or finish a goal.",
+func workspaceTool(h Host) mcp.Tool {
+	return mcp.Typed(toolname.Workspace, "The workspace this thread is in: its projects, member threads, observed changes across repos, and optional \"done when\" points. Call with nothing to read the live workspace manifest. points writes the list: a new point is {text}, an edit is {id, text}. Link work to a point with point and a change, an owner-approved Run card (run), or a thread (default: this thread), because Fyr works out from observed facts when a point is done. The owner's words and checks are kept, only the owner ticks a check, and only they make or finish a workspace.",
 		func(_ context.Context, self string, a goalArgs) (string, error) {
 			id, title, ok := h.GoalOf(self)
 			if !ok {
-				return "", errors.New("this thread is in no goal; only the owner makes one or puts a thread in it")
+				return "", errors.New("this thread is in no workspace; only the owner makes one or puts a thread in it")
 			}
 			if a.Points != nil {
 				ps := make([]core.PointArg, len(a.Points))
@@ -65,15 +66,15 @@ func goalTool(h Host) mcp.Tool {
 				if th == "" {
 					th = self
 				}
-				if err := h.ApplyGoal(self, id, core.KindGoalLink, core.Args{"point": a.Point, "thread": th, "change": a.Change}); err != nil {
+				if err := h.ApplyGoal(self, id, core.KindGoalLink, core.Args{"point": a.Point, "thread": th, "change": a.Change, "run": a.Run}); err != nil {
 					return "", err
 				}
-			} else if th != "" || a.Change != "" {
+			} else if th != "" || a.Change != "" || a.Run != "" {
 				return "", errors.New("point says which point the work is for")
 			}
 			text, ok := h.GoalText(self, id)
 			if !ok {
-				return "", fmt.Errorf("the goal %q is gone", title)
+				return "", fmt.Errorf("the workspace %q is gone", title)
 			}
 			return text, nil
 		})

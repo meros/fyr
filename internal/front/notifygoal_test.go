@@ -166,3 +166,73 @@ func TestHeldGoalAfterQuietHours(t *testing.T) {
 		}
 	}
 }
+
+// V0.workspace-core: an owner-led workspace whose Still is not a thread in
+// l.raw pushes via sendWorkspaceStill with /?ws=<hostId>/<wsId> and respects
+// workspace-wide quiet hours across g.Projects.
+func TestOwnerLedWorkspaceStandstillPush(t *testing.T) {
+	t.Parallel()
+	p := &fakePush{}
+	f := heldFront(t, heldKV{}, p)
+	f.opt.NotifyDelay = 10 * time.Millisecond
+	at := time.Now().Add(-time.Minute)
+
+	setWS := func(still string, projects []string, projQuiet map[string]time.Time) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		l := f.all()[0]
+		if l.env == nil {
+			l.env = map[string]any{}
+		}
+		l.env["hostId"] = "HOST1"
+		l.projects = nil
+		for _, pid := range projects {
+			pm := map[string]any{"id": pid, "name": pid}
+			if u, ok := projQuiet[pid]; ok {
+				pm["quietUntil"] = u.UTC().Format(time.RFC3339Nano)
+			}
+			l.projects = append(l.projects, pm)
+		}
+		was := l.goals
+		g := core.GoalView{
+			Goal: core.Goal{
+				ID:       "goal_ws1",
+				Title:    "Protocol v1",
+				Projects: projects,
+				Lead:     "",
+				Threads:  []string{},
+				Rules:    core.GoalRules{Hold: &at},
+			},
+			Section: core.NeedsYou,
+			Still:   still,
+		}
+		l.goals = goalsOf([]core.GoalView{g})
+		f.goalsLocked(l, was)
+	}
+
+	// Only one of two projects is quiet -> workspace is NOT quiet -> push fires immediately with /?ws=HOST1/goal_ws1.
+	end1 := time.Now().Add(time.Hour)
+	end2 := time.Now().Add(2 * time.Hour)
+	setWS("", []string{"p_wm", "p_bar"}, map[string]time.Time{"p_wm": end1})
+	setWS("goal_ws1", []string{"p_wm", "p_bar"}, map[string]time.Time{"p_wm": end1})
+	eventually(t, "owner-led workspace standstill push", func() bool { return len(p.payloads()) > 0 })
+	got := p.take()
+	if len(got) != 1 || got[0].Title != "Protocol v1" || got[0].ThreadID != "" || got[0].URL != "/?ws=HOST1/goal_ws1" {
+		t.Fatalf("unexpected workspace push: %+v", got)
+	}
+
+	// Both projects quiet -> held until earliest quiet end (end1), then delivered on flushHeld.
+	setWS("", []string{"p_wm", "p_bar"}, map[string]time.Time{"p_wm": end1, "p_bar": end2})
+	setWS("goal_ws1", []string{"p_wm", "p_bar"}, map[string]time.Time{"p_wm": end1, "p_bar": end2})
+	time.Sleep(50 * time.Millisecond)
+	if held := p.take(); len(held) != 0 {
+		t.Fatalf("pushed while all workspace projects were quiet: %+v", held)
+	}
+	// Clear quiet on p_wm and flush at end1 -> workspace standstill push goes out!
+	setWS("goal_ws1", []string{"p_wm", "p_bar"}, map[string]time.Time{"p_bar": end2})
+	f.notes.flushHeld(end1)
+	got = p.take()
+	if len(got) != 1 || got[0].URL != "/?ws=HOST1/goal_ws1" || got[0].Title != "Protocol v1" {
+		t.Fatalf("after quiet hours workspace push: %+v", got)
+	}
+}

@@ -8,6 +8,9 @@ import { leadSays, pointLine, pointThreads, threadLine } from "../src/features/g
 import { threadActions } from "../src/features/thread/actions.ts";
 import { finishCovers, finishing, roundCard, roundGroup, roundOrder, roundLeft, startRound, syncRound, yourMoves } from "../src/features/round/round.ts";
 import { pickThreadNotice } from "../src/features/thread/thread-notice.ts";
+import { parseUrl } from "../src/app/nav.ts";
+import { parseRoute } from "../src/app/route.ts";
+import { notificationOptions, parsePayload } from "../src/pwa/push.ts";
 import { stampGoals } from "../src/api/hostfeed.ts";
 import { applySnapshot, initialStore, moveHostInStore, setGoals, viewOf } from "../src/state/store.ts";
 import { finishedToSettle, sections, selectAllIds, settleGroupToSettle } from "../src/features/inbox/inbox-order.ts";
@@ -344,4 +347,62 @@ test("a goal's rules and what was done by them are read from the host; junk and 
 
 test("the switches are the three rules the host has, and none is about a merge or a question", () => {
   assert.deepEqual(GOAL_RULES.map((r) => r.rule), ["settle", "restart", "hold"]);
+});
+
+// V0.workspace-core: owner-led workspaces (lead: ""), projects[], stackId, runs[], capabilities.workspaces,
+// and 0-thread open workspaces sitting in WorkingSec (waiting: "No threads yet").
+test("V0.workspace-core: stampGoals and decodeGoals preserve lead: \"\", projects[], stackId, and point runs[]", () => {
+  const raw = stampGoals(
+    {
+      goals: [
+        wire({
+          id: "goal_ws1",
+          lead: "",
+          threads: [],
+          projects: ["p_wm", "p_bar"],
+          stackId: "stk_1",
+          section: "working",
+          needs: {},
+          moving: 0,
+          points: [
+            {
+              id: "p1",
+              text: "Smoke test passes",
+              by: "owner",
+              state: "yours",
+              runs: [{ thread: "t2", action: "run-1", linkedAt: "2026-11-14T08:10:00Z" }],
+            },
+          ],
+        }),
+      ],
+    },
+    hid("H1"),
+  );
+  const [g] = decodeGoals(raw, hid("H1"));
+  assert.ok(g, "owner-led workspace with lead: \"\" must not be dropped");
+  assert.equal(g.id, "H1/goal_ws1");
+  assert.equal(g.lead, "");
+  assert.deepEqual(g.threads, []);
+  assert.deepEqual(g.projects, ["H1/p_wm", "H1/p_bar"]);
+  assert.equal(g.stackId, "H1/stk_1");
+  assert.deepEqual(g.points[0].runs, [{ thread: "H1/t2", action: "run-1", linkedAt: "2026-11-14T08:10:00Z" }]);
+
+  // 0-thread open workspace stays in working/waiting ("No threads yet"), never seen/finished.
+  const row = goalRow(g, {});
+  assert.deepEqual([row.attention.section, row.attention.state, row.attention.reason], ["working", "waiting", "No threads yet"]);
+
+  // moveHostInStore moves projects[], stackId, and runs[].thread, and keeps lead: "".
+  let s = applySnapshot(initialStore(), snapshot({ per: { [TH]: { capabilities: { workspaces: true } } } }), 0);
+  assert.equal(s.hosts[TH].capabilities.workspaces, true);
+  s = setGoals(s, TH, stampGoals([wire({ id: "goal_ws1", lead: "", threads: [], projects: ["p_wm"], stackId: "stk_1", points: [{ id: "p1", text: "x", by: "owner", state: "open", runs: [{ thread: "t2", action: "run-1", linkedAt: "2026-11-14T08:10:00Z" }] }] })], TH));
+  const [moved] = moveHostInStore(s, TH, hid("NEW")).hosts[hid("NEW")].goals;
+  assert.deepEqual([moved.id, moved.lead, moved.projects, moved.stackId, moved.points[0].runs[0].thread], ["NEW/goal_ws1", "", ["NEW/p_wm"], "NEW/stk_1", "NEW/t2"]);
+
+  // Deep-link /?ws=<hostId>/<wsId> works on both desktop and phone, and push payload carries url.
+  assert.deepEqual(parseUrl("?ws=H1/goal_ws1").screen, { name: "goal", id: "H1/goal_ws1" });
+  assert.deepEqual(parseRoute("?ws=H1/goal_ws1"), { kind: "goal", id: "H1/goal_ws1" });
+  const pl = parsePayload(JSON.stringify({ title: "Protocol v1", body: "Nothing moves", state: "blocked", host: "H1", url: "/?ws=H1/goal_ws1" }));
+  const opts = notificationOptions(pl, 1000);
+  assert.deepEqual(opts.data, { threadId: undefined, state: "blocked", url: "/?ws=H1/goal_ws1" });
+  assert.equal(opts.tag, "/?ws=H1/goal_ws1");
 });

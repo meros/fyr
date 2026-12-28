@@ -370,6 +370,10 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		e.mu.Unlock()
 		return rejected(err)
 	}
+	var prunedGoals map[string]*core.Goal
+	if after == nil {
+		prunedGoals = core.PruneGoalProject(e.goals, id.ID, now)
+	}
 	reply := api.Reply{OK: true, Status: 200, Result: res.Reply}
 	if _, err := e.st.Write(func(tx *store.Tx) error {
 		if after != nil {
@@ -378,6 +382,11 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 			}
 		} else if err := tx.DeleteProject(id.ID); err != nil {
 			return err
+		}
+		for _, g := range prunedGoals {
+			if err := tx.PutGoal(g); err != nil {
+				return err
+			}
 		}
 		for _, ev := range res.Events {
 			if err := tx.Append(id.ID, ev.Type, ev.Data, now); err != nil {
@@ -394,6 +403,11 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 		e.projects = old
 		e.mu.Unlock()
 		return api.Reply{Error: err.Error(), Status: 500}
+	}
+	if len(prunedGoals) > 0 {
+		nextGoals := maps.Clone(e.goals)
+		maps.Copy(nextGoals, prunedGoals)
+		e.goals = nextGoals
 	}
 	// The counts of the projects that took or lost threads change; the
 	// threads in it show its name and quiet hours.
@@ -432,6 +446,9 @@ func (e *Engine) applyProject(in core.Input) api.Reply {
 	check()
 	if after == nil {
 		e.Hub.Send(stream.FrameProject, map[string]any{"id": id.ID, "deleted": true})
+	}
+	if len(prunedGoals) > 0 {
+		e.sendGoals()
 	}
 	for _, d := range e.Projects() {
 		if frames[d.ID] {

@@ -28,7 +28,7 @@ interface WindowClientLike {
   postMessage(m: unknown): void;
 }
 interface NotificationEvt extends ExtEvent {
-  notification: { close(): void; data?: { threadId?: string } };
+  notification: { close(): void; data?: { threadId?: string; url?: string } };
 }
 interface SWGlobal {
   location: Location;
@@ -112,14 +112,20 @@ sw.addEventListener("push", (e: PushEvt) => {
 sw.addEventListener("notificationclick", (e: NotificationEvt) => {
   e.notification.close();
   // V0.client-refs: the thread's ref (`<hostId>/<threadId>`); a notification from an older build has the id alone.
+  // V0.workspace-core: workspace standstill notifications carry `url` (`/?ws=<hostId>/<wsId>`).
   const threadId = e.notification.data?.threadId;
+  const targetUrl = e.notification.data?.url;
   e.waitUntil(
     (async () => {
       const wins = openTargets(await sw.clients.matchAll({ type: "window", includeUncontrolled: true }), sw.location.origin);
-      if (wins.length) {
+      if (wins.length && !targetUrl) {
         // Tell every Fyr window; focus the most recently used one (matchAll lists it first).
         if (threadId) for (const w of wins) w.postMessage({ type: "open", threadId });
         await wins[0].focus();
+        return;
+      }
+      if (targetUrl) {
+        await sw.clients.openWindow(targetUrl);
         return;
       }
       await sw.clients.openWindow(threadId ? `/?open=${encodeURIComponent(threadId)}` : "/");

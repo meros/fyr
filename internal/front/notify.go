@@ -68,10 +68,12 @@ type notifyHosts interface {
 	// holding tells whether a goal's rule on host holds a push about thread
 	// that came up at at.
 	holding(host, thread string, at time.Time) bool
-	// stillGoal is a goal on host while its rule holds and it stands still:
-	// its title, the time its rule was turned on and the DTO of the thread it
-	// waits on; ok false when it does not.
-	stillGoal(host, goal string) (title string, hold time.Time, waits map[string]any, ok bool)
+	// stillGoal is a goal/workspace on host while its rule holds and it stands
+	// still: the workspace view, the DTO of the thread it waits on (nil when
+	// g.Still is empty or not a thread in l.raw), the earliest end of
+	// workspace-wide quiet hours across g.Projects (nil if not quiet), and the
+	// host's install id. ok is false when it does not stand still.
+	stillGoal(host, goal string) (g core.GoalView, waits map[string]any, quietUntil *time.Time, hostID string, ok bool)
 	// pendingNow is the thread a pending push is about as it is now, and its
 	// host's install id; cur nil when it is gone.
 	pendingNow(p pendingPush) (cur map[string]any, hostID string)
@@ -348,20 +350,25 @@ func (n *notifier) dispatchPending(p pendingPush, hostID string, cur map[string]
 		return
 	}
 	if p.Kind == pendingGoal {
-		go n.sendGoal(p.Host, hostID, p.Thread, cur)
+		go n.dispatchGoalStill(p.Host, hostID, p.Thread, cur)
 		return
 	}
 	go n.sendSince(p.Host, hostID, cur, p.Due.Add(-n.delay))
 }
 
 // pendingThread is the thread a pending push is about as it is now, nil when
-// it is gone or its goal moves again. Called with Front.mu held.
+// it is gone or its goal moves again. For a workspace standstill whose Still is
+// not a thread in l.raw (owner-led workspace), returns a non-nil marker map so
+// pendingStillApplies preserves it through rearm/fire. Called with Front.mu held.
 func (l *link) pendingThread(p pendingPush) map[string]any {
 	if p.Kind != pendingGoal {
 		return l.raw[p.Thread].m()
 	}
 	if g := l.stillGoal(p.Thread); g != nil {
-		return l.raw[g.Still].m()
+		if m := l.raw[g.Still].m(); m != nil {
+			return m
+		}
+		return map[string]any{"_workspaceStill": g.ID}
 	}
 	return nil
 }
@@ -385,7 +392,7 @@ func (n *notifier) firePending(k string, entry *pendingEntry) {
 		return
 	}
 	if entry.push.Kind == pendingGoal {
-		n.sendGoal(entry.push.Host, hostID, entry.push.Thread, cur)
+		n.dispatchGoalStill(entry.push.Host, hostID, entry.push.Thread, cur)
 		return
 	}
 	n.sendSince(entry.push.Host, hostID, cur, entry.push.Due.Add(-n.delay))

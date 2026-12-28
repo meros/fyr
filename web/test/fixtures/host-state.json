@@ -193,6 +193,9 @@
     }
   ],
   "buildId": "b1",
+  "capabilities": {
+    "workspaces": true
+  },
   "deploy": null,
   "host": "host",
   "machine": "laptop",

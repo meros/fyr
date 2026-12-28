@@ -253,8 +253,10 @@ func goalRestartNotices(r Reduced) []Notice {
 	return out
 }
 
-// goalStill is the thread to open when the goal stands still: something in
-// it waits for the owner and no thread of it moves. "" when it does not.
+// goalStill is the thread to open when the workspace stands still: something in
+// it waits for the owner and no thread of it moves. For an owner-led workspace
+// with no waiting thread (e.g. a manual check or Finish offer), returns g.ID so
+// Front sends a workspace standstill push. "" when it does not stand still.
 func goalStill(g *Goal, v *GoalView, env GoalEnv) string {
 	if g.FinishedAt != nil || v.Section != NeedsYou {
 		return ""
@@ -269,7 +271,7 @@ func goalStill(g *Goal, v *GoalView, env GoalEnv) string {
 			open = id
 		}
 	}
-	return firstOf(open, g.Lead)
+	return firstOf(open, g.Lead, g.ID)
 }
 
 // ProductionDown reports a change whose production deployment failed. A

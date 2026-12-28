@@ -110,6 +110,14 @@ func changeHead(c *Change) string {
 // ForgeMerged reports a change whose PR GitHub shows merged.
 func (c *Change) ForgeMerged() bool { return c != nil && c.PR.Merged() }
 
+// ForgeURL returns the change's forge item URL (e.g. PR URL), or "".
+func (c *Change) ForgeURL() string {
+	if c == nil || c.PR == nil {
+		return ""
+	}
+	return c.PR.URL
+}
+
 // forgeEndWord is how a fact notice names an ended change's end on the
 // forge: "closed", "does not exist on GitHub", or "".
 func forgeEndWord(c *Change) string {

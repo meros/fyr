@@ -123,18 +123,23 @@ func (h notifyView) holding(host, thread string, at time.Time) bool {
 	return l.goalHolding(thread, at) != nil
 }
 
-func (h notifyView) stillGoal(host, goal string) (string, time.Time, map[string]any, bool) {
+func (h notifyView) stillGoal(host, goal string) (core.GoalView, map[string]any, *time.Time, string, bool) {
 	l := h.named(host)
 	if l == nil {
-		return "", time.Time{}, nil, false
+		return core.GoalView{}, nil, nil, "", false
 	}
 	h.f.mu.Lock()
 	defer h.f.mu.Unlock()
 	g := l.stillGoal(goal)
 	if g == nil {
-		return "", time.Time{}, nil, false
+		return core.GoalView{}, nil, nil, "", false
 	}
-	return g.Title, *g.Rules.Hold, l.raw[g.Still].m(), true
+	var waits map[string]any
+	if g.Still != "" {
+		waits = l.raw[g.Still].m()
+	}
+	quietUntil := l.workspaceQuietUntilLocked(g, time.Now())
+	return *g, waits, quietUntil, h.f.idOfLocked(l), true
 }
 
 func (h notifyView) pendingNow(p pendingPush) (map[string]any, string) {
