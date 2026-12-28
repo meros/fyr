@@ -17,6 +17,9 @@ import (
 type Pattern struct {
 	Name string `json:"name"`
 	Re   string `json:"pattern"`
+	// Part is a run of a part of the work (one folder's tests): it names a
+	// line only when the line runs nothing larger (V0.go-test-part).
+	Part bool `json:"part,omitempty"`
 }
 
 // wordEnd ends a learned pattern: `kill` is not `killed`, `yarn smoke` not
@@ -36,44 +39,49 @@ const (
 // package, -run; `npm test`, 3 s at the median; `npm run build`, 9 s) is
 // not a heavy job.
 var Defaults = []Pattern{
-	{"make $1", `make\s+(?:-C\s+\S+\s+|-\S+\s+)*(test[\w:-]*|check|e2e[\w-]*)\b`},
-	{"go test ./...", `go\s+test\b[^|;&]*\s\./(?:[\w.-]+/)*\.\.\.`},
-	{"playwright test", `playwright\s+test\b`},
-	{"yarn $1", `yarn\s+(?:run\s+)?(test[\w:-]*|screenshot:diff|e2e[\w:-]*)\b`},
-	{"npm run $1", `npm\s+run\s+(test:[\w:-]+|e2e[\w:-]*)\b`},
-	{"nix build", `nix` + nixFlags + `\s+build\b`},
-	{"nix flake check", `nix` + nixFlags + `\s+flake` + nixFlags + `\s+check\b`},
-	{"nix-build", `nix-build\b`},
-	{"cargo test", `cargo\s+(?:\+\S+\s+)?test\b`},
-	{"pytest", `pytest\b`},
+	{Name: "make $1", Re: `make\s+(?:-C\s+\S+\s+|-\S+\s+)*(test[\w:-]*|check|e2e[\w-]*)\b`},
+	// The whole module, or one of the folders that hold most of one, is the
+	// suite. Any other `./folder/...` is a part of it, with a class of its own
+	// (V0.go-test-part): booked as the suite, a 5 s run waited like one.
+	{Name: "go test ./...", Re: `go\s+test\b[^|;&]*\s\./(?:(?:internal|pkg|cmd|src|lib|libs|apps|services|modules)/)?\.\.\.`},
+	{Name: "go test", Re: `go\s+test\b[^|;&]*\s\./(?:[\w.-]+/)+\.\.\.`, Part: true},
+	{Name: "playwright test", Re: `playwright\s+test\b`},
+	{Name: "yarn $1", Re: `yarn\s+(?:run\s+)?(test[\w:-]*|screenshot:diff|e2e[\w:-]*)\b`},
+	{Name: "npm run $1", Re: `npm\s+run\s+(test:[\w:-]+|e2e[\w:-]*)\b`},
+	{Name: "nix build", Re: `nix` + nixFlags + `\s+build\b`},
+	{Name: "nix flake check", Re: `nix` + nixFlags + `\s+flake` + nixFlags + `\s+check\b`},
+	{Name: "nix-build", Re: `nix-build\b`},
+	{Name: "cargo test", Re: `cargo\s+(?:\+\S+\s+)?test\b`},
+	{Name: "pytest", Re: `pytest\b`},
 	// A browser harness over many headless Chrome tabs (the layout and
 	// timing tests), a repo's pre-push gate, and anything that starts
 	// headless Chrome: the two jobs behind the 14:04 thrash matched none.
-	{"node $1", `node\s+(?:--\S+\s+)*(?:\S+/)?([\w.-]*e2e[\w.-]*\.m?js)\b`},
-	{"yarn $1", `yarn\s+(?:run\s+)?(pre-push[\w:-]*)`},
-	{"headless chrome", `(?:google-chrome|chromium|chrome)(?:-\S+)?\s+(?:\S+\s+)*?--headless\b`},
+	{Name: "node $1", Re: `node\s+(?:--\S+\s+)*(?:\S+/)?([\w.-]*e2e[\w.-]*\.m?js)\b`},
+	{Name: "yarn $1", Re: `yarn\s+(?:run\s+)?(pre-push[\w:-]*)`},
+	{Name: "headless chrome", Re: `(?:google-chrome|chromium|chrome)(?:-\S+)?\s+(?:\S+\s+)*?--headless\b`},
 	// what the guard froze unadmitted most, a week of one
 	// host's log. A repo's gate scripts (`yarn smoke`, `check`, `fix`, `lint`,
 	// `typecheck`), its tests in one workspace, a monorepo task runner, a
 	// type check of a whole project (tsc with no file), a test runner over a
 	// whole package (vitest or jest with no file), a script named for CI.
-	{"$1 $2", `(yarn|pnpm|bun)\s+(?:run\s+)?(smoke[\w:-]*|check[\w:-]*|fix|lint[\w:-]*|typecheck[\w:-]*|type-check)(?:\s|$)`},
-	{"npm run $1", `npm\s+run\s+(?:-\S+\s+)*(smoke[\w:-]*|check[\w:-]*|fix|lint[\w:-]*|typecheck[\w:-]*|type-check)(?:\s|$)`},
-	{"yarn workspace $1 $2", `yarn\s+workspace\s+(\S+)\s+(?:run\s+)?(test[\w:-]*|e2e[\w:-]*|check[\w:-]*|typecheck[\w:-]*|lint[\w:-]*|smoke[\w:-]*)(?:\s|$)`},
-	{"yarn workspaces foreach", `yarn\s+workspaces\s+foreach\b`},
-	{"pnpm -r $1", `pnpm\s+(?:-r|--recursive)\s+(?:run\s+)?(\w[\w:-]*)`},
-	{"turbo $1", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?turbo\s+(?:run\s+)?(?:-\S+\s+)*(\w[\w:-]*)`},
-	{"nx $1", `(?:(?:yarn|pnpm)\s+)?nx\s+(run-many|affected)\b`},
-	{"tsc", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?tsc(?:\s+(?:-p|--project|-b|--build)\s+[^-\s<>]\S*|\s+-\S+(?:\s+(?:false|true|\d+))?)*\s*(?:$|\d*[<>])`},
-	{"$1", `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?(vitest|jest)(?:\s+run)?(?:\s+-\S+)*\s*(?:$|\d*[<>])`},
-	{"$1", `(?:(?:ba)?sh\s+)?(?:\./)?(?:\S*/)?(scripts/[\w.-]*\bci\b[\w.-]*\.sh)\b`},
-	{"cargo $1", `cargo\s+(?:\+\S+\s+)?(build|clippy|nextest)\b`},
+	{Name: "$1 $2", Re: `(yarn|pnpm|bun)\s+(?:run\s+)?(smoke[\w:-]*|check[\w:-]*|fix|lint[\w:-]*|typecheck[\w:-]*|type-check)(?:\s|$)`},
+	{Name: "npm run $1", Re: `npm\s+run\s+(?:-\S+\s+)*(smoke[\w:-]*|check[\w:-]*|fix|lint[\w:-]*|typecheck[\w:-]*|type-check)(?:\s|$)`},
+	{Name: "yarn workspace $1 $2", Re: `yarn\s+workspace\s+(\S+)\s+(?:run\s+)?(test[\w:-]*|e2e[\w:-]*|check[\w:-]*|typecheck[\w:-]*|lint[\w:-]*|smoke[\w:-]*)(?:\s|$)`},
+	{Name: "yarn workspaces foreach", Re: `yarn\s+workspaces\s+foreach\b`},
+	{Name: "pnpm -r $1", Re: `pnpm\s+(?:-r|--recursive)\s+(?:run\s+)?(\w[\w:-]*)`},
+	{Name: "turbo $1", Re: `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?turbo\s+(?:run\s+)?(?:-\S+\s+)*(\w[\w:-]*)`},
+	{Name: "nx $1", Re: `(?:(?:yarn|pnpm)\s+)?nx\s+(run-many|affected)\b`},
+	{Name: "tsc", Re: `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?tsc(?:\s+(?:-p|--project|-b|--build)\s+[^-\s<>]\S*|\s+-\S+(?:\s+(?:false|true|\d+))?)*\s*(?:$|\d*[<>])`},
+	{Name: "$1", Re: `(?:(?:yarn|pnpm|bun)\s+(?:exec\s+)?)?(?:\S*/)?(vitest|jest)(?:\s+run)?(?:\s+-\S+)*\s*(?:$|\d*[<>])`},
+	{Name: "$1", Re: `(?:(?:ba)?sh\s+)?(?:\./)?(?:\S*/)?(scripts/[\w.-]*\bci\b[\w.-]*\.sh)\b`},
+	{Name: "cargo $1", Re: `cargo\s+(?:\+\S+\s+)?(build|clippy|nextest)\b`},
 }
 
 type rule struct {
 	name string
 	re   *regexp.Regexp
 	soft bool
+	part bool // Pattern.Part
 }
 
 // Matcher names the class of a command. the owner's added patterns
@@ -99,7 +107,7 @@ func (m *Matcher) SetAdded(ps []Pattern, learned ...Pattern) error {
 			if err != nil {
 				return fmt.Errorf("heavy command %q: %w", p.Name, err)
 			}
-			rs = append(rs, rule{p.Name, re, soft})
+			rs = append(rs, rule{p.Name, re, soft, p.Part})
 		}
 		return nil
 	}
@@ -158,7 +166,7 @@ func New(ps []Pattern) (*Matcher, error) {
 		if err != nil {
 			return nil, fmt.Errorf("heavy command %q: %w", p.Name, err)
 		}
-		m.rules = append(m.rules, rule{p.Name, re, false})
+		m.rules = append(m.rules, rule{p.Name, re, false, p.Part})
 	}
 	return m, nil
 }
@@ -285,18 +293,41 @@ func (m *Matcher) Class(cmd string) string {
 // Match is Class and the matched text as cmd has it (decision 0029 S5: the
 // job's processes are found by it in their command lines).
 func (m *Matcher) Match(cmd string) (class, text string) {
+	class, text, _ = m.match(cmd)
+	return class, text
+}
+
+// match is Match, and whether the class is a Part's: then the line may still
+// run larger work through a script or a make target (MatchIn).
+func (m *Matcher) match(cmd string) (class, text string, part bool) {
 	if m == nil {
-		return "", ""
+		return "", "", false
 	}
 	cmd = expandVars(message.ReplaceAllString(cmd, " ''"))
-	best, bestLen, bestText := "", 0, ""
+	type hit struct {
+		name, text string
+		soft       bool
+	}
+	var whole, some hit // the longest match of the patterns, and of the Part ones
 	m.mu.RLock()
 	all := append(append([]rule(nil), m.rules...), m.added...)
 	m.mu.RUnlock()
+	// A pattern learned under a Part's name (`go test`, from runs that name
+	// their packages) is a part as well.
+	parts := map[string]bool{}
+	for _, r := range all {
+		if r.part {
+			parts[r.name] = true
+		}
+	}
 	for _, seg := range segments(cmd) {
 		for _, r := range all {
 			loc := r.re.FindStringSubmatchIndex(seg)
-			if loc == nil || loc[1]-loc[0] <= bestLen {
+			best := &whole
+			if parts[r.name] {
+				best = &some
+			}
+			if loc == nil || loc[1]-loc[0] <= len(best.text) {
 				continue
 			}
 			name := r.name
@@ -305,10 +336,15 @@ func (m *Matcher) Match(cmd string) (class, text string) {
 					name = strings.ReplaceAll(name, fmt.Sprintf("$%d", g), seg[loc[2*g]:loc[2*g+1]])
 				}
 			}
-			best, bestLen, bestText = name, loc[1]-loc[0], seg[loc[0]:loc[1]]
+			*best = hit{name, seg[loc[0]:loc[1]], r.soft}
 		}
 	}
-	return best, bestText
+	// A learned pattern is a best guess, so it does not hide a part that says
+	// more of the line.
+	if some.name != "" && (whole.name == "" || whole.soft && len(whole.text) < len(some.text)) {
+		return some.name, some.text, true
+	}
+	return whole.name, whole.text, false
 }
 
 // MatchIn is Match for cmd run in the folder cwd: a command that matches no
@@ -316,10 +352,15 @@ func (m *Matcher) Match(cmd string) (class, text string) {
 // heavy work. The class is the call as the agent wrote
 // it, `yarn smoke` or `make web-layout`.
 func (m *Matcher) MatchIn(cwd, cmd string) (class, text string) {
-	if class, text = m.Match(cmd); class != "" || m == nil {
+	class, text, part := m.match(cmd)
+	if m == nil || class != "" && !part {
 		return class, text
 	}
-	return m.scripts.Find(m, cwd, cmd)
+	// `go test ./docs/... && make test-all` is the target's work.
+	if c, t := m.scripts.Find(m, cwd, cmd); c != "" {
+		return c, t
+	}
+	return class, text
 }
 
 var (
