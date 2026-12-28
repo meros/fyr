@@ -82,14 +82,15 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		// only the batched read has them.
 		ClosingIssues []batchIssue `json:"closingIssues"`
 		Rollup        []struct {
-			Typename   string    `json:"__typename"`
-			Name       string    `json:"name"`
-			Context    string    `json:"context"`
-			Workflow   string    `json:"workflowName"`
-			Status     string    `json:"status"`
-			Conclusion string    `json:"conclusion"`
-			State      string    `json:"state"`
-			StartedAt  time.Time `json:"startedAt"`
+			Typename    string    `json:"__typename"`
+			Name        string    `json:"name"`
+			Context     string    `json:"context"`
+			Workflow    string    `json:"workflowName"`
+			Status      string    `json:"status"`
+			Conclusion  string    `json:"conclusion"`
+			State       string    `json:"state"`
+			StartedAt   time.Time `json:"startedAt"`
+			CompletedAt time.Time `json:"completedAt"`
 			// the run's creation and event, and a
 			// status's description (batched read only).
 			RunCreatedAt *time.Time `json:"runCreatedAt"`
@@ -104,7 +105,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 	all := make([]Check, 0, len(v.Rollup))
 	for _, c := range v.Rollup {
 		ck := Check{Name: c.Name + c.Context, Workflow: c.Workflow, Conclusion: c.Conclusion, StartedAt: ts(c.StartedAt),
-			State: CheckState(c.Typename, c.Status, c.Conclusion, c.State), RunCreatedAt: c.RunCreatedAt, RunEvent: c.RunEvent,
+			State: CheckState(c.Typename, c.Status, c.Conclusion, c.State, c.StartedAt, c.CompletedAt), RunCreatedAt: c.RunCreatedAt, RunEvent: c.RunEvent,
 			Description: c.Description}
 		if c.Typename == "StatusContext" {
 			ck.Conclusion = c.State

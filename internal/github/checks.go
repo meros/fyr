@@ -4,6 +4,7 @@ package github
 
 import (
 	"strings"
+	"time"
 )
 
 // The states CheckState gives a check.
@@ -106,8 +107,9 @@ func localFallback(cs []Check, i int) bool {
 }
 
 // CheckState reads a CheckRun (status, conclusion) or a commit status (state)
-// as fail, running, pass or skipped.
-func CheckState(typename, status, conclusion, state string) string {
+// as fail, running, pass or skipped. started and ended are a CheckRun's times
+// (zero: none).
+func CheckState(typename, status, conclusion, state string, started, ended time.Time) string {
 	if typename == "StatusContext" || (status == "" && state != "") {
 		switch strings.ToUpper(state) {
 		case "SUCCESS":
@@ -118,7 +120,7 @@ func CheckState(typename, status, conclusion, state string) string {
 			return "fail"
 		}
 	}
-	if strings.ToUpper(status) != "COMPLETED" {
+	if !strings.EqualFold(status, "COMPLETED") && !endedStale(status, conclusion, started, ended) {
 		return "running"
 	}
 	switch strings.ToUpper(conclusion) {
@@ -129,4 +131,14 @@ func CheckState(typename, status, conclusion, state string) string {
 	default:
 		return "fail"
 	}
+}
+
+// endedStale reports a check run that finished though GitHub's status still
+// says IN_PROGRESS (V0.stale-check-status): GitHub can miss that last update,
+// and the record then never changes. It has a conclusion and an end that is
+// not before its start; an end before the start is an earlier attempt's. A
+// queued check has not started, so a result on it is not its own.
+func endedStale(status, conclusion string, started, ended time.Time) bool {
+	return strings.EqualFold(status, "IN_PROGRESS") && conclusion != "" &&
+		ts(started) != nil && ts(ended) != nil && !ended.Before(started)
 }

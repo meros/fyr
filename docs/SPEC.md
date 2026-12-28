@@ -1282,7 +1282,7 @@ A reducer never does work. It returns effects, and Fyr's effect runner executes 
 
 | Effect | Requested by the agent | Guard |
 |---|---|---|
-| `pr.merge {pr, method}` | `change_request {ask: merge}` | archived; no PR; the PR's change is not in flight ("The PR is not open"); a conflict; changes requested. A PR with no change in the thread is left to GitHub, which the runner reads again. Its Gate (V0.112) also refuses a PR that edits `.github/workflows/` while Fyr's gh login lacks the `workflow` scope: the ask still opens, and its card links the PR on GitHub where Merge stood (V0.workflow-scope), re-checks GitHub on return (`change.refresh`) and offers **Check now** (V0.github-merge-recheck). |
+| `pr.merge {pr, method}` | `change_request {ask: merge}` | archived; no PR; the PR's change is not in flight ("The PR is not open"); a conflict; changes requested. A PR with no change in the thread is left to GitHub, which the runner reads again. Its Gate (V0.112) also refuses a PR that edits `.github/workflows/` while Fyr's gh login lacks the `workflow` scope: the ask still opens, and its card links the PR on GitHub where Merge stood (V0.workflow-scope), re-checks GitHub on return (`change.refresh`) and offers **Check now** (V0.github-merge-recheck). A check run that GitHub still lists as in progress, but with a conclusion and an end not before its start, has finished with that conclusion, wherever Fyr reads checks (V0.stale-check-status). |
 | `pr.rerunFailed {pr}` | no | archived; no PR; the PR is not open |
 | `fyr.deploy {dir?, tests?}` | `change_request {ask: fyr.deploy}`, only from a thread whose folder or project is a Fyr checkout (V0.one-tool-vocabulary) | none |
 

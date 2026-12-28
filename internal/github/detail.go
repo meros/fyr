@@ -180,7 +180,7 @@ func (c *Client) fetchDetail(ctx context.Context, gh ghclient.Runner, url string
 		if c.Typename == "StatusContext" {
 			ck = Check{Name: c.Context, Conclusion: c.State, StartedAt: ts(c.StartedAt), URL: c.TargetURL}
 		}
-		ck.State = CheckState(c.Typename, c.Status, c.Conclusion, c.State)
+		ck.State = CheckState(c.Typename, c.Status, c.Conclusion, c.State, c.StartedAt, c.CompletedAt)
 		d.Checks = append(d.Checks, ck)
 	}
 	d.Checked = core.ChecksNone

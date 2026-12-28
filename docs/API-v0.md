@@ -391,7 +391,7 @@ On the front:
 ```
 
 - `reviews` is the latest review of each reviewer. `threads` are the unresolved review threads only, at most 50, each with at most 20 comments.
-- A check is a CheckRun (`status`, `conclusion`, `workflow`) or a commit status (`status` empty, `conclusion` is its state: `SUCCESS`, `FAILURE`, `ERROR`, `PENDING`, `EXPECTED`). `state` is the host's reading of both.
+- A check is a CheckRun (`status`, `conclusion`, `workflow`) or a commit status (`status` empty, `conclusion` is its state: `SUCCESS`, `FAILURE`, `ERROR`, `PENDING`, `EXPECTED`). `state` is the host's reading of both; a check whose `status` is still `IN_PROGRESS` but that has a `conclusion` and a `completedAt` not before its `startedAt` has finished (V0.stale-check-status).
 - `checked` (V0.112) is the checks summed up: `fail` when a check failed, `pending` while one runs, `pass` when at least one reported and none failed or runs. An empty list is `pending` on a repo with CI and `none` only on a repo with no CI. A change's `need` of an open ask carries `wait` while its yes cannot run (a merge on pending checks).
 - Errors return `200 {"error": "…"}`: gh is missing or not signed in, the network failed, or the thread has no PR. An unknown thread is `404`.
 
