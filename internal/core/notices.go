@@ -474,6 +474,35 @@ func target(args map[string]any) string {
 	return "this thread"
 }
 
+// FormatDepLandedFact formats an observed upstream landing with its project,
+// repo, PR number/URL, and mergeSha for agent notices and watch tool replies.
+func FormatDepLandedFact(f DepLandedFact) string {
+	var parts []string
+	switch {
+	case f.Project != "" && f.Repo != "":
+		parts = append(parts, fmt.Sprintf("%s (%s)", f.Project, f.Repo))
+	case f.Project != "":
+		parts = append(parts, f.Project)
+	case f.Repo != "":
+		parts = append(parts, f.Repo)
+	default:
+		parts = append(parts, ChangeRef{Thread: f.Thread, Change: f.Change}.String())
+	}
+	switch {
+	case f.PRNumber > 0 && f.PRURL != "":
+		parts = append(parts, fmt.Sprintf("PR #%d (%s)", f.PRNumber, f.PRURL))
+	case f.PRURL != "":
+		parts = append(parts, f.PRURL)
+	case f.PRNumber > 0:
+		parts = append(parts, fmt.Sprintf("PR #%d", f.PRNumber))
+	}
+	s := strings.Join(parts, " ") + " landed"
+	if f.MergeSHA != "" {
+		s += " (mergeSha " + f.MergeSHA + ")"
+	}
+	return s
+}
+
 // watch: the agent's own watch fired (then notify).
 func watchNotices(r Reduced) []Notice {
 	var out []Notice
@@ -493,6 +522,13 @@ func watchNotices(r Reduced) []Notice {
 			if win := str(d["window"]); win != "" {
 				what = "The " + win + " quota window reset"
 			}
+		}
+		if fs, ok := d["depLanded"].([]DepLandedFact); ok && len(fs) > 0 {
+			landed := make([]string, len(fs))
+			for i, f := range fs {
+				landed[i] = FormatDepLandedFact(f)
+			}
+			what += " (" + strings.Join(landed, "; ") + ")"
 		}
 		if note != "" {
 			what += ": " + strings.TrimSuffix(note, ".")

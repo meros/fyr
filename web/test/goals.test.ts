@@ -406,3 +406,32 @@ test("V0.workspace-core: stampGoals and decodeGoals preserve lead: \"\", project
   assert.deepEqual(opts.data, { threadId: undefined, state: "blocked", url: "/?ws=H1/goal_ws1" });
   assert.equal(opts.tag, "/?ws=H1/goal_ws1");
 });
+
+// V0.workspace-deps-watch: stampGoals, decodeGoals, and moveHostInStore preserve and stamp deps[].
+test("V0.workspace-deps-watch: stampGoals, decodeGoals, and moveHostInStore stamp deps[].from.thread and deps[].after.thread", () => {
+  const raw = stampGoals(
+    {
+      goals: [
+        wire({
+          id: "goal_ws_deps",
+          deps: [
+            { from: { thread: "t2", change: "c_bar" }, after: { thread: "t1", change: "c_wm" } },
+            { from: { thread: "", change: "bad" }, after: { thread: "t1", change: "c_wm" } },
+          ],
+        }),
+      ],
+    },
+    hid("H1"),
+  );
+  const [g] = decodeGoals(raw, hid("H1"));
+  assert.deepEqual(g.deps, [
+    { from: { thread: "H1/t2", change: "c_bar" }, after: { thread: "H1/t1", change: "c_wm" } },
+  ]);
+
+  let s = applySnapshot(initialStore(), snapshot({}), 0);
+  s = setGoals(s, TH, stampGoals([wire({ id: "goal_ws_deps", deps: [{ from: { thread: "t2", change: "c_bar" }, after: { thread: "t1", change: "c_wm" } }] })], TH));
+  const [moved] = moveHostInStore(s, TH, hid("NEW")).hosts[hid("NEW")].goals;
+  assert.deepEqual(moved.deps, [
+    { from: { thread: "NEW/t2", change: "c_bar" }, after: { thread: "NEW/t1", change: "c_wm" } },
+  ]);
+});

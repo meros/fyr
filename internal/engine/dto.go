@@ -58,7 +58,7 @@ func (e *Engine) buildWith(t *core.Thread, v *core.View, now time.Time) api.Thre
 	for i := range changes { // derived, never stored
 		c := &changes[i]
 		if c.Phase.InFlight() && !c.Dismissed && !c.InMerge() { // a started merge is not Ready
-			c.Ready = core.Ready(c.PR, running)
+			c.Ready = core.ChangeReady(&c.Change, running)
 		}
 		c.Need = core.ChangeNeedWith(t, &c.Change, e.autoMergeOn) // the client only reads it
 		// the agent's reason or the GitHub label.

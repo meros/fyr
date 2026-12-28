@@ -67,6 +67,7 @@ const (
 	CondClean    CondType = "clean"
 	CondApproval CondType = "approval"
 	CondMerge    CondType = "mergeable" // GitHub refused a merge Fyr ran
+	CondAfter    CondType = "after"     // host-projected workspace dependency gate (decision 0054)
 
 	condActionPrefix = "action:"
 	condDeployPrefix = "deploy:"

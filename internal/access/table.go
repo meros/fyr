@@ -72,6 +72,7 @@ var kinds = map[string]Class{
 
 	"goal.create":  Write,
 	"goal.delete":  Write,
+	"goal.dep":     Write,
 	"goal.finish":  Write,
 	"goal.link":    Write,
 	"goal.notYet":  Write,

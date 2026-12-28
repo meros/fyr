@@ -72,6 +72,15 @@ func mergeGate(t *Thread, d Decision) (askGate, string, string) {
 			return gateWait, "Updating branch with " + base, ""
 		}
 		return gateClose, fmt.Sprintf("the head moved to %s", shortSHA(p.Head)), "ask again for the new head; Fyr shows it when CI is green on it"
+	}
+	if k := condition(c, CondAfter); k != nil && k.Status == CondFail {
+		why := k.Reason
+		if why == "" {
+			why = "Upstream dependency did not land"
+		}
+		return gateClose, why, "upstream did not land; update or remove the dependency"
+	}
+	switch {
 	case p.BaseOpen > 0:
 		// merged now, it would land in its parent's
 		// branch, not the default one; auto-merge never approves it.
@@ -107,6 +116,13 @@ func mergeGate(t *Thread, d Decision) (askGate, string, string) {
 		}
 		why, next := blockedWhy(p)
 		return gateClose, why, next
+	}
+	if k := condition(c, CondAfter); k != nil && k.Status == CondPending {
+		why := k.Reason
+		if why == "" {
+			why = "Waiting for upstream dependency"
+		}
+		return gateWait, why, ""
 	}
 	return gateOpen, "", ""
 }

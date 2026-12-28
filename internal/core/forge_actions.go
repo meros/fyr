@@ -32,6 +32,14 @@ func needPR(a map[string]any) error {
 // The change that has the PR decides (#32); a PR Fyr has no record of is left
 // to GitHub, which the runner reads again.
 func prGuard(merge bool) func(*Thread, map[string]any) string {
+	return prGuardOpts(merge, true)
+}
+
+// prGuardOpts is prGuard with checkAfter controlling whether host-projected
+// CondAfter blocks: true for every merge execution/press/availability check,
+// false only when an agent submits a merge ask (so mergeGate holds CondPending
+// asks in HeldAsks and closes CondFail asks with the dependency next step).
+func prGuardOpts(merge, checkAfter bool) func(*Thread, map[string]any) string {
 	return func(t *Thread, a map[string]any) string {
 		if t.ArchivedAt != nil {
 			return "The thread is archived"
@@ -40,12 +48,15 @@ func prGuard(merge bool) func(*Thread, map[string]any) string {
 		if url == "" {
 			return "No PR"
 		}
-		open, conflict, changes := true, false, false
+		open, conflict, changes, afterWhy := true, false, false, ""
 		if c := changeByPR(t, url); c != nil {
 			fails := func(typ CondType) bool { k := condition(c, typ); return k != nil && k.Status == CondFail }
 			// unresolved threads alone do not stop the
 			// owner's merge; the base's rules do that, read in the merge ask.
 			open, conflict, changes = c.Phase.InFlight(), fails(CondConflict), fails(CondReview) && !threadsOnly(condition(c, CondReview))
+			if merge && checkAfter {
+				afterWhy = afterBlock(c)
+			}
 		}
 		switch {
 		case !open:
@@ -54,6 +65,8 @@ func prGuard(merge bool) func(*Thread, map[string]any) string {
 			return "The PR has merge conflicts"
 		case merge && changes:
 			return "Changes requested"
+		case merge && afterWhy != "":
+			return afterWhy
 		case merge:
 			return headMoved(t, a)
 		}

@@ -84,7 +84,7 @@ func ChangeNeedWith(t *Thread, c *Change, on func(repo string) bool) *Need {
 		return n
 	}
 	running := t.Running || t.RunningTasks() > 0
-	if r := Ready(c.PR, running); r != "" {
+	if r := ChangeReady(c, running); r != "" {
 		if c.ParkHolds() {
 			return nil
 		}

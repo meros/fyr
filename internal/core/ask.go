@@ -189,7 +189,11 @@ func canRequest(t *Thread, fx *FyrEffect, args map[string]any) error {
 			return errors.New(why)
 		}
 	}
-	if why := fx.Guard(t, args); why != "" {
+	guard := fx.Guard
+	if fx.ID == FyrMerge {
+		guard = prGuardOpts(true, false)
+	}
+	if why := guard(t, args); why != "" {
 		return fmt.Errorf("Fyr cannot %s now: %s", strings.ToLower(fx.Label), why)
 	}
 	if err := fx.Check(args); err != nil {

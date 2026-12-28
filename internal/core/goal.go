@@ -39,8 +39,11 @@ type Goal struct {
 	Points  []GoalPoint `json:"points"`
 	// Removed are the points taken away last, newest last, for the undo; an
 	// agent cannot write one of them again.
-	Removed   []GoalPoint `json:"removed,omitempty"`
-	CreatedAt time.Time   `json:"createdAt"`
+	Removed []GoalPoint `json:"removed,omitempty"`
+	// Deps are enforced cross-thread/cross-repo dependencies (decision 0054):
+	// From cannot merge until After reaches observed PhaseLanded.
+	Deps      []GoalDep `json:"deps,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time   `json:"updatedAt"`
 	// FinishedAt: the owner finished the goal. A finished goal groups
 	// nothing.
@@ -82,6 +85,27 @@ type GoalRunLink struct {
 // same reports a link to the same Run card.
 func (l GoalRunLink) same(o GoalRunLink) bool { return l.Thread == o.Thread && l.Action == o.Action }
 
+// ChangeRef uniquely addresses a change inside a workspace (never bare
+// ChangeID, which hashes key alone; decision 0054).
+type ChangeRef struct {
+	Thread string `json:"thread"`
+	Change string `json:"change"`
+}
+
+// String returns the canonical "<thread>/<change>" form, or "" if incomplete.
+func (r ChangeRef) String() string {
+	if r.Thread == "" || r.Change == "" {
+		return ""
+	}
+	return r.Thread + "/" + r.Change
+}
+
+// GoalDep means From cannot merge until After reaches observed PhaseLanded.
+type GoalDep struct {
+	From  ChangeRef `json:"from"`
+	After ChangeRef `json:"after"`
+}
+
 // GoalLink names a change of a member thread. LandedAt is when the host saw
 // it land: the thread forgets an ended change after a month, the goal does
 // not.
@@ -107,6 +131,7 @@ const (
 	KindGoalUpdate  = "goal.update"  // owner, agent: {id, title?, lead?}
 	KindGoalPoints  = "goal.points"  // owner, agent: {id, points: [{id?, text?, check?, remove?, restore?}]}
 	KindGoalLink    = "goal.link"    // owner, agent: {id, point, thread?, change?, off?}
+	KindGoalDep     = "goal.dep"     // owner, agent: {id, fromThread, fromChange, afterThread, afterChange, remove?}
 	KindGoalTick    = "goal.tick"    // owner: {id, point, on}
 	KindGoalThreads = "goal.threads" // owner: {id, add?, remove?}
 	KindGoalFinish  = "goal.finish"  // owner: {id}
@@ -124,7 +149,19 @@ const (
 	KindGoalTold = "goal.told"
 	// KindGoalNoOffer ends the offer to make a thread a goal.
 	KindGoalNoOffer = "thread.noGoalOffer"
+	// KindAfterObserved writes or clears host-projected CondAfter on a change (decision 0054).
+	KindAfterObserved = "workspace.after"
+	// KindDepLanded persists an observed upstream workspace landing on a downstream thread (decision 0054).
+	KindDepLanded = "workspace.depLanded"
 )
+
+// AfterObservedArgs sets or clears host-projected CondAfter on a thread's change.
+type AfterObservedArgs struct {
+	Change string     `json:"change"`
+	Status CondStatus `json:"status,omitempty"`
+	Reason string     `json:"reason,omitempty"`
+	Clear  bool       `json:"clear,omitempty"`
+}
 
 // GoalStartArgs is goal.start's.
 type GoalStartArgs struct {
@@ -209,6 +246,7 @@ func CloneGoal(g *Goal) *Goal {
 	c.Threads = slices.Clone(g.Threads)
 	c.Points = clonePoints(g.Points)
 	c.Removed = clonePoints(g.Removed)
+	c.Deps = slices.Clone(g.Deps)
 	return &c
 }
 
@@ -298,6 +336,12 @@ func ReduceGoal(gs map[string]*Goal, env GoalEnv, fresh *Goal, in Input, now tim
 				continue
 			}
 			o = CloneGoal(o)
+			var left []string
+			for _, t := range o.Threads {
+				if slices.Contains(g.Threads, t) {
+					left = append(left, t)
+				}
+			}
 			o.Threads = slices.DeleteFunc(o.Threads, func(t string) bool { return slices.Contains(g.Threads, t) })
 			if o.Threads == nil {
 				o.Threads = []string{}
@@ -306,6 +350,7 @@ func ReduceGoal(gs map[string]*Goal, env GoalEnv, fresh *Goal, in Input, now tim
 			if o.Lead != "" && !slices.Contains(o.Threads, o.Lead) {
 				o.Lead = ""
 			}
+			res.Follow = append(res.Follow, pruneDepsForThreads(o, left)...)
 			o.UpdatedAt = now
 			wrote[oid] = o
 		}
@@ -343,14 +388,17 @@ func init() {
 		{Name: KindGoalUpdate, From: both, Reduce: reduceGoalUpdate},
 		{Name: KindGoalPoints, From: both, Reduce: reduceGoalPoints},
 		{Name: KindGoalLink, From: both, Reduce: reduceGoalLink},
+		{Name: KindGoalDep, From: both, Reduce: reduceGoalDep},
 		{Name: KindGoalTick, From: ownerOnly, Reduce: reduceGoalTick},
 		{Name: KindGoalThreads, From: ownerOnly, Reduce: reduceGoalThreads},
 		{Name: KindGoalFinish, From: ownerOnly, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
+			res := goalDone(r.G, in, nil)
 			if r.G.FinishedAt == nil {
 				r.G.FinishedAt = &now
 				r.G.Rules = GoalRules{} // finishing ends them
+				res.Follow = append(res.Follow, clearAllAfterInputs(r.G.Deps)...)
 			}
-			return goalDone(r.G, in, nil), nil
+			return res, nil
 		}},
 		{Name: KindGoalReopen, From: ownerOnly, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
 			g := r.G
@@ -375,6 +423,7 @@ func init() {
 		}},
 		{Name: KindGoalDelete, From: ownerOnly, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
 			res := goalDone(r.G, in, map[string]any{"title": r.G.Title})
+			res.Follow = append(res.Follow, clearAllAfterInputs(r.G.Deps)...)
 			*r.G = Goal{}
 			return res, nil
 		}},
@@ -409,7 +458,7 @@ func init() {
 				for i := range r.G.Points {
 					r.G.Points[i].Threads = slices.DeleteFunc(r.G.Points[i].Threads, gone)
 				}
-				return Result{}, nil
+				return Result{Follow: pruneDepsForThreads(r.G, []string{a.Thread})}, nil
 			}
 			if r.G.FinishedAt != nil {
 				return Result{}, reject(RejectConflict, "the goal %q is finished", r.G.Title)
@@ -467,6 +516,8 @@ func init() {
 		r.T.NoGoalOffer = true
 		return Result{}, nil
 	}})
+	RegisterKind(&InputKind{Name: KindAfterObserved, From: observed, Reduce: reduceAfterObserved})
+	RegisterKind(&InputKind{Name: KindDepLanded, From: observed, Reduce: reduceDepLanded})
 }
 
 // same reports a link to the same change.
@@ -927,8 +978,10 @@ func reduceGoalThreads(r Rec, in Input, _ time.Time) (Result, error) {
 		return Result{}, fmt.Errorf("%w: add or remove is a list of thread ids", ErrBadArgs)
 	}
 	res := goalDone(g, in, map[string]any{"add": add, "remove": remove})
+	var removed []string
 	for _, id := range remove {
 		if slices.Contains(g.Threads, id) {
+			removed = append(removed, id)
 			g.Threads = slices.DeleteFunc(g.Threads, func(t string) bool { return t == id })
 			if g.Threads == nil {
 				g.Threads = []string{}
@@ -940,6 +993,7 @@ func reduceGoalThreads(r Rec, in Input, _ time.Time) (Result, error) {
 			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner took this thread out of the workspace %q; it is separate work now.", g.Title), false))
 		}
 	}
+	res.Follow = append(res.Follow, pruneDepsForThreads(g, removed)...)
 	for _, id := range add {
 		if r.GoalEnv.look(id) == nil {
 			return Result{}, reject(RejectNotFound, "no thread %q", id)
@@ -1114,4 +1168,227 @@ func reduceGoalUnlinked(r Rec, in Input, now time.Time) (Result, error) {
 	res := goalDone(g, in, map[string]any{"points": a.Points})
 	res.Follow = []Input{told(g.Lead, what, true)}
 	return res, nil
+}
+
+// reduceGoalDep adds or removes a canonical cross-thread/cross-repo dependency
+// {id, fromThread, fromChange, afterThread, afterChange, remove?} on a workspace.
+// Validates that both threads belong to the workspace and rejects cycles.
+func reduceGoalDep(r Rec, in Input, _ time.Time) (Result, error) {
+	a, g := mapArgs(in), r.G
+	if g.FinishedAt != nil {
+		return Result{}, reject(RejectConflict, "this workspace is finished")
+	}
+	fromThread := a.trimmed("fromThread")
+	fromChange := a.trimmed("fromChange")
+	afterThread := a.trimmed("afterThread")
+	afterChange := a.trimmed("afterChange")
+	remove, _ := a["remove"].(bool)
+	if fromThread == "" || fromChange == "" || afterThread == "" || afterChange == "" {
+		return Result{}, fmt.Errorf("%w: fromThread, fromChange, afterThread and afterChange are required", ErrBadArgs)
+	}
+	if !remove {
+		if !slices.Contains(g.Threads, fromThread) {
+			return Result{}, reject(RejectBadArgs, "thread %q is not in this workspace", fromThread)
+		}
+		if !slices.Contains(g.Threads, afterThread) {
+			return Result{}, reject(RejectBadArgs, "thread %q is not in this workspace", afterThread)
+		}
+	}
+	if th := r.GoalEnv.look(fromThread); th != nil {
+		if c := FindChange(th.T, fromChange); c != nil {
+			fromChange = c.ID
+		} else if !remove {
+			return Result{}, reject(RejectNotFound, "thread %s has no change %q", fromThread, fromChange)
+		}
+	}
+	if th := r.GoalEnv.look(afterThread); th != nil {
+		if c := FindChange(th.T, afterChange); c != nil {
+			afterChange = c.ID
+		} else if !remove {
+			return Result{}, reject(RejectNotFound, "thread %s has no change %q", afterThread, afterChange)
+		}
+	}
+	dep := GoalDep{
+		From:  ChangeRef{Thread: fromThread, Change: fromChange},
+		After: ChangeRef{Thread: afterThread, Change: afterChange},
+	}
+	data := map[string]any{
+		"fromThread":  dep.From.Thread,
+		"fromChange":  dep.From.Change,
+		"afterThread": dep.After.Thread,
+		"afterChange": dep.After.Change,
+		"remove":      remove,
+	}
+	if remove {
+		idx := slices.Index(g.Deps, dep)
+		if idx < 0 {
+			return goalDone(g, in, data), nil
+		}
+		g.Deps = slices.Delete(g.Deps, idx, idx+1)
+		if len(g.Deps) == 0 {
+			g.Deps = nil
+		}
+		res := goalDone(g, in, data)
+		if !hasRemainingDepFor(g.Deps, dep.From) {
+			res.Follow = append(res.Follow, clearAfterInput(dep.From))
+		}
+		return res, nil
+	}
+	if dep.From == dep.After {
+		return Result{}, reject(RejectConflict, "a change cannot depend on itself")
+	}
+	if slices.Contains(g.Deps, dep) {
+		return goalDone(g, in, data), nil
+	}
+	if depCreatesCycle(g.Deps, dep) {
+		return Result{}, reject(RejectConflict, "dependency %s -> %s would create a cycle", dep.From, dep.After)
+	}
+	g.Deps = append(g.Deps, dep)
+	return goalDone(g, in, data), nil
+}
+
+// depCreatesCycle reports whether adding dep to deps introduces a directed cycle.
+func depCreatesCycle(deps []GoalDep, add GoalDep) bool {
+	if add.From == add.After {
+		return true
+	}
+	visited := map[ChangeRef]bool{}
+	queue := []ChangeRef{add.After}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur == add.From {
+			return true
+		}
+		if visited[cur] {
+			continue
+		}
+		visited[cur] = true
+		for _, d := range deps {
+			if d.From == cur && !visited[d.After] {
+				queue = append(queue, d.After)
+			}
+		}
+	}
+	return false
+}
+
+func hasRemainingDepFor(deps []GoalDep, from ChangeRef) bool {
+	return slices.ContainsFunc(deps, func(d GoalDep) bool { return d.From == from })
+}
+
+func clearAfterInput(from ChangeRef) Input {
+	return Input{
+		Source: Observer(ObsHost),
+		Kind:   KindAfterObserved,
+		Thread: from.Thread,
+		Args:   AfterObservedArgs{Change: from.Change, Clear: true},
+	}
+}
+
+func clearAllAfterInputs(deps []GoalDep) []Input {
+	seen := map[ChangeRef]bool{}
+	var out []Input
+	for _, d := range deps {
+		if seen[d.From] {
+			continue
+		}
+		seen[d.From] = true
+		out = append(out, clearAfterInput(d.From))
+	}
+	return out
+}
+
+// pruneDepsForThreads removes any deps touching threads in removed and returns
+// Follow inputs clearing CondAfter on affected From changes that have no
+// remaining deps (or whose thread left the workspace).
+func pruneDepsForThreads(g *Goal, removed []string) []Input {
+	if len(removed) == 0 || len(g.Deps) == 0 {
+		return nil
+	}
+	var affected []ChangeRef
+	keep := g.Deps[:0:0]
+	for _, d := range g.Deps {
+		if slices.Contains(removed, d.From.Thread) || slices.Contains(removed, d.After.Thread) {
+			if !slices.Contains(affected, d.From) {
+				affected = append(affected, d.From)
+			}
+			continue
+		}
+		keep = append(keep, d)
+	}
+	if len(keep) == 0 {
+		g.Deps = nil
+	} else {
+		g.Deps = keep
+	}
+	var follow []Input
+	for _, from := range affected {
+		if slices.Contains(removed, from.Thread) || !hasRemainingDepFor(g.Deps, from) {
+			follow = append(follow, clearAfterInput(from))
+		}
+	}
+	return follow
+}
+
+// reduceAfterObserved writes or clears host-projected CondAfter on a thread's
+// change. Idempotent: leaves the change untouched when status and reason match.
+func reduceAfterObserved(r Rec, in Input, now time.Time) (Result, error) {
+	a, err := argsOf[AfterObservedArgs](in)
+	if err != nil {
+		return Result{}, err
+	}
+	c := FindChange(r.T, a.Change)
+	if c == nil {
+		return Result{}, nil
+	}
+	if a.Clear || a.Status == "" || !c.Phase.InFlight() || c.IsDone() {
+		n := len(c.Conditions)
+		dropObserved(c, CondAfter)
+		if len(c.Conditions) != n {
+			c.UpdatedAt = now
+		}
+		return Result{}, nil
+	}
+	if !a.Status.Valid() {
+		return Result{}, fmt.Errorf("%w: status must be %s", ErrBadArgs, OrList(CondStatuses()))
+	}
+	if k := condition(c, CondAfter); k != nil && k.Source == ByObserved && k.Status == a.Status && k.Reason == a.Reason {
+		return Result{}, nil
+	}
+	setCondition(c, CondAfter, a.Status, a.Reason, ByObserved, now)
+	c.UpdatedAt = now
+	return Result{}, nil
+}
+
+const maxDepLanded = 100
+
+// reduceDepLanded persists an observed upstream workspace landing on r.T so
+// WhenDepLanded evaluates purely over one Thread (SPEC 5.1, decision 0054).
+func reduceDepLanded(r Rec, in Input, _ time.Time) (Result, error) {
+	f, err := argsOf[DepLandedFact](in)
+	if err != nil {
+		return Result{}, err
+	}
+	ref := ChangeRef{Thread: f.Thread, Change: f.Change}.String()
+	if ref == "" {
+		return Result{}, fmt.Errorf("%w: thread and change are required", ErrBadArgs)
+	}
+	if cur, ok := r.T.DepLanded[ref]; ok && cur == f {
+		return Result{}, nil
+	}
+	if r.T.DepLanded == nil {
+		r.T.DepLanded = map[string]DepLandedFact{}
+	}
+	r.T.DepLanded[ref] = f
+	for len(r.T.DepLanded) > maxDepLanded {
+		old := ""
+		for k, v := range r.T.DepLanded {
+			if old == "" || v.At.Before(r.T.DepLanded[old].At) || (v.At.Equal(r.T.DepLanded[old].At) && k < old) {
+				old = k
+			}
+		}
+		delete(r.T.DepLanded, old)
+	}
+	return Result{}, nil
 }

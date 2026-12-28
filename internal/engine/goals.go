@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -49,6 +50,14 @@ func (e *Engine) loadGoals() error {
 		// Never auto-promote Threads[0] to Lead.
 		if g.Lead != "" && !slices.Contains(g.Threads, g.Lead) {
 			g.Lead = ""
+		}
+		if len(g.Deps) > 0 {
+			g.Deps = slices.DeleteFunc(g.Deps, func(d core.GoalDep) bool {
+				return !e.known(d.From.Thread)
+			})
+			if len(g.Deps) == 0 {
+				g.Deps = nil
+			}
 		}
 		e.goals[g.ID] = g
 	}
@@ -113,6 +122,10 @@ func (e *Engine) applyGoal(in core.Input) api.Reply {
 		if _, err := e.Apply(f); err != nil {
 			log.Printf("thread %s: %s: %v", f.Thread, f.Kind, err)
 		}
+	}
+	switch in.Kind {
+	case core.KindGoalDep, core.KindGoalReopen, core.KindGoalThreads, core.KindGoalFinish, core.KindGoalDelete, core.KindGoalCreate, core.KindGoalJoin:
+		syncWorkspaceProjections(e, "")
 	}
 	return reply
 }
@@ -319,9 +332,10 @@ func afterGoalJoin(e *Engine, goalID, threadID string, asLead bool, initiator st
 	}
 }
 
-// goalsMoved sends the goals again when something a goal reads moved, and
-// writes down the changes it saw land and the Run cards whose proof state
-// moved. thread is the one that moved; "" is the clock, which looks at them
+// goalsMoved sends the goals again when something a goal reads moved, writes
+// down the changes it saw land and the Run cards whose proof state moved, and
+// projects aggregate transitive CondAfter and DepLanded facts onto member
+// threads. thread is the one that moved; "" is the clock, which looks at them
 // all. Call it without e.mu.
 func (e *Engine) goalsMoved(thread string) {
 	e.mu.Lock()
@@ -345,6 +359,7 @@ func (e *Engine) goalsMoved(thread string) {
 		}
 	}
 	e.mu.Unlock()
+	syncWorkspaceProjections(e, thread)
 	if !hit {
 		return
 	}
@@ -359,6 +374,317 @@ func (e *Engine) goalsMoved(thread string) {
 		}
 	}
 	e.sendGoals()
+}
+
+// syncWorkspaceProjections projects aggregate transitive CondAfter and observed
+// DepLanded facts onto member threads, and clears any orphaned observed
+// CondAfter so no change is ever stranded unmergeable (decision 0054).
+func syncWorkspaceProjections(e *Engine, thread string) {
+	e.mu.Lock()
+	now := e.Now()
+	env := e.goalEnvLocked(now)
+	var updates []core.Input
+	activeFrom := map[core.ChangeRef]bool{}
+	for _, g := range e.goals {
+		if g.FinishedAt != nil {
+			continue
+		}
+		for _, d := range g.Deps {
+			activeFrom[d.From] = true
+		}
+		if thread != "" && !slices.Contains(g.Threads, thread) {
+			continue
+		}
+		updates = append(updates, core.GoalAfterUpdates(g, env)...)
+		updates = append(updates, core.GoalDepLandings(g, env, now)...)
+	}
+	// Clear any orphaned observed CondAfter on live threads whose change is no
+	// longer a From in any open workspace's Deps.
+	checkOrphan := func(t *core.Thread) {
+		if t == nil {
+			return
+		}
+		for i := range t.Changes {
+			c := &t.Changes[i]
+			if activeFrom[core.ChangeRef{Thread: t.ID, Change: c.ID}] {
+				continue
+			}
+			for _, k := range c.Conditions {
+				if k.Type == core.CondAfter && k.Source == core.ByObserved {
+					updates = append(updates, core.Input{
+						Source: core.Observer(core.ObsHost),
+						Kind:   core.KindAfterObserved,
+						Thread: t.ID,
+						Args:   core.AfterObservedArgs{Change: c.ID, Clear: true},
+					})
+					break
+				}
+			}
+		}
+	}
+	if thread != "" {
+		checkOrphan(e.threads[thread])
+	} else {
+		for _, t := range e.threads {
+			checkOrphan(t)
+		}
+	}
+	e.mu.Unlock()
+	for _, in := range updates {
+		if _, err := e.Apply(in); err != nil {
+			log.Printf("thread %s: %s: %v", in.Thread, in.Kind, err)
+		}
+	}
+}
+
+// resolveWorkspaceChange resolves a cross-thread or local change reference
+// (<thread>/<change>, <owner/repo>#<N>, PR URL, <project>:<branch>, or a unique
+// change id/key/branch) inside self's open workspace into a canonical ChangeRef.
+// When allowMissing is true (for dep removal), a syntactically valid
+// <thread>/<change> ref is returned even if the change is already gone.
+func resolveWorkspaceChange(e *Engine, self, rawRef string, allowMissing bool) (core.ChangeRef, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	g := core.GoalOf(e.goals, self)
+	if g == nil {
+		return core.ChangeRef{}, errors.New("this thread is not in an open workspace")
+	}
+	env := e.goalEnvLocked(e.Now())
+	ref, _, _, err := resolveWorkspaceChangeLocked(e, g, env, self, rawRef, allowMissing)
+	return ref, err
+}
+
+// hasDepLandedWhen reports whether w contains any WhenDepLanded node.
+func hasDepLandedWhen(w *core.When) bool {
+	if w == nil {
+		return false
+	}
+	if w.Kind == core.WhenDepLanded {
+		return true
+	}
+	for i := range w.All {
+		if hasDepLandedWhen(&w.All[i]) {
+			return true
+		}
+	}
+	for i := range w.Any {
+		if hasDepLandedWhen(&w.Any[i]) {
+			return true
+		}
+	}
+	return hasDepLandedWhen(w.Not)
+}
+
+// resolveDepWhen resolves every WhenDepLanded node inside w against th's open
+// workspace, rewriting w.Change to canonical "<thread>/<change>", and returns
+// any upstream landing facts that have already observed-landed (squash-merge
+// SHA ready) so the caller never misses an already-landed upstream.
+func resolveDepWhen(e *Engine, th string, w *core.When) ([]core.DepLandedFact, error) {
+	if !hasDepLandedWhen(w) {
+		return nil, nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	g := core.GoalOf(e.goals, th)
+	if g == nil {
+		return nil, errors.New("changeLanded requires this thread to be in an open workspace")
+	}
+	now := e.Now()
+	env := e.goalEnvLocked(now)
+	var already []core.DepLandedFact
+	seen := map[string]bool{}
+	var walk func(node *core.When) error
+	walk = func(node *core.When) error {
+		for i := range node.All {
+			if err := walk(&node.All[i]); err != nil {
+				return err
+			}
+		}
+		for i := range node.Any {
+			if err := walk(&node.Any[i]); err != nil {
+				return err
+			}
+		}
+		if node.Not != nil {
+			if err := walk(node.Not); err != nil {
+				return err
+			}
+		}
+		if node.Kind != core.WhenDepLanded {
+			return nil
+		}
+		ref, upTh, upC, err := resolveWorkspaceChangeLocked(e, g, env, th, node.Change, false)
+		if err != nil {
+			return err
+		}
+		node.Change = ref.String()
+		if !seen[node.Change] {
+			if fact, ok := core.ChangeLandedFact(ref.Thread, upTh.T, upC, e.projects, now); ok {
+				seen[node.Change] = true
+				already = append(already, fact)
+			}
+		}
+		return nil
+	}
+	if err := walk(w); err != nil {
+		return nil, err
+	}
+	return already, nil
+}
+
+// resolveWorkspaceChangeLocked resolves rawRef inside workspace g into a
+// canonical ChangeRef. Must be called with e.mu held.
+func resolveWorkspaceChangeLocked(e *Engine, g *core.Goal, env core.GoalEnv, selfThread, rawRef string, allowMissing bool) (core.ChangeRef, *core.GoalThread, *core.Change, error) {
+	ref := strings.TrimSpace(rawRef)
+	if ref == "" {
+		return core.ChangeRef{}, nil, nil, errors.New("change reference is required")
+	}
+	// 1. Canonical <thread>/<change> when the prefix names a workspace member (or allowMissing).
+	if thID, chRef, ok := strings.Cut(ref, "/"); ok && thID != "" && chRef != "" && slices.Contains(g.Threads, thID) {
+		th := env.Look(thID)
+		if th != nil {
+			if c := core.FindChange(th.T, chRef); c != nil {
+				return core.ChangeRef{Thread: thID, Change: c.ID}, th, c, nil
+			}
+			for i := range th.T.Changes {
+				if th.T.Changes[i].Branch == chRef {
+					c := &th.T.Changes[i]
+					return core.ChangeRef{Thread: thID, Change: c.ID}, th, c, nil
+				}
+			}
+		}
+		if allowMissing {
+			return core.ChangeRef{Thread: thID, Change: chRef}, th, nil, nil
+		}
+		return core.ChangeRef{}, nil, nil, fmt.Errorf("thread %s has no change %q", thID, chRef)
+	}
+	if allowMissing {
+		if thID, chRef, ok := strings.Cut(ref, "/"); ok && strings.HasPrefix(thID, "t_") && chRef != "" {
+			return core.ChangeRef{Thread: thID, Change: chRef}, nil, nil, nil
+		}
+	}
+
+	type hit struct {
+		ref core.ChangeRef
+		th  *core.GoalThread
+		c   *core.Change
+	}
+	unique := func(hits []hit) (core.ChangeRef, *core.GoalThread, *core.Change, error) {
+		switch len(hits) {
+		case 1:
+			return hits[0].ref, hits[0].th, hits[0].c, nil
+		case 0:
+			return core.ChangeRef{}, nil, nil, fmt.Errorf("no change %q in workspace %q", ref, g.Title)
+		default:
+			return core.ChangeRef{}, nil, nil, fmt.Errorf("change %q matches %d changes in workspace %q; qualify as <thread>/<change> or <project>:<branch>", ref, len(hits), g.Title)
+		}
+	}
+
+	// 2. Canonical PR URL or <owner/repo>#<N>.
+	if u, ok := core.CanonicalPR(ref); ok {
+		var hits []hit
+		for _, mid := range g.Threads {
+			th := env.Look(mid)
+			if th == nil {
+				continue
+			}
+			if c := core.FindChange(th.T, u); c != nil {
+				hits = append(hits, hit{core.ChangeRef{Thread: mid, Change: c.ID}, th, c})
+			}
+		}
+		return unique(hits)
+	}
+	if strings.Contains(ref, "/") && strings.Contains(ref, "#") {
+		var hits []hit
+		for _, mid := range g.Threads {
+			th := env.Look(mid)
+			if th == nil {
+				continue
+			}
+			if c := core.FindChange(th.T, ref); c != nil {
+				hits = append(hits, hit{core.ChangeRef{Thread: mid, Change: c.ID}, th, c})
+			}
+		}
+		if len(hits) > 0 {
+			return unique(hits)
+		}
+	}
+
+	// 3. <project>:<branch> (matching project ID, project Name, or folder base name).
+	if projRef, branch, ok := strings.Cut(ref, ":"); ok && projRef != "" && branch != "" && !strings.Contains(projRef, "/") {
+		wantPID := ""
+		for pid, p := range e.projects {
+			if pid == projRef || strings.EqualFold(p.Name, projRef) || (p.Folder != "" && strings.EqualFold(filepath.Base(filepath.Clean(p.Folder)), projRef)) {
+				wantPID = pid
+				break
+			}
+		}
+		var hits []hit
+		for _, mid := range g.Threads {
+			th := env.Look(mid)
+			if th == nil {
+				continue
+			}
+			for i := range th.T.Changes {
+				c := &th.T.Changes[i]
+				if c.Key == ref {
+					hits = append(hits, hit{core.ChangeRef{Thread: mid, Change: c.ID}, th, c})
+					continue
+				}
+				if c.Branch != branch {
+					continue
+				}
+				cPID := ""
+				if c.Workspace != nil && c.Workspace.Path != "" {
+					cPID = core.MatchFolder(e.projects, c.Workspace.Path)
+				}
+				if cPID == "" {
+					cPID = th.T.ProjectID
+				}
+				matched := (wantPID != "" && cPID == wantPID)
+				if !matched && cPID != "" && e.projects[cPID] != nil {
+					p := e.projects[cPID]
+					matched = strings.EqualFold(p.Name, projRef) || (p.Folder != "" && strings.EqualFold(filepath.Base(filepath.Clean(p.Folder)), projRef))
+				}
+				if !matched && c.Workspace != nil && c.Workspace.Path != "" {
+					matched = strings.EqualFold(filepath.Base(repoRoot(c.Workspace.Path)), projRef)
+				}
+				if matched {
+					hits = append(hits, hit{core.ChangeRef{Thread: mid, Change: c.ID}, th, c})
+				}
+			}
+		}
+		if len(hits) > 0 {
+			return unique(hits)
+		}
+	}
+
+	// 4. Same-thread lookup first, then unique lookup across all workspace threads.
+	if selfThread != "" && slices.Contains(g.Threads, selfThread) {
+		if th := env.Look(selfThread); th != nil {
+			if c := core.FindChange(th.T, ref); c != nil {
+				return core.ChangeRef{Thread: selfThread, Change: c.ID}, th, c, nil
+			}
+		}
+	}
+	var hits []hit
+	for _, mid := range g.Threads {
+		th := env.Look(mid)
+		if th == nil {
+			continue
+		}
+		if c := core.FindChange(th.T, ref); c != nil {
+			hits = append(hits, hit{core.ChangeRef{Thread: mid, Change: c.ID}, th, c})
+			continue
+		}
+		for i := range th.T.Changes {
+			if th.T.Changes[i].Branch == ref {
+				c := &th.T.Changes[i]
+				hits = append(hits, hit{core.ChangeRef{Thread: mid, Change: c.ID}, th, c})
+			}
+		}
+	}
+	return unique(hits)
 }
 
 // sendGoals sends the goals when they differ from the last frame.

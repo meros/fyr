@@ -22,6 +22,18 @@ export interface GoalRunLink {
   off?: boolean;
 }
 
+/** V0.workspace-deps-watch: canonical reference to a change inside a workspace. */
+export interface ChangeRef {
+  thread: string;
+  change: string;
+}
+
+/** V0.workspace-deps-watch: enforced cross-thread/cross-repo dependency (from waits for after). */
+export interface GoalDep {
+  from: ChangeRef;
+  after: ChangeRef;
+}
+
 /** V0.workspace-core: host feature flags advertised in /api/state for rolling upgrades. */
 export interface HostCapabilities {
   workspaces?: boolean;
@@ -89,6 +101,8 @@ export interface Goal {
   lead: string;
   threads: string[];
   points: GoalPoint[];
+  /** V0.workspace-deps-watch: enforced cross-thread/cross-repo merge dependencies */
+  deps?: GoalDep[];
   projectId?: string;
   createdAt: string;
   updatedAt: string;
@@ -168,6 +182,13 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
     if (!id) return [];
     const lead = str(g.lead);
     const points = arr<unknown>(g.points).flatMap(decodePoint);
+    const deps = arr<unknown>(g.deps).flatMap((d): GoalDep[] => {
+      const o = obj(d);
+      const f = obj(o.from);
+      const a = obj(o.after);
+      if (!str(f.thread) || !str(f.change) || !str(a.thread) || !str(a.change)) return [];
+      return [{ from: { thread: str(f.thread), change: str(f.change) }, after: { thread: str(a.thread), change: str(a.change) } }];
+    });
     const n = obj(g.needs);
     const on = obj(g.rules);
     const opt = (k: "titleBy" | "projectId" | "finishedAt" | "stackId") => (str(g[k]) ? { [k]: str(g[k]) } : {});
@@ -184,6 +205,7 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
         lead,
         threads: lead ? [...new Set([lead, ...strings(g.threads)])] : [...new Set(strings(g.threads))],
         points,
+        ...(deps.length ? { deps } : {}),
         createdAt: str(g.createdAt),
         updatedAt: str(g.updatedAt),
         done: points.filter((p) => p.state === "done").length,

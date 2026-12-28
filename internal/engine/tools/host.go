@@ -67,6 +67,10 @@ type Host interface {
 	// ResolveQuotaWhen fills every quota node of w from the host's quota
 	// service, or refuses with the reason.
 	ResolveQuotaWhen(ctx context.Context, thread string, w *core.When) error
+	// ResolveDepWhen resolves every changeLanded node of w inside thread's
+	// open workspace into canonical "<thread>/<change>", returning any
+	// upstream landing facts already observed (squash-merge SHA ready).
+	ResolveDepWhen(thread string, w *core.When) ([]core.DepLandedFact, error)
 }
 
 // Register adds this package's tools to s.

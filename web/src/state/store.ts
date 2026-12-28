@@ -678,6 +678,7 @@ export function moveHostInStore(s: Store, was: HostId, now: HostId): Store {
       lead: g.lead ? mv(g.lead) : "",
       projects: g.projects.map(mv),
       ...(g.stackId ? { stackId: mv(g.stackId) } : {}),
+      ...(g.deps ? { deps: g.deps.map((d) => ({ from: { ...d.from, thread: mv(d.from.thread) }, after: { ...d.after, thread: mv(d.after.thread) } })) } : {}),
       threads: g.threads.map(mv),
       ...(g.projectId ? { projectId: mv(g.projectId) } : {}),
       points: g.points.map((p) => ({

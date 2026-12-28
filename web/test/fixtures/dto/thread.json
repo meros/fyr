@@ -551,6 +551,18 @@
         "at": "2026-01-01T00:00:00Z"
       }
     ],
+    "depLanded": {
+      "key": {
+        "thread": "x",
+        "change": "x",
+        "project": "x",
+        "repo": "x",
+        "pr": "x",
+        "prNumber": 1,
+        "mergeSha": "x",
+        "at": "2026-01-01T00:00:00Z"
+      }
+    },
     "rev": 1,
     "attention": {
       "state": "x",
@@ -1378,6 +1390,12 @@
     ".handedOverTo",
     ".handedOverTo.hostName",
     ".goalActs",
+    ".depLanded",
+    ".depLanded.*.project",
+    ".depLanded.*.repo",
+    ".depLanded.*.pr",
+    ".depLanded.*.prNumber",
+    ".depLanded.*.mergeSha",
     ".attention.reason",
     ".attention.group",
     ".attention.word",

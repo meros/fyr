@@ -287,7 +287,7 @@ func ReviseChange(c *Change, r Revision, now time.Time) bool {
 	}
 	dropConditions(c, CondTrain) // a new head is out of the train
 	for i := range c.Conditions {
-		if c.Conditions[i].Source != ByOwner && c.Conditions[i].Status != CondPending {
+		if c.Conditions[i].Source != ByOwner && c.Conditions[i].Type != CondAfter && c.Conditions[i].Status != CondPending {
 			c.Conditions[i].Status, c.Conditions[i].Reason, c.Conditions[i].At = CondPending, "", now
 		}
 	}
@@ -494,9 +494,9 @@ func setPhase(t *Thread, c *Change, phase Phase, by string, now time.Time) {
 		c.LandedAt = nil
 	}
 	if !phase.InFlight() {
-		// a train's word is about an open PR's place
-		// in it; leaving in-flight drops the observed train condition.
-		dropObserved(c, CondTrain)
+		// a train's word and a workspace dependency gate are about an in-flight
+		// change; leaving in-flight drops both observed conditions.
+		dropObserved(c, CondTrain, CondAfter)
 	}
 	if moved && phase != PhaseWorking && t != nil {
 		t.ActivityAt = now

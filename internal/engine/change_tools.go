@@ -82,7 +82,7 @@ type changeOpenArgs struct {
 	Branch    string        `json:"branch" desc:"The git branch. A branch or a pr is required."`
 	PR        string        `json:"pr" desc:"A GitHub PR URL; Fyr watches its checks and reviews."`
 	Group     string        `json:"group" desc:"A name shared by changes that belong together, for example one feature across several repos."`
-	After     []string      `json:"after" desc:"Changes this one builds on (a stack), by id or key. With worktree, the new branch starts from the first one's branch."`
+	After     []string      `json:"after" desc:"Changes this one builds on: by id or key in this thread (with worktree, a same-repo change starts the new branch from its branch), or a workspace reference (<thread>/<change>, <project>:<branch>, or <owner/repo>#<N>) to enforce cross-repo/cross-thread merge order."`
 	Worktree  bool          `json:"worktree" desc:"true: Fyr makes a git worktree of repo (or project) on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change."`
 	Workspace bool          `json:"workspace" mcp:"hidden"`
 	Repo      string        `json:"repo" desc:"With worktree: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder."`
@@ -140,24 +140,78 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			}
 		}
 		wantWorktree := a.Worktree || a.Workspace
+		var crossDeps []core.ChangeRef
+		var stackFrom string
+		var targetDir string
+		if t, ok := e.Thread(th); ok {
+			var dirErr error
+			targetDir, dirErr = resolveChangeDir(e, t.Cwd, a.Repo, a.Project)
+			if dirErr != nil && (wantWorktree || a.Project != "" || a.Repo != "") {
+				return "", dirErr
+			}
+			inWorkspace := e.goalOf(th) != nil
+			if len(o.After) > 0 {
+				resolvedAfter := make([]string, 0, len(o.After))
+				for i, ref := range o.After {
+					if b := core.FindChange(&t, ref); b != nil {
+						sameRepo := changeInSameRepo(&t, b, targetDir)
+						if i == 0 && wantWorktree && sameRepo {
+							if b.Branch == "" {
+								return "", fmt.Errorf("change %s has no branch to build on", b.ID)
+							}
+							stackFrom = b.Branch
+						}
+						if !sameRepo && inWorkspace {
+							crossDeps = append(crossDeps, core.ChangeRef{Thread: th, Change: b.ID})
+						}
+						resolvedAfter = append(resolvedAfter, b.ID)
+						continue
+					}
+					if inWorkspace {
+						depRef, err := resolveWorkspaceChange(e, th, ref, false)
+						if err != nil {
+							return "", err
+						}
+						crossDeps = append(crossDeps, depRef)
+						resolvedAfter = append(resolvedAfter, depRef.String())
+						continue
+					}
+					if wantWorktree && i == 0 {
+						return "", core.NoChange(ref)
+					}
+					resolvedAfter = append(resolvedAfter, ref)
+				}
+				o.After = resolvedAfter
+			}
+		}
 		if wantWorktree {
-			if err := e.openWorkspace(ctx, th, a.Repo, a.Project, &o); err != nil {
+			if err := openWorkspaceFrom(e, ctx, th, a.Repo, a.Project, stackFrom, &o); err != nil {
 				return "", err
 			}
 		} else if a.Project != "" || a.Repo != "" {
 			if t, ok := e.Thread(th); ok {
-				dir, err := resolveChangeDir(e, t.Cwd, a.Repo, a.Project)
-				if err != nil {
-					return "", err
-				}
 				if o.Key == "" && o.Branch != "" {
-					o.Key = defaultChangeKey(&t, dir, a.Repo, a.Project, o.Branch)
+					o.Key = defaultChangeKey(&t, targetDir, a.Repo, a.Project, o.Branch)
 				}
 			}
 		}
 		r, err := e.changeInput(th, core.KindChangeOpen, core.ChangeOpenArgs{Open: o, PR: pr})
 		if err != nil {
 			return "", err
+		}
+		if len(crossDeps) > 0 {
+			if gid, _, ok := e.GoalOf(th); ok {
+				for _, up := range crossDeps {
+					if err := e.ApplyGoal(th, gid, core.KindGoalDep, core.Args{
+						"fromThread":  th,
+						"fromChange":  r.Change.ID,
+						"afterThread": up.Thread,
+						"afterChange": up.Change,
+					}); err != nil {
+						return "", err
+					}
+				}
+			}
 		}
 		if pr != "" && e.OnPR != nil {
 			e.OnPR(th)
@@ -550,6 +604,19 @@ func (e *Engine) heldReply(th, id string) string {
 		if len(head) > 7 {
 			head = head[:7]
 		}
+		if cID, _ := d.Effect.Args["change"].(string); cID != "" {
+			if c := core.FindChange(&t, cID); c != nil {
+				for _, k := range c.Conditions {
+					if k.Type == core.CondAfter && k.Status == core.CondPending {
+						why := k.Reason
+						if why == "" {
+							why = "Waiting for upstream dependency"
+						}
+						return fmt.Sprintf("Recorded. Fyr holds this merge ask (%s) until upstream dependencies land and CI is green on %s, and tells you in a [Fyr] message if anything fails. Do not ask again or merge another way; continue with other work or end your turn.", why, head)
+					}
+				}
+			}
+		}
 		return fmt.Sprintf("Recorded. Fyr shows it to the owner when CI is green on %s, and tells you in a [Fyr] message if CI fails or GitHub cannot merge it. Do not ask again or merge another way; continue with other work or end your turn.", head)
 	}
 	return ""
@@ -563,6 +630,23 @@ func (e *Engine) heldReply(th, id string) string {
 // this key that already has a worktree keeps it. With after, a new branch
 // starts from the branch of the first change it builds on.
 func (e *Engine) openWorkspace(ctx context.Context, th, repo, project string, o *core.ChangeOpen) error {
+	from := ""
+	if len(o.After) > 0 {
+		if t, ok := e.Thread(th); ok {
+			b := core.FindChange(&t, o.After[0])
+			if b == nil {
+				return core.NoChange(o.After[0])
+			}
+			if b.Branch == "" {
+				return fmt.Errorf("change %s has no branch to build on", b.ID)
+			}
+			from = b.Branch
+		}
+	}
+	return openWorkspaceFrom(e, ctx, th, repo, project, from, o)
+}
+
+func openWorkspaceFrom(e *Engine, ctx context.Context, th, repo, project, from string, o *core.ChangeOpen) error {
 	if o.Branch == "" {
 		return errors.New("worktree needs the branch to make, for example \"feat/retry\"")
 	}
@@ -589,17 +673,6 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo, project string, o 
 			return nil
 		}
 	}
-	from := ""
-	if len(o.After) > 0 {
-		b := core.FindChange(&t, o.After[0])
-		if b == nil {
-			return core.NoChange(o.After[0])
-		}
-		if b.Branch == "" {
-			return fmt.Errorf("change %s has no branch to build on", b.ID)
-		}
-		from = b.Branch
-	}
 	ns := ""
 	if g := e.goalOf(th); g != nil {
 		ns = goalShort(g.ID)
@@ -615,6 +688,21 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo, project string, o 
 		o.Targets = append(o.Targets, "repo:"+ws.Repo)
 	}
 	return nil
+}
+
+// changeInSameRepo reports whether change b on thread t lives in the same
+// repository root as targetDir (so git branch stacking applies).
+func changeInSameRepo(t *core.Thread, b *core.Change, targetDir string) bool {
+	if b == nil {
+		return false
+	}
+	if b.Workspace != nil && b.Workspace.Path != "" && targetDir != "" {
+		return repoRoot(b.Workspace.Path) == repoRoot(targetDir)
+	}
+	if t != nil && t.Cwd != "" && targetDir != "" {
+		return repoRoot(t.Cwd) == repoRoot(targetDir)
+	}
+	return true
 }
 
 // resolveChangeDir resolves the target repository folder for change_open from

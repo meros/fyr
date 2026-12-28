@@ -105,6 +105,13 @@ type goalChange struct {
 	c    *Change     // nil: the thread no longer keeps it
 }
 
+// changeObservedLanded is Fyr's exact observed-landing predicate: GitHub or
+// git showed it landed; an agent's self-attested change_update {phase: "landed"}
+// never counts.
+func changeObservedLanded(c *Change) bool {
+	return c != nil && c.Phase.Reached(PhaseLanded) && (c.PhaseBy != ByAgent || c.ForgeMerged())
+}
+
 // landed is a fact: GitHub or git showed it, or the host saw it land before
 // the thread forgot the change. An agent's report that its change landed
 // does not count.
@@ -112,7 +119,7 @@ func (x goalChange) landed() bool {
 	if x.c == nil {
 		return x.link.LandedAt != nil
 	}
-	return x.c.Phase.Reached(PhaseLanded) && (x.c.PhaseBy != ByAgent || x.c.ForgeMerged())
+	return changeObservedLanded(x.c)
 }
 
 // dropped: the change ended without landing, so the point does not wait for
@@ -769,7 +776,7 @@ func WorkspaceText(g *Goal, self string, env GoalEnv) string {
 		}
 		b.WriteByte('\n')
 		for i := range th.T.Changes {
-			changeLines = append(changeLines, formatWorkspaceChange(id, th.T, &th.T.Changes[i], env.Projects))
+			changeLines = append(changeLines, formatWorkspaceChange(id, th.T, &th.T.Changes[i], g.Deps, env.Projects))
 		}
 	}
 	b.WriteString("changes:\n")
@@ -799,7 +806,7 @@ func runProofLabel(st runProofState) string {
 	}
 }
 
-func formatWorkspaceChange(threadID string, t *Thread, c *Change, projects map[string]*Project) string {
+func formatWorkspaceChange(threadID string, t *Thread, c *Change, deps []GoalDep, projects map[string]*Project) string {
 	var parts []string
 	parts = append(parts, fmt.Sprintf("- %s/%s", threadID, c.ID))
 	if proj := workspaceChangeProject(t, c, projects); proj != "" {
@@ -848,7 +855,256 @@ func formatWorkspaceChange(threadID string, t *Thread, c *Change, projects map[s
 		}
 		parts = append(parts, ch)
 	}
+	var afters []string
+	for _, d := range deps {
+		if d.From.Thread == threadID && d.From.Change == c.ID {
+			afters = append(afters, d.After.String())
+		}
+	}
+	if len(afters) > 0 {
+		parts = append(parts, "after=["+strings.Join(afters, ",")+"]")
+	}
+	if k := condition(c, CondAfter); k != nil {
+		af := "afterStatus=" + string(k.Status)
+		if k.Reason != "" {
+			af += "(" + k.Reason + ")"
+		}
+		parts = append(parts, af)
+	}
 	return strings.Join(parts, " · ")
+}
+
+// ChangeLandedFact builds a DepLandedFact when c has observed-landed and its
+// landed commit SHA is ready. Squash-merge safe: for forge PRs (c.HasForgeItem()),
+// waits until c.ForgeMerged() && MergeSHA != ""; falls back to RecordHead(c)
+// only when !c.HasForgeItem().
+func ChangeLandedFact(threadID string, t *Thread, c *Change, projects map[string]*Project, now time.Time) (DepLandedFact, bool) {
+	if c == nil || !changeObservedLanded(c) {
+		return DepLandedFact{}, false
+	}
+	var sha, repo string
+	if c.HasForgeItem() {
+		if !c.ForgeMerged() {
+			return DepLandedFact{}, false
+		}
+		sha, repo = c.LandedCommit()
+		if sha == "" {
+			return DepLandedFact{}, false
+		}
+	} else {
+		sha = RecordHead(c)
+		repo = RecordRepo(c)
+	}
+	at := now
+	if c.LandedAt != nil {
+		at = *c.LandedAt
+	}
+	if repo == "" {
+		repo = RecordRepo(c)
+	}
+	return DepLandedFact{
+		Thread:   threadID,
+		Change:   c.ID,
+		Project:  workspaceChangeProject(t, c, projects),
+		Repo:     repo,
+		PRURL:    c.ForgeURL(),
+		PRNumber: c.ForgeNumber(),
+		MergeSHA: sha,
+		At:       at,
+	}, true
+}
+
+// depChangeLabel returns an owner-readable name for an upstream change
+// (e.g. "acme-wm #108" or "acme-wm (feat/proto)").
+func depChangeLabel(up ChangeRef, upTh *GoalThread, upC *Change, projects map[string]*Project) string {
+	var t *Thread
+	if upTh != nil {
+		t = upTh.T
+	}
+	proj := workspaceChangeProject(t, upC, projects)
+	if upC != nil {
+		if n := upC.ForgeNumber(); n > 0 {
+			if proj != "" {
+				return fmt.Sprintf("%s #%d", proj, n)
+			}
+			if repo := upC.ForgeRepo(); repo != "" {
+				return fmt.Sprintf("%s #%d", repo, n)
+			}
+			return fmt.Sprintf("PR #%d", n)
+		}
+		name := upC.Title
+		if name == "" {
+			name = upC.Branch
+		}
+		if name != "" {
+			if proj != "" {
+				return fmt.Sprintf("%s (%s)", proj, name)
+			}
+			return name
+		}
+	}
+	return up.String()
+}
+
+// GoalAfterUpdates computes host-projected aggregate transitive CondAfter
+// Inputs for every From change in an open workspace g whose observed CondAfter
+// differs from the computed aggregate. Zero fan-in clobbering, transitive
+// closure (A -> B -> C), observed-landing predicate only, and idempotent.
+func GoalAfterUpdates(g *Goal, env GoalEnv) []Input {
+	if g == nil || g.FinishedAt != nil || len(g.Deps) == 0 {
+		return nil
+	}
+	adj := map[ChangeRef][]ChangeRef{}
+	var froms []ChangeRef
+	seenFrom := map[ChangeRef]bool{}
+	for _, d := range g.Deps {
+		adj[d.From] = append(adj[d.From], d.After)
+		if !seenFrom[d.From] {
+			seenFrom[d.From] = true
+			froms = append(froms, d.From)
+		}
+	}
+	slices.SortFunc(froms, func(a, b ChangeRef) int {
+		if c := strings.Compare(a.Thread, b.Thread); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Change, b.Change)
+	})
+
+	var out []Input
+	for _, from := range froms {
+		fromTh := g.member(env, from.Thread)
+		if fromTh == nil {
+			continue
+		}
+		fromC := changeByID(fromTh.T, from.Change)
+		if fromC == nil || !fromC.Phase.InFlight() || fromC.IsDone() {
+			continue
+		}
+		// Walk transitively over all ancestors of from.
+		visited := map[ChangeRef]bool{from: true}
+		queue := append([]ChangeRef(nil), adj[from]...)
+		var failed, pending []string
+		for len(queue) > 0 {
+			up := queue[0]
+			queue = queue[1:]
+			if visited[up] {
+				continue
+			}
+			visited[up] = true
+			for _, next := range adj[up] {
+				if !visited[next] {
+					queue = append(queue, next)
+				}
+			}
+			upTh := g.member(env, up.Thread)
+			var upC *Change
+			if upTh != nil {
+				upC = changeByID(upTh.T, up.Change)
+			}
+			label := depChangeLabel(up, upTh, upC, env.Projects)
+			switch {
+			case upTh == nil || upC == nil:
+				failed = append(failed, fmt.Sprintf("Upstream %s was closed/reverted", label))
+			case upC.Phase == PhaseAbandoned || upC.Phase == PhaseReverted || upC.ForgeClosed():
+				failed = append(failed, fmt.Sprintf("Upstream %s was closed/reverted", label))
+			case !changeObservedLanded(upC):
+				pending = append(pending, label)
+			}
+		}
+		var status CondStatus
+		var reason string
+		switch {
+		case len(failed) > 0:
+			status, reason = CondFail, failed[0]
+		case len(pending) > 0:
+			status = CondPending
+			if len(pending) == 1 {
+				reason = "Waiting for " + pending[0]
+			} else {
+				reason = fmt.Sprintf("Waiting for %s (+%d more)", pending[0], len(pending)-1)
+			}
+		default:
+			status, reason = CondOK, ""
+		}
+		if k := condition(fromC, CondAfter); k != nil && k.Source == ByObserved && k.Status == status && k.Reason == reason {
+			continue
+		}
+		out = append(out, Input{
+			Source: Observer(ObsHost),
+			Kind:   KindAfterObserved,
+			Thread: from.Thread,
+			Args:   AfterObservedArgs{Change: from.Change, Status: status, Reason: reason},
+		})
+	}
+	return out
+}
+
+// GoalDepLandings computes host-projected KindDepLanded Inputs for an open
+// workspace g by scanning BOTH g.Deps AND active sibling watch {kind: "changeLanded"}
+// rules on every member thread. Squash-merge safe and idempotent.
+func GoalDepLandings(g *Goal, env GoalEnv, now time.Time) []Input {
+	if g == nil || g.FinishedAt != nil {
+		return nil
+	}
+	type pair struct {
+		target string
+		up     ChangeRef
+	}
+	seen := map[pair]bool{}
+	var pairs []pair
+	add := func(target string, up ChangeRef) {
+		if target == "" || up.Thread == "" || up.Change == "" {
+			return
+		}
+		p := pair{target: target, up: up}
+		if !seen[p] {
+			seen[p] = true
+			pairs = append(pairs, p)
+		}
+	}
+	for _, d := range g.Deps {
+		add(d.From.Thread, d.After)
+	}
+	for _, mid := range g.Threads {
+		th := g.member(env, mid)
+		if th == nil {
+			continue
+		}
+		for _, r := range th.T.Rules {
+			r.When.walk(func(w When) bool {
+				if w.Kind == WhenDepLanded {
+					if upTh, upCh, ok := strings.Cut(w.Change, "/"); ok {
+						add(mid, ChangeRef{Thread: upTh, Change: upCh})
+					}
+				}
+				return false
+			})
+		}
+	}
+	var out []Input
+	for _, p := range pairs {
+		targetTh := g.member(env, p.target)
+		upTh := g.member(env, p.up.Thread)
+		if targetTh == nil || upTh == nil {
+			continue
+		}
+		upC := changeByID(upTh.T, p.up.Change)
+		fact, ok := ChangeLandedFact(p.up.Thread, upTh.T, upC, env.Projects, now)
+		if !ok {
+			continue
+		}
+		if cur, exists := targetTh.T.DepLanded[p.up.String()]; exists && cur == fact {
+			continue
+		}
+		out = append(out, Input{
+			Source: Observer(ObsHost),
+			Kind:   KindDepLanded,
+			Thread: p.target,
+			Args:   fact,
+		})
+	}
+	return out
 }
 
 func workspaceChangeProject(t *Thread, c *Change, projects map[string]*Project) string {

@@ -110,6 +110,12 @@ func changeHead(c *Change) string {
 // ForgeMerged reports a change whose PR GitHub shows merged.
 func (c *Change) ForgeMerged() bool { return c != nil && c.PR.Merged() }
 
+// ForgeClosed reports a change whose PR GitHub shows closed without merging
+// or missing.
+func (c *Change) ForgeClosed() bool {
+	return c != nil && c.PR != nil && (c.PR.Closed() || c.PR.State == PRMissing)
+}
+
 // ForgeURL returns the change's forge item URL (e.g. PR URL), or "".
 func (c *Change) ForgeURL() string {
 	if c == nil || c.PR == nil {
