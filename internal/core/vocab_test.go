@@ -39,6 +39,10 @@ var vocabAllow = map[string][]string{
 	"internal/github/deployments.go": {"pending"},
 	// Per-check states of the PR detail view: pass, fail, running, skipped.
 	"internal/github/checks.go": {"fail", "running"},
+	// Git subcommand "clean" in ephemeral _try worktree assembly.
+	"internal/gitwt/try_assembly.go": {"clean"},
+	// Structured 409 error code "conflict" for workspace.try merge conflicts.
+	"internal/engine/workspace_try.go": {"conflict"},
 }
 
 // #37: outside vocab.go and tests, no Go file spells a phase, a condition

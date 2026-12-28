@@ -115,6 +115,9 @@
       "argv": [
         "x"
       ],
+      "env": [
+        "x"
+      ],
       "cwd": "x",
       "timeoutSec": 1,
       "prompt": "x",

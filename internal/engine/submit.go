@@ -101,6 +101,9 @@ func (e *Engine) submit(in core.Input) api.Reply {
 	if k.On == core.RecGoal {
 		return e.applyGoal(in)
 	}
+	if k.On == core.RecStack {
+		return e.applyStack(in)
+	}
 	var fresh *core.Thread
 	var scratch string
 	if in.Kind == "thread.create" {

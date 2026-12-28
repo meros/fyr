@@ -46,6 +46,9 @@ export interface StateDTO {
   trains?: unknown;
   /** V0.goals-record: the host's goals; absent without one */
   goals?: unknown;
+  /** Decision 0054, V0.workspace-stacks-try-ship: owner-only stacks and active live slots */
+  stacks?: unknown;
+  liveSlots?: unknown;
   /** Decision 0047, V0.project-groups: replicated project groups */
   projectGroups?: ProjectGroup[];
   /** Decision 0047, V0.project-groups: this host's host-local group provider policies keyed by group id */

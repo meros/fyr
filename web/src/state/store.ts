@@ -678,6 +678,8 @@ export function moveHostInStore(s: Store, was: HostId, now: HostId): Store {
       lead: g.lead ? mv(g.lead) : "",
       projects: g.projects.map(mv),
       ...(g.stackId ? { stackId: mv(g.stackId) } : {}),
+      ...(g.liveSlot ? { liveSlot: { ...g.liveSlot, stackId: mv(g.liveSlot.stackId), ...(g.liveSlot.heads ? { heads: Object.fromEntries(Object.entries(g.liveSlot.heads).map(([k, v]) => [mv(k), v])) } : {}) } } : {}),
+      ...(g.tryRun?.heads ? { tryRun: { ...g.tryRun, heads: Object.fromEntries(Object.entries(g.tryRun.heads).map(([k, v]) => [mv(k), v])) } } : {}),
       ...(g.deps ? { deps: g.deps.map((d) => ({ from: { ...d.from, thread: mv(d.from.thread) }, after: { ...d.after, thread: mv(d.after.thread) } })) } : {}),
       threads: g.threads.map(mv),
       ...(g.projectId ? { projectId: mv(g.projectId) } : {}),

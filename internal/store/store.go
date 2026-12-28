@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS project_groups(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS group_providers(group_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS goals(id TEXT PRIMARY KEY, data TEXT NOT NULL); -- V0.goals-record
+CREATE TABLE IF NOT EXISTS stacks(id TEXT PRIMARY KEY, data TEXT NOT NULL); -- V0.workspace-stacks-try-ship
+CREATE TABLE IF NOT EXISTS live_slots(stack_id TEXT PRIMARY KEY, data TEXT NOT NULL); -- V0.workspace-stacks-try-ship
 DROP TABLE IF EXISTS workspaces; -- V0.55: workspaces are gone (decision 0017)
 CREATE TABLE IF NOT EXISTS providers(id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, thread TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, result TEXT NOT NULL DEFAULT '', at TEXT NOT NULL);
@@ -796,6 +798,60 @@ func (s *Store) Goals() ([]*core.Goal, error) {
 		g := &core.Goal{}
 		out = append(out, g)
 		return json.Unmarshal([]byte(d), g)
+	})
+	return out, err
+}
+
+// PutStack stores or replaces a stack (decision 0054).
+func (tx *Tx) PutStack(st *core.Stack) error {
+	b, err := json.Marshal(st)
+	if err != nil {
+		return fmt.Errorf("marshal stack %s: %w", st.ID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO stacks(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`, st.ID, string(b))
+	return err
+}
+
+// DeleteStack removes a stack.
+func (tx *Tx) DeleteStack(id string) error {
+	_, err := tx.tx.Exec(`DELETE FROM stacks WHERE id=?`, id)
+	return err
+}
+
+// Stacks returns every stored stack.
+func (s *Store) Stacks() ([]*core.Stack, error) {
+	var out []*core.Stack
+	err := rowsOf(s.rdb, `SELECT data FROM stacks`, func(d string) error {
+		st := &core.Stack{}
+		out = append(out, st)
+		return json.Unmarshal([]byte(d), st)
+	})
+	return out, err
+}
+
+// PutLiveSlot stores or replaces a host live slot keyed by stack_id (decision 0054).
+func (tx *Tx) PutLiveSlot(slot *core.HostLiveSlot) error {
+	b, err := json.Marshal(slot)
+	if err != nil {
+		return fmt.Errorf("marshal live slot %s: %w", slot.StackID, err)
+	}
+	_, err = tx.tx.Exec(`INSERT INTO live_slots(stack_id,data) VALUES(?,?) ON CONFLICT(stack_id) DO UPDATE SET data=excluded.data`, slot.StackID, string(b))
+	return err
+}
+
+// DeleteLiveSlot removes a host live slot by stack_id.
+func (tx *Tx) DeleteLiveSlot(stackID string) error {
+	_, err := tx.tx.Exec(`DELETE FROM live_slots WHERE stack_id=?`, stackID)
+	return err
+}
+
+// LiveSlots returns every stored host live slot.
+func (s *Store) LiveSlots() ([]*core.HostLiveSlot, error) {
+	var out []*core.HostLiveSlot
+	err := rowsOf(s.rdb, `SELECT data FROM live_slots`, func(d string) error {
+		slot := &core.HostLiveSlot{}
+		out = append(out, slot)
+		return json.Unmarshal([]byte(d), slot)
 	})
 	return out, err
 }

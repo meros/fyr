@@ -44,6 +44,9 @@ func (e *Engine) loadGoals() error {
 				g.Projects = nil
 			}
 		}
+		if g.StackID != "" && e.stacks[g.StackID] == nil {
+			g.StackID = ""
+		}
 		if len(g.Threads) == 0 && g.FinishedAt != nil {
 			continue
 		}
@@ -67,7 +70,7 @@ func (e *Engine) loadGoals() error {
 // goalEnvLocked is what the goals read of the host at now. Call it, and what
 // it returns, with e.mu held.
 func (e *Engine) goalEnvLocked(now time.Time) core.GoalEnv {
-	return core.GoalEnv{On: e.autoMergeOn, Projects: e.projects, Look: func(id string) *core.GoalThread {
+	return core.GoalEnv{On: e.autoMergeOn, Projects: e.projects, Stacks: e.stacks, LiveSlots: e.liveSlots, TryRuns: e.tryRuns, Look: func(id string) *core.GoalThread {
 		if t := e.threads[id]; t != nil {
 			return &core.GoalThread{T: t, Att: core.ComputeWith(t, e.view(id), now, e.autoMergeOn)}
 		}
@@ -113,6 +116,14 @@ func (e *Engine) goalViewsLocked(now time.Time) []core.GoalView {
 // applyGoal is the path of a goal kind: reduce, store with the receipt, send
 // the goals, then tell the threads. Call it without e.mu.
 func (e *Engine) applyGoal(in core.Input) api.Reply {
+	var cleanupID string
+	var cleanupDirs []string
+	if in.Kind == core.KindGoalFinish || in.Kind == core.KindGoalDelete {
+		cleanupID = core.MapArgs(in).Str("id")
+		if cleanupID != "" {
+			cleanupDirs = e.workspaceRepoDirs(cleanupID)
+		}
+	}
 	reply, follow := e.storeGoal(in)
 	if !reply.OK {
 		return reply
@@ -126,6 +137,9 @@ func (e *Engine) applyGoal(in core.Input) api.Reply {
 	switch in.Kind {
 	case core.KindGoalDep, core.KindGoalReopen, core.KindGoalThreads, core.KindGoalFinish, core.KindGoalDelete, core.KindGoalCreate, core.KindGoalJoin:
 		syncWorkspaceProjections(e, "")
+	}
+	if cleanupID != "" {
+		e.cleanupWorkspaceTry(cleanupID, cleanupDirs)
 	}
 	return reply
 }
@@ -215,6 +229,9 @@ func (e *Engine) goalForNew(thread string, a core.Args) (undo func(), r api.Repl
 	}
 	if len(projects) == 0 {
 		projects = strSliceArg(a["projects"])
+	}
+	if stackID == "" {
+		stackID = a.Str("stackId")
 	}
 	r = e.applyGoal(core.Input{Source: host, Kind: core.KindGoalStart, Args: core.GoalStartArgs{Lead: thread, Title: title, Projects: projects, StackID: stackID}})
 	if !r.OK {

@@ -213,6 +213,7 @@ func cloneActions(a Actions) Actions {
 		for i := range a.Offers {
 			o := a.Offers[i]
 			o.Argv = slices.Clone(o.Argv)
+			o.Env = slices.Clone(o.Env)
 			o.When = slices.Clone(o.When)
 			offers[i] = o
 		}

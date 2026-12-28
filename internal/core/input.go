@@ -141,6 +141,8 @@ type Rec struct {
 	ProjectEnv ProjectEnv
 	G          *Goal
 	GoalEnv    GoalEnv
+	S          *Stack
+	StackEnv   StackEnv
 	// DefaultProfile is Env.DefaultProfile.
 	DefaultProfile string
 }
@@ -152,6 +154,7 @@ const (
 	RecThread  Record = ""        // a thread and the owner's view of it
 	RecProject Record = "project" // a project (3.15)
 	RecGoal    Record = "goal"    // a goal (3.19)
+	RecStack   Record = "stack"   // a stack (0054)
 	// RecHost changes no record of the state: the host's own setup (the
 	// provider registry, deploy/update controls), done by the kind's effects.
 	RecHost Record = "host"

@@ -86,11 +86,12 @@ type Engine struct {
 	// groups are the replicated project groups including tombstones (decision 0047).
 	groups map[string]*core.ProjectGroup
 	// goals are the host's goals by id; a goal is never
-	// changed in place. goalSend orders the goals frames, goalSent is the
-	// last one sent.
-	goals    map[string]*core.Goal
-	goalSend sync.Mutex
-	goalSent string
+	// changed in place.
+	goals map[string]*core.Goal
+	// WorkspaceStacks owns owner-only Stacks, HostLiveSlot, ephemeral _try-*
+	// assembly/execution, selective workspace.ship, and goal/stack stream
+	// deduplication (decision 0054).
+	*WorkspaceStacks
 	// goalGitAt is the last goal git pass, goalGitBusy holds one pass at a
 	// time.
 	goalGitAt   time.Time
@@ -266,6 +267,7 @@ func New(st *store.Store) *Engine {
 		sendLimit: window{max: 10, span: 5 * time.Minute, st: st, key: "engine.sendLimit"}}
 	e.Guard = newGuard(e)
 	e.MergeTrain = newMergeTrain(e)
+	e.WorkspaceStacks = newWorkspaceStacks(e)
 	e.Root = rootrun.New(e.Thread, defaultPressLimit)
 	return e
 }
@@ -383,6 +385,12 @@ func (e *Engine) loadInitialState(ts []*core.Thread, vs map[string]*core.View, p
 		e.projects[p.ID] = p
 	}
 	if err := e.loadProjectGroups(); err != nil { // decision 0047
+		return nil, err
+	}
+	if err := e.loadStacks(); err != nil { // decision 0054
+		return nil, err
+	}
+	if err := e.loadLiveSlots(); err != nil { // decision 0054
 		return nil, err
 	}
 	if err := e.loadGoals(); err != nil {

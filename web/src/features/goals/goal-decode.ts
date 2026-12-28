@@ -34,6 +34,27 @@ export interface GoalDep {
   after: ChangeRef;
 }
 
+/** V0.workspace-stacks-try-ship: workspace live slot status on this host. */
+export interface WorkspaceLiveView {
+  stackId: string;
+  heads?: Record<string, string>;
+  at: string;
+  movedBranches?: number;
+}
+
+/** V0.workspace-stacks-try-ship: live or last Try / Rollback execution for a workspace. */
+export interface WorkspaceTryRun {
+  kind: "try" | "rollback";
+  running?: boolean;
+  ok?: boolean;
+  exit?: number;
+  output?: string;
+  error?: string;
+  at: string;
+  endedAt?: string;
+  heads?: Record<string, string>;
+}
+
 /** V0.workspace-core: host feature flags advertised in /api/state for rolling upgrades. */
 export interface HostCapabilities {
   workspaces?: boolean;
@@ -123,6 +144,10 @@ export interface Goal {
   rules: Partial<Record<GoalRule, string>>;
   /** what Fyr did under the rules, newest first */
   acts: GoalRuleAct[];
+  /** V0.workspace-stacks-try-ship: live slot held by this workspace, if any */
+  liveSlot?: WorkspaceLiveView;
+  /** V0.workspace-stacks-try-ship: live or last Try / Rollback run, if any */
+  tryRun?: WorkspaceTryRun;
 }
 
 /** V0.goal-rules-client: the switches, in the words the owner decides by. Each is off until they turn it on. */
@@ -192,6 +217,36 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
     const n = obj(g.needs);
     const on = obj(g.rules);
     const opt = (k: "titleBy" | "projectId" | "finishedAt" | "stackId") => (str(g[k]) ? { [k]: str(g[k]) } : {});
+    const decodeHeads = (rawHeads: unknown): Record<string, string> | undefined => {
+      const m = obj(rawHeads);
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(m)) if (typeof v === "string" && v) out[k] = v;
+      return Object.keys(out).length ? out : undefined;
+    };
+    const lsRaw = obj(g.liveSlot);
+    const liveSlot: WorkspaceLiveView | undefined = str(lsRaw.stackId)
+      ? {
+          stackId: str(lsRaw.stackId),
+          at: str(lsRaw.at),
+          ...(decodeHeads(lsRaw.heads) ? { heads: decodeHeads(lsRaw.heads) } : {}),
+          ...(typeof lsRaw.movedBranches === "number" && lsRaw.movedBranches > 0 ? { movedBranches: lsRaw.movedBranches } : {}),
+        }
+      : undefined;
+    const trRaw = obj(g.tryRun);
+    const tryRun: WorkspaceTryRun | undefined =
+      trRaw.kind === "try" || trRaw.kind === "rollback"
+        ? {
+            kind: trRaw.kind,
+            at: str(trRaw.at),
+            ...(trRaw.running === true ? { running: true } : {}),
+            ...(trRaw.ok === true ? { ok: true } : {}),
+            ...(typeof trRaw.exit === "number" ? { exit: trRaw.exit } : {}),
+            ...(str(trRaw.output) ? { output: str(trRaw.output) } : {}),
+            ...(str(trRaw.error) ? { error: str(trRaw.error) } : {}),
+            ...(str(trRaw.endedAt) ? { endedAt: str(trRaw.endedAt) } : {}),
+            ...(decodeHeads(trRaw.heads) ? { heads: decodeHeads(trRaw.heads) } : {}),
+          }
+        : undefined;
     return [
       {
         id,
@@ -222,6 +277,8 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
           const a = obj(x);
           return str(a.thread) && str(a.at) && isRule(a.rule) ? [{ thread: str(a.thread), rule: a.rule, at: str(a.at), ...(a.undo === true ? { undo: true } : {}) }] : [];
         }),
+        ...(liveSlot ? { liveSlot } : {}),
+        ...(tryRun ? { tryRun } : {}),
       },
     ];
   });

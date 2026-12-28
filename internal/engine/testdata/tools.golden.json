@@ -1153,6 +1153,23 @@
         "type": "object"
       },
       "name": "workspace"
+    },
+    {
+      "description": "Assemble this workspace's active branches across its stack into detached ephemeral _try worktrees and open an owner-approved Run card with the stack's Try command and resolved FYR_WS_DIR_* environment paths. Dirty branches or merge conflicts are returned here before bothering the owner. Only the owner configures stack commands.",
+      "inputSchema": {
+        "properties": {
+          "allowDirtyHead": {
+            "description": "When a single branch has uncommitted edits, true confirms assembling its committed HEAD anyway. Ignored when combining 2+ branches.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "Optional short line explaining what this try build verifies.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "workspace_try"
     }
   ]
 }

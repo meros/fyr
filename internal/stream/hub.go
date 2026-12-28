@@ -34,6 +34,10 @@ const (
 	FrameTrains = "trains"
 	// FrameGoals are the host's goals, the whole list.
 	FrameGoals = "goals"
+	// FrameStacks are the host's stacks, the whole list (decision 0054).
+	FrameStacks = "stacks"
+	// FrameLiveSlots are the host's active stack live slots, the whole list (decision 0054).
+	FrameLiveSlots = "liveSlots"
 	// FrameFreeze is the owner's freeze of all work on the host.
 	FrameFreeze = "freeze"
 	FrameEvent  = "event"

@@ -22,6 +22,8 @@ type goalHost interface {
 	GoalText(self, id string) (string, bool)
 	// ResolveWorkspaceChange resolves a change ref inside self's workspace.
 	ResolveWorkspaceChange(self, ref string, allowMissing bool) (core.ChangeRef, error)
+	// WorkspaceTry assembles _try-* for self's workspace and opens an owner Run card.
+	WorkspaceTry(ctx context.Context, self string, allowDirtyHead bool, why string) (string, error)
 }
 
 type goalPoint struct {
@@ -105,5 +107,17 @@ func workspaceTool(h Host) mcp.Tool {
 				return "", fmt.Errorf("the workspace %q is gone", title)
 			}
 			return text, nil
+		})
+}
+
+type workspaceTryToolArgs struct {
+	AllowDirtyHead bool   `json:"allowDirtyHead,omitempty" desc:"When a single branch has uncommitted edits, true confirms assembling its committed HEAD anyway. Ignored when combining 2+ branches."`
+	Why            string `json:"why,omitempty" desc:"Optional short line explaining what this try build verifies."`
+}
+
+func workspaceTryTool(h Host) mcp.Tool {
+	return mcp.Typed(toolname.WorkspaceTry, "Assemble this workspace's active branches across its stack into detached ephemeral _try worktrees and open an owner-approved Run card with the stack's Try command and resolved FYR_WS_DIR_* environment paths. Dirty branches or merge conflicts are returned here before bothering the owner. Only the owner configures stack commands.",
+		func(ctx context.Context, self string, a workspaceTryToolArgs) (string, error) {
+			return h.WorkspaceTry(ctx, self, a.AllowDirtyHead, a.Why)
 		})
 }

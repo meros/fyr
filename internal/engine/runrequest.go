@@ -160,10 +160,6 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	case e.Scripts != nil:
 		out, exit, err = e.Scripts(ctx, sc.Dir, argv)
 	default:
-		live := e.LiveScripts
-		if live == nil {
-			live = runScriptLive
-		}
 		var feed func(string)
 		if ef.Press != nil {
 			feed = func(s string) {
@@ -175,7 +171,15 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 		if !sc.Root { // a root run's pkexec is placed by RootArgv, where polkit finds the owner's session
 			run = e.Place.In(ctx)
 		}
-		out, exit, err = live(run, sc.Dir, argv, feed)
+		if len(sc.Env) > 0 && e.LiveScripts == nil {
+			out, exit, err = runScriptLiveEnv(run, sc.Dir, argv, sc.Env, feed)
+		} else {
+			live := e.LiveScripts
+			if live == nil {
+				live = runScriptLive
+			}
+			out, exit, err = live(run, sc.Dir, argv, feed)
+		}
 	}
 	if r != nil {
 		e.pressMu.Lock()

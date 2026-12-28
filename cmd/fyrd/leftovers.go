@@ -66,7 +66,10 @@ func runLeftovers(ctx context.Context, tree *cgroup.Tree, sampler *hostload.Samp
 	mgr.SetRestoreDir(tp.Restore)
 	sampler.Leftovers, sampler.Temps = lt, tp
 	sw := &sweep.Sweeper{Start: leftoverStart, Every: leftovers.LeftoverTick, WorktreesEvery: worktreesEvery,
-		Leftovers: lt.Tick, Files: func() { tp.Sweep(false) }, Worktrees: tp.SweepWorktrees}
+		Leftovers: lt.Tick, Files: func() { tp.Sweep(false) }, Worktrees: func() {
+			tp.SweepWorktrees()
+			eng.PruneOrphanTryWorktrees(sweep.Cwds(""))
+		}}
 	eng.LeftoverDeps = engine.LeftoverDeps{
 		LeftoverEnd: lt.End, LeftoverKeep: lt.Keep, TempRemove: tp.Remove,
 		ThreadPorts: func(thread string) []int {

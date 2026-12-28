@@ -50,12 +50,13 @@ const (
 
 // RunRequestArgs are run_request's.
 type RunRequestArgs struct {
-	ID         string `json:"id,omitempty"`
-	Command    string `json:"command"`
-	Why        string `json:"why"`
-	Root       bool   `json:"root,omitempty"`
-	Cwd        string `json:"cwd,omitempty"`
-	TimeoutSec int    `json:"timeoutSec,omitempty"`
+	ID         string   `json:"id,omitempty"`
+	Command    string   `json:"command"`
+	Env        []string `json:"env,omitempty"`
+	Why        string   `json:"why"`
+	Root       bool     `json:"root,omitempty"`
+	Cwd        string   `json:"cwd,omitempty"`
+	TimeoutSec int      `json:"timeoutSec,omitempty"`
 	// Optional: nothing waits on it; a chip, not Your move.
 	Optional bool `json:"optional,omitempty"`
 	// Settle: the command is the agent's last step; its exit 0 delivers the
@@ -217,7 +218,7 @@ func openRunRequest(t *Thread, a RunRequestArgs, now time.Time, skip map[string]
 	if a.Root {
 		label = "Run as root"
 	}
-	spec := ActionSpec{ID: id, Label: label, Run: RunScript, Argv: RunArgv(a.Command), Cwd: cwd, TimeoutSec: a.TimeoutSec,
+	spec := ActionSpec{ID: id, Label: label, Run: RunScript, Argv: RunArgv(a.Command), Env: slices.Clone(a.Env), Cwd: cwd, TimeoutSec: a.TimeoutSec,
 		Request: true, Command: a.Command, Why: strings.TrimSpace(a.Why), Root: a.Root, Optional: a.Optional, AskedAt: &now,
 		Settle: a.Settle, SettleAuto: a.Settle && a.SettleAuto}
 	if err := h.declare(spec, true, skip); err != nil {
