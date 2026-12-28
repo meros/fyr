@@ -335,8 +335,19 @@ func TestStaleAutoMergeAsksFilters(t *testing.T) {
 	if got := StaleAutoMergeAsks(base); len(got) != 1 || got[0].Number != 42 {
 		t.Fatalf("eligible stale ask: %+v", got)
 	}
+	// SPEC V0.automerge-noci-and-running: a running thread or background task
+	// still qualifies for stale-branch update on its explicit head-bound ask.
+	for name, mut := range map[string]func(*Thread){
+		"running":         func(th *Thread) { th.Running = true; th.RunStartedAt = &now },
+		"background task": func(th *Thread) { th.Tasks = []Task{{ID: "k1", Status: TaskRunning}} },
+	} {
+		th := CloneThread(base)
+		mut(th)
+		if got := StaleAutoMergeAsks(th); len(got) != 1 || got[0].Number != 42 {
+			t.Errorf("%s: StaleAutoMergeAsks = %+v, want 1 eligible stale ask", name, got)
+		}
+	}
 	cases := map[string]func(*Thread){
-		"running":      func(th *Thread) { th.Running = true },
 		"sensitive":    func(th *Thread) { th.Changes[0].PR.Sensitive = true },
 		"stacked":      func(th *Thread) { th.Changes[0].PR.Stacked = true },
 		"baseOpen":     func(th *Thread) { th.Changes[0].PR.BaseOpen = 11 },
