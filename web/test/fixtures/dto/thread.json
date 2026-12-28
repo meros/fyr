@@ -959,6 +959,7 @@
         },
         "branchUpdate": {
           "from": "x",
+          "accepted": true,
           "head": "x",
           "main": "x",
           "after": 1,
@@ -1258,6 +1259,7 @@
     ".changes[].merging.head",
     ".changes[].branchUpdate",
     ".changes[].branchUpdate.from",
+    ".changes[].branchUpdate.accepted",
     ".changes[].branchUpdate.head",
     ".changes[].branchUpdate.main",
     ".changes[].branchUpdate.after",

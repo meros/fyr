@@ -36,6 +36,11 @@ const TrainMainRedHold = 30 * time.Minute
 // TrainGateTimeout bounds one run of the gate script.
 const TrainGateTimeout = 90 * time.Minute
 
+// TrainRepoNegativeTTL is how long trainRepoOf caches that a project folder's
+// origin/main has no scripts/merge-queue.sh before re-checking, so a repo that
+// adds the script is discovered without restarting fyrd.
+const TrainRepoNegativeTTL = 10 * time.Minute
+
 // Train is a train's state, as the fronts show it.
 type Train struct {
 	Repo    string              `json:"repo"`
@@ -79,11 +84,12 @@ type MergeTrain struct {
 	// cancels its redundant runner jobs through Forge.
 	TrainGate TrainGateFunc
 
-	trainMu    sync.Mutex
-	trainCur   *Train            // the train running now
-	trainLast  map[string]*Train // by repo: the newest that ended
-	trainSeen  map[string]bool   // members a train decided, by Member.Key
-	trainRepos map[string]string // folder → owner/name, "" for none
+	trainMu       sync.Mutex
+	trainCur      *Train               // the train running now
+	trainLast     map[string]*Train    // by repo: the newest that ended
+	trainSeen     map[string]bool      // members a train decided, by Member.Key
+	trainRepos    map[string]string    // folder → owner/name (positive cache)
+	trainRepoMiss map[string]time.Time // folder → when origin/main last lacked scripts/merge-queue.sh
 	// trainHold is, by repo, when trains may start again after the gate failed
 	// on main alone: no member was decided, so
 	// without it the same train would run again each TrainEvery.
@@ -376,28 +382,51 @@ func (m *MergeTrain) trainCandidates() (map[string][]mergetrain.Member, map[stri
 	return cands, dirs
 }
 
+func (m *MergeTrain) now() time.Time {
+	if m.trainEngine != nil {
+		return m.trainEngine.now()
+	}
+	return time.Now()
+}
+
 // trainRepoOf is the GitHub repo (owner/name) of a project folder that is a
-// clone whose origin/main holds the gate script, else "". Cached per folder.
+// clone whose origin/main holds the gate script, else "". Positive results are
+// cached per folder; negative results expire after TrainRepoNegativeTTL so a
+// repo that adds scripts/merge-queue.sh is discovered without restarting fyrd.
 // It checks origin/main, not the working tree, because origin/main's script
 // is what runTrainScript runs: a checkout on an
 // old commit or another branch neither hides nor adds a repo's train.
 func (m *MergeTrain) trainRepoOf(folder string) string {
+	now := m.now()
 	m.trainMu.Lock()
-	repo, ok := m.trainRepos[folder]
-	m.trainMu.Unlock()
-	if ok {
+	if repo, ok := m.trainRepos[folder]; ok && repo != "" {
+		m.trainMu.Unlock()
 		return repo
 	}
+	if at, ok := m.trainRepoMiss[folder]; ok && now.Sub(at) < TrainRepoNegativeTTL {
+		m.trainMu.Unlock()
+		return ""
+	}
+	m.trainMu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	var repo string
 	if r, ok := strings.CutPrefix(originRepo(ctx, folder, mergetrain.Script), "github.com/"); ok {
 		repo = core.RepoKey(r)
 	}
 	m.trainMu.Lock()
-	if m.trainRepos == nil {
-		m.trainRepos = map[string]string{}
+	if repo != "" {
+		if m.trainRepos == nil {
+			m.trainRepos = map[string]string{}
+		}
+		m.trainRepos[folder] = repo
+		delete(m.trainRepoMiss, folder)
+	} else {
+		if m.trainRepoMiss == nil {
+			m.trainRepoMiss = map[string]time.Time{}
+		}
+		m.trainRepoMiss[folder] = now
 	}
-	m.trainRepos[folder] = repo
 	m.trainMu.Unlock()
 	return repo
 }

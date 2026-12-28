@@ -558,3 +558,55 @@ func TestStaleBranchUpdateAsyncStaleHeadRebindsOnNextPoll(t *testing.T) {
 		t.Fatalf("merged %+v, want #10@%s", call0, newHead)
 	}
 }
+
+// SPEC 8.4: when GitHub explicitly reports the PR branch is already up to date
+// (ErrAlreadyUpToDate), Fyr aborts the branch update, skips retrying on that
+// head/main, and leaves the merge ask open for the owner.
+func TestStaleBranchUpdateAlreadyUpToDateSkipsAndLeavesAskOpen(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	const repo = "acme/solo"
+	head := "aaaa100000000000000000000000000000000000"
+	main1 := "cccc010000000000000000000000000000000000"
+	url := fmt.Sprintf("https://github.com/%s/pull/10", repo)
+	t0 := time.Now().Add(-time.Hour)
+	at := func(m int) *time.Time { x := t0.Add(time.Duration(m) * time.Minute); return &x }
+
+	id := h.create("pr 10")
+	h.wait(id, "done", state(core.Done))
+	coretest.Patch(h.e, id, func(t *core.Thread, now time.Time) []core.Event {
+		core.PRObserved(t, core.PR{
+			URL: url, Repo: repo, Number: 10, State: core.PROpen,
+			Checks: core.ChecksPass, Head: head, MergeState: "CLEAN", Base: "main",
+			Main: main1, MainAt: at(10), CIAt: at(5),
+		}, now)
+		return nil
+	})
+	c := changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if out, isErr := callAs(t, h.e, id, "change_request", map[string]any{"change": c.ID, "ask": "merge", "settle": true}); isErr {
+		t.Fatalf("change_request: %s", out)
+	}
+
+	calls := 0
+	h.e.Forge = &fakeForge{
+		e: h.e, t: t,
+		updateBranch: func(context.Context, string, string) (string, error) {
+			calls++
+			return "", fmt.Errorf("%w: Pull request branch is already up to date.", github.ErrAlreadyUpToDate)
+		},
+	}
+	if r := h.cmd(core.KindAutoMergeSet, "", core.Args{"repo": repo, "on": true}); !r.OK {
+		t.Fatalf("set autoMerge: %+v", r)
+	}
+
+	h.e.TrainOnce(context.Background())
+	h.e.TrainOnce(context.Background())
+	if calls != 1 {
+		t.Fatalf("UpdateBranch calls = %d, want 1", calls)
+	}
+	th, _ := h.e.Thread(id)
+	c = changeOf(h, id, fmt.Sprintf("pr:%s#10", repo))
+	if len(th.Decisions) != 1 || c.UpdatingBranch("") {
+		t.Fatalf("already-up-to-date did not leave ask open cleanly: dec=%d bu=%+v", len(th.Decisions), c.BranchUpdate)
+	}
+}

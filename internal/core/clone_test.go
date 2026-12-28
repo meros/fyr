@@ -222,7 +222,7 @@ func fullTestThread() *Thread {
 			TouchedAt:    testTimePtr(40),
 			AutoApproved: &AutoApproval{Repo: "acme/app", Deploy: true, Head: "h1", At: *testTimePtr(41)},
 			Merging:      &Merging{Head: "h1", At: *testTimePtr(42)},
-			BranchUpdate: &BranchUpdate{From: "h0", Head: "h1", Main: "m1", After: 2, Count: 1, At: *testTimePtr(42)},
+			BranchUpdate: &BranchUpdate{From: "h0", Accepted: true, Head: "h1", Main: "m1", After: 2, Count: 1, At: *testTimePtr(42)},
 			SettleOnLand: &SettleOnLand{At: *testTimePtr(43), Why: "done", Auto: true},
 			ThenOnLand:   &ThenOnLand{At: *testTimePtr(44), Stage: "dev", Type: CondType("deploy:dev")},
 			AfterOnLand:  "tag",

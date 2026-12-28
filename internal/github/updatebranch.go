@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/ghclient"
@@ -18,6 +19,15 @@ import (
 // ErrBranchConflict is returned by UpdateBranch when GitHub reports a merge
 // conflict between the PR branch and its base branch.
 var ErrBranchConflict = errors.New("merge conflict")
+
+// ErrAlreadyUpToDate is returned by UpdateBranch when GitHub reports that the
+// PR branch is already up to date with its base branch.
+var ErrAlreadyUpToDate = errors.New("already up to date")
+
+// branchUpdateBackoff is the wait before each follow-up read when GitHub's
+// updatePullRequestBranch succeeds without error yet returns the pre-update
+// headRefOid (async merge commit creation or read-replica lag). Tests shorten it.
+var branchUpdateBackoff = []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second}
 
 const prNodeQuery = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
@@ -32,12 +42,48 @@ const updateBranchMutation = `mutation($id: ID!, $head: GitObjectID!) {
 }`
 
 // UpdateBranch merges the PR's base branch into its head branch on GitHub,
-// bound to expectedHead, and returns the resulting head commit SHA. When the
-// branch is already up to date with its base, it returns the current head SHA
-// (equal to expectedHead). The PR tab's detail of the PR is forgotten after.
+// bound to expectedHead, and returns the resulting head commit SHA. When
+// GitHub explicitly reports the branch is already up to date, it returns
+// ErrAlreadyUpToDate. When the mutation succeeds without error yet still
+// returns expectedHead (async merge commit creation or read-replica lag), it
+// briefly polls prNodeQuery and returns the new head if observed, else
+// expectedHead with a nil error so the caller can wait for the next poll.
+// The PR tab's detail of the PR is forgotten after.
 func (c *Client) UpdateBranch(ctx context.Context, url, expectedHead string) (string, error) {
 	defer c.details.Forget(url)
 	return c.updateBranch(ctx, c.act, url, expectedHead)
+}
+
+type prNode struct {
+	ID         string `json:"id"`
+	State      string `json:"state"`
+	HeadRefOid string `json:"headRefOid"`
+	Mergeable  string `json:"mergeable"`
+}
+
+func fetchPRNode(ctx context.Context, gh ghclient.Runner, owner, name string, number int) (*prNode, error) {
+	out, err := gh(ctx, "api", "graphql", "-f", "query="+prNodeQuery,
+		"-f", "owner="+owner, "-f", "name="+name, "-F", "number="+strconv.Itoa(number))
+	if err != nil {
+		return nil, Friendly(err)
+	}
+	var node struct {
+		Data struct {
+			Repository struct {
+				PullRequest *prNode `json:"pullRequest"`
+			} `json:"repository"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(out, &node); err != nil {
+		return nil, fmt.Errorf("update branch lookup: %w", err)
+	}
+	if len(node.Errors) > 0 {
+		return nil, Friendly(errors.New(node.Errors[0].Message))
+	}
+	return node.Data.Repository.PullRequest, nil
 }
 
 func (c *Client) updateBranch(ctx context.Context, gh ghclient.Runner, url, expectedHead string) (string, error) {
@@ -56,33 +102,10 @@ func (c *Client) updateBranch(ctx context.Context, gh ghclient.Runner, url, expe
 		return "", fmt.Errorf("not updated: %s", core.ScopeBlock(&core.PR{MissingScope: sc}))
 	}
 
-	out, err := gh(ctx, "api", "graphql", "-f", "query="+prNodeQuery,
-		"-f", "owner="+owner, "-f", "name="+name, "-F", "number="+strconv.Itoa(n))
+	pr, err := fetchPRNode(ctx, gh, owner, name, n)
 	if err != nil {
-		return "", Friendly(err)
+		return "", err
 	}
-	var node struct {
-		Data struct {
-			Repository struct {
-				PullRequest *struct {
-					ID         string `json:"id"`
-					State      string `json:"state"`
-					HeadRefOid string `json:"headRefOid"`
-					Mergeable  string `json:"mergeable"`
-				} `json:"pullRequest"`
-			} `json:"repository"`
-		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	if err := json.Unmarshal(out, &node); err != nil {
-		return "", fmt.Errorf("update branch lookup: %w", err)
-	}
-	if len(node.Errors) > 0 {
-		return "", Friendly(errors.New(node.Errors[0].Message))
-	}
-	pr := node.Data.Repository.PullRequest
 	if pr == nil || pr.ID == "" {
 		return "", errors.New("GitHub does not know this PR, or this host's gh cannot see it")
 	}
@@ -96,7 +119,7 @@ func (c *Client) updateBranch(ctx context.Context, gh ghclient.Runner, url, expe
 		return "", fmt.Errorf("%w: conflicts with base branch", ErrBranchConflict)
 	}
 
-	out, err = gh(ctx, "api", "graphql", "-f", "query="+updateBranchMutation,
+	out, err := gh(ctx, "api", "graphql", "-f", "query="+updateBranchMutation,
 		"-f", "id="+pr.ID, "-f", "head="+pr.HeadRefOid)
 	var mut struct {
 		Data struct {
@@ -125,7 +148,7 @@ func (c *Client) updateBranch(ctx context.Context, gh ghclient.Runner, url, expe
 		c.noteScopeRefusal(errors.New(msg))
 		switch {
 		case isUpToDateText(msg):
-			return pr.HeadRefOid, nil
+			return "", fmt.Errorf("%w: %s", ErrAlreadyUpToDate, msg)
 		case isConflictText(msg):
 			return "", fmt.Errorf("%w: %s", ErrBranchConflict, msg)
 		case isHeadMovedText(msg):
@@ -139,7 +162,38 @@ func (c *Client) updateBranch(ctx context.Context, gh ghclient.Runner, url, expe
 	if mut.Data.UpdatePullRequestBranch == nil || mut.Data.UpdatePullRequestBranch.PullRequest == nil || mut.Data.UpdatePullRequestBranch.PullRequest.HeadRefOid == "" {
 		return "", errors.New("update branch: GitHub returned no head commit")
 	}
-	return mut.Data.UpdatePullRequestBranch.PullRequest.HeadRefOid, nil
+	newHead := mut.Data.UpdatePullRequestBranch.PullRequest.HeadRefOid
+	if !core.SameHead(newHead, pr.HeadRefOid) {
+		return newHead, nil
+	}
+	// Mutation succeeded without error, yet GitHub returned the pre-update
+	// headRefOid (async commit creation or read-replica lag). Briefly poll
+	// prNodeQuery to observe the new merge commit.
+	for _, d := range branchUpdateBackoff {
+		if d > 0 {
+			select {
+			case <-time.After(d):
+			case <-ctx.Done():
+				return pr.HeadRefOid, nil
+			}
+		} else if ctx.Err() != nil {
+			return pr.HeadRefOid, nil
+		}
+		polled, perr := fetchPRNode(ctx, gh, owner, name, n)
+		if perr == nil && polled != nil && polled.HeadRefOid != "" && !core.SameHead(polled.HeadRefOid, pr.HeadRefOid) {
+			return polled.HeadRefOid, nil
+		}
+	}
+	return pr.HeadRefOid, nil
+}
+
+// BranchAlreadyUpToDate reports an UpdateBranch error caused by the PR branch
+// already being up to date with its base branch.
+func BranchAlreadyUpToDate(err error) bool {
+	if err == nil {
+		return false
+	}
+	return errors.Is(err, ErrAlreadyUpToDate) || isUpToDateText(err.Error())
 }
 
 // BranchConflict reports an UpdateBranch error caused by a merge conflict.
