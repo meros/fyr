@@ -21,6 +21,7 @@ var kinds = map[string]Class{
 	"thread.unsnooze":        View,
 	"thread.pin":             View,
 	"thread.unpin":           View,
+	"thread.opened":          View, // V0.round-measure: the host writes it from the focus beat
 
 	// What the agent, the thread or another device notices.
 	"thread.create":           Write,

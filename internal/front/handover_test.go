@@ -146,6 +146,7 @@ func apiCmd(cid, action, tid string, args core.Args) (out struct {
 	Action    string    `json:"action"`
 	ThreadID  string    `json:"threadId,omitempty"`
 	Args      core.Args `json:"args,omitempty"`
+	Origin    string    `json:"origin,omitempty"`
 }) {
 	out.CommandID, out.Action, out.ThreadID, out.Args = cid, action, tid, args
 	return

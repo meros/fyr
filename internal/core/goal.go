@@ -401,6 +401,9 @@ func goalDone(g *Goal, in Input, data map[string]any) Result {
 	if in.From != "" {
 		d["from"] = in.From
 	}
+	if in.Origin != "" {
+		d["origin"] = in.Origin // V0.round-measure: a goal's card answered in the Round
+	}
 	return Result{Events: []Event{{in.Kind, d}}, Reply: map[string]any{"id": g.ID}}
 }
 

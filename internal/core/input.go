@@ -78,7 +78,13 @@ type Input struct {
 	// audit trail; empty for an Input that is not a forwarded command.
 	Actor string `json:"actor,omitempty"`
 	Front string `json:"front,omitempty"`
+	// Origin is the screen an owner command came from (V0.round-measure):
+	// OriginRound, or empty. Its event records it.
+	Origin string `json:"origin,omitempty"`
 }
+
+// OriginRound: the owner gave the command in the Round (V0.round-measure).
+const OriginRound = "round"
 
 // Event is one line a reduce appends to the thread's log. The agent feed
 // (feed.go) projects its notices from these.
