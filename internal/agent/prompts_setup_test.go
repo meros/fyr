@@ -26,9 +26,9 @@ func TestPromptFitsSetup(t *testing.T) {
 		s         Setup
 		want, not []string
 	}{
-		{"full", FullSetup, []string{merge, limit, openPR, pkexec, "change_open {title, branch, workspace: true"}, []string{promptNoGitHub, promptNoGit, promptRootNoPkexec, "macOS"}},
+		{"full", FullSetup, []string{merge, limit, openPR, pkexec, "change_open {title, branch, worktree: true"}, []string{promptNoGitHub, promptNoGit, promptRootNoPkexec, "macOS"}},
 		{"git without a GitHub remote", Setup{Git: true, OS: "linux", Pkexec: true},
-			[]string{promptNoGitHub, pkexec, "change_open {title, branch, workspace: true"}, []string{merge, limit, openPR, "never run gh pr merge"}},
+			[]string{promptNoGitHub, pkexec, "change_open {title, branch, worktree: true"}, []string{merge, limit, openPR, "never run gh pr merge"}},
 		{"no git, gh signed in", Setup{OS: "linux", Pkexec: true}, []string{promptNoGit, merge, limit}, []string{promptNoGitHub}},
 		{"no git, gh not signed in", Setup{GH: "gh is not signed in on this host", OS: "linux", Pkexec: true}, []string{promptNoGit}, []string{merge, limit, openPR}},
 		{"GitHub repo, gh not signed in", Setup{Git: true, GitHub: true, GH: "gh is not signed in on this host", OS: "linux", Pkexec: true}, []string{merge, limit}, nil},

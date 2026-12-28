@@ -53,7 +53,7 @@ func TestChangeOpenMakesAWorktreePerChange(t *testing.T) {
 	if isErr || !strings.Contains(out, "Opened change") || !strings.Contains(out, pathA) {
 		t.Fatalf("open A: %s", out)
 	}
-	a := changeOf(h, id, "feat/a")
+	a := changeOf(h, id, "repo:feat/a")
 	if a == nil || a.Workspace == nil || a.Workspace.Path != pathA || !a.Workspace.MadeByFyr || a.Branch != "feat/a" || len(a.Targets) != 1 {
 		t.Fatalf("change A: %+v", a)
 	}
@@ -62,7 +62,7 @@ func TestChangeOpenMakesAWorktreePerChange(t *testing.T) {
 	if out, _ := call(map[string]any{"title": "A", "branch": "feat/a", "repo": "repo", "workspace": true}); !strings.Contains(out, "Found") || !strings.Contains(out, pathA) {
 		t.Fatalf("again: %s", out)
 	}
-	out, isErr = call(map[string]any{"key": "b", "title": "B", "branch": "feat/b", "repo": repo, "after": []any{"feat/a"}, "workspace": true})
+	out, isErr = call(map[string]any{"key": "b", "title": "B", "branch": "feat/b", "repo": repo, "after": []any{"repo:feat/a"}, "workspace": true})
 	pathB := filepath.Join(repo, ".claude", "worktrees", "feat-b")
 	if isErr || !strings.Contains(out, pathB) || !strings.Contains(out, "from feat/a") {
 		t.Fatalf("open B: %s", out)
@@ -165,5 +165,123 @@ func TestChangeOpenDoesNotWaitForASlowHook(t *testing.T) {
 	}
 	if out, isErr := callAs(t, h.e, id, "change_open", open); isErr || !strings.Contains(out, "Found") || !strings.Contains(out, path) || strings.Contains(out, "hook") {
 		t.Fatalf("again: %s", out)
+	}
+}
+
+// V0.multi-repo-hygiene: goal-namespaced worktrees, cross-thread collision
+// refusal, multi-repo key disambiguation (<repoBase>:<branch>), project param
+// resolution, and worktree/workspace alias.
+func TestChangeOpenMultiRepoAndWorktreeCollision(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	root := t.TempDir()
+	wmRepo := filepath.Join(root, "acme-wm")
+	barRepo := filepath.Join(root, "acme-bar")
+	initRepo := func(dir string) {
+		t.Helper()
+		os.MkdirAll(dir, 0o755)
+		for _, args := range [][]string{
+			{"init", "-q", "-b", "main"},
+			{"commit", "-q", "--allow-empty", "-m", "base"},
+		} {
+			cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Skipf("git %v: %v %s", args, err, out)
+			}
+		}
+	}
+	initRepo(wmRepo)
+	initRepo(barRepo)
+
+	wmProj := newProject(t, h, core.Args{"name": "acme-wm", "folder": wmRepo})
+	barProj := newProject(t, h, core.Args{"name": "acme-bar", "folder": barRepo})
+	noFolderProj := newProject(t, h, core.Args{"name": "no-folder"})
+	_ = wmProj
+
+	// Thread 1 starts a goal in acme-wm.
+	r1 := h.cmd("thread.create", "", core.Args{"cwd": wmRepo, "text": "wm work", "goal": true})
+	if !r1.OK {
+		t.Fatalf("create t1: %+v", r1)
+	}
+	t1 := r1.ThreadID
+	h.wait(t1, "t1 done", state(core.Done))
+	g1 := h.e.goalOf(t1)
+	if g1 == nil {
+		t.Fatal("t1 has no goal")
+	}
+
+	// Thread 1 opens feat/style using canonical worktree: true -> goal-namespaced path.
+	out, isErr := callAs(t, h.e, t1, "change_open", map[string]any{"title": "WM style", "branch": "feat/style", "worktree": true})
+	wantWMPath := filepath.Join(wmRepo, ".claude", "worktrees", goalShort(g1.ID)+"-feat-style")
+	if isErr || !strings.Contains(out, wantWMPath) {
+		t.Fatalf("t1 open: isErr=%v out=%s", isErr, out)
+	}
+	// Same thread re-calling change_open remains idempotent.
+	if out, isErr := callAs(t, h.e, t1, "change_open", map[string]any{"title": "WM style", "branch": "feat/style", "worktree": true}); isErr || !strings.Contains(out, "Found") || !strings.Contains(out, wantWMPath) {
+		t.Fatalf("t1 idempotent: isErr=%v out=%s", isErr, out)
+	}
+
+	// Thread 2 (active, outside or in another goal) trying the same branch in acme-wm is refused!
+	r2 := h.cmd("thread.create", "", core.Args{"cwd": wmRepo, "text": "parallel work", "goal": true})
+	if !r2.OK {
+		t.Fatalf("create t2: %+v", r2)
+	}
+	t2 := r2.ThreadID
+	h.wait(t2, "t2 done", state(core.Done))
+	if out, isErr := callAs(t, h.e, t2, "change_open", map[string]any{"title": "Dup", "branch": "feat/style", "worktree": true}); !isErr || !strings.Contains(out, "already checked out by another thread") {
+		t.Fatalf("t2 collision: isErr=%v out=%s", isErr, out)
+	}
+	// Also refused for main, which is checked out at t1's Cwd.
+	if out, isErr := callAs(t, h.e, t2, "change_open", map[string]any{"title": "Main", "branch": "main", "worktree": true}); !isErr || !strings.Contains(out, "already checked out by another thread") {
+		t.Fatalf("t2 cwd collision: isErr=%v out=%s", isErr, out)
+	}
+
+	// Thread 1 opens the SAME branch name feat/style in acme-bar via project param (by name).
+	out, isErr = callAs(t, h.e, t1, "change_open", map[string]any{"title": "Bar style", "branch": "feat/style", "project": "acme-bar", "worktree": true})
+	wantBarPath := filepath.Join(barRepo, ".claude", "worktrees", goalShort(g1.ID)+"-feat-style")
+	if isErr || !strings.Contains(out, "Opened change") || !strings.Contains(out, wantBarPath) {
+		t.Fatalf("t1 bar open: isErr=%v out=%s", isErr, out)
+	}
+	cBar := changeOf(h, t1, "acme-bar:feat/style")
+	if cBar == nil || cBar.Workspace == nil || cBar.Workspace.Path != wantBarPath {
+		t.Fatalf("bar change missing or wrong key/path: %+v", cBar)
+	}
+	// Unknown project and no-folder project fail cleanly.
+	if out, isErr := callAs(t, h.e, t1, "change_open", map[string]any{"title": "X", "branch": "feat/x", "project": "nope", "worktree": true}); !isErr || !strings.Contains(out, "no project") {
+		t.Fatalf("unknown project: isErr=%v out=%s", isErr, out)
+	}
+	if out, isErr := callAs(t, h.e, t1, "change_open", map[string]any{"title": "X", "branch": "feat/x", "project": noFolderProj, "worktree": true}); !isErr || !strings.Contains(out, "no folder") {
+		t.Fatalf("no folder project: isErr=%v out=%s", isErr, out)
+	}
+	// Re-calling t1's original acme-wm change (after acme-bar was added!) stays idempotent and keeps MadeByFyr.
+	if out, isErr := callAs(t, h.e, t1, "change_open", map[string]any{"title": "WM style", "branch": "feat/style", "worktree": true}); isErr || !strings.Contains(out, "Found") {
+		t.Fatalf("t1 re-open after second repo: isErr=%v out=%s", isErr, out)
+	}
+	if cWM := changeOf(h, t1, "feat/style"); cWM == nil || cWM.Workspace == nil || !cWM.Workspace.MadeByFyr {
+		t.Fatalf("t1 wm change lost MadeByFyr: %+v", cWM)
+	}
+
+	// Thread 3 starts in acme-wm, first opens feat/sync in acme-bar (by project ID),
+	// then opens feat/sync in acme-wm with no repo/project -> key defaults to "acme-wm:feat/sync"!
+	r3 := h.cmd("thread.create", "", core.Args{"cwd": wmRepo, "text": "sync work"})
+	t3 := r3.ThreadID
+	h.wait(t3, "t3 done", state(core.Done))
+	if out, isErr := callAs(t, h.e, t3, "change_open", map[string]any{"title": "Bar sync", "branch": "feat/sync", "project": barProj, "workspace": true}); isErr || !strings.Contains(out, "Opened change") {
+		t.Fatalf("t3 bar sync (hidden workspace alias): isErr=%v out=%s", isErr, out)
+	}
+	if out, isErr := callAs(t, h.e, t3, "change_open", map[string]any{"title": "WM sync", "branch": "feat/sync", "worktree": true}); isErr || !strings.Contains(out, "Opened change") {
+		t.Fatalf("t3 wm sync: isErr=%v out=%s", isErr, out)
+	}
+	if changeOf(h, t3, "acme-bar:feat/sync") == nil || changeOf(h, t3, "acme-wm:feat/sync") == nil {
+		th3, _ := h.e.Thread(t3)
+		t.Fatalf("expected both repo-prefixed keys on t3, got %+v", th3.Changes)
+	}
+
+	// Settling t1 releases ownership so t2 can check out feat/style.
+	if r := h.cmd("thread.settle", t1, nil); !r.OK {
+		t.Fatalf("settle t1: %+v", r)
+	}
+	if out, isErr := callAs(t, h.e, t2, "change_open", map[string]any{"title": "Takeover", "branch": "feat/style", "worktree": true}); isErr || !strings.Contains(out, wantWMPath) {
+		t.Fatalf("t2 after t1 settled: isErr=%v out=%s", isErr, out)
 	}
 }

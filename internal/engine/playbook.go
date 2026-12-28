@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -250,27 +251,76 @@ type probes struct {
 	watched map[string]probeJob
 }
 
+// projectForChange resolves the host project for change c on thread t:
+// first by longest project folder prefix matching c.Workspace.Path, then by
+// matching c's repo (c.Workspace.Repo, repo target, or c.PR.Repo) against
+// host project folders and origin remotes, falling back to e.projects[t.ProjectID]
+// (V0.multi-repo-hygiene). Call with e.mu held.
+func (e *Engine) projectForChange(t *core.Thread, c *core.Change) *core.Project {
+	if c != nil {
+		if c.Workspace != nil && c.Workspace.Path != "" {
+			if pid := core.MatchFolder(e.projects, c.Workspace.Path); pid != "" {
+				return e.projects[pid]
+			}
+		}
+		repo := core.RecordRepo(c)
+		if repo == "" && c.PR != nil && c.PR.Repo != "" {
+			if strings.Count(c.PR.Repo, "/") == 1 {
+				repo = "github.com/" + c.PR.Repo
+			} else {
+				repo = c.PR.Repo
+			}
+		}
+		if repo != "" {
+			if filepath.IsAbs(repo) {
+				if pid := core.MatchFolder(e.projects, repo); pid != "" {
+					return e.projects[pid]
+				}
+			}
+			now := e.Now()
+			var best *core.Project
+			for _, p := range e.projects {
+				if p.Folder == "" {
+					continue
+				}
+				if pr := e.projectRepo(p.Folder, now); pr != "" && strings.EqualFold(pr, repo) {
+					if best == nil || p.ID < best.ID {
+						best = p
+					}
+				}
+			}
+			if best != nil {
+				return best
+			}
+		}
+	}
+	if t != nil && t.ProjectID != "" {
+		return e.projects[t.ProjectID]
+	}
+	return nil
+}
+
 // probeJobsOf are the probes of thread t, due or not: every stage Fyr may
 // probe that a landed change of t has not reached. A thread with one never
 // goes cold. Call it with e.mu held.
 func (e *Engine) probeJobsOf(t *core.Thread, now time.Time) []probeJob {
-	if t.ArchivedAt != nil || t.ProjectID == "" {
+	if t.ArchivedAt != nil {
 		return nil
-	}
-	p := e.projects[t.ProjectID]
-	stages := p.ProbeStages()
-	if len(stages) == 0 {
-		return nil
-	}
-	dir := p.Folder
-	if dir == "" {
-		dir = t.Cwd
 	}
 	var jobs []probeJob
 	for _, d := range core.ProbeWatches(t, now) {
 		c := core.FindChange(t, d.Change)
 		if c == nil || !core.ValidSHA(d.SHA) {
 			continue
+		}
+		p := e.projectForChange(t, c)
+		stages := p.ProbeStages()
+		if len(stages) == 0 {
+			continue
+		}
+		dir := p.Folder
+		if dir == "" {
+			dir = t.Cwd
 		}
 		for _, st := range stages {
 			if !core.StageReached(c, st) {
@@ -337,17 +387,19 @@ func (e *Engine) probeMissed(j probeJob, now time.Time) {
 	missed := false
 	var pid string
 	if t != nil && t.ArchivedAt == nil {
-		pid = t.ProjectID
 		c := core.FindChange(t, j.change)
-		still := false
-		for _, st := range e.projects[pid].ProbeStages() {
-			still = still || (st.Name == j.stage.Name && st.Probe == j.stage.Probe)
+		if p := e.projectForChange(t, c); p != nil {
+			pid = p.ID
+			still := false
+			for _, st := range p.ProbeStages() {
+				still = still || (st.Name == j.stage.Name && st.Probe == j.stage.Probe)
+			}
+			watched := false
+			for _, d := range core.ProbeWatches(t, now) {
+				watched = watched || d.Change == j.change
+			}
+			missed = c != nil && still && !watched && c.Phase == core.PhaseLanded && !core.StageReached(c, j.stage)
 		}
-		watched := false
-		for _, d := range core.ProbeWatches(t, now) {
-			watched = watched || d.Change == j.change
-		}
-		missed = c != nil && still && !watched && c.Phase == core.PhaseLanded && !core.StageReached(c, j.stage)
 	}
 	e.mu.Unlock()
 	if missed {
@@ -366,20 +418,21 @@ func (e *Engine) stageMoments(now time.Time) int {
 	var ms []due
 	e.mu.Lock()
 	for _, t := range e.threads {
-		if t.ArchivedAt != nil || t.ProjectID == "" {
+		if t.ArchivedAt != nil {
 			continue
-		}
-		p := e.projects[t.ProjectID]
-		stages := p.Stages()
-		if !slices.ContainsFunc(stages, func(s core.PlaybookEntry) bool { return s.OwnerChecks || s.Deploy != "" }) {
-			continue
-		}
-		dir := p.Folder
-		if dir == "" {
-			dir = t.Cwd
 		}
 		for i := range t.Changes {
-			for _, a := range core.StageMoments(t, &t.Changes[i], stages, now) {
+			c := &t.Changes[i]
+			p := e.projectForChange(t, c)
+			stages := p.Stages()
+			if !slices.ContainsFunc(stages, func(s core.PlaybookEntry) bool { return s.OwnerChecks || s.Deploy != "" }) {
+				continue
+			}
+			dir := p.Folder
+			if dir == "" {
+				dir = t.Cwd
+			}
+			for _, a := range core.StageMoments(t, c, stages, now) {
 				a.Cwd = dir
 				ms = append(ms, due{t.ID, a})
 			}
@@ -567,10 +620,18 @@ func (e *Engine) ProbeLoop(ctx context.Context) {
 	}
 }
 
-// hasProbes reports that the project of thread id has a stage Fyr probes.
-func (e *Engine) hasProbes(id string) bool {
+// hasProbes reports that the project of changeRef (or of thread id) has a stage
+// Fyr probes.
+func hasProbes(e *Engine, id, changeRef string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	t := e.threads[id]
-	return t != nil && t.ProjectID != "" && len(e.projects[t.ProjectID].ProbeStages()) > 0
+	if t == nil {
+		return false
+	}
+	var c *core.Change
+	if changeRef != "" {
+		c = core.FindChange(t, changeRef)
+	}
+	return len(e.projectForChange(t, c).ProbeStages()) > 0
 }

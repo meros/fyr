@@ -32,7 +32,7 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 func openWorktreeChange(t *testing.T, e *Engine, th, key, branch string) *core.Workspace {
 	t.Helper()
 	o := core.ChangeOpen{Key: key, Kind: core.KindCode, Title: key, Branch: branch}
-	if err := e.openWorkspace(context.Background(), th, "", &o); err != nil {
+	if err := e.openWorkspace(context.Background(), th, "", "", &o); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindChangeOpen, Thread: th, Args: core.ChangeOpenArgs{Open: o}}); err != nil {

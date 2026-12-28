@@ -55,9 +55,16 @@ func defaultGitReader() GitReader { return gitwt.Git{} }
 func normalizeRemote(u string) string { return gitwt.NormalizeRemote(u) }
 
 // makeWorktree makes a worktree of the repo at dir on branch (from the
-// branch from, when given).
-func makeWorktree(ctx context.Context, dir, branch, from string) (core.Workspace, error) {
-	return gitwt.MakeWorktree(ctx, gitwt.WorktreeReq{Dir: dir, Branch: branch, From: from})
+// branch from, when given), optionally namespaced and guarded against
+// colliding with another active thread's checkout (V0.multi-repo-hygiene).
+func makeWorktree(ctx context.Context, dir, branch, from, namespace string, ownedByOther func(string) bool) (core.Workspace, error) {
+	return gitwt.MakeWorktree(ctx, gitwt.WorktreeReq{
+		Dir:          dir,
+		Branch:       branch,
+		From:         from,
+		Namespace:    namespace,
+		OwnedByOther: ownedByOther,
+	})
 }
 
 // hookRunning says the repo's post-checkout hook still runs in the worktree

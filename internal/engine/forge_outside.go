@@ -109,7 +109,7 @@ func (w PRWatch) Deploys() []github.DeployThread {
 }
 
 func (w PRWatch) ObserveDeploy(id, change string, d core.DeployObs) {
-	w.E.Apply(core.Input{Source: core.Observer(core.ObsDeploy), Kind: core.KindDeployObserved, Thread: id, Args: core.DeployObservedArgs{Change: change, Obs: d, Probes: w.E.hasProbes(id)}})
+	w.E.Apply(core.Input{Source: core.Observer(core.ObsDeploy), Kind: core.KindDeployObserved, Thread: id, Args: core.DeployObservedArgs{Change: change, Obs: d, Probes: hasProbes(w.E, id, change)}})
 }
 
 // SelfDeployed makes live, in every thread, the landed code changes of repo

@@ -147,10 +147,11 @@ const EventStopAsk = "thread.stopAsk"
 // stopAskAfter asks, once until the owner writes, an agent whose run ended
 // with nothing left that Fyr can see it wait on. Only when another thread
 // wrote to it last: when the owner did, the reply is theirs to read and the
-// thread waits for them.
-func stopAskAfter(before, t *Thread, in Input, now time.Time) []Event {
+// thread waits for them. Suppressed for the lead of an open multi-thread goal
+// and for a goal member with an unpushed local branch (V0.multi-repo-hygiene).
+func stopAskAfter(g *Goal, before, t *Thread, in Input, now time.Time) []Event {
 	if in.Kind != KindRunEnded || t.StopAsked || !t.AskedByAgent || t.Asleep() || t.Failure != nil || Delivered(t) ||
-		!before.Running || len(Claims(t, now, nil)) > 0 {
+		!before.Running || len(Claims(t, now, nil)) > 0 || stopAskSuppressedByGoal(g, t) {
 		return nil
 	}
 	a, err := argsOf[RunEndedArgs](in)
@@ -159,6 +160,41 @@ func stopAskAfter(before, t *Thread, in Input, now time.Time) []Event {
 	}
 	t.StopAsked = true
 	return []Event{{EventStopAsk, map[string]any{}}}
+}
+
+// stopAskSuppressedByGoal reports whether g suppresses stop.ask on t:
+// when t leads an open goal with more than one thread, or when t is a member
+// of an open goal asked by another thread and holds an unpushed local branch.
+func stopAskSuppressedByGoal(g *Goal, t *Thread) bool {
+	if g == nil || g.FinishedAt != nil {
+		return false
+	}
+	if g.Lead == t.ID && len(g.Threads) > 1 {
+		return true
+	}
+	return t.AskedByAgent && slices.Contains(g.Threads, t.ID) && hasUnpushedLocalBranch(t)
+}
+
+// hasUnpushedLocalBranch reports whether t has an open local branch or
+// unpushed commits on an active code change.
+func hasUnpushedLocalBranch(t *Thread) bool {
+	for i := range t.Changes {
+		c := &t.Changes[i]
+		if c.openBranch(t) {
+			return true
+		}
+		if !c.Dismissed && !c.IsDone() && !c.Phase.Ended() && !(c.Phase.Reached(PhaseLanded) && c.PhaseBy != ByAgent) {
+			if k := condition(c, CondPushed); k != nil && k.Status == CondPending {
+				return true
+			}
+		}
+	}
+	for _, ref := range t.Refs {
+		if !ref.Ended && !slices.ContainsFunc(t.Changes, func(c Change) bool { return c.Observed == ref.ID }) {
+			return true
+		}
+	}
+	return false
 }
 
 func stopAskNotices(r Reduced) []Notice {

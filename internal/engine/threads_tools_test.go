@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -345,6 +348,102 @@ func TestSettleWhenOnAPinnedThreadSaysItWaits(t *testing.T) {
 	}
 	if th, _ := h.e.Thread(a); th.Settle.At != nil {
 		t.Fatal("a pinned thread settled")
+	}
+}
+
+// V0.multi-repo-hygiene: thread_new {project} resolves cwd from the host
+// project's folder, files the child in that project so its provider policy and
+// playbook apply automatically, joins the caller's goal unless separate: true,
+// and returns clear errors for unknown or folder-less projects.
+func TestThreadNewWithProject(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, time.Minute)
+	wmDir := filepath.Join(h.dir, "acme-wm")
+	barDir := filepath.Join(h.dir, "acme-bar")
+	subDir := filepath.Join(barDir, "sub")
+	os.MkdirAll(wmDir, 0o755)
+	os.MkdirAll(subDir, 0o755)
+
+	newProject(t, h, core.Args{"name": "acme-wm", "folder": wmDir})
+	barID := newProject(t, h, core.Args{"name": "acme-bar", "folder": barDir})
+	noFolderID := newProject(t, h, core.Args{"name": "no-folder"})
+	if r := h.cmd(core.KindProjectLearn, "", core.Args{"id": barID, "slot": "run", "how": "make bar"}); !r.OK {
+		t.Fatalf("learn: %+v", r)
+	}
+
+	// Start a parent thread in acme-wm inside a goal with one point.
+	r := h.cmd("thread.create", "", core.Args{"cwd": wmDir, "text": "lead work", "goal": true})
+	if !r.OK {
+		t.Fatalf("create parent: %+v", r)
+	}
+	parent := r.ThreadID
+	h.wait(parent, "parent done", state(core.Done))
+	g := h.e.goalOf(parent)
+	if g == nil {
+		t.Fatal("parent has no goal")
+	}
+	if r := h.cmd(core.KindGoalPoints, "", core.Args{"id": g.ID, "points": []any{map[string]any{"text": "update bar"}}}); !r.OK {
+		t.Fatalf("points: %+v", r)
+	}
+
+	// Missing both cwd and project fails cleanly.
+	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"text": "brief"}); !isErr || !strings.Contains(out, "cwd or project") {
+		t.Fatalf("missing cwd & project: isErr=%v out=%q", isErr, out)
+	}
+	// Unknown project and folder-less project fail cleanly.
+	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"project": "unknown", "text": "brief"}); !isErr || !strings.Contains(out, "no project") {
+		t.Fatalf("unknown project: isErr=%v out=%q", isErr, out)
+	}
+	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"project": noFolderID, "text": "brief"}); !isErr || !strings.Contains(out, "no folder") {
+		t.Fatalf("no folder project: isErr=%v out=%q", isErr, out)
+	}
+	// cwd outside project's folder is refused.
+	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"project": "acme-bar", "cwd": wmDir, "text": "brief"}); !isErr || !strings.Contains(out, "outside project") {
+		t.Fatalf("cwd outside project: isErr=%v out=%q", isErr, out)
+	}
+
+	// By project name: resolves cwd, sets ProjectID, applies playbook, joins goal on p1.
+	out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"project": "acme-bar", "text": "bar task", "title": "Bar child", "point": "p1"})
+	if isErr {
+		t.Fatalf("thread_new by name: %q", out)
+	}
+	child := strings.TrimSuffix(strings.TrimPrefix(out, "Started thread "), ".")
+	h.wait(child, "child done", state(core.Done))
+	th, ok := h.e.Thread(child)
+	if !ok || th.Cwd != barDir || th.ProjectID != barID || th.ProjectManual {
+		t.Fatalf("child thread: cwd=%q proj=%q manual=%v", th.Cwd, th.ProjectID, th.ProjectManual)
+	}
+	if pp := h.e.ProjectPrompt(child); !strings.Contains(pp, "make bar") {
+		t.Fatalf("child prompt missing target project playbook:\n%s", pp)
+	}
+	if cg := h.e.goalOf(child); cg == nil || cg.ID != g.ID || len(cg.Points) == 0 || !slices.Contains(cg.Points[0].Threads, child) {
+		t.Fatalf("child did not join goal/point: %+v", cg)
+	}
+
+	// By project ID with relative cwd and separate: true.
+	out, isErr = callAs(t, h.e, parent, "thread_new", map[string]any{"project": barID, "cwd": "sub", "text": "separate task", "separate": true})
+	if isErr {
+		t.Fatalf("thread_new separate: %q", out)
+	}
+	sep := strings.TrimSuffix(strings.TrimPrefix(out, "Started thread "), ".")
+	h.wait(sep, "sep done", state(core.Done))
+	thSep, _ := h.e.Thread(sep)
+	if thSep.Cwd != subDir || thSep.ProjectID != barID {
+		t.Fatalf("sep thread: cwd=%q proj=%q", thSep.Cwd, thSep.ProjectID)
+	}
+	if h.e.goalOf(sep) != nil {
+		t.Fatal("separate: true still joined the parent's goal")
+	}
+
+	// Target project's Strict ProviderPolicy applies automatically (fail-closed when empty).
+	strictDir := filepath.Join(h.dir, "acme-strict")
+	os.MkdirAll(strictDir, 0o755)
+	strictID := newProject(t, h, core.Args{"name": "acme-strict", "folder": strictDir})
+	if r := h.cmd(core.KindProjectUpdate, "", core.Args{"id": strictID, "providers": map[string]any{"strict": true}}); !r.OK {
+		t.Fatalf("strict policy: %+v", r)
+	}
+	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"project": "acme-strict", "text": "strict task"}); !isErr {
+		t.Fatalf("expected strict provider policy refusal, got: %q", out)
 	}
 }
 
