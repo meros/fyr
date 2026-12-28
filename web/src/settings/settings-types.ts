@@ -14,6 +14,7 @@ import type { PushPrefs, PushStatus } from "../pwa/push.ts";
 import type { StallInfo } from "../features/thread/stall.ts";
 import type { SetupReport } from "../features/hosts/setup.ts";
 import type { Project, ProjectGroup, ProviderPolicy } from "../state/types/project.ts";
+import type { HostLiveSlot, Stack } from "../features/projects/stacks.ts";
 import type { SkinId } from "../ui/theme.ts";
 import type { PageRef, SettingsCounts } from "./settings-nav.ts";
 
@@ -85,6 +86,9 @@ export interface SettingsProps {
   projects: Project[];
   /** Decision 0047: replicated project groups */
   projectGroups?: ProjectGroup[];
+  /** Decision 0054, V0.workspace-stacks-ui: host-local owner-only stacks and active live slots */
+  stacks?: Stack[];
+  liveSlots?: HostLiveSlot[];
   /** Decision 0047: host-local group provider policies by host id -> group id */
   groupProvidersByHost?: Record<string, Record<string, ProviderPolicy>>;
   /** slice 2b: each host's profiles; a project's editor offers its own host's */

@@ -16,6 +16,7 @@ import type { FyrEvent } from "./types/events.ts";
 import type { Profile, Project, ProjectGroup, ProviderPolicy } from "./types/project.ts";
 import type { Thread, ThreadDTO } from "./types/thread.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "../features/projects/project-groups.ts";
+import { decodeLiveSlots, decodeStacks, type HostLiveSlot, type Stack } from "../features/projects/stacks.ts";
 
 
 export type Conn = "connecting" | "live" | "offline";
@@ -46,6 +47,9 @@ interface HostState {
   trains: TrainInfo[];
   /** V0.goals-client: the host's goals, the open ones and those finished lately */
   goals: Goal[];
+  /** V0.workspace-stacks-try-ship: host-local owner-only stacks and active live slots */
+  stacks: Stack[];
+  liveSlots: HostLiveSlot[];
   /** Decision 0047: host-local group provider policies keyed by group id */
   groupProviders: Record<string, ProviderPolicy>;
   /** Decision 0054: optional host capabilities for mixed-version rolling upgrades */
@@ -53,7 +57,7 @@ interface HostState {
 }
 
 export function emptyHost(): HostState {
-  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], goals: [], groupProviders: {}, capabilities: {} };
+  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], goals: [], stacks: [], liveSlots: [], groupProviders: {}, capabilities: {} };
 }
 
 export interface Store {
@@ -109,6 +113,9 @@ export interface View extends Store {
   trains: TrainInfo[];
   /** V0.goals-client: every host's goals */
   goals: Goal[];
+  /** V0.workspace-stacks-try-ship: every host's stacks and active live slots */
+  stacks: Stack[];
+  liveSlots: HostLiveSlot[];
   /** Decision 0047: host-local group provider policies by host id -> group id */
   groupProvidersByHost: Record<string, Record<string, ProviderPolicy>>;
 }
@@ -169,7 +176,7 @@ const viewCache = new WeakMap<Store, View>();
 const threadsCache = new WeakMap<Store["hosts"], { hostList: HostInfo[]; threads: Record<string, Thread> }>();
 const listsCache = new WeakMap<
   HostInfo[],
-  { parts: unknown[]; projects: View["projects"]; stalls: View["stalls"]; trains: View["trains"]; goals: View["goals"]; groupProvidersByHost: View["groupProvidersByHost"] }
+  { parts: unknown[]; projects: View["projects"]; stalls: View["stalls"]; trains: View["trains"]; goals: View["goals"]; stacks: View["stacks"]; liveSlots: View["liveSlots"]; groupProvidersByHost: View["groupProvidersByHost"] }
 >();
 
 /** The store as the screens read it. The lists are rebuilt only when the hosts' states, the host list or the order change. */
@@ -182,18 +189,20 @@ export function viewOf(s: Store): View {
   // V0.app-state-renders: what the projects, stalls and trains are made of. A thread's update gives the hosts a new object but
   // keeps each host's projects, stall and trains, so the lists (and every row that reads a project) keep their identity.
   const parts: unknown[] = [s.projectOrder];
-  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains, st.goals, st.groupProviders);
+  for (const [id, st] of hostStates(s)) parts.push(id, st.projects, st.stall, st.trains, st.goals, st.stacks, st.liveSlots, st.groupProviders);
   const prevLists = listsCache.get(s.hostList);
   const sameLists = !!prevLists && prevLists.parts.length === parts.length && prevLists.parts.every((x, i) => x === parts[i]);
   const projects = sameLists ? prevLists.projects : linkProjects(orderProjects(allRecords(s), s.projectOrder), s.hostList);
   const stalls = sameLists ? prevLists.stalls : hostStates(s).flatMap(([, st]) => (st.stall ? [st.stall] : []));
   const trains = sameLists ? prevLists.trains : hostStates(s).flatMap(([, st]) => st.trains ?? []);
   const goals = sameLists ? prevLists.goals : hostStates(s).flatMap(([, st]) => st.goals);
+  const stacks = sameLists ? prevLists.stacks : hostStates(s).flatMap(([, st]) => st.stacks);
+  const liveSlots = sameLists ? prevLists.liveSlots : hostStates(s).flatMap(([, st]) => st.liveSlots);
   const groupProvidersByHost = sameLists
     ? prevLists.groupProvidersByHost
     : Object.fromEntries(hostStates(s).map(([id, st]) => [id, st.groupProviders]));
-  if (!sameLists) listsCache.set(s.hostList, { parts, projects, stalls, trains, goals, groupProvidersByHost });
-  const v: View = { ...s, threads, projects, stalls, trains, goals, groupProvidersByHost };
+  if (!sameLists) listsCache.set(s.hostList, { parts, projects, stalls, trains, goals, stacks, liveSlots, groupProvidersByHost });
+  const v: View = { ...s, threads, projects, stalls, trains, goals, stacks, liveSlots, groupProvidersByHost };
   viewCache.set(s, v);
   return v;
 }
@@ -301,6 +310,8 @@ function hostFromSnapshot(prev: HostState | undefined, raw: StateDTO, info: Host
     stall: decodeStall(raw.stall, info.name),
     trains: decodeTrains(raw.trains, info.name),
     goals: decodeGoals(raw.goals, host),
+    stacks: decodeStacks(raw.stacks, host),
+    liveSlots: decodeLiveSlots(raw.liveSlots, host),
     groupProviders: decodeGroupProviders(raw.groupProviders),
     capabilities: decodeCapabilities(raw.capabilities),
   };
@@ -346,6 +357,8 @@ export function stateForCache(s: Store, now: string): Snapshot {
       ...(st.stall ? { stall: st.stall } : {}),
       ...(st.trains?.length ? { trains: st.trains } : {}),
       ...(st.goals.length ? { goals: st.goals } : {}),
+      ...(st.stacks.length ? { stacks: st.stacks } : {}),
+      ...(st.liveSlots.length ? { liveSlots: st.liveSlots } : {}),
       ...(Object.keys(st.groupProviders).length ? { groupProviders: st.groupProviders } : {}),
       ...(st.capabilities.workspaces ? { capabilities: st.capabilities } : {}),
     };
@@ -621,6 +634,30 @@ export function setGoals(s: Store, host: HostId, raw: unknown): Store {
   });
 }
 
+/** V0.workspace-stacks-try-ship: a host's stacks from the stream (`{stacks}`, the whole list). */
+export function setStacks(s: Store, host: HostId, raw: unknown): Store {
+  return withHost(s, host, (h) => {
+    const had = new Map(h.stacks.map((x) => [x.id, x]));
+    const stacks = decodeStacks(raw, host).map((x) => {
+      const was = had.get(x.id);
+      return was && JSON.stringify(was) === JSON.stringify(x) ? was : x;
+    });
+    return stacks.length === h.stacks.length && stacks.every((x, i) => x === h.stacks[i]) ? h : { ...h, stacks };
+  });
+}
+
+/** V0.workspace-stacks-try-ship: a host's active live slots from the stream (`{liveSlots}`, the whole list). */
+export function setLiveSlots(s: Store, host: HostId, raw: unknown): Store {
+  return withHost(s, host, (h) => {
+    const had = new Map(h.liveSlots.map((x) => [x.stackId, x]));
+    const liveSlots = decodeLiveSlots(raw, host).map((x) => {
+      const was = had.get(x.stackId);
+      return was && JSON.stringify(was) === JSON.stringify(x) ? was : x;
+    });
+    return liveSlots.length === h.liveSlots.length && liveSlots.every((x, i) => x === h.liveSlots[i]) ? h : { ...h, liveSlots };
+  });
+}
+
 /** V0.39: a deploy progress from the stream, of the host it names (stampDeploy). */
 export function setDeploy(s: Store, p: DeployProgress | null, host?: HostId): Store {
   const id = host ?? asHostId(p?.host);
@@ -691,7 +728,20 @@ export function moveHostInStore(s: Store, was: HostId, now: HostId): Store {
         ...(p.open ? { open: mv(p.open) } : {}),
       })),
     }));
-    hosts = { ...rest, [now]: { ...(s.hosts[now] ?? emptyHost()), ...old, goals, threads: { ...s.hosts[now]?.threads, ...threads }, projects } } as Record<HostId, HostState>;
+    const stacks = old.stacks.map((st) => ({
+      ...st,
+      id: mv(st.id),
+      hostId: now,
+      projects: st.projects.map((sp) => ({ ...sp, projectId: mv(sp.projectId) })),
+    }));
+    const liveSlots = old.liveSlots.map((ls) => ({
+      ...ls,
+      stackId: mv(ls.stackId),
+      workspaceId: mv(ls.workspaceId),
+      hostId: now,
+      ...(ls.heads ? { heads: Object.fromEntries(Object.entries(ls.heads).map(([k, v]) => [mv(k), v])) } : {}),
+    }));
+    hosts = { ...rest, [now]: { ...(s.hosts[now] ?? emptyHost()), ...old, goals, stacks, liveSlots, threads: { ...s.hosts[now]?.threads, ...threads }, projects } } as Record<HostId, HostState>;
   }
   const events = keys(s.events, (evs, k) => evs.map((e) => ({ ...e, subject: k })));
   const resumeFrom = keys(s.resumeFrom);

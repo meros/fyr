@@ -6,12 +6,17 @@
 import { currentDecision } from "../../api/decode.ts";
 import { needsGroupRank, rowDetail, rowState } from "../inbox/rows.ts";
 import { findProject, projectOf, recordOf } from "../projects/projects.ts";
-import { changeList, ended, isDone, rowNeed } from "../thread/offers.ts";
+import { hostDisplayName } from "../projects/stacks.ts";
+import { afterCondition, changeList, ended, isDone, rowNeed } from "../thread/offers.ts";
 import { dockRun } from "../thread/runcard.ts";
+import type { HostInfo } from "../hosts/hosts.ts";
+import { ref, type HostId } from "../../state/hostid.ts";
 import type { Change } from "../../state/types/change.ts";
 import type { Project } from "../../state/types/project.ts";
+import type { CommandReply } from "../../state/types/state.ts";
 import type { Attention, NeedsCode, Thread } from "../../state/types/thread.ts";
-import type { Goal, GoalPoint } from "./goal-decode.ts";
+import { whenLabel } from "../../ui/format.ts";
+import type { Goal, GoalPoint, WorkspaceTryRun } from "./goal-decode.ts";
 
 export * from "./goal-decode.ts";
 
@@ -99,10 +104,11 @@ export function workspaceLocalBranches(g: Goal, threads: Record<string, Thread>)
   return workspaceOpenChanges(g, threads).filter((c) => c.phase === "working" && !c.pr).length;
 }
 
-/** Count of PRs ready to merge in a workspace (plain words, never CI color jargon). */
+/** Count of PRs ready to merge in a workspace (plain words, never CI color jargon; excludes CondAfter-blocked changes). */
 export function workspaceReadyMerges(g: Goal, threads: Record<string, Thread>): number {
   const seen = new Set<string>();
   for (const c of workspaceOpenChanges(g, threads)) {
+    if (afterCondition(c)) continue;
     if (c.ready === "Merge" || c.need?.cause === "ready") {
       seen.add(c.pr?.url?.toLowerCase() ?? c.id);
     }
@@ -152,10 +158,89 @@ export function workspaceHasProject(g: Goal, projectId: string, projects: Projec
   return false;
 }
 
+/** V0.workspace-stacks-ui: Live slot text using the friendly host name (INFORMATION.md Rule 3: never hardcoded "laptop").
+ *  `compact`: used in narrow header kickers ("Live · 2 new" when stale, "Live on host-a" when current). */
+export function workspaceLiveLabel(g: Pick<Goal, "hostId" | "liveSlot">, hosts?: readonly Pick<HostInfo, "id" | "name">[], compact = false): string {
+  if (!g.liveSlot) return "";
+  const hostName = hostDisplayName(g.hostId, hosts);
+  const moved = g.liveSlot.movedBranches ?? 0;
+  if (moved > 0) {
+    if (compact) return `Live · ${moved} new`;
+    return `Live on ${hostName} · ${moved} ${moved === 1 ? "new commit" : "new commits"}`;
+  }
+  return `Live on ${hostName}`;
+}
+
+/** Compact Try button label in workspace header & Changes tab. */
+export function tryButtonLabel(g: Pick<Goal, "liveSlot" | "tryRun">): string {
+  if (g.tryRun?.running && g.tryRun.kind === "try") return "Trying…";
+  const moved = g.liveSlot?.movedBranches ?? 0;
+  return moved > 0 ? `Try · ${moved} new` : "Try";
+}
+
+/** One-line plain-word summary for a WorkspaceTryRun Disclosure (INFORMATION.md Rules 3 & 7). */
+export function tryRunSummary(tr: WorkspaceTryRun, now: number): string {
+  const verb = tr.kind === "rollback" ? "Rollback" : "Try";
+  if (tr.running) return `${verb} running…`;
+  const when = whenLabel(tr.endedAt ?? tr.at, now);
+  if (tr.ok) return when ? `${verb} succeeded · ${when}` : `${verb} succeeded`;
+  const exit = typeof tr.exit === "number" && tr.exit !== 0 ? ` (exit ${tr.exit})` : "";
+  return when ? `${verb} failed${exit} · ${when}` : `${verb} failed${exit}`;
+}
+
+/** Structured dirty or conflict error returned by workspace.try (internal/engine/workspace_try.go). */
+export interface TryDirtyEntry {
+  projectName?: string;
+  branch: string;
+  threadId?: string;
+  changeId?: string;
+  dirtyFiles: number;
+}
+
+export type TryProblem =
+  | { kind: "dirty"; message: string; multiBranch: boolean; dirty: TryDirtyEntry[] }
+  | { kind: "conflict"; message: string; project?: string; branchA?: string; branchB?: string; conflictedFiles: string[] }
+  | { kind: "error"; message: string };
+
+export function parseTryError(r: CommandReply, hostId: HostId, threads: Record<string, Thread>): TryProblem {
+  const msg = r.error || "Try failed.";
+  const res = r.result;
+  if (res && res.code === "dirty" && Array.isArray(res.dirty)) {
+    const dirty: TryDirtyEntry[] = res.dirty
+      .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+      .map((x) => {
+        const rawTid = typeof x.threadId === "string" ? x.threadId : "";
+        const tid = rawTid ? (threads[rawTid] ? rawTid : ref(hostId, rawTid)) : undefined;
+        return {
+          ...(typeof x.projectName === "string" && x.projectName ? { projectName: x.projectName } : {}),
+          branch: typeof x.branch === "string" ? x.branch : "",
+          ...(tid ? { threadId: tid } : {}),
+          ...(typeof x.changeId === "string" && x.changeId ? { changeId: x.changeId } : {}),
+          dirtyFiles: typeof x.dirtyFiles === "number" ? x.dirtyFiles : 0,
+        };
+      });
+    return { kind: "dirty", message: msg, multiBranch: res.multiBranch === true, dirty };
+  }
+  if (res && res.code === "conflict") {
+    return {
+      kind: "conflict",
+      message: msg,
+      ...(typeof res.project === "string" && res.project ? { project: res.project } : {}),
+      ...(typeof res.branchA === "string" && res.branchA ? { branchA: res.branchA } : {}),
+      ...(typeof res.branchB === "string" && res.branchB ? { branchB: res.branchB } : {}),
+      conflictedFiles: Array.isArray(res.conflictedFiles) ? res.conflictedFiles.filter((f): f is string => typeof f === "string") : [],
+    };
+  }
+  return { kind: "error", message: msg };
+}
+
 /** Quiet single-line Row 3 metadata for a workspace without checklist points:
- *  e.g. "acme-wm · acme-bar · 2 ready to merge" or "acme-wm · acme-bar · No threads yet". Plain words only. */
-export function workspaceMetaLine(g: Goal, threads: Record<string, Thread>, projects: Project[]): string {
+ *  e.g. "acme-wm · acme-bar · Live on host-a", "acme-wm · acme-bar · Live on host-a · 2 new commits",
+ *  "acme-wm · acme-bar · 2 ready to merge", or "acme-wm · acme-bar · No threads yet". Plain words only. */
+export function workspaceMetaLine(g: Goal, threads: Record<string, Thread>, projects: Project[], hosts?: readonly Pick<HostInfo, "id" | "name">[]): string {
   const names = workspaceProjectNames(g, threads, projects);
+  const live = workspaceLiveLabel(g, hosts, false);
+  if (live) return [...names, live].filter(Boolean).join(" · ");
   const ready = workspaceReadyMerges(g, threads);
   const local = workspaceLocalBranches(g, threads);
   let tail = "";

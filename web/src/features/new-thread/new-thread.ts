@@ -16,6 +16,7 @@ import type { Quota } from "../providers/quota.ts";
 import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import type { Goal, HostCapabilities } from "../goals/goal-decode.ts";
+import type { Stack } from "../projects/stacks.ts";
 import { sendArgs, type Chip } from "../thread/attach.ts";
 import { baseName } from "../projects/paths.ts";
 
@@ -37,8 +38,8 @@ export interface NewThreadArgs {
   effort?: string;
   /** V0.132: the host it starts on (slice 2b: always named, by install id) */
   host?: HostId;
-  /** V0.goals-client, V0.workspace-ux: starts a new workspace with this thread as Lead */
-  goal?: boolean | { title?: string; projects?: string[] };
+  /** V0.goals-client, V0.workspace-ux, V0.workspace-stacks-ui: starts a new workspace with this thread as Lead */
+  goal?: boolean | { title?: string; projects?: string[]; stackId?: string };
   /** V0.workspace-ux: joins an existing workspace on creation */
   goalId?: string;
   /** V0.workspace-ux: joins an existing owner-led workspace as Lead */
@@ -143,6 +144,8 @@ export interface FormCtx {
   threads?: Thread[];
   /** V0.workspace-ux: existing workspaces for learning multi-project favorites */
   goals?: readonly Goal[];
+  /** V0.workspace-stacks-ui: host-local saved Stacks shown at top of Workspace Projects picker */
+  stacks?: readonly Stack[];
   /** V0.workspace-core: host capabilities by install id for rolling-upgrade checks */
   capabilities?: Record<string, HostCapabilities>;
   /** Decision 0046, V0.provider-pick: host-aligned clock ms (defaults to Date.now()) */
@@ -158,6 +161,8 @@ export interface NewThreadForm {
   projectId: string | undefined | null;
   /** V0.workspace-ux: ordered selected project IDs in Workspace mode (multi-select) */
   workspaceProjects?: string[];
+  /** V0.workspace-stacks-ui: optional Stack picked in Workspace mode */
+  stackId?: string;
   /** a project made in this form, until the host's copy arrives (V0.30) */
   made: Project | null;
   /** the project list is open */
@@ -284,6 +289,7 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
     picked: mine?.picked ?? "",
     draft: f.draft ? { name: f.draft.name, folder: "", ...(f.draft.groupId ? { groupId: f.draft.groupId } : {}) } : null,
     picking: false,
+    stackId: undefined,
     ...(f.workspaceProjects ? { workspaceProjects: mappedWsProjects } : {}),
   };
   let own = !!back;
@@ -516,14 +522,22 @@ export function workspaceProjectIds(f: NewThreadForm): string[] {
 }
 
 /** V0.workspace-ux: toggle a project in Workspace mode multi-select, keeping projectId synced to workspaceProjects[0]
- *  so Lead folder & provider defaults follow ws.Projects[0]. */
+ *  so Lead folder & provider defaults follow ws.Projects[0]. Clears stackId when customized manually. */
 export function toggleWorkspaceProject(f: NewThreadForm, pr: Project, ctx: FormCtx, last: Remembered = {}): NewThreadForm {
   if (!pr.id) return f;
   const cur = workspaceProjectIds(f);
   const nextIds = cur.includes(pr.id) ? cur.filter((id) => id !== pr.id) : [...cur, pr.id];
   const first = nextIds.length ? formProjects(f, ctx).find((x) => x.id === nextIds[0]) ?? null : null;
-  const chosen = chooseProject({ ...f, workspaceProjects: nextIds }, first, ctx, last);
-  return { ...chosen, picking: f.picking, workspaceProjects: nextIds, hand: { ...chosen.hand, project: true } };
+  const chosen = chooseProject({ ...f, workspaceProjects: nextIds, stackId: undefined }, first, ctx, last);
+  return { ...chosen, picking: f.picking, workspaceProjects: nextIds, stackId: undefined, hand: { ...chosen.hand, project: true } };
+}
+
+/** V0.workspace-stacks-ui: pick a saved Stack in Workspace mode — populates stackId + ordered projects in 1 tap. */
+export function pickWorkspaceStack(f: NewThreadForm, stack: Stack, ctx: FormCtx, last: Remembered = {}): NewThreadForm {
+  const ids = stack.projects.map((sp) => sp.projectId).filter(Boolean);
+  const first = ids.length ? formProjects(f, ctx).find((x) => x.id === ids[0]) ?? null : null;
+  const chosen = chooseProject({ ...f, workspaceProjects: ids, stackId: stack.id }, first, ctx, last);
+  return { ...chosen, picking: false, workspaceProjects: ids, stackId: stack.id, hand: { ...chosen.hand, project: true } };
 }
 
 /** V0.workspace-ux: set exact ordered project IDs in Workspace mode (e.g. from a learned multi-project favorite). */
@@ -559,8 +573,12 @@ export function createArgs(
   const effectivePid = f.goal && wsProjects.length ? wsProjects[0] : pid;
   const goalArg: NewThreadArgs["goal"] = !f.goal
     ? undefined
-    : opts?.canWorkspaces && (wsProjects.length > 0 || f.title.trim())
-      ? { ...(f.title.trim() ? { title: f.title.trim() } : {}), ...(wsProjects.length ? { projects: wsProjects } : {}) }
+    : opts?.canWorkspaces && (wsProjects.length > 0 || f.title.trim() || f.stackId)
+      ? {
+          ...(f.title.trim() ? { title: f.title.trim() } : {}),
+          ...(wsProjects.length ? { projects: wsProjects } : {}),
+          ...(f.stackId ? { stackId: f.stackId } : {}),
+        }
       : true;
   return {
     cwd: m && !f.picked ? m.folder || undefined : formFolder(f, ctx).cwd,

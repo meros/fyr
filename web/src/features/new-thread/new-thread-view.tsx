@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Project, ProjectGroup, ProviderPolicy } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import type { Goal, HostCapabilities } from "../goals/goal-decode.ts";
+import { stackProjectNames, type Stack } from "../projects/stacks.ts";
 import type { HostInfo, HostProfiles } from "../hosts/hosts.ts";
 import type { HostId } from "../../state/hostid.ts";
 import { colorVar, recordOf } from "../projects/projects.ts";
@@ -39,6 +40,7 @@ export interface NewThreadFormViewProps {
   projects: Project[];
   threads?: Thread[];
   goals?: readonly Goal[];
+  stacks?: readonly Stack[];
   capabilities?: Record<string, HostCapabilities>;
   projectGroups?: ProjectGroup[];
   groupProviders?: Record<string, Record<string, ProviderPolicy>>;
@@ -48,7 +50,7 @@ export interface NewThreadFormViewProps {
   workspace?: { goal: Goal; asLead?: boolean };
   onClose(): void;
   onCreate(a: NewThreadArgs): Promise<string | null>;
-  onCreateWorkspace?(host: HostId, title: string, projects: readonly string[]): Promise<string | null>;
+  onCreateWorkspace?(host: HostId, title: string, projects: readonly string[], stackId?: string): Promise<string | null>;
   onNewProject(name: string, folder: string, host: HostId, groupId?: string): Promise<{ error: string | null; id?: string }>;
 }
 
@@ -290,6 +292,23 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
             selectedId={f.projectId ?? null}
             selectedIds={multiProjectMode ? n.wsProjectIds : undefined}
             multi={multiProjectMode}
+            stacks={
+              multiProjectMode && n.hostStacks.length
+                ? n.hostStacks.map((st) => ({
+                    id: st.id,
+                    name: st.name,
+                    sub: stackProjectNames(st, n.projects).join(" · "),
+                    selected: st.id === f.stackId,
+                  }))
+                : undefined
+            }
+            onPickStack={(id) => {
+              const st = n.hostStacks.find((x) => x.id === id);
+              if (st) {
+                n.pickWsStack(st);
+                toPrompt();
+              }
+            }}
             autoFocus={!phone}
             allLabel="No project"
             initialQuery={n.listQuery}
@@ -338,13 +357,15 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
     >
       {wsSelectedProjects[0] ? <ProjectIcon project={wsSelectedProjects[0]} name={wsSelectedProjects[0].name} size={28} /> : <span class="pi all" />}
       <span class="plt">
-        <span class="ell pln">{wsSelectedProjects.length ? wsSelectedProjects.map((x) => x.name).join(" · ") : "No projects"}</span>
+        <span class="ell pln">{n.selectedStack ? n.selectedStack.name : wsSelectedProjects.length ? wsSelectedProjects.map((x) => x.name).join(" · ") : "No projects"}</span>
         <span class="ell pls2">
-          {wsSelectedProjects.length === 0
-            ? "Pick one or more projects on this host"
-            : wsSelectedProjects.length === 1
-              ? chip.sub
-              : `${wsSelectedProjects.length} projects · lead defaults to ${wsSelectedProjects[0].name}`}
+          {n.selectedStack
+            ? `Stack · ${wsSelectedProjects.map((x) => x.name).join(" · ")}`
+            : wsSelectedProjects.length === 0
+              ? "Pick one or more projects on this host"
+              : wsSelectedProjects.length === 1
+                ? chip.sub
+                : `${wsSelectedProjects.length} projects · lead defaults to ${wsSelectedProjects[0].name}`}
         </span>
       </span>
       <span class="chev">{pickerOpen ? I.up : I.down}</span>

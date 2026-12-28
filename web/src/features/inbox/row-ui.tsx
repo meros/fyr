@@ -32,7 +32,7 @@ import { groupTasks, workingLine } from "../thread/tasks.ts";
 import { WakeChip } from "../thread/wake-ui.tsx";
 import { DeliveryChip, hasDelivery } from "../thread/delivery-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
-import { goalDoneShort, goalNeedsText, workspaceMetaLine, type Goal } from "../goals/goals.ts";
+import { goalDoneShort, goalNeedsText, workspaceLiveLabel, workspaceMetaLine, type Goal } from "../goals/goals.ts";
 import { GoalBar } from "../goals/goal-bar-ui.tsx";
 import { useFront } from "../../app/front.ts";
 
@@ -305,12 +305,15 @@ const WS_MARK = (
 
 function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowProps & { g: Goal }) {
   const st = t.attention.state;
-  const host = rowHost(t, useHosts().hosts);
+  const hosts = useHosts().hosts;
+  const host = rowHost(t, hosts);
   const needs = goalNeedsText(g);
   const line = t.attention.reason;
   const allThreads = useContext(ThreadsContext);
   const { projects } = useDirectory();
   const hasPoints = g.points.length > 0;
+  const liveShort = workspaceLiveLabel(g, hosts, true);
+  const liveFull = workspaceLiveLabel(g, hosts, false);
   return (
     <div {...attrs} class={`rw grow${st === "done" ? " dn" : ""}${guest ? " guest" : ""}${extra}`}>
       {lead ?? (
@@ -339,9 +342,16 @@ function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest }: ThreadRowPr
           <>
             <GoalBar g={g} />
             <span class="gdone tnum">{goalDoneShort(g)}</span>
+            {liveShort && (
+              <span class={`ws-live-tag ell${g.liveSlot?.movedBranches ? " stale" : ""}`} title={liveFull}>
+                {liveShort}
+              </span>
+            )}
           </>
         ) : (
-          <span class="ws-meta ell">{workspaceMetaLine(g, allThreads, projects)}</span>
+          <span class="ws-meta ell" title={liveFull || undefined}>
+            {workspaceMetaLine(g, allThreads, projects, hosts)}
+          </span>
         )}
       </span>
     </div>

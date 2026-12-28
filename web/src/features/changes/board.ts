@@ -4,7 +4,7 @@ import type { HostId } from "../../state/hostid.ts";
 import type { Change } from "../../state/types/change.ts";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
-import { changeList, ended, isDone, needsOwner } from "../thread/offers.ts";
+import { afterCondition, changeList, ended, isDone, needsOwner } from "../thread/offers.ts";
 import { findProject, projectOf } from "../projects/projects.ts";
 import { clickHost, hostKey, type FilterView, type HostChip, type ProjectChip, type WorkspaceChip } from "../inbox/filters.ts";
 import { openGoals, type Goal } from "../goals/goals.ts";
@@ -239,7 +239,7 @@ export function greenMerges(items: BoardItem[]): GreenMerge[] {
   for (const { change: c, thread: t } of items) {
     const head = c.pr?.head;
     const offer = c.offers?.find((o) => o.run === "fyr" && o.effect === "pr.merge");
-    if (c.ready !== "Merge" || !c.pr?.url || !head || !offer || c.sensitive) continue; // V0.sensitive-pr: one at a time, confirmed
+    if (c.ready !== "Merge" || !c.pr?.url || !head || !offer || c.sensitive || afterCondition(c)) continue; // V0.sensitive-pr & V0.workspace-deps-watch: gate on CondAfter too
     const k = prKey(c.pr.url);
     if (seen.has(k)) continue;
     seen.add(k);

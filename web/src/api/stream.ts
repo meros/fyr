@@ -11,7 +11,7 @@ import type { ThreadDTO } from "../state/types/thread.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "../features/projects/project-groups.ts";
 import { decodeHosts, type HostInfo } from "../features/hosts/hosts.ts";
 import { frontPath, hostPath } from "./urls.ts";
-import { decodeFront, hostOfFrame, reachabilityChanged, stampDeploy, stampEvent, stampGoals, stampPatch, stampProject, stampThread, stampTrains, type FrontState, type Snapshot } from "./hostfeed.ts";
+import { decodeFront, hostOfFrame, reachabilityChanged, stampDeploy, stampEvent, stampGoals, stampLiveSlots, stampPatch, stampProject, stampStacks, stampThread, stampTrains, type FrontState, type Snapshot } from "./hostfeed.ts";
 import { initialBuildWatch, observeBuildId } from "../features/hosts/buildid.ts";
 import { reloadIfSignedOut } from "../features/hosts/signout.ts";
 import { request, type RequestOptions } from "./fetch.ts";
@@ -225,6 +225,16 @@ export function createStreamController(read: <T>(url: string, decode: (raw: unkn
       const g = frame<{ host?: string }>(m);
       const host = g && hostOfFrame(hostsNow(), g);
       if (g && host) h.goals?.(host.id, stampGoals(g, host.id));
+    });
+    es.addEventListener("stacks", (m) => {
+      const s = frame<{ host?: string }>(m);
+      const host = s && hostOfFrame(hostsNow(), s);
+      if (s && host) h.stacks?.(host.id, stampStacks(s, host.id));
+    });
+    es.addEventListener("liveSlots", (m) => {
+      const l = frame<{ host?: string }>(m);
+      const host = l && hostOfFrame(hostsNow(), l);
+      if (l && host) h.liveSlots?.(host.id, stampLiveSlots(l, host.id));
     });
     es.addEventListener("deploy", (m) => {
       // Each host's update goes to that host's state; the banner reads the one of the host the front runs in (store.ts).

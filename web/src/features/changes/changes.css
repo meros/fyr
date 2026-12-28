@@ -86,6 +86,9 @@
 .chcond{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font:var(--t-meta)}
 .chcond li.fail{color:var(--signal-ink)}
 .chcond li.pending{color:var(--ink-muted)}
+/* Decision 0054, V0.workspace-stacks-ui: CondAfter dependency badge on ChangeCard */
+.chdep-row{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.chdep{max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto;padding:2px 8px;line-height:1.35}
 .chneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font:var(--t-meta-strong);color:var(--ink);padding:6px 8px;border-radius:var(--ui-radius-s);background:var(--beam-wash)}
 /* V0.sensitive-pr, Decision 0049 Pillar 4: unified SensitiveCallout (Callout tone="err") across ActionCard, ChangeCard, PrView & MergeDialog */
 .chsens{font:var(--t-meta-strong);font-weight:600;color:var(--signal-ink);padding:6px 8px;border-radius:var(--ui-radius-s);border:1px solid var(--signal-border);overflow-wrap:anywhere}
@@ -192,6 +195,10 @@
 .cfm-opt.on{border-color:var(--harbour);background:var(--sunken);color:var(--harbour)}
 .cfm-why{display:flex;flex-direction:column;gap:4px}
 .cfm-why input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);min-width:0}
+.cfm-chk{display:flex;align-items:center;gap:10px;padding:6px 0;font:var(--t-label);color:var(--ink);cursor:pointer}
+.cfm-chk input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--harbour)}
+.m-app .cfm-chk{min-height:44px;font:var(--tm-label)}
+.m-app .cfm-chk input{width:24px;height:24px}
 /* V0.84: Not now on the need line; a parked card says so quietly, with Undo. */
 .chpark{padding:0;font:var(--t-meta-strong);font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 .chpark:hover{color:var(--signal-ink)}

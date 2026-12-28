@@ -13,7 +13,7 @@ import type { MenuItem } from "../../ui/menu.ts";
 import { stageText, stageTrail, stagesOf, type StageStep as PlaybookStageStep } from "../projects/playbook.ts";
 import { projectOf } from "../projects/projects.ts";
 import { useDirectory } from "../projects/project-ui.tsx";
-import { allowArgs, askYes, barOffers, stripMerge, canDone, canEnd, canPark, canRefresh, checkedText, declineArgs, doneArgs, doneText, openAndDone, endArgs, endChangeAsk, lastRun, needLook, offerDetail, offerLook, openConditions, parkArgs, parkedLine, phaseText, pressArgs, rail, shownOffers, unavailable } from "./offers.ts";
+import { afterCondition, allowArgs, askYes, barOffers, stripMerge, canDone, canEnd, canPark, canRefresh, checkedText, declineArgs, doneArgs, doneText, openAndDone, endArgs, endChangeAsk, lastRun, needLook, offerDetail, offerLook, openConditions, parkArgs, parkedLine, phaseText, pressArgs, rail, shownOffers, unavailable } from "./offers.ts";
 import { press } from "../../ui/confirm.ts";
 import { findMergeDecision, mergeMethod, shortHead, type MergeAsk } from "../changes/pr.ts";
 import { useAsk } from "../../ui/confirm-ui.tsx";
@@ -437,6 +437,8 @@ export function ChangeCard({
   };
   const r = rail(c);
   const conds = openConditions(c);
+  const dep = afterCondition(c);
+  const otherConds = dep ? conds.filter((k) => k.type !== "after") : conds;
   const hasFail = conds.some((k) => k.status === "fail");
   const rev = c.revisions?.at(-1);
   const ask = useAsk();
@@ -503,9 +505,16 @@ export function ChangeCard({
           </ol>
         )}
         <StageTrail steps={stageTrail(c, stages ?? [])} />
-        {conds.length > 0 && (
+        {dep && (
+          <div class="chdep-row" role={dep.status === "fail" ? "alert" : "status"}>
+            <Badge tone={dep.status === "fail" ? "err" : "neutral"} class={cx("chdep", dep.status)}>
+              {dep.text}
+            </Badge>
+          </div>
+        )}
+        {otherConds.length > 0 && (
           <ul class="chcond">
-            {conds.map((k) => (
+            {otherConds.map((k) => (
               <li key={k.type} class={k.status}>
                 <b>{k.type}</b> {k.reason || k.status}
                 {k.source === "agent" ? <span class="setd"> · reported</span> : null}

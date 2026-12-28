@@ -29,6 +29,8 @@ import {
   setStall,
   setTrains,
   setGoals,
+  setStacks,
+  setLiveSlots,
   type Store,
   applyThreadPatch,
   moveHostInStore,
@@ -258,6 +260,8 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       stall: (host, raw) => batch((s) => setStall(s, host, raw)),
       trains: (host, raw) => batch((s) => setTrains(s, host, raw)),
       goals: (host, raw) => batch((s) => setGoals(s, host, raw)),
+      stacks: (host, raw) => batch((s) => setStacks(s, host, raw)),
+      liveSlots: (host, raw) => batch((s) => setLiveSlots(s, host, raw)),
       hosts: (hs) => batch((s) => setHosts(s, hs)),
       hostMarks: (m) => batch((s) => ({ ...s, hostMarks: m })), // V0.171
       conn: (c) => {
@@ -305,7 +309,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     if (s.name === "thread") {
       const r = resolveRef(Object.values(store.threads), s.id);
       if (r !== s.id) navReplace({ ...nav, screen: { ...s, id: r } });
-    } else if (s.name === "settings" && s.page === "projects" && s.sub && s.sub !== "new" && !s.sub.startsWith("group/")) {
+    } else if (s.name === "settings" && s.page === "projects" && s.sub && s.sub !== "new" && !s.sub.startsWith("group/") && !s.sub.startsWith("stack/")) {
       const r = resolveRef(projectRecords(store.projects), s.sub);
       if (r !== s.sub) navReplace({ ...nav, screen: { ...s, sub: r } });
     }
@@ -336,7 +340,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     if (sc.name === "thread" || sc.name === "goal") {
       const id = moveRefAll(sc.id, moves);
       if (id !== sc.id) navReplace({ ...nav, screen: { ...sc, id } });
-    } else if (sc.name === "settings" && sc.page === "projects" && sc.sub && sc.sub !== "new" && !sc.sub.startsWith("group/")) {
+    } else if (sc.name === "settings" && sc.page === "projects" && sc.sub && sc.sub !== "new" && !sc.sub.startsWith("group/") && !sc.sub.startsWith("stack/")) {
       const sub = moveRefAll(sc.sub, moves);
       if (sub !== sc.sub) navReplace({ ...nav, screen: { ...sc, sub } });
     }

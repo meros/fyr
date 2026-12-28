@@ -20,7 +20,7 @@ import type { ThreadDTO } from "../state/types/thread.ts";
 import type { Project, ProjectGroup, ProviderPolicy } from "../state/types/project.ts";
 import type { CommandReply, StateDTO } from "../state/types/state.ts";
 import type { HostInfo } from "../features/hosts/hosts.ts";
-import { addressable, bare, ref, stampDeploy, stampEvent, stampGoals, stampLoad, stampProject, stampSlots, stampThread, stampTrains, unrefDeep, type Snapshot } from "../api/hostfeed.ts";
+import { addressable, bare, ref, stampDeploy, stampEvent, stampGoals, stampLiveSlots, stampLoad, stampProject, stampSlots, stampStacks, stampThread, stampTrains, unrefDeep, type Snapshot } from "../api/hostfeed.ts";
 import { mockGoals } from "./mock-goals.ts";
 import { asHostId, type HostId } from "../state/hostid.ts";
 import { baseName } from "../features/projects/paths.ts";
@@ -184,6 +184,8 @@ export function createMockApi(scenario: string): Api {
   // V0.goals-client: &goals=1 gives desk goals over its fixture threads (mock-goals.ts).
   const goals = mockGoals(q.get("goals"), () => server.state().threads, (id) => void server.command(newCommandId(), "thread.settle", id, { now: true }));
   const goalsNow = () => (startHosts.length ? (stampGoals(goals.list(), deskId) as unknown[]) : goals.list());
+  const stacksNow = () => (startHosts.length ? (stampStacks(goals.listStacks(), deskId) as unknown[]) : goals.listStacks());
+  const liveSlotsNow = () => (startHosts.length ? (stampLiveSlots(goals.listLiveSlots(), deskId) as unknown[]) : goals.listLiveSlots());
   // Decision 0031 test 8: &sameid=1 (with &hosts=2) gives desk a thread with host-b's thread's id (t_lasso): two records.
   const sameId = (ts: ThreadDTO[]): ThreadDTO[] => {
     if (q.get("sameid") !== "1" || !startHosts.length) return ts;
@@ -209,7 +211,7 @@ export function createMockApi(scenario: string): Api {
         deploy: h.id === deskId && st.deploy ? (startHosts.length ? stampDeploy(st.deploy, h.id) : { ...st.deploy, host: h.id }) : null,
         ...(h.id === deskId && st.stall ? { stall: { ...(st.stall as object), host: h.name } } : {}),
         ...(h.id === deskId && mockTrains.length ? { trains: startHosts.length ? stampTrains(mockTrains, h.id) : mockTrains } : {}),
-        ...(h.id === deskId ? { goals: goalsNow() } : {}),
+        ...(h.id === deskId ? { goals: goalsNow(), stacks: stacksNow(), liveSlots: liveSlotsNow() } : {}),
         capabilities: { workspaces: true },
         ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
@@ -501,6 +503,8 @@ export function createMockApi(scenario: string): Api {
       // the layout test's hook: the lead changes its goal, as the stream brings it
       (globalThis as { __fyrGoal?: typeof goals.command }).__fyrGoal = goals.command;
       goals.emit = () => h.goals?.(deskId, goalsNow());
+      goals.emitStacks = () => h.stacks?.(deskId, stacksNow());
+      goals.emitLiveSlots = () => h.liveSlots?.(deskId, liveSlotsNow());
       onOrder = h.projectOrder;
       onHosts = h.hosts;
       onMarks = h.hostMarks;
@@ -549,7 +553,7 @@ export function createMockApi(scenario: string): Api {
       return {
         ...r,
         ...(r.threadId ? { threadId: ref(rh, r.threadId) } : {}),
-        ...(r.result && typeof r.result.id === "string" && /^(project|goal)\./.test(action) ? { result: { ...r.result, id: ref(rh, r.result.id) } } : {}),
+        ...(r.result && typeof r.result.id === "string" && /^(project|goal|stack|workspace)\./.test(action) ? { result: { ...r.result, id: ref(rh, r.result.id) } } : {}),
         ...(r.result && action === "host.slotOrder" && Array.isArray((r.result as { waiting?: unknown }).waiting) ? { result: (startHosts.length ? stampSlots(r.result as never, host) : r.result) as never } : {}),
       };
     },
