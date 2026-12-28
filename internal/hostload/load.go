@@ -75,6 +75,12 @@ type Load struct {
 	// DeskDisk is the owner's programs' io.pressure some avg10, in percent;
 	// absent where it cannot be read apart from the agents' (V0.queue-fast-fair).
 	DeskDisk *float64 `json:"deskDiskPressure,omitempty"`
+	// HostBusy is the share of the host's cores busy since the last read (0
+	// to 1; macOS: the 1-minute load per core), and HostIO the host's
+	// io.pressure some avg10 in percent; nil when unread. A watch on a calm
+	// host reads both (V0.watch-host-idle).
+	HostBusy *float64 `json:"hostBusy,omitempty"`
+	HostIO   *float64 `json:"hostIoPressure,omitempty"`
 	// DeskMem is their memory.pressure some avg10, for the guard and its log
 	// (V0.no-freeze-with-room).
 	DeskMem *float64 `json:"-"`
@@ -221,6 +227,9 @@ type Sampler struct {
 	last   Load
 	usage  map[string]uint64 // cgroup name ("" is agents/) → usage_usec at `at`
 	cached bool
+	// cpuPrev: the host's /proc/stat at the last read (cpuSeen once read).
+	cpuPrev cpuTimes
+	cpuSeen bool
 	// limits: each cgroup of the agents at the last read
 	limits map[string]limitSeen
 	// refaults: the agents' workingset_refault_file at refaultAt
@@ -495,7 +504,8 @@ func (s *Sampler) Signals() resource.Signals {
 		l = s.get()
 	}
 	sig := resource.Signals{Provider: l.Provider, Slowdown: l.Slowdown, Headroom: l.Headroom, Stall: resource.Stall(l.MemoryStall), AgentsStall: resource.Stall(l.AgentsMemoryStall), SwapFull: l.AgentsSwapFull,
-		UnitStall: l.UnitMemoryStall, OomdLimit: l.OomdLimit, DeskDisk: l.DeskDisk, DeskMem: l.DeskMem}
+		UnitStall: l.UnitMemoryStall, OomdLimit: l.OomdLimit, DeskDisk: l.DeskDisk, DeskMem: l.DeskMem,
+		HostBusy: l.HostBusy, HostIO: l.HostIO, CPUPressure: l.CPUPressure}
 	if l.Capacity != nil {
 		sig.CPU, sig.Memory = l.Capacity.CPU, l.Capacity.Memory
 	}
@@ -608,6 +618,7 @@ func (s *Sampler) get() Load {
 	}
 	usage := map[string]uint64{}
 	gap := now.Sub(s.at)
+	s.hostBusy(&l, proc, s.cached && gap > 0 && gap <= time.Minute)
 	cpu := func(name string, u uint64) *float64 {
 		usage[name] = u
 		prev, ok := s.usage[name]

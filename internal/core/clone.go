@@ -49,6 +49,7 @@ func CloneThread(t *Thread) *Thread {
 	c.ShelvedAt = cloneTimePtr(t.ShelvedAt)
 	c.GoalActs = slices.Clone(t.GoalActs)
 	c.DepLanded = maps.Clone(t.DepLanded)
+	c.HostCalm = clonePtr(t.HostCalm)
 	c.HandedOverFrom = clonePtr(t.HandedOverFrom)
 	c.HandedOverTo = clonePtr(t.HandedOverTo)
 	return &c

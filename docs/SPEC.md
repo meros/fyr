@@ -1589,7 +1589,7 @@ type Rule = {
 | `builtins` | `change.builtins` | Fyr, for a code change with a PR (7.6) |
 | `watch` | `rule.notify` | the agent (`watch {then: notify}`) |
 
-- **The agent's watches.** The agent arms its own Rules with the tool `watch`: Condition kinds `runEnded`, `changeReached`, `changeLanded`, `condition`, `headMoved`, `at`, `quota`, `idleFor` and `workDone`, nested at most 3 deep, `after: disarm`, at most 20 per thread. It removes only its own. The owner sees them on the thread; `fyr_state {about: "rules"}` lists them.
+- **The agent's watches.** The agent arms its own Rules with the tool `watch`: Condition kinds `runEnded`, `changeReached`, `changeLanded`, `condition`, `headMoved`, `at`, `quota`, `idleFor`, `hostIdle` (V0.watch-host-idle) and `workDone`, nested at most 3 deep, `after: disarm`, at most 20 per thread. It removes only its own. The owner sees them on the thread; `fyr_state {about: "rules"}` lists them.
 
 **Post-v1.** Purposes `wait`, `deferred`, `schedule` and `custom`; Rules owned by module entities; a Rule that a move carries (10.4); a `viewer` field for snoozes of several users; the suspend reasons `decision` and `move`.
 
@@ -1608,6 +1608,7 @@ A Condition is one kind with its params, or `any`, `all` or `not` of others. It 
 | `changeEnded {change}` | no | the change ended: abandoned or reverted |
 | `condition {change, type, status}` | no | the change has that condition with that status |
 | `idleFor {ms}` | no | `now − activityAt ≥ ms` |
+| `hostIdle {ms}` | yes | the host granted this thread a calm spell of at least `ms` after the Rule was armed (`t.hostCalm`, the Input `host.calm`); the engine grants one waiting thread at a time (V0.watch-host-idle) |
 | `idle` | no | no run is live and the last run did not fail |
 | `workOver` | no | no work goes on, the thread needs the owner, or it is settled or archived (V0.185); only in the snooze Rule, evaluated last in `Reduce` |
 
