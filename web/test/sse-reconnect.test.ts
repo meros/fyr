@@ -102,16 +102,32 @@ function installBrowserMocks(t: { after(fn: () => void): void }, fetchImpl: type
   const prevWindow = (globalThis as { window?: unknown }).window;
   const prevDocument = (globalThis as { document?: unknown }).document;
 
+  const prevNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+
   FakeEventSource.instances = [];
-  const win = fakeTarget();
+  // A browser flips navigator.onLine before it fires `offline` or `online`; the stream reads it to pick its reconnect wait.
+  // Without it, `offline` arms a ~500 ms reconnect timer that a loaded machine reaches inside the test (V0.sse-offline-mock).
+  const nav = { onLine: true };
+  const target = fakeTarget();
+  const win = {
+    ...target,
+    emit(type: string, ev: unknown = {}) {
+      if (type === "offline") nav.onLine = false;
+      if (type === "online") nav.onLine = true;
+      target.emit(type, ev);
+    },
+  };
   const doc = Object.assign(fakeTarget(), { visibilityState: "visible" });
 
   (globalThis as { EventSource?: unknown }).EventSource = FakeEventSource;
   globalThis.fetch = fetchImpl;
   (globalThis as { window?: unknown }).window = win;
   (globalThis as { document?: unknown }).document = doc;
+  Object.defineProperty(globalThis, "navigator", { value: nav, configurable: true, writable: true });
 
   t.after(() => {
+    if (prevNavigator) Object.defineProperty(globalThis, "navigator", prevNavigator);
+    else delete (globalThis as { navigator?: unknown }).navigator;
     (globalThis as { EventSource?: unknown }).EventSource = prevES;
     globalThis.fetch = prevFetch;
     if (prevWindow === undefined) delete (globalThis as { window?: unknown }).window;
