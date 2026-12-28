@@ -698,7 +698,7 @@ function HandoverDivider({ it }: { it: Extract<Item, { kind: "handover" }> }) {
 /** A message's prose: its markdown, an image that opens in the viewer, the file paths its host has as links
  *  (V0.message-links-files), and known Fyr thread ids as human-readable links (V0.message-links-threads). Memoized so
  *  unchanged prose blocks never re-run useFileLinks or re-diff. */
-const Prose = memo(function Prose({ text, host }: { text: string; host: HostId | undefined }) {
+export const Prose = memo(function Prose({ text, host }: { text: string; host: HostId | undefined }) {
   const api = useApi();
   const dir = useDirectory();
   const threadId = useContext(ThreadIdContext);
