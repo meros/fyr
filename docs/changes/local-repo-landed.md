@@ -1,6 +1,6 @@
 # V0.local-repo-landed: a worktree change lands with its branch in a repo with no remote, or one that got a remote later
 
-→ 3.13, 3.14, V0.59 (3), V0.87 (1), V0.local-merge-landed, decision 0052 ("Left for later slices": the git adapter). *Amends V0.87 (1).*
+→ 3.13, 3.14, V0.59 (3), V0.87 (1), V0.local-merge-landed, decision 0052 ("Left for later slices": the git adapter). *Amends V0.87 (1).* *Amended by V0.landed-by-proof: a thread's change that no record follows is read by the same test, and lands on proof or is abandoned once its thread settled and its branch is gone.*
 
 Why: on one host 64 code changes in 51 threads stayed `working` with no PR, although the agents said their branches were merged and pushed. Two causes, neither in `Git.End` (V0.local-merge-landed fixed that one):
 

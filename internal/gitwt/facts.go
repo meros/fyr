@@ -3,6 +3,7 @@ package gitwt
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -108,9 +109,17 @@ func (Git) Facts(dir string) core.GitFacts { return Facts(dir) }
 // is merged when lastHead is an ancestor of base and the branch, when it is
 // still there, has no commit of its own that is not on base. With no
 // lastHead, the newest commit made on the branch as its reflog shows it
-// stands in (ownHead); a branch with no such commit is never merged. known is false
+// stands in (ownHead); a branch with no such commit is never merged by
+// ancestry.
+//
+// Work also lands without its commits (V0.landed-by-proof): a branch still
+// there whose every commit is on base by its content (git cherry: a rebase or
+// a cherry-pick) and that no worktree holds with uncommitted changes is
+// merged; a branch that is gone is merged when the default branch's reflog
+// says it was merged in after since and base holds that merge. A branch gone
+// with neither proof is gone, not merged. known is false
 // when dir is not a git checkout, or git hangs before the branch is read.
-func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
+func (Git) End(dir, branch, base, lastHead string, since time.Time) (gone, merged, known bool) {
 	git, hung := runner(dir)
 	if _, ok := git("rev-parse", "--git-dir"); !ok {
 		return false, false, false
@@ -120,6 +129,13 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 		return false, false, false // a timeout is no answer: the branch is not known to be gone
 	}
 	gone = tip == ""
+	// a repo with no remote lands on its local
+	// main; "HEAD" is the base change_open stores there.
+	_, origin := git("remote", "get-url", "origin")
+	bases := []string{base}
+	if base == "" || base == "HEAD" {
+		bases = baseCandidates(origin)
+	}
 	// #51, a branch behind its base has nothing of its own to
 	// merge, so its tip's ancestor test answers true for every base that
 	// moved on. The test is on the head Fyr saw ahead of the base instead.
@@ -129,33 +145,140 @@ func (Git) End(dir, branch, base, lastHead string) (gone, merged, known bool) {
 	if lastHead == "" && !gone {
 		lastHead = ownHead(git, branch)
 	}
-	if lastHead == "" {
-		return gone, false, true
-	}
-	// a branch merged without a PR and left in
-	// place is level with its base, or behind it. Commits on it that are not
-	// on the base are work of its own still to land.
-	bases := []string{base}
-	if base == "" || base == "HEAD" {
-		// a repo with no remote lands on its local
-		// main; "HEAD" is the base change_open stores there.
-		_, origin := git("remote", "get-url", "origin")
-		bases = baseCandidates(origin)
-	}
-	for _, b := range bases {
-		if b == branch {
-			continue // the base itself is no change of its own
-		}
-		if !gone {
-			if n, ok := git("rev-list", "--count", b+".."+branch); !ok || n != "0" {
-				continue
+	if lastHead != "" {
+		for _, b := range bases {
+			if b == branch {
+				continue // the base itself is no change of its own
+			}
+			// a branch merged without a PR and left in
+			// place is level with its base, or behind it. Commits on it that are not
+			// on the base are work of its own still to land.
+			if !gone {
+				if n, ok := git("rev-list", "--count", b+".."+branch); !ok || n != "0" {
+					continue
+				}
+			}
+			if _, ok := git("merge-base", "--is-ancestor", lastHead, b); ok {
+				return gone, true, true
 			}
 		}
-		if _, ok := git("merge-base", "--is-ancestor", lastHead, b); ok {
-			return gone, true, true
+	}
+	if gone {
+		return true, mergedByReflog(git, branch, bases, origin, since), true
+	}
+	return false, landedByContent(git, branch, bases), true
+}
+
+// landedByContent reports a branch whose commits are all on a base by their
+// content (git cherry marks each "-"), none of them empty (an empty commit
+// matches every other), and that no worktree holds with uncommitted
+// changes.
+func landedByContent(git func(args ...string) (string, bool), branch string, bases []string) bool {
+	for _, b := range bases {
+		if b == branch {
+			continue
+		}
+		out, ok := git("cherry", b, branch)
+		if !ok || out == "" {
+			continue
+		}
+		all := true
+		for _, l := range strings.Split(out, "\n") {
+			all = all && strings.HasPrefix(l, "- ")
+		}
+		if !all {
+			return false // work of its own not on this base
+		}
+		n, ok1 := git("rev-list", "--count", "--no-merges", b+".."+branch)
+		m, ok2 := git("rev-list", "--count", "--no-merges", b+".."+branch, "--", ".")
+		if !ok1 || !ok2 || n != m || n == "0" {
+			return false // an empty commit proves nothing
+		}
+		return !dirtyWorktree(git, branch)
+	}
+	return false
+}
+
+// dirtyWorktree reports a worktree of the repo that has branch checked out
+// with uncommitted changes, or one git could not read.
+func dirtyWorktree(git func(args ...string) (string, bool), branch string) bool {
+	out, ok := git("worktree", "list", "--porcelain")
+	if !ok {
+		return true
+	}
+	path := ""
+	for _, l := range strings.Split(out, "\n") {
+		if p, ok := strings.CutPrefix(l, "worktree "); ok {
+			path = p
+		}
+		if l == "branch refs/heads/"+branch && path != "" {
+			wt, _ := runner(path)
+			st, ok := wt("status", "--porcelain")
+			if !ok || st != "" {
+				return true
+			}
 		}
 	}
-	return gone, false, true
+	return false
+}
+
+// mergedByReflog reports a gone branch that the default branch's reflog says
+// was merged in ("merge <branch>: ...", by git merge or git pull) after
+// since, where a base holds that merge: proof that the work landed without a
+// branch left to read.
+func mergedByReflog(git func(args ...string) (string, bool), branch string, bases []string, origin bool, since time.Time) bool {
+	var locals []string
+	if d, ok := git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"); ok {
+		locals = append(locals, strings.TrimPrefix(d, "origin/"))
+	}
+	for _, b := range append(baseCandidates(false), bases...) {
+		b = strings.TrimPrefix(b, "origin/")
+		if b != "HEAD" && b != "" && !slices.Contains(locals, b) {
+			locals = append(locals, b)
+		}
+	}
+	for _, l := range locals {
+		if l == branch {
+			continue
+		}
+		out, ok := git("log", "-g", "--date=unix", "--format=%H%x09%gd%x09%gs", "refs/heads/"+l, "--")
+		if !ok {
+			continue
+		}
+		for _, line := range strings.Split(out, "\n") {
+			parts := strings.SplitN(line, "\t", 3)
+			if len(parts) != 3 {
+				continue
+			}
+			subj := parts[2]
+			if !strings.HasPrefix(subj, "merge "+branch+":") && !strings.HasPrefix(subj, "merge origin/"+branch+":") {
+				continue
+			}
+			if at, ok := reflogTime(parts[1]); !ok || at.Before(since) {
+				continue
+			}
+			for _, b := range bases {
+				if _, ok := git("merge-base", "--is-ancestor", parts[0], b); ok {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// reflogTime reads the time of a reflog selector printed with --date=unix
+// ("main@{1766900000}").
+func reflogTime(sel string) (time.Time, bool) {
+	i, j := strings.LastIndex(sel, "@{"), strings.LastIndex(sel, "}")
+	if i < 0 || j < i {
+		return time.Time{}, false
+	}
+	n, err := strconv.ParseInt(sel[i+2:j], 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(n, 0), true
 }
 
 // ownHead is the newest commit made on branch, read from its reflog, or "" when git shows none. Only a commit

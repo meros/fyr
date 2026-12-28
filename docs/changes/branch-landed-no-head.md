@@ -1,6 +1,6 @@
 # V0.branch-landed-no-head: a branch merged without a head Fyr saw ahead lands by observation, and a linked thread brings its branches to its point
 
-→ 3.13, 3.19, V0.local-merge-landed, V0.76 (1), V0.goals-record (3). *Amends V0.local-merge-landed (1) and V0.goals-record (3).* (issue 1216)
+→ 3.13, 3.19, V0.local-merge-landed, V0.76 (1), V0.goals-record (3). *Amends V0.local-merge-landed (1) and V0.goals-record (3).* (issue 1216) *Amended by V0.landed-by-proof: a branch also lands by its content (git cherry) or, once gone, by a merge in the default branch's reflog, and the git pass reads settled threads too.*
 
 Why: in a project that merges locally without pull requests, a goal still barely moved after V0.local-merge-landed and V0.goal-git-pass. Two things stood in the way. A record's branch lands only when the head Fyr saw ahead of the base is on the base; Fyr reads git after a run, so work an agent committed and merged into the base within one run was never seen ahead, the record had no revision, and its branch, still there with its tip on the base, was never merged. And a thread linked to one point brought only its changes with a pull request, so a point whose thread merged local branches stayed open.
 

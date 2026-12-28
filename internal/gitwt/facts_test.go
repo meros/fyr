@@ -122,7 +122,7 @@ func TestGitEnd(t *testing.T) {
 		t.Fatalf("facts: %+v", g)
 	}
 	var g Git
-	if gone, merged, known := g.End(work, "feat", "origin/main", head); gone || merged || !known {
+	if gone, merged, known := g.End(work, "feat", "origin/main", head, time.Time{}); gone || merged || !known {
 		t.Fatalf("open branch: gone %v merged %v known %v", gone, merged, known)
 	}
 	git(work, "checkout", "-q", "-b", "spike")
@@ -133,10 +133,10 @@ func TestGitEnd(t *testing.T) {
 	git(work, "push", "-q", "origin", "main")
 	git(work, "branch", "-q", "-d", "feat")
 	git(work, "branch", "-q", "-D", "spike")
-	if gone, merged, _ := g.End(work, "feat", "origin/main", head); !gone || !merged {
+	if gone, merged, _ := g.End(work, "feat", "origin/main", head, time.Time{}); !gone || !merged {
 		t.Fatalf("merged and deleted: gone %v merged %v", gone, merged)
 	}
-	if gone, merged, _ := g.End(work, "spike", "", spike); !gone || merged {
+	if gone, merged, _ := g.End(work, "spike", "", spike, time.Time{}); !gone || merged {
 		t.Fatalf("deleted without a merge: gone %v merged %v", gone, merged)
 	}
 	// #51, a branch behind its base is not merged into it, though its head is an ancestor of it:
@@ -145,7 +145,7 @@ func TestGitEnd(t *testing.T) {
 	git(work, "branch", "-q", "lag", lag)
 	git(work, "commit", "-q", "--allow-empty", "-m", "base moves on")
 	git(work, "push", "-q", "origin", "main")
-	if gone, merged, _ := g.End(work, "lag", "origin/main", ""); gone || merged {
+	if gone, merged, _ := g.End(work, "lag", "origin/main", "", time.Time{}); gone || merged {
 		t.Fatalf("behind the base: gone %v merged %v", gone, merged)
 	}
 	// a branch merged into the base without a PR and left in place is merged: the head
@@ -156,16 +156,16 @@ func TestGitEnd(t *testing.T) {
 	git(work, "checkout", "-q", "main")
 	git(work, "merge", "-q", "--no-ff", "-m", "merge local", "local")
 	git(work, "push", "-q", "origin", "main")
-	if gone, merged, _ := g.End(work, "local", "origin/main", local); gone || !merged {
+	if gone, merged, _ := g.End(work, "local", "origin/main", local, time.Time{}); gone || !merged {
 		t.Fatalf("merged locally and pushed, branch kept: gone %v merged %v", gone, merged)
 	}
 	// A commit after the merge is work of its own that is not on the base.
 	git(work, "checkout", "-q", "local")
 	git(work, "commit", "-q", "--allow-empty", "-m", "more")
-	if gone, merged, _ := g.End(work, "local", "origin/main", local); gone || merged {
+	if gone, merged, _ := g.End(work, "local", "origin/main", local, time.Time{}); gone || merged {
 		t.Fatalf("new work after the merge: gone %v merged %v", gone, merged)
 	}
-	if _, _, known := g.End(dir, "feat", "", head); known {
+	if _, _, known := g.End(dir, "feat", "", head, time.Time{}); known {
 		t.Fatal("a folder that is not a checkout is known")
 	}
 }
@@ -197,7 +197,7 @@ func TestGitHangIsNoAnswer(t *testing.T) {
 	callBudget = 300 * time.Millisecond
 	t.Cleanup(func() { callBudget = old })
 
-	if gone, merged, known := (Git{}).End(work, "feat", "", "abc123"); gone || merged || known {
+	if gone, merged, known := (Git{}).End(work, "feat", "", "abc123", time.Time{}); gone || merged || known {
 		t.Fatalf("hung lookup: gone %v merged %v known %v", gone, merged, known)
 	}
 	start := time.Now()
@@ -219,7 +219,7 @@ func TestGitEndNoRecordedHead(t *testing.T) {
 	var g Git
 	merged := func(branch string) bool {
 		t.Helper()
-		gone, m, known := g.End(work, branch, "origin/HEAD", "")
+		gone, m, known := g.End(work, branch, "origin/HEAD", "", time.Time{})
 		if gone || !known {
 			t.Fatalf("%s: gone %v known %v", branch, gone, known)
 		}
