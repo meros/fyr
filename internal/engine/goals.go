@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"maps"
 	"slices"
@@ -22,9 +23,10 @@ import (
 // goalKeep is how long a finished goal stays in the state.
 const goalKeep = 30 * 24 * time.Hour
 
-// loadGoals reads the goals. A member that is not in the store (its start
-// failed after the goal was written) is left out, and a goal with none is
-// dropped. Call it with e.mu held, after the threads are loaded.
+// loadGoals reads the goals/workspaces. Unknown member threads and deleted
+// projects are pruned. Open workspaces with 0 threads are kept, and Lead is
+// never auto-promoted from Threads[0] (decision 0054). Call it with e.mu held,
+// after threads and projects are loaded.
 func (e *Engine) loadGoals() error {
 	gs, err := e.st.Goals()
 	if err != nil {
@@ -32,11 +34,21 @@ func (e *Engine) loadGoals() error {
 	}
 	for _, g := range gs {
 		g.Threads = slices.DeleteFunc(g.Threads, func(id string) bool { return !e.known(id) })
-		if len(g.Threads) == 0 {
+		if g.Threads == nil {
+			g.Threads = []string{}
+		}
+		if len(g.Projects) > 0 {
+			g.Projects = slices.DeleteFunc(g.Projects, func(pid string) bool { return e.projects[pid] == nil })
+			if len(g.Projects) == 0 {
+				g.Projects = nil
+			}
+		}
+		if len(g.Threads) == 0 && g.FinishedAt != nil {
 			continue
 		}
-		if !slices.Contains(g.Threads, g.Lead) {
-			g.Lead = g.Threads[0]
+		// Never auto-promote Threads[0] to Lead.
+		if g.Lead != "" && !slices.Contains(g.Threads, g.Lead) {
+			g.Lead = ""
 		}
 		e.goals[g.ID] = g
 	}
@@ -46,7 +58,7 @@ func (e *Engine) loadGoals() error {
 // goalEnvLocked is what the goals read of the host at now. Call it, and what
 // it returns, with e.mu held.
 func (e *Engine) goalEnvLocked(now time.Time) core.GoalEnv {
-	return core.GoalEnv{On: e.autoMergeOn, Look: func(id string) *core.GoalThread {
+	return core.GoalEnv{On: e.autoMergeOn, Projects: e.projects, Look: func(id string) *core.GoalThread {
 		if t := e.threads[id]; t != nil {
 			return &core.GoalThread{T: t, Att: core.ComputeWith(t, e.view(id), now, e.autoMergeOn)}
 		}
@@ -157,14 +169,16 @@ func (e *Engine) storeGoal(in core.Input) (api.Reply, []core.Input) {
 	return reply, res.Follow
 }
 
-// goalForNew puts a thread that is about to start in its goal: a new one the
-// owner asked for (goal: true or {title}), or the one goalId names, at
-// point. undo takes it back when the start fails.
+// goalForNew puts a thread that is about to start in its workspace/goal: a new
+// one the owner asked for (goal: true or {title, projects?, stackId?}), or the
+// one goalId names, at point (or asLead: true). undo takes it back when the
+// start fails. Post-commit notices to Lead/members run in afterGoalJoin.
 func (e *Engine) goalForNew(thread string, a core.Args) (undo func(), r api.Reply) {
 	none := func() {}
 	host := core.Observer(core.ObsHost)
 	if id := a.Str("goalId"); id != "" {
-		j := core.GoalJoinArgs{Goal: id, Thread: thread, Point: a.Str("point")}
+		asLead, _ := a["asLead"].(bool)
+		j := core.GoalJoinArgs{Goal: id, Thread: thread, Point: a.Str("point"), AsLead: asLead}
 		r := e.applyGoal(core.Input{Source: host, Kind: core.KindGoalJoin, Args: j})
 		j.Undo = true
 		return func() { e.applyGoal(core.Input{Source: host, Kind: core.KindGoalJoin, Args: j}) }, r
@@ -180,7 +194,16 @@ func (e *Engine) goalForNew(thread string, a core.Args) (undo func(), r api.Repl
 	if title == "" {
 		title = a.Str("text")
 	}
-	r = e.applyGoal(core.Input{Source: host, Kind: core.KindGoalStart, Args: core.GoalStartArgs{Lead: thread, Title: title}})
+	var projects []string
+	var stackID string
+	if m != nil {
+		projects = strSliceArg(m["projects"])
+		stackID, _ = m["stackId"].(string)
+	}
+	if len(projects) == 0 {
+		projects = strSliceArg(a["projects"])
+	}
+	r = e.applyGoal(core.Input{Source: host, Kind: core.KindGoalStart, Args: core.GoalStartArgs{Lead: thread, Title: title, Projects: projects, StackID: stackID}})
 	if !r.OK {
 		return none, r
 	}
@@ -190,9 +213,116 @@ func (e *Engine) goalForNew(thread string, a core.Args) (undo func(), r api.Repl
 	}, r
 }
 
+func strSliceArg(v any) []string {
+	var out []string
+	switch xs := v.(type) {
+	case []string:
+		for _, s := range xs {
+			if s != "" {
+				out = append(out, s)
+			}
+		}
+	case []any:
+		for _, x := range xs {
+			if s, ok := x.(string); ok && s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// seedLeadFirstMessage seeds a mid-flight Lead's initial message with the live
+// Workspace Manifest before thread.create reduces (decision 0054).
+func seedLeadFirstMessage(e *Engine, goalID, threadID string, args core.Args) {
+	manifest, ok := e.GoalText(threadID, goalID)
+	if !ok || manifest == "" {
+		return
+	}
+	orig := strings.TrimSpace(args.Str("text"))
+	if orig == "" {
+		return
+	}
+	if args.Str("title") == "" {
+		args["title"] = core.PlaceholderTitle(orig)
+	}
+	args["text"] = orig + "\n\n" + manifest
+}
+
+// afterGoalJoin emits post-commit workspace.told notices after thread.create
+// commits (never inside KindGoalJoin before Undo). initiator is ByOwner for an
+// owner-created thread or the parent thread ID for thread_new: Lead is notified
+// ONLY when initiator != g.Lead, coalesced under "workspace:members",
+// non-waking if Lead is busy. When a Lead starts mid-flight (asLead), existing
+// member threads receive a non-waking notice (and an empty-start Lead receives
+// the live Workspace Manifest).
+func afterGoalJoin(e *Engine, goalID, threadID string, asLead bool, initiator string, emptyText bool) {
+	if goalID == "" {
+		return
+	}
+	e.mu.Lock()
+	g := e.goals[goalID]
+	if g == nil || g.FinishedAt != nil {
+		e.mu.Unlock()
+		return
+	}
+	title := threadID
+	if t := e.threads[threadID]; t != nil && t.Title != "" {
+		title = t.Title
+	}
+	var notices []core.Input
+	host := core.Observer(core.ObsHost)
+	if asLead {
+		if emptyText {
+			manifest := core.WorkspaceText(g, threadID, e.goalEnvLocked(e.Now()))
+			notices = append(notices, core.Input{
+				Source: host,
+				Kind:   core.KindGoalTold,
+				Thread: threadID,
+				Args:   core.GoalToldArgs{What: manifest, Wake: false, Key: "workspace:manifest"},
+			})
+		}
+		for _, mid := range g.Threads {
+			if mid == threadID {
+				continue
+			}
+			notices = append(notices, core.Input{
+				Source: host,
+				Kind:   core.KindGoalTold,
+				Thread: mid,
+				Args: core.GoalToldArgs{
+					What: fmt.Sprintf("The owner started %s (%q) as the lead of the workspace %q.", threadID, title, g.Title),
+					Wake: false,
+					Key:  "workspace:members",
+				},
+			})
+		}
+	} else if g.Lead != "" && initiator != g.Lead && threadID != g.Lead {
+		lead := e.threads[g.Lead]
+		busy := lead != nil && (lead.Running || lead.RunningTasks() > 0)
+		what := fmt.Sprintf("The owner added thread %s (%q) to the workspace %q. workspace {} reads the workspace.", threadID, title, g.Title)
+		if initiator != "" && initiator != core.ByOwner {
+			what = fmt.Sprintf("Thread %s added thread %s (%q) to the workspace %q. workspace {} reads the workspace.", initiator, threadID, title, g.Title)
+		}
+		notices = append(notices, core.Input{
+			Source: host,
+			Kind:   core.KindGoalTold,
+			Thread: g.Lead,
+			Args:   core.GoalToldArgs{What: what, Wake: !busy, Key: "workspace:members"},
+		})
+	}
+	e.mu.Unlock()
+	for _, n := range notices {
+		if _, err := e.Apply(n); err != nil {
+			log.Printf("thread %s: %s: %v", n.Thread, n.Kind, err)
+		}
+	}
+}
+
 // goalsMoved sends the goals again when something a goal reads moved, and
-// writes down the changes it saw land. thread is the one that moved; "" is
-// the clock, which looks at them all. Call it without e.mu.
+// writes down the changes it saw land and the Run cards whose proof state
+// moved. thread is the one that moved; "" is the clock, which looks at them
+// all. Call it without e.mu.
 func (e *Engine) goalsMoved(thread string) {
 	e.mu.Lock()
 	var land []core.GoalLandedArgs
@@ -205,8 +335,10 @@ func (e *Engine) goalsMoved(thread string) {
 			continue
 		}
 		hit = true
-		if l := core.GoalLandings(g, env, now); l != nil {
-			land = append(land, core.GoalLandedArgs{Goal: id, Landed: l})
+		l := core.GoalLandings(g, env, now)
+		rs := core.GoalRunUpdates(g, env, now)
+		if l != nil || rs != nil {
+			land = append(land, core.GoalLandedArgs{Goal: id, Landed: l, Runs: rs})
 		}
 		if ps := core.GoalUnlinked(g, env); ps != nil {
 			unlinked = append(unlinked, core.GoalUnlinkedArgs{Goal: id, Points: ps})

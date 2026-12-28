@@ -45,6 +45,8 @@ type Tool struct {
 type Server struct {
 	auth  func(token string) (thread string, ok bool)
 	tools map[string]Tool
+	// aliases: hidden tool name -> target tool name (callable via tools/call, not listed in tools/list).
+	aliases map[string]string
 	// retired: a removed tool's name → the line that names its replacement, for an agent that still calls it.
 	retired map[string]string
 
@@ -58,11 +60,15 @@ type Server struct {
 }
 
 func New(auth func(token string) (string, bool)) *Server {
-	return &Server{auth: auth, tools: map[string]Tool{}, retired: map[string]string{}, listed: map[string]string{}, streams: map[string]int{}, done: make(chan struct{})}
+	return &Server{auth: auth, tools: map[string]Tool{}, aliases: map[string]string{}, retired: map[string]string{}, listed: map[string]string{}, streams: map[string]int{}, done: make(chan struct{})}
 }
 
 // Add registers a tool. Call it before serving: the list is the build's.
 func (s *Server) Add(t Tool) { s.tools[t.Name] = t }
+
+// Alias registers a hidden silent alias that dispatches tools/call to target
+// without appearing in tools/list.
+func (s *Server) Alias(alias, target string) { s.aliases[alias] = target }
 
 // Retire names a tool that was removed and what to call instead. It is not listed; a call of it is a tool error
 // that says so, for an agent that read the old list.
@@ -297,7 +303,11 @@ func (s *Server) dispatch(ctx context.Context, thread string, req request) (any,
 		if err := json.Unmarshal(req.Params, &p); err != nil {
 			return nil, rpcError(-32602, "bad params")
 		}
-		t, ok := s.tools[p.Name]
+		name := p.Name
+		if target, ok := s.aliases[name]; ok {
+			name = target
+		}
+		t, ok := s.tools[name]
 		if instead, gone := s.retired[p.Name]; !ok && gone {
 			return map[string]any{"content": []any{map[string]any{"type": "text", "text": "Fyr removed the tool " + p.Name + ": " + instead}}, "isError": true}, nil
 		}

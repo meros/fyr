@@ -56,7 +56,7 @@ export function parseUrl(search: string): Nav {
   const p = new URLSearchParams(search);
   const open = p.get("open");
   if (open) return { screen: { name: "thread", id: open, tab: p.get("tab") ?? undefined }, sheet: null };
-  const goal = p.get("goal");
+  const goal = p.get("ws") || p.get("goal");
   if (goal) return { screen: { name: "goal", id: goal }, sheet: null };
   const project = p.get("project");
   if (project) return { screen: { name: "settings", page: "projects", sub: project }, sheet: null };

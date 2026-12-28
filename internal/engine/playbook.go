@@ -39,8 +39,12 @@ func (e *Engine) ProjectPrompt(id string) string {
 			out = append(out, pb)
 		}
 	}
-	if g := core.GoalPrompt(core.GoalOf(e.goals, id), id); g != "" {
-		out = append(out, g)
+	g := core.GoalOf(e.goals, id)
+	if dir := core.WorkspaceDirectoryPrompt(g, t.ProjectID, e.projects); dir != "" {
+		out = append(out, dir)
+	}
+	if gp := core.GoalPrompt(g, id); gp != "" {
+		out = append(out, gp)
 	}
 	return strings.Join(out, "\n- ")
 }

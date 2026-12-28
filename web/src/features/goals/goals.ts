@@ -64,6 +64,7 @@ export function goalDoneText(g: Pick<Goal, "done" | "points">): string {
 export function goalLine(g: Goal, threads: Record<string, Thread>): string {
   const needs = goalNeedsLine(g, threads);
   if (needs) return needs;
+  if (!g.threads.length && !g.finishedAt && g.section === "working") return "No threads yet";
   if (!g.moving) return "";
   const move = g.threads.filter((id) => threads[id]?.attention.section === "working");
   const works = move.filter((id) => threads[id].attention.state !== "waiting");
@@ -90,6 +91,9 @@ function goalAttention(g: Goal, threads: Record<string, Thread>): Attention {
     return { section: "needs", state: group === "answer" ? "asking" : "blocked", group, reason: goalNeedsLine(g, threads) };
   }
   if (g.section === "working") {
+    if (!g.threads.length && !g.finishedAt) {
+      return { section: "working", state: "waiting", reason: "No threads yet" };
+    }
     const moves = g.threads.flatMap((id) => (threads[id]?.attention.section === "working" ? [threads[id].attention.state] : []));
     return { section: "working", state: moves.length && moves.every((s) => s === "waiting") ? "waiting" : "working", reason: goalLine(g, threads) };
   }

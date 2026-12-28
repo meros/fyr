@@ -227,6 +227,14 @@ type State[T, P, F any] struct {
 	// GroupProviders are this host's host-local group provider policies keyed
 	// by group id (decision 0047).
 	GroupProviders map[string]core.ProviderPolicy `json:"groupProviders,omitempty"`
+	// Capabilities advertises optional host features for rolling upgrades (decision 0031, 0054).
+	Capabilities *Capabilities `json:"capabilities,omitempty"`
+}
+
+// Capabilities advertises optional host features so clients can gate new
+// workspace commands safely during mixed-version rolling upgrades (decision 0054).
+type Capabilities struct {
+	Workspaces bool `json:"workspaces,omitempty"`
 }
 
 // Action is an owner action as clients list it.

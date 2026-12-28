@@ -16,6 +16,7 @@ import (
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mcp"
+	"github.com/meros/fyr/internal/toolname"
 )
 
 // Host is what the tools of this package read and do on the engine.
@@ -73,7 +74,6 @@ func Register(s *mcp.Server, h Host) {
 	for _, t := range []mcp.Tool{
 		askTool(h),
 		changeListTool(h),
-		goalTool(h),
 		hostSetupTool(h),
 		issueLinkTool(h),
 		keepProcessTool(h),
@@ -94,9 +94,11 @@ func Register(s *mcp.Server, h Host) {
 		viewStateTool(h),
 		viewUnchangedTool(h),
 		watchTool(h), // SPEC 7
+		workspaceTool(h),
 	} {
 		s.Add(t)
 	}
+	s.Alias(toolname.Goal, toolname.Workspace)
 }
 
 func orEmpty(v any) any {

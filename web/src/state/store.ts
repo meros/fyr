@@ -6,7 +6,7 @@ import type { OwnerMarks } from "../features/hosts/host-mark.ts";
 import type { DeployProgress } from "../features/hosts/deploy.ts";
 import { decodeStall, type StallInfo } from "../features/thread/stall.ts";
 import { decodeTrains, type TrainInfo } from "../features/changes/train.ts";
-import { decodeGoals, type Goal } from "../features/goals/goal-decode.ts";
+import { decodeCapabilities, decodeGoals, type Goal, type HostCapabilities } from "../features/goals/goal-decode.ts";
 import { decodeProject, decodeState, decodeThread } from "../api/decode.ts";
 import { asHostId, type HostId } from "./hostid.ts";
 import type { Snapshot } from "../api/hostfeed.ts";
@@ -48,10 +48,12 @@ interface HostState {
   goals: Goal[];
   /** Decision 0047: host-local group provider policies keyed by group id */
   groupProviders: Record<string, ProviderPolicy>;
+  /** Decision 0054: optional host capabilities for mixed-version rolling upgrades */
+  capabilities: HostCapabilities;
 }
 
 export function emptyHost(): HostState {
-  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], goals: [], groupProviders: {} };
+  return { threads: {}, projects: [], profiles: [], actions: [], deploy: null, stall: null, trains: [], goals: [], groupProviders: {}, capabilities: {} };
 }
 
 export interface Store {
@@ -300,6 +302,7 @@ function hostFromSnapshot(prev: HostState | undefined, raw: StateDTO, info: Host
     trains: decodeTrains(raw.trains, info.name),
     goals: decodeGoals(raw.goals, host),
     groupProviders: decodeGroupProviders(raw.groupProviders),
+    capabilities: decodeCapabilities(raw.capabilities),
   };
 }
 
@@ -344,6 +347,7 @@ export function stateForCache(s: Store, now: string): Snapshot {
       ...(st.trains?.length ? { trains: st.trains } : {}),
       ...(st.goals.length ? { goals: st.goals } : {}),
       ...(Object.keys(st.groupProviders).length ? { groupProviders: st.groupProviders } : {}),
+      ...(st.capabilities.workspaces ? { capabilities: st.capabilities } : {}),
     };
   }
   return {
@@ -671,10 +675,18 @@ export function moveHostInStore(s: Store, was: HostId, now: HostId): Store {
       ...g,
       id: mv(g.id),
       hostId: now,
-      lead: mv(g.lead),
+      lead: g.lead ? mv(g.lead) : "",
+      projects: g.projects.map(mv),
+      ...(g.stackId ? { stackId: mv(g.stackId) } : {}),
       threads: g.threads.map(mv),
       ...(g.projectId ? { projectId: mv(g.projectId) } : {}),
-      points: g.points.map((p) => ({ ...p, threads: p.threads.map(mv), changes: p.changes.map((c) => ({ ...c, thread: mv(c.thread) })), ...(p.open ? { open: mv(p.open) } : {}) })),
+      points: g.points.map((p) => ({
+        ...p,
+        threads: p.threads.map(mv),
+        changes: p.changes.map((c) => ({ ...c, thread: mv(c.thread) })),
+        runs: p.runs.map((r) => ({ ...r, thread: mv(r.thread) })),
+        ...(p.open ? { open: mv(p.open) } : {}),
+      })),
     }));
     hosts = { ...rest, [now]: { ...(s.hosts[now] ?? emptyHost()), ...old, goals, threads: { ...s.hosts[now]?.threads, ...threads }, projects } } as Record<HostId, HostState>;
   }

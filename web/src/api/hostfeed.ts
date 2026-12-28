@@ -161,7 +161,7 @@ export function stampTrains(raw: unknown, host: HostId): unknown {
   return raw;
 }
 
-/** V0.goals-client: a goal and every thread it names, as refs. Takes the state's list and the stream's `{ goals }`. */
+/** V0.goals-client, V0.workspace-core: a workspace/goal and every host-local ref it names, as refs. Takes the state's list and the stream's `{ goals }`. */
 export function stampGoals(raw: unknown, host: HostId): unknown {
   const id = (v: unknown) => (typeof v === "string" && v ? ref(host, v) : v);
   const ids = (v: unknown) => (Array.isArray(v) ? v.map(id) : v);
@@ -173,9 +173,17 @@ export function stampGoals(raw: unknown, host: HostId): unknown {
       lead: id(g.lead),
       threads: ids(g.threads),
       projectId: id(g.projectId),
+      ...(g.projects ? { projects: ids(g.projects) } : {}),
+      ...(g.stackId ? { stackId: id(g.stackId) } : {}),
       ...(g.still ? { still: id(g.still) } : {}),
       ...(g.acts ? { acts: list(g.acts, (a) => ({ ...a, thread: id(a.thread) })) } : {}),
-      points: list(g.points, (p) => ({ ...p, open: id(p.open), threads: ids(p.threads), changes: list(p.changes, (c) => ({ ...c, thread: id(c.thread) })) })),
+      points: list(g.points, (p) => ({
+        ...p,
+        open: id(p.open),
+        threads: ids(p.threads),
+        changes: list(p.changes, (c) => ({ ...c, thread: id(c.thread) })),
+        ...(p.runs ? { runs: list(p.runs, (r) => ({ ...r, thread: id(r.thread) })) } : {}),
+      })),
     }));
   if (Array.isArray(raw)) return goals(raw);
   return raw && typeof raw === "object" ? { ...raw, goals: goals((raw as { goals?: unknown }).goals) } : raw;

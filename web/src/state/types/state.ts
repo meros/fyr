@@ -50,6 +50,8 @@ export interface StateDTO {
   projectGroups?: ProjectGroup[];
   /** Decision 0047, V0.project-groups: this host's host-local group provider policies keyed by group id */
   groupProviders?: Record<string, ProviderPolicy>;
+  /** Decision 0054, V0.workspace-core: optional host feature flags for rolling upgrades */
+  capabilities?: { workspaces?: boolean };
 }
 
 export interface CommandReply {

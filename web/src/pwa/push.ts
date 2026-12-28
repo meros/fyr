@@ -95,6 +95,8 @@ interface PushPayload {
   /** V0.client-refs (decision 0031 F15): the thread's host by install id; missing from a front before it */
   host?: string;
   state?: string;
+  /** V0.workspace-core: deep-link path (e.g. "/?ws=<hostId>/<wsId>") for workspace notifications */
+  url?: string;
 }
 
 /** V0.client-refs: the thread a push is about, as the client names it: `<host>/<threadId>`, or the id alone from an
@@ -110,7 +112,16 @@ export function parsePayload(text: string | null | undefined): PushPayload {
 
 function decodePayload(v: unknown): PushPayload | undefined {
   const j = asObject(v);
-  return j && { title: String(j.title || "Fyr"), body: j.body ? String(j.body) : undefined, threadId: j.threadId ? String(j.threadId) : undefined, ...(j.host ? { host: String(j.host) } : {}), state: j.state ? String(j.state) : undefined };
+  return (
+    j && {
+      title: String(j.title || "Fyr"),
+      body: j.body ? String(j.body) : undefined,
+      threadId: j.threadId ? String(j.threadId) : undefined,
+      ...(j.host ? { host: String(j.host) } : {}),
+      state: j.state ? String(j.state) : undefined,
+      ...(j.url ? { url: String(j.url) } : {}),
+    }
+  );
 }
 
 /** The options for showNotification (SPEC 0.5 V0.15, design/mobile rule 12). A question stays on screen until handled. */
@@ -123,7 +134,7 @@ export function notificationOptions(p: PushPayload, now: number): Record<string,
     badge: iconUrl("badge96"),
     // V0.notification-polish: the state it was shown for, so it closes when the thread leaves that state.
     // V0.client-refs: the ref, so the tap opens this host's thread and the app closes it by the id it keeps.
-    data: { threadId: id, state: p.state },
+    data: { threadId: id, state: p.state, ...(p.url ? { url: p.url } : {}) },
     timestamp: now,
     silent: quiet,
     ...(quiet ? {} : { vibrate: [60, 40, 60] }),
@@ -135,6 +146,10 @@ export function notificationOptions(p: PushPayload, now: number): Record<string,
     opts.tag = id;
     opts.renotify = !quiet;
     opts.actions = [{ action: "open", title: p.state === "asking" ? "Answer" : "Open" }];
+  } else if (p.url) {
+    opts.tag = p.url;
+    opts.renotify = !quiet;
+    opts.actions = [{ action: "open", title: "Open" }];
   } else if (p.state === "summary") {
     // Stable tag per summary title so new away/quiet batches replace the prior summary instead of stacking.
     opts.tag = `summary:${p.title || "Fyr"}`;

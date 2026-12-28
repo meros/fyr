@@ -13,6 +13,25 @@ export interface GoalLink {
   off?: boolean;
 }
 
+/** V0.workspace-core: a point proof linked to an owner-approved Run card, keyed by (thread, action). */
+export interface GoalRunLink {
+  thread: string;
+  action: string;
+  linkedAt: string;
+  okAt?: string;
+  off?: boolean;
+}
+
+/** V0.workspace-core: host feature flags advertised in /api/state for rolling upgrades. */
+export interface HostCapabilities {
+  workspaces?: boolean;
+}
+
+export function decodeCapabilities(raw: unknown): HostCapabilities {
+  const c = obj(raw);
+  return c.workspaces === true ? { workspaces: true } : {};
+}
+
 export interface GoalPoint {
   id: string;
   text: string;
@@ -22,6 +41,7 @@ export interface GoalPoint {
   check: boolean;
   tickedAt?: string;
   changes: GoalLink[];
+  runs: GoalRunLink[];
   threads: string[];
   state: PointState;
   /** the thread to open for the point; absent for none */
@@ -61,6 +81,11 @@ export interface Goal {
   title: string;
   /** "owner" once the owner named it; the lead names it before that */
   titleBy?: string;
+  /** V0.workspace-core: ordered host project IDs in scope (refs) */
+  projects: string[];
+  /** V0.workspace-core: optional Stack reference */
+  stackId?: string;
+  /** optional Lead thread ID ("" = owner-led) */
   lead: string;
   threads: string[];
   points: GoalPoint[];
@@ -117,6 +142,11 @@ function decodePoint(raw: unknown): GoalPoint[] {
         const l = obj(c);
         return { thread: str(l.thread), change: str(l.change), ...(str(l.landedAt) ? { landedAt: str(l.landedAt) } : {}), ...(l.off === true ? { off: true } : {}) };
       }),
+      runs: arr<unknown>(p.runs).flatMap((r): GoalRunLink[] => {
+        const l = obj(r);
+        if (!str(l.thread) || !str(l.action)) return [];
+        return [{ thread: str(l.thread), action: str(l.action), linkedAt: str(l.linkedAt), ...(str(l.okAt) ? { okAt: str(l.okAt) } : {}), ...(l.off === true ? { off: true } : {}) }];
+      }),
       threads: strings(p.threads),
       state: (STATES.includes(str(p.state)) ? p.state : "open") as PointState,
       ...(str(p.open) ? { open: str(p.open) } : {}),
@@ -128,19 +158,19 @@ function decodePoint(raw: unknown): GoalPoint[] {
   ];
 }
 
-/** A host's goals from the wire: its state's `goals`, or a frame's `{goals}`. Their thread ids are refs already
- *  (hostfeed.ts stampGoals). What has no id, lead or host is none. */
+/** A host's goals/workspaces from the wire: its state's `goals`, or a frame's `{goals}`. Their thread and project ids
+ *  are refs already (hostfeed.ts stampGoals). Lead is optional ("" = owner-led). What has no id is none. */
 export function decodeGoals(raw: unknown, host: HostId): Goal[] {
   const list = Array.isArray(raw) ? raw : arr<unknown>(obj(raw).goals);
   return list.flatMap((x): Goal[] => {
     const g = obj(x);
     const id = str(g.id);
+    if (!id) return [];
     const lead = str(g.lead);
-    if (!id || !lead) return [];
     const points = arr<unknown>(g.points).flatMap(decodePoint);
     const n = obj(g.needs);
     const on = obj(g.rules);
-    const opt = (k: "titleBy" | "projectId" | "finishedAt") => (str(g[k]) ? { [k]: str(g[k]) } : {});
+    const opt = (k: "titleBy" | "projectId" | "finishedAt" | "stackId") => (str(g[k]) ? { [k]: str(g[k]) } : {});
     return [
       {
         id,
@@ -149,8 +179,10 @@ export function decodeGoals(raw: unknown, host: HostId): Goal[] {
         ...opt("titleBy"),
         ...opt("projectId"),
         ...opt("finishedAt"),
+        ...opt("stackId"),
+        projects: strings(g.projects),
         lead,
-        threads: [...new Set([lead, ...strings(g.threads)])],
+        threads: lead ? [...new Set([lead, ...strings(g.threads)])] : [...new Set(strings(g.threads))],
         points,
         createdAt: str(g.createdAt),
         updatedAt: str(g.updatedAt),

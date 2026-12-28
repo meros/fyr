@@ -286,6 +286,7 @@ var fyrDoing = map[string]string{
 	toolname.ChangeUpdate:  "Updating a change",
 	toolname.FyrState:      "Reading the thread's state",
 	toolname.Goal:          "Working on the goal's list",
+	toolname.Workspace:     "Reading the workspace",
 	toolname.HostSetup:     "Setting up the host",
 	toolname.IssueLink:     "Linking an issue",
 	toolname.KeepProcess:   "Keeping a process running",

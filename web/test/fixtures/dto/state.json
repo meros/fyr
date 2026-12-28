@@ -1211,6 +1211,10 @@
         "id": "x",
         "title": "x",
         "titleBy": "x",
+        "projects": [
+          "x"
+        ],
+        "stackId": "x",
         "lead": "x",
         "threads": [
           "x"
@@ -1227,6 +1231,15 @@
                 "thread": "x",
                 "change": "x",
                 "landedAt": "2026-01-01T00:00:00Z",
+                "off": true
+              }
+            ],
+            "runs": [
+              {
+                "thread": "x",
+                "action": "x",
+                "linkedAt": "2026-01-01T00:00:00Z",
+                "okAt": "2026-01-01T00:00:00Z",
                 "off": true
               }
             ],
@@ -1257,6 +1270,15 @@
                 "thread": "x",
                 "change": "x",
                 "landedAt": "2026-01-01T00:00:00Z",
+                "off": true
+              }
+            ],
+            "runs": [
+              {
+                "thread": "x",
+                "action": "x",
+                "linkedAt": "2026-01-01T00:00:00Z",
+                "okAt": "2026-01-01T00:00:00Z",
                 "off": true
               }
             ],
@@ -1422,6 +1444,9 @@
         "allowPaidFallback": true,
         "strict": true
       }
+    },
+    "capabilities": {
+      "workspaces": true
     }
   },
   "nullable": [
@@ -2058,11 +2083,17 @@
     ".trains",
     ".goals",
     ".goals[].titleBy",
+    ".goals[].projects",
+    ".goals[].stackId",
+    ".goals[].lead",
     ".goals[].points[].check",
     ".goals[].points[].tickedAt",
     ".goals[].points[].changes",
     ".goals[].points[].changes[].landedAt",
     ".goals[].points[].changes[].off",
+    ".goals[].points[].runs",
+    ".goals[].points[].runs[].okAt",
+    ".goals[].points[].runs[].off",
     ".goals[].points[].threads",
     ".goals[].removed",
     ".goals[].removed[].check",
@@ -2070,6 +2101,9 @@
     ".goals[].removed[].changes",
     ".goals[].removed[].changes[].landedAt",
     ".goals[].removed[].changes[].off",
+    ".goals[].removed[].runs",
+    ".goals[].removed[].runs[].okAt",
+    ".goals[].removed[].runs[].off",
     ".goals[].removed[].threads",
     ".goals[].finishedAt",
     ".goals[].notYet",
@@ -2083,6 +2117,9 @@
     ".goals[].points[].changes",
     ".goals[].points[].changes[].landedAt",
     ".goals[].points[].changes[].off",
+    ".goals[].points[].runs",
+    ".goals[].points[].runs[].okAt",
+    ".goals[].points[].runs[].off",
     ".goals[].points[].threads",
     ".goals[].points[].open",
     ".goals[].points[].landed",
@@ -2156,7 +2193,9 @@
     ".groupProviders.*.pickMode",
     ".groupProviders.*.quotaFallback",
     ".groupProviders.*.allowPaidFallback",
-    ".groupProviders.*.strict"
+    ".groupProviders.*.strict",
+    ".capabilities",
+    ".capabilities.workspaces"
   ],
   "zero": {
     "now": "0001-01-01T00:00:00Z",

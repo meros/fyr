@@ -35,7 +35,8 @@ const (
 	ViewState     = "view_state"
 	ViewUnchanged = "view_unchanged"
 	Watch         = "watch"
+	Workspace     = "workspace"
 )
 
 // All is every tool name, as the server lists them (sorted).
-var All = []string{Ask, ChangeList, ChangeOpen, ChangeRequest, ChangeUpdate, FyrState, Goal, HostSetup, IssueLink, KeepProcess, OfferAction, PRCreate, ProjectLearn, ProjectSetup, RunRequest, SettleRequest, Show, ThreadHold, ThreadNew, ThreadRead, ThreadRename, ThreadSend, Threads, ViewPublish, ViewState, ViewUnchanged, Watch}
+var All = []string{Ask, ChangeList, ChangeOpen, ChangeRequest, ChangeUpdate, FyrState, HostSetup, IssueLink, KeepProcess, OfferAction, PRCreate, ProjectLearn, ProjectSetup, RunRequest, SettleRequest, Show, ThreadHold, ThreadNew, ThreadRead, ThreadRename, ThreadSend, Threads, ViewPublish, ViewState, ViewUnchanged, Watch, Workspace}

@@ -333,33 +333,46 @@ func TestGoalRights(t *testing.T) {
 	h.refused(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p2", "thread": "t3"}, "not in this goal")
 }
 
-// SPEC 3.19: a thread is in at most one goal, and deleting one touches no
-// thread.
+// SPEC 3.19, V0.workspace-core: a thread is in at most one open workspace,
+// moving or removing the Lead clears Lead to "" (never auto-promotes), moving
+// the last thread out succeeds cleanly, and deleting a workspace touches no thread.
 func TestGoalThreads(t *testing.T) {
 	h := newGoalHost(t)
 	res := h.ok(FromOwner, KindGoalCreate, Args{"title": "Calm inbox", "lead": "t3", "threads": []any{"t1"}})
 	if len(res.Follow) != 2 || !res.Follow[0].Args.(GoalToldArgs).Wake || res.Follow[1].Args.(GoalToldArgs).Wake {
 		t.Fatalf("follow %+v", res.Follow)
 	}
-	if a := h.gs["goal_a"]; !slices.Equal(a.Threads, []string{"t2"}) || a.Lead != "t2" {
+	// t1 was lead of goal_a; leaving goal_a clears Lead to "" without promoting t2.
+	if a := h.gs["goal_a"]; !slices.Equal(a.Threads, []string{"t2"}) || a.Lead != "" {
 		t.Fatalf("the goal it left: %+v", a)
 	}
 	if GoalOf(h.gs, "t1").ID != "goal_b" {
 		t.Fatal("t1 is not in the new goal")
 	}
-	h.refused(FromOwner, KindGoalThreads, Args{"id": "goal_b", "add": []any{"t2"}}, "without a thread")
-	h.refused(FromOwner, KindGoalThreads, Args{"id": "goal_b", "remove": []any{"t3"}}, "leads the goal")
-	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_b", "lead": "t1"})
+	// Moving the last thread (t2) out of goal_a succeeds cleanly, leaving goal_a open with 0 threads.
+	h.ok(FromOwner, KindGoalThreads, Args{"id": "goal_b", "add": []any{"t2"}})
+	if a := h.gs["goal_a"]; len(a.Threads) != 0 || a.Lead != "" {
+		t.Fatalf("goal_a after last thread left: %+v", a)
+	}
+	// Removing Lead (t3) from goal_b succeeds and clears Lead to "" (never auto-promotes).
 	h.ok(FromOwner, KindGoalThreads, Args{"id": "goal_b", "remove": []any{"t3"}})
-	if GoalOf(h.gs, "t3") != nil {
-		t.Fatal("t3 is still in a goal")
+	if b := h.gs["goal_b"]; b.Lead != "" || GoalOf(h.gs, "t3") != nil {
+		t.Fatalf("goal_b after removing lead: %+v", b)
+	}
+	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_b", "lead": "t1"})
+	if h.gs["goal_b"].Lead != "t1" {
+		t.Fatalf("expected t1 lead: %+v", h.gs["goal_b"])
 	}
 	h.ok(FromOwner, KindGoalFinish, Args{"id": "goal_b"})
 	if GoalOf(h.gs, "t1") != nil {
 		t.Fatal("a finished goal groups nothing")
 	}
-	h.ok(FromOwner, KindGoalThreads, Args{"id": "goal_a", "add": []any{"t1"}})
-	h.refused(FromOwner, KindGoalReopen, Args{"id": "goal_b"}, "in other goals") // its only thread moved on
+	h.ok(FromOwner, KindGoalThreads, Args{"id": "goal_a", "add": []any{"t1", "t2"}})
+	// Reopening goal_b when all its threads moved elsewhere succeeds with 0 threads and Lead == "".
+	h.ok(FromOwner, KindGoalReopen, Args{"id": "goal_b"})
+	if b := h.gs["goal_b"]; b.FinishedAt != nil || len(b.Threads) != 0 || b.Lead != "" {
+		t.Fatalf("reopened goal_b: %+v", b)
+	}
 	if res := h.ok(FromOwner, KindGoalDelete, Args{"id": "goal_a"}); h.gs["goal_a"] != nil || len(res.Follow) != 0 {
 		t.Fatal("delete")
 	}
@@ -423,7 +436,7 @@ func TestGoalUnlinkedPoints(t *testing.T) {
 		t.Fatalf("follow %+v", res.Follow)
 	}
 	what := res.Follow[0].Args.(GoalToldArgs).What
-	for _, w := range []string{"p2", "Ongoing fixes land", "goal {point, change}", "check"} {
+	for _, w := range []string{"p2", "Ongoing fixes land", "workspace {point, change}", "workspace {point, run}", "check"} {
 		if !strings.Contains(what, w) {
 			t.Fatalf("the lead's line lacks %q: %s", w, what)
 		}
@@ -448,5 +461,294 @@ func TestGoalUnlinkedOnTheLeadsSettle(t *testing.T) {
 	h.env.Look("t1").T.SettleAsk = &SettleAsk{At: goalNow, Why: "done"}
 	if got := GoalUnlinked(h.gs["goal_a"], h.env); !slices.Equal(got, []string{"p1"}) {
 		t.Fatalf("unlinked %v, want [p1]", got)
+	}
+}
+
+// V0.workspace-core: owner-led & empty-thread workspaces, optional Lead
+// promotion/demotion, project list updates, project.delete pruning, and
+// 0-point/0-thread ViewGoal invariants.
+func TestWorkspaceCoreInvariants(t *testing.T) {
+	projects := map[string]*Project{
+		"p_wm":  {ID: "p_wm", Name: "acme-wm", Folder: "/srv/acme/acme-wm"},
+		"p_bar": {ID: "p_bar", Name: "acme-bar", Folder: "/srv/acme/acme-bar"},
+	}
+	env := goalEnv(goalThread("t1", func(t *Thread) { t.ProjectID = "p_wm" }), goalThread("t2", func(t *Thread) { t.ProjectID = "p_bar" }))
+	env.Projects = projects
+	h := &goalHost{t: t, gs: map[string]*Goal{}, env: env}
+
+	// Owner-led, 0-thread, multi-project workspace.
+	h.ok(FromOwner, KindGoalCreate, Args{"title": "Protocol v1", "projects": []any{"p_wm", "p_bar"}, "stackId": "stk_1"})
+	g := h.gs["goal_a"]
+	if g.Lead != "" || len(g.Threads) != 0 || !slices.Equal(g.Projects, []string{"p_wm", "p_bar"}) || g.StackID != "stk_1" {
+		t.Fatalf("created workspace: %+v", g)
+	}
+	// Empty open workspace sits in WorkingSec (never SeenSec/Finished) and never offers Finish.
+	v := ViewGoal(g, env)
+	if v.Section != WorkingSec || v.Ready || v.Offer || v.ProjectID != "p_wm" {
+		t.Fatalf("empty open workspace view: section=%s ready=%v offer=%v project=%s", v.Section, v.Ready, v.Offer, v.ProjectID)
+	}
+	if GoalUnlinked(g, env) != nil {
+		t.Fatal("0-point workspace must skip GoalUnlinked")
+	}
+	// Unknown project rejected.
+	h.refused(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "projects": []any{"p_missing"}}, "no project")
+	h.refused(FromAgent, KindGoalUpdate, Args{"id": "goal_a", "projects": []any{"p_bar"}}, "only the owner")
+	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "projects": []any{"p_bar", "p_wm"}})
+	if !slices.Equal(h.gs["goal_a"].Projects, []string{"p_bar", "p_wm"}) {
+		t.Fatalf("projects order: %v", h.gs["goal_a"].Projects)
+	}
+
+	// Add two threads, then explicitly promote t1 from owner-led: seeds t1 with manifest and notifies t2.
+	h.ok(FromOwner, KindGoalThreads, Args{"id": "goal_a", "add": []any{"t1", "t2"}})
+	if h.gs["goal_a"].Lead != "" {
+		t.Fatal("adding threads must never auto-promote Lead")
+	}
+	res := h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "lead": "t1"})
+	if h.gs["goal_a"].Lead != "t1" {
+		t.Fatalf("expected t1 lead: %+v", h.gs["goal_a"])
+	}
+	if len(res.Follow) != 2 {
+		t.Fatalf("expected lead manifest + member notice, got %+v", res.Follow)
+	}
+	leadMsg := res.Follow[0].Args.(GoalToldArgs)
+	if res.Follow[0].Thread != "t1" || leadMsg.Wake || leadMsg.Key != "workspace:members" || !strings.Contains(leadMsg.What, "acme-wm") {
+		t.Fatalf("lead promote notice: %+v", res.Follow[0])
+	}
+	memMsg := res.Follow[1].Args.(GoalToldArgs)
+	if res.Follow[1].Thread != "t2" || memMsg.Wake || memMsg.Key != "workspace:members" {
+		t.Fatalf("member notice: %+v", res.Follow[1])
+	}
+
+	// Explicit demotion via lead: "" and clearLead: true.
+	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "lead": ""})
+	if h.gs["goal_a"].Lead != "" {
+		t.Fatalf("expected lead cleared: %+v", h.gs["goal_a"])
+	}
+	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "lead": "t2"})
+	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "clearLead": true})
+	if h.gs["goal_a"].Lead != "" {
+		t.Fatalf("expected clearLead to demote: %+v", h.gs["goal_a"])
+	}
+
+	// Reopen never auto-promotes Threads[0] when Lead is missing.
+	h.ok(FromOwner, KindGoalUpdate, Args{"id": "goal_a", "lead": "t1"})
+	h.ok(FromOwner, KindGoalFinish, Args{"id": "goal_a"})
+	h.ok(FromOwner, KindGoalCreate, Args{"title": "Other", "lead": "t1"})
+	h.ok(FromOwner, KindGoalReopen, Args{"id": "goal_a"})
+	if g := h.gs["goal_a"]; !slices.Equal(g.Threads, []string{"t2"}) || g.Lead != "" {
+		t.Fatalf("reopen must not promote t2: %+v", g)
+	}
+
+	// PruneGoalProject removes deleted project ID cleanly.
+	pruned := PruneGoalProject(h.gs, "p_bar", goalNow.Add(time.Minute))
+	if got := pruned["goal_a"]; got == nil || !slices.Equal(got.Projects, []string{"p_wm"}) {
+		t.Fatalf("pruned: %+v", pruned)
+	}
+}
+
+// V0.workspace-core: observed non-PR point proofs via owner-approved Run cards
+// (GoalRunLink): awaiting -> PointYours, running -> PointMoving, pass -> PointDone,
+// re-run fail clears OkAt and re-opens, replacement supersedes failed, non-Request rejected.
+func TestGoalRunLinkProofs(t *testing.T) {
+	run1Spec := ActionSpec{ID: "run-1", On: OnThread, Label: "Run", Run: RunScript, Request: true, Command: "make deploy", Why: "Deploy to host-a"}
+	run2Spec := ActionSpec{ID: "run-2", On: OnThread, Label: "Run", Run: RunScript, Request: true, Command: "make deploy-v2", Why: "Deploy fixed build"}
+	chipSpec := ActionSpec{ID: "chip-1", On: OnThread, Label: "Next", Run: RunAgent, Request: false, Prompt: "continue"}
+	t1 := goalThread("t1", func(th *Thread) {
+		th.Offers = []ActionSpec{run1Spec, chipSpec}
+	})
+	recompute := func() {
+		t1.Att = ComputeWith(t1.T, &View{SeenAt: goalNow.Add(time.Hour)}, goalNow, nil)
+	}
+	env := goalEnv(t1)
+	h := &goalHost{t: t, gs: map[string]*Goal{}, env: env}
+	h.ok(FromOwner, KindGoalCreate, Args{"title": "Local deploy", "lead": "t1"})
+	h.ok(FromAgent, KindGoalPoints, points(map[string]any{"text": "Deployed on host-a"}))
+
+	// Anti-gaming: non-Request offer and nonexistent action are refused; both change and run refused.
+	h.refused(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "chip-1"}, "not an owner-approved Run card")
+	h.refused(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "run-99"}, "no Run card")
+	h.refused(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "change": "c1", "run": "run-1"}, "not both")
+
+	// Link run-1 while awaiting owner approval -> PointYours.
+	h.ok(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "run-1"})
+	if st, _ := PointStates(h.gs["goal_a"], env); st[0] != PointYours {
+		t.Fatalf("awaiting approval: got %s, want yours", st[0])
+	}
+
+	// Owner presses Run (running) -> PointMoving.
+	t1.T.Runs = []ActionRun{{On: OnThread, Action: "run-1", Request: true, Running: true, At: goalNow}}
+	recompute()
+	if st, _ := PointStates(h.gs["goal_a"], env); st[0] != PointMoving {
+		t.Fatalf("running: got %s, want moving", st[0])
+	}
+
+	// Run succeeds -> PointDone; GoalRunUpdates persists OkAt.
+	endOK := goalNow.Add(time.Minute)
+	t1.T.Runs[0].Running, t1.T.Runs[0].OK, t1.T.Runs[0].EndedAt = false, true, &endOK
+	recompute()
+	if st, _ := PointStates(h.gs["goal_a"], env); st[0] != PointDone {
+		t.Fatalf("passed: got %s, want done", st[0])
+	}
+	ups := GoalRunUpdates(h.gs["goal_a"], env, endOK)
+	if len(ups["p1"]) != 1 || ups["p1"][0].OkAt == nil {
+		t.Fatalf("GoalRunUpdates pass: %+v", ups)
+	}
+	h.ok(Observer(ObsHost), KindGoalLanded, GoalLandedArgs{Goal: "goal_a", Runs: ups})
+
+	// Cold/trimmed fallback (Runs trimmed, Offers gone): stays PointDone via OkAt.
+	savedRuns, savedOffers := t1.T.Runs, t1.T.Offers
+	t1.T.Runs, t1.T.Offers = nil, nil
+	recompute()
+	if st, _ := PointStates(h.gs["goal_a"], env); st[0] != PointDone {
+		t.Fatalf("cold fallback: got %s, want done", st[0])
+	}
+	t1.T.Runs, t1.T.Offers = savedRuns, savedOffers
+
+	// Re-run fails: live check beats OkAt, point re-opens, and GoalRunUpdates clears OkAt.
+	endFail := goalNow.Add(2 * time.Minute)
+	t1.T.Runs = append(t1.T.Runs, ActionRun{On: OnThread, Action: "run-1", Request: true, Running: false, OK: false, Exit: 1, At: endFail, EndedAt: &endFail})
+	recompute()
+	v := ViewGoal(h.gs["goal_a"], env)
+	if v.Points[0].State != PointOpen || !strings.Contains(v.Points[0].Missing, "Deploy to host-a") {
+		t.Fatalf("re-run fail: state=%s missing=%q", v.Points[0].State, v.Points[0].Missing)
+	}
+	ups = GoalRunUpdates(h.gs["goal_a"], env, endFail)
+	if len(ups["p1"]) != 1 || ups["p1"][0].OkAt != nil {
+		t.Fatalf("GoalRunUpdates fail clear: %+v", ups)
+	}
+	h.ok(Observer(ObsHost), KindGoalLanded, GoalLandedArgs{Goal: "goal_a", Runs: ups})
+	if h.gs["goal_a"].Points[0].Runs[0].OkAt != nil {
+		t.Fatal("OkAt was not cleared")
+	}
+
+	// Replacement Run card (run-2) linked by same thread on same point supersedes failed run-1 cleanly.
+	t1.T.Offers = append(t1.T.Offers, run2Spec)
+	recompute()
+	h.ok(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "run-2"})
+	if rs := h.gs["goal_a"].Points[0].Runs; len(rs) != 1 || rs[0].Action != "run-2" {
+		t.Fatalf("expected failed run-1 superseded by run-2, got %+v", rs)
+	}
+	if st, _ := PointStates(h.gs["goal_a"], env); st[0] != PointYours {
+		t.Fatalf("run-2 awaiting approval: got %s, want yours", st[0])
+	}
+	endOK2 := goalNow.Add(3 * time.Minute)
+	t1.T.Runs = append(t1.T.Runs, ActionRun{On: OnThread, Action: "run-2", Request: true, OK: true, At: endOK2, EndedAt: &endOK2})
+	recompute()
+	if st, _ := PointStates(h.gs["goal_a"], env); st[0] != PointDone {
+		t.Fatalf("run-2 passed: got %s, want done", st[0])
+	}
+
+	// Owner-only off and agent cannot re-link an owner-removed run.
+	h.refused(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "run-2", "off": true}, "only the owner")
+	h.ok(FromOwner, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "run-2", "off": true})
+	h.refused(FromAgent, KindGoalLink, Args{"id": "goal_a", "point": "p1", "thread": "t1", "run": "run-2"}, "took this run off")
+}
+
+// V0.workspace-core: multi-project quiet hours (all projects + open members must
+// be quiet) and priority (max across Projects).
+func TestGoalQuietAndPriority(t *testing.T) {
+	u1 := goalNow.Add(2 * time.Hour)
+	u2 := goalNow.Add(1 * time.Hour)
+	quietMap := map[string]time.Time{"p_wm": u1, "p_bar": u2}
+	projectQuiet := func(pid string) (time.Time, bool) {
+		u, ok := quietMap[pid]
+		return u, ok
+	}
+	g := &Goal{Projects: []string{"p_wm", "p_bar"}, Threads: []string{"t1", "t2"}}
+	settledAt := goalNow
+	env := goalEnv(
+		goalThread("t1", func(th *Thread) { th.ProjectID = "p_wm" }),
+		goalThread("t2", func(th *Thread) { th.ProjectID = "p_active"; th.Settle.At = &settledAt }),
+	)
+	// Both projects quiet, open thread t1 in p_wm, settled thread t2 ignored -> quiet until earliest (u2).
+	if until, ok := GoalQuietUntil(g, env, projectQuiet); !ok || !until.Equal(u2) {
+		t.Fatalf("both quiet: got (%v, %v), want (%v, true)", until, ok, u2)
+	}
+	// If open thread is in an active project -> not quiet.
+	env.Look("t2").T.Settle.At = nil
+	if _, ok := GoalQuietUntil(g, env, projectQuiet); ok {
+		t.Fatal("open member in non-quiet project must make workspace non-quiet")
+	}
+	// If one workspace project is not quiet -> not quiet.
+	delete(quietMap, "p_bar")
+	env.Look("t2").T.Settle.At = &settledAt
+	if _, ok := GoalQuietUntil(g, env, projectQuiet); ok {
+		t.Fatal("one non-quiet workspace project must make workspace non-quiet")
+	}
+	// Empty projects + no open threads -> not quiet.
+	if _, ok := GoalQuietUntil(&Goal{}, env, projectQuiet); ok {
+		t.Fatal("empty workspace must not be quiet")
+	}
+
+	// Priority: max across g.Projects (high > normal > low).
+	prio := map[string]ResolvedProject{
+		"p_low":    {Priority: PriorityLow},
+		"p_normal": {Priority: ""},
+		"p_high":   {Priority: PriorityHigh},
+	}
+	res := func(pid string) ResolvedProject { return prio[pid] }
+	if got := GoalPriority(&Goal{Projects: []string{"p_low"}}, res); got != PriorityLow {
+		t.Fatalf("low: %q", got)
+	}
+	if got := GoalPriority(&Goal{Projects: []string{"p_low", "p_normal"}}, res); got != "" {
+		t.Fatalf("low+normal: %q", got)
+	}
+	if got := GoalPriority(&Goal{Projects: []string{"p_low", "p_high", "p_normal"}}, res); got != PriorityHigh {
+		t.Fatalf("low+high+normal: %q", got)
+	}
+	if got := GoalPriority(&Goal{}, res); got != "" {
+		t.Fatalf("empty: %q", got)
+	}
+}
+
+// V0.workspace-core: static Project Directory prompt and live WorkspaceText manifest.
+func TestWorkspaceDirectoryAndManifest(t *testing.T) {
+	projects := map[string]*Project{
+		"p_wm":  {ID: "p_wm", Name: "acme-wm", Folder: "/srv/acme/acme-wm"},
+		"p_bar": {ID: "p_bar", Name: "acme-bar", Folder: "/srv/acme/acme-bar"},
+	}
+	ch := prChange("c_1", PhaseReview, PROpen)
+	ch.Branch = "feat/proto"
+	ch.Workspace = &Workspace{Repo: "github.com/acme/acme-wm", Path: "/srv/acme/acme-wm/.claude/worktrees/proto", Branch: "feat/proto", Head: "abcdef1234567890"}
+	ch.Revisions = []Revision{{ID: "abcdef1234567890", Summary: "2 commits ahead of main"}}
+	ch.Conditions = []Condition{
+		{Type: CondClean, Status: CondPending, Reason: "1 file changed, not committed"},
+		{Type: CondChecks, Status: CondOK},
+	}
+	t1 := goalThread("t1", func(th *Thread) {
+		th.ProjectID = "p_wm"
+		th.Title = "WM frame parser"
+		th.Changes = []Change{ch}
+		th.Offers = []ActionSpec{{ID: "run-1", On: OnThread, Request: true, Command: "make test-local", Why: "Run local smoke test"}}
+	})
+	g := &Goal{
+		ID:       "goal_ws1",
+		Title:    "Protocol v1",
+		Projects: []string{"p_wm", "p_bar"},
+		Threads:  []string{"t1"},
+		Points:   []GoalPoint{{ID: "p1", Text: "Smoke test green", Runs: []GoalRunLink{{Thread: "t1", Action: "run-1", LinkedAt: goalNow}}}},
+	}
+	dir := WorkspaceDirectoryPrompt(g, "p_wm", projects)
+	for _, want := range []string{`Workspace "Protocol v1" spans:`, "acme-wm (p_wm): /srv/acme/acme-wm (this thread's folder)", "acme-bar (p_bar): /srv/acme/acme-bar", "workspace {}", "project_learn", "thread_new"} {
+		if !strings.Contains(dir, want) {
+			t.Fatalf("directory prompt missing %q:\n%s", want, dir)
+		}
+	}
+	env := goalEnv(t1)
+	env.Projects = projects
+	manifest := WorkspaceText(g, "t1", env)
+	for _, want := range []string{
+		`workspace "Protocol v1"`, "owner-led",
+		"acme-wm (p_wm): /srv/acme/acme-wm", "acme-bar (p_bar): /srv/acme/acme-bar",
+		"t1", "WM frame parser", "[project acme-wm]",
+		"t1/c_1", "project=acme-wm", "repo=github.com/acme/acme-wm", "branch=feat/proto",
+		"worktree=/srv/acme/acme-wm/.claude/worktrees/proto", "head=abcdef123456",
+		"ahead=2 commits ahead of main", "dirty=1 file changed, not committed",
+		"phase=review", "pr=https://github.com/acme/api/pull/1", "checks=ok",
+		`why="Run local smoke test"`, `cmd="make test-local"`,
+	} {
+		if !strings.Contains(manifest, want) {
+			t.Fatalf("manifest missing %q:\n%s", want, manifest)
+		}
 	}
 }
