@@ -34,6 +34,8 @@ func changeListTool(h Host) mcp.Tool {
 			core.Change
 			// the owner parked it (Not now).
 			Note string `json:"note,omitempty"`
+			// in is the thread whose merge asks the line reads.
+			in *core.Thread
 		}
 		if id := a.ID; id != "" {
 			c := core.FindChange(&t, id)
@@ -68,7 +70,7 @@ func changeListTool(h Host) mcp.Tool {
 						}
 						seen[c.ID] = true
 					}
-					r := row{Change: c.Change}
+					r := row{Change: c.Change, in: d.Thread}
 					if d.ID != th {
 						r.Thread = d.ID + " " + d.Title
 					}
@@ -77,7 +79,7 @@ func changeListTool(h Host) mcp.Tool {
 			}
 		} else {
 			for _, c := range t.Changes {
-				rows = append(rows, row{Change: c})
+				rows = append(rows, row{Change: c, in: &t})
 			}
 		}
 		if len(rows) == 0 {
@@ -94,7 +96,7 @@ func changeListTool(h Host) mcp.Tool {
 				hidden++
 				continue
 			}
-			l := core.ChangeLine(c)
+			l := core.ChangeLine(rows[i].in, c)
 			if rows[i].Thread != "" {
 				l += " · thread " + core.TruncHead(rows[i].Thread, 60)
 			}

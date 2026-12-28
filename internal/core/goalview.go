@@ -957,6 +957,9 @@ func formatWorkspaceChange(threadID string, t *Thread, c *Change, deps []GoalDep
 		}
 		parts = append(parts, ch)
 	}
+	if w := heldText(t, c); w != "" {
+		parts = append(parts, "mergeAsk=held("+w+")")
+	}
 	var afters []string
 	for _, d := range deps {
 		if d.From.Thread == threadID && d.From.Change == c.ID {
