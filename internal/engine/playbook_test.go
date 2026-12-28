@@ -416,3 +416,109 @@ func TestPlaybookPromptAndAutoExpiry(t *testing.T) {
 		t.Fatalf("expected stale suggestion pruned, got %+v", p.Playbook)
 	}
 }
+
+// V0.multi-repo-hygiene: e.projectForChange resolves the target project by
+// Workspace.Path (longest folder prefix) or repo remote before falling back
+// to t.ProjectID, driving probes, stage moments and then: "<stage>".
+func TestProjectForChangeCrossRepoProbesMomentsAndThen(t *testing.T) {
+	t.Parallel()
+	h := setupHarness(t)
+	wmDir := filepath.Join(h.dir, "acme-wm")
+	barDir := filepath.Join(h.dir, "acme-bar")
+	os.MkdirAll(filepath.Join(wmDir, ".git"), 0o755)
+	os.MkdirAll(filepath.Join(barDir, ".git"), 0o755)
+	os.WriteFile(filepath.Join(wmDir, ".git", "config"), []byte("[remote \"origin\"]\n\turl = git@github.com:acme/wm.git\n"), 0o644)
+	os.WriteFile(filepath.Join(barDir, ".git", "config"), []byte("[remote \"origin\"]\n\turl = https://github.com/acme/bar.git\n"), 0o644)
+
+	wmID := newProject(t, h, core.Args{"name": "acme-wm", "folder": wmDir})
+	barID := newProject(t, h, core.Args{"name": "acme-bar", "folder": barDir})
+
+	for _, a := range []core.Args{
+		{"id": wmID, "slot": "stage", "name": "wm-dev", "probe": "wm-probe {sha}", "url": "https://wm.example.com"},
+		{"id": wmID, "slot": "stage", "name": "wm-dev", "allow": true},
+		{"id": barID, "slot": "stage", "name": "bar-staging", "probe": "bar-probe {sha}", "url": "https://bar.example.com", "ownerChecks": true},
+		{"id": barID, "slot": "stage", "name": "bar-staging", "allow": true},
+	} {
+		if r := h.cmd(core.KindProjectLearn, "", a); !r.OK {
+			t.Fatalf("learn %v: %+v", a, r)
+		}
+	}
+
+	// Thread lives in acme-wm, so t.ProjectID == wmID.
+	th := h.cmd("thread.create", "", core.Args{"cwd": wmDir, "text": "multi-repo work"}).ThreadID
+	// Also test a thread with no project at all.
+	scratchDir := filepath.Join(h.dir, "scratch")
+	os.MkdirAll(scratchDir, 0o755)
+	scratchTh := h.cmd("thread.create", "", core.Args{"cwd": scratchDir, "text": "scratch multi-repo"}).ThreadID
+
+	// 1. Cross-repo change matched by Workspace.Path on th (in acme-wm).
+	barPR := "https://github.com/acme/bar/pull/12"
+	coretest.Patch(h.e, th, func(x *core.Thread, now time.Time) []core.Event {
+		c, _, _ := core.OpenChange(x, core.ChangeOpen{
+			Key: "acme-bar:feat/x", Kind: core.KindCode, Title: "Bar fix", Branch: "feat/x",
+			Workspace: &core.Workspace{Path: filepath.Join(barDir, ".claude", "worktrees", "feat-x"), Repo: "github.com/acme/bar", Branch: "feat/x"},
+		}, core.ByAgent, now)
+		_ = c
+		core.PRObserved(x, core.PR{URL: barPR, Repo: "acme/bar", Number: 12, Branch: "feat/x", State: "OPEN", Checks: core.ChecksPass, Head: "aaaa1111", MergeState: "CLEAN", CheckedAt: &now}, now)
+		return nil
+	})
+	// thenStage validates against acme-bar's playbook, NOT acme-wm's!
+	if out, isErr := callAs(t, h.e, th, "change_request", map[string]any{"change": barPR, "ask": "merge", "then": "wm-dev"}); !isErr || !strings.Contains(out, "bar-staging") {
+		t.Fatalf("expected wm-dev rejected with bar-staging listed, got isErr=%v out=%q", isErr, out)
+	}
+	if out, isErr := callAs(t, h.e, th, "change_request", map[string]any{"change": barPR, "ask": "merge", "then": "bar-staging"}); isErr {
+		t.Fatalf("expected bar-staging accepted for acme-bar PR, got: %q", out)
+	}
+
+	// 2. Cross-repo change matched by git remote (no Workspace.Path) on scratchTh (ProjectID == "").
+	barPR2 := "https://github.com/acme/bar/pull/13"
+	coretest.Patch(h.e, scratchTh, func(x *core.Thread, now time.Time) []core.Event {
+		core.PRObserved(x, core.PR{URL: barPR2, Repo: "acme/bar", Number: 13, State: "OPEN", Checks: "pass", Head: "bbbb2222"}, now)
+		core.PRObserved(x, core.PR{URL: barPR2, Repo: "acme/bar", Number: 13, State: "MERGED", Checks: "pass", MergeSHA: probeSHA, MergedAt: &now}, now)
+		return nil
+	})
+	// Merge barPR on th too.
+	coretest.Patch(h.e, th, func(x *core.Thread, now time.Time) []core.Event {
+		core.PRObserved(x, core.PR{URL: barPR, Repo: "acme/bar", Number: 12, Branch: "feat/x", State: "MERGED", Checks: core.ChecksPass, MergeSHA: probeSHA, MergedAt: &now, CheckedAt: &now}, now)
+		return nil
+	})
+
+	// Both changes keep their deploy watch when GitHub reports no deployment (hasProbes uses projectForChange).
+	PRWatch{E: h.e}.ObserveDeploy(th, firstChange(h, th).ID, core.DeployObs{None: true})
+	PRWatch{E: h.e}.ObserveDeploy(scratchTh, firstChange(h, scratchTh).ID, core.DeployObs{None: true})
+
+	var mu sync.Mutex
+	var ran []string
+	h.e.RunProbe = func(_ context.Context, dir, script string) (string, int, error) {
+		mu.Lock()
+		ran = append(ran, filepath.Base(dir)+":"+script)
+		mu.Unlock()
+		return "", 0, nil
+	}
+	h.e.SetNow(func() time.Time { return time.Now().Add(2 * time.Minute) })
+	if n := h.e.ProbeOnce(context.Background()); n != 2 {
+		t.Fatalf("expected 2 probes (both acme-bar), ran %d: %v", n, ran)
+	}
+	for _, r := range ran {
+		if r != "acme-bar:bar-probe "+probeSHA {
+			t.Fatalf("wrong probe/dir ran: %v", ran)
+		}
+	}
+	// Both threads got the acme-bar ownerChecks stage moment question card!
+	for _, id := range []string{th, scratchTh} {
+		x, _ := h.e.Thread(id)
+		if !slices.ContainsFunc(x.Decisions, func(d core.Decision) bool { return d.Kind == core.DecisionAsk }) {
+			t.Fatalf("thread %s missing bar-staging owner check moment: %+v", id, x.Decisions)
+		}
+	}
+
+	// 3. Fallback: an unmatched change on th resolves to t.ProjectID (acme-wm).
+	otherPR := "https://github.com/acme/other/pull/99"
+	coretest.Patch(h.e, th, func(x *core.Thread, now time.Time) []core.Event {
+		core.PRObserved(x, core.PR{URL: otherPR, Repo: "acme/other", Number: 99, State: "OPEN", Checks: core.ChecksPass, Head: "cccc3333", MergeState: "CLEAN", CheckedAt: &now}, now)
+		return nil
+	})
+	if out, isErr := callAs(t, h.e, th, "change_request", map[string]any{"change": otherPR, "ask": "merge", "then": "wm-dev"}); isErr {
+		t.Fatalf("fallback to t.ProjectID failed: %q", out)
+	}
+}

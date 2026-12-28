@@ -100,3 +100,45 @@ func TestMakeWorktree(t *testing.T) {
 		t.Fatalf("outside git: %v", err)
 	}
 }
+
+// V0.multi-repo-hygiene: goal-namespaced worktrees live at
+// <worktreeDir>/<ns>-<branchSlug>, and MakeWorktree refuses to silently hand
+// out a worktree owned by another active thread while staying idempotent for
+// the same thread.
+func TestMakeWorktreeNamespaceAndCollision(t *testing.T) {
+	work, _ := gitRepo(t)
+	ctx := context.Background()
+
+	ws, err := MakeWorktree(ctx, WorktreeReq{Dir: work, Branch: "feat/style", Namespace: "a1b2c3d4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(work, ".claude", "worktrees", "a1b2c3d4-feat-style")
+	if ws.Path != want || !ws.MadeByFyr {
+		t.Fatalf("namespaced worktree: got %+v want path %s", ws, want)
+	}
+
+	// Another active thread owning ws.Path must be rejected with a clear error.
+	_, err = MakeWorktree(ctx, WorktreeReq{
+		Dir:       work,
+		Branch:    "feat/style",
+		Namespace: "deadbeef",
+		OwnedByOther: func(p string) bool {
+			return filepath.Clean(p) == filepath.Clean(ws.Path)
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "already checked out by another thread") {
+		t.Fatalf("expected collision error, got: %v", err)
+	}
+
+	// Same thread (OwnedByOther returns false) remains idempotent.
+	same, err := MakeWorktree(ctx, WorktreeReq{
+		Dir:          work,
+		Branch:       "feat/style",
+		Namespace:    "a1b2c3d4",
+		OwnedByOther: func(string) bool { return false },
+	})
+	if err != nil || same.Path != ws.Path || same.MadeByFyr {
+		t.Fatalf("idempotent re-open: %+v %v", same, err)
+	}
+}

@@ -87,11 +87,11 @@
       "name": "change_list"
     },
     {
-      "description": "Start a code change in its own git worktree (workspace: true, branch, repo?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask.",
+      "description": "Start a code change in its own git worktree (worktree: true, branch, repo?, project?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask.",
       "inputSchema": {
         "properties": {
           "after": {
-            "description": "Changes this one builds on (a stack), by id or key. With workspace, the new branch starts from the first one's branch.",
+            "description": "Changes this one builds on (a stack), by id or key. With worktree, the new branch starts from the first one's branch.",
             "items": {
               "type": "string"
             },
@@ -120,8 +120,12 @@
             "description": "A GitHub PR URL; Fyr watches its checks and reviews.",
             "type": "string"
           },
+          "project": {
+            "description": "With worktree: a project name or id on this host whose folder is the target repo (alternative to repo).",
+            "type": "string"
+          },
           "repo": {
-            "description": "With workspace: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder.",
+            "description": "With worktree: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder.",
             "type": "string"
           },
           "revision": {
@@ -155,8 +159,8 @@
             "description": "One line for the owner: what changes.",
             "type": "string"
           },
-          "workspace": {
-            "description": "true: Fyr makes a git worktree of repo on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change.",
+          "worktree": {
+            "description": "true: Fyr makes a git worktree of repo (or project) on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change.",
             "type": "boolean"
           }
         },
@@ -922,11 +926,11 @@
       "name": "thread_hold"
     },
     {
-      "description": "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
+      "description": "Start a new Fyr thread (a separate agent session) in a folder or project with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
       "inputSchema": {
         "properties": {
           "cwd": {
-            "description": "The folder to work in (absolute path).",
+            "description": "The folder to work in (absolute path). Required unless project is given.",
             "type": "string"
           },
           "model": {
@@ -935,6 +939,10 @@
           },
           "point": {
             "description": "When this thread is in a goal: the id of the point the new thread works on.",
+            "type": "string"
+          },
+          "project": {
+            "description": "Optional: a project name or id on this host; resolves cwd from its folder and applies its provider policy and playbook.",
             "type": "string"
           },
           "separate": {
@@ -951,7 +959,6 @@
           }
         },
         "required": [
-          "cwd",
           "text"
         ],
         "type": "object"

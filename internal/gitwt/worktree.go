@@ -27,28 +27,40 @@ const WorktreeDir = ".claude/worktrees"
 
 // WorktreeReq asks for a worktree of the repo at Dir on Branch. From is the
 // branch to start a new branch from (the change it builds on); "" starts it
-// from the repo's default branch on origin.
+// from the repo's default branch on origin. Namespace optionally prefixes the
+// worktree folder name ("<namespace>-<branchSlug>") so parallel goals do not
+// share a path. OwnedByOther, when set, refuses silent reuse of an existing
+// worktree owned by another active thread (V0.multi-repo-hygiene).
 type WorktreeReq struct {
 	Dir, Branch, From string
+	Namespace         string
+	OwnedByOther      func(path string) bool
 }
 
 var unsafeSlug = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
-// worktreeName is a folder name for branch: "feat/x" is "feat-x".
-func worktreeName(branch string) string {
+// worktreeName is a folder name for branch, optionally prefixed with ns:
+// "feat/x" is "feat-x"; with ns "a1b2c3d4" it is "a1b2c3d4-feat-x".
+func worktreeName(ns, branch string) string {
 	s := strings.Trim(unsafeSlug.ReplaceAllString(strings.ReplaceAll(branch, "/", "-"), "-"), "-.")
 	if s == "" {
 		s = "change"
+	}
+	ns = strings.Trim(unsafeSlug.ReplaceAllString(strings.ReplaceAll(ns, "/", "-"), "-"), "-.")
+	if ns != "" {
+		return ns + "-" + s
 	}
 	return s
 }
 
 // MakeWorktree gives the change a worktree of the repo at r.Dir on
 // r.Branch. When the branch is already checked out in a worktree, that one
-// is returned and Fyr did not make it (MadeByFyr false). Otherwise a new
-// worktree goes at <main checkout>/.claude/worktrees/<branch>: on the branch
-// when it exists, else on a new branch from r.From or origin's default
-// branch, with no upstream so a plain push never goes to the base.
+// is returned and Fyr did not make it (MadeByFyr false), unless OwnedByOther
+// reports it is owned by another active thread (in which case MakeWorktree
+// returns an error instead of handing two agents the same directory).
+// Otherwise a new worktree goes at <main checkout>/.claude/worktrees/<name>:
+// on the branch when it exists, else on a new branch from r.From or origin's
+// default branch, with no upstream so a plain push never goes to the base.
 //
 // it returns once the checkout is there, also while the
 // repo's post-checkout hook still runs (HookRunning), and a call that gave up
@@ -76,12 +88,15 @@ func MakeWorktree(ctx context.Context, r WorktreeReq) (core.Workspace, error) {
 	if u, err := run(main, "remote", "get-url", "origin"); err == nil && u != "" {
 		ws.Repo = NormalizeRemote(u)
 	}
-	path := filepath.Join(main, WorktreeDir, worktreeName(branch))
+	path := filepath.Join(main, WorktreeDir, worktreeName(r.Namespace, branch))
 	if a := unclaimed(path, branch); a != nil {
 		return a.wait(ctx)
 	}
-	if path := checkedOut(ctx, main, branch); path != "" {
-		ws.Path = path
+	if existing := checkedOut(ctx, main, branch); existing != "" {
+		if r.OwnedByOther != nil && r.OwnedByOther(existing) {
+			return core.Workspace{}, fmt.Errorf("branch %q is already checked out by another thread; use a distinct branch name", branch)
+		}
+		ws.Path = existing
 		return ws, nil
 	}
 	if _, err := os.Stat(path); err == nil {

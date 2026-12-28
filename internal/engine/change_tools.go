@@ -40,7 +40,7 @@ const changeRef = "The change: its id (c_…), its key, its PR URL, owner/repo#N
 
 // The tool descriptions of decision 0024 section 7 (code changes only).
 const (
-	ChangeOpenDesc    = "Start a code change in its own git worktree (workspace: true, branch, repo?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask."
+	ChangeOpenDesc    = "Start a code change in its own git worktree (worktree: true, branch, repo?, project?, after?): Fyr makes the worktree, returns its path and watches it. Or give Fyr a card for a code change it cannot see by itself: a branch you pushed some other way, or a PR you did not open with gh pr create. Fyr makes cards for your pushes and PRs itself. The same key, PR or branch returns the same change. Only code: a write the owner must approve (an apply, a deploy, a migration) is run_request; a document or a design to approve is ask."
 	ChangeUpdateDesc  = "Tell Fyr what only you know about a code change. Send only what changed; send nothing when nothing moved. Fyr reads PR state, checks, reviews, conflicts and the pushed head itself; if you send one of these, Fyr replies with the value it reads. abandoned takes the card off the board."
 	ChangeRequestDesc = "Ask the owner for an effect Fyr runs: the one way to ask for a merge or a Fyr deploy. It returns at once; the answer comes later as a [Fyr] line. The same open ask made again returns the one already open. ask \"merge\" {change: the change, or the PR URL, args?: {method: squash|merge|rebase, head?: <commit SHA, default the head Fyr reads now>, sensitive?: <why, in a few words>, done?: <what you did for its precondition, with proof>}}: ask right after you push; Fyr shows the ask to the owner when CI is green on that head, closes it and tells you when CI fails or GitHub cannot merge, and merges the head the owner saw; never run gh pr merge. Give sensitive (for example \"promotes to production\") when the merge needs the owner's deliberate press, such as a production promotion, a migration or a release: Fyr then never merges it by the repo's auto-merge setting and shows the reason in red; a PR with the GitHub label \"sensitive\" counts the same. A merge you mark sensitive also needs done: do its precondition first (a backup, a migration check; run_request when the owner must run it), then ask with done saying what you did and its proof, for example \"DB backup taken: Run card <id> exited 0\"; without done Fyr refuses the ask and shows nothing. With a merge ask give brief, so the owner can decide from the card alone: what (one line in the owner's terms, not the code's), risk (low, medium or high) and riskWhy (one line), lookAt (1-3 places in the diff worth reading: file, lines, why; Fyr folds those hunks into the card), verified (what you actually ran: the tests, the app locally, dev) and evidence (attachments from show, for a UI change before/after shots: label \"before\" or \"after\", pair \"desktop\" or \"phone\"). Fyr adds what it reads itself (CI, review, diff size, kinds of files, sensitive paths): do not repeat those. A low risk brief makes a one-line card; asking again with a newer brief updates the open card. Every merge ask requires exactly one post-merge intent: settle: true when the PR is your last work and nothing is left once it lands (Fyr then does what settle_request would when it lands, and does not wake you for the merge's success; a merge that fails, is declined or closes on red CI or a review still wakes you and drops it); then: \"<stage>\" (a stage of the project's playbook) when your next step after the merge is a check on that stage (the merge's success does not wake you, and Fyr wakes you once when the change reaches the stage, fails there, or after 1 h; a merge that does not happen drops it and wakes you as before); or after: \"<short next step>\" when you have concrete follow-up work right after the PR lands (for example \"cut release tag and verify next build\" or \"open cleanup PR\"; Fyr wakes you on merge and shows why the thread stays open). A declined merge says why: Not yet (wait for the owner or a new head) or a change the owner wants (make it, then ask again on the new head); never post a card or ask after a decline to ask why. ask \"fyr.deploy\" {args: {} or {dir: <Fyr checkout>, tests?: true}}, only from a thread on Fyr's own repo, no change needed: Fyr updates itself when CI publishes a green commit on main, so do not ask after a merge; args {} installs the newest CI release now; dir builds that checkout and switches to it to try it, which waits for the owner's press."
 	PRCreateDesc      = "Open a GitHub pull request for a pushed branch in this thread's repo or one of its change worktrees, and link it to the change card immediately. Preferred over shelling out to gh pr create (never blocked by CLI permission classifiers and needs no temp files). Call change_request {change, ask: \"merge\", settle: true} (or then / after) right after when the PR is ready to merge."
@@ -82,9 +82,11 @@ type changeOpenArgs struct {
 	Branch    string        `json:"branch" desc:"The git branch. A branch or a pr is required."`
 	PR        string        `json:"pr" desc:"A GitHub PR URL; Fyr watches its checks and reviews."`
 	Group     string        `json:"group" desc:"A name shared by changes that belong together, for example one feature across several repos."`
-	After     []string      `json:"after" desc:"Changes this one builds on (a stack), by id or key. With workspace, the new branch starts from the first one's branch."`
-	Workspace bool          `json:"workspace" desc:"true: Fyr makes a git worktree of repo on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change."`
-	Repo      string        `json:"repo" desc:"With workspace: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder."`
+	After     []string      `json:"after" desc:"Changes this one builds on (a stack), by id or key. With worktree, the new branch starts from the first one's branch."`
+	Worktree  bool          `json:"worktree" desc:"true: Fyr makes a git worktree of repo (or project) on branch for this change and returns its path. Work there, and give that path to a subagent that works on the change."`
+	Workspace bool          `json:"workspace" mcp:"hidden"`
+	Repo      string        `json:"repo" desc:"With worktree: the folder of the repo, absolute or relative to the thread's folder. Default: the thread's folder."`
+	Project   string        `json:"project" desc:"With worktree: a project name or id on this host whose folder is the target repo (alternative to repo)."`
 	Revision  *revisionArgs `json:"revision"`
 }
 
@@ -137,9 +139,20 @@ func (e *Engine) changeTools(s *mcp.Server) {
 				o.Key = core.PRKey(prRepo, prN)
 			}
 		}
-		if a.Workspace {
-			if err := e.openWorkspace(ctx, th, a.Repo, &o); err != nil {
+		wantWorktree := a.Worktree || a.Workspace
+		if wantWorktree {
+			if err := e.openWorkspace(ctx, th, a.Repo, a.Project, &o); err != nil {
 				return "", err
+			}
+		} else if a.Project != "" || a.Repo != "" {
+			if t, ok := e.Thread(th); ok {
+				dir, err := resolveChangeDir(e, t.Cwd, a.Repo, a.Project)
+				if err != nil {
+					return "", err
+				}
+				if o.Key == "" && o.Branch != "" {
+					o.Key = defaultChangeKey(&t, dir, a.Repo, a.Project, o.Branch)
+				}
 			}
 		}
 		r, err := e.changeInput(th, core.KindChangeOpen, core.ChangeOpenArgs{Open: o, PR: pr})
@@ -155,7 +168,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			verb = "Found"
 		}
 		out := fmt.Sprintf("%s change %s %q · %s. Fyr shows it in the thread's Changes tab. Report what only you know with change_update, and ask the owner with change_request.", verb, c.ID, c.Title, phaseText(c))
-		if a.Workspace && c.Workspace != nil {
+		if wantWorktree && c.Workspace != nil {
 			out += " " + workspaceText(c.Workspace)
 		}
 		return out, nil
@@ -174,7 +187,7 @@ func (e *Engine) changeTools(s *mcp.Server) {
 			e.readPRForMergeAsk(ctx, th)
 		}
 		settle := a.Settle
-		then, err := e.thenStage(th, a.Then)
+		then, err := e.thenStage(th, a.Change, a.Then)
 		if err != nil {
 			return "", err
 		}
@@ -542,35 +555,38 @@ func (e *Engine) heldReply(th, id string) string {
 	return ""
 }
 
-// openWorkspace makes the worktree of change_open {workspace: true}
-// (decision 0019) and puts it on o. The branch is
-// required; the key defaults to it. A change of the thread with this key
-// that already has a worktree keeps it. With after, a new branch starts from
-// the branch of the first change it builds on.
-func (e *Engine) openWorkspace(ctx context.Context, th, repo string, o *core.ChangeOpen) error {
+// openWorkspace makes the worktree of change_open {worktree: true}
+// (decision 0019, V0.multi-repo-hygiene) and puts it on o. The branch is
+// required; when repo/project is given or the thread already has a code
+// change in another repo, key defaults to "<repoBase>:<branch>" so parallel
+// repos with the same branch name never collide. A change of the thread with
+// this key that already has a worktree keeps it. With after, a new branch
+// starts from the branch of the first change it builds on.
+func (e *Engine) openWorkspace(ctx context.Context, th, repo, project string, o *core.ChangeOpen) error {
 	if o.Branch == "" {
-		return errors.New("workspace needs the branch to make, for example \"feat/retry\"")
+		return errors.New("worktree needs the branch to make, for example \"feat/retry\"")
 	}
 	if o.Kind != "" && o.Kind != core.KindCode {
-		return errors.New("workspace is for a code change")
-	}
-	if o.Key == "" {
-		o.Key = o.Branch
+		return errors.New("worktree is for a code change")
 	}
 	t, ok := e.Thread(th)
 	if !ok {
 		return core.NoChange(o.Key)
 	}
+	dir, err := resolveChangeDir(e, t.Cwd, repo, project)
+	if err != nil {
+		return err
+	}
+	if o.Key == "" {
+		if existing := findChangeInRepo(&t, dir, o.Branch); existing != nil {
+			o.Key = existing.Key
+		} else {
+			o.Key = defaultChangeKey(&t, dir, repo, project, o.Branch)
+		}
+	}
 	if c := core.FindChange(&t, o.Key); c != nil && c.Workspace != nil && c.Workspace.Path != "" {
 		if _, err := os.Stat(c.Workspace.Path); err == nil {
 			return nil
-		}
-	}
-	dir := t.Cwd
-	if repo != "" {
-		dir = repo
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(t.Cwd, repo)
 		}
 	}
 	from := ""
@@ -584,7 +600,13 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo string, o *core.Cha
 		}
 		from = b.Branch
 	}
-	ws, err := makeWorktree(e.Place.In(ctx), dir, o.Branch, from)
+	ns := ""
+	if g := e.goalOf(th); g != nil {
+		ns = goalShort(g.ID)
+	}
+	ws, err := makeWorktree(e.Place.In(ctx), dir, o.Branch, from, ns, func(path string) bool {
+		return worktreeOwnedByOther(e, th, path)
+	})
 	if err != nil {
 		return err
 	}
@@ -593,6 +615,135 @@ func (e *Engine) openWorkspace(ctx context.Context, th, repo string, o *core.Cha
 		o.Targets = append(o.Targets, "repo:"+ws.Repo)
 	}
 	return nil
+}
+
+// resolveChangeDir resolves the target repository folder for change_open from
+// project (name or id) and/or repo (absolute or relative), defaulting to cwd.
+func resolveChangeDir(e *Engine, cwd, repo, project string) (string, error) {
+	dir := cwd
+	if project != "" {
+		p, ok := e.findProject(project)
+		if !ok {
+			return "", fmt.Errorf("no project %q on this host", project)
+		}
+		if p.Folder == "" {
+			return "", fmt.Errorf("project %q has no folder", p.Name)
+		}
+		dir = p.Folder
+		if repo != "" {
+			if filepath.IsAbs(repo) {
+				dir = repo
+			} else {
+				dir = filepath.Join(p.Folder, repo)
+			}
+		}
+	} else if repo != "" {
+		dir = repo
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(cwd, repo)
+		}
+	}
+	return filepath.Clean(dir), nil
+}
+
+// canonicalDir resolves symlinks where possible so paths from git worktree
+// list match thread folders and stored worktree paths.
+func canonicalDir(p string) string {
+	p = filepath.Clean(p)
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
+}
+
+// repoRoot returns the main checkout root for p (stripping /.claude/worktrees/...
+// when p is a Fyr worktree).
+func repoRoot(p string) string {
+	p = canonicalDir(p)
+	slash := filepath.ToSlash(p)
+	if i := strings.Index(slash, "/.claude/worktrees/"); i >= 0 {
+		return filepath.FromSlash(slash[:i])
+	}
+	return p
+}
+
+// threadHasOtherRepo reports whether t already tracks a non-ended code change
+// in a different repository root than dir.
+func threadHasOtherRepo(t *core.Thread, dir string) bool {
+	want := repoRoot(dir)
+	for i := range t.Changes {
+		c := &t.Changes[i]
+		if c.Kind != core.KindCode || c.Phase.Ended() || c.IsDone() {
+			continue
+		}
+		if c.Workspace != nil && c.Workspace.Path != "" && repoRoot(c.Workspace.Path) != want {
+			return true
+		}
+	}
+	return false
+}
+
+// findChangeInRepo finds an existing non-ended code change of t on branch in
+// the same repository root as dir, so idempotent re-calls keep the original key.
+func findChangeInRepo(t *core.Thread, dir, branch string) *core.Change {
+	want := repoRoot(dir)
+	for i := range t.Changes {
+		c := &t.Changes[i]
+		if c.Kind == core.KindCode && c.Branch == branch && !c.Phase.Ended() && !c.IsDone() &&
+			c.Workspace != nil && c.Workspace.Path != "" && repoRoot(c.Workspace.Path) == want {
+			return c
+		}
+	}
+	return nil
+}
+
+// defaultChangeKey computes the default key for a change when the caller left
+// key empty: "<repoBase>:<branch>" whenever repo/project was specified or the
+// thread already has a code change in another repo, else bare branch.
+func defaultChangeKey(t *core.Thread, dir, repo, project, branch string) string {
+	if branch == "" {
+		return ""
+	}
+	if repo != "" || project != "" || threadHasOtherRepo(t, dir) {
+		if base := filepath.Base(filepath.Clean(dir)); base != "" && base != "." && base != string(filepath.Separator) {
+			return base + ":" + branch
+		}
+	}
+	return branch
+}
+
+// goalShort is a short folder-safe prefix derived from a goal id.
+func goalShort(id string) string {
+	s := strings.TrimPrefix(strings.TrimPrefix(id, "goal_"), "ws_")
+	if len(s) > 8 {
+		s = s[:8]
+	}
+	return s
+}
+
+// worktreeOwnedByOther reports whether path is the working directory or an
+// active change worktree of another non-asleep thread on this host.
+func worktreeOwnedByOther(e *Engine, self, path string) bool {
+	if path == "" {
+		return false
+	}
+	want := canonicalDir(path)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for id, t := range e.threads {
+		if id == self || t.Asleep() {
+			continue
+		}
+		if t.Cwd != "" && canonicalDir(t.Cwd) == want {
+			return true
+		}
+		for _, c := range t.Changes {
+			if c.Workspace != nil && c.Workspace.Path != "" && !c.IsDone() && !c.Phase.Ended() && canonicalDir(c.Workspace.Path) == want {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // workspaceText tells the agent where to work.
@@ -661,10 +812,10 @@ func settleNote(settle bool) string {
 	return " When it lands Fyr acts as if you called settle_request, and the merge's success does not wake you; a failed, declined or closed merge still does. Do not call settle_request for it."
 }
 
-// thenStage resolves change_request's then against the thread's project's
-// playbook: nil for none, an error naming the stages
-// for an unknown one.
-func (e *Engine) thenStage(th, name string) (*core.ThenOnLand, error) {
+// thenStage resolves change_request's then against the change's project's
+// playbook (falling back to the thread's project): nil for none, an error
+// naming the stages for an unknown one (V0.multi-repo-hygiene).
+func (e *Engine) thenStage(th, changeRef, name string) (*core.ThenOnLand, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, nil
@@ -673,7 +824,18 @@ func (e *Engine) thenStage(th, name string) (*core.ThenOnLand, error) {
 	defer e.mu.Unlock()
 	var p *core.Project
 	if t := e.threads[th]; t != nil {
-		p = e.projects[t.ProjectID]
+		var c *core.Change
+		if changeRef != "" {
+			c = core.FindChange(t, changeRef)
+			if c == nil {
+				if u, ok := core.CanonicalPR(changeRef); ok {
+					if repo, _, _ := core.ParsePR(u); repo != "" {
+						c = &core.Change{PR: &core.PR{Repo: repo}}
+					}
+				}
+			}
+		}
+		p = e.projectForChange(t, c)
 	}
 	var names []string
 	for _, s := range p.Stages() {

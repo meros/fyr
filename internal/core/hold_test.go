@@ -177,3 +177,93 @@ func TestStopAskOnce(t *testing.T) {
 		t.Fatal("asked a thread on hold")
 	}
 }
+
+// V0.multi-repo-hygiene: stop.ask is suppressed for the lead of an open
+// multi-thread goal and for a member of an open goal asked by another thread
+// that holds an unpushed local branch, while Claims(t) stays pure over one Thread.
+func TestStopAskGuardForGoalsAndLocalBranches(t *testing.T) {
+	t.Parallel()
+	endWithGoal := func(th *Thread, g *Goal) bool {
+		th.Running = true
+		after, _, res, err := ReduceIn(Env{Goal: g}, th, &View{User: Owner, Entity: th.ID},
+			Input{Source: Observer(ObsProcess), Kind: KindRunEnded, Args: RunEndedArgs{}}, at(2))
+		if err != nil {
+			t.Fatalf("ReduceIn: %v", err)
+		}
+		asked := false
+		for _, e := range res.Events {
+			if e.Type == EventStopAsk {
+				asked = true
+			}
+		}
+		if !asked && len(Claims(after, at(2), nil)) != 0 {
+			t.Fatalf("Claims(t) should stay pure and empty on suppressed thread, got %+v", Claims(after, at(2), nil))
+		}
+		return asked
+	}
+
+	openMulti := &Goal{ID: "goal_1", Lead: "t_lead", Threads: []string{"t_lead", "t_w1"}}
+	openSingle := &Goal{ID: "goal_2", Lead: "t_lead", Threads: []string{"t_lead"}}
+	fin := at(1)
+	finishedMulti := &Goal{ID: "goal_3", Lead: "t_lead", Threads: []string{"t_lead", "t_w1"}, FinishedAt: &fin}
+
+	// Lead of an open goal with >1 thread: suppressed.
+	if endWithGoal(&Thread{ID: "t_lead", AskedByAgent: true}, openMulti) {
+		t.Fatal("asked the lead of an open multi-thread goal")
+	}
+	// Lead of a single-thread goal: still asked.
+	if !endWithGoal(&Thread{ID: "t_lead", AskedByAgent: true}, openSingle) {
+		t.Fatal("suppressed lead of a single-thread goal")
+	}
+	// Lead of a finished goal: still asked.
+	if !endWithGoal(&Thread{ID: "t_lead", AskedByAgent: true}, finishedMulti) {
+		t.Fatal("suppressed lead of a finished goal")
+	}
+
+	// Worker in an open goal with an open local branch (openBranch): suppressed.
+	workerOpenBranch := &Thread{
+		ID: "t_w1", AskedByAgent: true,
+		Refs:    []Ref{{ID: "c_rec", Branch: "feat/x"}},
+		Changes: []Change{{ID: "c_1", Key: "feat/x", Kind: KindCode, Branch: "feat/x", Phase: PhaseWorking, Observed: "c_rec"}},
+	}
+	if endWithGoal(workerOpenBranch, openMulti) {
+		t.Fatal("asked a goal worker holding an open local branch")
+	}
+
+	// Worker in an open goal with a PR plus new unpushed commits (CondPushed pending): suppressed.
+	workerUnpushed := &Thread{
+		ID: "t_w1", AskedByAgent: true,
+		Changes: []Change{{
+			ID: "c_1", Key: "feat/x", Kind: KindCode, Branch: "feat/x", Phase: PhaseReview,
+			PR:         &PR{URL: "https://github.com/acme/wm/pull/1", State: "OPEN"},
+			Conditions: []Condition{{Type: CondPushed, Status: CondPending, Reason: "2 commits not pushed"}},
+		}},
+	}
+	if endWithGoal(workerUnpushed, openMulti) {
+		t.Fatal("asked a goal worker with unpushed commits")
+	}
+
+	// Worker in an open goal with an unfollowed active branch ref: suppressed.
+	workerUnfollowedRef := &Thread{
+		ID: "t_w1", AskedByAgent: true,
+		Refs: []Ref{{ID: "c_rec", Branch: "feat/x"}},
+	}
+	if endWithGoal(workerUnfollowedRef, openMulti) {
+		t.Fatal("asked a goal worker with an unfollowed active branch ref")
+	}
+
+	// Worker in an open goal with NO unpushed local branch: still asked.
+	if !endWithGoal(&Thread{ID: "t_w1", AskedByAgent: true}, openMulti) {
+		t.Fatal("suppressed a goal worker with no local branch")
+	}
+
+	// Standalone thread (no goal) with an open local branch: still asked.
+	standalone := &Thread{
+		ID: "t_solo", AskedByAgent: true,
+		Refs:    []Ref{{ID: "c_rec", Branch: "feat/x"}},
+		Changes: []Change{{ID: "c_1", Key: "feat/x", Kind: KindCode, Branch: "feat/x", Phase: PhaseWorking, Observed: "c_rec"}},
+	}
+	if !endWithGoal(standalone, nil) {
+		t.Fatal("suppressed a standalone thread outside any goal")
+	}
+}

@@ -87,20 +87,24 @@ func threadRenameTool(h Host) mcp.Tool {
 
 func threadNewTool(h Host) mcp.Tool {
 	type args struct {
-		Cwd      string `json:"cwd" mcp:"required,raw" desc:"The folder to work in (absolute path)."`
+		Cwd      string `json:"cwd" mcp:"raw" desc:"The folder to work in (absolute path). Required unless project is given."`
+		Project  string `json:"project" desc:"Optional: a project name or id on this host; resolves cwd from its folder and applies its provider policy and playbook."`
 		Text     string `json:"text" mcp:"required,raw" desc:"The first message: a full brief."`
 		Title    string `json:"title" mcp:"raw" desc:"A short title."`
 		Model    string `json:"model" mcp:"raw" desc:"Optional model id."`
 		Point    string `json:"point" desc:"When this thread is in a goal: the id of the point the new thread works on."`
 		Separate bool   `json:"separate" desc:"The work does not belong to this thread's goal. Without it the new thread joins the goal."`
 	}
-	return mcp.Typed(toolname.ThreadNew, "Start a new Fyr thread (a separate agent session) in a folder with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
+	return mcp.Typed(toolname.ThreadNew, "Start a new Fyr thread (a separate agent session) in a folder or project with a first message, for work that should run on its own. The user sees it in the inbox, marked as started by this thread. When it continues this thread's work, give its changes this work's change group or after. At most 12 an hour.",
 		func(_ context.Context, self string, a args) (string, error) {
 			if strings.TrimSpace(a.Text) == "" { // empty-thread start is the owner's only; an agent's thread carries its brief
 				return "", errors.New("text is required: the new thread's first message, a full brief")
 			}
+			if strings.TrimSpace(a.Cwd) == "" && a.Project == "" {
+				return "", errors.New("cwd or project is required")
+			}
 			args := core.Args{}
-			for k, v := range map[string]string{"cwd": a.Cwd, "text": a.Text, "title": a.Title, "model": a.Model} {
+			for k, v := range map[string]string{"cwd": a.Cwd, "project": a.Project, "text": a.Text, "title": a.Title, "model": a.Model} {
 				if v != "" {
 					args[k] = v
 				}

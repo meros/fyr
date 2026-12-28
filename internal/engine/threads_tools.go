@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -236,7 +237,40 @@ func (e *Engine) MakeTitle(id string) (string, error) { return e.makeTitle(id, f
 
 // StartThread starts a thread for an agent's thread_new: within the limit of
 // 12 an hour, as a child of self, in self's goal on point when joinGoal.
+// When args names project (name or id), cwd is resolved from that project's
+// folder so the target project's provider policy, playbook and settings apply
+// automatically (V0.multi-repo-hygiene).
 func (e *Engine) StartThread(self string, args core.Args, joinGoal bool, point string) (string, error) {
+	if proj := strings.TrimSpace(args.Str("project")); proj != "" {
+		delete(args, "project")
+		p, ok := e.findProject(proj)
+		if !ok {
+			return "", fmt.Errorf("no project %q on this host", proj)
+		}
+		if p.Folder == "" {
+			return "", fmt.Errorf("project %q has no folder", p.Name)
+		}
+		cwd := strings.TrimSpace(args.Str("cwd"))
+		switch {
+		case cwd == "":
+			args["cwd"] = p.Folder
+		case !filepath.IsAbs(cwd):
+			joined := filepath.Clean(filepath.Join(p.Folder, cwd))
+			if !core.Covers(p.Folder, joined) {
+				return "", fmt.Errorf("cwd %q is outside project %q's folder %q", cwd, p.Name, p.Folder)
+			}
+			args["cwd"] = joined
+		default:
+			clean := filepath.Clean(cwd)
+			if !core.Covers(p.Folder, clean) {
+				return "", fmt.Errorf("cwd %q is outside project %q's folder %q", cwd, p.Name, p.Folder)
+			}
+			args["cwd"] = clean
+		}
+	}
+	if strings.TrimSpace(args.Str("cwd")) == "" {
+		return "", errors.New("cwd or project is required")
+	}
 	if !e.newLimit.allow(self, e.Now()) {
 		return "", errors.New("limit: 12 new threads an hour per thread")
 	}
