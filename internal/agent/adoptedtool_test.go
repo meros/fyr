@@ -86,13 +86,7 @@ func adoptRunning(t *testing.T, conv core.Conversation) (*Manager, *session) {
 		Runner:   rc,
 		Prompt:   "-",
 	})
-	t.Cleanup(func() {
-		if c, err := rc.Attach("t1-proc"); err == nil {
-			c.Kill()
-			c.Forget()
-		}
-		m.StopAll()
-	})
+	t.Cleanup(func() { stopAdopted(m, rc) })
 	m.Adopt(procs)
 	m.mu.Lock()
 	s := m.sessions["t1"]

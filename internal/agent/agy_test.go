@@ -181,11 +181,33 @@ func (a *reattachStubAdapter) Reattach(p runner.Pipe, state cli.ReattachState, _
 	a.got = state
 	a.queue = append([]cli.QueuedMessage(nil), state.Queued...)
 	a.mu.Unlock()
-	return &reattachStubSession{
+	s := &reattachStubSession{
 		stubSession: stubSession{out: make(chan cli.Batch, 16), done: make(chan struct{})},
 		p:           p,
 		a:           a,
-	}, nil
+	}
+	// As a real adapter: the session ends when its pipe does (the process
+	// exits, or fyrd lets go of it). Without it StopAll waited its whole grace
+	// of 5 s for the reader of every adopted session (V0.agent-tests-fast).
+	go func() {
+		defer s.Close()
+		for {
+			if _, _, err := p.ReadLine(); err != nil {
+				return
+			}
+		}
+	}()
+	return s, nil
+}
+
+// stopAdopted ends m, which lets go of the adopted process t1-proc, and then
+// the process. In this order the process's end is not a crash to m.
+func stopAdopted(m *Manager, rc *runner.Client) {
+	m.StopAll()
+	if c, err := rc.Attach("t1-proc"); err == nil {
+		c.Kill()
+		c.Forget()
+	}
 }
 
 type reattachStubSession struct {
@@ -266,13 +288,7 @@ func TestAttachPassesQueuedOutboxToReattach(t *testing.T) {
 		Runner:   rc,
 		Prompt:   "-",
 	})
-	t.Cleanup(func() {
-		if c, err := rc.Attach("t1-proc"); err == nil {
-			c.Kill()
-			c.Forget()
-		}
-		m.StopAll()
-	})
+	t.Cleanup(func() { stopAdopted(m, rc) })
 
 	m.Adopt(procs)
 
@@ -351,13 +367,7 @@ func TestAttachPassesTheMCPAllowlistToReattach(t *testing.T) {
 				Runner:   rc,
 				Prompt:   "-",
 			})
-			t.Cleanup(func() {
-				if c, err := rc.Attach("t1-proc"); err == nil {
-					c.Kill()
-					c.Forget()
-				}
-				m.StopAll()
-			})
+			t.Cleanup(func() { stopAdopted(m, rc) })
 			m.Adopt(procs)
 
 			ad.mu.Lock()
@@ -467,13 +477,7 @@ func TestAttachPassesConfigDirAndRunningTasksToReattach(t *testing.T) {
 		Runner:   rc,
 		Prompt:   "-",
 	})
-	t.Cleanup(func() {
-		if c, err := rc.Attach("t1-proc"); err == nil {
-			c.Kill()
-			c.Forget()
-		}
-		m.StopAll()
-	})
+	t.Cleanup(func() { stopAdopted(m, rc) })
 	m.Adopt(procs)
 
 	ad.mu.Lock()

@@ -52,13 +52,7 @@ func TestReattachedBackgroundCountFollowsEndedTask(t *testing.T) {
 		Runner:   rc,
 		Prompt:   "-",
 	})
-	t.Cleanup(func() {
-		if c, err := rc.Attach("t1-proc"); err == nil {
-			c.Kill()
-			c.Forget()
-		}
-		m.StopAll()
-	})
+	t.Cleanup(func() { stopAdopted(m, rc) })
 	m.Adopt(procs)
 
 	m.mu.Lock()
