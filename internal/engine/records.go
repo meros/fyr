@@ -26,7 +26,7 @@ import (
 // GitReader reads checkouts for the git observer. defaultGitReader (git_adapter.go) reads with git.
 type GitReader interface {
 	Facts(dir string) core.GitFacts
-	End(dir, branch, base, lastHead string) (gone, merged, known bool)
+	End(dir, branch, base, lastHead string, since time.Time) (gone, merged, known bool)
 }
 
 func (e *Engine) git() GitReader {
@@ -341,16 +341,30 @@ func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
 
 // observeGit is the git observer after a run (EffectGit, #35). It checks
 // whether the branches of the in-flight records the thread references
-// merged or went, then lands the facts of the thread's folder (read by the
-// agent manager) and of each workspace of its in-flight changes. A folder
-// that is not a checkout yields nothing.
+// merged or went, and those of its own changes that no record follows
+// (V0.landed-by-proof), then lands the facts of the thread's folder (read by
+// the agent manager) and of each workspace of its in-flight changes. A folder
+// that is not a checkout yields nothing. A cold thread (the git pass) is read
+// from the store, and warms only when a fact moves it.
 func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
-	type check struct{ id, path, alt, repo, branch, base, head string }
+	type check struct {
+		id, path, alt, repo, branch, base, head string
+		since                                   time.Time
+	}
 	e.mu.Lock()
 	t := e.threads[threadID]
 	if t == nil {
+		cold := e.cold[threadID] != nil
 		e.mu.Unlock()
-		return
+		if !cold {
+			return
+		}
+		st, _, _, ok := e.whole(threadID)
+		if !ok {
+			return
+		}
+		e.mu.Lock()
+		t = st // read only
 	}
 	cwd := t.Cwd
 	var paths []string
@@ -370,7 +384,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		if ref.Ended || rec == nil || !rec.Phase.InFlight() || rec.Workspace == nil || rec.Workspace.Path == "" {
 			continue
 		}
-		k := check{id: rec.ID, path: rec.Workspace.Path, branch: rec.Branch, base: rec.Workspace.Base}
+		k := check{id: rec.ID, path: rec.Workspace.Path, branch: rec.Branch, base: rec.Workspace.Base, since: rec.CreatedAt}
 		// the head Fyr saw ahead of the base, not
 		// the checkout's head: a branch never ahead has nothing to merge.
 		if n := len(rec.Revisions); n > 0 {
@@ -389,6 +403,26 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		checks = append(checks, k)
 		merged[rec.ID] = e.prMerged(rec)
 	}
+	// the thread's own changes that no record follows: read in their
+	// worktree, else in the thread's folder when it is a checkout of the
+	// same repo.
+	var own []check
+	endsGone := core.EndsGone(t)
+	for i := range t.Changes {
+		c := &t.Changes[i]
+		if !core.BranchEndable(t, c) {
+			continue
+		}
+		k := check{id: c.ID, branch: c.Branch, since: c.CreatedAt}
+		if w := c.Workspace; w != nil {
+			k.path, k.base, k.repo = w.Path, w.Base, w.Repo
+		}
+		if n := len(c.Revisions); n > 0 {
+			k.head = c.Revisions[n-1].ID
+		}
+		k.alt = cwd
+		own = append(own, k)
+	}
 	e.mu.Unlock()
 	git, src := e.git(), core.Observer(core.ObsGit)
 	land := func(kind string, args any) {
@@ -403,7 +437,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		land(core.KindChangeObserved, core.ChangeObservedArgs{Before: rec, After: *rec})
 	}
 	for _, k := range checks {
-		gone, isMerged, known := git.End(k.path, k.branch, k.base, k.head)
+		gone, isMerged, known := git.End(k.path, k.branch, k.base, k.head, k.since)
 		if !known && folder == nil && k.repo != "" {
 			if cwdFacts == nil {
 				f := git.Facts(cwd)
@@ -414,13 +448,25 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 			}
 		}
 		if !known && k.alt != "" && k.alt != k.path {
-			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head)
+			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head, k.since)
 		}
 		if !known {
 			continue
 		}
 		if m := isMerged || merged[k.id]; m || gone {
 			land(core.KindGitEnded, core.GitEnd{Change: k.id, Merged: m})
+		}
+	}
+	for _, k := range own {
+		gone, isMerged, known := false, false, false
+		if k.path != "" {
+			gone, isMerged, known = git.End(k.path, k.branch, k.base, k.head, k.since)
+		}
+		if !known && k.alt != "" && k.alt != k.path && sameRepoAt(git, k.alt, k.repo) {
+			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head, k.since)
+		}
+		if known && (isMerged || gone && endsGone) {
+			land(core.KindChangeBranchEnded, core.BranchEnd{Change: k.id, Merged: isMerged})
 		}
 	}
 	seen := map[string]bool{cwd: true}
@@ -489,12 +535,16 @@ func sameJSON(a, b any) bool {
 // the goals that are not finished.
 var GoalGitEvery = 5 * time.Minute
 
-// sweepGoalGit is the goal pass: a member of a
-// goal that is not finished may have settled before its branch merged (by
-// the lead, or a Run card), and git is read only after a thread's run. At
-// most every GoalGitEvery it reads git for each whole member that
-// references a host record still in flight with a folder. A cold member is
-// read when it warms. Tick runs it off its own goroutine, one pass at a time.
+// sweepGoalGit is the git pass: git is read only after a thread's run, so a
+// thread that stopped before its branch merged or went is never read again.
+// A member of a goal that is not finished may have settled before its branch
+// merged (by the lead, or a Run card); a settled thread's changes stayed
+// working for good (V0.landed-by-proof). At most every GoalGitEvery it reads
+// git for each goal member and each settled thread that is not archived,
+// cold ones included, that references a host record still in flight with a
+// folder or has a change of its own only git can end. A cold thread warms
+// only when a fact moves it. Tick runs it off its own goroutine, one pass at
+// a time.
 func (e *Engine) sweepGoalGit() {
 	e.mu.Lock()
 	now := e.Now()
@@ -504,25 +554,55 @@ func (e *Engine) sweepGoalGit() {
 	}
 	e.goalGitAt = now
 	var ids []string
+	add := func(id string, t *core.Thread) {
+		if t != nil && t.ArchivedAt == nil && !slices.Contains(ids, id) && e.awaitsGitLocked(t) {
+			ids = append(ids, id)
+		}
+	}
 	for _, g := range e.goals {
 		if g.FinishedAt != nil {
 			continue
 		}
 		for _, id := range g.Threads {
-			if t := e.threads[id]; t != nil && !slices.Contains(ids, id) && e.awaitsGitLocked(t) {
-				ids = append(ids, id)
-			}
+			add(id, e.threads[id])
+		}
+	}
+	for id, t := range e.threads {
+		if core.EndsGone(t) {
+			add(id, t)
+		}
+	}
+	for id, r := range e.cold { // a row keeps its changes and references
+		if core.EndsGone(r.t) {
+			add(id, r.t)
 		}
 	}
 	e.mu.Unlock()
+	sort.Strings(ids)
 	for _, id := range ids {
 		e.observeGit(id, nil)
 	}
 }
 
+// sameRepoAt reports that the checkout at dir is of repo: its remote's name,
+// or its folder when the repo had no remote (change_open names it so).
+func sameRepoAt(git GitReader, dir, repo string) bool {
+	if repo == "" {
+		return false
+	}
+	f := git.Facts(dir)
+	return f.Repo == repo || strings.TrimSuffix(cmp.Or(f.Path, dir), "/") == strings.TrimSuffix(repo, "/")
+}
+
 // awaitsGitLocked reports a reference of t to a host record still in flight
-// whose branch git can read. Call it with e.mu held.
+// whose branch git can read, or a change of t's own that only git can end
+// (core.BranchEndable). Call it with e.mu held.
 func (e *Engine) awaitsGitLocked(t *core.Thread) bool {
+	for i := range t.Changes {
+		if core.BranchEndable(t, &t.Changes[i]) {
+			return true
+		}
+	}
 	return slices.ContainsFunc(t.Refs, func(ref core.Ref) bool {
 		rec := e.records[ref.ID]
 		return !ref.Ended && rec != nil && rec.Phase.InFlight() && rec.Workspace != nil && rec.Workspace.Path != ""

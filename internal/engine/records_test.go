@@ -28,7 +28,7 @@ func (g *fakeGit) Facts(dir string) core.GitFacts {
 	return g.facts[dir]
 }
 
-func (g *fakeGit) End(dir, branch, _, _ string) (bool, bool, bool) {
+func (g *fakeGit) End(dir, branch, _, _ string, _ time.Time) (bool, bool, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.unknown[dir] {

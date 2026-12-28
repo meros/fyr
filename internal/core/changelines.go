@@ -13,9 +13,10 @@ const ListCap = 4000
 
 // ListedOpen reports whether a change is open for change_list, fyr_state,
 // handover and compaction: it has not ended and is not at
-// landed or live, or it has a failed condition while landed or live.
+// landed or live, or it has a failed condition while landed or live. A
+// change the owner marked done is not open (V0.landed-by-proof).
 func ListedOpen(c *Change) bool {
-	if c.Phase.Ended() {
+	if c.Phase.Ended() || c.MarkedDone() {
 		return false
 	}
 	if c.Phase != PhaseLanded && c.Phase != PhaseLive {
