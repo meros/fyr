@@ -91,6 +91,42 @@ export function FsButton({ onPress }: { onPress(): void }) {
   );
 }
 
+/** How long a frame back from full screen takes no pointer: past the browser's own way out, which gives no last event. */
+const INPUT_REST_MS = 300;
+
+/**
+ * V0.fullscreen-press-routing: Chrome (seen in 159) sometimes keeps sending clicks by the full-screen layout after the
+ * frame went back to its card, although it draws the thread: a press on a visible button did nothing until the frame
+ * moved. A repaint does not help; a change of the area where the frame takes input does. So once full screen ended, the
+ * frame takes no pointer for a moment and then takes it again. Nothing moves and nothing is drawn differently.
+ */
+function useInputAreaResent(on: boolean, frame: { current: HTMLIFrameElement | null }) {
+  const was = useRef(false);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    const left = was.current && !on;
+    was.current = on;
+    if (!left || !el) return;
+    el.style.pointerEvents = "none";
+    let timer = 0;
+    // Counted from the last sign of the way out: the browser's full screen gone, then the window back at its size.
+    const arm = () => {
+      clearTimeout(timer);
+      if (!document.fullscreenElement) timer = window.setTimeout(stop, INPUT_REST_MS);
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      document.removeEventListener("fullscreenchange", arm);
+      window.removeEventListener("resize", arm);
+      el.style.pointerEvents = "";
+    };
+    document.addEventListener("fullscreenchange", arm);
+    window.addEventListener("resize", arm);
+    arm();
+    return stop;
+  }, [on, frame]);
+}
+
 /**
  * V0.165: an HTML page (a preview or the live view) full screen in place: the same frame, so it does not reload and
  * the live view's bridge keeps working. V0.viewer-zoom: it zooms as a browser zooms a page (pinch, ctrl+wheel, double
@@ -99,6 +135,7 @@ export function FsButton({ onPress }: { onPress(): void }) {
 export function useFrameFullscreen(box: { current: HTMLElement | null }, frame: { current: HTMLIFrameElement | null }, stage: { current: HTMLElement | null }) {
   const [on, setOn] = useState(false);
   const leave = useLayer(on, () => setOn(false));
+  useInputAreaResent(on, frame);
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
   const z = useFrameZoom(frame, stage, on, () => leaveRef.current());
