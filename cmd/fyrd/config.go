@@ -86,8 +86,9 @@ type config struct {
 	IdleStopMinutes int    `json:"idleStopMinutes"`
 	// UpdateRepo is where auto-update reads releases (decision 0027);
 	// empty is meros/fyr. UpdateQuietMinutes is how long `deployable` must
-	// stay put before a host installs it (#153); 0 is 10. UpdateEveryMinutes
-	// is how often a host reads it; 0 is 60. UpdateKey is the base64
+	// stay put before a host installs it (#153); 0 is 1. UpdateEveryMinutes
+	// is how often a host reads it; 0 is 1 on main and 60 on the other
+	// channels. UpdateKey is the base64
 	// ed25519 public key a release must be signed with; empty is the
 	// built-in release.PublicKey (a fork signs with
 	// its own). UpdateChannel is "main" (follow `deployable`; empty is main),

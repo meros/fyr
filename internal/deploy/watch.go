@@ -19,10 +19,11 @@ import (
 // Watcher polls deployable and starts the release install.
 type Watcher struct {
 	D *Deployer
-	// Every is the poll interval; 0 is DefaultEvery. A release seen between
+	// Every is the poll interval; 0 is DefaultEvery on main and VersionsEvery
+	// on the other channels. A release seen between
 	// polls is installed when its quiet period ends, not at the next poll.
 	Every time.Duration
-	// Quiet is how long deployable must stay put; nil or 0 is 10 minutes.
+	// Quiet is how long deployable must stay put; nil or 0 is DefaultQuiet.
 	Quiet func() time.Duration
 	// On reports the owner's Auto-update setting; nil is on.
 	On func() bool
@@ -65,16 +66,35 @@ func (w *Watcher) kicks() chan struct{} {
 	return w.kick
 }
 
-// DefaultEvery is how often a host reads deployable: hourly, which is
-// GitHub's API at a rate no one notices and a release a host or two hours
-// old at most.
-const DefaultEvery = time.Hour
+const (
+	// DefaultEvery is how often a host on main reads deployable: a git
+	// ls-remote, which costs no GitHub API call.
+	DefaultEvery = time.Minute
+	// VersionsEvery is how often a host on stable or a pinned version looks:
+	// listing the releases is an API call, and an anonymous host has 60 an hour.
+	VersionsEvery = time.Hour
+	// DefaultQuiet folds merges that land together into one restart.
+	DefaultQuiet = time.Minute
+)
 
 func (w *Watcher) every() time.Duration {
 	if w.Every > 0 {
 		return w.Every
 	}
+	if w.D != nil && w.D.Releases != nil && w.D.Releases.channel() != ChannelMain {
+		return VersionsEvery
+	}
 	return DefaultEvery
+}
+
+// next is how long Run waits for its next read: every, doubled for each read
+// in a row that failed, up to an hour.
+func (w *Watcher) next() time.Duration {
+	d := w.every()
+	for i := 0; i < w.errs && d < time.Hour; i++ {
+		d = min(2*d, time.Hour)
+	}
+	return d
 }
 
 // Run polls until ctx ends.
@@ -82,7 +102,7 @@ func (w *Watcher) Run(ctx context.Context) {
 	kick := w.kicks()
 	for {
 		w.Step(ctx)
-		next := w.every()
+		next := w.next()
 		if d := w.untilDue(); d > 0 && d < next {
 			next = d
 		}
@@ -119,7 +139,7 @@ func (w *Watcher) quiet() time.Duration {
 	if w.Quiet != nil && w.Quiet() > 0 {
 		return w.Quiet()
 	}
-	return 10 * time.Minute
+	return DefaultQuiet
 }
 
 func (w *Watcher) now() time.Time {
@@ -139,7 +159,7 @@ func (w *Watcher) Step(ctx context.Context) {
 	sha, err := d.Releases.Deployable(rctx)
 	cancel()
 	if err != nil {
-		if w.errs++; w.errs == 1 || w.errs%max(1, int(time.Hour/w.every())) == 0 { // once, then hourly
+		if w.errs++; w.errs == 1 || w.next() >= time.Hour { // once, then hourly
 			log.Printf("update: %v", err)
 		}
 		return

@@ -259,7 +259,7 @@ func TestWatcherWaitsForQuiet(t *testing.T) {
 	if len(started) != 0 {
 		t.Fatal("installed before the quiet period")
 	}
-	now = now.Add(11 * time.Minute)
+	now = now.Add(DefaultQuiet + time.Second)
 	w.Step(context.Background())
 	w.Step(context.Background())
 	if len(started) != 1 || started[0] != relSHA {
@@ -267,21 +267,21 @@ func TestWatcherWaitsForQuiet(t *testing.T) {
 	}
 }
 
-// Polls are hourly, so a release seen between them wakes the watcher when
-// its quiet period ends instead of waiting for the next poll.
+// A release seen between two polls wakes the watcher when its quiet period
+// ends instead of waiting for the next poll.
 func TestWatcherWakesWhenTheQuietEnds(t *testing.T) {
 	d, _, _ := newDeployer(t, "")
 	d.Releases = fakeReleases(t, relSHA, false)
 	now := time.Now()
 	w := &Watcher{D: d, Now: func() time.Time { return now }, Start: func(string) {}}
-	if w.every() != time.Hour || w.untilDue() != 0 {
+	if w.every() != time.Minute || w.untilDue() != 0 {
 		t.Fatalf("every %v, due %v before any release", w.every(), w.untilDue())
 	}
 	w.Step(context.Background())
-	if got := w.untilDue(); got != 10*time.Minute+time.Second {
+	if got := w.untilDue(); got != DefaultQuiet+time.Second {
 		t.Fatalf("due in %v, want the quiet period", got)
 	}
-	now = now.Add(11 * time.Minute)
+	now = now.Add(DefaultQuiet + time.Second)
 	if got := w.untilDue(); got != 0 {
 		t.Fatalf("due in %v after the quiet period", got)
 	}
@@ -300,12 +300,70 @@ func TestSummarySaysWhenTheWaitingReleaseIsDue(t *testing.T) {
 		t.Fatal("due before any release was seen")
 	}
 	w.Step(context.Background())
-	if got := d.Summary().Due; !got.Equal(now.Add(10 * time.Minute)) {
-		t.Fatalf("due %v, want the end of the quiet period %v", got, now.Add(10*time.Minute))
+	if got := d.Summary().Due; !got.Equal(now.Add(DefaultQuiet)) {
+		t.Fatalf("due %v, want the end of the quiet period %v", got, now.Add(DefaultQuiet))
 	}
 	d.DB.SetKV("live_commit", relSHA)
 	if got := d.Summary().Due; !got.IsZero() {
 		t.Fatalf("due %v while the release runs", got)
+	}
+}
+
+// V0.fast-to-installed: only main is read each minute (git, no API call);
+// a host on versions asks the API, so hourly. Failed reads back off to an hour.
+func TestWatcherPace(t *testing.T) {
+	t.Parallel()
+	pace := func(channel string) time.Duration {
+		return (&Watcher{D: &Deployer{Releases: &Releases{Channel: channel}}}).next()
+	}
+	for channel, want := range map[string]time.Duration{"": time.Minute, "main": time.Minute, "stable": time.Hour, "v1.2.3": time.Hour} {
+		if got := pace(channel); got != want {
+			t.Errorf("channel %q is read every %v, want %v", channel, got, want)
+		}
+	}
+	w := &Watcher{Every: time.Minute}
+	for errs, want := range map[int]time.Duration{0: time.Minute, 1: 2 * time.Minute, 3: 8 * time.Minute, 6: time.Hour, 500: time.Hour} {
+		w.errs = errs
+		if got := w.next(); got != want {
+			t.Errorf("after %d failed reads the next is in %v, want %v", errs, got, want)
+		}
+	}
+	if got := (&Watcher{Every: 3 * time.Hour, errs: 2}).next(); got != 3*time.Hour {
+		t.Errorf("a slower configured pace became %v", got)
+	}
+}
+
+// V0.fast-to-installed: the watcher may need the same compare at every
+// read; GitHub is asked once, and again only some time after a failure.
+func TestCompareIsAskedOnce(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	asks, status := 0, http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asks++
+		w.WriteHeader(status)
+		w.Write([]byte(`{"status":"ahead","ahead_by":2}`))
+	}))
+	defer srv.Close()
+	r := &Releases{API: srv.URL, HTTP: srv.Client(), Now: func() time.Time { return now }}
+	ctx := context.Background()
+	for range 3 {
+		if !r.Contains(ctx, relSHA, oldSHA) {
+			t.Fatal("not contained")
+		}
+	}
+	if asks != 1 {
+		t.Fatalf("asked %d times for one answer", asks)
+	}
+	status = http.StatusNotFound
+	r.Contains(ctx, oldSHA, relSHA)
+	r.Contains(ctx, oldSHA, relSHA)
+	if asks != 2 {
+		t.Fatalf("a failed compare was asked again at once (%d asks)", asks)
+	}
+	now, status = now.Add(compareRetry), http.StatusOK
+	if !r.Contains(ctx, oldSHA, relSHA) || asks != 3 {
+		t.Fatalf("a failed compare was not tried again later (%d asks)", asks)
 	}
 }
 

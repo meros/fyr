@@ -101,13 +101,31 @@ jobs:
       - name: make test-ci
         if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix develop --command make test-ci
-      # V0.ci-gates: the packages main builds. fyr-nocheck verifies the Nix build and Go/npm dependency hashes without
-      # re-running `go test ./internal/...` that `make test-ci` just ran (main's test.yml keeps full `doCheck = true`
-      # via `.#fyr`); fyr-desktop is the only build of the cgo GTK shell (cmd/fyr-desktop is `linux && cgo`, and make
+      # V0.ci-gates: the packages main builds, the same two, so that main need not build them again for this tree
+      # (V0.fast-to-installed). fyr runs the Go tests in the Nix sandbox; fyr-desktop is the only build of the cgo GTK shell (cmd/fyr-desktop is `linux && cgo`, and make
       # runs with CGO_ENABLED=0, so go vet and go test see only its stub).
-      - name: nix build .#fyr-nocheck .#fyr-desktop
+      - name: nix build .#fyr .#fyr-desktop
         if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
-        run: nix build .#fyr-nocheck .#fyr-desktop --no-link --print-build-logs
+        run: nix build .#fyr .#fyr-desktop --no-link --print-build-logs
       - name: gitleaks over the PR's commits
         if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
         run: nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact --log-opts="origin/${{ github.base_ref }}..HEAD" .
+      # V0.fast-to-installed: the last step, so it exists only when everything above passed: an artifact named by the
+      # git tree this run tested (the PR merged with main). When the merge makes that same tree, main's run finds it
+      # (scripts/gate-proof.sh) and goes straight to the release.
+      - name: name the tested tree
+        id: tree
+        if: needs.scope.outputs.docs != 'true' && steps.proven.outputs.skip != 'true'
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "$tree" > "$RUNNER_TEMP/gate-tree"
+      - name: keep the proof for main
+        if: steps.tree.outputs.tree != ''
+        continue-on-error: true # without it main runs the whole gate
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/gate-tree
+          retention-days: 7
+          overwrite: true

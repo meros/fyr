@@ -32,7 +32,8 @@ The keys you are most likely to set in `config.json`:
 | `forwardPorts` | `[7450, 7451, 7452, 7453]` | The ports a front opens a thread's local server on (a dev server on the host's loopback), for a browser on another machine or the phone. Each is a loopback port, a socket for Tailscale Serve (`serve-<port>.sock`, published by the setup's Phone step or the NixOS module) and, with `tls`, a port of the LAN listener. `[]` forwards nothing |
 | `tls` | none | `{cert, key, listen, name}` to serve the front over HTTPS on a LAN without Tailscale ([The phone](#the-phone)) |
 | `updateChannel` | `"main"` (a new install from the scripts: `"stable"`) | Which releases the host follows: `stable` (versions), `main` (every green commit) or a version such as `"v1.2.3"` to stay on it, read at start ([Channels and versions](#channels-and-versions)) |
-| `updateEveryMinutes` | `60` | How often the host checks for a new release |
+| `updateEveryMinutes` | `1` on `main`, `60` on the other channels | How often the host checks for a new release |
+| `updateQuietMinutes` | `1` | How long a new release must stay the newest before the host installs it, so that merges that land together restart Fyr once |
 | `updateRepo` | `"meros/fyr"` | The GitHub repository releases come from (`owner/name`), read at start |
 | `updateKey` | the built-in key | The base64 ed25519 public key every release must be signed with, read at start. A fork that signs its own releases sets it ([Updates](#updates)) |
 | `agentPath` | none | Folders put first on the agents' `PATH` (`~/` is your home folder), read at start |
@@ -110,7 +111,7 @@ Every install has its own Ed25519 key. Installs pair once and then trust each ot
 Fyr updates itself only to CI-built releases ([decision 0027](decisions/0027-one-updater.md)):
 
 1. Every green push to `main` publishes signed `fyr` and `fyrd` binaries for Linux and macOS (amd64 and arm64) as the release `build-<sha12>`, and moves the tag `deployable` to it. A version tag `vX.Y.Z` publishes the release `vX.Y.Z` the same way ([below](#channels-and-versions)).
-2. Each host checks its channel every `updateEveryMinutes`: `deployable` on `main`, the newest version on `stable`. Once that has stayed put for 10 minutes, the host downloads the release, verifies its signature and checksums, and runs `fyrd selftest` on a copy of the database.
+2. Each host checks its channel every `updateEveryMinutes`: `deployable` on `main`, the newest version on `stable`. Once that has stayed put for a minute (`updateQuietMinutes`), the host downloads the release, verifies its signature and checksums, and runs `fyrd selftest` on a copy of the database.
 3. It switches. The launcher checks `/healthz` and rolls back to `previous` if the build is unhealthy or crashes within 10 minutes.
 
 Settings → Automation → Auto-update turns this off. Settings → Hosts → a host → Updates shows the version and the channel; the release repo and the fingerprint of the key releases are verified with are under that host's Diagnostics.

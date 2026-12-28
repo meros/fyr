@@ -181,9 +181,9 @@ export function updateAction(h: Pick<HostInfo, "update">, view: { bad?: { commit
   if (u ? u.paused : view?.paused) return { title: "A local build runs", desc: "Auto-update waits until a release contains it, or until you go back to the release.", button: "Back to release" };
   // V0.update-now-fresh: Update now reads the newest green main at once and installs it without the quiet period, so it
   // is offered while a release waits (with the time it would install by itself) and also when the host thinks it is up
-  // to date: it reads `deployable` only hourly, so a release CI published since may not be known here yet.
+  // to date: it reads `deployable` once a minute (hourly on stable), so a release CI published since may not be known here yet.
   if (u) {
-    if (u.behind === 0) return { title: "Up to date as of the last read", desc: "Fyr reads the newest release every hour; Update now reads it again and installs it at once if it is newer.", button: "Update now" };
+    if (u.behind === 0) return { title: "Up to date as of the last read", desc: "Fyr looks for a newer release by itself; Update now looks at once and installs it if there is one.", button: "Update now" };
     const due = u.due && Date.parse(u.due) > now ? clockTime(u.due) : "";
     return {
       title: u.behind > 0 ? `${u.behind} commit${u.behind === 1 ? "" : "s"} behind the newest release` : "A newer release may be ready",

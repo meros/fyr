@@ -235,7 +235,7 @@ test("V0.settings-ia: what is wrong with a host's update is read one way: its ow
 
   // the one row that asks for a press
   // V0.update-now-fresh: up to date by the last hourly read still offers the press, which reads the tag again.
-  assert.deepEqual(updateAction({ update: { behind: 0 } }, null, now), { title: "Up to date as of the last read", desc: "Fyr reads the newest release every hour; Update now reads it again and installs it at once if it is newer.", button: "Update now" });
+  assert.deepEqual(updateAction({ update: { behind: 0 } }, null, now), { title: "Up to date as of the last read", desc: "Fyr looks for a newer release by itself; Update now looks at once and installs it if there is one.", button: "Update now" });
   // A release that waits out its quiet period says when it installs by itself; a due time past says nothing of it.
   const due = "2026-11-19T15:07:00";
   assert.equal(updateAction({ update: { behind: 2, due } }, null, now)?.desc, `With Auto-update on, Fyr installs it by itself at ${clockTime(due)}, once the release has stayed the newest for its quiet period; Update now does not wait.`);

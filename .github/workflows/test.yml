@@ -1,6 +1,7 @@
 # Main's gate and release, on the self-hosted Linux runner (V0.ci-self-hosted): every push to main runs the
 # whole gate on its head (secret scan, `make test-ci`, the Nix packages) and, when it is
-# green, publishes the release. The runner has the Nix store and Chrome, and only pushes to main and people with write
+# green, publishes the release. A head whose exact tree a PR's gate passed on is only scanned and released
+# (V0.fast-to-installed). The runner has the Nix store and Chrome, and only pushes to main and people with write
 # access start it. Runs queue on the one runner; a newer push replaces a run still waiting, so the newest main is
 # what gets tested and released. A PR's gate is pr.yml on the same runner. Start a run by hand with
 # `gh workflow run test.yml`.
@@ -50,12 +51,25 @@ jobs:
       # Go public (#196): no secret enters the history; .gitleaks.toml allows only the test placeholders.
       - name: gitleaks over the full history
         run: nix shell --inputs-from . nixpkgs#gitleaks -c gitleaks git --config .gitleaks.toml --redact --log-opts=--all .
+      # V0.fast-to-installed: a merge whose tree a PR's green gate already tested, file for file, is released at once.
+      # Only a push to main: a version, and a run started by hand, always run the whole gate.
+      - name: did a PR's gate pass on this exact tree?
+        id: proven
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if nix develop --command scripts/gate-proof.sh "$(git rev-parse 'HEAD^{tree}')"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       # The gate a PR runs too (pr.yml, scripts/ci-local.sh): make test's parts with the layout timing budgets on.
       - name: make test-ci
+        if: steps.proven.outputs.skip != 'true'
         run: nix develop --command make test-ci
       # The packages NixOS installs. fyr runs the Go tests in the Nix sandbox (found live: a test needed git there);
       # fyr-desktop is the only build of the cgo GTK shell (V0.ci-gates).
       - name: nix build .#fyr .#fyr-desktop
+        if: steps.proven.outputs.skip != 'true'
         run: nix build .#fyr .#fyr-desktop --no-link --print-build-logs
       # #158: a green main publishes signed fyr and fyrd binaries as the release build-<sha12> and moves the tag
       # `deployable` forward to it. Hosts on the main channel auto-update only to that. V0.versioned-releases: a
