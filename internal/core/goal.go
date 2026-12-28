@@ -44,7 +44,7 @@ type Goal struct {
 	// From cannot merge until After reaches observed PhaseLanded.
 	Deps      []GoalDep `json:"deps,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 	// FinishedAt: the owner finished the goal. A finished goal groups
 	// nothing.
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`

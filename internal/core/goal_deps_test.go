@@ -249,10 +249,10 @@ func TestGoalAfterUpdatesTransitiveFanInAndPredicate(t *testing.T) {
 }
 
 // V0.workspace-deps-watch: ALL 3 merge gates enforce CondAfter:
-// 1) ChangeReady (and ChangeNeed / AutoMergeAsks)
-// 2) mergeGate (pulls already-visible Merge Ask back into HeldAsks on CondPending,
-//    re-opens on CondOK, closes with next-step on CondFail)
-// 3) prGuard(merge=true) (blocks manual pr.merge and action.run on fyr.merge)
+//  1. ChangeReady (and ChangeNeed / AutoMergeAsks)
+//  2. mergeGate (pulls already-visible Merge Ask back into HeldAsks on CondPending,
+//     re-opens on CondOK, closes with next-step on CondFail)
+//  3. prGuard(merge=true) (blocks manual pr.merge and action.run on fyr.merge)
 func TestCondAfterEnforcedInAllThreeMergeGates(t *testing.T) {
 	t.Parallel()
 	const prURL = "https://github.com/acme/acme-bar/pull/42"
