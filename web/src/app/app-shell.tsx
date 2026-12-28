@@ -25,9 +25,9 @@ import type { ShellSlices } from "./shell-context.tsx";
 export function useShell() {
   const state = useAppState();
   const history = { ...state, ...useNavHistory(state) };
-  const connection = { ...history, ...useConnection(history) };
-  const roundState = { ...connection, ...useRoundState(connection) };
-  const cards = { ...roundState, ...useDecisionCards(roundState) };
+  const roundState = { ...history, ...useRoundState(history) };
+  const connection = { ...roundState, ...useConnection(roundState) };
+  const cards = { ...connection, ...useDecisionCards(connection) };
   const actions = { ...cards, ...useThreadActions(cards) };
   const goals = { ...actions, ...useGoalActions(actions) };
   const answers = { ...goals, ...useAnswers(goals) };

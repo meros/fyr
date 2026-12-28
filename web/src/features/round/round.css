@@ -57,6 +57,20 @@
 .rd-m.out .rd-mw,.rd-m.off .rd-mw{color:var(--ink-muted);font-weight:400}
 .rd-end{margin:auto 0;overflow:visible;flex:none}
 .rd-end .st-go{margin-top:8px}
+/* V0.round-question-context: screenshots, HTML previews and the agent's message for a question card, below the card so
+   async loading never shifts the options (U26). Consecutive images sit side by side on desktop; HTML previews and phone
+   screens stay full width. */
+.rd-qctx{display:flex;flex-direction:column;gap:10px;min-width:0;margin-top:6px}
+.rd-qctx-h{font:var(--t-meta-strong);color:var(--ink-muted)}
+.rd-qst{font:var(--t-meta);color:var(--ink-muted);padding:4px 2px}
+.rd-qgrid{display:grid;grid-template-columns:1fr;gap:10px;min-width:0}
+.rd-qgrid.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.rd-qgrid>.pv.html{grid-column:1 / -1}
+.rd .pv{max-width:none;width:100%;box-sizing:border-box}
+.rd-qmsg{padding:14px 16px;border:1px solid var(--line);border-radius:var(--ui-radius-m);background:var(--raised);min-width:0}
+.rd-qmsg .cl{max-width:none;overflow-wrap:anywhere}
+.rd-qmsg .runc.prose{margin:10px 0}
+.rd-qearly .ui-disc-b{padding-top:8px}
 /* the phone: touch targets and the tm- roles (no keyboard: no key is named) */
 /* the scroller ends above the home indicator, so the buttons held at its edge do too */
 .rd.phone{padding:12px 12px 16px;margin-bottom:env(safe-area-inset-bottom);max-width:none}
@@ -79,3 +93,11 @@
 .rd.phone .rd-ms,.rd.phone .rd-md>.mb-row{font:var(--tm-meta)}
 .rd.phone .rd-md{margin:0}
 .rd.phone .ui-disc-btn{min-height:44px}
+.rd.phone .rd-qctx{padding-bottom:12px}
+.rd.phone .rd-qctx-h{font:var(--tm-meta-strong)}
+.rd.phone .rd-qst{font:var(--tm-meta)}
+.rd.phone .rd-qgrid.two{grid-template-columns:1fr}
+.rd.phone .rd-qmsg{padding:12px 14px}
+.rd.phone .codeb>.cpy{min-width:44px;min-height:44px;top:0;right:0;padding:0 12px;border-top:0;border-right:0;border-radius:0 var(--ui-radius-s) 0 var(--ui-radius-s)}
+.rd.phone .md .codeb pre{padding-right:64px}
+.rd.phone .runc.prose button{min-height:44px}

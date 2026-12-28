@@ -7347,9 +7347,29 @@ for (const phone of [false, true]) section(`V0.round ${phone ? "phone" : "deskto
       await letter("a");
     }
     await at("decision:t_ask");
+    await waitFor(`document.querySelectorAll('.rd-qctx .pv.image').length === 2 && !!document.querySelector('.rd-qctx .rd-qmsg')`, { what: `${ctx}: V0.round-question-context previews and message` });
     const first = await evaluate(ROUND);
     check(first.cards === 1 && first.left === "7 left" && first.segs === 7 && first.sent === 0, `${ctx}: the round does not open on one card of seven (${JSON.stringify(first)})`);
     check(!first.focus && first.wide <= 0 && !first.small.length, `${ctx}: a card takes the focus, runs wide or has a target under 44 px (${JSON.stringify(first)})`);
+    const qctx = await evaluate(`(() => {
+      const card = document.querySelector('.rd-in .ui-card');
+      const ctx = document.querySelector('.rd-in .rd-qctx');
+      const abar = document.querySelector('.rd-in .m-abar');
+      const imgs = [...document.querySelectorAll('.rd-qctx .pv.image')].map((p) => p.getBoundingClientRect());
+      return {
+        below: !!(card && ctx && (card.compareDocumentPosition(ctx) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        aboveBar: !abar || !!(ctx && (ctx.compareDocumentPosition(abar) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        sideBySide: imgs.length === 2 && Math.abs(imgs[0].top - imgs[1].top) < 4,
+        stacked: imgs.length === 2 && imgs[1].top >= imgs[0].bottom - 2,
+      };
+    })()`);
+    check(qctx.below && qctx.aboveBar && (phone ? qctx.stacked : qctx.sideBySide), `${ctx}: V0.round-question-context placement (${JSON.stringify(qctx)})`);
+    // Tapping a screenshot in the Round opens the full-screen viewer, and Escape returns to the Round (not closing it).
+    await evaluate(`document.querySelector('.rd-qctx .pv-img')?.click()`);
+    await waitFor(`!!document.querySelector('.pv-full .pv-stage img')`, { what: `${ctx}: V0.round-question-context viewer opens` });
+    await key("Escape");
+    await waitFor(`!document.querySelector('.pv-full')`, { what: `${ctx}: V0.round-question-context viewer closes` });
+    check((await evaluate(ROUND)).at === "decision:t_ask:d_ask", `${ctx}: closing the screenshot viewer left the round`);
 
     if (phone) await sleep(600); // the tap that opened the round is not a tap on its first card
     await later("document.querySelector('.rd-in')?.dataset.card.startsWith('decision:t_effect')");

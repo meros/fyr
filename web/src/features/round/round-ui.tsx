@@ -5,6 +5,7 @@
 
 import type { ComponentChildren, FunctionComponent } from "preact";
 import { useContext, useMemo, useState } from "preact/hooks";
+import { useApi } from "../../api/api-context.ts";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "../thread/approval.ts";
 import type { RoundMerge, RoundView } from "../../app/app-round.tsx";
 import { useGoals } from "../../app/app-goals.tsx";
@@ -30,13 +31,17 @@ import { MAllow, MAsk } from "../../phone/phone-cards.tsx";
 import { projectName, recordOf } from "../projects/projects.ts";
 import { changeSensitive } from "../changes/sensitive.ts";
 import { roundBatch, roundLeft, type Round, type RoundKind } from "./round.ts";
+import { askContext, earlierPreviewsLabel, groupContextItems } from "./round-context.ts";
+import { Prose } from "../thread/conversation-ui.tsx";
+import { PreviewCardView } from "../thread/preview-ui.tsx";
+import { HostContext, ThreadIdContext } from "../thread/tool-calls-ui.tsx";
 import { failedWhy, rowDetail, rowState } from "../inbox/rows.ts";
-import { DockRun } from "../thread/runcard-ui.tsx";
-import { dockRun, settleChip, waitingRuns } from "../thread/runcard.ts";
+import { DockRun, ProseCommand } from "../thread/runcard-ui.tsx";
+import { dockRun, settleChip, splitProse, waitingRuns } from "../thread/runcard.ts";
 import { SECTIONS, type Sections } from "../inbox/inbox-order.ts";
 import { isAvailable, type Conn } from "../../state/store.ts";
 import type { Project } from "../../state/types/project.ts";
-import type { Thread } from "../../state/types/thread.ts";
+import type { Decision, Thread } from "../../state/types/thread.ts";
 import { ActionCard, ActionRow, Button, Callout, Disclosure, IconButton, Kbd, cx, type ActionItem } from "../../ui/index.ts";
 import { useFront } from "../../app/front.ts";
 import { Chevron, CloseIcon } from "../../ui/Glyphs.tsx";
@@ -45,6 +50,70 @@ interface BodyProps {
   v: RoundView;
   t: Thread;
   projects: Project[];
+}
+
+/** V0.round-question-context: what the thread showed (screenshots, images, HTML previews) and said for this question,
+ *  below the card so async loading never shifts the options under the owner's hands (U26). */
+function QuestionContext({ v, t, d }: { v: RoundView; t: Thread; d: Decision }) {
+  const api = useApi();
+  const outKey = t.outbox.map((m) => m.id).join(",");
+  const ctx = useMemo(
+    () => (v.events ? askContext(v.events, d, { host: t.hostId, urls: api, outbox: outKey ? outKey.split(",") : [] }) : null),
+    [v.events, d, t.hostId, api, outKey],
+  );
+  const blocks = useMemo(() => (ctx ? groupContextItems(ctx.items) : []), [ctx]);
+  const allPreviews = useMemo(() => (ctx ? [...ctx.previews, ...ctx.earlierPreviews] : []), [ctx]);
+
+  if (v.events === undefined) {
+    return (
+      <div class="rd-qctx rd-qst" role="status">
+        Loading context from the thread…
+      </div>
+    );
+  }
+  if (!ctx || (!blocks.length && !ctx.earlierPreviews.length)) {
+    if (!v.eventsFailed) return null;
+    return (
+      <div class="rd-qctx rd-qst" role="status">
+        Could not load the thread's messages and previews.
+      </div>
+    );
+  }
+  return (
+    <HostContext.Provider value={t.hostId}>
+      <ThreadIdContext.Provider value={t.id}>
+        <section class="rd-qctx" aria-label="From the thread">
+          {blocks.length > 0 && <div class="rd-qctx-h">From the thread</div>}
+          {blocks.map((b) =>
+            b.kind === "images" ? (
+              <div key={b.key} class={cx("rd-qgrid", b.cards.length > 1 && "two")}>
+                {b.cards.map((card) => (
+                  <PreviewCardView key={card.seq} card={card} all={allPreviews} />
+                ))}
+              </div>
+            ) : b.kind === "preview" ? (
+              <PreviewCardView key={b.key} card={b.card} all={allPreviews} />
+            ) : (
+              <div key={b.key} class="rd-qmsg">
+                {splitProse(b.text).map((part, i) =>
+                  part.kind === "cmd" ? <ProseCommand key={i} text={part.text} /> : <Prose key={i} text={part.text} host={t.hostId} />,
+                )}
+              </div>
+            ),
+          )}
+          {ctx.earlierPreviews.length > 0 && (
+            <Disclosure variant="inline" chevronAt="start" class="rd-qearly" summary={earlierPreviewsLabel(ctx.earlierPreviews.length)}>
+              <div class={cx("rd-qgrid", ctx.earlierPreviews.filter((c) => c.kind === "image").length > 1 && "two")}>
+                {ctx.earlierPreviews.map((card) => (
+                  <PreviewCardView key={card.seq} card={card} all={allPreviews} />
+                ))}
+              </div>
+            </Disclosure>
+          )}
+        </section>
+      </ThreadIdContext.Provider>
+    </HostContext.Provider>
+  );
 }
 
 /** A question, an approval or a merge the agent asks for: the thread's Decision card. */
@@ -58,9 +127,15 @@ function DecisionBody({ v, t, projects }: BodyProps) {
   const onRefresh = (change: string) => void v.run("change.refresh", { change });
   if (!phone)
     return (
-      <DecisionCard d={d} more={more} card={v.card} onCard={v.onCard} onAllow={(x, ok, change) => void v.allow(x, ok, change)} onSubmitAsk={(x, cs) => void v.submit(x, cs)} onCancelAsk={(x) => void v.cancel(x)} onRefresh={onRefresh} offer={offer} onRule={onRule} pr={prForEffect(t, d)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />
+      <>
+        <DecisionCard d={d} more={more} card={v.card} onCard={v.onCard} onAllow={(x, ok, change) => void v.allow(x, ok, change)} onSubmitAsk={(x, cs) => void v.submit(x, cs)} onCancelAsk={(x) => void v.cancel(x)} onRefresh={onRefresh} offer={offer} onRule={onRule} pr={prForEffect(t, d)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />
+        {d.kind === "ask" && <QuestionContext v={v} t={t} d={d} />}
+      </>
     );
-  if (d.kind === "ask") return v.card && v.card.decisionId === d.id ? <MAsk d={d} more={more} card={v.card} onCard={v.onCard} submit={(cs) => v.submit(d, cs)} cancel={() => v.cancel(d)} hostId={t.hostId} /> : null;
+  if (d.kind === "ask")
+    return v.card && v.card.decisionId === d.id ? (
+      <MAsk d={d} more={more} card={v.card} onCard={v.onCard} submit={(cs) => v.submit(d, cs)} cancel={() => v.cancel(d)} hostId={t.hostId} belowCard={<QuestionContext v={v} t={t} d={d} />} />
+    ) : null;
   return <MAllow d={d} more={more} t={t} host={t.host ?? ""} commit={(ok, change) => v.allow(d, ok, change)} onRefresh={onRefresh} offer={offer} onRule={onRule} />;
 }
 

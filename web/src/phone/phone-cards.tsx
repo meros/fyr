@@ -4,6 +4,7 @@
 import { I } from "./phone-icons.tsx";
 import { reducedMotion } from "../ui/motion-ui.tsx";
 import { haptic } from "../app/native.ts";
+import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Decision, Thread } from "../state/types/thread.ts";
 import type { HostId } from "../state/hostid.ts";
@@ -33,6 +34,7 @@ export function MAsk({
   submit,
   cancel,
   hostId,
+  belowCard,
 }: {
   d: Decision;
   more?: number;
@@ -44,6 +46,8 @@ export function MAsk({
   submit(cs?: CardState): Promise<unknown> | void;
   cancel(): Promise<unknown> | void;
   hostId?: HostId;
+  /** V0.round-question-context: context rendered below the card and above the sticky Answer bar in the Round */
+  belowCard?: ComponentChildren;
 }) {
   const qs = questionsOf(d);
   const q = qs[card.index];
@@ -271,6 +275,7 @@ export function MAsk({
           </Button>
         </div>
       </ActionCard>
+      {belowCard}
       {!collapsed && (
         <div class="m-abar">
           <Button variant="primary" class="m-bt p" loading={busy} disabled={busy || !commit.enabled} onClick={onCommit}>

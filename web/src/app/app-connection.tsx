@@ -53,10 +53,13 @@ import type { ThreadDTO } from "../state/types/thread.ts";
 import type { useAppState } from "./app-state.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 
-export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "route" | "setRoute" | "setLastOpen" | "setZone" | "modalStack" | "setTracker" | "theme" | "skin" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "openThreadId"> & Pick<ReturnType<typeof useNavHistory>, "navReplace">) {
-  const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, route, setRoute, setLastOpen, setZone, modalStack, setTracker, theme, skin, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, openThreadId, navReplace } = c;
+export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "rawStore" | "setStore" | "fullStore" | "hostOfId" | "deviceHidden" | "store" | "route" | "setRoute" | "setLastOpen" | "setZone" | "modalStack" | "setTracker" | "theme" | "skin" | "setTick" | "nav" | "pushSt" | "setPushSt" | "setCanInstall" | "setPendingOpen" | "setProjectFilterState" | "setHostsOffState" | "openThreadId"> & Pick<ReturnType<typeof useNavHistory>, "navReplace"> & { /** V0.round-question-context: thread whose timeline is read for a question card in the Round (never opens presence) */ roundAskThreadId?: string | null }) {
+  const { api, rawStore, setStore, fullStore, hostOfId, deviceHidden, store, route, setRoute, setLastOpen, setZone, modalStack, setTracker, theme, skin, setTick, nav, pushSt, setPushSt, setCanInstall, setPendingOpen, setProjectFilterState, setHostsOffState, openThreadId, roundAskThreadId, navReplace } = c;
   const openThreadIdRef = useRef(openThreadId);
   openThreadIdRef.current = openThreadId;
+  const timelineId = openThreadId ?? roundAskThreadId ?? null;
+  const timelineIdRef = useRef(timelineId);
+  timelineIdRef.current = timelineId;
   // ---- connection ----
   useEffect(() => {
     applyTheme(theme);
@@ -210,7 +213,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
         if (alive && stored && !fromNetwork) (flush(), setStore((s) => applySnapshot(s, { ...stored, now: new Date().toISOString() }, Date.now())));
       });
     const isUrgentThread = (id: string, nextSection?: string): boolean => {
-      if (id === openThreadIdRef.current) return true;
+      if (id === openThreadIdRef.current || id === timelineIdRef.current) return true;
       if (nextSection !== "needs") return false;
       // Only flush immediately when a thread ENTERS Your move (or is brand new in Your move), not on routine
       // activity/rev bumps of a thread already sitting in Your move.
@@ -245,7 +248,7 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
         // Ignore events for timelines not kept in memory (store.liveEvent is a no-op for them) so background
         // stream chatter never forces an urgent rAF flush or breaks background coalescing.
         if (!rawRef.current.events[e.subject]) return;
-        batch((s) => liveEvent(s, e), e.subject === openThreadIdRef.current);
+        batch((s) => liveEvent(s, e), e.subject === timelineIdRef.current);
       },
       project: (p) => batch((s) => upsertProject(s, p)),
       projectOrder: (ids) => batch((s) => setProjectOrder(s, ids)),
@@ -379,8 +382,9 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   }, [store.loaded, !!store.threads[linked], stillLoading(store), route]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
-  // Threads whose timeline has older events on the host (API v0 paging).
+  // Threads whose timeline has older events on the host (API v0 paging), and those whose last fetch failed.
   const [earlier, setEarlier] = useState<Record<string, boolean>>({});
+  const [eventsFailed, setEventsFailed] = useState<Record<string, boolean>>({});
   const earlierBusy = useRef(new Set<string>());
   const loadEarlier = (id: string): Promise<void> => {
     if (earlierBusy.current.has(id)) return Promise.resolve();
@@ -432,14 +436,14 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     };
   }, [openId]);
   /* eslint-enable react-hooks/exhaustive-deps */
-  /* eslint-disable react-hooks/exhaustive-deps -- fetches the open thread's timeline when the thread, the load or the live connection changes, not on each store update the fetch itself causes; the store is read at that moment */
+  /* eslint-disable react-hooks/exhaustive-deps -- fetches the active timeline (open thread, or the Round's question card) when the thread, the load or the live connection changes, not on each store update the fetch itself causes; the store is read at that moment */
   useEffect(() => {
-    if (!openId || !store.loaded) return;
+    if (!timelineId || !store.loaded) return;
     let cancelled = false;
     // After a reconnect, from where the timeline stood when the stream dropped (review 2026-11-15).
-    const after = resumeSeq(store, openId);
-    const known = !!store.events[openId];
-    const id = openId;
+    const after = resumeSeq(store, timelineId);
+    const known = !!store.events[timelineId];
+    const id = timelineId;
     // V0.event-store: the open timeline is the newest kept; the oldest beyond EVENTS_KEPT leave memory.
     setStore((s) => openTimeline(s, id));
     void (async () => {
@@ -454,10 +458,19 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
       const r = host ? await api.events(host, id, from, PAGE) : null;
       if (cancelled) return;
       if (!r?.ok) {
-        // Unreadable: a timeline with nothing to draw is shown empty rather than loading for ever.
-        if (!known && !stored?.length) setStore((s) => mergeEvents(s, id, [], true));
+        // Unreadable: a timeline with nothing to draw is shown empty rather than loading for ever, and marked failed.
+        if (!known && !stored?.length) {
+          setEventsFailed((m) => (m[id] ? m : { ...m, [id]: true }));
+          setStore((s) => mergeEvents(s, id, [], true));
+        }
         return;
       }
+      setEventsFailed((m) => {
+        if (!m[id]) return m;
+        const next = { ...m };
+        delete next[id];
+        return next;
+      });
       const evs = r.data;
       if (!known && !stored?.length) setEarlier((m) => ({ ...m, [id]: evs.length >= PAGE }));
       if (!known && stored?.length) {
@@ -469,17 +482,17 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
     return () => {
       cancelled = true;
     };
-  }, [openId, store.loaded, store.conn === "live", store.resync, !!openId && !!store.threads[openId], stillLoading(store) && !!openId && !store.threads[openId]]);
+  }, [timelineId, store.loaded, store.conn === "live", store.resync, !!timelineId && !!store.threads[timelineId], stillLoading(store) && !!timelineId && !store.threads[timelineId]]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
-  // V0.38: keep the open thread's events and the state on the device, when the browser is idle.
-  const openEvents = openId ? store.events[openId] : undefined;
+  // V0.38: keep the active timeline's events and the state on the device, when the browser is idle.
+  const openEvents = timelineId ? store.events[timelineId] : undefined;
   useEffect(() => {
-    if (!openId || !openEvents || !api.cache) return;
-    const id = openId;
+    if (!timelineId || !openEvents || !api.cache) return;
+    const id = timelineId;
     const t = setTimeout(() => idle(() => void cache.saveEvents(id, openEvents.slice(-PAGE))), 2000);
     return () => clearTimeout(t);
-  }, [api.cache, openId, openEvents]);
+  }, [api.cache, timelineId, openEvents]);
   // V0.idle-cpu: the state copy is the whole state of every host (thousands of threads, megabytes), and writing it
   // costs the page about a second each time. So it is written 2 s after the load, then at most every few minutes
   // while the page shows (cacheSaveDelay), and at once when the page is hidden. A pending write is not pushed back by
@@ -537,5 +550,5 @@ export function useConnection(c: Pick<ReturnType<typeof useAppState>, "api" | "r
   }, [api, pushPrefs, pushSt, fullStore.loaded, fullStore.conn]);
 
 
-  return { earlier, loadEarlier, pushPrefs, setPushPrefs };
+  return { earlier, loadEarlier, eventsFailed, pushPrefs, setPushPrefs };
 }

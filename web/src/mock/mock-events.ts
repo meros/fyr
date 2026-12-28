@@ -104,6 +104,8 @@ export function askEvents(id: string, now: number): FyrEvent[] {
     e("msg", toolResult("tu4", true), 12_000),
     e("msg", toolUse("tu5", "Bash", { command: "yarn test src/map/lasso" })),
     e("msg", toolResult("tu5"), 9000),
+    e("preview", { kind: "image", attachmentId: "pv_phone", title: "Filter sheet on iPhone mini — swipe down", caption: "Current behaviour on mobile Safari.", width: 390, height: 844 }),
+    e("preview", { kind: "image", attachmentId: "pv_phone_after", title: "Filter sheet on iPhone mini — guard zone", caption: "With a 32 px guard zone along the edge.", width: 390, height: 844 }),
     e(
       "msg",
       assistantText(

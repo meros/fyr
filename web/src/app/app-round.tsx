@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { parseJson } from "../api/decode.ts";
 import { sessionStore } from "../state/prefs.ts";
 import type { Decision, Thread } from "../state/types/thread.ts";
+import type { FyrEvent } from "../state/types/events.ts";
 import { settleRun } from "../features/thread/actions.ts";
 import { cardTakesKeys } from "./no-interrupt.ts";
 import { currentDecision } from "../api/decode.ts";
@@ -16,6 +17,7 @@ import type { useGoalActions } from "./app-goals.tsx";
 import { isDeskEntry, recordRoute } from "./desk-history.ts";
 import { useLive } from "./latest.ts";
 import type { useAppState } from "./app-state.tsx";
+import type { useConnection } from "./app-connection.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import type { useNavHistory } from "./app-history.tsx";
@@ -100,7 +102,14 @@ export function useRoundState(c: Pick<ReturnType<typeof useAppState>, "store" | 
     if (roundFromRef.current !== openId && !(from?.thread === openId && from?.goal === roundFromRef.current)) roundFromRef.current = null;
   }, [openId, roundFromRef, goalFromRef]);
 
-  return { round, setRound, roundOn: on, roundThread, roundGone, roundMerges, roundCardId: cardId, roundShown: shown, /** the thread the answers act on */ actThread: on ? roundThread : viewThread, actThreadId: on ? (roundThread?.id ?? null) : openThreadId };
+  // V0.round-question-context: a question card in the Round needs its thread's timeline so what the agent showed
+  // (screenshots, HTML previews) and said right before it appears beside the question, without opening the thread.
+  const roundAskThreadId =
+    on && roundThread && !roundMerges.length && roundCard(roundThread)?.kind === "decision" && currentDecision(roundThread)?.kind === "ask"
+      ? roundThread.id
+      : null;
+
+  return { round, setRound, roundOn: on, roundThread, roundGone, roundMerges, roundCardId: cardId, roundShown: shown, roundAskThreadId, /** the thread the answers act on */ actThread: on ? roundThread : viewThread, actThreadId: on ? (roundThread?.id ?? null) : openThreadId };
 }
 
 /** A thread's command that answers its card: the round moves on once the host took it. Any other only runs. */
@@ -128,6 +137,10 @@ export interface RoundView {
   apart(): void;
   openMerge(m: RoundMerge): void;
   thread: Thread | undefined;
+  /** V0.round-question-context: the thread's timeline while a question card is in view; undefined while loading */
+  events?: FyrEvent[];
+  /** true when reading the thread's timeline failed (rule 11: not loaded is not empty) */
+  eventsFailed?: boolean;
   /** the card in view no longer waits: answered elsewhere, or withdrawn */
   gone: boolean;
   decision: Decision | null;
@@ -152,7 +165,8 @@ export interface RoundView {
 }
 
 export function useRoundActions(
-  c: Pick<ReturnType<typeof useAppState>, "api" | "searchable" | "phone" | "phoneRef" | "cmds" | "setCards" | "roundFromRef" | "goalOf" | "askRows"> &
+  c: Pick<ReturnType<typeof useAppState>, "api" | "store" | "searchable" | "phone" | "phoneRef" | "cmds" | "setCards" | "roundFromRef" | "goalOf" | "askRows"> &
+    Pick<ReturnType<typeof useConnection>, "eventsFailed"> &
     Pick<ReturnType<typeof useNavHistory>, "navGo" | "navBack"> &
     Pick<ReturnType<typeof useDecisionCards>, "decision" | "card"> &
     Pick<ReturnType<typeof useThreadActions>, "navigateRoute" | "goHome"> &
@@ -160,7 +174,7 @@ export function useRoundActions(
     Pick<ReturnType<typeof useGoalActions>, "goalsShell"> &
     ReturnType<typeof useRoundState>,
 ) {
-  const { api, searchable, phone, phoneRef, cmds, setCards, roundFromRef, navGo, navBack, decision, card, navigateRoute, goHome, answers, onCard, round, setRound, roundOn, roundThread, roundGone, roundMerges, roundCardId, roundShown, goalOf, askRows, goalsShell } = c;
+  const { api, store, eventsFailed, searchable, phone, phoneRef, cmds, setCards, roundFromRef, navGo, navBack, decision, card, navigateRoute, goHome, answers, onCard, round, setRound, roundOn, roundThread, roundGone, roundMerges, roundCardId, roundShown, roundAskThreadId, goalOf, askRows, goalsShell } = c;
   const key = round?.at ?? null;
   const kind = roundMerges.length ? "merges" : ((key?.slice(0, key.indexOf(":")) as RoundKind | undefined) ?? null);
   const gones = (ms: RoundMerge[]) => new Set(ms.filter((m) => m.gone).map((m) => m.item.key));
@@ -223,6 +237,8 @@ export function useRoundActions(
     apart: () => setRound((r) => r && (r.sent.length ? r : leaveBatch(r, [], gones(mergesRef.current)))),
     openMerge: (m) => toThread(m.thread.id, "changes", true),
     thread: roundThread,
+    events: roundAskThreadId ? store.events[roundAskThreadId] : undefined,
+    eventsFailed: roundAskThreadId ? !!eventsFailed[roundAskThreadId] : false,
     gone: roundGone,
     decision,
     card,
