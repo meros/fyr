@@ -146,9 +146,16 @@ func (h *harness) viewOf(id string) core.View {
 	return *h.e.view(id)
 }
 
+// hangAfter ends a wait for something that never comes. It is not a budget: a
+// wait returns as soon as the state is there, and how long that takes is the
+// machine's, not the test's (a run of the fake CLI that takes 0.1 s alone took
+// 10 s at a load of ten per core). It stays well under go test's own 10 minutes, so the
+// test that hangs is the one that fails, with its state.
+const hangAfter = 2 * time.Minute
+
 func (h *harness) wait(id string, what string, ok func(t core.Thread, a core.Attention) bool) core.Thread {
 	h.t.Helper()
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for time.Now().Before(deadline) {
 		t, _ := h.e.Thread(id)
 		v := h.viewOf(id)
@@ -300,7 +307,7 @@ func TestIdleStopAndResume(t *testing.T) {
 	id := h.create("first")
 	th := h.wait(id, "done", state(core.Done))
 	sid := th.SessionID
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for h.m.Live(id) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -373,7 +380,7 @@ func TestRunnerKeepsTurnAcrossRestart(t *testing.T) {
 	h2.m.Adopt(procs)
 	// The runner asks the new fyrd again; the answer goes to the same
 	// Decision once the request is back.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for {
 		r := h2.cmd("thread.answer", id, core.Args{"decisionId": did, "allow": true})
 		if r.OK {
@@ -793,7 +800,7 @@ func TestOwnerMergeFromTab(t *testing.T) {
 	if !r1.OK || !r2.OK {
 		t.Fatalf("merge %+v %+v", r1, r2)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for !hasEvent(h.events(id), "effect.result", `"by":"owner"`) {
 		if time.Now().After(deadline) {
 			t.Fatal("no effect.result by the owner")
@@ -962,7 +969,7 @@ func TestAdoptLeavesAnotherInstallsProcesses(t *testing.T) {
 
 	h2 := startHarnessWith(t, dir, db, time.Minute, rc, agent.Kept(after))
 	h2.m.Adopt(after)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for {
 		if r := h2.cmd("thread.answer", id, core.Args{"decisionId": did, "allow": true}); r.OK {
 			break

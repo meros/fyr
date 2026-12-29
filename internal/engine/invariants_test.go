@@ -418,7 +418,7 @@ func TestInvariantFixStartsAThreadWithThePrompt(t *testing.T) {
 // sentTo is the first message the engine handed the agent of thread id.
 func sentTo(t *testing.T, ag *sends, id string) string {
 	t.Helper()
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(hangAfter); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		ag.mu.Lock()
 		for _, g := range ag.got {
 			if s, ok := strings.CutPrefix(g, id+" "); ok {

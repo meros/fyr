@@ -167,7 +167,7 @@ func wireProjects(b hostBase, mgr *agent.Manager) {
 	// gets one once, a minute after start and 30 s apart. The run's provider
 	// and model are the owner's System agents setting (SystemAgentResolve).
 	b.eng.Icons = &projicon.Store{Dir: filepath.Join(b.data, "project-icons")}
-	b.eng.AutoSetup = true
+	b.eng.AutoSetup = b.cfg.SetupRuns != "off"
 	if b.rn != nil {
 		mgr.Adopt(b.rn.procs) // before anything sends to a thread
 	}

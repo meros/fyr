@@ -162,7 +162,7 @@ func TestTwoWorktreesInOneThread(t *testing.T) {
 	if _, err := e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindRunEnded, Thread: id, Args: core.RunEndedArgs{}}); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for {
 		e.mu.Lock()
 		n := len(e.records)

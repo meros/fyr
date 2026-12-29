@@ -86,6 +86,38 @@ func Binary(name string) (string, error) {
 	return out, nil
 }
 
+// NoCLIText is what a scratch host's agent CLI says before it exits 1.
+const NoCLIText = "authtest: a test runs no real agent CLI"
+
+// stubCLIs writes a stand-in for each agent CLI into one folder, once, and
+// returns the folder. A scratch fyrd has it first on its agents' PATH, so a
+// thread a test makes never starts a CLI installed on the machine.
+func stubCLIs() (string, error) {
+	buildMu.Lock()
+	defer buildMu.Unlock()
+	if p, ok := built["stubs"]; ok {
+		return p, nil
+	}
+	if buildDir == "" {
+		return "", errors.New("stubCLIs before Binary")
+	}
+	dir := filepath.Join(buildDir, "stubs")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	for _, name := range []string{"claude", "agy", "pi"} {
+		// sh writes the file, for the reason fakebin.Write does (fakebin needs a
+		// testing.TB, which authstack has not).
+		cmd := exec.Command("/bin/sh", "-c", `cat >"$1" && chmod 755 "$1"`, "sh", filepath.Join(dir, name))
+		cmd.Stdin = strings.NewReader("#!/bin/sh\necho '" + NoCLIText + "' >&2\nexit 1\n")
+		if b, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("stub %s: %v: %s", name, err, b)
+		}
+	}
+	built["stubs"] = dir
+	return dir, nil
+}
+
 // Cleanup removes the built binaries.
 func Cleanup() {
 	buildMu.Lock()
@@ -189,6 +221,10 @@ func Start(o Options) (*Fyrd, error) {
 	if err != nil {
 		return nil, err
 	}
+	stubs, err := stubCLIs()
+	if err != nil {
+		return nil, err
+	}
 	f := &Fyrd{Name: o.Name, Data: o.Data, logb: &syncBuf{}, done: make(chan struct{}), opts: o}
 	if f.Data == "" {
 		d, rm, err := NewDataDir()
@@ -205,7 +241,12 @@ func Start(o Options) (*Fyrd, error) {
 		// no forward ports unless a test asks: the default 7450 to 7453 are fixed
 		// ports, which parallel scratch installs (and a Fyr running on the machine)
 		// would all bind
-		"forwardPorts": []int{}} // a test names the step-up it wants
+		"forwardPorts": []int{},
+		// no agent that no test asked for: the host's own setup run starts a minute
+		// after fyrd does, in the middle of a test on a slow machine
+		"setupRuns": "off",
+		// and no real CLI for the threads a test does make
+		"agentPath": []string{stubs}} // a test names the step-up it wants
 	if o.Name != "" {
 		cfg["name"] = o.Name
 	}

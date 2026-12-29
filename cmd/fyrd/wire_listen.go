@@ -97,16 +97,20 @@ func wireListeners(ctx context.Context, b hostBase, key *identity.Key, srv *serv
 	// the host never serves the client; a front does.
 	// this host's mark gets one setup run, as a project does.
 	b.eng.InstallID = key.ID()
-	go func() {
-		select {
-		case <-time.After(setupHostAfter):
-		case <-ctx.Done():
-			return
-		}
-		if b.eng.SetupHostOnce() {
-			log.Printf("host setup: started a run for this host's mark")
-		}
-	}()
+	if b.cfg.SetupRuns == "off" {
+		log.Printf("setup runs: off; this host starts none by itself (setupRuns)")
+	} else {
+		go func() {
+			select {
+			case <-time.After(setupHostAfter):
+			case <-ctx.Done():
+				return
+			}
+			if b.eng.SetupHostOnce() {
+				log.Printf("host setup: started a run for this host's mark")
+			}
+		}()
+	}
 	if b.tree != nil {
 		go func() { // a focus whose beats stopped drops back
 			t := time.NewTicker(focusExpireEvery)

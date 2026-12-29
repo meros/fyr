@@ -47,7 +47,7 @@ func stateEvent(evs []store.Event, id, state string) bool {
 
 func (h *harness) waitEvent(id, msgID, state string) {
 	h.t.Helper()
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for time.Now().Before(deadline) {
 		if stateEvent(h.events(id), msgID, state) {
 			return

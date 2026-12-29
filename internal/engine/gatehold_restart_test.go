@@ -99,7 +99,7 @@ func TestARestartDeliversTheWakeItQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The effects run on their own goroutine (Engine.start).
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for !ag.fed(held) && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}

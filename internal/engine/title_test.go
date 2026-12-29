@@ -35,7 +35,7 @@ func (f *fakeTitler) make(_ context.Context, thread, conv string) (string, error
 func created(h *harness, text string) string {
 	h.t.Helper()
 	id := h.create(text)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for !hasEvent(h.events(id), "user", text) {
 		if time.Now().After(deadline) {
 			h.t.Fatal("the first message never reached the log")
@@ -85,7 +85,7 @@ func TestFailedRegenerateKeepsTheTitle(t *testing.T) {
 	if r := h.cmd("thread.regenerateTitle", id, nil); !r.OK {
 		t.Fatalf("regenerate: %+v", r)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for !hasEvent(h.events(id), "effect.error", "could not regenerate the title: the provider needs a login") {
 		if time.Now().After(deadline) {
 			t.Fatal("no failure line in the thread")

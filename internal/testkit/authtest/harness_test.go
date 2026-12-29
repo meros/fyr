@@ -53,6 +53,25 @@ func TestScratchEnvironmentHasNoFYRVariables(t *testing.T) {
 	}
 }
 
+// A scratch host starts no setup run of its own, and a thread made on it runs
+// the harness's stand-in, never an agent CLI installed on the machine.
+func TestScratchHostRunsNoRealAgent(t *testing.T) {
+	l := live(t)
+	if !strings.Contains(l.Laptop.Log(), "setup runs: off") {
+		t.Errorf("the scratch host starts setup runs by itself:\n%s", l.Laptop.Log())
+	}
+	body := `{"commandId":"stub-1","action":"thread.create","args":{"cwd":"` + t.TempDir() + `","text":"hello"}}`
+	r, err := authtest.Do(l.Laptop.URL(), authtest.Request{Method: "POST", Path: "/api/h/" + l.ID + "/command", Cookie: l.Local,
+		Header: map[string]string{"Content-Type": "application/json", "Origin": l.Laptop.URL()}, Body: strings.NewReader(body)})
+	if err != nil || r.Status != 200 {
+		t.Fatalf("create: %v %d %s", err, r.Status, r.Body)
+	}
+	until(t, "the thread to fail with the stand-in's words", func() bool {
+		r, err := l.Laptop.Get("/api/h/"+l.ID+"/state", l.Local)
+		return err == nil && strings.Contains(string(r.Body), authtest.NoCLIText)
+	})
+}
+
 // The fake LocalAPI answers what internal/tailnet reads, and refuses a call
 // without Sec-Tailscale as the real one does.
 func TestFakeTailscaledAnswersLikeTheLocalAPI(t *testing.T) {
