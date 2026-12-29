@@ -575,6 +575,11 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			f.quotaResetLocked(l, d)
 			f.mu.Unlock()
 		}
+	case stream.FrameMark: // the copy holds what the host sent before it
+		var m stream.Mark
+		if json.Unmarshal(data, &m) == nil && l.lt != nil {
+			l.lt.heard.Store(m.N)
+		}
 	case "ping": // the host's keepalive; the front's own stream pings its browsers
 	default: // event and anything newer: the client ignores what it does not know
 		f.publishFrame(l, ev, data)

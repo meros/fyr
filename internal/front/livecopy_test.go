@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/stream"
 )
 
 // copyFront is a front that follows h over a peer link; passed counts the
@@ -203,4 +205,54 @@ func TestTheFrontsCopyIsForDevicesTheHostTakes(t *testing.T) {
 	h.refuses.Store(true) // revoked there
 	step("any call the host refuses", "/threads/open/events", 401, 3)
 	step("ends the copy for it", "/state?index=1", 401, 4)
+}
+
+// V0.live-copy-own-write: the answer to a write overtakes the write's frame. A
+// read after it finds the write: the host answers until the stream has it.
+func TestAReadAfterAWriteFindsIt(t *testing.T) {
+	t.Parallel()
+	h := newListHost(t)
+	h.frames = make(chan string)
+	h.put("open", 1, "working")
+	f, l, base, passed := copyFront(t, h, func() string { return `[]` })
+	eventually(t, "online", func() bool { return isOnline(f, l) })
+	host := base + "/api/h/" + testID("far")
+	index := func() int {
+		t.Helper()
+		st, _ := clientGet(t, host+"/state?index=1")
+		return len(st["index"].([]any))
+	}
+	index() // the host takes this device
+	h.frames <- "event: mark\ndata: {\"n\":40}\n\n"
+	eventually(t, "the first mark", func() bool { return l.lt.heard.Load() == 40 })
+	passed.Store(0)
+	if index(); passed.Load() != 0 {
+		t.Fatal("the copy did not answer before the write")
+	}
+
+	req, _ := http.NewRequest("POST", host+"/command", strings.NewReader(`{}`))
+	req.Header.Set("X-Fyr", "1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get(stream.MarkHeader) != "" {
+		t.Fatalf("command: %s, headers %v", resp.Status, resp.Header)
+	}
+	// The stream says nothing of it yet.
+	if n := index(); n != 2 || passed.Load() != 1 {
+		t.Errorf("after the write: %d threads, %d reads at the host; want 2 and 1", n, passed.Load())
+	}
+	h.frames <- "event: mark\ndata: {\"n\":49}\n\n" // an earlier write's
+	eventually(t, "the earlier mark", func() bool { return l.lt.heard.Load() == 49 })
+	if n := index(); n != 2 || passed.Load() != 2 {
+		t.Errorf("after an earlier mark: %d threads, %d reads at the host; want 2 and 2", n, passed.Load())
+	}
+
+	h.frames <- "event: thread\ndata: {\"id\":\"made\",\"rev\":5,\"attention\":{\"state\":\"working\"}}\n\nevent: mark\ndata: {\"n\":50}\n\n"
+	eventually(t, "the write's mark", func() bool { return l.lt.heard.Load() == 50 })
+	if n := index(); n != 2 || passed.Load() != 2 {
+		t.Errorf("once the stream has it: %d threads, %d reads at the host; want 2 and still 2", n, passed.Load())
+	}
 }

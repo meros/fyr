@@ -6,6 +6,7 @@ package stream
 import (
 	"encoding/json"
 	"sync"
+	"time"
 )
 
 // The frames a host sends besides the hello (docs/API-v0.md).
@@ -43,7 +44,21 @@ const (
 	FrameEvent  = "event"
 	// FrameProfiles are a host's providers, the whole list; a front sends it.
 	FrameProfiles = "profiles"
+	// FrameMark is a point in a host's stream: what was sent before it is on
+	// the connection. The answer to a front's write carries the same number
+	// (MarkHeader), so the front knows when its copy holds the write
+	// (V0.live-copy-own-write).
+	FrameMark = "mark"
 )
+
+// MarkHeader carries a Mark on the answer to a write.
+const MarkHeader = "X-Fyr-Mark"
+
+// Mark is the data of a mark frame. A later mark is higher, also after the host
+// restarted.
+type Mark struct {
+	N int64 `json:"n"`
+}
 
 // Frame is one Server-Sent Event.
 type Frame struct {
@@ -59,6 +74,7 @@ type Frame struct {
 type Hub struct {
 	mu   sync.Mutex
 	subs map[chan Frame]struct{}
+	mark int64 // the last mark
 }
 
 func NewHub() *Hub { return &Hub{subs: map[chan Frame]struct{}{}} }
@@ -69,6 +85,33 @@ func (h *Hub) Subscribe() chan Frame {
 	h.subs[ch] = struct{}{}
 	h.mu.Unlock()
 	return ch
+}
+
+// SubscribeMarked is Subscribe with a mark as the first frame: a state read
+// after the subscription holds every write answered before it.
+func (h *Hub) SubscribeMarked() chan Frame {
+	ch := make(chan Frame, 512)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, f := h.nextMarkLocked()
+	ch <- f
+	h.subs[ch] = struct{}{}
+	return ch
+}
+
+// Mark sends a mark to every subscriber and returns its number.
+func (h *Hub) Mark() int64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n, f := h.nextMarkLocked()
+	h.publishLocked(f)
+	return n
+}
+
+func (h *Hub) nextMarkLocked() (int64, Frame) {
+	h.mark = max(h.mark+1, time.Now().UnixNano())
+	b, _ := json.Marshal(Mark{h.mark})
+	return h.mark, Frame{Event: FrameMark, Data: b}
 }
 
 func (h *Hub) Unsubscribe(ch chan Frame) {
@@ -118,6 +161,10 @@ func (h *Hub) PublishThread(b []byte, m map[string]any) {
 func (h *Hub) publish(f Frame) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.publishLocked(f)
+}
+
+func (h *Hub) publishLocked(f Frame) {
 	for ch := range h.subs {
 		select {
 		case ch <- f:

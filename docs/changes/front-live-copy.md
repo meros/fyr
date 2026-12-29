@@ -8,6 +8,8 @@
 
 *Amended by V0.live-copy-device: only for a device the host has accepted.*
 
+*Amended by V0.live-copy-own-write: not while a write that went through the front is still on its way in the host's stream.*
+
 (1) **The front answers from its copy** the state, `?index=1` and `?ids=` of a host it follows over a peer link and that is online. A client subscribes before it reads, and the front changes the copy and sends the frame under one lock, so nothing is lost between them. The host in the front's own process still answers itself.
 
 (2) **Not for what it has not read.** While the front still reads threads that differ (V0.front-delta-sync), the list comes from the host, and so does a batch with a thread the front lacks or knows to be old.

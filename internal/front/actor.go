@@ -11,12 +11,14 @@ import (
 	"github.com/meros/fyr/internal/httpguard"
 	"net/http"
 	"net/url"
+	"strconv"
 	"sync/atomic"
 	"time"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/peerlink"
 	"github.com/meros/fyr/internal/principal"
+	"github.com/meros/fyr/internal/stream"
 )
 
 // principalOf is the principal withAuth made for a request. A request that
@@ -158,6 +160,10 @@ type linkTransport struct {
 	direct     http.RoundTripper
 	directBase *url.URL // nil: the host has a peer link
 	peer       atomic.Pointer[peerRoute]
+	// wrote is the highest mark on the host's answer to a write that went
+	// through this front, heard the last mark on its stream: while wrote is
+	// higher, the front's copy may lack that write (V0.live-copy-own-write).
+	wrote, heard atomic.Int64
 }
 
 func (t *linkTransport) attach(ep PeerEndpoint) {
@@ -196,7 +202,11 @@ func (t *linkTransport) peerAddr() string {
 func (t *linkTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	p := t.peer.Load()
 	if p != nil {
-		return p.rt.RoundTrip(reroute(r, p.base))
+		resp, err := p.rt.RoundTrip(reroute(r, p.base))
+		if err == nil {
+			t.noteWrite(resp)
+		}
+		return resp, err
 	}
 	if t.directBase == nil {
 		return nil, errors.New("no route to the host: it is not paired, or its peer link is down")
@@ -206,6 +216,21 @@ func (t *linkTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		rt = http.DefaultTransport
 	}
 	return rt.RoundTrip(reroute(r, t.directBase))
+}
+
+// noteWrite keeps the mark of a write's answer before anyone sees the answer.
+func (t *linkTransport) noteWrite(resp *http.Response) {
+	n, err := strconv.ParseInt(resp.Header.Get(stream.MarkHeader), 10, 64)
+	if err != nil {
+		return // a read, or a host from before the mark
+	}
+	resp.Header.Del(stream.MarkHeader) // between the host and this front
+	for {
+		old := t.wrote.Load()
+		if n <= old || t.wrote.CompareAndSwap(old, n) {
+			return
+		}
+	}
 }
 
 // reroute is r sent to base: the scheme and host change, the path stays.

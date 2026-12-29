@@ -113,6 +113,9 @@ func TestStreamHelloAndUpserts(t *testing.T) {
 	if ev != "hello" || !strings.Contains(data, `"buildId":"b1"`) {
 		t.Fatalf("%s %s", ev, data)
 	}
+	if ev, data = next(); ev != "mark" { // V0.live-copy-own-write
+		t.Fatalf("%s %s", ev, data)
+	}
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		do(t, "POST", hs.URL+"/api/command", "", map[string]string{"X-Fyr": "1"},
