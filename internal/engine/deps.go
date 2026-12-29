@@ -107,6 +107,9 @@ type OutsideDeps struct {
 	Effects EffectRunner
 	// OnPR is called when a thread gets a new PR, so the poller looks now.
 	OnPR func(threadID string)
+	// OwnerPR is OnPR for a thread the owner looks at (change.refresh): the
+	// read also runs while the budget holds the polls back. nil: OnPR.
+	OwnerPR func(threadID string)
 	// RefreshPR reads the thread's PRs now and returns when Fyr has them, or
 	// when ctx ends. nil: Fyr goes by its last read.
 	RefreshPR func(ctx context.Context, threadID string)

@@ -151,6 +151,11 @@ func (c *Client) mergeChecked(ctx context.Context, gh ghclient.Runner, url, meth
 			// The merge GitHub answered with an error went through.
 			return "Merged (GitHub answered with an error, but the PR is merged)", nil
 		}
+		if d.State == core.PRMerged {
+			// Merged on GitHub before the press: what the owner asked for is
+			// done, whatever head it merged with (V0.merged-card-goes).
+			return core.AlreadyMerged, nil
+		}
 		if !core.SameHead(d.HeadSha, head) {
 			return "", errors.New(core.HeadMoved)
 		}

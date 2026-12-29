@@ -6,6 +6,7 @@ import { useAppState } from "./app-state.tsx";
 import { useNavHistory } from "./app-history.tsx";
 import { useConnection } from "./app-connection.tsx";
 import { useRoundActions, useRoundState } from "./app-round.tsx";
+import { useMergeReads } from "./app-merge-reads.tsx";
 import { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import { useThreadActions } from "./app-actions.tsx";
 import { useGoalActions } from "./app-goals.tsx";
@@ -26,6 +27,7 @@ export function useShell() {
   const state = useAppState();
   const history = { ...state, ...useNavHistory(state) };
   const roundState = { ...history, ...useRoundState(history) };
+  useMergeReads(roundState);
   const connection = { ...roundState, ...useConnection(roundState) };
   const cards = { ...connection, ...useDecisionCards(connection) };
   const actions = { ...cards, ...useThreadActions(cards) };

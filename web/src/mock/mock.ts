@@ -63,7 +63,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       .map((t) => {
         const brief = MOCK_BRIEF || (MOCK_MERGES ? "low" : "");
         let out = brief ? withBrief(t, brief) : t;
-        if (MOCK_SCOPE) out = withScope(out, MOCK_SCOPE);
+        if (MOCK_SCOPE || MOCK_ELSEWHERE) out = withPrChange(out, MOCK_SCOPE, MOCK_ELSEWHERE === "seen" ? undefined : new Date(clock()).toISOString());
         return [out.id, out] as const;
       }),
   );
@@ -143,6 +143,18 @@ export function createMockServer(scenario: string, real0: number): MockServer {
   // V0.hold-and-stopped: nothing left to wait for: finished with the agent's word, else stopped. A fixture's thread that
   // is in Finished stays there when it is only marked seen or unseen.
   const ended = (t: ThreadDTO, state: ThreadDTO["attention"]["state"]): ThreadDTO["attention"] => ({ state, section: "seen", reason: "", ...(t.settleAsk || (t.attention.section === "seen" && t.attention.group !== "stopped") ? {} : { group: "stopped" }) });
+
+  /** V0.merged-card-goes: the host's read found t_effect's PR ended on GitHub: its ask is void. */
+  const endElsewhere = (t: ThreadDTO, state: "MERGED" | "CLOSED") => {
+    const at = new Date(clock()).toISOString();
+    const pr = t.pr ? { ...t.pr, state, checkedAt: at } : t.pr;
+    put(t, {
+      pr,
+      decisions: [],
+      changes: (t.changes ?? []).map((x) => (x.id === "c_effect" && pr ? { ...x, pr, phase: state === "MERGED" ? ("landed" as const) : ("abandoned" as const), need: undefined, updatedAt: at } : x)),
+      attention: ended(t, "seen"),
+    });
+  };
 
   const put = (t: ThreadDTO, patch: Partial<ThreadDTO>) => {
     const n: ThreadDTO = { ...t, ...patch, updatedAt: new Date(clock()).toISOString() };
@@ -462,6 +474,10 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         break;
       }
       case "thread.answer": {
+        if (MOCK_ELSEWHERE === "press" && t.id === "t_effect") {
+          endElsewhere(t, "MERGED");
+          return { ok: false, error: "Nothing to answer" };
+        }
         if (MOCK_REFUSE === t.id) return { ok: false, error: "The PR has a new commit since you saw it" };
         const d = t.decisions?.find((x) => x.id === args.decisionId);
         // V0.ask-cancel: a question the owner skipped is named, not answered.
@@ -641,6 +657,10 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         // V0.101: Refresh now reads GitHub and git now; the mock reads the PR as checked now.
         const c = (t.changes ?? []).find((x) => x.id === args.change || x.key === args.change);
         if (!c) return { ok: false, error: `no change ${String(args.change)}` };
+        if (MOCK_ELSEWHERE && MOCK_ELSEWHERE !== "press" && c.id === "c_effect" && c.pr?.state === "OPEN") {
+          endElsewhere(t, MOCK_ELSEWHERE === "closed" ? "CLOSED" : "MERGED");
+          break;
+        }
         const at = new Date(clock()).toISOString();
         put(t, { changes: (t.changes ?? []).map((x) => (x === c && x.pr ? { ...x, pr: { ...x.pr, checkedAt: at } } : x)) });
         break;
@@ -823,6 +843,10 @@ const MOCK_REFUSE = mockParam("refuse");
 const MOCK_MERGES = Math.min(Number(mockParam("merges")) || 0, 9);
 // V0.github-merge-recheck: &scope=workflow puts a workflow-scope PR and change on t_effect's merge ask.
 const MOCK_SCOPE = mockParam("scope");
+/** V0.merged-card-goes: t_effect's PR ends on GitHub, unknown to the page. &elsewhere=merged or closed: the next read
+ *  (change.refresh) finds it; =seen: merged, and the host's last read is old, so opening the card reads it; =press: the
+ *  host learns it as the owner presses Merge. */
+const MOCK_ELSEWHERE = mockParam("elsewhere");
 
 /** V0.app-state-renders: &many=200 pads the inbox to that many open threads (not settled, snoozed or archived) with
  *  copies of the fixture's, for the render count. */
@@ -905,10 +929,10 @@ function siblingMerges(list: ThreadDTO[], n: number): ThreadDTO[] {
   });
 }
 
-/** V0.github-merge-recheck: t_effect's merge ask with a missingScope PR and matching change card. */
-function withScope(t: ThreadDTO, scope: string): ThreadDTO {
+/** V0.github-merge-recheck: t_effect's merge ask with its PR on a change card, one Fyr cannot merge when `scope` is set. */
+function withPrChange(t: ThreadDTO, scope: string | null, checkedAt = t.updatedAt): ThreadDTO {
   if (t.id !== "t_effect" || !t.pr) return t;
-  const pr = { ...t.pr, head: "4f1c2a9", missingScope: scope, checkedAt: t.updatedAt };
+  const pr = { ...t.pr, head: "4f1c2a9", ...(scope ? { missingScope: scope } : {}), checkedAt };
   const change: Change = {
     id: "c_effect",
     key: "pr:4170",

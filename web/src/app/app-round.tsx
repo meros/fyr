@@ -21,6 +21,7 @@ import type { useConnection } from "./app-connection.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import type { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import type { useNavHistory } from "./app-history.tsx";
+import { mergedElsewhere, mergedElsewhereText } from "../features/changes/merged-elsewhere.ts";
 import { fromRound } from "../api/origin.ts";
 
 const ROUND_KEY = "fyr.round";
@@ -141,6 +142,8 @@ export interface RoundView {
   events?: FyrEvent[];
   /** true when reading the thread's timeline failed (rule 11: not loaded is not empty) */
   eventsFailed?: boolean;
+  /** V0.merged-card-goes: why, when the PR of a merge ended on GitHub */
+  goneWhy?: string;
   /** the card in view no longer waits: answered elsewhere, or withdrawn */
   gone: boolean;
   decision: Decision | null;
@@ -227,6 +230,8 @@ export function useRoundActions(
     else navigateRoute({ kind: "thread", id: thread, ...(tab ? { tab } : {}) });
   };
 
+  // V0.merged-card-goes: the card keeps the thread as it was; the store has it as it is.
+  const elsewhere = roundGone && roundThread && !roundMerges.length ? mergedElsewhere(currentDecision(roundThread), store.threads[roundThread.id]) : null;
   const roundView: RoundView = {
     round,
     kind,
@@ -240,6 +245,7 @@ export function useRoundActions(
     events: roundAskThreadId ? store.events[roundAskThreadId] : undefined,
     eventsFailed: roundAskThreadId ? !!eventsFailed[roundAskThreadId] : false,
     gone: roundGone,
+    goneWhy: elsewhere ? `${mergedElsewhereText(elsewhere)} This no longer waits for you.` : undefined,
     decision,
     card,
     onCard,

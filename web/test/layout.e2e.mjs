@@ -322,6 +322,7 @@ const SCREENS = [
   { name: "approval mcp (V0.readable-approvals)", url: "?mock=1&open=t_approval&approval=offer" },
   { name: "effect card (V0.27)", url: "?mock=1&open=t_update" },
   { name: "effect", url: "?mock=1&open=t_effect" },
+  { name: "merge card of a PR merged on GitHub (V0.merged-card-goes)", url: "?mock=1&open=t_effect&elsewhere=seen", ready: "!!document.querySelector('.gonecard')" },
   { name: "new thread", url: "?mock=rail&new", field: ".m-ta" },
   { name: "snooze sheet", url: "?mock=rail&open=t_mapperf", sheet: "snooze" },
   { name: "action sheet", url: "?mock=rail", sheet: "actions" },
@@ -6038,6 +6039,56 @@ for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
     await waitFor(`${refreshes} === 1`, { what: "need strip Check now refresh" });
   } catch (e) {
     failures.push(`V0.github-merge-recheck ${front}: ${e.message}`);
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+});
+
+// V0.merged-card-goes: the PR of a merge card merges on GitHub. Coming back reads it, once; the card says that it no
+// longer waits, in its place and without its Merge, takes no focus, and goes with Close; a press that came too late ends
+// the same way with no error; the Round's card says why.
+for (const [front, w, h] of [["desktop", 1280, 800], ["phone", 390, 844]]) section(`V0.merged-card-goes ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor }) => {
+  const phone = front === "phone";
+  const card = phone ? ".m-ask.dcard" : ".th .ask.dcard";
+  const refreshes = `(window.__fyrCommands || []).filter((c) => c.action === 'change.refresh' && c.args?.change === 'c_effect').length`;
+  const open = async (url, ready) => {
+    if (phone) return openScreen({ url, ready }, w, h);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/${url}`, ready);
+  };
+  const merge = `[...document.querySelectorAll('${card} button')].find((b) => /^Merge/.test(b.textContent.trim()))`;
+  const back = async () => {
+    await evaluate(`window.dispatchEvent(new Event('blur'))`);
+    await new Promise((r) => setTimeout(r, 1700)); // the least time away that counts (AWAY_MIN_MS)
+    await evaluate(`window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange'));`);
+  };
+  try {
+    for (const [how, says] of [["merged", "#4170 is already merged on GitHub."], ["closed", "#4170 was closed on GitHub. There is nothing to merge."]]) {
+      await open(`?mock=1&open=t_effect&elsewhere=${how}`, `!!${merge}`);
+      check((await evaluate(refreshes)) === 0, `V0.merged-card-goes ${front}: read a PR the host just read`);
+      await evaluate(`document.getElementById('composer')?.focus()`);
+      const had = await evaluate(`document.activeElement?.id ?? ''`);
+      await back();
+      await waitFor(`!!document.querySelector('.gonecard')`, { what: "the card that no longer waits" });
+      const r = await evaluate(`(() => { const c = document.querySelector('.gonecard'); return { text: c.textContent, merge: !!${merge}, focus: document.activeElement?.id ?? '', n: ${refreshes}, wide: document.documentElement.scrollWidth > innerWidth }; })()`);
+      check(r.text.includes(says) && r.text.includes("no longer waits") && !r.merge && !r.wide, `V0.merged-card-goes ${front} ${how}: ${JSON.stringify(r)}`);
+      check(r.focus === had, `V0.merged-card-goes ${front}: the card took the focus ${JSON.stringify(r)}`);
+      check(r.n === 1, `V0.merged-card-goes ${front}: ${r.n} reads for one return`);
+      await evaluate(`[...document.querySelectorAll('.gonecard button')].find((b) => b.textContent.trim() === 'Close').click()`);
+      await waitFor(`!document.querySelector('.gonecard')`, { what: "Close" });
+    }
+    // A merge card that comes on screen with an old read is read at once, with no return.
+    await open("?mock=1&open=t_effect&elsewhere=seen", "!!document.querySelector('.gonecard')");
+    await open(`?mock=1&open=t_effect&elsewhere=press`, `!!${merge}`);
+    await evaluate(`${merge}.click()`);
+    await waitFor(`!!document.querySelector('.gonecard') && document.body.textContent.includes('#4170 is already merged on GitHub.')`, { what: "a late press" });
+    check(!(await evaluate(`document.body.textContent.includes('Nothing to answer')`)), `V0.merged-card-goes ${front}: a late press showed the host's refusal`);
+    await open(`?mock=1&calm=1&merges=1&elsewhere=merged&round`, `!!document.querySelector('.rd-in .dcard')`);
+    await back();
+    await waitFor(`/#4170 is already merged on GitHub/.test(document.querySelector('.rd-gone')?.textContent ?? '')`, { what: "the Round's reason" });
+  } catch (e) {
+    failures.push(`V0.merged-card-goes ${front}: ${e.message}`);
   }
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
