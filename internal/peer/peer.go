@@ -78,6 +78,8 @@ type Env struct {
 	trackMu sync.Mutex
 	tracked map[string]map[int]context.CancelFunc
 	trackN  int
+	seenMu  sync.Mutex
+	seen    map[string]rosterSeen // by peer id (rosterdiff.go)
 }
 
 func (e *Env) init() {
@@ -206,6 +208,7 @@ func (e *Env) Handler(members http.Handler) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(e.Roster.Statements())
 	}))
+	mux.HandleFunc("POST "+rosterDiffPath, e.member(e.rosterDiff))
 	mux.Handle("/", members)
 	return mux
 }
@@ -491,6 +494,9 @@ func nameOf(m roster.Member) string {
 func (e *Env) syncWith(ctx context.Context, m roster.Member) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	if err := e.diffWith(ctx, m); !errors.Is(err, errOldPeer) {
+		return err
+	}
 	body, _ := json.Marshal(e.Roster.Statements())
 	// over the link, whichever side opened it
 	req, _ := http.NewRequestWithContext(ctx, "POST", "http://peer.link/roster", bytes.NewReader(body))

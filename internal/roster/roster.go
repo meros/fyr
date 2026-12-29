@@ -18,8 +18,10 @@ import (
 	"fmt"
 	"github.com/meros/fyr/internal/fsutil"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -583,6 +585,19 @@ func (r *Roster) Statements() []Statement {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
 	return out
+}
+
+// Held is everything held, by id, and a hash of the ids: two rosters with the
+// same hash hold the same statements.
+func (r *Roster) Held() (map[string]Statement, string) {
+	r.mu.Lock()
+	out := maps.Clone(r.stmts)
+	r.mu.Unlock()
+	h := sha256.New()
+	for _, id := range slices.Sorted(maps.Keys(out)) {
+		h.Write([]byte(id))
+	}
+	return out, base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
 
 // Merge takes statements from another member. A malformed one (a bad
