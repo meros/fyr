@@ -157,6 +157,7 @@ func Start(ctx context.Context, d Deps) {
 		Candidates:  func(id string) []string { return env.LANAddrs(ctx, id) },
 		OnUp:        func(string) { env.Kick() }})
 	env.Mesh = mesh
+	go peerlink.WatchNetwork(ctx, peerlink.NetworkEvery, nil, nil, mesh.NetworkChanged)
 	var mdns *discovery.MDNS
 	if cfg.LANBusFile != "" {
 		env.LAN = discovery.File(cfg.LANBusFile)

@@ -115,6 +115,10 @@ type Mesh struct {
 	waiters map[string][]chan struct{}
 	kick    chan struct{}
 	ctx     context.Context
+	// woken is closed and replaced by each wake, wokenAt the last one; dials are
+	// quick until quickUntil (wake.go).
+	woken               chan struct{}
+	wokenAt, quickUntil time.Time
 }
 
 // New makes a mesh; Run starts its connectors.
@@ -126,7 +130,7 @@ func New(cfg Config) *Mesh {
 		cfg.MaxBackoff = 5 * time.Minute // longest wait between dials of one member
 	}
 	return &Mesh{cfg: cfg, links: map[string]*Link{}, losers: map[*Link]struct{}{}, status: map[string]*Status{}, conns: map[string]context.CancelFunc{},
-		waiters: map[string][]chan struct{}{}, kick: make(chan struct{}, 1)}
+		waiters: map[string][]chan struct{}{}, kick: make(chan struct{}, 1), woken: make(chan struct{})}
 }
 
 func (m *Mesh) logf(f string, a ...any) {
@@ -271,11 +275,13 @@ const (
 // connector keeps trying to open a link to one member while none is up.
 func (m *Mesh) connector(ctx context.Context, id string, key ed25519.PublicKey) {
 	backoff := retry.Backoff{Min: m.cfg.MinBackoff, Max: m.cfg.MaxBackoff, Jitter: true}
-	toldOld := false // the old-build line is logged once per streak, not each minute
+	var lost time.Time // when a link that was up ended
+	toldOld := false   // the old-build line is logged once per streak, not each minute
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		wakes := m.wakes() // taken before the dial, so a wake during it counts
 		m.mu.Lock()
 		cur := m.links[id]
 		m.mu.Unlock()
@@ -286,6 +292,7 @@ func (m *Mesh) connector(ctx context.Context, id string, key ed25519.PublicKey) 
 				return
 			}
 			backoff.Reset()
+			lost = time.Now()
 			continue
 		}
 		p, ok := m.peer(id)
@@ -316,8 +323,17 @@ func (m *Mesh) connector(ctx context.Context, id string, key ed25519.PublicKey) 
 				}
 			}
 			toldOld = le.Kind == ErrOlderVersion
-			if !m.sleep(ctx, wait) {
+			if le.Kind == ErrOlderVersion {
+				wakes = nil // an update of the peer is not a matter of the network
+			} else if m.quick(lost) {
+				wait = min(wait, quickWait)
+			}
+			select {
+			case <-ctx.Done():
 				return
+			case <-wakes:
+				backoff.Reset()
+			case <-time.After(wait):
 			}
 			continue
 		}
@@ -575,6 +591,7 @@ func (m *Mesh) register(l *Link) {
 		<-l.Done()
 		m.mu.Lock()
 		if m.links[l.PeerID] == l {
+			m.logf("peer: the link to %s ended after %s: %v", l.PeerID, time.Since(l.Since).Round(time.Second), l.Why())
 			delete(m.links, l.PeerID)
 			if m.status[l.PeerID] == nil || m.status[l.PeerID].State == "up" {
 				m.status[l.PeerID] = &Status{State: "down", Since: time.Now(), Err: &LinkErr{Kind: ErrClosed, Text: "the link closed"}}
