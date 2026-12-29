@@ -155,6 +155,11 @@ type config struct {
 	UndeclaredMemory float64         `json:"undeclaredMemory"`
 	UndeclaredAfter  int             `json:"undeclaredAfter"`
 	HeavyAdded       []heavy.Pattern `json:"heavyAdded"`
+	// SetupRuns "off": this host starts no setup run by itself (its mark, a new
+	// project, the projects from before); the owner's Run again still does. The
+	// test harness sets it: a scratch host must start no agent a test did not
+	// ask for.
+	SetupRuns string `json:"setupRuns"`
 	// ServicePatterns are service patterns beside the built-in ones.
 	ServicePatterns []string `json:"servicePatterns"`
 	// Peers: legacy static discovery origins; read only to say they are ignored.

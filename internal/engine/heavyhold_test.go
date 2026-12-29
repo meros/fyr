@@ -18,7 +18,7 @@ func admitAsync(t *testing.T, e *Engine, ctx context.Context, c HeavyCall) <-cha
 	t.Helper()
 	out := make(chan HeavyAnswer, 1)
 	go func() { out <- e.HeavyAdmit(ctx, c) }()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for !e.HeldCall(c.Thread) || !e.waitsSomewhere(c.Thread) {
 		select {
 		case a := <-out:

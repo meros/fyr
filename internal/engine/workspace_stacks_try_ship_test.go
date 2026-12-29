@@ -57,7 +57,7 @@ func makeBranchWTTest(t *testing.T, repo, wtDir, branch, file, content string) s
 
 func waitTryDone(t *testing.T, e *Engine, wsID string) core.WorkspaceTryRun {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for time.Now().Before(deadline) {
 		for _, g := range e.Goals() {
 			if g.ID == wsID && g.TryRun != nil && !g.TryRun.Running {
@@ -365,7 +365,7 @@ func TestStacksTryRollbackLiveSlotAndAgentTry(t *testing.T) {
 	}
 	// Verify running the Run card actually receives FYR_WS_* via exec.Cmd.Env (without Scripts override).
 	h.cmd("action.run", tBar, core.Args{"on": core.OnThread, "action": thBar.Offers[0].ID, "digest": thBar.Offers[0].Digest})
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(hangAfter)
 	for time.Now().Before(deadline) {
 		thNow, _ := h.e.Thread(tBar)
 		if len(thNow.Runs) > 0 && !thNow.Runs[len(thNow.Runs)-1].Running {

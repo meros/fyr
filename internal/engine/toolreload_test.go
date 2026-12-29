@@ -43,7 +43,7 @@ func runnerFor(t *testing.T) *rnr.Client {
 }
 
 func liveIs(h *harness, id string, want bool) bool {
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(hangAfter); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if h.m.Live(id) == want {
 			return true
 		}
@@ -55,7 +55,7 @@ func liveIs(h *harness, id string, want bool) bool {
 // replaced CLI has ended.
 func exited(t *testing.T, rc *rnr.Client, id string) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(hangAfter); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		procs, _ := rc.List()
 		if !agent.Kept(procs)[id] {
 			return
@@ -67,7 +67,7 @@ func exited(t *testing.T, rc *rnr.Client, id string) {
 // summaryIs: the run ended with this summary.
 // lineIn waits for the thread's restart line.
 func lineIn(h *harness, id, text string) bool {
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(hangAfter); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if hasEvent(h.events(id), "agent.restarted", text) {
 			return true
 		}

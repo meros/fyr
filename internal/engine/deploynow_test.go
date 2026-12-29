@@ -91,9 +91,9 @@ func TestContinueAfterForcedRestart(t *testing.T) {
 	if !e.Continue(live, "deploy-b1-continue-"+live) || !e.Continue(live, "deploy-b1-continue-"+live) {
 		t.Fatal("the live thread did not take continue")
 	}
-	// Bounded: up to 5 s for the first send, then 100 ms in which a second
+	// Wait for the first send, then 100 ms in which a second
 	// one would land.
-	for end := time.Now().Add(5 * time.Second); count(live) == 0 && time.Now().Before(end); {
+	for end := time.Now().Add(hangAfter); count(live) == 0 && time.Now().Before(end); {
 		time.Sleep(5 * time.Millisecond)
 	}
 	time.Sleep(100 * time.Millisecond)

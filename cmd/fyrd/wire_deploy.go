@@ -146,16 +146,18 @@ func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *
 func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler *hostload.Sampler, dep *deploy.Deployer, gh *github.Client) {
 	// each project from before gets one setup run, a minute after start and 30 s apart.
 	// Here and not in wireProjects: ctx is made only after wireGuard.
-	go func() {
-		select {
-		case <-time.After(setupExistingAfter):
-		case <-ctx.Done():
-			return
-		}
-		if n := b.eng.SetupExisting(ctx, setupExistingEvery); n > 0 {
-			log.Printf("project setup: started %d runs for projects from before", n)
-		}
-	}()
+	if b.cfg.SetupRuns != "off" {
+		go func() {
+			select {
+			case <-time.After(setupExistingAfter):
+			case <-ctx.Done():
+				return
+			}
+			if n := b.eng.SetupExisting(ctx, setupExistingEvery); n > 0 {
+				log.Printf("project setup: started %d runs for projects from before", n)
+			}
+		}()
+	}
 	poller := &github.Poller{C: gh, Src: engine.PRWatch{E: b.eng}}
 	b.eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Forge: gh, Deploy: dep.Deploy}, OnPR: poller.Kick, OwnerPR: poller.KickOwner, RefreshPR: poller.Refresh, Forge: gh}
 	go poller.Run(ctx)
