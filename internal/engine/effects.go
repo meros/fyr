@@ -112,10 +112,13 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		return nil, false
 	case core.EffectChangeRefresh:
 		// Refresh now reads git and GitHub now.
-		e.observeGit(threadID, nil)
-		if e.OnPR != nil {
+		// GitHub first: the read waits in the poller's queue, git runs here.
+		if e.OwnerPR != nil {
+			e.OwnerPR(threadID)
+		} else if e.OnPR != nil {
 			e.OnPR(threadID)
 		}
+		e.observeGit(threadID, nil)
 		return nil, false
 	case core.EffectTitle:
 		if auto := ef.AsTitle().TitleAuto; auto != "" {

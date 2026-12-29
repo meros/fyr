@@ -16,3 +16,5 @@ When a PR edits `.github/workflows/` and Fyr's `gh` login lacks the `workflow` s
 (4) **No interruption (U26).** Neither arming the listener nor a return-triggered refresh ever moves focus, opens a dialog, touches composer or **Change…** text, or changes keyboard shortcuts (`1` remains a no-op on a `missingScope` merge card, `2` remains **Not yet**, and `Enter` on the card remains a no-op with no primary choice).
 
 Tests: `web/test/workflow-scope.test.ts` (return-refresh state machine: arm, leave, return, debounce, max checks, window expiry, manual check, change id wiring); `internal/core/workflowscope_test.go` (`TestWorkflowScopeRefreshObservesMergeAndFiresLandIntents`: `change.refresh` emits `EffectChangeRefresh`, and observing the PR merged closes the ask as quiet void `done: true` while firing `SettleOnLand` and `ThenOnLand`).
+
+*Amended by V0.merged-card-goes: coming back to Fyr reads the PR of every merge card on screen, with no click on Merge on GitHub first.*

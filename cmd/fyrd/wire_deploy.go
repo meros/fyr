@@ -157,7 +157,7 @@ func wireBackground(ctx context.Context, b hostBase, mgr *agent.Manager, sampler
 		}
 	}()
 	poller := &github.Poller{C: gh, Src: engine.PRWatch{E: b.eng}}
-	b.eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Forge: gh, Deploy: dep.Deploy}, OnPR: poller.Kick, RefreshPR: poller.Refresh, Forge: gh}
+	b.eng.OutsideDeps = engine.OutsideDeps{Effects: engine.Outside{Forge: gh, Deploy: dep.Deploy}, OnPR: poller.Kick, OwnerPR: poller.KickOwner, RefreshPR: poller.Refresh, Forge: gh}
 	go poller.Run(ctx)
 	go b.eng.ProbeLoop(ctx)      // the stage probes after a merge
 	go b.eng.TrainLoop(ctx)      // a pile-up of PRs runs as one merge train

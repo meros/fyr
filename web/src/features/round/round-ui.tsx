@@ -483,7 +483,7 @@ export function RoundScreen({ v, sec, projects, hosts, conn, now }: RoundProps) 
           </div>
           {v.gone && (
             <Callout tone="neutral" role="status" class="rd-gone">
-              This no longer waits for you: it was answered somewhere else, or taken back. {phone ? "Next goes on." : "Next (s) goes on."}
+              {v.goneWhy || "This no longer waits for you: it was answered somewhere else, or taken back."} {phone ? "Next goes on." : "Next (s) goes on."}
             </Callout>
           )}
           <RoundPlaceContext.Provider value={{ onChanges: () => v.open("changes") }}>

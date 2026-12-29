@@ -48,17 +48,20 @@ func prGuardOpts(merge, checkAfter bool) func(*Thread, map[string]any) string {
 		if url == "" {
 			return "No PR"
 		}
-		open, conflict, changes, afterWhy := true, false, false, ""
+		open, landed, conflict, changes, afterWhy := true, false, false, false, ""
 		if c := changeByPR(t, url); c != nil {
 			fails := func(typ CondType) bool { k := condition(c, typ); return k != nil && k.Status == CondFail }
 			// unresolved threads alone do not stop the
 			// owner's merge; the base's rules do that, read in the merge ask.
 			open, conflict, changes = c.Phase.InFlight(), fails(CondConflict), fails(CondReview) && !threadsOnly(condition(c, CondReview))
+			landed = c.landed()
 			if merge && checkAfter {
 				afterWhy = afterBlock(c)
 			}
 		}
 		switch {
+		case !open && landed:
+			return AlreadyMergedPR
 		case !open:
 			return "The PR is not open"
 		case merge && conflict:

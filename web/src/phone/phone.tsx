@@ -40,6 +40,7 @@ import { ThreadNoticeSlot } from "../features/thread/thread-notice-ui.tsx";
 import { AiSearchPanel, useAiSearch } from "../features/inbox/ai-search-ui.tsx";
 import { AttentionChip, PHONE_CHIPS } from "../features/thread/thread-chips.tsx";
 import { DeskDetails } from "../features/thread/thread-details.tsx";
+import { MergedElsewhereCard, useMergedElsewhere } from "../features/changes/merged-elsewhere-ui.tsx";
 import { ChangesBoard } from "../features/changes/board-ui.tsx";
 import { tabLabel, defaultTab, showsDecision } from "../features/thread/view.ts";
 import { DockRun, showCard } from "../features/thread/runcard-ui.tsx";
@@ -558,7 +559,8 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
   const t = p.t;
   const setTab = (tab: string) => nav.replace({ screen: { name: "thread", id: t.id, tab }, sheet: null });
   const { decision, dock, tabs, prs: allPrs, activePr, selectPr, openPr } = useThreadView(t, setTab, p.pr);
-  const activeDockId = decision?.id ?? (dock && showsDecision(p.tab) ? `run:${dock.o.id}` : "");
+  const { gone, close } = useMergedElsewhere(t, decision);
+  const activeDockId = decision?.id ?? gone?.id ?? (dock && showsDecision(p.tab) ? `run:${dock.o.id}` : "");
   // V0.no-interrupt (2): a question, approval or docked Run card that arrives while the owner writes a message comes
   // folded, and the composer stays under it with the focus and the keyboard; one there when the thread opens comes open.
   // Decided in the render the card arrives in, so the field is never unmounted under the owner's fingers.
@@ -691,7 +693,8 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
       {decision && decision.kind !== "ask" && (
         <MAllow d={decision} more={t.decisions.length - 1 + waitingRuns(t)} t={t} host={t.host ?? ""} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} commit={(ok, change) => open.allow(decision, ok, change).then(afterAnswer)} onRefresh={(change) => void commands.run("change.refresh", [t.id], { change })} offer={ruleOffer(decision, recordOf(store.projects, t.projectId))} onRule={(shape, accept) => commands.run(RULE_SUGGEST_ACTION, [t.id], { id: t.projectId, shape, accept })} />
       )}
-      {!decision && nextOffer && (
+      {gone && showsDecision(p.tab) && <MergedElsewhereCard m={gone} onClose={close} collapsed={collapsed} onCollapse={() => setCollapsed(!collapsed)} />}
+      {!decision && !gone && nextOffer && (
         <div class="m-abar">
           <Button
             variant="primary"
@@ -707,7 +710,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
         </div>
       )}
       {/* V0.next-step-dock, Decision 0049 Pillar 4: required run request shares the collapsible docked ActionCard shell */}
-      {!decision && dock && showsDecision(p.tab) && (
+      {!decision && !gone && dock && showsDecision(p.tab) && (
         <DockRun
           o={dock.o}
           t={t}

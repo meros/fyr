@@ -24,9 +24,10 @@ import { installPress } from "../ui/motion-ui.tsx";
 import { installTooltips } from "../ui/tooltip-ui.ts";
 import { Boundary } from "./boundary.tsx";
 import { installAway } from "./away.ts";
+import { mergesEndWell } from "../features/changes/merged-elsewhere.ts";
 import { DESKTOP, FrontContext, PHONE } from "./front.ts";
 
-const hostApi = await createApi(); // #42: the mock Api is a chunk loaded only in mock mode
+const hostApi = mergesEndWell(await createApi()); // #42: the mock Api is a chunk loaded only in mock mode
 
 function App() {
   const s = useShell();
