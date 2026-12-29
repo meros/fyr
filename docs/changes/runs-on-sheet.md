@@ -1,6 +1,6 @@
 # V0.runs-on-sheet: one sheet changes what runs a thread (provider, model, effort, host) and says what happens to the conversation
 
-→ Decision 0055 (#501), SPEC 5.3, 13.3. *Amends V0.45 and V0.trans-host-handover (the dialog, its name and its words), V0.model-choice (2, 3) (the sheet starts on the thread's own provider and model), V0.agent-pill (2) (a thread's pill is one button), V0.quota-account-out (3) (what Hand over opens), V0.dialogs-review (11).*
+→ Decision 0055 (#501), SPEC 5.3, 13.5. *Amends V0.45 and V0.trans-host-handover (the dialog, its name and its words), V0.model-choice (2, 3) (the sheet starts on the thread's own provider and model), V0.agent-pill (2) (a thread's pill is one button), V0.quota-account-out (3) (what Hand over opens), V0.dialogs-review (11).*
 
 **The situation** (`docs/INFORMATION.md`, a new row): *Change what runs a thread*. The owner asks: will the agent still know what we did, and when does it change? Two controls answered it before, a pair of pickers in Details and a Hand over dialog that named Fyr's internal ladder, and the second was only greyed out while a run was live.
 

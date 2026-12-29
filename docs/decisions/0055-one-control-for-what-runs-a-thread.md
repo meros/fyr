@@ -1,6 +1,6 @@
 # 0055 One control for what runs a thread: provider, model, effort and host in one sheet, and Fyr picks how the conversation moves
 
-Date: 2026-12-29 · Status: **accepted** (the owner chose option A of #501); built (V0.runs-on-sheet) · Amends 0013 (the dialog's words and where it opens), 0039 (its dialog) · Builds on 0015 (provider + model + effort), 0046 (provider policy) · Spec: 5.3, 13.3
+Date: 2026-12-29 · Status: **accepted** (the owner chose option A of #501); built (V0.runs-on-sheet) · Amends 0013 (the dialog's words and where it opens), 0039 (its dialog) · Builds on 0015 (provider + model + effort), 0046 (provider policy) · Spec: 5.3, 13.5
 
 ## Context
 
