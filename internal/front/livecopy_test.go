@@ -28,6 +28,10 @@ func copyFront(t *testing.T, h *listHost, profiles func() string) (f *Front, l *
 		if r.Header.Get("X-Test-Client") != "" && r.URL.Path == "/api/state" {
 			passed.Add(1)
 		}
+		if r.Header.Get("X-Test-Client") != "" && h.refuses.Load() {
+			http.Error(w, `{"ok":false}`, http.StatusUnauthorized)
+			return
+		}
 		if r.URL.Path == "/api/profiles" {
 			fmt.Fprint(w, profiles())
 			return
@@ -72,6 +76,8 @@ func TestALinkedHostsStateComesFromTheFrontsCopy(t *testing.T) {
 		return l.online && len(l.unread) == 0 && len(l.raw) == 2
 	})
 	state := base + "/api/h/" + testID("far") + "/state"
+	clientGet(t, state+"?index=1") // the host takes this device
+	passed.Store(0)
 	idx, hdr := clientGet(t, state+"?index=1")
 	if n := len(idx["index"].([]any)); n != 2 || idx["host"] != "far" {
 		t.Errorf("index of %d threads, host %v", n, idx["host"])
@@ -103,6 +109,9 @@ func TestTheCopyAnswersOnlyForWhatItHasRead(t *testing.T) {
 	h.put("done", 1, "settled")
 	f, l, _, _ := copyFront(t, h, func() string { return `[]` })
 	eventually(t, "online", func() bool { return isOnline(f, l) })
+	f.mu.Lock()
+	l.takes = map[string]bool{noSignIn.ID: true}
+	f.mu.Unlock()
 	ask := func(q string) bool { return f.liveCopy(l, httptest.NewRequest("GET", "/api/state?"+q, nil)) }
 	if ask("index=1") || ask("ids=open,done") || !ask("ids=open") {
 		t.Errorf("before the settled thread: index %v, both %v, open %v; want only open", ask("index=1"), ask("ids=open,done"), ask("ids=open"))
@@ -126,6 +135,7 @@ func TestChangedProvidersReachTheClients(t *testing.T) {
 	eventually(t, "online", func() bool { return isOnline(f, l) })
 	ch := f.hub.Subscribe()
 	defer f.hub.Unsubscribe(ch)
+	clientGet(t, base+"/api/h/"+testID("far")+"/state?index=1") // the host takes this device
 	clientGet(t, base+"/api/h/"+testID("far")+"/state?index=1")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -152,4 +162,45 @@ func TestChangedProvidersReachTheClients(t *testing.T) {
 			t.Fatal("no profiles frame")
 		}
 	}
+}
+
+// V0.live-copy-device: who may read a host is the host's to say. The front
+// answers for it only to a device the host has answered.
+func TestTheFrontsCopyIsForDevicesTheHostTakes(t *testing.T) {
+	t.Parallel()
+	h := newListHost(t)
+	h.put("open", 1, "working")
+	f, l, base, passed := copyFront(t, h, func() string { return `[]` })
+	h.refuses.Store(true) // the host does not know the device yet
+	eventually(t, "every thread", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return l.online && len(l.unread) == 0 && len(l.raw) == 1
+	})
+	host := base + "/api/h/" + testID("far")
+	code := func(path string) int {
+		t.Helper()
+		req, _ := http.NewRequest("GET", host+path, nil)
+		req.Header.Set("X-Test-Client", "1")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	step := func(what, path string, wantCode int, wantPassed int64) {
+		t.Helper()
+		if c := code(path); c != wantCode || passed.Load() != wantPassed {
+			t.Errorf("%s: %d after %d reads at the host, want %d after %d", what, c, passed.Load(), wantCode, wantPassed)
+		}
+	}
+	step("a device the host does not know", "/state?index=1", 401, 1)
+	step("and again", "/state?index=1", 401, 2)
+	h.refuses.Store(false)
+	step("the host learned of it", "/state?index=1", 200, 3)
+	step("from the copy now", "/state?ids=open", 200, 3)
+	h.refuses.Store(true) // revoked there
+	step("any call the host refuses", "/threads/open/events", 401, 3)
+	step("ends the copy for it", "/state?index=1", 401, 4)
 }

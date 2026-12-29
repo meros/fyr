@@ -6,6 +6,8 @@
 
 **Why.** The front keeps a copy of each host's state in step with that host's stream. It used that copy only while the host was offline; a read of an online host went on over the link, for the list and for each 40 threads. The phone waited for a road that the threads had already come down.
 
+*Amended by V0.live-copy-device: only for a device the host has accepted.*
+
 (1) **The front answers from its copy** the state, `?index=1` and `?ids=` of a host it follows over a peer link and that is online. A client subscribes before it reads, and the front changes the copy and sends the frame under one lock, so nothing is lost between them. The host in the front's own process still answers itself.
 
 (2) **Not for what it has not read.** While the front still reads threads that differ (V0.front-delta-sync), the list comes from the host, and so does a batch with a thread the front lacks or knows to be old.
