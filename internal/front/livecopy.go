@@ -75,7 +75,7 @@ func (f *Front) noteTaken(l *link, resp *http.Response) {
 func (f *Front) refreshProfiles(l *link) {
 	f.mu.Lock()
 	due := l.online && l.ctx != nil && time.Since(l.profilesAt) >= profilesGap
-	ctx := l.ctx
+	ctx, seq := l.ctx, l.profilesSeq
 	if due {
 		l.profilesAt = time.Now()
 	}
@@ -90,6 +90,10 @@ func (f *Front) refreshProfiles(l *link) {
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if l.profilesSeq != seq {
+			l.profilesAt = time.Time{} // changed meanwhile: this answer may be from before it
+			return
+		}
 		if sameJSON(l.env["profiles"], ps) {
 			return
 		}

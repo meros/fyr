@@ -391,6 +391,10 @@ func (f *Front) frontCommandRoute(w http.ResponseWriter, r *http.Request) {
 		f.projectSharedCommand(w, r, c.CommandID, c.Args)
 	case KindProjectAdd:
 		f.projectAddCommand(w, r, c.CommandID, c.Args)
+	case KindProviderLink: // decision 0056: by ref
+		f.providerLinkCommand(w, r, c.CommandID, c.Args)
+	case KindProviderUnlink:
+		f.providerUnlinkCommand(w, r, c.CommandID, c.Args)
 	case KindThreadHandover: // decision 0039
 		f.threadHandoverCommand(w, r, c.CommandID, c.Args)
 	case KindHostOrder: // the order is kept by id

@@ -40,6 +40,8 @@
       "groups": [
         "x"
       ],
+      "link": "x",
+      "loginId": "x",
       "threads": 1,
       "canLogin": true,
       "login": {
@@ -124,6 +126,8 @@
     "[].tokenLogin",
     "[].projects",
     "[].groups",
+    "[].link",
+    "[].loginId",
     "[].canLogin",
     "[].login",
     "[].login.server",

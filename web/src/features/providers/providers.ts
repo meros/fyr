@@ -17,6 +17,9 @@ export interface ProviderDTO {
   projects?: string[];
   /** Decision 0047, V0.project-groups: the group ids it is limited to */
   groups?: string[];
+  /** Decision 0056: as on Profile */
+  link?: string;
+  loginId?: string;
   name: string;
   kind: ProviderKind;
   cli: string;

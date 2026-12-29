@@ -447,6 +447,16 @@ type MCPServer struct {
 	Env     []string `json:"env,omitempty"`
 }
 
+// AccountReader is an adapter whose CLI writes down which account a folder's
+// login belongs to.
+type AccountReader interface {
+	// AccountFile is the file that says it, for a login as auth.
+	AccountFile(auth Auth, home string) string
+	// ParseAccount is the account in that file: ids the provider made up at
+	// random, never an email, a name, a token or a key. "" when it has none.
+	ParseAccount(b []byte) string
+}
+
 // MCPAdd is a server the owner adds. Header and env values are secrets:
 // they reach the CLI on stdin only.
 type MCPAdd struct {

@@ -1047,7 +1047,9 @@
         ],
         "groups": [
           "x"
-        ]
+        ],
+        "link": "x",
+        "loginId": "x"
       }
     ],
     "projects": [
@@ -2087,6 +2089,8 @@
     ".profiles[].defaultEffort",
     ".profiles[].projects",
     ".profiles[].groups",
+    ".profiles[].link",
+    ".profiles[].loginId",
     ".projects[].folder",
     ".projects[].edited",
     ".projects[].icon.value",

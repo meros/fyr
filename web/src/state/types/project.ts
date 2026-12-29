@@ -19,6 +19,10 @@ export interface Profile {
   projects?: string[];
   /** Decision 0047, V0.project-groups: the group ids it is limited to; combined with projects (OR) */
   groups?: string[];
+  /** Decision 0056: the same account's records on other hosts share it */
+  link?: string;
+  /** Decision 0056: the account of a ready login as a one-way hash; two hosts signed in to one account say the same */
+  loginId?: string;
 }
 
 /** Decision 0047, V0.project-groups: cross-host replicated project policy group. */

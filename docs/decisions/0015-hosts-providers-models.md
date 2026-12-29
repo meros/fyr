@@ -33,6 +33,8 @@ Date: 2026-11-14 · Status: accepted (owner, three-round walk-through); its even
 | Which host a thread runs on | **Where its folder is**: the host follows the picked folder (the project's main folder on a host); the new-thread screen shows "on host-a" and offers other hosts that have a folder for the project. |
 | Workspace visibility | **A quiet line in the thread header**: "fyr-polish · branch ui-polish · host-a"; a tap shows the full path and actions. |
 
+*The same account on two hosts: decision 0056.*
+
 **Consequences.** `Profile` becomes `Provider` (+ curated models) in the store and API, with an import step at start; T3/NixOS profile seeding is replaced by the import. Quota (V0.44) attaches to providers. Handover (V0.45) picks provider + model. Secrets live in files under `~/.local/share/fyr/secrets/` (0600). The Settings screen is new. Hosts other than the local one come with the tailnet transport (M0); until then the Hosts section shows this host only.
 
 ## Addendum: the foundation, sharpened (owner approved, same day)

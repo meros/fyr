@@ -14,6 +14,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/cli"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/quota"
 	"github.com/meros/fyr/internal/secrets"
 	"github.com/meros/fyr/internal/store"
@@ -67,6 +68,9 @@ type Registry struct {
 
 	cmu      sync.Mutex
 	checking map[string]chan struct{}
+
+	amu      sync.Mutex
+	accounts map[string]accountRead // by the CLI's config file
 }
 
 // Load reads the stored providers.
@@ -247,6 +251,8 @@ func (r *Registry) Profiles() []Profile {
 		pr.Quota = p.quotaSpec(r.Home)
 		if st, need := r.status(p); st != Ready {
 			pr.Unavailable = need
+		} else {
+			pr.LoginID = r.loginID(p)
 		}
 		out = append(out, pr)
 	}
@@ -347,6 +353,8 @@ type DTO struct {
 	TokenLogin    bool              `json:"tokenLogin,omitempty"`
 	Projects      []string          `json:"projects,omitempty"`
 	Groups        []string          `json:"groups,omitempty"`
+	Link          string            `json:"link,omitempty"`
+	LoginID       string            `json:"loginId,omitempty"`
 	Threads       int               `json:"threads"`
 	// the account can log in through Fyr; Login is its current or
 	// recent login (the link and state only).
@@ -377,10 +385,12 @@ func (r *Registry) List() []DTO {
 		}
 		d := DTO{ID: p.ID, Name: p.Name, Kind: p.Kind(), CLI: p.CLI, Color: p.Color, Auth: string(p.Auth.Kind), ConfigDir: p.Auth.ConfigDir,
 			BaseURL: p.Endpoint.BaseURL, ModelEnv: p.Endpoint.ModelEnv, Models: p.Models, DefaultModel: p.DefaultModel,
-			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec(r.Home).Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects, Groups: p.Groups}
+			DefaultEffort: p.DefaultEffort, Efforts: efforts, Quota: p.quotaSpec(r.Home).Kind, Imported: p.Imported, TokenLogin: p.TokenLogin, Projects: p.Projects, Groups: p.Groups, Link: p.Link}
 		// The login first: a status read after it sees what a finished login left.
 		d.Login = r.login(p.ID)
-		d.Status, d.Need = r.status(p)
+		if d.Status, d.Need = r.status(p); d.Status == Ready {
+			d.LoginID = r.loginID(p)
+		}
 		if v, err := r.key(p); err == nil {
 			d.KeySet, d.KeyLast4 = true, secrets.Last4(v)
 			if p.Auth.Secret == "" || !r.Secrets.Has(p.Auth.Secret) {
@@ -486,6 +496,8 @@ func (r *Registry) run(c api.Cmd) api.Reply {
 			return fail(err)
 		}
 		return r.replace(p)
+	case hostkinds.KindProviderLink:
+		return r.link(id, a.Str("link"))
 	case "provider.setKey":
 		p, ok := r.get(id)
 		if !ok {

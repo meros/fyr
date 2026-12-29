@@ -19,6 +19,7 @@ import (
 var frontKinds = []string{
 	KindProjectOrder, KindHostMark, KindProjectGroupSave, KindProjectGroupDelete,
 	KindProjectLink, KindProjectUnlink, KindProjectShared, KindProjectAdd,
+	KindProviderLink, KindProviderUnlink,
 	KindThreadHandover, KindHostOrder, KindHostID,
 }
 
