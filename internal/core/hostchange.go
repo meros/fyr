@@ -256,18 +256,24 @@ func ReduceRecord(rs []*Change, in Input, now time.Time) (before, after *Change,
 // gitConditions sets pushed and clean from the facts, and a revision for
 // commits ahead of the base.
 func gitConditions(c *Change, g GitFacts, now time.Time) {
-	if g.Unpushed > 0 {
-		setCondition(c, CondPushed, CondPending, plural(g.Unpushed, "commit")+" not pushed", ByObserved, now)
+	workConditions(c, g.Unpushed, g.Dirty, now)
+	if g.Head != "" && g.Ahead > 0 {
+		addRevision(c, Revision{ID: g.Head, Summary: fmt.Sprintf("%s ahead of %s", plural(g.Ahead, "commit"), g.Base), By: ByObserved}, now)
+	}
+}
+
+// workConditions sets pushed and clean from the commits not pushed and the
+// changed files.
+func workConditions(c *Change, unpushed, dirty int, now time.Time) {
+	if unpushed > 0 {
+		setCondition(c, CondPushed, CondPending, plural(unpushed, "commit")+" not pushed", ByObserved, now)
 	} else {
 		setCondition(c, CondPushed, CondOK, "", ByObserved, now)
 	}
-	if g.Dirty > 0 {
-		setCondition(c, CondClean, CondPending, plural(g.Dirty, "file")+" changed, not committed", ByObserved, now)
+	if dirty > 0 {
+		setCondition(c, CondClean, CondPending, plural(dirty, "file")+" changed, not committed", ByObserved, now)
 	} else {
 		setCondition(c, CondClean, CondOK, "", ByObserved, now)
-	}
-	if g.Head != "" && g.Ahead > 0 {
-		addRevision(c, Revision{ID: g.Head, Summary: fmt.Sprintf("%s ahead of %s", plural(g.Ahead, "commit"), g.Base), By: ByObserved}, now)
 	}
 }
 
@@ -317,7 +323,13 @@ func reduceChangeObserved(r Rec, in Input, now time.Time) (Result, error) {
 		t.Refs = append(t.Refs, ref)
 	}
 	if c := follower(t, rec); c != nil {
+		// a fact read after the thread settled is no news: it keeps its place
+		// in the owner's list (V0.settled-open-changes).
+		at := t.ActivityAt
 		follow(t, c, rec, now)
+		if t.Settle.At != nil {
+			t.ActivityAt = at
+		}
 	}
 	return Result{}, nil
 }

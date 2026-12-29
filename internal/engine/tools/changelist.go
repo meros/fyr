@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
@@ -36,6 +37,8 @@ func changeListTool(h Host) mcp.Tool {
 			Note string `json:"note,omitempty"`
 			// in is the thread whose merge asks the line reads.
 			in *core.Thread
+			// rest: every thread that shows it is settled.
+			rest bool
 		}
 		if id := a.ID; id != "" {
 			c := core.FindChange(&t, id)
@@ -62,7 +65,12 @@ func changeListTool(h Host) mcp.Tool {
 		if a.Scope == "project" && t.ProjectID != "" {
 			seen := map[string]bool{}
 			// build the project's threads only.
-			for _, d := range h.SnapshotWhere(func(x *core.Thread) bool { return x.ProjectID == t.ProjectID && x.ArchivedAt == nil }) {
+			ds := h.SnapshotWhere(func(x *core.Thread) bool { return x.ProjectID == t.ProjectID && x.ArchivedAt == nil })
+			settled := map[string]bool{}
+			for _, d := range ds {
+				settled[d.ID] = d.Thread.Settle.At != nil
+			}
+			for _, d := range ds {
 				for _, c := range d.Changes {
 					if c.Threads != nil { // a host record: once (#35)
 						if seen[c.ID] {
@@ -70,7 +78,10 @@ func changeListTool(h Host) mcp.Tool {
 						}
 						seen[c.ID] = true
 					}
-					r := row{Change: c.Change, in: d.Thread}
+					r := row{Change: c.Change, in: d.Thread, rest: core.AtRest(d.Thread, &c.Change)}
+					if c.Threads != nil {
+						r.rest = c.Phase.InFlight() && !slices.ContainsFunc(c.Threads, func(id string) bool { return !settled[id] })
+					}
 					if d.ID != th {
 						r.Thread = d.ID + " " + d.Title
 					}
@@ -79,7 +90,7 @@ func changeListTool(h Host) mcp.Tool {
 			}
 		} else {
 			for _, c := range t.Changes {
-				rows = append(rows, row{Change: c, in: &t})
+				rows = append(rows, row{Change: c, in: &t, rest: core.AtRest(&t, &c)})
 			}
 		}
 		if len(rows) == 0 {
@@ -96,7 +107,7 @@ func changeListTool(h Host) mcp.Tool {
 				hidden++
 				continue
 			}
-			l := core.ChangeLine(rows[i].in, c)
+			l := core.ChangeLineAt(rows[i].in, c, rows[i].rest)
 			if rows[i].Thread != "" {
 				l += " · thread " + core.TruncHead(rows[i].Thread, 60)
 			}

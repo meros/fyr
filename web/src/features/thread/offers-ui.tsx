@@ -13,7 +13,7 @@ import type { MenuItem } from "../../ui/menu.ts";
 import { stageText, stageTrail, stagesOf, type StageStep as PlaybookStageStep } from "../projects/playbook.ts";
 import { projectOf } from "../projects/projects.ts";
 import { useDirectory } from "../projects/project-ui.tsx";
-import { afterCondition, allowArgs, askYes, barOffers, stripMerge, canDone, canEnd, canPark, canRefresh, checkedText, declineArgs, doneArgs, doneText, openAndDone, endArgs, endChangeAsk, lastRun, needLook, offerDetail, offerLook, openConditions, parkArgs, parkedLine, phaseText, pressArgs, rail, shownOffers, unavailable } from "./offers.ts";
+import { afterCondition, leftOpen, allowArgs, askYes, barOffers, stripMerge, canDone, canEnd, canPark, canRefresh, checkedText, declineArgs, doneArgs, doneText, openAndDone, endArgs, endChangeAsk, lastRun, needLook, offerDetail, offerLook, openConditions, parkArgs, parkedLine, phaseText, pressArgs, rail, shownOffers, unavailable } from "./offers.ts";
 import { press } from "../../ui/confirm.ts";
 import { findMergeDecision, mergeMethod, shortHead, type MergeAsk } from "../changes/pr.ts";
 import { useAsk } from "../../ui/confirm-ui.tsx";
@@ -416,13 +416,16 @@ export function ChangeCard({
   thread,
   stages,
   project,
+  left = leftOpen(c, thread),
 }: {
   c: Change;
   cwd?: string;
   onRun: Run;
   from?: ComponentChildren;
   /** the thread the change is of: its merge reports host refusals and surfaces any open merge brief in MergeDialog */
-  thread?: Pick<Thread, "id" | "hostId"> & Partial<Pick<Thread, "decisions">>;
+  thread?: Pick<Thread, "id" | "hostId"> & Partial<Pick<Thread, "decisions" | "settledAt">>;
+  /** V0.settled-open-changes: open in a settled thread; a list that knows every thread says so for a host record */
+  left?: boolean;
   /** V0.project-playbook: the stages of the change's project */
   stages?: PlaybookEntry[];
   /** V0.board-view: the change's project, so a repo target reads as its name */
@@ -480,8 +483,8 @@ export function ChangeCard({
         class="chh"
         end={
           <>
-            <Badge tone={phaseTone} class="chp" title={phaseText(c)}>
-              {phaseText(c)}
+            <Badge tone={phaseTone} class="chp" title={phaseText(c, left)}>
+              {phaseText(c, left)}
             </Badge>
             {menu.length > 0 && (phone ? <ChangeMoreSheet items={menu} busy={menuBusy} onPick={pick} label={`Actions for ${c.title}`} title={c.title} /> : <MoreMenu items={menu} busy={menuBusy} onPick={pick} label={`Actions for ${c.title}`} />)}
           </>
@@ -496,10 +499,10 @@ export function ChangeCard({
       </CardHeader>
       <CardBody class="chc-b">
         {r.steps.length > 0 && (
-          <ol class="chrail" aria-label={`Phase: ${c.phase}`}>
+          <ol class="chrail" aria-label={`Phase: ${phaseText(c, left)}`}>
             {r.steps.map((s) => (
               <li key={s.phase} class={s.state}>
-                {s.phase}
+                {left && s.phase === "working" ? "open" : s.phase}
               </li>
             ))}
           </ol>

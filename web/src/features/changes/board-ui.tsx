@@ -13,7 +13,7 @@ import { useAsk } from "../../ui/confirm-ui.tsx";
 import { shortHead } from "./pr.ts";
 import { ChangeCard } from "../thread/offers-ui.tsx";
 import { stagesOf } from "../projects/playbook.ts";
-import { doneArgs, doneText, openConditions, phaseText } from "../thread/offers.ts";
+import { doneArgs, doneText, heldText, openConditions, phaseText } from "../thread/offers.ts";
 import { ProjectIcon } from "../projects/project-ui.tsx";
 import { boardSettledPref, setBoardSettledPref } from "../../state/prefs.ts";
 import { baseName } from "../projects/paths.ts";
@@ -209,7 +209,7 @@ export function ChangesBoard(p: BoardProps) {
                 <span class="ell">{i.thread.title || "Untitled thread"}</span>
                 <BoardHost i={i} />
               </button>
-              <span class="setd">since {shortWeekday(i.change.touchedAt ?? i.change.updatedAt)}</span>
+              <span class="setd">{i.left ? ["thread settled", heldText(i.change), ""].filter((x, n) => x || n === 2).join(" · ") : ""}since {shortWeekday(i.change.touchedAt ?? i.change.updatedAt)}</span>
               <Button size="sm" class="btn sm" title="Mark this change done: it leaves the board" onClick={() => p.onRun(i.thread.id, "change.done", doneArgs(i.change))}>
                 Done
               </Button>
@@ -268,7 +268,7 @@ function Item({ i, p, err, full }: { i: BoardItem; p: BoardProps; err?: string; 
         <span class="ell">{i.change.title}</span>
       </button>
       <From i={i} p={p} />
-      <span class={`bdqp${fail ? " fail" : ""}`}>{phaseText(i.change)}</span>
+      <span class={`bdqp${fail ? " fail" : ""}`}>{i.left ? heldText(i.change) || (i.change.phase === "working" ? "open" : phaseText(i.change)) : phaseText(i.change)}</span>
     </div>
   );
 }
@@ -284,7 +284,7 @@ function Card({ i, p, err, onClose }: { i: BoardItem; p: BoardProps; err?: strin
       )}
     </>
   );
-  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
+  const card = <ChangeCard c={i.change} cwd={i.thread.cwd} from={from} thread={i.thread} stages={stagesOf(i.project)} project={i.project} left={i.left} onRun={(a, args) => p.onRun(i.thread.id, a, args)} />;
   if (!err) return card;
   return (
     <div class="bdmerged">

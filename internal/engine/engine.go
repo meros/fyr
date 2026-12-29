@@ -94,10 +94,10 @@ type Engine struct {
 	// assembly/execution, selective workspace.ship, and goal/stack stream
 	// deduplication (decision 0054).
 	*WorkspaceStacks
-	// goalGitAt is the last goal git pass, goalGitBusy holds one pass at a
+	// goalGitAt is the last goal git pass, goalGit.busy holds one pass at a
 	// time.
-	goalGitAt   time.Time
-	goalGitBusy atomic.Bool
+	goalGitAt time.Time
+	goalGit   branchEnds
 	// groupProviders are this host's host-local provider policies by group id (decision 0047).
 	groupProviders map[string]*core.ProviderPolicy
 	// records are the host change records (#35): observed branches.
@@ -693,8 +693,8 @@ func (e *Engine) Tick() {
 	e.sweepQuietWaits()
 	e.checkThreadTick(now)
 	// git off the tick, one pass at a time.
-	if e.goalGitBusy.CompareAndSwap(false, true) {
-		go func() { defer e.goalGitBusy.Store(false); e.sweepGoalGit() }()
+	if e.goalGit.busy.CompareAndSwap(false, true) {
+		go func() { defer e.goalGit.busy.Store(false); e.sweepGoalGit() }()
 	}
 	if e.Slots != nil {
 		e.publishGuard(e.Now())
