@@ -130,6 +130,19 @@ func launcher(data string) *Launcher {
 		Env: []string{"FYR_STOP_FILE=" + filepath.Join(data, "stop")}}
 }
 
+// stopAfterProbation writes the stop file once the launcher says that the
+// build ran through its probation, however slow its start was
+// (V0.start-wait-flakes). It ends with the test.
+func stopAfterProbation(t *testing.T, data, id string) {
+	for t.Context().Err() == nil {
+		if b, err := os.ReadFile(filepath.Join(data, ProbationOK)); err == nil && filepath.Base(string(b)) == id {
+			os.WriteFile(filepath.Join(data, "stop"), nil, 0o644)
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // exit 75 promotes next to current and keeps previous.
 func TestLauncherPromotesNext(t *testing.T) {
 	t.Parallel()
@@ -140,14 +153,14 @@ func TestLauncherPromotesNext(t *testing.T) {
 	link(t, data, "next", "b")
 	l := launcher(data)
 	l.maxStarts = 5 // a rolled-back b would restart a (exit 75) forever
-	// Stop b once it is current and past its probation, however slow the starts.
-	go func() {
-		for i := 0; i < 1000 && target(data, "current") != "b"; i++ {
-			time.Sleep(10 * time.Millisecond)
+	// The links name b before its process exists, so a start that comes late
+	// must not use up the time b gets to pass its probation.
+	l.afterStart = func() {
+		if target(data, "current") == "b" {
+			time.Sleep(3 * l.Probation)
 		}
-		time.Sleep(l.Probation + 300*time.Millisecond)
-		os.WriteFile(filepath.Join(data, "stop"), nil, 0o644)
-	}()
+	}
+	go stopAfterProbation(t, data, "b")
 	if err := l.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -319,15 +332,7 @@ func TestLauncherWritesProbationOK(t *testing.T) {
 	link(t, data, "next", "b")
 	l := launcher(data)
 	l.maxStarts = 5
-	go func() {
-		for i := 0; i < 1000; i++ {
-			if b, err := os.ReadFile(filepath.Join(data, ProbationOK)); err == nil && filepath.Base(string(b)) == "b" {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		os.WriteFile(filepath.Join(data, "stop"), nil, 0o644)
-	}()
+	go stopAfterProbation(t, data, "b")
 	if err := l.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -350,15 +355,7 @@ func TestLauncherRestartedInProbationWritesProbationOK(t *testing.T) {
 	os.WriteFile(filepath.Join(data, ProbationOK), []byte("builds/a"), 0o600) // the deploy before
 	l := launcher(data)
 	l.maxStarts = 1
-	go func() {
-		for i := 0; i < 1000; i++ {
-			if b, err := os.ReadFile(filepath.Join(data, ProbationOK)); err == nil && filepath.Base(string(b)) == "b" {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		os.WriteFile(filepath.Join(data, "stop"), nil, 0o644)
-	}()
+	go stopAfterProbation(t, data, "b")
 	if err := l.Run(); err != nil {
 		t.Fatal(err)
 	}
