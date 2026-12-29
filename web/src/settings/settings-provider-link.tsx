@@ -112,7 +112,7 @@ export function AccountHosts({ account, here, s, open }: { account: ProviderAcco
         <Row
           class="plink-differ"
           title="The logins differ now"
-          desc={`${hostWords(account.members.map((m) => m.host))} are signed in to different accounts, so each shows its own quota. Log in to the same account again, or unlink them.`}
+          desc={`${hostWords(account.members.map((m) => m.host))} are signed in to different accounts, so each shows its own quota. Sign in to the same account again, or unlink them.`}
         />
       )}
       {account.members.map((m) => {
@@ -139,7 +139,7 @@ export function AccountHosts({ account, here, s, open }: { account: ProviderAcco
       <Row
         title={others.length > 1 ? `Unlink ${me.host}` : "Unlink"}
         error={errOn("unlink")}
-        desc={`${others.length > 1 ? `${me.host} shows as its own provider again` : `${hostWords(account.members.map((m) => m.host))} show as two providers again`}. Logins, models and threads stay as they are.`}
+        desc={`${!account.same ? "Fyr stops treating them as one account" : others.length > 1 ? `${me.host} shows as its own provider again` : `${hostWords(account.members.map((m) => m.host))} show as two providers again`}. Logins, models and threads stay as they are.`}
         end={
           <Button class="btn" disabled={env.readOnly || !!busy} onClick={() => void run("unlink", () => s.unlinkProvider(providerRef(me)))}>
             {busy ? "Unlinking…" : "Unlink"}

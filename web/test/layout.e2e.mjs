@@ -3418,7 +3418,7 @@ for (const [w, h, phone] of [[1280, 800, false], [390, 844, true], [320, 568, tr
     await waitFor(`!!document.querySelector('${at} .plink-offer [role=alert]')`, { what: "the failure" });
     await settle();
     d = await evaluate(read);
-    check(/^Stored on desk, not on lab\. lab: .*needs an update/.test(d.offer) && !d.rows.length, `${ctx}: a partly stored link ${JSON.stringify(d)}`);
+    check(/^Stored on desk, not on lab\. lab needs an update/.test(d.offer) && !d.rows.length, `${ctx}: a partly stored link ${JSON.stringify(d)}`);
     fits(d, "partly stored");
     await shot(`plinks-partly-${w}.png`);
   } catch (e) {
