@@ -32,6 +32,8 @@ export interface ThreadCommands {
   took(action: string, ids: string[], args?: Record<string, unknown>, o?: RunOptions): Promise<string[]>;
   /** thread.send; false (and the error shown) when the host did not take it */
   send(id: string, args: SendArgs): Promise<boolean>;
+  /** V0.runs-on-sheet: thread.setModel, the model or effort in place; resolves to the host's error text, or null */
+  setModel(id: string, args: { model?: string; effort?: string }): Promise<string | null>;
   /** V0.45: thread.handover; resolves to the host's error text, or null */
   handover(id: string | null, profile?: string, model?: string, effort?: string): Promise<string | null>;
   /** V0.quota-account-out: threads.handover, one press that moves threads of one host to one provider, each with its
@@ -156,6 +158,13 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
       return r.ok;
     });
 
+  const setModel = async (id: string, args: { model?: string; effort?: string }): Promise<string | null> => {
+    const r = await to(id, "thread.setModel", args);
+    if (!r.ok) return r.error ?? "The change did not go through";
+    notify(`The next message uses the new ${args.model !== undefined ? "model" : "effort"}`);
+    return null;
+  };
+
   const handover = async (id: string | null, profile?: string, model?: string, effort?: string): Promise<string | null> => {
     if (!id || !profile) return "Pick a profile";
     const r = await to(id, "thread.handover", { profile, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }); // V0.model-choice: with its effort
@@ -226,5 +235,5 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     opts.current.onUndone?.(entry, !bad);
   };
 
-  return { toast, undo, canUndo: () => undoLive(undo, Date.now(), opts.current.undoMs), run, took, send, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
+  return { toast, undo, canUndo: () => undoLive(undo, Date.now(), opts.current.undoMs), run, took, send, setModel, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
 }

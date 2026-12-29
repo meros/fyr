@@ -1,7 +1,7 @@
 // V0.quiet-header: the thread's details, one component for the desktop's popover and the phone's Details sheet via
 // AnchoredOverlay. The header shows the title, the state, at most one chip that needs the owner, and one quiet line
 // ("Opus 5.5 · acme/api ›") that opens these details. They hold what is normally true and rarely news: the project,
-// who started it, the host, the folder and its branch, the agent (provider, model, effort, picked in place), the
+// who started it, the host, the folder and its branch, the agent (provider, model, effort, changed in the one sheet it opens), the
 // tokens, the quota with its wake-ups, the wake-up and the settle line (with Cancel), every PR, the issues, the change
 // without a PR, and the hidden previews.
 //
@@ -14,7 +14,7 @@ import type { ComponentChildren } from "preact";
 import type { FyrEvent } from "../../state/types/events.ts";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
-import { AgentPill, threadAgent } from "./agent-ui.tsx";
+import { ThreadAgent } from "./agent-ui.tsx";
 import { layers } from "../../app/back-layer.ts";
 import { CardView } from "../../ui/card-ui.tsx";
 import { detailsSummary } from "./header-attention.ts";
@@ -52,6 +52,8 @@ export interface ThreadDetailsProps {
   run(action: string, args?: Record<string, unknown>): void;
   /** Project… : the picker */
   onProject(): void;
+  /** the agent's row: the sheet of what runs this thread (V0.runs-on-sheet) */
+  onAgent(): void;
   /** a PR's row: the PR tab on that PR */
   onOpenPr(url: string): void;
   /** the change's row: the Changes tab */
@@ -116,11 +118,11 @@ export function ThreadDetails(p: ThreadDetailsProps) {
       {/* V0.folder-chip: a worktree Fyr made names its repo and the change it is for; the thread's own folder when it differs */}
       {folder.worktree && row("Worktree", <span title={`Fyr made it for “${folder.worktree.change}”`}>{folder.worktree.repo}</span>)}
       {folder.started && row("Started in", <span class="tdmono" title={folder.started}>{tildePath(folder.started)}</span>)}
-      {/* V0.agent-pill: provider, model and effort; the model and the effort pick in place. Full width in the phone's
+      {/* V0.agent-pill: provider, model and effort; a press opens the one sheet that changes them. Full width in the phone's
           rows so they never squeeze. */}
       <div class={`${rowCls} ${phone ? "m-agrow" : "tdag"}`}>
         <span class="k">Agent</span>
-        <AgentPill size={phone ? "field" : "chip"} segs={threadAgent(t, prof, provider, reason("thread.setModel"), (a) => p.run("thread.setModel", a))} />
+        <ThreadAgent t={t} profile={prof} provider={provider} reason={reason("thread.setModel")} onOpen={p.onAgent} />
       </div>
       {/* V0.usage-ledger, SPEC U17: the tokens only where the owner asks for them, here or on hover */}
       {tokens && row("Tokens", <span title={usageTitle(t.usage)}>{tokens}</span>)}
@@ -283,6 +285,7 @@ export function DeskDetails(p: ThreadDetailsProps) {
     <ThreadDetails
       {...p}
       onProject={close(p.onProject)}
+      onAgent={close(p.onAgent)}
       onOpenPr={close(p.onOpenPr)}
       onChanges={close(p.onChanges)}
       onShowPreviews={close(p.onShowPreviews)}

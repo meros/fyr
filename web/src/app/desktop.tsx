@@ -154,7 +154,8 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
               onSnooze={() => openSnooze([route.id])}
               onAction={(a) => runDeskAction(a, route.id)}
               quotaPeers={quotaPeers(opened, store.threads).length}
-              onHandover={(all) => modalStack.openHandover(route.id, all)}
+              onHandover={(all) => modalStack.openHandover(route.id, all ? "all" : "away")}
+              onAgent={() => modalStack.openHandover(route.id)}
               onSend={send}
               onAtEnd={(b) => setTracker((tr) => setAtEnd(tr, b))}
               onFocusZone={() => setZone("thread")}

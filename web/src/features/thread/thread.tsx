@@ -80,6 +80,8 @@ interface ThreadPaneProps {
   /** V0.quota-account-out: the other threads waiting on this thread's account, and Hand over (all: with them) */
   quotaPeers?: number;
   onHandover?(all: boolean): void;
+  /** V0.runs-on-sheet: the sheet of what runs this thread */
+  onAgent(): void;
 }
 
 /** A deep link `/?open=<id>&tab=pr` opens that tab on the desktop too. */
@@ -188,6 +190,7 @@ export function ThreadPane(p: ThreadPaneProps) {
             now={p.now}
             run={p.onRun}
             onProject={() => dir.pickProject(t.id)}
+            onAgent={p.onAgent}
             onOpenPr={openPr}
             onChanges={() => setTab("changes")}
             onShowPreviews={() => setTab("conv")}

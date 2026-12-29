@@ -339,7 +339,7 @@ function goalAttention(g: Goal, threads: Record<string, Thread>): Attention {
 /** A workspace's row is for the workspace alone: no thread command acts on it, from a key, a swipe or a bulk settle. */
 const THREAD_ONLY = "This is a workspace. Open it to act on its threads.";
 const NO_THREAD_COMMANDS = Object.fromEntries(
-  ["settle", "settleWhenDone", "snooze", "archive", "pin", "markSeen", "markUnseen", "setProject", "send", "retry", "handover", "interrupt"].map((k) => [`thread.${k}`, THREAD_ONLY]),
+  ["settle", "settleWhenDone", "snooze", "archive", "pin", "markSeen", "markUnseen", "setProject", "send", "retry", "handover", "setModel", "interrupt"].map((k) => [`thread.${k}`, THREAD_ONLY]),
 );
 
 function standIn(g: Goal, attention: Attention): Thread {

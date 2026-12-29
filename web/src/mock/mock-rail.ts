@@ -80,7 +80,7 @@ export function railFixture(now: number): Fixture {
       attention: { state: "asking", section: "needs", reason: "", group: "answer" },
       decisions: [ask],
       pr: { url: "https://github.com/acme/web/pull/1234", repo: "acme/web", number: 1234, state: "OPEN", checks: "pass", conflict: false },
-      unavailable: { ...quiet, "thread.settle": "A question is open" },
+      unavailable: { ...quiet, "thread.settle": "A question is open", "thread.handover": "Answer the open question first" },
     }),
     base("t_e2e", "Speed up e2e suite", now, 9, {
       attention: { state: "failed", section: "needs", reason: "API error", group: "unblock" },
@@ -244,7 +244,7 @@ export function railFixture(now: number): Fixture {
             ? [task("mt1", "Profile the map render", "running", now, 6, { activity: "Bash yarn vitest src/map --reporter=verbose", toolUses: 21, tokens: 310_000 })]
             : [],
         attention: { state, section: "working", reason: waiting ? (MOCK_BGWAIT ? "Waiting on Wait for both experiments to finish: no progress" : "2 agents") : "" },
-        unavailable: { "thread.retry": "Nothing failed", "thread.markUnseen": "A run is going" },
+        unavailable: { "thread.retry": "Nothing failed", "thread.markUnseen": "A run is going", ...(waiting ? {} : { "thread.handover": "Wait for the run to end" }) },
       }),
     );
   }

@@ -19,9 +19,9 @@ test("base modals (new, snooze, picker, handover) replace each other with their 
   assert.equal(s.stack.length, 1);
   assert.deepEqual(topModal(s), { kind: "picker", id: 3, ids: ["t3"] });
 
-  s = modalStackReducer(s, { type: "push", entry: { kind: "handover", threadId: "t4", all: true } });
+  s = modalStackReducer(s, { type: "push", entry: { kind: "handover", threadId: "t4", start: "all" } });
   assert.equal(s.stack.length, 1);
-  assert.deepEqual(topModal(s), { kind: "handover", id: 4, threadId: "t4", all: true });
+  assert.deepEqual(topModal(s), { kind: "handover", id: 4, threadId: "t4", start: "all" });
 });
 
 test("folderPicker, confirm, and merge stack over base modals and pop in LIFO order", () => {

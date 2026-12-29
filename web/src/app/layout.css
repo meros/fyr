@@ -544,6 +544,12 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .ags.pick{cursor:pointer}
 .ags.pick:hover{background:var(--select)}
 .ags.pick select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+/* V0.runs-on-sheet: a thread's pill is one button; it lights as a whole */
+button.agp{appearance:none;border:0;text-align:left;cursor:pointer}
+button.agp:hover:not(:disabled){background:var(--select)}
+button.agp:disabled{cursor:default}
+button.agp.chip:not(:disabled)::after{content:"";align-self:center;flex:none;width:5px;height:5px;margin:0 10px 0 2px;border:solid var(--ink-muted);border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
+@media (hover:none){button.agp:hover:not(:disabled){background:var(--sunken)}}
 .agb{display:inline-flex;align-items:flex-end;gap:2px;height:10px;flex:none}
 .agb i{width:3px;border-radius:1px;background:var(--line-strong)}
 .agb i.on{background:currentColor}
@@ -551,7 +557,7 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .agp.field{display:flex;width:100%;height:32px;border-radius:var(--ui-radius-s);border:1px solid var(--line-strong);background:var(--raised);font:var(--t-body);color:var(--ink);--knock:var(--raised)}
 .agp.field .ags{flex:1 1 0;padding:0 10px}
 .agp.field .ags.age{flex:0 0 auto;min-width:96px}
-.agp.field .ags.pick::after{content:"";margin-left:auto;flex:none;width:5px;height:5px;border:solid var(--ink-faint);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.agp.field .ags.pick::after,button.agp.field:not(:disabled) .ags.agv::after{content:"";margin-left:auto;flex:none;width:5px;height:5px;border:solid var(--ink-faint);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
 .agp.field .ags.agm{font-size:var(--fs-13)}
 /* The phone: a 28 px chip in the header row, and a 48 px control (a finger's size) in its forms. */
 .agp.ph.chip{height:28px;border-radius:var(--ui-radius-pill);font-size:var(--fs-13);min-width:36px}

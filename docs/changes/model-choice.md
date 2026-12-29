@@ -1,5 +1,7 @@
 # V0.model-choice: a provider and its model are one readable choice; effort in Hand over; a project's default effort; the nearest match on Hand over
 
+*Amended by V0.runs-on-sheet: Hand over's choice stands in the one sheet of what runs a thread, which starts on the thread's own provider and model.*
+
 → V0.23, V0.45, V0.50, V0.120, decisions 0015 (addendum 4) and 0017. *Amends V0.45: Hand over picks the model and effort, starting on the nearest match; amends V0.50: a provider that cannot run is shown in Hand over, not pickable.* (#18: "better model selectors per provider"; #23: the project default effort, a fallback that says so, the nearest model on Hand over.)
 
 (1) **One choice.** New thread and Hand over show provider and model as one select, each choice "Claude · Opus 5.5": the provider's name, then the model's name (the name the provider reports, else the id made readable). The choices are grouped by provider, the group named with what is left on its account (V0.44). A provider with no model list is one choice, "Bare · its default model". A provider that cannot run is one choice, "Work · needs setup", shown and not pickable, with why as its title. A picked model the owner turned off stays in the list, marked "(off)" (V0.120 (5)). On the phone the same choices stand behind the New thread chip, which reads the same words (one component, `model-choice-ui.tsx`).

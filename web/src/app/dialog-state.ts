@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useReducer, useRef } from "preact/hooks";
 import type { Ask } from "../ui/confirm.ts";
 import type { MergeAsk } from "../features/changes/pr.ts";
+import type { RunsOnStart } from "../features/thread/runs-on.ts";
 import type { PickOptions } from "../features/projects/folder-picker.tsx";
 
 export type BaseModalKind = "new" | "snooze" | "picker" | "handover" | "goal";
@@ -22,7 +23,7 @@ export type ModalEntry =
   | { kind: "new"; id: number; workspace?: NewThreadTarget }
   | { kind: "snooze"; id: number; ids: string[] }
   | { kind: "picker"; id: number; ids: string[] }
-  | { kind: "handover"; id: number; threadId: string; all: boolean }
+  | { kind: "handover"; id: number; threadId: string; start: RunsOnStart }
   | { kind: "goal"; id: number; threadId?: string; goalId?: string }
   | { kind: "folderPicker"; id: number; options: PickOptions; resolve: (path: string | null) => void }
   | { kind: "confirm"; id: number; ask: Ask; resolve: (ok: boolean) => void }
@@ -32,7 +33,7 @@ export type ModalInput =
   | { kind: "new"; workspace?: NewThreadTarget }
   | { kind: "snooze"; ids: string[] }
   | { kind: "picker"; ids: string[] }
-  | { kind: "handover"; threadId: string; all: boolean }
+  | { kind: "handover"; threadId: string; start: RunsOnStart }
   | { kind: "goal"; threadId?: string; goalId?: string }
   | { kind: "folderPicker"; options: PickOptions; resolve: (path: string | null) => void }
   | { kind: "confirm"; ask: Ask; resolve: (ok: boolean) => void }
@@ -118,7 +119,7 @@ export function useModalStack() {
       openNew: (workspace?: NewThreadTarget) => dispatch({ type: "push", entry: { kind: "new", ...(workspace ? { workspace } : {}) } }),
       openSnoozeDialog: (ids: string[]) => dispatch({ type: "push", entry: { kind: "snooze", ids } }),
       openPicker: (ids: string[]) => dispatch({ type: "push", entry: { kind: "picker", ids } }),
-      openHandover: (threadId: string, all = false) => dispatch({ type: "push", entry: { kind: "handover", threadId, all } }),
+      openHandover: (threadId: string, start: RunsOnStart = "own") => dispatch({ type: "push", entry: { kind: "handover", threadId, start } }),
       openGoal: (threadId: string) => dispatch({ type: "push", entry: { kind: "goal", threadId } }),
       openGoalAdd: (goalId: string) => dispatch({ type: "push", entry: { kind: "goal", goalId } }),
       pickFolder: (options: PickOptions = {}): Promise<string | null> =>

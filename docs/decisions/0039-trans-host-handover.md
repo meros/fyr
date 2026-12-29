@@ -1,6 +1,6 @@
 # 0039 Trans-host handover: a linked new thread on the target host, the source settled, and the 3-rung ladder across hosts
 
-Date: 2026-11-21 · Status: **accepted** (owner answered the four questions of #498 on 2026-11-21) · Builds on 0013 (handover ladder), 0016 (one owner per record), 0031 (client names the host), 0034 (linked projects) · Spec: `V0.trans-host-handover`
+Date: 2026-11-21 · Status: **accepted** (owner answered the four questions of #498 on 2026-11-21) · Builds on 0013 (handover ladder), 0016 (one owner per record), 0031 (client names the host), 0034 (linked projects) · Spec: `V0.trans-host-handover` · Amended by 0055 (the dialog is the one sheet of what runs a thread)
 
 ## Context
 

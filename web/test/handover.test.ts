@@ -15,9 +15,9 @@ const profiles: Profile[] = [
 ];
 
 test("the dialog names each rung in the owner's words", () => {
-  assert.equal(rungText("resume"), "Full history: this conversation continues as it is");
-  assert.equal(rungText("adopt"), "The new agent reads the old conversation");
-  assert.equal(rungText("brief"), "The current agent writes a handover first");
+  assert.equal(rungText("resume"), "Keeps the conversation");
+  assert.equal(rungText("adopt"), "The new agent starts by reading the conversation so far");
+  assert.equal(rungText("brief"), "The current agent writes a summary, and the new agent starts from it");
 });
 
 test("the targets are the other profiles, each with its own model", () => {
@@ -36,8 +36,8 @@ test("the plan comes from the host; without one, a session means resume", () => 
 
 test("the divider names both profiles and the time", () => {
   assert.equal(dividerLine({ from: "claude", to: "acme" }, profiles, "17:20"), "Handed over from Claude to Claude (acme) · 17:20");
-  assert.equal(rungDone("resume"), "Full history");
-  assert.equal(rungDone("adopt"), "The new agent read the old conversation");
+  assert.equal(rungDone("resume"), "Kept the conversation");
+  assert.equal(rungDone("adopt"), "The new agent started by reading the conversation");
 });
 
 test("a handover event becomes a divider; a failed one a failed line", () => {
@@ -54,12 +54,15 @@ test("a handover event becomes a divider; a failed one a failed line", () => {
   assert.match((items[1] as { line: string }).line, /^Handover failed: Dead could not start/);
 });
 
-test("the thread menu offers Hand over…, disabled with the host's reason", () => {
+test("V0.runs-on-sheet: the menu's one entry opens while a run is live; an archived thread's is off with the reason", () => {
   const t = thread("t1", "working", "working", { unavailable: { "thread.handover": "Wait for the run to end" } });
   const it = threadMenu(t).find((x) => !("sep" in x) && x.id === "handover");
   assert.ok(it && !("sep" in it));
-  assert.equal(it.label, "Hand over…");
-  assert.equal(it.disabled, "Wait for the run to end");
+  assert.equal(it.label, "Change model or provider…");
+  assert.equal(it.disabled, undefined);
+  const gone = threadMenu(thread("t1", "archived", "settled", { unavailable: { "thread.handover": "Archived", "thread.setModel": "Archived" } })).find((x) => !("sep" in x) && x.id === "handover");
+  assert.ok(gone && !("sep" in gone));
+  assert.equal(gone.disabled, "Archived");
 });
 
 // SPEC 0.5 V0.50 (found live), V0.model-choice: a provider that cannot run (no token yet) is shown in Hand over but

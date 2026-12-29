@@ -1144,7 +1144,7 @@ function harness(t) {
     }
     const sheetItem = (word) => `[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('${word}'))`;
     if (s.sheet === "snooze" || s.sheet === "handover") {
-      const word = s.sheet === "snooze" ? "Snooze" : "Hand over";
+      const word = s.sheet === "snooze" ? "Snooze" : "Change model or provider"; // V0.runs-on-sheet
       await tapCenter(".m-tr1 .b44:last-child", `!!${sheetItem(word)}`);
       await evaluate(`${sheetItem(word)}?.click()`);
       await waitFor(`!${sheetItem(word)} && !!document.querySelector('.m-sheet')`, { what: `the ${s.sheet} sheet` });
@@ -1222,7 +1222,7 @@ async function phonePassSizes(t, s, sizes = SIZES) {
       if (process.env.FYR_SHOTS && s.sheet === "confirm" && w === 390) writeFileSync(join(process.env.FYR_SHOTS, "confirm-phone.png"), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
       if (s.sheet === "handover") {
         const ho = await evaluate(`({ rung: document.querySelector('.m-sheet .ho-rung')?.textContent ?? '', btn: [...document.querySelectorAll('.m-sheet .df .btn')].map(b => b.textContent.trim()) })`);
-        check(!!ho.rung && ho.btn.includes("Hand over"), `${ctx}: the handover sheet has no rung line or no Hand over button ${JSON.stringify(ho)}`);
+        check(!!ho.rung && ho.btn.includes("Change"), `${ctx}: the sheet of what runs the thread has no line about the conversation or no button ${JSON.stringify(ho)}`);
       }
 
       // 2. Keyboard: focus the field, shrink the visual viewport (iOS also scrolls the layout viewport).
@@ -2706,8 +2706,13 @@ try {
 }
 });
 
+// V0.runs-on-sheet: the sheet's one choice, and a pick of the first other provider that can run, as the owner makes it.
+const SHEET_PICK = '.ho-b select[aria-label="Provider and model"]';
+const pickOther = `(() => { const s = document.querySelector('${SHEET_PICK}'); const own = s.selectedOptions[0].parentElement;
+  const o = [...s.options].find((x) => x.parentElement !== own && !x.disabled); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return o.textContent; })()`;
+
 // V0.model-choice (#18): New thread and Hand over show provider and model as one readable choice ("Claude · Opus
-// 5.5"), effort beside it only for a model that takes it, and Hand over names the mapping; desktop and phone.
+// 5.5"), effort beside it only for a model that takes it; V0.runs-on-sheet: the thread's sheet names what changes.
 for (const front of ["desktop", "phone"]) section(`V0.model-choice ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor, tapCenter, settle, shot }) => {
 try {
   const phone = front === "phone";
@@ -2722,21 +2727,23 @@ try {
   check(/^[^·]+ · [A-Z]/.test(n.picked) && n.groups >= 1 && n.opts.every((o) => / · /.test(o)) && !n.provider, `V0.model-choice ${front}: New thread's choice ${JSON.stringify(n)}`);
   check(n.chip === n.picked, `V0.model-choice ${front}: the pill says "${n.chip}", the choice "${n.picked}"`);
   await shot(`model-choice-new-${front}.png`);
-  // Hand over: the target as one choice, the mapping line, effort only when the model takes it.
+  // The thread's sheet: one choice that starts on what it runs on; another provider names the mapping.
   if (phone) {
     await openScreen({ url: "?mock=rail&open=t_triage", ready: "!!document.querySelector('.m-tth')" }, 390, 844);
     await evaluate(`document.querySelector('.m-tth button[aria-label="Thread actions"]').click()`);
-    await waitFor(`[...document.querySelectorAll('.m-sheet button')].some((b) => /Hand over/.test(b.textContent))`, { what: "the thread sheet" });
-    await evaluate(`[...document.querySelectorAll('.m-sheet button')].find((b) => /Hand over/.test(b.textContent)).click()`);
+    await waitFor(`[...document.querySelectorAll('.m-sheet button')].some((b) => /Change model or provider/.test(b.textContent))`, { what: "the thread sheet" });
+    await evaluate(`[...document.querySelectorAll('.m-sheet button')].find((b) => /Change model or provider/.test(b.textContent)).click()`);
   } else {
     await navigate(`${origin}/?mock=rail&open=t_triage`, "!!document.querySelector('.thh .tmenu-b')");
     await evaluate(`document.querySelector('.thh .tmenu-b').click()`);
     await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`, { what: "the ⋯ menu" });
-    await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find((b) => /Hand over/.test(b.textContent)).click()`);
+    await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find((b) => /Change model or provider/.test(b.textContent)).click()`);
   }
-  await waitFor(`!!document.querySelector('.ho-map') && !!document.querySelector('select[aria-label="To"]')`, { what: "Hand over's choice" });
+  await waitFor(`!!document.querySelector('${SHEET_PICK}')`, { what: "the sheet's choice" });
+  await evaluate(pickOther);
+  await waitFor(`!!document.querySelector('.ho-map')`, { what: "the mapping line" });
   await settle();
-  const h = await evaluate(`(() => { const s = document.querySelector('select[aria-label="To"]');
+  const h = await evaluate(`(() => { const s = document.querySelector('${SHEET_PICK}');
     return { to: s.selectedOptions[0]?.textContent ?? '', map: document.querySelector('.ho-map').textContent, effort: !!document.querySelector('.ho-b select[aria-label="Effort"]'),
       h: Math.round(s.getBoundingClientRect().height) }; })()`);
   check(/^[^·]+ · /.test(h.to) && /(→|^Keeps )/.test(h.map), `V0.model-choice ${front}: Hand over ${JSON.stringify(h)}`);
@@ -2745,6 +2752,103 @@ try {
 } catch (e) {
   failures.push(`V0.model-choice ${front}: ${e.message}`);
 }
+});
+
+// V0.runs-on-sheet (#501): one sheet for the provider, model, effort and host. The Agent row in Details opens it on what
+// the thread runs on; a model or effort change is sent in place with no divider; another provider or host says what
+// happens to the conversation; while a run is live or a question is open the reason stands in words and only the
+// provider waits; a quota wait opens it on another provider. Long names and many providers never widen it or hide its
+// buttons.
+for (const [w, ht] of [[1280, 800], [1024, 600], [390, 844], [360, 640], [320, 568]]) section(`V0.runs-on-sheet ${w}`, async ({ evaluate, openScreen, waitFor, settle, shot }) => {
+  const ctx = `V0.runs-on-sheet ${w}x${ht}`;
+  const phone = w < 700;
+  const root = phone ? ".m-sheet" : ".dlg";
+  const read = `(() => { const r = document.querySelector('${root}'), b = r.getBoundingClientRect(), s = r.querySelector('${SHEET_PICK}'), df = r.querySelector('.df').getBoundingClientRect(), go = r.querySelector('.df .btn.p');
+    const vis = [...r.querySelectorAll('.ho-b > *, .ho-plan, .df .btn, select')].filter((e) => { const q = e.getBoundingClientRect(); return q.right > b.right + 0.5 || q.left < b.left - 0.5 || (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1); }).map((e) => e.className || e.tagName);
+    return { picked: s?.selectedOptions[0]?.textContent ?? '', groups: s?.querySelectorAll('optgroup').length ?? 0, off: s ? [...s.options].filter((o) => o.disabled).map((o) => [o.textContent, o.title]) : [],
+      effort: r.querySelector('select[aria-label="Effort"]')?.value ?? null, map: r.querySelector('.ho-map')?.textContent ?? '', line: r.querySelector('.ho-rung')?.textContent.trim() ?? '',
+      waits: r.querySelector('.ho-waits')?.textContent ?? '', held: !!r.querySelector('.ho-waits.on'), err: r.querySelector('.err')?.textContent ?? '', note: r.querySelector('.ho-note')?.textContent ?? '', also: r.querySelector('.ho-wt input')?.checked ?? null,
+      go: go.textContent.replace('⏎', '').trim(), goOff: go.disabled, wide: vis, inView: df.bottom <= innerHeight + 0.5 && df.top >= 0, under: ${phone} ? Math.round(b.bottom - df.bottom) : 0, page: document.documentElement.scrollWidth <= innerWidth,
+      small: ${phone} ? [...r.querySelectorAll('.ho-b select, .df .btn, .ho-b .htab, .ho-b .btn')].map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44) : [] }; })()`;
+  const fits = (d, at) => check(d.wide.length === 0 && d.inView && d.under <= 51 && d.page && d.small.length === 0, `${ctx} ${at}: does not fit ${JSON.stringify({ wide: d.wide, inView: d.inView, under: d.under, page: d.page, small: d.small })}`);
+  const openIt = async (url) => {
+    await openScreen({ url, ready: `!!document.querySelector('${phone ? ".m-chipsd" : ".thh .tdc"}')` }, w, ht);
+    await evaluate(`document.querySelector('${phone ? ".m-chipsd" : ".thh .tdc"}').click()`);
+    await waitFor(`!!document.querySelector('button.agp')`, { what: "the Agent row" });
+    await evaluate(`document.querySelector('button.agp').click()`);
+    await waitFor(`!!document.querySelector('${root} ${SHEET_PICK}')`, { what: "the sheet" });
+    await settle();
+  };
+  const set = (sel, find) => evaluate(`(() => { const s = document.querySelector('${sel}'); const o = [...s.options].find((x) => ${find}); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const planned = () => waitFor(`!document.querySelector('${root} .ho-wait')`, { what: "what happens to the conversation" });
+  const sent = (a) => evaluate(`(window.__fyrCommands ?? []).filter((c) => c.action === '${a}').map((c) => c.args)`);
+  try {
+    // The thread's own choice first, and nothing to press yet.
+    await openIt("?mock=rail&manyprov=1&open=t_poly");
+    let d = await evaluate(read);
+    check(/^Claude · Opus 5\.5$/.test(d.picked) && d.groups === 9 && d.goOff && d.line === "Nothing is changed yet." && !d.map && !d.waits, `${ctx}: does not open on what runs the thread ${JSON.stringify(d)}`);
+    check(JSON.stringify(d.off) === '[["Claude (acme) · needs setup","Needs a login."]]', `${ctx}: a provider that needs setup ${JSON.stringify(d.off)}`);
+    fits(d, "open");
+    await shot(`runs-on-own-${w}.png`);
+    // Another provider with long names: the consequence, and it fits.
+    await set(SHEET_PICK, `/^Acme Platform/.test(x.textContent)`);
+    await planned();
+    await settle();
+    d = await evaluate(read);
+    check(d.go === "Hand over" && !d.goOff && /conversation/.test(d.line) && !/Full history|rung|resume/i.test(d.line) && /→/.test(d.map), `${ctx}: another provider ${JSON.stringify(d)}`);
+    fits(d, "long names");
+    await shot(`runs-on-long-${w}.png`);
+    // The model in place: one command with only what changed, no divider.
+    await set(SHEET_PICK, `x.textContent === 'Claude · Sonnet 5.5'`);
+    await settle();
+    d = await evaluate(read);
+    check(d.go === "Change model" && !d.goOff && d.line === "Keeps the conversation. The next message uses it.", `${ctx}: a model change ${JSON.stringify(d)}`);
+    await evaluate(`document.querySelector('${root} .df .btn.p').click()`);
+    await waitFor(`!document.querySelector('${root}')`, { what: "the sheet closes" });
+    const m = await sent("thread.setModel");
+    check(m.length === 1 && JSON.stringify(m[0]) === '{"model":"claude-sonnet-5-5"}' && (await sent("thread.handover")).length === 0, `${ctx}: the model change sent ${JSON.stringify(m)}`);
+    check(!(await evaluate(`!!document.querySelector('.hodiv')`)), `${ctx}: a model change left a divider`);
+
+    // A live run: the effort can change; the provider waits, in words, before and after it is picked.
+    await openIt("?mock=rail&open=t_mapperf");
+    d = await evaluate(read);
+    check(d.waits === "To change provider, wait for the run to end. The model and effort can change now." && !d.held && !d.err, `${ctx}: a live run does not say why the provider waits ${JSON.stringify(d)}`);
+    fits(d, "live run");
+    await set(`${root} select[aria-label="Effort"]`, `x.value === 'max'`);
+    await settle();
+    d = await evaluate(read);
+    check(d.go === "Change effort" && !d.goOff && /at the latest/.test(d.line), `${ctx}: the effort during a run ${JSON.stringify(d)}`);
+    await evaluate(pickOther);
+    await planned();
+    await settle();
+    d = await evaluate(read);
+    check(d.goOff && /^To change provider, wait for the run to end\./.test(d.waits) && d.held && !d.err, `${ctx}: another provider during a run ${JSON.stringify(d)}`);
+    fits(d, "live run, other provider");
+    await shot(`runs-on-live-${w}.png`);
+
+    // Another host: the host's own providers, what stays behind, and the button that says so.
+    await openIt("?mock=rail&hosts=2&open=t_poly");
+    await evaluate(`[...document.querySelectorAll('${root} .hostf .htab')].find((b) => /lab/.test(b.textContent)).click()`);
+    await planned();
+    await settle();
+    d = await evaluate(read);
+    check(d.go === "Move to lab and settle here" && !d.goOff && /conversation/.test(d.line) && /stay/.test(d.note) && /^Claude · /.test(d.picked), `${ctx}: a move to another host ${JSON.stringify(d)}`);
+    fits(d, "another host");
+    await shot(`runs-on-host-${w}.png`);
+
+    // A quota wait opens on another provider; "Hand over all" takes the others too.
+    await openScreen({ url: "?mock=rail&quotaw=1&open=t_quotaw", ready: "!!document.querySelector('[data-wait] .sys-acts')" }, w, ht);
+    await evaluate(`[...document.querySelectorAll('[data-wait] .sys-acts .btn')].at(-1).click()`);
+    await waitFor(`!!document.querySelector('${root} ${SHEET_PICK}')`, { what: "the sheet from the quota wait" });
+    await planned();
+    await settle();
+    d = await evaluate(read);
+    check(/^Claude \(work account\)/.test(d.picked) && d.also === true && d.go === "Hand over 3 threads" && !d.goOff, `${ctx}: Hand over all ${JSON.stringify(d)}`);
+    fits(d, "hand over all");
+    await shot(`runs-on-quota-${w}.png`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
 });
 
 // V0.quiet-header (amends V0.thread-chips): the header's chip row holds the state, at most one chip that needs the owner
@@ -2799,7 +2903,7 @@ try {
 }
 });
 
-// SPEC 0.5 V0.45: the thread ⋯ menu offers Hand over…; the dialog says how the context goes over, and a
+// SPEC 0.5 V0.45, V0.runs-on-sheet: the thread ⋯ menu opens what runs the thread; the dialog says what happens to the conversation, and a
 // confirmed handover leaves a divider that names both profiles.
 section('V0.45', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
@@ -2808,11 +2912,13 @@ try {
   await evaluate(`document.querySelector('.thh .tmenu-b')?.click()`);
   await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`, { soft: true });
   const it = await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].map(b => b.textContent)`);
-  check(it.some((x) => /Hand over…/.test(x)), `V0.45 desktop: no Hand over… in the ⋯ menu (${JSON.stringify(it)})`);
-  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
-  await waitFor(`!!document.querySelector('.dlg .ho-rung b') && !!document.querySelector('.dlg select')?.selectedOptions[0]`, { soft: true });
-  const d = await evaluate(`({ dlg: !!document.querySelector('.dlg .ho-rung'), rung: document.querySelector('.dlg .ho-rung b')?.textContent ?? '', to: document.querySelector('.dlg select')?.selectedOptions[0]?.textContent ?? '' })`);
-  check(d.dlg && /Full history|reads the old conversation|writes a handover/.test(d.rung) && d.to !== "", `V0.45 desktop: the dialog does not show the target and the rung (${JSON.stringify(d)})`);
+  check(it.some((x) => /Change model or provider…/.test(x)), `V0.45 desktop: no Change model or provider… in the ⋯ menu (${JSON.stringify(it)})`);
+  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => /Change model or provider/.test(b.textContent))?.click()`);
+  await waitFor(`!!document.querySelector('${SHEET_PICK}')`, { soft: true });
+  await evaluate(pickOther);
+  await waitFor(`!!document.querySelector('.dlg .ho-rung') && !document.querySelector('.dlg .ho-wait')`, { soft: true });
+  const d = await evaluate(`({ dlg: !!document.querySelector('.dlg .ho-rung'), rung: document.querySelector('.dlg .ho-rung')?.textContent ?? '', to: document.querySelector('.dlg select')?.selectedOptions[0]?.textContent ?? '' })`);
+  check(d.dlg && /^(Keeps the conversation|The new agent starts by reading|The current agent writes a summary)/.test(d.rung) && d.to !== "", `V0.45 desktop: the dialog does not show the target and the rung (${JSON.stringify(d)})`);
   const hw = await evaluate(PROFILE_WORDS);
   check(hw.length === 0, `V0.50 desktop: the handover dialog says profile (${JSON.stringify(hw)})`);
   await evaluate(`[...document.querySelectorAll('.dlg .df .btn')].find(b => b.textContent.trim().startsWith('Hand over'))?.click()`);
@@ -3145,7 +3251,7 @@ try {
   const hidden = Number(sr.line.split(" ")[0]) - sr.rows.length;
   check(/^\d+ of 40 match$/.test(sr.line) && sr.rows.length > 0 && sr.rows.every((x) => x.includes("sonnet")) && (hidden === 0 ? sr.more === "" : sr.more === `Show ${hidden} more`) && sr.grips === 0, `V0.120 desktop: the search over 40 models (${JSON.stringify(sr)})`);
   await shot("models-search-desktop.png");
-  // A thread on a model that is off: its chip and Hand over say "(off)".
+  // A thread on a model that is off: its chip and its sheet say "(off)".
   await navigate(`${origin}/?mock=rail&open=t_triage`, "!!document.querySelector('.thh .tmenu-b')");
   // V0.quiet-header: the agent pill is in the details the header's quiet line opens
   await evaluate(`document.querySelector('.thh .tdc').click()`);
@@ -3154,10 +3260,10 @@ try {
   await evaluate(`document.querySelector('.thh .tdc').click()`);
   await evaluate(`document.querySelector('.thh .tmenu-b')?.click()`);
   await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`, { soft: true });
-  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => /Hand over/.test(b.textContent))?.click()`);
+  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => /Change model or provider/.test(b.textContent))?.click()`);
   await waitFor(`!!document.querySelector('.dlg .ho-from')`, { soft: true });
   const ho = await evaluate(`document.querySelector('.dlg .ho-from')?.textContent ?? ''`);
-  check(/opus 5\.4 \(off\)/.test(chip) && /From Claude · Opus 5\.4 \(off\)\./.test(ho), `V0.120 desktop: a model that is off ("${chip}", "${ho}")`);
+  check(/opus 5\.4 \(off\)/.test(chip) && /Now Claude · Opus 5\.4 \(off\)/.test(ho), `V0.120 desktop: a model that is off ("${chip}", "${ho}")`);
   await shot("handover-off-desktop.png");
 } catch (e) {
   failures.push(`V0.120 desktop: ${e.message}`);
@@ -5988,13 +6094,13 @@ section('V0.dialogs-review round 3', async (h) => {
     const step = await evaluate(`(() => { const sh = document.querySelector('.m-psheet').getBoundingClientRect(); return [...document.querySelectorAll('.m-psheet .pform button')].filter((b) => /^(Back|Create project)$/.test(b.textContent.trim())).map((b) => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), top: Math.round(r.top), bottom: Math.round(r.bottom), seen: r.top >= sh.top - 0.5 && r.bottom <= Math.min(innerHeight, sh.bottom) + 0.5 }; }); })()`);
     check(step.length === 2 && step.every((b) => b.seen), `round 3 New project step phone: its own buttons are not whole in the sheet ${JSON.stringify(step)}`);
 
-    // Hand over to an offline host: the reason once (under Host), and the buttons as wide as the sheet.
+    // A move to an offline host: the reason once (under Host), and the buttons as wide as the sheet.
     await openScreen({ url: `?mock=1&hosts=2&open=t_effect`, sheet: "handover" }, 390, 844);
     await evaluate(`[...document.querySelectorAll('.m-sheet .hostf .htab')].find((b) => /host-b/.test(b.textContent)).click()`);
     await waitFor(`/offline/.test(document.querySelector('.m-sheet .ho-b')?.textContent ?? '')`, { what: "the offline host's note" });
     await settle();
     const ho = await evaluate(`(() => { const sh = document.querySelector('.m-sheet'), df = sh.querySelector('.df'); const r = df.getBoundingClientRect(); return { times: sh.textContent.split('is offline').length - 1, foot: [...df.children].map((x) => x.textContent.trim()), off: df.querySelector('.btn.p').disabled, inView: r.bottom <= innerHeight + 0.5 }; })()`);
-    check(ho.times === 1 && JSON.stringify(ho.foot) === '["Cancel","Hand over"]' && ho.off && ho.inView, `round 3 Hand over phone: an offline host's reason does not stand once above two buttons ${JSON.stringify(ho)}`);
+    check(ho.times === 1 && JSON.stringify(ho.foot) === '["Cancel","Move"]' && ho.off && ho.inView, `round 3 Hand over phone: an offline host's reason does not stand once above two buttons ${JSON.stringify(ho)}`);
   } catch (e) {
     failures.push(`round 3 phone: ${e.message}`);
   }

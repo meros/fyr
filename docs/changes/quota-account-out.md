@@ -1,5 +1,7 @@
 # V0.quota-account-out: a quota stop is the account's, so every thread on it waits for one reset, keeps the owner's message, and moves with one Hand over
 
+*Amended by V0.runs-on-sheet: Hand over and Hand over all open the one sheet of what runs a thread, on another provider.*
+
 → V0.quota-wait, V0.quota-auto-continue, V0.quota-held-wakes, SPEC 3.16 (Provider), 6.2a (claim 3). *Amends V0.quota-held-wakes (1) and V0.quota-auto-continue (1).*
 
 Fyr read a provider's quota stop as one thread's fact. Several threads on one account each met the limit on their own, each showed the reset its own notice named (12 to 28 minutes apart for one account), and a message the owner sent to one of them a quarter of an hour after the first stop started a run that the provider refused in half a second. Moving them to another provider took one Hand over per thread.
