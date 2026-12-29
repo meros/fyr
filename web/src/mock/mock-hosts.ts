@@ -2,7 +2,7 @@
 // the lab's trust (V0.124) and ?held's held-back release.
 
 import type { ThreadDTO } from "../state/types/thread.ts";
-import { MOCK_FLEET, MOCK_HOSTS, mockParam } from "./mock-util.ts";
+import { MOCK_FLEET, MOCK_HOSTS, mockLinked, mockParam } from "./mock-util.ts";
 
 /** V0.39: ?deploy=<phase> in the mock shows an update in progress (the layout test uses it). */
 // Read once at load: the phone app rewrites the URL when it starts.
@@ -52,10 +52,10 @@ function mockHostsRaw(now: number, labTrusted: boolean) {
       update: { running: "9b1e04a77d2c", build: "9b1e04a", channel: "main", wanted: "c705ef5365660a8f", behind: 3, last: { build: "c705ef5", commit: "c705ef5365660a8f", result: "rolledBack", reason: "exited with code 1 after 2s", startedAt: iso(now - 50 * 60_000), endedAt: iso(now - 48 * 60_000) }, bad: { commit: "c705ef5365660a8f", why: "exited with code 1 after 2s", at: iso(now - 48 * 60_000) } } },
     { name: "lab", online: true, since: iso(now - 40 * 60_000), id: "B7LA-4QZE-9KDF-3HXW", url: "http://100.64.0.7:7778", machine: "desktop", os: "darwin", ...(labTrusted ? {} : { idWas: "AX2C-7RTM-8PLQ-6VYD" }),
       // V0.132: lab's own providers, so a thread started there offers them
-      profiles: [
+      profiles: mockLinked("lab", [
         { id: "claude", name: "Claude", color: "#d97757", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], defaultModel: "claude-sonnet-5-5" },
         { id: "zai", name: "Z.ai", color: "#5b6bd6", models: ["glm-5", "glm-4.6"], defaultModel: "glm-5" },
-      ] },
+      ]) },
     // V0.125: a host older than V0.124 (no id), on the LAN
     { name: "old-nuc", online: true, since: iso(now - 5 * 3600_000), url: "http://old-nuc.lan:7778" },
   ].slice(0, MOCK_FLEET === "3" ? 3 : undefined);

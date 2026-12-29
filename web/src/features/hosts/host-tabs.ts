@@ -2,7 +2,7 @@
 // Automation, Setup, Hosts, linked projects, the phone Host load sheet, and HostField pickers). Pure.
 
 import type { HostInfo } from "./hosts.ts";
-import type { Quota } from "../providers/quota.ts";
+import { quotasOf, type Quota } from "../providers/quota.ts";
 import type { Project } from "../../state/types/project.ts";
 
 export interface HostTabItem {
@@ -50,8 +50,9 @@ export function orderedMembers(members: readonly Project[], hostList: readonly P
   return [...members].sort((a, b) => (a.hostId ? (rank.get(a.hostId) ?? hostList.length) : hostList.length) - (b.hostId ? (rank.get(b.hostId) ?? hostList.length) : hostList.length));
 }
 
-/** Filter quotas to one host when `host` is named (keeps unstamped quotas from older fronts); return all with one host. */
+/** Filter quotas to one host when `host` is named (keeps unstamped quotas from older fronts); return all with one host.
+ *  A linked account shows on each of its hosts. */
 export function quotasForHost(list: readonly Quota[], host: string | undefined): Quota[] {
   if (!host) return [...list];
-  return list.filter((q) => !q.host || q.host === host);
+  return quotasOf(list, (q) => !q.host || q.host === host);
 }

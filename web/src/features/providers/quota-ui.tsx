@@ -3,13 +3,15 @@
 
 import { profilesOf, type HostProfiles } from "../hosts/hosts.ts";
 import { quotasForHost } from "../hosts/host-tabs.ts";
+import { ProfilesContext, useHosts } from "../hosts/hosts-context.ts";
+import { linkedAccounts, mergeQuotas, type LinkedAccount } from "./linked.ts";
 import { Fragment } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useState } from "preact/hooks";
 import type { Profile } from "../../state/types/project.ts";
 import type { WakeUp } from "../../state/types/thread.ts";
 import type { Api } from "../../api/contract.ts";
 import { useApi } from "../../api/api-context.ts";
-import { busiestShare, hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, quotaWords, type Quota } from "./quota.ts";
+import { busiestShare, hasData, ownQuota, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, quotaWords, type Quota } from "./quota.ts";
 import type { Card } from "../../ui/card.ts";
 import { CardView, HoverCard, useHover, type AnchorAt } from "../../ui/card-ui.tsx";
 import { Button } from "../../ui/index.ts";
@@ -57,7 +59,23 @@ export function pollQuotasNow(api: Pick<Api, "quota">): void {
   if (st && st.subs.size > 0) void st.poll();
 }
 
+/** Decision 0056: the accounts linked across hosts. */
+export function useLinkedAccounts(): LinkedAccount[] {
+  const byHost = useContext(ProfilesContext);
+  const { hosts, all } = useHosts();
+  const list = all ?? hosts;
+  return useMemo(() => linkedAccounts(byHost, list), [byHost, list]);
+}
+
+/** Every provider's quota, a linked account's once (V0.linked-quota). */
 export function useQuotas(): Quota[] {
+  const list = useHostQuotas();
+  const accounts = useLinkedAccounts();
+  return useMemo(() => (accounts.length ? mergeQuotas(list, accounts) : list), [list, accounts]);
+}
+
+/** What each host read, as it said it. */
+function useHostQuotas(): Quota[] {
   const api = useApi();
   const st = quotaStateOf(api);
   const [q, setQ] = useState(() => st.current);
@@ -83,9 +101,16 @@ export function useQuotas(): Quota[] {
 
 const nameOf = (profiles: Profile[], id: string) => profiles.find((p) => p.id === id)?.name ?? id;
 
+/** A quota's provider by name: the name on its own host; a linked account's on the first of its hosts, so it stays the
+ *  same whichever host's reading shows. */
+export function quotaName(q: Quota, byHost: HostProfiles): string {
+  const at = q.on?.[0] ?? q;
+  return nameOf(profilesOf(at, byHost), at.profile);
+}
+
 /** "Claude 5 h 34 % · 7 d 61 %" for the option text of a profile picker; "" without data. */
-export function quotaSuffix(list: Quota[], profile: string): string {
-  const q = quotaFor(list, profile);
+export function quotaSuffix(list: Quota[], profile: string, host?: string): string {
+  const q = quotaFor(list, profile, host);
   return q && hasData(q) ? quotaParts(q).map((x) => x.text).join(" · ") : "";
 }
 
@@ -197,7 +222,7 @@ export function QuotaList(p: { profiles: HostProfiles; host?: string }) {
   return (
     <div class="qlist" aria-label="Quota">
       {list.map((q) => (
-        <QuotaLine key={`${q.hostId ?? q.host ?? ""}:${q.profile}`} q={q} name={nameOf(profilesOf(q, p.profiles), q.profile)} color={profilesOf(q, p.profiles).find((x) => x.id === q.profile)?.color} />
+        <QuotaLine key={`${q.hostId ?? q.host ?? ""}:${q.profile}`} q={q} name={quotaName(q, p.profiles)} color={profilesOf(q, p.profiles).find((x) => x.id === q.profile)?.color} />
       ))}
     </div>
   );
@@ -251,7 +276,12 @@ export function useThreadQuotaCard(profile: string, host: string | undefined, na
   return quotaCard(q, name, Date.now());
 }
 
-/** V0.quota-reset-wake: the raw Quota for a thread's provider, for phone Details' wake controls. */
+/** The quota of a thread's provider, for the figure on its details line. */
 export function useThreadQuota(profile: string, host: string | undefined): Quota | undefined {
   return quotaFor(useQuotas(), profile, host);
+}
+
+/** V0.quota-reset-wake: what the thread's own host read, for the wake controls: that host waits for the reset. */
+export function useThreadWakeQuota(profile: string, host: string | undefined): Quota | undefined {
+  return ownQuota(useQuotas(), profile, host);
 }

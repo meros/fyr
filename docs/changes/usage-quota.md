@@ -20,3 +20,5 @@ Calibration works immediately on day 1 from the current window (`usedPct >= 2 %`
 - **Breakdown & Fyr footprint**: quick grouping pills (`Model`, `Project`, `Thread`, `Account`, `Source`) plus a `More…` selector; every breakdown row, overhead line, and Fyr system call shows both raw tokens and its estimated quota % (attributed per account via `group=[by, "account"]`).
 
 Tests: `internal/usage/quota_est_test.go` (TestParseWindowAndScope, TestWeightedMatchesSQL, TestQuotaEstimateDay1WindowAndPacing, TestQuotaEstimateFromSamplesRejectsExternalUsage, TestQuotaEstimateAfterResetUsesPreviousCycle), `internal/server/usage_test.go` (TestUsageQuotaEndpoint), `internal/server/dto_contract_test.go` (`usage.json`, `usageQuota.json`), `web/test/usage.test.ts`, `web/test/contract-dto*.test.ts`, and `web/test/layout.e2e.mjs` (settings usage screen).
+
+*Amended by V0.linked-quota: an account linked across hosts is one card and one row.*

@@ -2,6 +2,9 @@
  *  subscription is not billed per token. The total is a plain sum of the kinds, a count and not a weight; the title
  *  says each kind. */
 
+import type { HostId } from "../../state/hostid.ts";
+import { accountOf, type LinkedAccount } from "./linked.ts";
+
 /** A sum of tokens by kind, as the host sends it (api.Usage). Thinking is part of output. */
 export interface Usage {
   input?: number;
@@ -205,9 +208,9 @@ export function modelLabel(m: string): string {
 }
 
 /** Joins the hosts' answers into one list by the group key, biggest first. A thread, a provider and an account belong
- *  to their host; a linked project is one row across hosts; a model, a day, a source or a trigger is one row
- *  everywhere. */
-export function mergeUsage(hosts: HostUsage[], by: UsageBy | "day" | "hour"): UsageRow[] {
+ *  to their host; a linked project, provider or account is one row across hosts; a model, a day, a source or a trigger
+ *  is one row everywhere. */
+export function mergeUsage(hosts: HostUsage[], by: UsageBy | "day" | "hour", linkOf?: LinkOf): UsageRow[] {
   const many = hosts.length > 1;
   const rows = new Map<string, UsageRow>();
   for (const h of hosts) {
@@ -257,7 +260,12 @@ export function mergeUsage(hosts: HostUsage[], by: UsageBy | "day" | "hour"): Us
           sub = many ? h.host : undefined;
           break;
       }
+      if (by === "provider" || by === "account") {
+        const link = linkOf?.(h.hostId, by, v);
+        if (link) id = `link:${link}`;
+      }
       const r = rows.get(id) ?? { id, label, sub, hosts: {}, byAccount: {}, input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, thinking: 0, total: 0, weighted: 0, reports: 0 };
+      if (r.sub && sub && !(h.hostId in r.hosts)) r.sub = r.sub === sub ? sub : `${r.sub}, ${sub}`;
       r.hosts[h.hostId] = v;
       r.input += g.input ?? 0;
       r.output += g.output ?? 0;
@@ -511,16 +519,71 @@ export interface DisplayQuotaAccount extends QuotaAccount {
   hostId: string;
   host: string;
   key: string;
+  /** the account's id on each host that has it: several for a linked one (decision 0056) */
+  on: Record<string, string>;
+  /** its provider ids on each of those hosts */
+  providersOn: Record<string, string[]>;
+  /** those hosts' names */
+  hosts: string[];
 }
 
-export function flattenQuotaAccounts(hosts: HostUsageQuota[]): DisplayQuotaAccount[] {
-  const out: DisplayQuotaAccount[] = [];
+/** The link of a host's provider, or of a host's quota account (the link of any provider on it); none when it stands
+ *  alone. */
+export type LinkOf = (hostId: string, by: "provider" | "account", id: string) => string | undefined;
+
+export function linkOfUsage(quotas: readonly HostUsageQuota[], accounts: readonly LinkedAccount[]): LinkOf {
+  const providers = (hostId: string, account: string) => quotas.find((h) => h.hostId === hostId)?.accounts.find((a) => a.account === account)?.providers ?? [];
+  return (hostId, by, id) => (by === "provider" ? [id] : providers(hostId, id)).map((p) => accountOf(accounts, hostId as HostId, p)?.link).find(Boolean);
+}
+
+/** One entry per account. A linked account shows the first host's fresh reading, as its quota does everywhere
+ *  (linked.ts mergeQuotas); what Fyr saw it use is what its hosts saw together. */
+export function flattenQuotaAccounts(hosts: HostUsageQuota[], linkOf?: LinkOf): DisplayQuotaAccount[] {
+  const out = new Map<string, DisplayQuotaAccount[]>();
   for (const h of hosts) {
     for (const a of h.accounts ?? []) {
-      out.push({ ...a, hostId: h.hostId, host: h.host, key: `${h.hostId}/${a.account}` });
+      const key = `${h.hostId}/${a.account}`;
+      const link = linkOf?.(h.hostId, "account", a.account);
+      const id = link ? `link:${link}` : key;
+      out.set(id, [...(out.get(id) ?? []), { ...a, hostId: h.hostId, host: h.host, key: id, on: { [h.hostId]: a.account }, providersOn: { [h.hostId]: a.providers ?? [] }, hosts: [h.host] }]);
     }
   }
-  return out;
+  const figures = (a: QuotaAccount) => !!(a.windows?.length || a.balance);
+  return [...out.values()].map((all) => {
+    if (all.length === 1) return all[0];
+    const best = all.find((a) => figures(a) && !a.stale && !a.error) ?? all.find(figures) ?? all[0];
+    const rest = all.filter((a) => a !== best);
+    return {
+      ...best,
+      windows: best.windows?.map((w) => rest.reduce((x, a) => joinSeen(x, a.windows?.find((y) => y.name === w.name)), w)),
+      on: Object.assign({}, ...all.map((a) => a.on)) as Record<string, string>,
+      providersOn: Object.assign({}, ...all.map((a) => a.providersOn)) as Record<string, string[]>,
+      hosts: [...new Set(all.map((a) => a.host))],
+    };
+  });
+}
+
+/** What two hosts saw of one window. The tokens add up. So do the tokens per percent, when both read them off this
+ *  window alone: each host divided its own tokens by the whole account's percent. An estimate over many readings
+ *  already leaves out what ran elsewhere, so there the larger one holds. */
+function joinSeen(a: QuotaWindowEst, b: QuotaWindowEst | undefined): QuotaWindowEst {
+  if (!b) return a;
+  const add = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0));
+  const est = a.method === "window" && b.method === "window" ? add : (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : Math.max(x ?? 0, y ?? 0));
+  const perPct = est(a.estTokensPerPct, b.estTokensPerPct);
+  return {
+    ...a,
+    method: a.method ?? b.method,
+    windowTokens: add(a.windowTokens, b.windowTokens),
+    windowWeighted: add(a.windowWeighted, b.windowWeighted),
+    windowReports: add(a.windowReports, b.windowReports),
+    windowObservedPct: add(a.windowObservedPct, b.windowObservedPct),
+    weightedPerPct: est(a.weightedPerPct, b.weightedPerPct),
+    estTokensPerPct: perPct,
+    // the whole and what is left follow from it and the percent that shows, not from the other host's older percent
+    estWindowTokens: perPct === undefined ? undefined : perPct * 100,
+    estRemainingTokens: perPct === undefined ? undefined : Math.round(perPct * Math.max(0, 100 - a.usedPct)),
+  };
 }
 
 /** Estimated % of short (e.g. 5 h) and long (e.g. 7 d) quota windows for any slice of usage. */
@@ -534,25 +597,24 @@ interface AcctCalib {
   long?: { name: string; wPerPct: number };
 }
 
-/** Builds per-account calibration lookup (shortest <=24 h window and longest >24 h window). Unscoped windows are
- *  preferred over model-scoped windows when both are calibrated. */
-export function buildQuotaCalib(hosts: HostUsageQuota[]): Map<string, AcctCalib> {
+/** Builds per-account calibration lookup by host and account (shortest <=24 h window and longest >24 h window); a linked
+ *  account's hosts share one entry. Unscoped windows are preferred over model-scoped windows when both are calibrated. */
+export function buildQuotaCalib(hosts: HostUsageQuota[], linkOf?: LinkOf): Map<string, AcctCalib> {
   const map = new Map<string, AcctCalib>();
-  for (const h of hosts) {
-    for (const a of h.accounts ?? []) {
-      const ws = (a.windows ?? []).filter((w) => (w.weightedPerPct ?? 0) > 0 && w.spanHours > 0);
-      if (!ws.length) continue;
-      const pick = (list: QuotaWindowEst[], longest: boolean) => {
-        if (!list.length) return undefined;
-        const unscoped = list.filter((w) => !w.scope);
-        const pool = unscoped.length ? unscoped : list;
-        const chosen = pool.reduce((best, cur) => (longest ? (cur.spanHours > best.spanHours ? cur : best) : cur.spanHours < best.spanHours ? cur : best));
-        return { name: chosen.name, wPerPct: chosen.weightedPerPct! };
-      };
-      const short = pick(ws.filter((w) => w.spanHours <= 24), false);
-      const long = pick(ws.filter((w) => w.spanHours > 24), true);
-      if (short || long) map.set(`${h.hostId}/${a.account}`, { short, long });
-    }
+  for (const a of flattenQuotaAccounts(hosts, linkOf)) {
+    const ws = (a.windows ?? []).filter((w) => (w.weightedPerPct ?? 0) > 0 && w.spanHours > 0);
+    if (!ws.length) continue;
+    const pick = (list: QuotaWindowEst[], longest: boolean) => {
+      if (!list.length) return undefined;
+      const unscoped = list.filter((w) => !w.scope);
+      const pool = unscoped.length ? unscoped : list;
+      const chosen = pool.reduce((best, cur) => (longest ? (cur.spanHours > best.spanHours ? cur : best) : cur.spanHours < best.spanHours ? cur : best));
+      return { name: chosen.name, wPerPct: chosen.weightedPerPct! };
+    };
+    const short = pick(ws.filter((w) => w.spanHours <= 24), false);
+    const long = pick(ws.filter((w) => w.spanHours > 24), true);
+    const calib = { short, long };
+    if (short || long) for (const [host, account] of Object.entries(a.on)) map.set(`${host}/${account}`, calib);
   }
   return map;
 }
@@ -565,19 +627,20 @@ export function estimateQuotaShare(byAccount: Record<string, number>, calib: Map
   const calc = (which: "short" | "long") => {
     let sumW = 0;
     let sumRate = 0;
-    let count = 0;
+    const seen = new Set<AcctCalib>(); // a linked account counts once, whichever of its hosts used it
     let name = "";
     for (const [k, w] of Object.entries(byAccount)) {
       if (w <= 0) continue;
-      const c = calib.get(k)?.[which];
-      if (!c) continue;
+      const a = calib.get(k);
+      const c = a?.[which];
+      if (!a || !c) continue;
       sumW += w;
-      sumRate += c.wPerPct;
-      count++;
+      if (!seen.has(a)) sumRate += c.wPerPct;
+      seen.add(a);
       if (!name) name = c.name;
     }
-    if (!count || sumRate <= 0) return undefined;
-    return { name, pct: sumW / sumRate, pooled: count > 1 };
+    if (!seen.size || sumRate <= 0) return undefined;
+    return { name, pct: sumW / sumRate, pooled: seen.size > 1 };
   };
   return { short: calc("short"), long: calc("long") };
 }

@@ -4,6 +4,7 @@ import type { HostId } from "../../state/hostid.ts";
 import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import { handoverPick } from "../providers/model-choice.ts";
+import { memberOnHost, type LinkedAccount } from "../providers/linked.ts";
 import { effortsFor, startEffort } from "../providers/providers.ts";
 import { handoverTargetsForHost, rungText } from "./handover.ts";
 
@@ -28,6 +29,13 @@ export function runsOnChoices(t: Thread, host: HostId, profiles: Profile[], proj
   const away = handoverTargetsForHost(t, host, profiles, project, group, groupProvider);
   const own = host === t.hostId ? profiles.find((p) => p.id === t.profile) : undefined;
   return own ? [own, ...away] : away;
+}
+
+/** On another host the same account is the best start (decision 0056: its linked member there, whatever its id), else the
+ *  provider with the same id; none when it cannot run there. */
+export function sameProviderOn(t: Pick<Thread, "hostId" | "profile">, host: HostId, targets: readonly Profile[], accounts: readonly LinkedAccount[]): Profile | undefined {
+  const id = memberOnHost(accounts, t.hostId, t.profile, host)?.id ?? t.profile;
+  return targets.find((x) => x.id === id && !x.unavailable);
 }
 
 /** What the thread runs on now, with the effort its provider gives it when it names none. */

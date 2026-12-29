@@ -106,6 +106,7 @@ export function newThreadAgent(
   profiles: Profile[],
   pickModel: (profile: string, model: string) => void,
   pickEffort: (e: string) => void,
+  host?: string,
 ): AgentSeg[] {
   const prof = profiles.find((x) => x.id === o.profile);
   const name = prof?.name ?? o.profile;
@@ -122,7 +123,7 @@ export function newThreadAgent(
         </>
       ),
       title: `${name} · ${model}`,
-      picker: <ModelSelect profiles={profiles} profile={o.profile} model={o.model} onPick={pickModel} label="Provider and model" />,
+      picker: <ModelSelect profiles={profiles} profile={o.profile} model={o.model} onPick={pickModel} label="Provider and model" host={host} />,
     },
   ];
   if (o.efforts.length)
