@@ -7485,7 +7485,8 @@ section('V0.status-home desktop', async (h) => {
 const ROUND = `(() => { const c = document.querySelector('.rd-in'); return {
   at: c?.dataset.card ?? null, cards: document.querySelectorAll('.rd-in').length, left: document.querySelector('.rd-left')?.textContent?.trim() ?? '', gone: !!c?.classList.contains('gone'),
   segs: document.querySelectorAll('.rd-prog i').length, end: document.querySelector('.rd-end .st-ch')?.textContent ?? null, open: new URLSearchParams(location.search).get('open'),
-  sent: (window.__fyrCommands ?? []).filter((x) => /answer|settle|park|action|retry/.test(JSON.stringify(x))).length,
+  // V0.merged-card-goes: a merge card on screen has its PR read (change.refresh), which the page asks and not the owner
+  sent: (window.__fyrCommands ?? []).filter((x) => x.action !== 'change.refresh' && /answer|settle|park|action|retry/.test(JSON.stringify(x))).length,
   focus: ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName), wide: document.documentElement.scrollWidth - innerWidth,
   small: [...document.querySelectorAll('.m-round button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => b.className + ': ' + b.textContent) }; })()`;
 const ROUND_GRACE = 1100; // a fixed wait on purpose: it measures the pause before a new card takes a key
