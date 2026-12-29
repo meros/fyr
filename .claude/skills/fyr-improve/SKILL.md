@@ -34,6 +34,8 @@ python3 -I .claude/skills/fyr-improve/signals.py --since ${WINDOW:-24h} > "$S/si
 python3 -I .claude/skills/fyr-improve/signals.py --since ${WINDOW:-24h} --json > "$S/signals.json"
 ```
 
+Run the two one after the other. Each takes seconds, also on a log of some GB. If one takes a minute, find out why before you run it again.
+
 `signals.py` reads `~/.local/share/fyr/fyr.db` read-only (`FYR_DATA` or `--db` for another path). It prints a **scorecard** and the leads:
 
 - notices by template, and those that only woke an agent for a short turn;
@@ -180,6 +182,7 @@ If the argument was `daily`, arm the next run with `mcp__fyr__watch {when: {kind
 
 ## Known traps
 
+- A change in `change_list` that says "working" is not a thread that works: check it against `mcp__fyr__threads {state: working}` before you tell the owner so.
 - The `[Fyr]` notices an agent receives are Fyr's own output: a noisy one is a finding even if every agent handled it right.
 - "CI passed", "merged" and "merge succeeded" notices to an agent that has nothing left to do are the largest source of short wakes. Before treating a short wake as noise, check what the agent did in that turn.
 - A turn often delivers several `[Fyr]` lines at once. Next lines (CI passed, a deploy that succeeded) never start a turn by themselves; they ride along with the line that woke the agent. `signals.py` blames a template only when it came alone and lists batches apart: read a batch for the one line that is not Next.
