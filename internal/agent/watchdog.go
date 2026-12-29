@@ -79,7 +79,8 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 				m.afterSession(s, m.cfg.AckTimeout, check)
 				return
 			}
-			m.markUnresponsive(s, fmt.Sprintf("it did not take a message within %s", short(time.Since(sent).Round(time.Second))))
+			unread := func() bool { return s.out[id] == "sent" }
+			m.markUnresponsiveIf(s, unread, fmt.Sprintf("it did not take a message within %s", short(time.Since(sent).Round(time.Second))))
 		}
 		m.afterSessionLocked(s, m.cfg.AckTimeout, check)
 	}
@@ -90,6 +91,8 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 // heard notes output from the process. It clears the unresponsive state
 // unless the input is closed or a message still waits past its ack time.
 func (m *Manager) heard(s *session) {
+	s.told.Lock()
+	defer s.told.Unlock()
 	now := time.Now()
 	m.mu.Lock()
 	s.lastOut = now
@@ -113,8 +116,18 @@ func (m *Manager) heard(s *session) {
 // markUnresponsive reports the process unresponsive once and arms the
 // automatic restart.
 func (m *Manager) markUnresponsive(s *session, why string) {
+	m.markUnresponsiveIf(s, func() bool { return true }, why)
+}
+
+// markUnresponsiveIf is markUnresponsive for a check that decided some time
+// ago: still, called under m.mu, says whether what it saw holds. Output that
+// came since would otherwise be followed by a mark that nothing clears
+// (V0.late-silence-mark).
+func (m *Manager) markUnresponsiveIf(s *session, still func() bool, why string) {
+	s.told.Lock()
+	defer s.told.Unlock()
 	m.mu.Lock()
-	if s.closed || s.unresponsive || s.restarting != "" || m.sessions[s.thread] != s {
+	if s.closed || s.unresponsive || s.restarting != "" || m.sessions[s.thread] != s || !still() {
 		m.mu.Unlock()
 		return
 	}
@@ -363,36 +376,46 @@ func short(d time.Duration) string {
 func (m *Manager) watchSilence(s *session) {
 	var check func()
 	check = func() {
-		m.mu.Lock()
-		if s.closed || m.sessions[s.thread] != s || s.restarting != "" {
-			m.mu.Unlock()
-			return
+		if next, again := m.checkSilence(s); again {
+			m.afterSession(s, next, check)
 		}
-		// a turn whose last output is the agent's
-		// answer waits on something Fyr cannot see; it is not deaf.
-		quiet := s.live && !s.answered && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
-		silent := time.Since(s.lastOut)
-		after, wait := m.cfg.SilentAfter, m.cfg.SilentPressureWait
-		m.mu.Unlock()
-		next := after
-		switch {
-		case !quiet:
-		case silent < after:
-			next = after - silent
-		default:
-			ok, why := m.pressured()
-			if f, _ := m.guardFrozen(s.thread); f {
-				// the guard froze its work: not deaf; look again later.
-				next = after
-			} else if !ok {
-				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn", short(silent.Round(time.Second))))
-			} else if silent >= after+wait {
-				m.markUnresponsive(s, fmt.Sprintf("it said nothing for %s in a running turn, under %s", short(silent.Round(time.Second)), why))
-			} else {
-				next = min(after+wait-silent, max(after/10, m.poll()))
-			}
-		}
-		m.afterSession(s, next, check)
 	}
 	m.afterSession(s, m.cfg.SilentAfter, check)
+}
+
+// checkSilence is one look of the silence watchdog: it marks a deaf turn, and
+// says when to look again, or that the session is over.
+func (m *Manager) checkSilence(s *session) (next time.Duration, again bool) {
+	m.mu.Lock()
+	if s.closed || m.sessions[s.thread] != s || s.restarting != "" {
+		m.mu.Unlock()
+		return 0, false
+	}
+	// a turn whose last output is the agent's
+	// answer waits on something Fyr cannot see; it is not deaf.
+	quiet := s.live && !s.answered && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
+	heard := s.lastOut
+	silent := time.Since(heard)
+	after, wait := m.cfg.SilentAfter, m.cfg.SilentPressureWait
+	m.mu.Unlock()
+	switch {
+	case !quiet:
+		return after, true
+	case silent < after:
+		return after - silent, true
+	}
+	ok, why := m.pressured()
+	if f, _ := m.guardFrozen(s.thread); f {
+		// the guard froze its work: not deaf; look again later.
+		return after, true
+	}
+	if ok && silent < after+wait {
+		return min(after+wait-silent, max(after/10, m.poll())), true
+	}
+	reason := fmt.Sprintf("it said nothing for %s in a running turn", short(silent.Round(time.Second)))
+	if ok {
+		reason += ", under " + why
+	}
+	m.markUnresponsiveIf(s, func() bool { return s.lastOut.Equal(heard) }, reason)
+	return after, true
 }

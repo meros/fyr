@@ -214,8 +214,10 @@ func TestAnsweredTurnIsNotMarkedSilent(t *testing.T) {
 		c.RestartAfter = time.Hour
 	})
 	id := h.create("replied-silent")
+	// Before the answer the turn is silent, and on a busy host for longer than
+	// SilentAfter: such a mark is right, and the answer takes it away.
 	h.wait(id, "the answer shown", func(th core.Thread, _ core.Attention) bool {
-		return th.Running && th.Summary == "the gate still runs"
+		return th.Running && th.Summary == "the gate still runs" && th.Unresponsive == nil
 	})
 	time.Sleep(1500 * time.Millisecond) // five SilentAfter windows: a check that does not fire has nothing to wait on
 	th, _ := h.e.Thread(id)
