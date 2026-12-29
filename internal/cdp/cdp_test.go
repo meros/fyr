@@ -126,7 +126,7 @@ func TestCallContextEnds(t *testing.T) {
 func TestFindOrder(t *testing.T) {
 	dir := t.TempDir()
 	for _, n := range []string{"chromium", "google-chrome"} {
-		os.WriteFile(filepath.Join(dir, n), []byte("#!/bin/sh\n"), 0o755)
+		os.WriteFile(filepath.Join(dir, n), []byte("#!/bin/sh\n"), 0o755) // never run
 	}
 	t.Setenv("PATH", dir)
 	if got := Find("google-chrome", "chromium"); got != filepath.Join(dir, "google-chrome") {

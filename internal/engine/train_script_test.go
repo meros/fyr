@@ -31,7 +31,7 @@ func TestTrainRunsTheScriptOnOriginMain(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+		if err := os.WriteFile(p, []byte(body), 0o755); err != nil { // never run
 			t.Fatal(err)
 		}
 		git(dir, "add", "-A")
