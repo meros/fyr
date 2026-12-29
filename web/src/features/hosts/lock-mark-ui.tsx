@@ -11,7 +11,7 @@
 // every screen and dialog. Only the owner's own press opens it (unlock.ts askUnlock), and what was typed stays.
 import { useEffect, useRef, useState, useSyncExternalStore } from "preact/compat";
 import { AnchoredOverlay, Button } from "../../ui/index.ts";
-import { ASK_TEXT, answerAsk, enrol, localLock, lock, lockWords, minutesLeft, passkeysWork, setCanUnlock, subscribeLock, unlock, unlockAsked, unlockedUntil, type LockState } from "./unlock.ts";
+import { ASK_TEXT, answerAsk, enrol, localLock, lock, lockWords, minutesLeft, passkeysWork, setCanUnlock, subscribeLock, unlock, unlockAsked, unlockKnown, unlockedUntil, type LockState } from "./unlock.ts";
 import { useFront } from "../../app/front.ts";
 
 export { LOCK_TEXT } from "./unlock.ts";
@@ -102,10 +102,10 @@ export function LockMark({ on, lock: front = {}, skew = 0 }: { on: boolean; lock
  *  difference. It is a card at the top, over an open dialog, not a dialog of its own: it takes no focus, no key and
  *  nothing the owner types in (U26). `route` and `dialogs` say where the owner is: leaving the screen, or closing the
  *  dialog that was up when it asked, is a Not now, so no write waits for an answer out of sight. */
-export function LockAsk({ on, lock: front = {}, skew = 0, route, dialogs, phone }: { on: boolean; lock?: LockState; skew?: number; route: string; dialogs: readonly number[]; phone: boolean }) {
+export function LockAsk({ on, lock, skew = 0, route, dialogs, phone }: { on: boolean; lock?: LockState; skew?: number; route: string; dialogs: readonly number[]; phone: boolean }) {
   const local = useSyncExternalStore(subscribeLock, localLock);
   const [busy, setBusy] = useState(false);
-  const canUnlock = on ? !!(front.unlock || local.unlock) : undefined;
+  const canUnlock = unlockKnown(on, lock, local);
   useEffect(() => setCanUnlock(canUnlock), [canUnlock]);
   const asking = !!local.asking;
   const from = useRef<{ route: string; top: number | undefined } | null>(null);
@@ -119,7 +119,7 @@ export function LockAsk({ on, lock: front = {}, skew = 0, route, dialogs, phone 
   }, [asking, route, dialogs]);
   // Unlocked, or made a full device, from somewhere else meanwhile: what waits goes. Only a change counts: a page that
   // still believes in an unlock the front has forgotten (it restarted) was just refused, and must ask.
-  const free = !on || unlockedUntil(front, local, skew) !== null;
+  const free = !on || unlockedUntil(lock ?? {}, local, skew) !== null;
   const wasFree = useRef(free);
   useEffect(() => {
     if (asking && free && !wasFree.current) answerAsk(true);

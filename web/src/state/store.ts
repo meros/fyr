@@ -86,8 +86,9 @@ export interface Store {
   projectOrder: string[] | null;
   /** V0.readonly-client: this device is read-only (the front says so in its state) */
   readOnly: boolean;
-  /** V0.passkey-unlock: when its unlock ends, whether it can unlock here, its window to set one up */
-  lock: LockState;
+  /** V0.passkey-unlock: when its unlock ends, whether it can unlock here, its window to set one up. V0.cached-lock-ask:
+   *  undefined while the front has not said (the stored copy has no lock), which is not the same as "cannot unlock". */
+  lock?: LockState;
   /** Decision 0047: replicated project groups, sorted by name */
   projectGroups: ProjectGroup[];
   /** timeline events per thread ref, oldest first; only for the threads opened last (`openTimeline`), in the order
@@ -134,7 +135,6 @@ export function initialStore(): Store {
     hosts: {},
     projectOrder: null,
     readOnly: false,
-    lock: {},
     projectGroups: [],
     events: {},
     resumeFrom: {},
@@ -338,7 +338,7 @@ export function applySnapshot(s: Store, snap: Snapshot, clientNow: number): Stor
     projectOrder: snap.projectOrder ?? null,
     projectGroups: decodeProjectGroups(hostGroups),
     readOnly: snap.readOnly === true,
-    lock: snap.lock ?? {},
+    lock: snap.lock,
   };
 }
 

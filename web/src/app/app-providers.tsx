@@ -20,7 +20,7 @@ import { DecisionPendingContext } from "../features/thread/decision-ui.tsx";
 export function useProviders(s: Shell): Omit<AppProvidersProps, "children"> {
   const { store, modalStack, cmds } = s;
   // V0.root-run: one array while the keys stay the same, so a front state that changes nothing else re-renders no card
-  const rootKeysKey = (store.lock.rootKeys ?? []).join(",");
+  const rootKeysKey = (store.lock?.rootKeys ?? []).join(",");
   const rootKeys = useMemo(() => (rootKeysKey ? rootKeysKey.split(",") : []), [rootKeysKey]);
   return {
     directory: s.directory,

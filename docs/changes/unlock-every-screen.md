@@ -2,6 +2,8 @@
 
 → SPEC 5.4 (the passkey unlock), decision 0042 6. *Amends V0.passkey-unlock (6): what asks is a card the app draws, not the lock mark's overlay, and whose a write is follows from when it started. Amends V0.passkey-step-up (7) the same way.*
 
+*Amended by V0.cached-lock-ask: a page drawn from its stored copy counts as one the front has not told of its lock.*
+
 **The situation.** The owner presses Merge on a phone or computer that is read-only. The unlock should ask for the passkey and the merge should then go. Some presses only said "This device is read-only", and some left the button busy for ever.
 
 **What was wrong.**
