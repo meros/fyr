@@ -89,7 +89,9 @@
 // capabilities and it answers background_tasks with an error.
 //
 // FYR_FAKE_INIT_DELAY_FILE names a file whose number is how many ms the
-// fake waits before it answers initialize.
+// fake waits before it answers initialize. While the file says "hold" the fake
+// does not answer; it goes on when a number replaces the word, or when the
+// file is gone (the test ended).
 //
 // As the real CLI does, a user message with a uuid waits in a queue and is
 // reported as command_lifecycle queued, started (taken in), completed (its
@@ -353,8 +355,16 @@ func (f *fake) controlRequest(m msg) {
 		// the delay in ms, read at each start.
 		if file := os.Getenv("FYR_FAKE_INIT_DELAY_FILE"); file != "" {
 			var ms int
-			if b, err := os.ReadFile(file); err == nil {
-				fmt.Sscan(string(b), &ms)
+			for {
+				b, err := os.ReadFile(file)
+				if err != nil {
+					break
+				}
+				// An empty file is one the test is writing right now.
+				if _, err := fmt.Sscan(string(b), &ms); err == nil {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
 			}
 			time.Sleep(time.Duration(ms) * time.Millisecond)
 		}
