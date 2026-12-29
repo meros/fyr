@@ -9,3 +9,5 @@
 1. The helper that lets a short-lived `/bin/sh` write the file, so the test process never opens it for writing, was copied in `internal/agent` and `internal/deploy`. It is now one function, `fakebin.Write` (`internal/testkit/fakebin`), and both copies are gone.
 2. Every test that writes a file and then runs it, or has git or a script run it, uses it: `cmd/fyr`, `internal/cli/agycli`, `internal/cli/claudecli`, `internal/engine`, `internal/engine/rootrun`, `internal/ghclient`, `internal/gitwt`, `internal/provider`, `internal/runner`, `internal/setup`, `internal/testkit/authtest` and `scripts`. Only some of these run beside a parallel test today; the others would get the race with the first `t.Parallel()`.
 3. Tests that write an executable nobody runs (release assets, files that are only found, read or committed) keep `os.WriteFile`.
+
+*Amended by V0.exec-write-guard: a test now finds an executable written with `os.WriteFile`; the ones nobody runs are marked `// never run`.*

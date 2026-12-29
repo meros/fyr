@@ -30,7 +30,7 @@ func TestAFormatterIsNotHeavy(t *testing.T) {
 // V0.format-not-heavy: a syntax check runs nothing of the script.
 func TestASyntaxCheckOfAHeavyScriptIsNotHeavy(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "gate.sh"), []byte("#!/bin/bash\ncargo nextest run\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "gate.sh"), []byte("#!/bin/bash\ncargo nextest run\n"), 0o755); err != nil { // never run
 		t.Fatal(err)
 	}
 	m, err := New(Defaults)

@@ -59,8 +59,8 @@ func newFakeGitHub(t *testing.T, sha string, sign ed25519.PrivateKey) *fakeGitHu
 	dir := t.TempDir()
 	b, _ := json.Marshal(release.Info{Commit: sha, Build: release.Short(sha)})
 	os.WriteFile(filepath.Join(dir, release.Manifest), b, 0o644)
-	os.WriteFile(filepath.Join(dir, release.Asset("fyrd", tgt)), []byte("#!/bin/sh\n"), 0o755)
-	os.WriteFile(filepath.Join(dir, release.Asset("fyr", tgt)), []byte("#!/bin/sh\n"), 0o755)
+	os.WriteFile(filepath.Join(dir, release.Asset("fyrd", tgt)), []byte("#!/bin/sh\n"), 0o755) // never run
+	os.WriteFile(filepath.Join(dir, release.Asset("fyr", tgt)), []byte("#!/bin/sh\n"), 0o755)  // never run
 	sums, _ := release.SumFile(dir, []string{release.Asset("fyr", tgt), release.Asset("fyrd", tgt), release.Manifest})
 	os.WriteFile(filepath.Join(dir, release.Sums), sums, 0o644)
 	sig, _ := release.Sign(base64.StdEncoding.EncodeToString(sign.Seed()), sums)
@@ -422,7 +422,7 @@ func TestPruneKeepsLinkedAndNewest(t *testing.T) {
 	for i, n := range names {
 		dir := filepath.Join(data, "builds", n)
 		os.MkdirAll(dir, 0o755)
-		os.WriteFile(filepath.Join(dir, "fyrd"), []byte("x"), 0o755)
+		os.WriteFile(filepath.Join(dir, "fyrd"), []byte("x"), 0o755) // never run
 		os.WriteFile(filepath.Join(dir, "pre.db"), []byte("snapshot"), 0o644)
 		at := time.Now().Add(time.Duration(i) * time.Minute)
 		os.Chtimes(dir, at, at)

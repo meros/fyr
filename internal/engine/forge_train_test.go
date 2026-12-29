@@ -71,7 +71,7 @@ func TestTrainRepoOfExpiresNegativeCache(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(scriptPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(scriptPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	if err := os.WriteFile(scriptPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil { // never run
 		t.Fatal(err)
 	}
 	git(seed, "add", "-A")

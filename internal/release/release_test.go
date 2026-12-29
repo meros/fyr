@@ -27,8 +27,8 @@ func pack(t *testing.T, priv string) string {
 	commit := strings.Repeat("ab", 20)
 	b, _ := json.Marshal(Info{Commit: commit, Build: Short(commit)})
 	os.WriteFile(filepath.Join(dir, Manifest), b, 0o644)
-	os.WriteFile(filepath.Join(dir, Asset("fyrd", "linux-amd64")), []byte("daemon"), 0o755)
-	os.WriteFile(filepath.Join(dir, Asset("fyr", "linux-amd64")), []byte("launcher"), 0o755)
+	os.WriteFile(filepath.Join(dir, Asset("fyrd", "linux-amd64")), []byte("daemon"), 0o755)  // never run
+	os.WriteFile(filepath.Join(dir, Asset("fyr", "linux-amd64")), []byte("launcher"), 0o755) // never run
 	sums, err := SumFile(dir, []string{Asset("fyr", "linux-amd64"), Asset("fyrd", "linux-amd64"), Manifest})
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestVerifyRefuses(t *testing.T) {
 	cases := map[string]func(dir string) string{
 		"other key": func(string) string { return other },
 		"binary changed": func(dir string) string {
-			os.WriteFile(filepath.Join(dir, Asset("fyrd", "linux-amd64")), []byte("evil"), 0o755)
+			os.WriteFile(filepath.Join(dir, Asset("fyrd", "linux-amd64")), []byte("evil"), 0o755) // never run
 			return pub
 		},
 		"sums changed": func(dir string) string {

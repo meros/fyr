@@ -18,6 +18,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/mergetrain"
 	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // markPlace places commands under env, so each one, and all it starts,
@@ -34,9 +35,7 @@ func daemonDirenv(t *testing.T) (bin string, pid func() int) {
 	dir := t.TempDir()
 	bin, pidFile := filepath.Join(dir, "direnv"), filepath.Join(dir, "pid")
 	script := "#!/bin/sh\nsleep 120 &\necho $! >'" + pidFile + "'\necho '{\"A\":\"1\"}'\n"
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, bin, script)
 	pid = func() int {
 		b, _ := os.ReadFile(pidFile)
 		n, err := strconv.Atoi(strings.TrimSpace(string(b)))
@@ -160,9 +159,7 @@ func TestWorktreeHookRunsWhereItIsPlaced(t *testing.T) {
 		}
 	}
 	os.MkdirAll(filepath.Join(repo, ".git", "hooks"), 0o755)
-	if err := os.WriteFile(filepath.Join(repo, ".git", "hooks", "post-checkout"), []byte("#!/bin/sh\necho \"$FYR_PLACED\" >placed\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, filepath.Join(repo, ".git", "hooks", "post-checkout"), "#!/bin/sh\necho \"$FYR_PLACED\" >placed\n")
 	h := newHarness(t, time.Minute)
 	h.e.Place = markPlace
 	r := h.cmd("thread.create", "", core.Args{"cwd": repo, "text": "x"})

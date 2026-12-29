@@ -31,8 +31,8 @@ func signedRelease(t *testing.T, info release.Info, key ed25519.PrivateKey) map[
 	dir := t.TempDir()
 	b, _ := json.Marshal(info)
 	os.WriteFile(filepath.Join(dir, release.Manifest), b, 0o644)
-	os.WriteFile(filepath.Join(dir, release.Asset("fyrd", tgt)), []byte("#!/bin/sh\n"), 0o755)
-	os.WriteFile(filepath.Join(dir, release.Asset("fyr", tgt)), []byte("#!/bin/sh\n"), 0o755)
+	os.WriteFile(filepath.Join(dir, release.Asset("fyrd", tgt)), []byte("#!/bin/sh\n"), 0o755) // never run
+	os.WriteFile(filepath.Join(dir, release.Asset("fyr", tgt)), []byte("#!/bin/sh\n"), 0o755)  // never run
 	sums, _ := release.SumFile(dir, []string{release.Asset("fyr", tgt), release.Asset("fyrd", tgt), release.Manifest})
 	os.WriteFile(filepath.Join(dir, release.Sums), sums, 0o644)
 	sig, _ := release.Sign(base64.StdEncoding.EncodeToString(key.Seed()), sums)
