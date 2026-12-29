@@ -126,6 +126,7 @@ export function ProvidersPage({ d, go, accountOn }: { d: Data; go(r: PageRef): v
                   onClick={() => go(d.ref(x.id))}
                   data={{ sub: subKey(d.ref(x.id)) }}
                   class="prow plink"
+                  lead={<span class="pdot" style={x.color ? { background: x.color } : undefined} />}
                   title={x.name}
                   ell
                   desc={`Listed above, with ${hostWords(a.members.filter((m) => m.hostId !== d.host.id).map((m) => m.host))}`}

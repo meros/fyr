@@ -3357,6 +3357,75 @@ for (const [w, h, phone] of [[1280, 800, false], [390, 844, true]]) section(`liv
   }
 });
 
+// V0.provider-link-settings (#499): an account on several hosts has one row above the host tabs, naming its hosts, and
+// under a tab only a pointer to it; its page lists each host's login and models and unlinks; two hosts with one login
+// are offered as one, and a host that does not store the link is named on that row.
+for (const [w, h, phone] of [[1280, 800, false], [390, 844, true], [320, 568, true]]) section(`provider links ${w}`, async ({ send, evaluate, waitFor, settle, navigate, shot }) => {
+  const ctx = `provider links ${w}`;
+  const at = phone ? ".m-settings" : ".setpane";
+  const url = (mode, page) => `${origin}/?mock=rail&hosts=2&linked=${mode}&${phone ? "settings=" : "dialog=settings&page="}${page}`;
+  const read = `(() => { const t = (e) => e?.textContent.trim() ?? ''; const g = document.querySelector('${at} .plinks');
+    return { rows: [...(g?.querySelectorAll('.prow') ?? [])].map((r) => [t(r.querySelector('.sr-t')), t(r.querySelector('.sr-d')), t(r.querySelector('.pst'))]), offer: t(g?.querySelector('.plink-offer .sr-d')), alert: !!g?.querySelector('.plink-offer [role=alert]'),
+      pointer: t(document.querySelector('${at} .hpart .plink .sr-d')), full: [...document.querySelectorAll('${at} .hpart .prow:not(.plink) .sr-t')].map(t),
+      hosts: [...document.querySelectorAll('${at} .plink-host')].map((r) => [r.dataset.host, t(r.querySelector('.sr-d')), t(r.querySelector('.pst'))]), differ: t(document.querySelector('${at} .plink-differ .sr-d')),
+      wide: [...document.querySelectorAll('${at} :is(.plinks,.plink-hosts) *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length, small: ${phone} ? [...document.querySelectorAll('${at} :is(.plinks,.plink-hosts) button')].map((e) => Math.round(e.getBoundingClientRect().height)).filter((x) => x < 44) : [] }; })()`;
+  const fits = (d, what) => check(d.wide === 0 && d.small.length === 0, `${ctx} ${what}: past the edge or under 44 px ${JSON.stringify([d.wide, d.small])}`);
+  const press = (sel, word) => evaluate(`[...document.querySelectorAll('${at} ${sel} button')].find((b) => b.textContent === '${word}').click()`);
+  const sent = () => evaluate(`(window.__fyrCommands ?? []).filter((c) => c.action.startsWith('front.provider')).map((c) => [c.action, c.args])`);
+  try {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: phone, maxTouchPoints: phone ? 5 : 0 });
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: phone });
+    // Linked, with a long name: one row, and a pointer under the tab.
+    await navigate(url("long", "providers"), `!!document.querySelector('${at} .plinks .prow') && !!document.querySelector('${at} .hpart .plink')`);
+    await settle();
+    let d = await evaluate(read);
+    check(d.rows.length === 1 && d.rows[0][0].startsWith("Claude (acme") && d.rows[0][1].startsWith("desk and lab") && !d.offer, `${ctx}: the account's one row ${JSON.stringify(d)}`);
+    check(d.pointer === "Listed above, with lab" && !d.full.some((x) => x.startsWith("Claude (acme")), `${ctx}: a second full row under the host ${JSON.stringify(d)}`);
+    fits(d, "linked");
+    await shot(`plinks-linked-${w}.png`);
+    // One login missing: the row says on which host, and opens it.
+    await navigate(url("login", "providers"), `!!document.querySelector('${at} .plinks .prow')`);
+    await settle();
+    d = await evaluate(read);
+    check(d.rows[0]?.[1].includes("lab needs a login") && d.rows[0][2] === "Needs a login", `${ctx}: a login missing on lab ${JSON.stringify(d.rows)}`);
+    await evaluate(`document.querySelector('${at} .plinks .prow').click()`);
+    await waitFor(`document.querySelectorAll('${at} .plink-host').length === 2`, { what: "the account's page" });
+    await settle();
+    d = await evaluate(read);
+    check(d.hosts[1][0] === "lab" && d.hosts[1][2] === "Needs a login" && d.hosts[1][1].startsWith("Shown below") && d.hosts[0][2] === "Ready" && /Opus/.test(d.hosts[0][1]), `${ctx}: each host's login and models ${JSON.stringify(d.hosts)}`);
+    fits(d, "page");
+    // Unlink: two plain providers again.
+    await press(".plink-hosts", "Unlink");
+    await waitFor(`!document.querySelector('${at} .plink-host')`, { what: "the unlinked page" });
+    check(JSON.stringify((await sent()).map((c) => c[0])) === '["front.providerUnlink"]', `${ctx}: unlink sent ${JSON.stringify(await sent())}`);
+    // The logins differ: full rows under the hosts again, and the page says so.
+    await navigate(url("differ", "providers/desk/claude"), `!!document.querySelector('${at} .plink-differ')`);
+    d = await evaluate(read);
+    check(/different accounts/.test(d.differ), `${ctx}: logins that differ ${JSON.stringify(d.differ)}`);
+    await shot(`plinks-differ-${w}.png`);
+    await navigate(url("differ", "providers"), `document.querySelectorAll('${at} .hpart .prow').length === 3`);
+    d = await evaluate(read);
+    check(!d.rows.length && !d.offer && !d.pointer && d.full[0] === "Claude", `${ctx}: logins that differ still show as one ${JSON.stringify(d)}`);
+    // The offer: one press links.
+    await navigate(url("offer", "providers"), `!!document.querySelector('${at} .plink-offer')`);
+    await press(".plink-offer", "Link");
+    await waitFor(`!!document.querySelector('${at} .plinks .prow')`, { what: "the linked row" });
+    d = await evaluate(read);
+    check(!d.offer && d.rows.length === 1 && (await sent()).length === 1, `${ctx}: the offer did not link ${JSON.stringify(d)}`);
+    // A host that does not store it is named, and the offer stays to finish it.
+    await navigate(url("fail", "providers"), `!!document.querySelector('${at} .plink-offer')`);
+    await press(".plink-offer", "Link");
+    await waitFor(`!!document.querySelector('${at} .plink-offer [role=alert]')`, { what: "the failure" });
+    await settle();
+    d = await evaluate(read);
+    check(/^Stored on desk, not on lab\. lab: .*needs an update/.test(d.offer) && !d.rows.length, `${ctx}: a partly stored link ${JSON.stringify(d)}`);
+    fits(d, "partly stored");
+    await shot(`plinks-partly-${w}.png`);
+  } catch (e) {
+    failures.push(`${ctx}: ${e.message}`);
+  }
+});
+
 // V0.provider-mcp: a Claude provider's MCP servers, one component on the desktop and the phone. The rows say each
 // server's status and where it is configured; Sign in only where one is needed, Remove only where Fyr can remove it
 // (not a plugin's or a connector's); the note says which providers share the config; Add server opens a form in place

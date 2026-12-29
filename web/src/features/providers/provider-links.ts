@@ -75,6 +75,6 @@ export function linkFailure(result: unknown, hosts: readonly { id?: string; name
   const r = (result ?? {}) as { stored?: string[]; failed?: { host: string; error: string }[] };
   if (!r.failed?.length) return null;
   const name = (id: string) => hosts.find((h) => h.id === id)?.label ?? id;
-  const why = r.failed.map((f) => `${name(f.host)}: ${f.error}`).join("; ");
+  const why = r.failed.map((f) => `${f.error.includes(name(f.host)) ? "" : `${name(f.host)}: `}${f.error.replace(/\.$/, "")}`).join("; ");
   return `Stored on ${hostWords((r.stored ?? []).map(name)) || "no host"}, not on ${hostWords(r.failed.map((f) => name(f.host)))}. ${why}. Link again to finish it.`;
 }

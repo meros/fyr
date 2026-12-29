@@ -11,3 +11,5 @@ With three or more hosts, stacking every host's full Providers, Automation or Ho
 (3) **Settings → Hosts (host sub-page) and linked projects.** A host's detail page (`Settings → Hosts → <host>`) renders `HostTabs` at the top to switch directly between hosts (replacing history on the phone so Back still returns to Hosts). A linked project (`ProjectEditor`) renders `HostTabs` directly under its header in the owner's host order, removing the stacked "Also here" rows and folding the link/unlink controls into a compact Hosts group.
 
 (4) **Phone Host load sheet and HostField pickers.** `LoadSheetBody` tabs by host when several exist, showing each host's live load percentage in its tab and only the selected host's meters, load card, leftovers and provider quotas below. `HostField` (New thread, New project, Adopt from T3, Hand over) uses the compact pill variant of `HostTabs`, showing each host's mark directly; New thread's quota views filter to the selected host.
+
+*Amended by V0.provider-link-settings: a provider linked across hosts is listed above the tabs, with a pointer under its host.*
