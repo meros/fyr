@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/stream"
 )
 
@@ -21,7 +22,9 @@ import (
 const profilesGap = 10 * time.Second
 
 // liveCopy reports whether the front's copy answers r, a read of l's state. Only
-// a host behind a peer link: the one in this process answers as fast itself.
+// a host behind a peer link: the one in this process answers as fast itself. And
+// only for a device whose read that host has answered: who may read a host is the
+// host's to say, and it may not know a new device yet (V0.live-copy-device).
 func (f *Front) liveCopy(l *link, r *http.Request) bool {
 	if l.lt == nil || !l.lt.hasPeer() {
 		return false
@@ -29,7 +32,7 @@ func (f *Front) liveCopy(l *link, r *http.Request) bool {
 	q := r.URL.Query()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !l.online {
+	if !l.online || !l.takes[f.principalOf(r).ID] {
 		return false
 	}
 	if !q.Has("ids") || q.Get("index") == "1" {
@@ -41,6 +44,30 @@ func (f *Front) liveCopy(l *link, r *http.Request) bool {
 		}
 	}
 	return true
+}
+
+// noteTaken keeps what l's host says of the device it answered: a read of its
+// state it gave, or a call it refused because of who asked.
+func (f *Front) noteTaken(l *link, resp *http.Response) {
+	p, ok := principal.From(resp.Request.Context())
+	if !ok || p.ID == "" {
+		return
+	}
+	refused := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden && resp.Request.Method == http.MethodGet
+	took := resp.StatusCode == http.StatusOK && resp.Request.Method == http.MethodGet && strings.HasSuffix(resp.Request.URL.Path, "/api/state")
+	if !refused && !took {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if refused {
+		delete(l.takes, p.ID)
+		return
+	}
+	if l.takes == nil {
+		l.takes = map[string]bool{}
+	}
+	l.takes[p.ID] = true
 }
 
 // refreshProfiles reads l's providers beside an answer from the copy, and sends

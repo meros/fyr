@@ -5,13 +5,14 @@ package front
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
-	"time"
 )
 
 // listHost is a host that lists its threads, and counts what is read of it.
@@ -21,7 +22,9 @@ type listHost struct {
 	old     bool // from before the index: its whole state, whatever is asked
 	asked   []string
 	whole   int
-	failIDs int // the answer to ?ids= from this one on breaks; 0: none
+	refuses atomic.Bool   // it answers no client: it does not know the device
+	failIDs int           // the answer to ?ids= from this one on breaks; 0: none
+	breaks  chan struct{} // a read that breaks waits for it
 	reads   int
 	wait    chan struct{} // holds back the answers with settled threads
 	hs      *httptest.Server
@@ -63,6 +66,7 @@ func (h *listHost) serve(w http.ResponseWriter, r *http.Request) {
 		h.reads++
 		if h.failIDs > 0 && h.reads >= h.failIDs {
 			h.mu.Unlock()
+			<-h.breaks
 			panic(http.ErrAbortHandler)
 		}
 		for _, id := range strings.Split(q.Get("ids"), ",") {
@@ -176,17 +180,23 @@ func TestFrontKeepsWhatArrivedBeforeABreak(t *testing.T) {
 	for i := range n {
 		h.put(fmt.Sprintf("s%04d", i), 1, "settled")
 	}
-	h.failIDs = 4 // three batches arrive, then every read breaks
+	h.failIDs, h.breaks = 4, make(chan struct{}) // three batches arrive, then every open read breaks
 	f, l := deltaFront(t, h)
 	kept := func() int { f.mu.Lock(); defer f.mu.Unlock(); return len(l.raw) }
-	eventually(t, "the first batches", func() bool { return kept() >= deltaBatch })
-	time.Sleep(50 * time.Millisecond)
+	eventually(t, "the first batches", func() bool { return kept() == 3*deltaBatch })
+	f.mu.Lock()
+	had := maps.Clone(l.raw)
+	f.mu.Unlock()
 	h.mu.Lock()
 	h.failIDs, h.asked = 0, nil
 	h.mu.Unlock()
+	close(h.breaks)
 	eventually(t, "every thread", func() bool { return kept() == n })
-	if asked, _ := h.took(); len(asked) > n-deltaBatch {
-		t.Errorf("read %d of %d threads again", len(asked), n)
+	asked, _ := h.took()
+	for _, id := range asked {
+		if had[id] != nil {
+			t.Fatalf("%s was read again, with %d threads kept before the break", id, len(had))
+		}
 	}
 }
 

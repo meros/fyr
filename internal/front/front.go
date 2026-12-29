@@ -212,6 +212,9 @@ type link struct {
 	// unread are the threads whose copy in raw is older than the host's index
 	// said, or missing: still to be read (V0.front-live-copy).
 	unread map[string]bool
+	// takes are the devices whose read of its state the host answered since its
+	// stream began, by principal id (V0.live-copy-device).
+	takes map[string]bool
 	// profilesAt is when the host's providers were last asked for.
 	profilesAt time.Time
 	projects   []map[string]any
@@ -415,6 +418,7 @@ func (f *Front) newLink(h HostConfig) *link {
 			if stalledAnswer(resp) {
 				f.suspect(l, "a call got no answer in time")
 			}
+			f.noteTaken(l, resp)
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {

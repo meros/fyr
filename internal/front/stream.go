@@ -204,6 +204,9 @@ func (f *Front) session(ctx context.Context, l *link) error {
 	if ev != "hello" {
 		return fmt.Errorf("stream began with %q, not hello", ev)
 	}
+	f.mu.Lock()
+	l.takes = nil // the host may have changed its mind while the front did not hear it
+	f.mu.Unlock()
 	st, err := f.getState(ctx, l)
 	if err != nil {
 		return err
