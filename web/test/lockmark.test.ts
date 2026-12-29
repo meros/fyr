@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeFront, snapshotOf } from "../src/api/hostfeed.ts";
-import { applySnapshot, initialStore } from "../src/state/store.ts";
+import { applySnapshot, initialStore, stateForCache } from "../src/state/store.ts";
 
 test("the front's readOnly reaches the store, and its absence clears it", () => {
   const raw = { now: "2026-12-21T10:00:00Z", user: "owner", front: { id: "F", name: "front" }, hosts: [] };
@@ -16,7 +16,7 @@ test("the front's readOnly reaches the store, and its absence clears it", () => 
 });
 
 // V0.passkey-unlock: the front's lock reaches the store; the mark's words follow it.
-import { NOT_UNLOCKED, askConfirm, askUnlock, answerAsk, credentialBody, lockWords, minutesLeft, decodeLock, fromB64url, localLock, pressedNow, resetLock, setCanUnlock, toB64url, unlockAsked, unlockedUntil } from "../src/features/hosts/unlock.ts";
+import { NOT_UNLOCKED, askConfirm, askUnlock, answerAsk, credentialBody, lockWords, minutesLeft, decodeLock, fromB64url, localLock, pressedNow, resetLock, setCanUnlock, toB64url, unlockAsked, unlockKnown, unlockedUntil } from "../src/features/hosts/unlock.ts";
 import { currentPress, newestPress } from "../src/api/press.ts";
 import { mergeAllGreen, type GreenMerge } from "../src/features/changes/board.ts";
 import { isStepUp, request, setLockedHandler, setStepUpHandler } from "../src/api/fetch.ts";
@@ -30,7 +30,7 @@ test("the front's lock reaches the store only for a read-only device, and the ca
   assert.deepEqual(decodeFront({ ...raw, lock: { ...lock, rootKeys: ["k1"] } }).lock, { rootKeys: ["k1"] }, "V0.root-run: only its Run as root keys");
   const s = applySnapshot(initialStore(), snapshotOf(f, []), Date.now());
   assert.deepEqual(s.lock, { until: "2026-12-21T10:05:00Z", unlock: true });
-  assert.deepEqual(applySnapshot(s, snapshotOf(decodeFront(raw), []), Date.now()).lock, {});
+  assert.deepEqual(applySnapshot(s, snapshotOf(decodeFront(raw), []), Date.now()).lock, undefined);
   assert.deepEqual(decodeLock(null), {});
 });
 
@@ -157,6 +157,28 @@ test("V0.unlock-every-screen: a page the front has not told of its lock yet stil
   const d = lockedDevice();
   try {
     setCanUnlock(undefined);
+    pressedNow();
+    assert.equal((await write()).status, 200);
+    assert.equal(d.gets, 1);
+  } finally {
+    d.restore();
+  }
+});
+
+test("V0.cached-lock-ask: a page drawn from its stored copy is read-only and does not know its lock, so a press asks", async () => {
+  const raw = { now: "2026-12-21T10:00:00Z", user: "owner", front: { id: "F", name: "front" }, hosts: [] };
+  const live = applySnapshot(initialStore(), snapshotOf(decodeFront({ ...raw, readOnly: true, lock: { unlock: true } }), []), Date.now());
+  const stored = applySnapshot(initialStore(), stateForCache(live, raw.now), Date.now());
+  assert.equal(stored.readOnly, true);
+  assert.equal(stored.lock, undefined);
+  assert.equal(unlockKnown(stored.readOnly, stored.lock, {}), undefined, "not said yet is not a no");
+  assert.equal(unlockKnown(live.readOnly, live.lock, {}), true);
+  assert.equal(unlockKnown(true, {}, {}), false, "the front said it has no passkey here");
+  assert.equal(unlockKnown(true, {}, { unlock: true }), true, "set up on this page");
+  assert.equal(unlockKnown(false, { unlock: true }, {}), undefined, "a full device");
+  const d = lockedDevice();
+  try {
+    setCanUnlock(unlockKnown(stored.readOnly, stored.lock, {}));
     pressedNow();
     assert.equal((await write()).status, 200);
     assert.equal(d.gets, 1);

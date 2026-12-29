@@ -374,6 +374,13 @@ const UNLOCK_MS = 5 * 60_000;
 /** Whether the device has a passkey to unlock with, as the app's LockAsk reads it from the front's state; undefined
  *  while the front has not said (a page just opened): the refusal itself says it is locked, so the passkey is tried. */
 let canUnlock: boolean | undefined;
+/** What the page knows of that. V0.cached-lock-ask: a page drawn from its stored copy knows it is read-only (`on`) before
+ *  the front has said what its lock is; that is undefined, not false, or a press then would be refused with no ask. */
+export function unlockKnown(on: boolean, front: LockState | undefined, l: LocalLock): boolean | undefined {
+  if (!on) return undefined;
+  if (l.unlock) return true;
+  return front ? !!front.unlock : undefined;
+}
 export function setCanUnlock(v: boolean | undefined): void {
   canUnlock = v;
 }
