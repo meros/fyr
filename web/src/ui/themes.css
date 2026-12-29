@@ -795,14 +795,17 @@
   background-image: var(--ui-ambient);
 }
 /* Phone circular primary controls (all .btn/.m-bt controls read --ui-btn-* directly via .ui-btn in ui/components.css). */
-:root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew) {
+:root[data-skin]:not([data-skin="warm"]) .m-bnew {
   border-radius: var(--ui-btn-radius);
+}
+/* V0.composer-corner: the phone composer's buttons and its box follow the skin's button corner together (22px: a round 44px button). */
+:root[data-skin]:not([data-skin="warm"]) .m-cmp {
+  --m-cmp-r: min(var(--ui-btn-radius), 22px);
 }
 :root[data-skin]:not([data-skin="warm"]) :is(.m-send, .m-bnew):not(:disabled) {
   background: var(--ui-btn-primary-bg);
   color: var(--ui-btn-primary-ink);
   border-color: var(--ui-btn-primary-border);
-  border-radius: var(--ui-btn-radius);
   box-shadow: var(--ui-btn-primary-shadow);
   transition: transform 0.16s var(--ui-spring), box-shadow 0.16s ease, filter 0.16s ease;
 }
