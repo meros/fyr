@@ -98,7 +98,7 @@ The front's own calls (its stream, its state reads) are `kind=install` with its 
 
 `heldAsks` (V0.136) are the agent's merge asks that wait for CI on their head: recorded, never in `decisions`, never counted as asking. A change with one carries `need {cause: "waiting", muted: true, text: "Waiting for CI: 3 of 5 checks done", head, ask}`. `checksDone`, `checksTotal` and `failedChecks` count and name the head's checks from the poller's read. `rules` (the base's active rule types), `missingChecks` (required checks that did not report on the head) and `protected` (classic branch protection) are read only when GitHub reads the PR as BLOCKED with green checks. A merge Fyr ran that failed leaves the change condition `mergeable` failed with "Merge refused: …" until a push or the merge.
 
-`rev` increases on every change, also across host restarts: keep the copy with the higher `rev`. An action name missing from `unavailable` is available. The client never computes status; it renders `attention`.
+`rev` increases on every change, also across host restarts, and a thread a restart did not change keeps it (V0.revs-across-restart): keep the copy with the higher `rev`. An action name missing from `unavailable` is available. The client never computes status; it renders `attention`.
 
 `Decision`:
 
