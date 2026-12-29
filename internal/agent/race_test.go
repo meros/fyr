@@ -24,6 +24,9 @@ type stubAdapter struct {
 	starts atomic.Int32
 	// gate, when set, holds every Initialize until it is closed.
 	gate chan struct{}
+	// deaf makes a held Initialize ignore its context: a CLI that answers
+	// although the start was called off.
+	deaf bool
 	// onSend scripts the stream after each user message.
 	onSend func(s *stubSession, text, uuid string)
 
@@ -86,7 +89,9 @@ func (s *stubSession) Close() error {
 func (s *stubSession) Kill() { s.Close() }
 
 func (s *stubSession) Initialize(ctx context.Context, _ cli.Checkpoints) (cli.Msg, error) {
-	if s.a.gate != nil {
+	if s.a.deaf {
+		<-s.a.gate
+	} else if s.a.gate != nil {
 		select {
 		case <-s.a.gate:
 		case <-ctx.Done():

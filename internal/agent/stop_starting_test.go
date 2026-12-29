@@ -15,6 +15,7 @@ import (
 
 type recordingHost struct {
 	cwd          string
+	outbox       []core.OutMsg
 	onApply      func(in core.Input)
 	mu           sync.Mutex
 	observations []core.Input
@@ -32,7 +33,9 @@ func (h *recordingHost) Apply(in core.Input) (any, error) {
 }
 
 func (h *recordingHost) Thread(id string) (core.Thread, bool) {
-	return core.Thread{ID: id, Profile: "stub", Cwd: h.cwd, SessionID: "s1"}, true
+	th := core.Thread{ID: id, Profile: "stub", Cwd: h.cwd, SessionID: "s1"}
+	th.Outbox = h.outbox
+	return th, true
 }
 
 func (h *recordingHost) snapshot() []core.Input {
