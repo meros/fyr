@@ -233,6 +233,7 @@ func revOf(m map[string]any) int64 {
 func (f *Front) load(l *link, st map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	was, relinked := held{l.raw, l.projects, l.env}, l.online // V0.front-relink
 	env := map[string]any{}
 	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders", "goals", "stacks", "liveSlots", "capabilities"} {
 		if v, ok := st[k]; ok {
@@ -291,6 +292,9 @@ func (f *Front) load(l *link, st map[string]any) {
 	f.syncLinksLocked()      // decision 0034
 	f.publishGroupsLocked()
 	f.publishHostsLocked()
+	if relinked { // it never showed as offline: no client reads its state again
+		f.relinkedLocked(l, was)
+	}
 }
 
 func (f *Front) stampProject(l *link, p map[string]any) map[string]any {
