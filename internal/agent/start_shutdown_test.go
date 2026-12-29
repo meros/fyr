@@ -190,7 +190,9 @@ func TestShutdownDuringHandoverStartIsNotItsFailure(t *testing.T) {
 	h := &recordingHost{}
 	m := shutdownManager(t, h, a)
 	done := make(chan error, 1)
-	go func() { done <- m.Do("t1", core.Effect{Kind: core.EffectHandover, HandoverFx: &core.HandoverFx{Profile: "other"}}) }()
+	go func() {
+		done <- m.Do("t1", core.Effect{Kind: core.EffectHandover, HandoverFx: &core.HandoverFx{Profile: "other"}})
+	}()
 	mustCome(t, "the start", func() bool { return a.starts.Load() == 1 })
 	m.StopAll()
 	ends(t, "the handover", done)

@@ -178,6 +178,7 @@ func (m *Manager) markUnresponsiveIf(s *session, still func() bool, why string) 
 // restart ends the thread's process and resumes its session in a new one,
 // delivering the unread messages again.
 func (m *Manager) restart(threadID, why string) error {
+	defer m.handOver()()
 	m.mu.Lock()
 	s := m.sessions[threadID]
 	if s == nil {
@@ -244,6 +245,10 @@ func (m *Manager) redeliver(threadID, why string, tasks []string, frozen string)
 			}
 			return nil
 		}
+		if m.ending() {
+			m.leavePending(threadID, pending)
+			return nil
+		}
 		for _, o := range pending {
 			m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: o.ID, State: "lost"})
 		}
@@ -268,6 +273,13 @@ func (m *Manager) redeliver(threadID, why string, tasks []string, frozen string)
 		pending = []core.OutMsg{{ID: newUUID()}}
 	}
 	for i, o := range pending {
+		m.mu.Lock()
+		stopping := m.stopping
+		m.mu.Unlock()
+		if stopping {
+			m.leavePending(threadID, pending[i:])
+			return nil
+		}
 		text := o.Text
 		if i == 0 {
 			text = strings.TrimSuffix(note+"\n\n"+text, "\n\n")
@@ -280,6 +292,18 @@ func (m *Manager) redeliver(threadID, why string, tasks []string, frozen string)
 		}
 	}
 	return nil
+}
+
+// leavePending gives messages that no living process has to the next fyrd,
+// which delivers a pending message (V0.start-survives-update). Their text is
+// what Fyr wrote to the process that is gone, so it names its sender already.
+func (m *Manager) leavePending(threadID string, msgs []core.OutMsg) {
+	for _, o := range msgs {
+		if o.Text == "" && len(o.Attachments) == 0 {
+			continue // Fyr's own note, or a message without its words
+		}
+		m.observe(threadID, core.KindMessageSent, core.MessageSentArgs{ID: o.ID, Pending: true, Text: o.Text, Attachments: o.Attachments})
+	}
 }
 
 // writeRedelivered writes one redelivered message under s.sendMu, taking any

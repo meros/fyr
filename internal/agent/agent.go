@@ -230,7 +230,11 @@ type Manager struct {
 	stopping bool
 	// closing is set as soon as fyrd begins to stop (Closing), while the
 	// servers still drain and before StopAll.
-	closing  bool
+	closing bool
+	// handing counts the deliveries under way (handOver), and handed, while
+	// StopAll waits for them, is closed when there is none left.
+	handing  int
+	handed   chan struct{}
 	sessions map[string]*session
 	starting map[string]*starting // thread id → its start in flight (#40)
 	tokens   map[string]string    // MCP token → thread id
@@ -860,13 +864,15 @@ func (m *Manager) ensureAs(threadID string, o *as) (*session, error) {
 	interrupted := st.interrupted
 	aborted := false
 	if err == nil && (stopping || interrupted) {
+		// the owner's Stop goes before the shutdown's: a start cut by the
+		// shutdown alone is taken up by the next fyrd.
 		aborted = true
-		if stopping {
-			err = errors.New("agent manager is stopping")
-		} else {
+		if interrupted {
 			err = &startInterruptedError{once: &st.endOnce}
+		} else {
+			err = errors.New("agent manager is stopping")
 		}
-	} else if err != nil && interrupted && !stopping {
+	} else if err != nil && interrupted {
 		err = &startInterruptedError{once: &st.endOnce}
 	}
 	if err == nil {
@@ -1202,6 +1208,12 @@ func (m *Manager) StopAll() {
 		targets = append(targets, stopTarget{id: id, s: s, gone: s.gone})
 	}
 	m.mu.Unlock()
+	// V0.start-survives-update: a delivery under way ends first, so its
+	// message is either with the process and recorded so, or still pending
+	// for the next fyrd; so is the owner's Stop of a start.
+	if !m.waitHanded(time.After(m.stopGrace())) {
+		log.Printf("agent: a delivery did not end during shutdown")
+	}
 	for _, p := range held {
 		p.Detach()
 	}
@@ -1231,6 +1243,55 @@ func (m *Manager) StopAll() {
 			return
 		}
 	}
+	// a reader that ended may have begun to deliver again what its process
+	// never read.
+	if !m.waitHanded(deadline) {
+		log.Printf("agent: a delivery did not end during shutdown")
+	}
+}
+
+// handOver counts a delivery until done is called; StopAll waits for it.
+func (m *Manager) handOver() (done func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.handing++
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.handing--; m.handing == 0 && m.handed != nil {
+			close(m.handed)
+			m.handed = nil
+		}
+	}
+}
+
+// waitHanded waits until no delivery is under way; false when deadline came
+// first.
+func (m *Manager) waitHanded(deadline <-chan time.Time) bool {
+	m.mu.Lock()
+	if m.handing == 0 {
+		m.mu.Unlock()
+		return true
+	}
+	if m.handed == nil {
+		m.handed = make(chan struct{})
+	}
+	ch := m.handed
+	m.mu.Unlock()
+	select {
+	case <-ch:
+		return true
+	case <-deadline:
+		return false
+	}
+}
+
+// ending says that fyrd stops: a start that fails from here on is the
+// shutdown's, as a process that dies is.
+func (m *Manager) ending() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.closing
 }
 
 // LeftoverCLIs are the CLIs the leftover tracker must never take for

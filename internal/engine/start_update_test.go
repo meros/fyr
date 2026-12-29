@@ -82,7 +82,7 @@ func TestUpdateDuringAgentStartDeliversTheMessage(t *testing.T) {
 		case ev.Type == "user":
 			users++
 		case ev.Type == "message.state" && strings.Contains(d, "lost"),
-			ev.Type == "run.ended" && strings.Contains(d, "failure"):
+			ev.Type == "run.ended" && strings.Contains(d, `"class"`):
 			t.Fatalf("the update shows in the thread: %s %s", ev.Type, d)
 		}
 	}
