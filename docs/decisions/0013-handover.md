@@ -1,6 +1,6 @@
 # 0013 Handover: the owner moves a thread to another profile, by the best rung that works
 
-Date: 2026-11-14 · Status: accepted (owner) · Spec: 0.5 V0.45 · Replaces for v0 the job design in SPEC 10.3
+Date: 2026-11-14 · Status: accepted (owner) · Spec: 0.5 V0.45 · Replaces for v0 the job design in SPEC 10.3 · Amended by 0055 (one sheet for the provider, model, effort and host; the owner reads the consequence, not the rung)
 
 **Context.** A thread runs on one profile (a claude-compatible binary: plain `claude`, `claude-acme`, `claude-deepseek`). When one runs out of quota, or another model suits the work better, the owner wants the same thread to go on with another profile without losing the work. SPEC 10.3 describes a job with Briefs, held inputs and a child thread; v0 needs a smaller version.
 

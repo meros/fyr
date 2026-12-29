@@ -625,6 +625,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
             now={now}
             run={(a, args) => void commands.run(a, [t.id], args)}
             onProject={() => nav.go({ ...nav.at, sheet: { kind: "project", ids: [t.id] } })}
+            onAgent={() => nav.go({ ...nav.at, sheet: { kind: "handover", ids: [t.id] } })}
             onOpenPr={openPr}
             onChanges={() => setTab("changes")}
             onShowPreviews={() => setTab("conv")}
@@ -727,7 +728,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
           onStop={() => void commands.run("thread.interrupt", [t.id], { via: "phone" })}
           onRestart={() => void commands.run("thread.restart", [t.id])}
           peers={quotaPeers(t, store.threads).length}
-          onHandover={(all) => nav.go({ ...nav.at, sheet: { kind: "handover", ids: [t.id], ...(all ? { all } : {}) } })}
+          onHandover={(all) => nav.go({ ...nav.at, sheet: { kind: "handover", ids: [t.id], start: all ? "all" : "away" } })}
           hideScheduled={!!decision}
           onCancelWait={(rule) => void commands.run("thread.cancelWait", [t.id], { rule })}
           onSnoozeWait={(rule) => actions.snooze({ action: "thread.snoozeUntilWait", ids: [t.id], args: { rule } })}

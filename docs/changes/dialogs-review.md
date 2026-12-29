@@ -1,5 +1,7 @@
 # V0.dialogs-review: New thread starts with the prompt and keeps what was typed as a draft that says what it is, Back and Esc go one level up, no key acts under an open dialog, and a thread's actions and a merge look the same wherever they start
 
+*Amended by V0.runs-on-sheet: (11) Hand over is the one sheet of what runs a thread; its line says the consequence, not the rung.*
+
 → V0.26, V0.30 (4), V0.31, V0.42, V0.45, V0.61, V0.63, V0.67, V0.68, V0.72, V0.97, V0.121, V0.139, V0.185, V0.one-action-list, V0.sensitive-pr, V0.composer-focus-reach (2), V0.trans-host-handover. Amends V0.26 (the thread's ⋯ menu no longer starts with Project…), V0.61 (what Enter does in the project search), V0.63 (what closes the New project step), V0.185 ("until work is done" is the last preset; the date and time comes after it on both fronts, as it did on the phone) and V0.sensitive-pr (a sensitive merge asks in the Merge dialog).
 
 Why: a review of every dialog, sheet and menu outside Settings, run against the built client on both fronts, found work that could be lost and keys that acted in the wrong place; a second review of the result found that the restored draft was a hazard of its own, that the same thing looked different depending on where it started, and that the phone's Back layers were right only in the orders they were written for. The numbers in brackets are the first review's findings.

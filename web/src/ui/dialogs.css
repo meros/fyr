@@ -4,8 +4,8 @@
    720 px window. Settings keeps its own size and place. */
 .scrim{padding-top:6dvh}
 .dlg{max-height:88dvh}
-.dlg>.db:not(.ho-ph){padding:16px 20px}
-.dlg>.df:not(.ho-ph){padding:12px 20px}
+.dlg>.db:not(.ho-ph),.dlg>.ho-form>.db:not(.ho-ph){padding:16px 20px}
+.dlg>.df:not(.ho-ph),.dlg .ho-foot>.df:not(.ho-ph){padding:12px 20px}
 .dlg.cfm .dh{padding:12px 20px}
 .dlg.cfm .cfm-b{padding:16px 20px}
 @media (max-width:760px){.scrim{padding-top:0}}
@@ -81,7 +81,12 @@
 .ho-plan{flex:none;padding:0 20px 12px}
 .ho-plan.ho-ph{padding:8px 16px 0}
 .ho-dir .ell{flex:1;min-width:0}
-.df.ho-ph .btn{justify-content:center;min-height:44px;height:auto;flex:1}
+/* the phone's sheet scrolls as a whole: what happens to the conversation and the buttons stay in sight above its end */
+.ho-foot{flex:none}
+.m-sheet .ho-foot{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1;background:var(--raised);box-shadow:0 calc(16px + env(safe-area-inset-bottom)) 0 var(--raised)}
+.df.ho-ph .btn{justify-content:center;min-height:44px;height:auto;flex:1;min-width:0;padding:6px 12px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.df.ho-ph .btn.p{flex:2}
+.ho-waits.on{color:var(--ink);font-weight:500}
 .ho-b .ho-settle{color:var(--ink);font-weight:500}
 
 /* New thread, phone. One row of four small attach buttons under the prompt; the bottom bar holds the note above the
@@ -150,9 +155,8 @@
 .pli .plk{flex:none;font:var(--t-mono-s);color:var(--ink-muted);border:1px solid var(--line);border-radius:var(--ui-radius-xs);padding:0 4px;background:none}
 .pli.ent{background:var(--select)}
 
-/* Hand over: how the context goes over is text with its label, not a box that looks like a control. */
+/* What runs this thread: what happens to the conversation is text, not a box that looks like a control. */
 .ho-rung{padding:0;border:0;border-radius:0;font-weight:400}
-.ho-rung .ho-rl{color:var(--ink-muted)}
 /* V0.one-decision: the confirm of what cannot be undone (a merge) looks unlike an approve: an outlined button in ink,
    not the night fill; red stays for a sensitive merge (V0.state-colors: amber is for needs you, not for a confirm) */
 .prv-df .btn.p.commit:not(.danger){background:var(--raised);color:var(--ink);border:2px solid var(--ink)}

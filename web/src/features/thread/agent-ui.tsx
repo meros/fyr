@@ -1,8 +1,7 @@
-/** V0.agent-pill: the agent a thread runs as (provider, model, effort) in one compact pill, on both fronts: the desktop
- *  thread header, the phone thread header, the phone Details sheet and both New thread screens. Each part that can
- *  change holds its own native select, laid over it (the platform picker, also on the phone). On New thread the
- *  provider and model are one part over V0.model-choice's one choice ("Claude · Opus 5.5"), and the effort is its
- *  Effort select. */
+/** V0.agent-pill: the agent a thread runs as (provider, model, effort) in one compact pill, on both fronts: the thread's
+ *  Details and both New thread screens. A thread's pill is one button that opens the one control for what runs it
+ *  (V0.runs-on-sheet). On New thread the provider and model are one part over V0.model-choice's one choice
+ *  ("Claude · Opus 5.5"), and the effort is its Effort select, each a native select laid over its part. */
 import type { ComponentChildren } from "preact";
 import type { Profile } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
@@ -11,21 +10,12 @@ import { modelName } from "../providers/model-choice.ts";
 import { EffortSelect, ModelSelect } from "../providers/model-choice-ui.tsx";
 import { useFront } from "../../app/front.ts";
 
-interface AgentOption {
-  value: string;
-  label: string;
-}
-
-/** One part: what it shows (k is its class: agv provider, agm model, age effort), and how it picks, if it can:
- *  options for a plain select, or a picker element (a select) laid over the part. */
+/** One part: what it shows (k is its class: agv provider, agm model, age effort), and on New thread the picker (a select)
+ *  laid over it. */
 interface AgentSeg {
   k: "agv" | "agm" | "age";
   text: ComponentChildren;
   title: string;
-  aria?: string;
-  value?: string;
-  options?: AgentOption[];
-  onPick?(v: string): void;
   picker?: ComponentChildren;
 }
 
@@ -51,19 +41,10 @@ function effortText(efforts: string[], cur: string): ComponentChildren {
 }
 
 function Seg({ s }: { s: AgentSeg }) {
-  const select =
-    s.picker ??
-    (s.onPick && s.options && s.options.length > 1 ? (
-      <select value={s.value} aria-label={s.aria} onChange={(e) => s.onPick!((e.target as HTMLSelectElement).value)}>
-        {s.options.map((o) => (
-          <option value={o.value}>{o.label}</option>
-        ))}
-      </select>
-    ) : null);
   return (
-    <span class={`ags ${s.k}${select ? " pick" : ""}`} title={select ? `${s.title} · change` : s.title}>
+    <span class={`ags ${s.k}${s.picker ? " pick" : ""}`} title={s.picker ? `${s.title} · change` : s.title}>
       {s.text}
-      {select}
+      {s.picker}
     </span>
   );
 }
@@ -79,23 +60,15 @@ export function AgentPill(p: { segs: (AgentSeg | null)[]; size: "chip" | "field"
   );
 }
 
-/** A thread's parts. The provider only shows: another provider (and its model and effort) is Hand over
- *  (V0.model-choice). The model, on this provider, and the effort change with thread.setModel unless `reason` says why
- *  not (then it is in their title). V0.120 (5): a model the owner turned off stays, marked "(off)", until another is
- *  picked. */
-export function threadAgent(
-  t: Pick<Thread, "model" | "effort">,
-  profile: Profile | undefined,
-  provider: { name: string; color?: string; title: string },
-  reason: string | undefined,
-  set: (args: { model?: string; effort?: string }) => void,
-): AgentSeg[] {
-  const models = profile?.models ?? [];
-  const off = !!profile && !!t.model && !models.includes(t.model);
-  const why = reason ? ` · ${reason}` : "";
+/** A thread's pill: what runs it, and one press opens the sheet that changes any of it. `reason` says why nothing can
+ *  change (an archived thread). V0.120 (5): a model the owner turned off stays, marked "(off)". */
+export function ThreadAgent(p: { t: Pick<Thread, "model" | "effort">; profile: Profile | undefined; provider: { name: string; color?: string; title: string }; reason?: string; onOpen(): void }) {
+  const { phone } = useFront();
+  const { t, profile, provider } = p;
+  const off = !!profile && !!t.model && !profile.models.includes(t.model);
+  const model = off ? offLabel(t.model) : t.model ? modelName(profile, t.model) : "its default model";
   const efforts = effortsFor(profile, t.model);
-  const cur = startEffort(profile, t.model, t.effort);
-  const name = (m: string) => modelName(profile, m);
+  const effort = startEffort(profile, t.model, t.effort);
   const segs: AgentSeg[] = [
     {
       k: "agv",
@@ -107,27 +80,23 @@ export function threadAgent(
       ),
       title: provider.title,
     },
-    {
-      k: "agm",
-      text: <span class="agt">{off ? offLabel(t.model) : name(t.model)}</span>,
-      title: `Model ${t.model}${why}`,
-      aria: "Model",
-      value: t.model,
-      options: models.length ? [...(off ? [{ value: t.model, label: offLabel(t.model) }] : []), ...models.map((m) => ({ value: m, label: name(m) }))] : undefined,
-      onPick: reason ? undefined : (model) => set({ model }),
-    },
+    { k: "agm", text: <span class="agt">{model}</span>, title: `Model ${t.model || "its default"}` },
   ];
-  if (efforts.length)
-    segs.push({
-      k: "age",
-      text: effortText(efforts, cur),
-      title: `Effort ${cur || "default"}${why}`,
-      aria: "Effort",
-      value: cur,
-      options: [...(cur ? [] : [{ value: "", label: "CLI default" }]), ...efforts.map((x) => ({ value: x, label: x }))],
-      onPick: reason ? undefined : (effort) => set({ effort }),
-    });
-  return segs;
+  if (efforts.length) segs.push({ k: "age", text: effortText(efforts, effort), title: `Effort ${effort || "default"}` });
+  return (
+    <button
+      type="button"
+      class={`agp ${phone ? "field ph" : "chip"}`}
+      disabled={!!p.reason}
+      title={p.reason ?? "Change the model, effort, provider or host"}
+      aria-label={`Agent: ${[provider.name, model, efforts.length ? effort || "default effort" : ""].filter(Boolean).join(" · ")}. Change`}
+      onClick={p.onOpen}
+    >
+      {segs.map((s) => (
+        <Seg s={s} />
+      ))}
+    </button>
+  );
 }
 
 /** The New thread screens' parts (both fronts, from useNewThreadForm): provider · model as one part over

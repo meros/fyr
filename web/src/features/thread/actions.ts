@@ -144,8 +144,10 @@ export function threadActions(t: Thread, where: Where, goal?: Goal): ThreadActio
     if (goal.lead !== t.id) out.push({ id: "leaveGoal", kind: "goal", label: "Take out of workspace", group: "thread" });
   } else out.push({ id: "makeGoal", kind: "sheet", sheet: "goal", label: "Make it a workspace…", hint: "One row for it and the threads you pick", group: "thread" });
   {
-    const d = why("thread.handover");
-    out.push({ id: "handover", kind: "sheet", sheet: "handover", command: "thread.handover", label: "Hand over…", hint: "Continue this thread on another provider or host", group: "thread", ...(d ? { disabled: d } : {}) });
+    // V0.runs-on-sheet: one entry for the model, effort, provider and host. It opens while a run is live too: the model
+    // and effort can change then, and the sheet says why the provider has to wait.
+    const d = why("thread.setModel");
+    out.push({ id: "handover", kind: "sheet", sheet: "handover", command: "thread.setModel", label: "Change model or provider…", hint: "Another model, effort, provider or host for this thread", group: "thread", ...(d ? { disabled: d } : {}) });
   }
   out.push(cmd("regenTitle", "thread.regenerateTitle", "Regenerate title", "thread", { hint: "Name the thread from its conversation so far" })); // V0.108
   if (t.running || !!t.starting) out.push(cmd("interrupt", "thread.interrupt", "Stop run", "thread", { key: "Esc" }));

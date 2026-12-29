@@ -1,5 +1,7 @@
 # V0.trans-host-handover: hand a thread over to another host as a linked new thread
 
+*Amended by V0.runs-on-sheet: the dialog is the one sheet of what runs a thread, and says the consequence instead of the rung.*
+
 → Decision 0039, amends V0.45 (decision 0013) and SPEC 5.3 / 10.4.
 
 A thread can now be handed over across hosts from the same "Hand over…" dialog/sheet on desktop and phone (when more than one online host exists):

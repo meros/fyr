@@ -18,7 +18,7 @@ import { rowPrs } from "../features/thread/offers.ts";
 import { actionGroups, actionsFor, runAction, type ActionHandlers, type ThreadAction } from "../features/thread/actions.ts";
 import { rowPrChip } from "../features/changes/pr.ts";
 import { needsCount } from "../features/changes/board.ts";
-import { HandoverOverlay } from "../features/thread/handover-ui.tsx";
+import { RunsOnOverlay } from "../features/thread/runs-on-ui.tsx";
 import { quotaPeers } from "../features/thread/handover.ts";
 import { ProjectIcon } from "../features/projects/project-ui.tsx";
 import { projectName, projectOf } from "../features/projects/projects.ts";
@@ -298,7 +298,7 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
   }
   if (sheet.kind === "handover" && t) {
     return (
-      <HandoverOverlay
+      <RunsOnOverlay
         onDismiss={close}
         t={t}
         profiles={profilesOf(t, profiles)}
@@ -309,9 +309,10 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
           if (next) goScreen({ screen: { name: "thread", id: next }, sheet: null })();
           else close();
         }}
+        onModel={(a) => commands.setModel(t.id, a)}
         onConfirm={(pr, m, e) => commands.handover(t.id, pr, m, e)}
         also={quotaPeers(t, store.threads)}
-        all={!!sheet.all}
+        start={sheet.start}
         onConfirmMany={(pr, moves) => commands.handoverMany(pr, moves)}
         onConfirmHost={async (args) => {
           handoverNavRef.current = null;

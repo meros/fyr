@@ -65,7 +65,7 @@ export function FailureDetails({ text }: { text: string }) {
 }
 
 /** The trigger half of FailureDetails, built on ui/Disclosure, for a row that puts the toggle beside its line and the text under the whole row. */
-export function DetailsToggle({ open, onToggle }: { open: boolean; onToggle(): void }) {
+export function DetailsToggle({ open, onToggle, what = "the provider's own text" }: { open: boolean; onToggle(): void; what?: string }) {
   return (
     <Disclosure
       variant="inline"
@@ -74,7 +74,7 @@ export function DetailsToggle({ open, onToggle }: { open: boolean; onToggle(): v
       open={open}
       onToggle={onToggle}
       triggerClass="fdt"
-      title={open ? "Hide the provider's own text" : "Show the provider's own text"}
+      title={`${open ? "Hide" : "Show"} ${what}`}
       summary="Details"
     />
   );

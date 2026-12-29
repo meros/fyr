@@ -4,6 +4,7 @@
 
 import { parsePage, pageUrl, type PageId, type PageRef } from "../settings/settings-nav.ts";
 import { HOME_ROUTE, type AppRoute } from "./route.ts";
+import type { RunsOnStart } from "../features/thread/runs-on.ts";
 import { isGoalId } from "../features/goals/goals.ts";
 
 /** V0.119, Decision 0049 (Pillar 5.1): Settings is the nav screen (no page), a page, or a page's sub-page
@@ -18,8 +19,8 @@ export interface Sheet {
   ids?: string[];
   /** V0.workspace-ux: target workspace when adding threads to an owner-led workspace */
   goalId?: string;
-  /** V0.quota-account-out: Hand over opened from "Hand over all": the threads waiting on the same account go too */
-  all?: boolean;
+  /** V0.runs-on-sheet: where the sheet of what runs a thread starts; "own" when absent */
+  start?: RunsOnStart;
 }
 
 export interface Nav {

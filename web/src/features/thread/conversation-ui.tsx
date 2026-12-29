@@ -31,7 +31,7 @@ import { cardShows, cardsKey, placeCards, requests, splitProse, waitingRequests 
 import { applyScrollLayout, captureBackfillAnchor, createScrollStick, resetScrollStick, syncStickOnScroll } from "./scroll-stick.ts";
 import { JUMP_EVENT, LAND, leftAt, looseKey, newSince, pickStop, stopsOf, type JumpAsk, type Placed, type StopKind } from "../../app/jumps.ts";
 import { type SendArgs } from "./composer.tsx";
-import { TONE_ICON, HostContext, useToolDetails, RunMark, ToolCard, QuietLine, CopyPre, ThreadIdContext } from "./tool-calls-ui.tsx";
+import { CopyPre, DetailsText, DetailsToggle, HostContext, QuietLine, RunMark, TONE_ICON, ThreadIdContext, ToolCard, useToolDetails } from "./tool-calls-ui.tsx";
 import { Button, CopyButton, cx, Disclosure } from "../../ui/index.ts";
 import { TASK_ICON } from "./activity-bar-ui.tsx";
 import { SentComments } from "./diff-comments-ui.tsx";
@@ -671,6 +671,7 @@ function MilestoneLine({ it }: { it: Extract<Item, { kind: "milestone" }> }) {
 function HandoverDivider({ it }: { it: Extract<Item, { kind: "handover" }> }) {
   const profiles = profilesOf({ hostId: useContext(HostContext) }, useContext(ProfilesContext)); // the thread's host's
   const dir = useDirectory();
+  const [why, setWhy] = useState(false);
   const link = it.toHostId && it.toThread
     ? { ref: ref(it.toHostId, it.toThread), label: `Open on ${it.toHost || "target"} →` }
     : it.fromHostId && it.fromThread
@@ -680,10 +681,17 @@ function HandoverDivider({ it }: { it: Extract<Item, { kind: "handover" }> }) {
     <div class="hodiv" role="separator">
       <span class="hot">
         <span>{dividerLine(it, profiles, clockTime(it.atIso), it.until ? clockTime(it.until) : undefined)}</span>
-        <small title={it.note}>
+        {/* V0.runs-on-sheet: the consequence in plain words; the host's own note (why it could not move whole) behind Details */}
+        <small>
           {rungDone(it.rung)}
-          {it.note ? ` · ${it.note}` : ""}
+          {it.note && (
+            <>
+              {" "}
+              <DetailsToggle open={why} onToggle={() => setWhy(!why)} what="why it did not move whole" />
+            </>
+          )}
         </small>
+        {it.note && why && <DetailsText text={it.note} />}
         {link && (
           <button type="button" class="ho-linkbtn" onClick={() => dir.openThread(link.ref)}>
             {link.label}

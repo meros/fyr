@@ -1,6 +1,6 @@
 // V0.model-choice (#18, #23): a provider and its model as one readable choice ("Claude · Opus 5.5"), effort only for
-// a model that takes it, and the nearest model and effort on another provider (Hand over). Pure; the New thread
-// form (desktop and phone) and Hand over (one form on both fronts) read it.
+// a model that takes it, and the nearest model and effort on another provider (another provider). Pure; the New thread
+// form (desktop and phone) and the sheet of what runs a thread (V0.runs-on-sheet) read it.
 import type { Profile } from "../../state/types/project.ts";
 import { shortModel } from "../../ui/format.ts";
 import { effortsFor } from "./providers.ts";
@@ -44,13 +44,15 @@ export function modelChoices(profiles: Profile[], picked?: { profile: string; mo
   const out: ModelChoice[] = [];
   for (const p of profiles) {
     if (p.unavailable) {
-      out.push({ value: choiceValue(p.id, ""), profile: p.id, model: "", label: `${p.name} · needs setup`, why: p.unavailable });
+      // the thread's own provider can be one that cannot run now: its choice then stands for the thread's model
+      const model = picked?.profile === p.id ? picked.model : "";
+      out.push({ value: choiceValue(p.id, model), profile: p.id, model, label: `${p.name} · needs setup`, why: p.unavailable });
       continue;
     }
     const ms = p.models.length ? p.models : [""];
     for (const m of ms) out.push({ value: choiceValue(p.id, m), profile: p.id, model: m, label: choiceLabel(p, m) });
-    if (picked?.profile === p.id && picked.model && !ms.includes(picked.model)) {
-      out.push({ value: choiceValue(p.id, picked.model), profile: p.id, model: picked.model, label: `${choiceLabel(p, picked.model)} (off)` });
+    if (picked?.profile === p.id && !ms.includes(picked.model)) {
+      out.push({ value: choiceValue(p.id, picked.model), profile: p.id, model: picked.model, label: picked.model ? `${choiceLabel(p, picked.model)} (off)` : choiceLabel(p, "") });
     }
   }
   return out;

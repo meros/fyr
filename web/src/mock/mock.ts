@@ -604,7 +604,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
         put(t, { liveView: args.on === true });
         break;
       case "thread.setModel":
-        put(t, { model: String(args.model ?? t.model) });
+        put(t, { model: String(args.model ?? t.model), ...(args.effort !== undefined ? { effort: String(args.effort) } : {}) });
         break;
       case "change.end": {
         // V0.72: the owner ends a change; its actions go.
@@ -717,6 +717,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
           { id: "claude", name: "Claude", color: "#d97757", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5"], defaultModel: "claude-opus-5-5", defaultEffort: "high",
             modelCaps: [{ id: "claude-opus-5-5", efforts: ["low", "medium", "high", "xhigh", "max"] }, { id: "claude-sonnet-5-5", efforts: ["low", "medium", "high", "xhigh", "max"] }, { id: "claude-haiku-5" }] },
           { id: "work", name: "Claude (work account)", color: "#2f6fb0", models: ["claude-sonnet-5-5"], defaultModel: "claude-sonnet-5-5" },
+          ...MANY_PROVIDERS,
         ],
         projects: projects.map(withQuiet),
       } as MockState;
@@ -800,6 +801,14 @@ export function createMockServer(scenario: string, real0: number): MockServer {
 }
 
 // V0.46: ?quiet=<projectId> (read once at load, like ?deploy).
+/** V0.runs-on-sheet, ?manyprov=1: many providers with long names, one that needs setup. */
+const MANY_PROVIDERS = mockParam("manyprov") !== "1" ? [] : [
+  { id: "needslogin", name: "Claude (acme)", color: "#2f6fb0", models: ["claude-opus-5-5"], unavailable: "Needs a login." },
+  ...["Acme Platform Infrastructure shared inference endpoint (eu-north)", "OpenRouter for the acme research team", "Z.ai", "Antigravity", "pi with the ChatGPT plan", "Self-hosted gateway"].map((name, i) => ({
+    id: `many${i}`, name, color: "#5b6bd6", models: ["acme-research-long-context-instruct-preview-2026-11-30", "glm-5", "glm-4.6"], defaultModel: "acme-research-long-context-instruct-preview-2026-11-30",
+    modelCaps: [{ id: "acme-research-long-context-instruct-preview-2026-11-30", efforts: ["low", "high"] }],
+  })),
+];
 const MOCK_QUIET = mockParam("quiet");
 const MOCK_LIFT = mockParam("lift") === "1";
 // V0.project-archive: ?archived=<projectId> (read once at load).

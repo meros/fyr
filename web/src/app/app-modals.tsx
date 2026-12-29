@@ -5,7 +5,7 @@ import type { ModalEntry } from "./dialog-state.ts";
 import { failed } from "../api/index.ts";
 import { profilesOn } from "../state/store.ts";
 import { GoalOverlay } from "../features/goals/goal-ui.tsx";
-import { HandoverOverlay } from "../features/thread/handover-ui.tsx";
+import { RunsOnOverlay } from "../features/thread/runs-on-ui.tsx";
 import { quotaPeers } from "../features/thread/handover.ts";
 import { NewThreadDialog, SnoozeOverlay } from "../ui/dialogs.tsx";
 import { ConfirmDialog } from "../ui/confirm-ui.tsx";
@@ -141,15 +141,16 @@ export function desktopModal(s: Shell, entry: ModalEntry, isTop: boolean) {
       const t = store.threads[entry.threadId];
       if (!t) return null;
       return (
-        <HandoverOverlay
+        <RunsOnOverlay
           key={entry.id}
           t={t}
           profiles={profilesOn(rawStore, t.hostId)}
           projects={store.projects}
           onClose={() => modalStack.closeModal(entry.id)}
+          onModel={(a) => cmds.setModel(entry.threadId, a)}
           onConfirm={(pr, m, e) => cmds.handover(entry.threadId, pr, m, e)}
           also={quotaPeers(t, store.threads)}
-          all={entry.all}
+          start={entry.start}
           onConfirmMany={(pr, moves) => cmds.handoverMany(pr, moves)}
           onConfirmHost={async (args) => {
             const r = await cmds.handoverHost(entry.threadId, args);

@@ -41,15 +41,16 @@ interface TargetFolderSuggestion {
   reason: string;
 }
 
-/** What the dialog says before the owner confirms. */
+/** V0.runs-on-sheet: what happens to the conversation, said before the owner confirms. Fyr picks the rung; the owner reads
+ *  only the consequence. "adopt" gives the new agent the conversation itself (without tool output), not a summary. */
 export function rungText(r: string): string {
   switch (r) {
     case "resume":
-      return "Full history: this conversation continues as it is";
+      return "Keeps the conversation";
     case "brief":
-      return "The current agent writes a handover first";
+      return "The current agent writes a summary, and the new agent starts from it";
     default:
-      return "The new agent reads the old conversation";
+      return "The new agent starts by reading the conversation so far";
   }
 }
 
@@ -57,11 +58,11 @@ export function rungText(r: string): string {
 export function rungDone(r: string): string {
   switch (r) {
     case "resume":
-      return "Full history";
+      return "Kept the conversation";
     case "brief":
-      return "The previous agent wrote a handover";
+      return "The new agent started from the previous agent's summary";
     default:
-      return "The new agent read the old conversation";
+      return "The new agent started by reading the conversation";
   }
 }
 
