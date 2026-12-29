@@ -193,6 +193,49 @@ func TestServeEvictsArchivedAndDeletedThreads(t *testing.T) {
 	}
 }
 
+// V0.live-copy-own-write: a thread held back to spare the connection goes out
+// before a mark that was sent after it.
+func TestAMarkFollowsTheThreadsHeldBack(t *testing.T) {
+	old := coalesceEvery
+	coalesceEvery = time.Hour
+	t.Cleanup(func() { coalesceEvery = old })
+
+	pr, pw := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	h := NewHub()
+	ch := h.Subscribe()
+	h.Publish(FrameThread, []byte(`{"id":"t1","rev":1}`))
+	h.Publish(FrameThread, []byte(`{"id":"t1","rev":2}`))
+	first := h.Mark()
+	if second := h.Mark(); second <= first {
+		t.Errorf("mark %d after %d", second, first)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer pw.Close()
+		Serve(&pipeResponseWriter{pw: pw}, httptest.NewRequest("GET", "/api/stream", nil).WithContext(ctx), ch, "b1")
+	}()
+	br := bufio.NewReader(pr)
+	var got []string
+	for range 4 {
+		ev, data := readSSEEvent(t, br)
+		if strings.HasPrefix(ev, "thread") {
+			ev = "thread"
+			if strings.Contains(data, `"rev":2`) {
+				ev = "thread 2"
+			}
+		}
+		got = append(got, ev)
+	}
+	if s := strings.Join(got, ", "); s != "hello, thread, thread 2, mark" {
+		t.Errorf("frames: %s", s)
+	}
+	cancel()
+	pr.Close()
+	<-done
+}
+
 func TestServeCoalescesWithLazyTimer(t *testing.T) {
 	old := coalesceEvery
 	coalesceEvery = 40 * time.Millisecond

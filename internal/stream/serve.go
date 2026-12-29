@@ -99,6 +99,15 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 		}
 		return nil
 	}
+	flushPending := func() error {
+		for id, t := range pending {
+			delete(pending, id)
+			if err := sendThread(t); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	for {
 		select {
 		case f, ok := <-ch:
@@ -126,6 +135,12 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 				fl.Flush()
 				continue
 			}
+			if f.Event == FrameMark { // nothing sent before it may come after it
+				disarmFlush()
+				if err := flushPending(); err != nil {
+					return
+				}
+			}
 			if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", f.Event, f.Data); err != nil {
 				return
 			}
@@ -135,11 +150,8 @@ func Serve(w http.ResponseWriter, r *http.Request, ch <-chan Frame, buildID stri
 			if len(pending) == 0 {
 				continue
 			}
-			for id, t := range pending {
-				delete(pending, id)
-				if err := sendThread(t); err != nil {
-					return
-				}
+			if err := flushPending(); err != nil {
+				return
 			}
 			fl.Flush()
 		case <-ping.C:

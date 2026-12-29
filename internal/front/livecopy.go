@@ -24,9 +24,11 @@ const profilesGap = 10 * time.Second
 // liveCopy reports whether the front's copy answers r, a read of l's state. Only
 // a host behind a peer link: the one in this process answers as fast itself. And
 // only for a device whose read that host has answered: who may read a host is the
-// host's to say, and it may not know a new device yet (V0.live-copy-device).
+// host's to say, and it may not know a new device yet (V0.live-copy-device). Not
+// while a write that was answered through this front is still on its way in the
+// stream: who wrote and then reads finds it (V0.live-copy-own-write).
 func (f *Front) liveCopy(l *link, r *http.Request) bool {
-	if l.lt == nil || !l.lt.hasPeer() {
+	if l.lt == nil || !l.lt.hasPeer() || l.lt.wrote.Load() > l.lt.heard.Load() {
 		return false
 	}
 	q := r.URL.Query()

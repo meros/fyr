@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/meros/fyr/internal/stream"
 )
 
 // listHost is a host that lists its threads, and counts what is read of it.
@@ -27,6 +29,7 @@ type listHost struct {
 	breaks  chan struct{} // a read that breaks waits for it
 	reads   int
 	wait    chan struct{} // holds back the answers with settled threads
+	frames  chan string   // what its stream sends after the hello
 	hs      *httptest.Server
 }
 
@@ -47,7 +50,20 @@ func (h *listHost) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/api/stream" {
 		fmt.Fprint(w, "event: hello\ndata: {}\n\n")
 		w.(http.Flusher).Flush()
-		<-r.Context().Done()
+		for {
+			select {
+			case fr := <-h.frames:
+				fmt.Fprint(w, fr)
+				w.(http.Flusher).Flush()
+			case <-r.Context().Done():
+				return
+			}
+		}
+	}
+	if r.URL.Path == "/api/command" { // makes a thread; the test sends its frames
+		h.put("made", 5, "working")
+		w.Header().Set(stream.MarkHeader, "50")
+		fmt.Fprint(w, `{"ok":true}`)
 		return
 	}
 	q := r.URL.Query()
