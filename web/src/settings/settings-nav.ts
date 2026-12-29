@@ -217,12 +217,14 @@ export function providersNeed(list: Status[] | null, blocked: number): string {
 /** V0.settings-ia: a nav line whose read failed says so (an empty line would mean "nothing to say"). */
 export const COULD_NOT_READ = "Could not read";
 
-/** "3 providers", "3 providers · 1 needs a login"; "" until the list is read; "Could not read" when the read failed. */
-export function providersSummary(list: Status[] | null, blocked: number, failed = false): string {
+/** "3 providers", "3 providers · 1 needs a login"; "" until the list is read; "Could not read" when the read failed.
+ *  `count`: fewer than the list when an account is linked across hosts (V0.provider-link-settings); each login that is
+ *  missing still counts. */
+export function providersSummary(list: Status[] | null, blocked: number, failed = false, count = list?.length ?? 0): string {
   if (!list) return failed ? COULD_NOT_READ : "";
   if (!list.length) return "No providers";
   const need = providersNeed(list, blocked);
-  const n = plural(list.length, "provider", "providers");
+  const n = plural(count, "provider", "providers");
   return need ? `${n} · ${need}` : n;
 }
 
