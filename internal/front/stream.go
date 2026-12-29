@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/meros/fyr/internal/peerlink"
 	"github.com/meros/fyr/internal/retry"
 	"io"
 	"net/http"
@@ -36,8 +37,10 @@ func (f *Front) follow(ctx context.Context, l *link) {
 	backoff := retry.Backoff{Min: f.opt.MinBackoff, Max: 15 * time.Second}
 	for {
 		start := time.Now()
+		up, stop := l.nextUp()
 		err := f.session(ctx, l)
 		if ctx.Err() != nil {
+			stop()
 			return
 		}
 		f.mu.Lock()
@@ -53,11 +56,16 @@ func (f *Front) follow(ctx context.Context, l *link) {
 				if try > 0 {
 					select {
 					case <-ctx.Done():
+						stop()
 						return
+					case <-up:
 					case <-time.After(f.opt.MinBackoff << try):
 					}
 				}
+				stop()
+				up, stop = l.nextUp()
 				if err = f.session(ctx, l); ctx.Err() != nil {
+					stop()
 					return
 				}
 			}
@@ -68,9 +76,45 @@ func (f *Front) follow(ctx context.Context, l *link) {
 		}
 		select {
 		case <-ctx.Done():
-			return
+		case <-up: // the link to the host came up since the last try (V0.link-wake)
+			backoff.Reset()
 		case <-time.After(backoff.Next()):
 		}
+		stop()
+		if ctx.Err() != nil {
+			return
+		}
+	}
+}
+
+// nextUp is closed when the peer link to the host next comes up; never for a
+// host with no peer link.
+func (l *link) nextUp() (<-chan struct{}, func()) {
+	if l.lt != nil {
+		if p := l.lt.peer.Load(); p != nil {
+			return p.mesh.NextUp(p.id)
+		}
+	}
+	return nil, func() {}
+}
+
+// wakeLinks dials the hosts that have no link now: a client opened its stream,
+// so someone looks (V0.link-wake).
+func (f *Front) wakeLinks() {
+	f.mu.Lock()
+	var m *peerlink.Mesh
+	for _, l := range f.all() {
+		if l.lt == nil || l.gone {
+			continue
+		}
+		if p := l.lt.peer.Load(); p != nil && !p.mesh.Up(p.id) {
+			m = p.mesh
+			break
+		}
+	}
+	f.mu.Unlock()
+	if m != nil {
+		m.Wake()
 	}
 }
 

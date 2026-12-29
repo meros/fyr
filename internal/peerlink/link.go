@@ -96,6 +96,7 @@ type Link struct {
 
 	mu      sync.Mutex
 	closed  bool
+	why     error // what ended the link (closeFor)
 	drain   bool
 	done    chan struct{}
 	ready   chan struct{}
@@ -109,6 +110,7 @@ type Link struct {
 	// starting counts the requests between RoundTrip
 	// and the session taking them; serving the peer's requests this side answers;
 	// peerDone is closed when the peer announced it is done with the link.
+	read       *atomic.Int64 // bytes read from the connection
 	starting   int
 	tunnel     int // 1 on the dialer's side: the tunnel is a request of its outer session
 	serving    atomic.Int64
@@ -132,13 +134,30 @@ func (l *Link) Done() <-chan struct{} { return l.done }
 func (l *Link) Ready() <-chan struct{} { return l.ready }
 
 // Close ends the link: both sessions, and the connection.
-func (l *Link) Close() {
+func (l *Link) Close() { l.closeFor(errClosedHere) }
+
+// errClosedHere is a link this side closed on purpose.
+var errClosedHere = errors.New("closed by this side")
+
+// errSilent is a session that ended with no read error: HTTP/2's own ping was
+// not answered.
+var errSilent = errors.New("the session ended: a ping was not answered, or the peer closed it")
+
+// Why is what ended the link, nil while it is up.
+func (l *Link) Why() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.why
+}
+
+// closeFor is Close with the reason; the first one stays.
+func (l *Link) closeFor(why error) {
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()
 		return
 	}
-	l.closed = true
+	l.closed, l.why = true, why
 	cl := l.closers
 	out := l.out
 	l.mu.Unlock()
@@ -333,13 +352,20 @@ type duplex struct {
 	r       io.Reader
 	w       io.Writer
 	flush   func() error
-	closeFn func()
+	closeFn func(error)
+	readErr atomic.Pointer[error] // the first error of a read
 	closing atomic.Bool
 	wmu     sync.Mutex
 	wclosed bool
 }
 
-func (d *duplex) Read(p []byte) (int, error) { return d.r.Read(p) }
+func (d *duplex) Read(p []byte) (int, error) {
+	n, err := d.r.Read(p)
+	if err != nil && !d.closing.Load() {
+		d.readErr.CompareAndSwap(nil, &err)
+	}
+	return n, err
+}
 func (d *duplex) Write(p []byte) (int, error) {
 	d.wmu.Lock()
 	defer d.wmu.Unlock()
@@ -366,7 +392,11 @@ func (d *duplex) Close() error {
 		c.Close()
 	}
 	if d.closeFn != nil {
-		d.closeFn()
+		why := errSilent
+		if e := d.readErr.Load(); e != nil {
+			why = *e
+		}
+		d.closeFn(why)
 	}
 	return nil
 }
@@ -379,7 +409,16 @@ func (d *duplex) SetWriteDeadline(t time.Time) error { return nil }
 // base is a link that is not up yet.
 // plain hides a *tls.Conn from net/http, which would otherwise run its own ALPN
 // logic on it: the link speaks unencrypted HTTP/2 inside the TLS stream.
-type plain struct{ net.Conn }
+type plain struct {
+	net.Conn
+	read *atomic.Int64 // bytes, for Link.probe
+}
+
+func (p plain) Read(b []byte) (int, error) {
+	n, err := p.Conn.Read(b)
+	p.read.Add(int64(n))
+	return n, err
+}
 
 func newLink(conn net.Conn, local, peerID string, peerKey ed25519.PublicKey, dialer string) (*Link, context.Context) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -425,7 +464,7 @@ func (l *Link) check(ctx context.Context) {
 		req, _ := http.NewRequestWithContext(ctx, "GET", "http://peer.link"+pingPath, nil)
 		resp, err := l.RoundTrip(req)
 		if err != nil {
-			l.Close()
+			l.closeFor(err)
 			return
 		}
 		resp.Body.Close()
@@ -445,8 +484,10 @@ func (l *Link) check(ctx context.Context) {
 // the hello are done): the outer HTTP/2 client, the tunnel, and the inner server
 // that serves the peer's requests with h.
 func NewDialerLink(conn net.Conn, local, peerID string, peerKey ed25519.PublicKey, h http.Handler) (*Link, error) {
-	conn = plain{conn}
+	read := new(atomic.Int64)
+	conn = plain{conn, read}
 	l, ctx := newLink(conn, local, peerID, peerKey, local)
+	l.read = read
 	tr := newTransport(onceDial(conn))
 	cc, err := tr.NewClientConn(ctx, "http", "peer.link:80")
 	if err != nil {
@@ -472,7 +513,7 @@ func NewDialerLink(conn net.Conn, local, peerID string, peerKey ed25519.PublicKe
 	l.mu.Lock()
 	l.tunnel = 1
 	l.mu.Unlock()
-	tun := &duplex{r: resp.Body, w: pw, closeFn: l.Close}
+	tun := &duplex{r: resp.Body, w: pw, closeFn: l.closeFor}
 	srv := newServer(l.handler(h), peerKey)
 	ln := newOnce(tun)
 	go srv.Serve(ln)
@@ -488,8 +529,10 @@ func NewDialerLink(conn net.Conn, local, peerID string, peerKey ed25519.PublicKe
 // server, which serves the dialer's requests with h and, on /link/tunnel, becomes
 // the client of the inner session.
 func NewAcceptorLink(conn net.Conn, local, peerID string, peerKey ed25519.PublicKey, h http.Handler) *Link {
-	conn = plain{conn}
+	read := new(atomic.Int64)
+	conn = plain{conn, read}
 	l, ctx := newLink(conn, local, peerID, peerKey, peerID)
+	l.read = read
 	l.tunEnd = make(chan struct{})
 	mux := http.NewServeMux()
 	var tunnelOnce sync.Once
@@ -503,7 +546,7 @@ func NewAcceptorLink(conn net.Conn, local, peerID string, peerKey ed25519.Public
 		w.WriteHeader(http.StatusOK)
 		rc := http.NewResponseController(w)
 		rc.Flush()
-		tun := &duplex{r: r.Body, w: w, flush: rc.Flush, closeFn: l.Close}
+		tun := &duplex{r: r.Body, w: w, flush: rc.Flush, closeFn: l.closeFor}
 		tr := newTransport(onceDial(tun))
 		cc, err := tr.NewClientConn(ctx, "http", "peer.link:80")
 		if err != nil {
@@ -518,7 +561,7 @@ func NewAcceptorLink(conn net.Conn, local, peerID string, peerKey ed25519.Public
 		case <-l.done:
 		case <-l.tunEnd:
 		case <-r.Context().Done():
-			l.Close()
+			l.closeFor(errSilent)
 		}
 		tun.Close() // no write after the handler returns
 	})

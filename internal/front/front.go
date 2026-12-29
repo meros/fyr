@@ -512,6 +512,15 @@ func (f *Front) Handler() http.Handler {
 	})))
 }
 
+// clientStream is the stream of a client's screens.
+func (f *Front) clientStream() http.HandlerFunc {
+	serve := f.serveStream(f.hub)
+	return func(w http.ResponseWriter, r *http.Request) {
+		go f.wakeLinks()
+		serve(w, r)
+	}
+}
+
 // serveStream serves one hub as a browser's stream; a revoke closes it
 // (decision 0030 3.4).
 func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
@@ -539,7 +548,7 @@ func (f *Front) serveStream(hub *stream.Hub) http.HandlerFunc {
 // (decision 0031 2.8): there is no default host.
 func (f *Front) mux() *access.Mux {
 	mux := access.NewMux()
-	mux.HandleFunc("GET /api/front/stream", access.Read, f.serveStream(f.hub))
+	mux.HandleFunc("GET /api/front/stream", access.Read, f.clientStream())
 	mux.HandleFunc("GET /api/front/state", access.Read, f.frontState)
 	mux.HandleFunc("POST /api/front/command", access.ByKind, f.frontCommandRoute)
 	// device data lives on the front: presence (the shown
