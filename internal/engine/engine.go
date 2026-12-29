@@ -301,7 +301,8 @@ func (e *Engine) goBG(fn func()) bool {
 
 // Close cancels the engine's background context and waits for tracked
 // background goroutines (effect runners, autoTitle, readMergeText,
-// LeftoverSweep) to exit. Safe to call more than once.
+// LeftoverSweep) to exit; then it stores the threads' revs. Safe to call more
+// than once.
 func (e *Engine) Close() {
 	e.bgMu.Lock()
 	already := e.bgClosed
@@ -312,6 +313,9 @@ func (e *Engine) Close() {
 		cancel()
 	}
 	e.bgWG.Wait()
+	if !already {
+		saveRevs(e) // V0.revs-across-restart
+	}
 }
 
 func NewID(prefix string) string {
@@ -367,6 +371,7 @@ func (e *Engine) Load() error {
 	e.initPostLoadState()
 	e.checkThreadLoad() // verify post-restart state
 	e.coldPass()        // the long-settled threads as their rows
+	restoreRevs(e)      // V0.revs-across-restart
 	return nil
 }
 
