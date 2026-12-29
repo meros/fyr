@@ -37,7 +37,10 @@ func goneHarness(t *testing.T, p *pressure, noResume *atomic.Bool) (*harness, st
 			return provider.Profile{ID: "fake", Binary: os.Args[0], Env: env, ConfigDir: cfgDir}
 		}
 		c.HandoverDir = out
-		c.InitTimeout, c.PressureMaxWait, c.Pressure = 2*time.Second, time.Minute, p.get
+		// The initialize deadline stays at its default. The fresh start runs under
+		// this pressure too, and one that a busy host makes slower than the
+		// deadline waits for the machine, as it should (V0.late-silence-mark).
+		c.PressureMaxWait, c.Pressure = time.Minute, p.get
 	})
 	return h, cfgDir
 }

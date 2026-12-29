@@ -90,6 +90,10 @@ func (m *Manager) read(s *session) {
 	restarting, closedIn := s.restarting, s.inputClosed
 	stopping, byOwner := m.closing, s.interrupt
 	m.mu.Unlock()
+	// A mark set just before the end is told before the end is; none comes
+	// after, for the session is closed (V0.late-silence-mark).
+	s.told.Lock()
+	s.told.Unlock() // waits for the mark; it guards nothing
 	if s.log != nil {
 		s.log.Close()
 	}

@@ -385,11 +385,15 @@ type session struct {
 	// to start it again; gone closes when its reader ended.
 	lastOut      time.Time
 	unresponsive bool
-	restartAt    *time.Timer
-	sentAt       map[string]time.Time
-	held         map[string]bool
-	restarting   string
-	gone         chan struct{}
+	// told is held while unresponsive changes and the host is told of it, so
+	// the host hears the changes in their order (V0.late-silence-mark). Taken
+	// before m.mu.
+	told       sync.Mutex
+	restartAt  *time.Timer
+	sentAt     map[string]time.Time
+	held       map[string]bool
+	restarting string
+	gone       chan struct{}
 	// results wait for turn results (a handover waits on the source's
 	// turn).
 	results      []waiter
