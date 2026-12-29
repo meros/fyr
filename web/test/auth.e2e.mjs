@@ -5,11 +5,11 @@
 // approval code, a revoked device, Settings → Devices and Hosts.
 //
 // Run `npm run build` first (the web client is embedded in the fyrd that authstack builds); `npm run test:auth`.
-// Every wait polls a condition up to a deadline; nothing sleeps a fixed time to let the page catch up.
+// Every wait polls a condition and returns as soon as it holds; nothing sleeps a fixed time to let the page catch up.
 
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,17 +21,21 @@ const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// V0.web-auth-hang-limit: when a wait counts as hung. It is not a budget for how fast a step should be: on a loaded
+// host every step takes many times longer and still ends well. RUN_HANG_MS ends the whole run, inside the gate's 30 min.
+const HANG_MS = 120_000;
+const RUN_HANG_MS = 600_000;
+const openWaits = new Set(); // what is waited for now, which the run's own limit names
 
 // Start Chrome and build+start authstack in parallel so Chrome's boot overlaps Go compilation and fyrd startup.
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("FYR_CHROME") && !k.startsWith("FYR_")));
 const chromeBin = process.env.FYR_CHROME || "google-chrome";
 const profile = mkdtempSync(join(tmpdir(), "fyr-auth-e2e-"));
-const port = 9800 + Math.floor(Math.random() * 400);
 const chrome = spawn(chromeBin, [
   "--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars",
   "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-ipc-flooding-protection",
   "--disable-extensions", "--disable-component-update", "--disable-sync", "--metrics-recording-only", "--no-first-run", "--disable-default-apps",
-  `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank",
+  "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
 ], { stdio: "ignore", detached: true });
 
 const binDir = mkdtempSync(join(tmpdir(), "fyr-authstack-"));
@@ -49,20 +53,21 @@ const cleanup = () => {
   rmSync(binDir, { recursive: true, force: true });
 };
 const watchdog = setTimeout(() => {
-  console.error("auth e2e: timed out");
+  console.error(`auth e2e: timed out, waiting for ${[...openWaits].join("; ") || "no page"}`);
   cleanup();
   process.exit(2);
-}, 240_000);
+}, RUN_HANG_MS);
 
+// Chrome picks a free debug port itself and writes it to its profile. A port drawn here could be taken, or be 10080,
+// which fetch refuses to open.
 const chromeReady = (async () => {
-  for (const t0 = Date.now(); Date.now() - t0 < 60_000; ) {
+  for (const t0 = Date.now(); Date.now() - t0 < HANG_MS; await sleep(50)) {
     try {
-      const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      if (v.webSocketDebuggerUrl) return v;
+      const [port, path] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n");
+      if (port && path) return `ws://127.0.0.1:${port}${path}`;
     } catch {}
-    await sleep(50);
   }
-  throw new Error(`Chrome (${chromeBin}) did not open its debug port ${port}`);
+  throw new Error(`Chrome (${chromeBin}) did not open its debug port`);
 })();
 
 const stackReady = (async () => {
@@ -80,13 +85,13 @@ const stackReady = (async () => {
       if (buf.includes("\n")) resolve(JSON.parse(buf.split("\n")[0]));
     });
     stack.on("exit", (c) => reject(new Error(`authstack exited with ${c}`)));
-    setTimeout(() => reject(new Error("authstack not ready within 120 s")), 120_000);
+    setTimeout(() => reject(new Error(`authstack not ready within ${HANG_MS / 1000} s`)), HANG_MS);
   });
 })();
 
-let version, stackInfo;
+let debugUrl, stackInfo;
 try {
-  [version, stackInfo] = await Promise.all([chromeReady, stackReady]);
+  [debugUrl, stackInfo] = await Promise.all([chromeReady, stackReady]);
 } catch (e) {
   console.error(`auth e2e: ${e.message}`);
   cleanup();
@@ -114,7 +119,7 @@ const owner = (method, path, body) =>
     req.on("error", reject);
     req.end(body ? JSON.stringify(body) : undefined);
   });
-const ws = new WebSocket(version.webSocketDebuggerUrl);
+const ws = new WebSocket(debugUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();
@@ -139,6 +144,19 @@ const sendRaw = (method, params = {}, sessionId) =>
     ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
   });
 
+// Polls until holds() is true; a wait that hangs fails and says what it waited for.
+async function waitUntil(holds, what) {
+  openWaits.add(what);
+  try {
+    for (const t0 = Date.now(); Date.now() - t0 < HANG_MS; await sleep(15)) if (await holds()) return true;
+  } finally {
+    openWaits.delete(what);
+  }
+  failures.push(`timed out waiting for ${what}`);
+  console.log(`FAIL timed out waiting for ${what}`);
+  return false;
+}
+
 // A tab in its own browser context: its own cookie jar, so a signed-in tab does not sign in another.
 async function newTab(size) {
   const ctx = await sendRaw("Target.createBrowserContext", { disposeOnDetach: true });
@@ -155,16 +173,11 @@ async function newTab(size) {
     const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     return r.result?.result?.value;
   };
-  const waitFor = async (expr, what, ms = 20_000) => {
-    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(15)) if (await evaluate(`!!(${expr})`)) return true;
-    failures.push(`timed out waiting for ${what}`);
-    console.log(`FAIL timed out waiting for ${what}`);
-    return false;
-  };
+  const waitFor = (expr, what) => waitUntil(() => evaluate(`!!(${expr})`), what);
   const navigate = async (url) => {
     const loaded = new Promise((ok) => waiters.push({ method: "Page.loadEventFired", sessionId, ok }));
     await send("Page.navigate", { url });
-    await Promise.race([loaded, sleep(20_000)]);
+    await Promise.race([loaded, sleep(HANG_MS)]);
   };
   const text = () => evaluate("document.body.innerText");
   const cookies = async (url) => (await send("Network.getCookies", { urls: [url] })).result?.cookies ?? [];
@@ -176,13 +189,16 @@ async function newTab(size) {
   return { evaluate, waitFor, navigate, cookies, setCookie, text, send, close };
 }
 
-// Runs action in the page of `press` every 500 ms until the page of `watch` shows expr; false after ms.
-async function pressUntil(press, action, watch, expr, ms) {
-  for (const t0 = Date.now(); Date.now() - t0 < ms; ) {
-    await press.evaluate(action);
-    for (const t1 = Date.now(); Date.now() - t1 < 500; await sleep(15)) if (await watch.evaluate(`!!(${expr})`)) return true;
-  }
-  return false;
+// Runs action in the page of `press` every 500 ms until the page of `watch` shows expr.
+function pressUntil(press, action, watch, expr, what) {
+  let pressed = -Infinity;
+  return waitUntil(async () => {
+    if (Date.now() - pressed >= 500) {
+      await press.evaluate(action);
+      pressed = Date.now();
+    }
+    return watch.evaluate(`!!(${expr})`);
+  }, what);
 }
 
 const sizes = [
@@ -309,9 +325,8 @@ try {
     const allow = `[...(${myWait}?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Allow' && !b.disabled)`;
     await s2.waitFor(allow, `${size.name}: Allow to be enabled`);
     // The press is the owner's own (a pointerdown, as a finger makes): the refusal asks for the passkey and Allow goes again.
-    const tabletIn = await pressUntil(s2, `(() => { const b = ${allow}; b?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b?.click(); })()`, w, app, 30_000);
-    if (!tabletIn) failures.push(`timed out waiting for ${size.name}: the tablet to go in once Allow was pressed`), console.log(`FAIL timed out waiting for ${size.name}: the tablet to go in once Allow was pressed`);
-    else console.log(`ok   ${size.name}: the tablet went in once Allow was pressed`);
+    const tabletIn = await pressUntil(s2, `(() => { const b = ${allow}; b?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b?.click(); })()`, w, app, `${size.name}: the tablet to go in once Allow was pressed`);
+    if (tabletIn) console.log(`ok   ${size.name}: the tablet went in once Allow was pressed`);
     check((await confirmed()) === true, `${size.name}: Allow asked for the passkey and the front holds the confirmation`);
     await w.close();
 
@@ -351,7 +366,7 @@ try {
     const list = await owner("GET", "/device/list");
     const victim = list.body.devices.find((d) => d.name?.includes(`${size.name} to revoke`));
     await owner("POST", "/device/revoke", { id: victim.id });
-    await rv.waitFor(`/This device is not signed in/.test(document.body.innerText) && !!document.querySelector('h1')`, `${size.name}: a revoked device to land on the signed-out page`, 30_000);
+    await rv.waitFor(`/This device is not signed in/.test(document.body.innerText) && !!document.querySelector('h1')`, `${size.name}: a revoked device to land on the signed-out page`);
     check((await rv.evaluate(`document.contentType`)) === "text/html", `${size.name}: the revoked service-worker-controlled navigation renders HTML, not JSON`);
     await rv.close();
   }));
@@ -372,7 +387,7 @@ try {
     const ro = await owner("POST", "/device/readonly", { id: dev.id, on: true });
     check(ro.status === 200, `${size.name}: fyr device readonly switches the device`);
     const mark = `document.querySelector('.lockmk')`;
-    await t.waitFor(mark, `${size.name}: the lock mark to show on the read-only device`, 30_000);
+    await t.waitFor(mark, `${size.name}: the lock mark to show on the read-only device`);
     const button = (label) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled)`;
     await t.evaluate(`${mark}.click()`);
     await t.waitFor(button("Set up unlock"), `${size.name}: the lock mark to offer Set up unlock (the switch opened the window)`);
@@ -399,7 +414,7 @@ try {
     // before the front's state does: the reply is held until the switch has changed.
     const stored = `new Promise((ok) => { const r = indexedDB.open('fyr', 1); r.onerror = () => ok(false); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').getAll(); g.onerror = () => ok(false); g.onsuccess = () => { r.result.close(); ok(g.result.some((v) => v?.readOnly === true)); }; }; })`;
     await t.navigate(u.origin + "/");
-    check((await t.evaluate(`(async () => { for (const t0 = Date.now(); Date.now() - t0 < 20000; await new Promise((r) => setTimeout(r, 50))) if (await ${stored}) return true; return false; })()`)) === true, `${size.name}: the page stored its state as a read-only device`);
+    await waitUntil(() => t.evaluate(stored), `${size.name}: the page to store its state as a read-only device`);
     await t.send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const real = window.fetch; const held = new Promise((ok) => (window.__frontMayAnswer = ok)); window.fetch = async (...a) => { const r = await real(...a); if (new URL(a[0]?.url ?? a[0], location.href).pathname === '/api/front/state') await held; return r; }; }` });
     await t.navigate(size.mobile ? `${u.origin}/?settings=hosts/laptop` : `${u.origin}/?dialog=settings&page=hosts/laptop`);
     const tab = `[...document.querySelectorAll('[role=radio], [role=tab], button')].find((b) => /^Updates/.test(b.textContent.trim()))`;
