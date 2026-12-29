@@ -105,6 +105,16 @@ export function windowName(n: string): string {
   return m[3] ? `${span}, ${m[3]}` : span;
 }
 
+/** V0.status-today-first: a quota in words, under a heading that says "Quota used": "7 days: 11 %", "5 hours, Gemini: 1 %",
+ *  "$50.00 left"; without data why there is none; an old reading says so. */
+export function quotaWords(q: Quota): QuotaPart[] {
+  if (!hasData(q)) return [{ text: q.error ?? (q.source === "session" ? "Shows after the next run" : "Not read yet"), hot: false }];
+  const out: QuotaPart[] = (q.windows ?? []).map((w) => ({ text: `${windowName(w.name)}: ${pctText(w.usedPct)}`, hot: w.usedPct >= HOT }));
+  out.push(...quotaParts({ ...q, windows: [] }));
+  if (q.stale) out.push({ text: "may be out of date", hot: false });
+  return out;
+}
+
 /** V0.hover-cards (amends V0.44's detail lines, V0.77 (1), V0.quota-in-thread): one quota as a card, on hover on the
  *  desktop and as text on the phone. A verdict (Plenty left, Running low, Used up, or the error's word), then each window
  *  with its share and reset time, the balance, the problem and its next try once (V0.77 (1)); how old the reading is

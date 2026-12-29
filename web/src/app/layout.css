@@ -326,8 +326,9 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 
 /* V0.status-home: the status screen, in the thread pane with no thread open (desktop) and as the phone's Status screen.
    .phone: the phone's sizes (44 px targets, one column of tiles, a step larger type: touch on a 360 px screen). */
-.home{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;container:home/inline-size}
-.st-body{flex:1;min-height:0;overflow-y:auto;padding:24px 24px 16px;width:100%;max-width:880px;margin:0 auto;box-sizing:border-box}
+.home{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden auto;overscroll-behavior-y:contain;container:home/inline-size}
+/* V0.status-today-first: .home is the one scroller; the foot follows the content and is never pinned over it. */
+.st-body{flex:none;padding:24px 24px 16px;width:100%;max-width:880px;margin:0 auto;box-sizing:border-box}
 .st-head{margin-bottom:24px}
 .st-day{margin:0;font:var(--t-title);color:var(--ink)}
 .st-day .tnum{color:var(--ink-muted);font-weight:500}
@@ -384,7 +385,11 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-pbr .st-nlt{flex:0 1 auto}
 .st-pbm{flex:1;min-width:0;font:var(--t-meta);color:var(--ink-muted)}
 .st-pbm.bad{color:var(--signal-ink)}
-.st-fold{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.st-day1{margin-bottom:24px}
+.st-sum{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.st-sum .skel{display:block;width:60%;height:14px;margin:6px 0}
+.st-cap{margin:0 0 6px;font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
+.st-fold{margin-top:4px}
 .st-fh{display:flex;align-items:center;gap:6px;height:32px;cursor:pointer;list-style:none;font:var(--t-caps);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--ink-muted)}
 .st-fh::-webkit-details-marker{display:none}
 .st-fh::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin:0 4px 0 2px}
@@ -397,7 +402,6 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-num{display:flex;flex-direction:column;min-width:0;padding:8px 12px;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s)}
 .st-num b{font:var(--t-title);color:var(--ink)}
 .st-num span{color:var(--ink-muted);font-size:var(--fs-12)}
-.st-num small{color:var(--ink-muted);font-size:var(--fs-11)}
 .st-chart{position:relative;padding:0;background:var(--raised);border:1px solid var(--line);border-radius:var(--ui-radius-s);overflow:hidden;touch-action:pan-y}
 .st-chart svg{display:block}
 .st-grid{stroke:var(--line);stroke-width:1}
@@ -410,14 +414,31 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .st-tip{position:absolute;top:6px;transform:translateX(-50%);max-width:240px;padding:4px 8px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--ui-radius-xs);font-size:var(--fs-12);color:var(--ink-muted);pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .st-tip b{color:var(--ink)}
 .st-tip .ell{max-width:224px}
-.st-sys{flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 24px;border-top:1px solid var(--line);background:var(--surface);color:var(--ink-muted);font-size:var(--fs-12)}
-.st-sysr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;min-width:0}
-.st-sysr.st-hosts{align-items:flex-start;gap:8px 24px}
-.st-sysr.st-meta2{color:var(--ink-muted);font-size:var(--fs-11)}
-.st-host .hm{width:132px}
+/* The hosts, the quotas, then the versions and keys: three blocks in the body's column. At the bottom of the pane when
+   the page is shorter than it. */
+.st-sys{flex:none;display:flex;flex-direction:column;gap:16px;margin-top:auto;padding:12px max(24px,calc((100% - 832px) / 2));box-shadow:inset 0 1px 0 var(--line);color:var(--ink-muted);font:var(--t-meta)}
+.st-hosts,.st-qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 24px}
+.st-host{display:block;min-width:0}
+.hm.words{width:auto;gap:4px}
+.hm.words .hmn{font:var(--t-mono);white-space:normal;overflow:visible;align-items:flex-start}
+.hm.words .hmn .hmark{margin-top:4px;flex:none}
+.hm.words .hmn .ell{white-space:normal;overflow-wrap:anywhere}
+.hm.words :is(.hmr,.hmw,.hmo){font:var(--t-meta)}
+.hm.words .hmr{grid-template-columns:72px minmax(16px,1fr) auto;column-gap:8px}
+.st-qs{gap:4px 24px}
 .st-q{min-width:0}
-.st-ver{min-width:0;font-variant-numeric:tabular-nums}
-.st-keys{display:flex;gap:10px;margin-left:auto;color:var(--ink-muted);font-size:var(--fs-11)}
+.st-q.wide,.st-q:has(.qdet){grid-column:1 / -1}
+.qcell .qsum{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;padding:4px 0}
+.qcn{color:var(--ink);overflow-wrap:anywhere}
+.qcw{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.qmb{margin-top:2px}
+.qline .qsum .qmb i{width:auto;height:100%;border-radius:0;background:var(--ink-muted)} /* not the colour dot of .qsum i */
+.qcell .qdet{padding-left:0}
+.st-meta2{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 20px}
+.st-vers{min-width:0}
+.st-vers ul{margin:0;padding:4px 0 0;list-style:none}
+.st-ver{font:var(--t-mono-s);overflow-wrap:anywhere;padding:2px 0}
+.st-keys{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:32px;margin-left:auto;color:var(--ink-muted);font:var(--t-tiny)} /* text: ink-muted, never ink-faint (SPEC U9) */
 .home.phone .st-body{padding:16px;max-width:none}
 .home.phone .st-day{font-size:var(--fs-20);line-height:28px}
 .home.phone .st-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -438,13 +459,15 @@ button:disabled,.btn[disabled]{transition:opacity .2s ease-out}
 .home.phone .st-seg{height:44px;opacity:1;background:transparent;border-radius:0;display:flex;align-items:center}
 .home.phone .st-seg::before{content:"";display:block;width:100%;height:4px;border-radius:2px;background:var(--ink-muted);opacity:.5}
 .home.phone .st-seg:hover::before,.home.phone .st-seg:focus-visible::before{opacity:1}
-.home.phone .st-sys{padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:8px}
-/* the phone: the hosts in an even grid so a one-meter host lines up with a two-meter one */
-.home.phone .st-hosts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 16px;flex:1 0 100%;width:100%}
-.home.phone .st-host{margin-right:0;align-items:flex-start;min-width:0}
-.home.phone .st-host .hm{width:100%}
-.home.phone .st-qs{gap:2px 14px}
-.home.phone .st-meta2{gap:2px 14px}
+.home.phone .st-sys{padding:16px 16px calc(12px + env(safe-area-inset-bottom));font:var(--tm-meta)}
+/* the phone: two hosts and two quotas side by side at 360 px */
+.home.phone :is(.st-hosts,.st-qs){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.home.phone .hm.words :is(.hmr,.hmw,.hmo),.home.phone .st-q .qline,.home.phone .st-ver,.home.phone .st-cap{font:var(--tm-meta)}
+.home.phone .st-q .qsum{min-height:44px}
+/* the phone: the picture is lower and the state closer to the title, so today's numbers are on the first screen */
+.home.phone .st-head{margin-bottom:12px}
+.home.phone .st-hb{aspect-ratio:16/5;margin-bottom:8px}
+.home.phone :is(.st-clear,.st-off){margin:0 0 16px}
 .m-statusp .m-nbody{padding:0;gap:0} /* the status screen (m-statusp, not .m-status: that is the agent status line, padded 0 8px) */
 
 /* ---- V0.load-card: a host's load as a card (LoadCardView, web/src/load-ui.tsx): the rail's hover card on desktop,
@@ -672,10 +695,8 @@ button.chip.wake:hover{color:var(--ink)}
 .setup-qr-url{font-size:var(--fs-11);word-break:break-all;color:var(--ink-muted)}
 
 /* V0.usage-page: today's tokens per hour on the status home, framed like the day chart above it (both fronts). */
-.st-tokens .st-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
 .st-tokens .ug-chart.st-ug{background:var(--raised);border:1px solid transparent;border-radius:var(--r-m);box-shadow:var(--lift-1);padding:10px 12px 8px}
 .st-tokens .ug-days{height:64px}
-.st-tok-skel{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:140px;padding:16px;background:var(--raised);border-radius:var(--r-m);box-shadow:var(--lift-1)}
 .bdends{gap:12px;flex-wrap:wrap}
 .bdchk{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .board.phone .bdchk{min-height:44px}

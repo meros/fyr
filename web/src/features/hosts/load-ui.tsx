@@ -176,14 +176,14 @@ const METERS_LEGEND = "ld: the load as a share of the cores · job: heavy jobs' 
  *  bar and the heavy jobs' use (V0.163; V0.164's undeclared part hatched; "+n" while jobs wait). V0.calm-chrome: the
  *  bars and figures are ink-muted at every level (their length is the reading); when the load changes an outcome the
  *  words under them say what (loadNews), in ink, never red. An offline host: its name and "offline". */
-export function HostMeters({ h, name, full, offline, dots }: { h?: HostLoad; name?: string; full?: string; offline?: boolean; /** Subtle state dots for undeclared work & leftovers (replacing RailUndeclared / RailLeftovers micro-buttons). */ dots?: boolean }) {
+export function HostMeters({ h, name, full, offline, dots, words }: { /** V0.status-today-first: whole words for the meters, where there is room (the status page); the rail is 76 px wide */ words?: boolean; h?: HostLoad; name?: string; full?: string; offline?: boolean; /** Subtle state dots for undeclared work & leftovers (replacing RailUndeclared / RailLeftovers micro-buttons). */ dots?: boolean }) {
   const m = h && railMeter(h);
   const bud = h && railBudget(h);
   const news = h && !offline ? loadNews(h) : null;
   const hasUnd = !!(dots && !offline && h?.slots?.undeclared?.length);
   const hasLeft = !!(dots && !offline && h?.leftovers?.length);
   return (
-    <span class={`hm${m ? ` ${m.level}` : ""}${offline ? " off" : ""}${news ? " busy" : ""}`}>
+    <span class={`hm${m ? ` ${m.level}` : ""}${offline ? " off" : ""}${news ? " busy" : ""}${words ? " words" : ""}`}>
       {(name || hasUnd || hasLeft) && (
         <span class="hmhead">
           {name && (
@@ -206,7 +206,7 @@ export function HostMeters({ h, name, full, offline, dots }: { h?: HostLoad; nam
       ) : (
         <>
           <span class={`hmr ld${m.level === "hot" ? " hot" : ""}`}>
-            <span class="hmk">ld</span>
+            <span class="hmk">{words ? "Load" : "ld"}</span>
             <span class="hmb">
               <i style={{ width: `${Math.round(m.share * 100)}%` }} />
             </span>
@@ -214,14 +214,14 @@ export function HostMeters({ h, name, full, offline, dots }: { h?: HostLoad; nam
           </span>
           {bud && (
             <span class={`hmr job${bud.hot ? " hot" : ""}`}>
-              <span class="hmk">job</span>
+              <span class="hmk">{words ? "Heavy jobs" : "job"}</span>
               <span class="hmb">
                 <i style={{ width: `${Math.round(bud.share * 100)}%` }} />
                 {!!bud.und && <i class="und" style={{ width: `${Math.round(bud.und * 100)}%` }} />}
               </span>
               <span class="hmv">
                 {bud.text.replace(" ", "")}
-                {bud.waiting > 0 && <em>+{bud.waiting}</em>}
+                {bud.waiting > 0 && !words /* the line below says it */ && <em>+{bud.waiting}</em>}
               </span>
             </span>
           )}

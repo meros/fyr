@@ -7816,6 +7816,57 @@ for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) section(`V0
   }
 });
 
+// V0.status-today-first: today's numbers show without a press, on the first screen when nothing needs the owner; the page
+// is one scroll with the hosts and quotas after the content; nothing overlaps or is cut with long names and six quotas.
+for (const [w, hh, phone] of [[390, 844, true], [360, 640, true], [1280, 800, false]]) section(`V0.status-today-first ${w}x${hh}`, async (h) => {
+  const { send, evaluate, navigate, openScreen, waitFor } = h;
+  for (const fleet of [1, 3]) for (const [state, q] of [["clear", "&calm=1"], ["next", ""], ["off", "&conn=offline"]]) {
+    const ctx = `V0.status-today-first ${w}x${hh} ${fleet} host(s) ${state}`;
+    try {
+      const url = `?mock=rail&fleet=${fleet}${q}`;
+      const ready = "!!document.querySelector('.home[data-mode] .st-sum')";
+      if (phone) await openScreen({ url: `${url}&status`, ready }, w, hh);
+      else {
+        await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
+        // The list hidden: the desktop then shows the hosts and quotas here too.
+        await navigate(`${origin}/${url}`, ready, { "fyr.list": "0" });
+      }
+      await waitFor(`document.querySelector('.home').dataset.mode === '${state}' && document.querySelectorAll('.home .st-q').length === 6 && !document.querySelector('.home .st-sum .skel')`, { what: "the state, six quotas and the tokens" });
+      const s = await evaluate(`(() => {
+        const home = document.querySelector('.home'), all = (q) => [...home.querySelectorAll(q)], box = (e) => e.getBoundingClientRect();
+        const sum = box(home.querySelector('.st-sum')), lead = home.querySelector('.st-next,.st-clear,.st-off'), down = home.querySelector('.st-down');
+        const inner = all('*').filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => e.className);
+        all('.st-vers').forEach((e) => { e.open = true; }); // one host in the mock says no version
+        const parts = all('.st-host,.st-q,.st-ver,.st-num,.st-keys').map((e) => ({ c: e.className, t: e.textContent.slice(0, 40), ...box(e).toJSON() }));
+        const over = [];
+        parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) over.push([a.t, b.t]); }));
+        const cut = all('.st-host *,.st-q *,.st-ver,.st-num *').filter((e) => !e.closest('.hmb,.hmark') && e.clientWidth && (e.scrollWidth > e.clientWidth + 1 || (getComputedStyle(e).overflowY === 'hidden' && e.scrollHeight > e.clientHeight + 1))).map((e) => e.className + ': ' + e.textContent.slice(0, 40));
+        return {
+          mode: home.dataset.mode, nums: all('.st-sum b').map((b) => b.textContent), sumBottom: sum.bottom, vh: innerHeight,
+          order: box(lead).bottom <= sum.top && (!down || (box(lead).bottom <= box(down).top && box(down).bottom <= sum.top)) && sum.bottom <= box(home.querySelector('.st-sys')).top,
+          pinned: Math.round(box(home.querySelector('.st-sys')).top - box(home.querySelector('.st-body')).bottom), inner, over, cut,
+          sideways: home.scrollWidth - home.clientWidth, keys: all('.hmk').map((e) => e.textContent), qH: Math.min(...all('.st-q button').map((b) => box(b).height)),
+          hosts: all('.st-host').length, foldOpen: home.querySelector('.st-fold').open, focus: document.activeElement === document.body || !document.activeElement,
+        };
+      })()`);
+      const say = JSON.stringify(s);
+      check(s.mode === state, `${ctx}: the wrong state (${say})`);
+      check(s.nums.length === 3 && s.nums.every((x) => /\d|–/.test(x)) && !s.foldOpen, `${ctx}: today's three numbers do not show, or the chart is not folded (${say})`);
+      if (state === "clear") check(s.sumBottom <= s.vh, `${ctx}: today's numbers are below the first screen (${say})`);
+      check(s.order && s.pinned >= -1 && s.inner.length === 0, `${ctx}: the order is wrong, the foot covers the content, or a part scrolls by itself (${say})`);
+      check(s.over.length === 0 && s.cut.length === 0 && s.sideways <= 1, `${ctx}: something overlaps, is cut or scrolls sideways (${say})`);
+      check(!s.keys.some((k) => /^(ld|job)$/.test(k)) && s.hosts === fleet, `${ctx}: code words, or not every host (${say})`);
+      check(s.focus && (!phone || s.qH >= 44), `${ctx}: the page took the focus or a quota is under 44 px (${say})`);
+      const end = await evaluate(`(() => { const home = document.querySelector('.home'); home.scrollTop = 1e6; return document.querySelector('.home .st-sys').getBoundingClientRect().bottom - home.getBoundingClientRect().bottom; })()`);
+      check(end <= 1, `${ctx}: the end of the page cannot be reached (${end})`);
+    } catch (e) {
+      failures.push(`${ctx}: ${e.message}`);
+    }
+  }
+  if (!phone) await evaluate(`localStorage.removeItem('fyr.list')`);
+});
+
 // V0.menu-portal: the desktop project menu reaches past the inbox's edge, over the open thread's header; the header
 // (its own stacking context) must not draw over the menu's entries.
 section("V0.menu-portal desktop", async (h) => {

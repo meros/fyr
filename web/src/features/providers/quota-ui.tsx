@@ -9,7 +9,7 @@ import type { Profile } from "../../state/types/project.ts";
 import type { WakeUp } from "../../state/types/thread.ts";
 import type { Api } from "../../api/contract.ts";
 import { useApi } from "../../api/api-context.ts";
-import { busiestShare, hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, type Quota } from "./quota.ts";
+import { busiestShare, hasData, quotaCard, quotaFor, quotaParts, quotaSummary, quotaWakeOptions, quotaWords, type Quota } from "./quota.ts";
 import type { Card } from "../../ui/card.ts";
 import { CardView, HoverCard, useHover, type AnchorAt } from "../../ui/card-ui.tsx";
 import { Button } from "../../ui/index.ts";
@@ -92,12 +92,11 @@ export function quotaSuffix(list: Quota[], profile: string): string {
 /** One calm line; V0.hover-cards: hover shows its card (quotaCard), a tap opens the same card below (the phone's way:
  *  no hover there). Bare (inside a Settings row, both fronts): the card on hover only; the phone reaches the same card
  *  from the new-thread screen's quota list and the load sheet. */
-export function QuotaLine(p: { q: Quota; name: string; color?: string; /** V0.119: the figures alone, no name and no button (inside a row that is a button) */ bare?: boolean; /** V0.refresh-2026: lead with a bar of the busiest window (the foot strip's chips) */ meter?: boolean }) {
+export function QuotaLine(p: { q: Quota; name: string; color?: string; /** V0.119: the figures alone, no name and no button (inside a row that is a button) */ bare?: boolean }) {
   const [open, setOpen] = useState(false);
   const hv = useHover();
   const card = quotaCard(p.q, p.name, Date.now());
   const parts = quotaParts(p.q);
-  const bar = p.meter ? busiestShare(p.q) : null;
   if (p.bare)
     return (
       <span class={`qline bare${!hasData(p.q) && p.q.error ? " err" : ""}`} onMouseEnter={hv.bind.onMouseEnter} onMouseLeave={hv.bind.onMouseLeave}>
@@ -116,11 +115,6 @@ export function QuotaLine(p: { q: Quota; name: string; color?: string; /** V0.11
     <div class={`qline${p.q.stale ? " stale" : ""}${!hasData(p.q) && p.q.error ? " err" : ""}`}>
       <button type="button" class="qsum" aria-expanded={open} {...hv.bind} onClick={() => (hv.close(), setOpen((o) => !o))}>
         {p.color && <i style={{ background: p.color }} />}
-        {bar !== null && (
-          <span class="hmb qmb" aria-hidden="true">
-            <i style={{ width: `${bar}%` }} />
-          </span>
-        )}
         {parts.length ? (
           <span class="ell">
             {p.name}{" "}
@@ -133,6 +127,41 @@ export function QuotaLine(p: { q: Quota; name: string; color?: string; /** V0.11
           </span>
         ) : (
           <span class="ell">{quotaSummary(p.q, p.name)}</span>
+        )}
+      </button>
+      {hv.at && !open && <QuotaHover c={card} at={hv.at} />}
+      {open && (
+        <div class="qdet">
+          <CardView c={card} head={false} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** V0.status-today-first: one quota on the status page: the name, then its windows in words over a bar of the busiest
+ *  one. Nothing is cut: the words wrap. Hover shows the card, a press opens it below, as QuotaLine. */
+export function QuotaCell(p: { q: Quota; name: string }) {
+  const [open, setOpen] = useState(false);
+  const hv = useHover();
+  const card = quotaCard(p.q, p.name, Date.now());
+  const bar = busiestShare(p.q);
+  return (
+    <div class="qline qcell">
+      <button type="button" class="qsum" aria-expanded={open} {...hv.bind} onClick={() => (hv.close(), setOpen((o) => !o))}>
+        <span class="qcn">{p.name}</span>
+        <span class="qcw">
+          {quotaWords(p.q).map((x, i) => (
+            <Fragment key={x.text}>
+              {i > 0 && " · "}
+              <span class={x.hot ? "hot" : undefined}>{x.text}</span>
+            </Fragment>
+          ))}
+        </span>
+        {bar !== null && (
+          <span class="hmb qmb" aria-hidden="true">
+            <i style={{ width: `${bar}%` }} />
+          </span>
         )}
       </button>
       {hv.at && !open && <QuotaHover c={card} at={hv.at} />}

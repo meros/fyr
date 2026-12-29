@@ -11,3 +11,5 @@
 (4) **Both fronts.** One component (`Today` in `home-ui.tsx`, the pure part `homeDay` in `home.ts`). The phone's chart is 96 px high instead of 120 and its numbers sit two by two (a 360 px screen); the axis shows at most four hours.
 
 (5) **A quiet day.** With nothing open since midnight and no thread started, the numbers show (all 0) and the chart does not.
+
+*Amended by V0.status-today-first: merged and open changes stand above the fold; the fold has finished, opened, most open at once and threads started.*

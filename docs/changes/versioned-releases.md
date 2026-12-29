@@ -10,3 +10,5 @@
 6. **The install scripts** take `--channel stable|main|vX.Y.Z` and `--version vX.Y.Z`. A new install (no config) writes `updateChannel: stable` and installs the newest published stable version; an existing config keeps its channel; `--version` installs that version and, without `--channel`, pins to it. `install-macos.sh` gains `--print`, which says what it would install and changes nothing. Tests: `scripts` TestInstallLinuxChannel, TestInstallLinuxBadChannel, TestInstallMacosChannelPrint.
 7. **Tests:** `internal/deploy` TestChannelStablePicksNewestVersion (newest non-prerelease, non-draft v*, build releases passed over), TestChannelMainUnchanged, TestChannelPinned, TestChannelRefusesAMislabelledVersion, TestChannelStableWithoutVersions, TestStableInstallAndSummary, TestParseChannel; `internal/release` TestParseVersionAndOrder; `cmd/fyrd` TestVersionLine; `cmd/fyr` TestVersionLines; web `updates.test.ts`.
 8. **Not changed:** the NixOS module (`nix/module.nix`) has no option for `updateChannel` yet; a NixOS host follows main until it has one.
+
+*Amended by V0.status-today-first: (5) the status page has the versions in a fold.*

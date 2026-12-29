@@ -15,3 +15,5 @@
 (6) **A read loop, fixed before it shipped.** The page's read first depended on the API object's identity; the Settings shell hands a new one on each render, so every answer started the next read and the page never settled. Each read now follows its query only (the API is held in a ref).
 
 Tests: `internal/usage/view_test.go` (TestParseQuery, TestAnswerNames, TestRollupByHour), `internal/server/usage_test.go` (TestUsageEndpoint), `web/test/usage.test.ts` (the merge, linked projects, per-host providers, models, Fyr's own calls, ranges, today's hours, decoding); the layout test's new screen "settings usage" at three phone sizes, the status screen with today's tokens, and the Settings nav with eight pages on both fronts.
+
+*Amended by V0.status-today-first: the status page reads today's usage when it opens and shows the sum outside the fold.*
