@@ -192,7 +192,7 @@ type PeerGate interface {
 // refused (401) whichever front forwards it; a call that changes things from an
 // install the owner switched off here is refused (403). No /mcp.
 func (s *Server) LinkHandler(g PeerGate) http.Handler {
-	inner := withActor(actorLink, "", httpguard.Gzip(withDeadline(s.routes(false))))
+	inner := withActor(actorLink, "", httpguard.Gzip(withDeadline(s.markWrites(s.routes(false)))))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, ok := g.Member(r)
 		if !ok {
@@ -489,7 +489,7 @@ func (s *Server) hostName() string {
 }
 
 func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
-	ch := s.Engine.Hub.Subscribe()
+	ch := s.Engine.Hub.SubscribeMarked()
 	defer s.Engine.Hub.Unsubscribe(ch)
 	stream.Serve(w, r, ch, s.BuildID)
 }
