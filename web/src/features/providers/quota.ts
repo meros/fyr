@@ -14,6 +14,14 @@ interface QuotaBalance {
   spent?: number;
   currency: string;
 }
+/** Decision 0056: a host's provider on a linked account, and what that host itself read. */
+export interface QuotaMember {
+  hostId: HostId;
+  host: string;
+  profile: string;
+  /** none while the host is offline or has not answered */
+  own?: Quota;
+}
 export interface Quota {
   profile: string;
   /** V0.127: the host of the provider (the front stamps it); the same id on two hosts is two quotas */
@@ -33,6 +41,8 @@ export interface Quota {
   account?: string;
   /** Decision 0046: latest active QuotaOut.Until (> now) observed on this host for that account. */
   outUntil?: string;
+  /** Decision 0056: a linked account's one entry (linked.ts mergeQuotas): every member; the rest is the reading that shows */
+  on?: QuotaMember[];
 }
 
 /** A window at or above this share is coloured; nothing else is. */
@@ -187,9 +197,35 @@ export const CARD_WORD: Record<CardState, string> = {
   unknown: "Not read yet",
 };
 
-export function quotaFor(list: Quota[], profile: string, host?: string): Quota | undefined {
-  if (host) return list.find((q) => q.profile === profile && (!q.host || q.host === host)); // V0.127
-  return list.find((q) => q.profile === profile);
+/** A linked account's quota as one member's: under its host's name and provider id. */
+function asMember(q: Quota, m: QuotaMember): Quota {
+  return { ...q, profile: m.profile, host: m.host, hostId: m.hostId, account: m.own?.account, on: undefined };
+}
+
+/** The quotas of one host, each under that host's provider id; every one without a host. */
+export function quotasOf(list: readonly Quota[], here: (q: { host?: string; hostId?: HostId }) => boolean): Quota[] {
+  return list.flatMap((q) => {
+    if (!q.on) return here(q) ? [q] : [];
+    const m = q.on.find(here);
+    return m ? [asMember(q, m)] : [];
+  });
+}
+
+/** The quota of a host's provider: of its account, when it is linked. */
+export function quotaFor(list: readonly Quota[], profile: string, host?: string): Quota | undefined {
+  // V0.127: a quota with no host is an older front's
+  const here = (m: { profile: string; host?: string }) => m.profile === profile && (!host || !m.host || m.host === host);
+  for (const q of list) {
+    const m = q.on?.find(here);
+    if (m) return asMember(q, m);
+    if (!q.on && here(q)) return q;
+  }
+  return undefined;
+}
+
+/** What the host itself read of its provider: whether its login works, and which reset times it can wait for. */
+export function ownQuota(list: readonly Quota[], profile: string, host?: string): Quota | undefined {
+  return quotaFor(list.flatMap((q) => (q.on ? q.on.flatMap((m) => (m.own ? [m.own] : [])) : [q])), profile, host);
 }
 
 /** V0.quota-reset-wake: one window's wake-on-reset control, shared by the desktop quota popover and phone Details. */

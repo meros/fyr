@@ -6,9 +6,10 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Profile, Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import { effectivePlan, gitLimitationNote, planGuess, suggestTargetFolder, type CrossHostHandoverArgs, type HandoverPlan } from "./handover.ts";
-import { awayPick, choosePick, contextLine, modelArgs, moveWaits, ownPick, runsOnButton, runsOnChange, runsOnChoices, type RunsOnPick, type RunsOnStart } from "./runs-on.ts";
+import { awayPick, choosePick, contextLine, modelArgs, moveWaits, ownPick, runsOnButton, runsOnChange, runsOnChoices, sameProviderOn, type RunsOnPick, type RunsOnStart } from "./runs-on.ts";
 import { handoverPick, mappingLine, modelName } from "../providers/model-choice.ts";
 import { EffortSelect, ModelSelect } from "../providers/model-choice-ui.tsx";
+import { useLinkedAccounts } from "../providers/quota-ui.tsx";
 import { effortsFor } from "../providers/providers.ts";
 import { Button } from "../../ui/index.ts";
 import { Overlay } from "../../ui/Overlay.tsx";
@@ -56,6 +57,7 @@ export function RunsOnForm(p: RunsOnProps) {
   const api = useApi();
   const { hosts, now } = useHosts();
   const allProfiles = useContext(ProfilesContext);
+  const accounts = useLinkedAccounts();
   const directory = useDirectory();
   const folderPicker = useFolderPick();
   const hostOpts = hostChoices(hosts);
@@ -84,8 +86,8 @@ export function RunsOnForm(p: RunsOnProps) {
     return to && { ...to, host: p.t.hostId, was: p.t.profile };
   });
   const live = picked && picked.host === targetHost && picked.was === p.t.profile && targets.some((x) => x.id === picked.profile && (!x.unavailable || x.id === fromProf?.id)) ? picked : null;
-  // On another host the same provider is the best default, then the first that can run there.
-  const start = !crossHost && fromProf ? own : awayPick(p.t, fromProf, (crossHost ? targets.find((x) => x.id === p.t.profile && !x.unavailable) : undefined) ?? firstOther());
+  // On another host the same account or provider is the best default, then the first that can run there.
+  const start = !crossHost && fromProf ? own : awayPick(p.t, fromProf, (crossHost ? sameProviderOn(p.t, targetHost, targets, accounts) : undefined) ?? firstOther());
   const pick: RunsOnPick = live ?? start ?? { profile: "", model: "", effort: "" };
   const { profile, model, effort } = pick;
   const prof = targets.find((x) => x.id === profile);
@@ -273,7 +275,7 @@ export function RunsOnForm(p: RunsOnProps) {
             <div class={effortsFor(prof, model).length > 0 ? "row2" : "row1"}>
               <label class="fld">
                 <span>Provider and model</span>
-                <ModelSelect profiles={targets} profile={profile} model={model} onPick={choose} label="Provider and model" />
+                <ModelSelect profiles={targets} profile={profile} model={model} onPick={choose} label="Provider and model" host={hosts.find((h) => h.id === targetHost)?.name} />
               </label>
               {effortsFor(prof, model).length > 0 && (
                 <label class="fld">

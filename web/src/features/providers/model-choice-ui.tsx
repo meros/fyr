@@ -5,7 +5,7 @@ import type { Profile } from "../../state/types/project.ts";
 import { quotaSuffix, useQuotas } from "./quota-ui.tsx";
 import { choiceValue, modelChoices, parseChoice } from "./model-choice.ts";
 
-export function ModelSelect({ profiles, profile, model, onPick, label = "Model" }: { profiles: Profile[]; profile: string; model: string; onPick(profile: string, model: string): void; label?: string }) {
+export function ModelSelect({ profiles, profile, model, onPick, label = "Model", host }: { profiles: Profile[]; /** the name of the host they are on */ host?: string; profile: string; model: string; onPick(profile: string, model: string): void; label?: string }) {
   const quotas = useQuotas();
   const choices = modelChoices(profiles, { profile, model });
   return (
@@ -18,7 +18,7 @@ export function ModelSelect({ profiles, profile, model, onPick, label = "Model" 
       }}
     >
       {profiles.map((p) => {
-        const q = quotaSuffix(quotas, p.id); // V0.44: what is left on the account, on its group
+        const q = quotaSuffix(quotas, p.id, host); // V0.44: what is left on the account, on its group
         return (
           <optgroup key={p.id} label={q ? `${p.name} · ${q}` : p.name}>
             {choices

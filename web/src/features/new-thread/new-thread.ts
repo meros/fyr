@@ -12,7 +12,8 @@ import { effectiveProviders, findProject, localProject, memberOn, newThreadFolde
 import { pickProvider } from "../providers/provider-pick.ts";
 import { strictEmptyError } from "../providers/provider-policy.ts";
 import { effortsFor } from "../providers/providers.ts";
-import type { Quota } from "../providers/quota.ts";
+import { linkedAccounts, memberOnHost } from "../providers/linked.ts";
+import { quotasOf, type Quota } from "../providers/quota.ts";
 import type { Profile, Project, ProjectGroup, ProviderPolicy } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 import type { Goal, HostCapabilities } from "../goals/goal-decode.ts";
@@ -219,14 +220,20 @@ function quotasOn(ctx: FormCtx, host: HostId | undefined): Quota[] {
   if (!ctx.quotas?.length) return [];
   if (!host || !multiHost(ctx.hosts)) return ctx.quotas;
   const hostName = ctx.hosts?.find((h) => h.id === host)?.name;
-  return ctx.quotas.filter((q) => (q.hostId ? q.hostId === host : !q.host || !hostName || q.host === hostName));
+  return quotasOf(ctx.quotas, (q) => (q.hostId ? q.hostId === host : !q.host || !hostName || q.host === hostName));
 }
 
-/** The threads of one host (decision 0046, V0.provider-pick). */
+/** The threads that use one host's providers (decision 0046, V0.provider-pick): its own, and those another host runs on
+ *  an account linked with one of them, under this host's provider id (V0.linked-quota). */
 function threadsOn(ctx: FormCtx, host: HostId | undefined): Thread[] {
   if (!ctx.threads?.length) return [];
   if (!host || !multiHost(ctx.hosts)) return ctx.threads;
-  return ctx.threads.filter((t) => !t.hostId || t.hostId === host);
+  const accounts = linkedAccounts(ctx.profiles, ctx.hosts);
+  return ctx.threads.flatMap((t) => {
+    if (!t.hostId || t.hostId === host) return [t];
+    const here = memberOnHost(accounts, t.hostId, t.profile, host);
+    return here ? [{ ...t, profile: here.id }] : [];
+  });
 }
 
 /** V0.139: a host's projects (every project with one host). */
@@ -308,7 +315,7 @@ export function chooseHost(f: NewThreadForm, host: HostId, ctx: FormCtx, last: R
   const { group, gp } = groupFor(ctx, curPr, host);
   const there = forProject(hostPs, curPr, group, gp);
   if (!there.length) return emptyProfileState(next, curPr, hostPs.length > 0, group, gp);
-  return { ...next, ...profileFor(curPr, hostPs, there, f, last, ctx, host, group, gp) };
+  return { ...next, ...profileFor(curPr, hostPs, there, { ...f, host: from }, last, ctx, host, group, gp) };
 }
 
 /** V0.dialogs-review (12): what the move from `f` to `next` (another host) dropped of the owner's own picks, in one
@@ -387,7 +394,7 @@ function profileFor(
   pr: Project | undefined,
   hostPs: Profile[],
   there: Profile[],
-  current: { profile: string; model: string; effortPick?: string },
+  current: { profile: string; model: string; effortPick?: string; host?: HostId },
   last: Remembered,
   ctx: FormCtx,
   host: HostId | undefined,
@@ -425,6 +432,12 @@ function profileFor(
   if (d.profile && runs(d.profile)) return { profile: d.profile, model: d.model ?? defaultModel(there.find((x) => x.id === d.profile)), effortPick: d.effort ?? "", note: "" };
   const note = pr ? defaultNote(pr, there, group, gp) : "";
   const fell = (p: { profile: string; model: string; effortPick?: string }): ProfilePick => ({ effortPick: current.effortPick ?? "", ...p, note: note && p.profile ? `${note}; it starts on ${there.find((x) => x.id === p.profile)?.name ?? p.profile}.` : "" });
+  if (current.host && host && current.host !== host) {
+    // Decision 0056: the host changed; the account that was picked may be here under another id.
+    const same = memberOnHost(linkedAccounts(ctx.profiles, ctx.hosts), current.host, current.profile, host);
+    const here = same && there.find((x) => x.id === same.id && !x.unavailable);
+    if (here) return fell({ profile: here.id, model: here.models.includes(current.model) ? current.model : defaultModel(here) });
+  }
   if (current.profile && there.some((x) => x.id === current.profile)) return fell({ profile: current.profile, model: current.model });
   const lp = runs(last.profile) ? there.find((x) => x.id === last.profile) : undefined;
   if (lp) return fell({ profile: lp.id, model: last.model && lp.models.includes(last.model) ? last.model : defaultModel(lp) });
@@ -502,7 +515,7 @@ export function chooseProject(f: NewThreadForm, pr: Project | null, ctx: FormCtx
   const hostPs = profilesOn(ctx, host);
   const there = forProject(hostPs, pr ?? undefined, group, gp);
   if (!there.length) return emptyProfileState(next, pr ?? undefined, hostPs.length > 0, group, gp);
-  return { ...next, ...profileFor(pr ?? undefined, hostPs, there, f, last, ctx, host, group, gp) };
+  return { ...next, ...profileFor(pr ?? undefined, hostPs, there, { ...f, host: formHost(f, ctx) }, last, ctx, host, group, gp) };
 }
 
 /** A new profile starts on its default model. */
