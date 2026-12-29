@@ -505,7 +505,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           <div class="m-defs">
             {!folderInMore && folderField}
             <div class="m-dl">Agent</div>
-            <AgentPill size="field" segs={newThreadAgent({ ...f, effort: n.effort, efforts: n.efforts }, profiles, n.pickModel, n.pickEffort)} />
+            <AgentPill size="field" segs={newThreadAgent({ ...f, effort: n.effort, efforts: n.efforts }, profiles, n.pickModel, n.pickEffort, hostName)} />
             {n.note && (
               <div class="m-mnote" role="status">
                 {n.note}
@@ -586,7 +586,7 @@ export function NewThreadFormView(p: NewThreadFormViewProps) {
           {!folderInMore && folderField}
           <div class="fld">
             <span>Agent</span>
-            <AgentPill size="field" segs={newThreadAgent({ ...f, effort: n.effort, efforts: n.efforts }, profiles, n.pickModel, n.pickEffort)} />
+            <AgentPill size="field" segs={newThreadAgent({ ...f, effort: n.effort, efforts: n.efforts }, profiles, n.pickModel, n.pickEffort, hostName)} />
           </div>
           {n.note && (
             <span class="srcl mnote" role="status">

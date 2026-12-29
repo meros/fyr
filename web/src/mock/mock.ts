@@ -9,7 +9,7 @@ import type { ThreadDTO } from "../state/types/thread.ts";
 import type { PrReply } from "../features/changes/pr.ts";
 import { mockPrDetail } from "./mock-pr.ts";
 import { mockViewed } from "./mock-changes.ts";
-import { MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
+import { MOCK_HOSTS, mockLinked, mockParam, railNow } from "./mock-util.ts";
 import type { SlashCommand } from "../features/thread/slash.ts";
 import type { DeployProgress } from "../features/hosts/deploy.ts";
 import { baseName } from "../features/projects/paths.ts";
@@ -733,12 +733,12 @@ export function createMockServer(scenario: string, real0: number): MockServer {
           { name: "thread.snoozeWhenDone", label: "Snooze until work is done" },
           { name: "thread.archive", label: "Archive", key: "#" },
         ],
-        profiles: [
+        profiles: mockLinked("desk", [
           { id: "claude", name: "Claude", color: "#d97757", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5"], defaultModel: "claude-opus-5-5", defaultEffort: "high",
             modelCaps: [{ id: "claude-opus-5-5", efforts: ["low", "medium", "high", "xhigh", "max"] }, { id: "claude-sonnet-5-5", efforts: ["low", "medium", "high", "xhigh", "max"] }, { id: "claude-haiku-5" }] },
           { id: "work", name: "Claude (work account)", color: "#2f6fb0", models: ["claude-sonnet-5-5"], defaultModel: "claude-sonnet-5-5" },
           ...MANY_PROVIDERS,
-        ],
+        ]),
         projects: projects.map(withQuiet),
       } as MockState;
     },

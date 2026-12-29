@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api } from "../api/index.ts";
 import { Empty, Group, LoadError, Row, Seg, Skeleton } from "./settings-rows.tsx";
+import { useLinkedAccounts } from "../features/providers/quota-ui.tsx";
 import { UsageBars } from "../features/providers/usage-ui.tsx";
 import { Button } from "../ui/index.ts";
 import { relTime, untilLabel } from "../ui/format.ts";
@@ -16,6 +17,7 @@ import {
   estimateQuotaShare,
   filterOf,
   flattenQuotaAccounts,
+  linkOfUsage,
   formatQuotaPct,
   formatQuotaTag,
   globalWhere,
@@ -195,9 +197,9 @@ function QuotasGroup({
   // Narrow visible quota cards when the page is filtered to a specific host, account, or provider.
   const shown = accounts.filter((a) => {
     if (!filter) return true;
-    if (filter.key === "host") return a.hostId in filter.hosts;
-    if (filter.key === "account") return filter.hosts[a.hostId] === a.account;
-    if (filter.key === "provider") return (a.providers ?? []).includes(filter.hosts[a.hostId] ?? "");
+    if (filter.key === "host") return Object.keys(a.on).some((h) => h in filter.hosts);
+    if (filter.key === "account") return Object.entries(a.on).some(([h, id]) => filter.hosts[h] === id);
+    if (filter.key === "provider") return Object.entries(a.providersOn).some(([h, ids]) => ids.includes(filter.hosts[h] ?? ""));
     return true;
   });
   if (!shown.length) return null;
@@ -211,7 +213,7 @@ function QuotasGroup({
       {shown.map((a) => {
         const ws = a.windows ?? [];
         const age = readAge(a.updatedAt, a.source, now);
-        const isFiltered = filter?.key === "account" && filter.hosts[a.hostId] === a.account;
+        const isFiltered = filter?.key === "account" && Object.entries(a.on).some(([h, id]) => filter.hosts[h] === id);
         const canFilter = ws.length > 0 || !!a.balance;
         return (
           <div key={a.key} class="sr col ug-qa" data-account={a.account}>
@@ -224,7 +226,7 @@ function QuotasGroup({
                 ) : (
                   <span class="sr-t">{a.label}</span>
                 )}
-                {multiHost && <span class="bdhost">{a.host}</span>}
+                {multiHost && a.hosts.map((h) => <span key={h} class="bdhost">{h}</span>)}
                 {isFiltered && <span class="tag">filtered</span>}
                 {a.stale && <span class="tag">stale</span>}
               </div>
@@ -490,6 +492,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
   const [filter, setFilter] = useState<UsageFilter | null>(null);
   const [activeBar, setActiveBar] = useState<number | null>(null);
   const u = useUsage(api, range, by, filter, now);
+  const linked = useLinkedAccounts();
 
   useEffect(() => {
     setActiveBar(null);
@@ -531,9 +534,10 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
   if (!u.data) return <>{toolbar(false, "tokens")}<Skeleton rows={6} label="Reading usage" /></>;
 
   const d = u.data;
-  const accounts = flattenQuotaAccounts(d.quotas);
+  const linkOf = linkOfUsage(d.quotas, linked);
+  const accounts = flattenQuotaAccounts(d.quotas, linkOf);
   const multiHost = d.quotas.length > 1 || d.days.length > 1;
-  const calib = buildQuotaCalib(d.quotas);
+  const calib = buildQuotaCalib(d.quotas, linkOf);
   const hasCalib = calib.size > 0;
   const activeMode: MetricMode = hasCalib ? mode : "tokens";
 
@@ -621,7 +625,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
     return f ? () => setFilter(f) : undefined;
   };
   const pickAccount = (a: DisplayQuotaAccount) => {
-    setFilter({ key: "account", label: multiHost ? `${a.label} (${a.host})` : a.label, hosts: { [a.hostId]: a.account }, global: false });
+    setFilter({ key: "account", label: multiHost ? `${a.label} (${a.hosts.join(", ")})` : a.label, hosts: a.on, global: false });
     if (by === "account") setBy("model");
   };
 
@@ -751,7 +755,7 @@ export function UsagePage({ api, now, onOpenThread }: { api: UsageApi; now: numb
           )}
         </div>
         <Rows
-          rows={mergeUsage(d.by, by)}
+          rows={mergeUsage(d.by, by, linkOf)}
           empty="No tokens counted in this range."
           mode={activeMode}
           range={range}

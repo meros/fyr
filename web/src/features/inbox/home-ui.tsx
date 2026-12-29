@@ -11,10 +11,10 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "../../api/api-context.ts";
 import { clearLine, homeDay, homeMode, homeMoves, hourTicks, nextWake, offLine, openAt, partlyDown, type HomeDay, type HomeMove, homeRunning } from "./home.ts";
 import { StateIcon, stateClass } from "../../ui/icons.tsx";
-import { profilesOf, type HostInfo, type HostProfiles } from "../hosts/hosts.ts";
+import { type HostInfo, type HostProfiles } from "../hosts/hosts.ts";
 import { HostMeters, useLoad } from "../hosts/load-ui.tsx";
 import { stripHosts } from "../hosts/host-load.ts";
-import { QuotaCell, useQuotas } from "../providers/quota-ui.tsx";
+import { QuotaCell, quotaName, useQuotas } from "../providers/quota-ui.tsx";
 import { UsageBars } from "../providers/usage-ui.tsx";
 import type { Quota } from "../providers/quota.ts";
 import { todayHours, todayRange, tokens, type HostUsage } from "../providers/usage.ts";
@@ -515,8 +515,8 @@ function SystemStripFull({ hosts, profiles, foot }: { hosts: HostInfo[]; profile
           <div class="st-bh">Quota used</div>
           <div class="st-qs">
             {quotas.map((q) => (
-              <span class={`st-q${isWide(q) ? " wide" : ""}`} key={`${q.hostId ?? q.host ?? ""}:${q.profile}`}>
-                <QuotaCell q={q} name={profilesOf(q, profiles).find((x) => x.id === q.profile)?.name ?? q.profile} />
+              <span class={`st-q${isWide(q) ? " wide" : ""}`} key={`${(q.on?.[0] ?? q).hostId ?? q.host ?? ""}:${(q.on?.[0] ?? q).profile}`}>
+                <QuotaCell q={q} name={quotaName(q, profiles)} />
               </span>
             ))}
           </div>

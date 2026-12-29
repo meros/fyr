@@ -31,7 +31,7 @@ import { hasMultipleRepos, prChip, shortRepo } from "../changes/pr.ts";
 import { PreviewsChip, useHiddenPreviews } from "./preview-ui.tsx";
 import { ProjectTag, StartedBy } from "../projects/project-ui.tsx";
 import { projectOf } from "../projects/projects.ts";
-import { QuotaWakeActions, useThreadQuota, useThreadQuotaCard } from "../providers/quota-ui.tsx";
+import { QuotaWakeActions, useThreadQuota, useThreadQuotaCard, useThreadWakeQuota } from "../providers/quota-ui.tsx";
 import { busiestFigure } from "../providers/quota.ts";
 import { stateLine } from "../inbox/rows.ts";
 import { threadFolder } from "../projects/folder.ts";
@@ -228,7 +228,7 @@ function FolderValue({ path }: { path: string }) {
 function QuotaRow(p: { t: Thread; name: string; wakeDisabled?: string; run: ThreadDetailsProps["run"] }) {
   const { phone } = useFront();
   const c = useThreadQuotaCard(p.t.profile, p.t.host, p.name);
-  const q = useThreadQuota(p.t.profile, p.t.host);
+  const q = useThreadWakeQuota(p.t.profile, p.t.host);
   if (!c) return null;
   return (
     <div class={phone ? "m-kvrow m-qrow" : "tdrow tdq"}>

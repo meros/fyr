@@ -81,8 +81,8 @@ export type Contract = [
   Expect<Covered<ProviderDTO[], Full<typeof import("./fixtures/dto/providers.json")>>>,
   Expect<Covered<FoundDTO[], Full<typeof import("./fixtures/dto/providersFound.json")>>>,
   Expect<Covered<Profile[], Full<typeof import("./fixtures/dto/profiles.json")>>>,
-  // host, hostId: the front stamps the host each quota was read from.
-  Expect<Covered<Omit<Quota, "host" | "hostId">[], Full<typeof import("./fixtures/dto/quota.json")>>>,
+  // host, hostId: the front stamps the host each quota was read from. on: the client adds the hosts of a linked account.
+  Expect<Covered<Omit<Quota, "host" | "hostId" | "on">[], Full<typeof import("./fixtures/dto/quota.json")>>>,
   // hostId: the front stamps the host each load was read from.
   Expect<Covered<Omit<HostLoad, "hostId">[], Full<typeof import("./fixtures/dto/load.json")>>>,
   Expect<Covered<ThreadLoadReply, Full<typeof import("./fixtures/dto/threadLoad.json")>>>,

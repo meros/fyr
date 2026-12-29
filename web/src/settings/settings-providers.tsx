@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 import { type ComponentChildren } from "preact";
 import { Button, Disclosure } from "../ui/index.ts";
 import { groupLine, readOnlyNote } from "../features/hosts/host-settings.ts";
-import { quotaFor } from "../features/providers/quota.ts";
+import { ownQuota, quotaFor } from "../features/providers/quota.ts";
 import { QuotaLine, useQuotas } from "../features/providers/quota-ui.tsx";
 import { CARD_WORD, cardState } from "../features/providers/quota.ts";
 import { removeProviderAsk } from "../ui/confirm.ts";
@@ -84,7 +84,7 @@ export function HostEnv({ d, children }: { d: Data; children: ComponentChildren 
 /** The status badge: today's words; V0.77 (1), #65: it tells the truth about the account, so Ready never sits beside
  *  its own error. V0.127: the quota is its host's. */
 export function ProviderBadge({ p, host, online }: { p: ProviderDTO; host: string; /** its host can be reached: only then is a provider that needs a login or a key counted, and only a counted one is amber (settings-nav.ts settingsCounts); an offline host's shows the same words in grey */ online: boolean }) {
-  const quota = quotaFor(useQuotas(), p.id, host || undefined);
+  const quota = ownQuota(useQuotas(), p.id, host || undefined); // its own login's state, also on a linked account
   return <span class={`pst${online ? ` ${p.status}` : ""}`}>{quota && p.status === "ready" ? CARD_WORD[cardState(quota)] : STATUS_TEXT[p.status]}</span>;
 }
 
