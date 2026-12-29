@@ -103,6 +103,8 @@ func TestOwnerCorrectionsOnBothStorages(t *testing.T) {
 	var mu sync.Mutex
 	kicks := 0
 	e.OnPR = func(string) { mu.Lock(); kicks++; mu.Unlock() }
+	owner := 0
+	e.OwnerPR = func(string) { mu.Lock(); owner++; mu.Unlock() }
 	guardDeps(t, e)
 	var rec, own string
 	for _, c := range shownIn(e, a) {
@@ -115,11 +117,14 @@ func TestOwnerCorrectionsOnBothStorages(t *testing.T) {
 	if rec == "" || own == "" {
 		t.Fatalf("setup: %+v", shownIn(e, a))
 	}
-	for i, id := range []string{own, rec} {
+	mu.Lock()
+	before := kicks
+	mu.Unlock()
+	for i, id := range []string{own, rec} { // the owner's read, not a poll (V0.merged-card-goes)
 		if r := e.Command(api.Cmd{CommandID: "refresh-" + id, Action: core.KindChangeRefresh, ThreadID: a, Args: core.Args{"change": id}}); !r.OK {
 			t.Fatalf("refresh %s: %+v", id, r)
 		}
-		eventually(t, "the poller was kicked", func() bool { mu.Lock(); defer mu.Unlock(); return kicks == i+1 })
+		eventually(t, "the poller was kicked", func() bool { mu.Lock(); defer mu.Unlock(); return owner == i+1 && kicks == before })
 	}
 	if r := e.Command(api.Cmd{CommandID: "end-rec", Action: core.KindChangeEnd, ThreadID: a, Args: core.Args{"change": rec}}); !r.OK {
 		t.Fatalf("abandon a record: %+v", r)

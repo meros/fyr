@@ -121,6 +121,8 @@ func ownerLine(req EffectReq, ok bool, text string) string {
 	}
 	var first string
 	switch {
+	case req.Action == FyrMerge && ok && strings.TrimSpace(text) == AlreadyMerged:
+		return fmt.Sprintf("%s was already merged on GitHub.", pr)
 	case req.Action == FyrMerge && ok:
 		method, _ := req.Args["method"].(string)
 		first = fmt.Sprintf("You merged %s (%s).", pr, method)

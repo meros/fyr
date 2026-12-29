@@ -15,6 +15,14 @@ const (
 // more: nothing was merged.
 const HeadMoved = "The head moved. Look again."
 
+// AlreadyMerged is the good result of a merge whose PR somebody merged on
+// GitHub before Fyr could (V0.merged-card-goes); AlreadyMergedPR is why a
+// press on it is refused once Fyr has read that.
+const (
+	AlreadyMerged   = "The PR was already merged on GitHub."
+	AlreadyMergedPR = "The PR is already merged"
+)
+
 // GitHubFailed opens the refusal of a merge that GitHub's own trouble (a
 // 5xx, a lost connection) stopped on every try:
 // the PR was not merged, and nothing in it is the cause.

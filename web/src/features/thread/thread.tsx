@@ -26,6 +26,7 @@ import { Filmstrip } from "./preview-ui.tsx";
 import { LiveViewPanel, useOpenedWithView } from "./view-ui.tsx";
 import { rememberTab } from "../../app/desk-history.ts";
 import { tabLabel, composerAnswers, defaultTab, showsDecision } from "./view.ts";
+import { MergedElsewhereCard, useMergedElsewhere } from "../changes/merged-elsewhere-ui.tsx";
 import { ChangesView } from "../changes/changes-ui.tsx";
 import { CiNotesScope } from "../changes/ci-notes-ui.tsx";
 import { ChangeList, useViewAction } from "./offers-ui.tsx";
@@ -117,6 +118,7 @@ export function ThreadPane(p: ThreadPaneProps) {
   const settling = isCommandBusy(busyKeys, "thread.settle", t.id);
   const markingUnseen = isCommandBusy(busyKeys, "thread.markUnseen", t.id);
   const settleReason = unavailableReason(t, "thread.settle");
+  const { gone, close } = useMergedElsewhere(t, decision);
   const snoozeReason = unavailableReason(t, "thread.snooze");
   const goal = useGoals().of.get(t.id);
   const menuItems = deskThreadMenu(t, goal).map((item) =>
@@ -222,7 +224,8 @@ export function ThreadPane(p: ThreadPaneProps) {
         send={p.onSend}
       />
       {/* V0.next-step-dock: what waits on the owner stands in one dock; a question or approval first, then a Run card */}
-      {showsDecision(tab) && !decision && dock && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={p.onRun} onShow={(id) => showCard(id, tab, setTab)} />}
+      {showsDecision(tab) && gone && <MergedElsewhereCard m={gone} onClose={close} />}
+      {showsDecision(tab) && !decision && !gone && dock && <DockRun o={dock.o} t={t} host={t.host || undefined} more={dock.waiting - 1} onRun={p.onRun} onShow={(id) => showCard(id, tab, setTab)} />}
       {showsDecision(tab) && decision && <DecisionCard d={decision} more={t.decisions.length - 1 + waitingRuns(t)} card={p.card} onCard={p.onCard} onAllow={p.onAllow} onRefresh={(change) => p.onRun("change.refresh", { change })} onSubmitAsk={p.onSubmitAsk} onCancelAsk={p.onCancelAsk} offer={ruleOffer(decision, recordOf(dir.projects, t.projectId))} onRule={(shape, accept) => p.onRun(RULE_SUGGEST_ACTION, { id: t.projectId, shape, accept })} pr={prForEffect(t, decision)} cwd={t.cwd} host={t.host || undefined} hostId={t.hostId} changes={t.changes} />}
       <Composer
         key={t.id}

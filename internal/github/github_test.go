@@ -231,14 +231,14 @@ func TestPollReportsAMissingPR(t *testing.T) {
 	src := &observeSrc{}
 	p := &Poller{C: clientOn(gone, func() time.Time { return at }), Src: src}
 	th := PRThread{ID: "t1", URL: url}
-	p.poll(context.Background(), th)
+	p.poll(context.Background(), p.C.poll, th)
 	at = at.Add(10 * time.Second) // a kick right after: not yet a second answer
-	p.poll(context.Background(), th)
+	p.poll(context.Background(), p.C.poll, th)
 	if len(src.got) != 0 {
 		t.Fatalf("reported after one answer: %+v", src.got)
 	}
 	at = at.Add(2 * time.Minute)
-	p.poll(context.Background(), th)
+	p.poll(context.Background(), p.C.poll, th)
 	if len(src.got) != 1 || src.got[0].State != core.PRMissing || src.got[0].URL != url || src.got[0].Number != 88 || src.got[0].CheckedAt == nil {
 		t.Fatalf("reported %+v", src.got)
 	}
@@ -265,7 +265,7 @@ func TestPollReportsAMissingPR(t *testing.T) {
 	p = &Poller{C: clientOn(func(context.Context, ...string) ([]byte, error) { return nil, errors.New("HTTP 502: Bad Gateway") }, func() time.Time { return at }), Src: flaky}
 	for range 3 {
 		at = at.Add(2 * time.Minute)
-		p.poll(context.Background(), th)
+		p.poll(context.Background(), p.C.poll, th)
 	}
 	if len(flaky.got) != 0 {
 		t.Fatalf("a transient error was reported: %+v", flaky.got)
@@ -282,7 +282,7 @@ func TestPollReportsAMissingPR(t *testing.T) {
 	}, func() time.Time { return at }), Src: src}
 	for range 3 {
 		at = at.Add(2 * time.Minute)
-		p.poll(context.Background(), th)
+		p.poll(context.Background(), p.C.poll, th)
 	}
 	if len(src.got) != 1 || src.got[0].State != "OPEN" {
 		t.Fatalf("an answer in between did not reset the count: %+v", src.got)

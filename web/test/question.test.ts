@@ -168,8 +168,8 @@ test("the answer payload has one builder: skips go named, an approval carries al
 
 test("no front builds a thread.answer payload of its own: useAnswers is the one for a decision card", () => {
   // The change list's need line (NeedLine) answers a change's ask through offers.ts's builders; the mock host reads
-  // the command. Every other module leaves thread.answer to these.
-  const allowed = new Set([declaration("useAnswers").path, declaration("NeedLine").path]);
+  // the command, and pressedMerge reads one on its way out (V0.merged-card-goes: was it a Merge?) and builds none. Every other module leaves thread.answer to these.
+  const allowed = new Set([declaration("useAnswers").path, declaration("NeedLine").path, declaration("pressedMerge").path]);
   const hits = filesMatching(/"thread\.answer"/, /\.tsx?$/).filter((f) => !f.startsWith("mock/"));
   assert.ok(hits.includes(declaration("useAnswers").path), "useAnswers sends the answer");
   assert.deepEqual(hits.filter((f) => !allowed.has(f)), []);

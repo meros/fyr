@@ -522,3 +522,6 @@ button.hplft-t:hover{text-decoration:underline}
 .tdst.fail{color:var(--signal-ink)}
 .tdwake{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .btn.sm.tdcancel,.btn.sm.fldcopy{height:24px;padding:0 8px;font:var(--t-meta-strong)}
+/* V0.merged-card-goes: a merge card whose PR ended on GitHub waits for nobody: no beam on its head
+   (ink and line as variables: later layers than this one set the head's own colours) */
+.gonecard .ui-card.dcard > .ui-card-h.ui-ac-h{background:var(--sunken);--knock:var(--sunken);--beam-ink:var(--ink);--ui-beam-ink:var(--ink);--ui-beam-border:var(--line)}

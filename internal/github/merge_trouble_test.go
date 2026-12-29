@@ -118,8 +118,8 @@ func TestMergeGitHubTroubleGivesUpSayingGitHub(t *testing.T) {
 }
 
 // a refusal is not GitHub's trouble; it is
-// not tried again, and a PR merged by someone else before any trouble is still
-// "already merged".
+// not tried again, and a PR merged by someone else before any trouble is
+// what the owner asked for (V0.merged-card-goes).
 func TestMergeGitHubTroubleOnlyForTrouble(t *testing.T) {
 	gc := testClient()
 	noTroubleWaits(t)
@@ -144,7 +144,7 @@ func TestMergeGitHubTroubleOnlyForTrouble(t *testing.T) {
 		}
 	}
 	g := &troubled{merged: true}
-	if _, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err == nil || !strings.Contains(err.Error(), "already merged") {
-		t.Fatalf("merged before: %v", err)
+	if _, err := gc.mergeChecked(context.Background(), g.run, troubleURL, "squash", headA); err != nil || g.merges != 0 {
+		t.Fatalf("merged before: %v after %d merges", err, g.merges)
 	}
 }
