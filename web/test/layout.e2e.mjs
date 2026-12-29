@@ -26,6 +26,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { RADIUS_PRESETS } from "../src/ui/theme.ts";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 if (!existsSync(join(dist, "index.html"))) {
@@ -1649,6 +1650,62 @@ section("V0.native-feel sheet drag", async ({ send, evaluate, openScreen, tapCen
   check(await evaluate(`window.__ghostSeen`), "V0.native-feel: the sheet vanished without leaving");
   await waitFor(`!document.querySelector('.m-scrim')`, { what: "the leaving sheet to go" });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+});
+
+// V0.composer-corner: a button in the composer keeps its margin to the field's edge along its corners too, in every skin,
+// theme and Corners preset (the skin's own corners when null). Walks the outline of each button's corners and
+// measures how far each point is inside the field's rounded inner edge.
+const CORNER_GAPS = (box, buttons) => `(() => {
+  const de = document.documentElement, out = [];
+  const inset = (x, y, b, r) => { // the distance from a point to the edge of a rounded box, positive inside
+    const qx = Math.abs(x - (b.l + b.r) / 2) - (b.r - b.l) / 2 + r, qy = Math.abs(y - (b.t + b.b) / 2) - (b.b - b.t) / 2 + r;
+    return r - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
+  };
+  const radius = (e, b) => Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius), (b.right - b.left) / 2, (b.bottom - b.top) / 2);
+  for (const skin of ["warm", "ceramic", "botanical", "aurora", "solstice", "meadow"]) for (const theme of ["light", "dark"]) for (const [preset, r] of ${JSON.stringify([["own", null], ...Object.entries(RADIUS_PRESETS)])}) {
+    de.setAttribute("data-theme", theme);
+    if (skin === "warm") de.removeAttribute("data-skin"); else de.setAttribute("data-skin", skin);
+    for (const k of ["xs", "s", "m", "l"]) r ? de.style.setProperty("--ui-radius-" + k, r[k]) : de.style.removeProperty("--ui-radius-" + k);
+    r ? de.style.setProperty("--ui-btn-radius", r.btn) : de.style.removeProperty("--ui-btn-radius");
+    const f = document.querySelector(${JSON.stringify(box)}), o = f.getBoundingClientRect(), bw = parseFloat(getComputedStyle(f).borderTopWidth);
+    const inner = { l: o.left + bw, t: o.top + bw, r: o.right - bw, b: o.bottom - bw }, ir = Math.max(0, radius(f, o) - bw);
+    for (const e of f.querySelectorAll(${JSON.stringify(buttons)})) {
+      const b = e.getBoundingClientRect(), br = radius(e, b);
+      const side = Math.min(b.left - inner.l, inner.r - b.right, b.top - inner.t, inner.b - b.bottom); // the margin at its straight sides
+      let min = 1e9, corner = 0;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const cx = sx < 0 ? b.left + br : b.right - br, cy = sy < 0 ? b.top + br : b.bottom - br;
+        const at = (a) => inset(cx + sx * br * Math.cos(a), cy + sy * br * Math.sin(a), inner, ir);
+        for (let i = 0; i <= 12; i++) min = Math.min(min, at((i / 12) * Math.PI / 2));
+        // a corner of the button that lies in a corner of the field: both its sides have the margin
+        const mx = sx < 0 ? b.left - inner.l : inner.r - b.right, my = sy < 0 ? b.top - inner.t : inner.b - b.bottom;
+        if (Math.abs(mx - side) < 0.6 && Math.abs(my - side) < 0.6) for (let i = 0; i <= 12; i++) corner = Math.max(corner, at((i / 12) * Math.PI / 2));
+      }
+      out.push({ at: [skin, theme, preset].join(" "), button: e.getAttribute("aria-label") || e.textContent.trim(), side, top: b.top - inner.t, min, corner, br, field: radius(f, o) });
+    }
+  }
+  return out;
+})()`;
+for (const [front, url, box, field, buttons] of [
+  ["phone", "?mock=rail&open=t_triage", ".m-cmp", ".m-cmp .in", "button"],
+  ["phone, a run goes on", "?mock=1&open=t_w2", ".m-cmp", ".m-cmp .in", "button"],
+  ["desktop", "?mock=rail&open=t_triage", ".cmp", "#composer", "button"],
+]) section(`V0.composer-corner ${front}`, async ({ evaluate, waitFor, settle, navigate, openScreen }) => {
+  const phone = front !== "desktop", running = front.includes("run");
+  if (phone) await openScreen({ url }, 390, 844);
+  else await navigate(`${origin}/${url}`, "!!document.querySelector('#composer')");
+  for (const [lines, text] of running ? [["empty", ""]] : [["one line", "Ship it"], ["four lines", "One\nTwo\nThree\nFour"]]) {
+    await evaluate(`(() => { const el = document.querySelector('${field}'); el.value = ${JSON.stringify(text)}; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    if (running) await waitFor(`document.querySelector('.m-send')?.getAttribute('aria-label') === 'Stop the run'`, { what: "Stop in Send's place" });
+    else await waitFor(`!document.querySelector('${phone ? ".m-send" : ".cmp .btn.p"}').disabled`, { what: "Send enabled" });
+    await settle();
+    const got = await evaluate(CORNER_GAPS(box, buttons));
+    const ctx = `V0.composer-corner ${front}, ${lines}`;
+    check(got.length >= 60 * (phone ? 2 : 1), `${ctx}: only ${got.length} buttons measured`);
+    // The phone's margin is the same all the way round (V0.composer-corner); the desktop's 8 px only never shrinks below half.
+    const bad = got.filter((g) => (phone ? g.side < 3.5 || (lines !== "four lines" && g.top > g.side + 0.5) || g.min < g.side - 0.5 || g.corner > g.side + 0.5 : g.min < 4));
+    check(bad.length === 0, `${ctx}: ${bad.length} of ${got.length} buttons do not keep their margin in the field's corner (${JSON.stringify(bad.slice(0, 3))})`);
+  }
 });
 
 section('V0.29', async (h) => {
