@@ -20,6 +20,15 @@ type fakeGit struct {
 	ends  map[string][2]bool // path#branch: gone, merged
 	// unknown are the folders that are not a checkout (a removed worktree).
 	unknown map[string]bool
+	// left is what each branch holds; a branch not in it cannot be read.
+	left map[string]core.BranchLeft
+}
+
+func (g *fakeGit) Left(_, _, branch, _ string) (core.BranchLeft, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	l, ok := g.left[branch]
+	return l, ok
 }
 
 func (g *fakeGit) Facts(dir string) core.GitFacts {

@@ -5,7 +5,7 @@ import type { Change } from "../src/state/types/change.ts";
 import type { Project } from "../src/state/types/project.ts";
 import type { Thread } from "../src/state/types/thread.ts";
 import { thread } from "./helpers.ts";
-import { changeList } from "../src/features/thread/offers.ts";
+import { changeList, heldText, leftOpen, phaseText } from "../src/features/thread/offers.ts";
 
 const at = (m: number) => new Date(Date.UTC(2026, 10, 15, 9, m)).toISOString();
 const ch = (p: Partial<Change>): Change => ({ id: "c", key: "k", kind: "infra", title: "x", phase: "working", phaseBy: "agent", createdAt: at(0), updatedAt: at(0), ...p });
@@ -118,4 +118,28 @@ test("V0.idle-cpu-away: the needs count follows a thread that is replaced, and t
   const fixed = { ...t1, changes: t1.changes.map((c) => (c.id === "c1" ? { ...c, need: undefined, conditions: [] } : c)) };
   assert.equal(needsCount({ ...ts, t1: fixed }), 0, "a stream update replaces the thread object");
   assert.equal(needsCount(ts), 1, "the old object still counts as before");
+});
+
+test("V0.settled-open-changes: a change left in a settled thread is not in Working; it says what it holds", () => {
+  const holds = (type: string, status: "pending" | "ok", reason?: string): NonNullable<Change["conditions"]>[number] => ({ type, status, source: "observed", at: at(1), ...(reason ? { reason } : {}) });
+  const own = (id: string, p: Partial<Change> = {}) => ch({ id, title: id, kind: "code", branch: id, ...p });
+  const rec = own("rec", { threads: ["t1", "t2"] });
+  const both = own("both", { threads: ["t1", "t3"] });
+  const ts: Record<string, Thread> = {
+    t1: thread("t1", "settled", "settled", { settledAt: at(3), changes: [own("c1", { conditions: [holds("pushed", "pending", "4 commits not pushed")] }), rec, both] }),
+    t2: thread("t2", "seen", "seen", { changes: [own("c2"), rec] }),
+    t3: thread("t3", "settled", "settled", { settledAt: at(3), changes: [both] }),
+  };
+  const by = Object.fromEntries(columns(boardItems(ts, projects, { settled: true })).map((c) => [c.key, c.entries.map((e) => (e.kind === "one" ? e.item.change.id : "")).sort()]));
+  assert.deepEqual(by.left, ["both", "c1"], "a record is left only when each thread that shows it is settled");
+  assert.deepEqual(by.working, ["c2", "rec"]);
+  assert.equal(columns(boardItems(ts, projects)).some((c) => c.key === "left"), false, "no heading without a card");
+  const [c1] = ts.t1.changes;
+  assert.equal(phaseText(c1, leftOpen(c1, ts.t1)), "open, thread settled");
+  assert.equal(phaseText(ts.t2.changes[0], leftOpen(ts.t2.changes[0], ts.t2)), "working");
+  assert.equal(leftOpen(rec, ts.t1), false, "a thread this list does not know may work on it");
+  assert.equal(heldText(c1), "4 commits not pushed");
+  assert.equal(heldText({ conditions: [holds("clean", "pending", "5 files changed, not committed"), holds("pushed", "ok")] }), "5 files changed, not committed");
+  assert.equal(heldText({ conditions: [holds("clean", "ok"), holds("pushed", "ok")] }), "pushed, not merged");
+  assert.equal(heldText({}), "", "git was not read: nothing is claimed");
 });
