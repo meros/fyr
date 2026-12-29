@@ -202,24 +202,128 @@ func landedByContent(git func(args ...string) (string, bool), branch string, bas
 // dirtyWorktree reports a worktree of the repo that has branch checked out
 // with uncommitted changes, or one git could not read.
 func dirtyWorktree(git func(args ...string) (string, bool), branch string) bool {
+	n, _, ok := changedFiles(git, branch)
+	return !ok || n > 0
+}
+
+// changedFiles counts the changed files of the worktrees that have branch
+// checked out, and names those worktrees. One whose folder is gone
+// ("prunable") holds nothing. ok is false when git could not read one.
+func changedFiles(git func(args ...string) (string, bool), branch string) (n int, paths []string, ok bool) {
 	out, ok := git("worktree", "list", "--porcelain")
 	if !ok {
-		return true
+		return 0, nil, false
 	}
-	path := ""
-	for _, l := range strings.Split(out, "\n") {
-		if p, ok := strings.CutPrefix(l, "worktree "); ok {
-			path = p
+	for _, block := range strings.Split(out, "\n\n") {
+		path, on, gone := "", false, false
+		for _, l := range strings.Split(block, "\n") {
+			if p, ok := strings.CutPrefix(l, "worktree "); ok {
+				path = p
+			}
+			on = on || l == "branch refs/heads/"+branch
+			gone = gone || l == "prunable" || strings.HasPrefix(l, "prunable ")
 		}
-		if l == "branch refs/heads/"+branch && path != "" {
-			wt, _ := runner(path)
-			st, ok := wt("status", "--porcelain")
-			if !ok || st != "" {
-				return true
+		if !on || gone || path == "" {
+			continue
+		}
+		wt, _ := runner(path)
+		m, ok := statusLines(wt)
+		if !ok {
+			return 0, nil, false
+		}
+		n += m
+		paths = append(paths, path)
+	}
+	return n, paths, true
+}
+
+// statusLines counts what git status lists: the changed files, new ones too.
+func statusLines(git func(args ...string) (string, bool)) (int, bool) {
+	st, ok := git("status", "--porcelain")
+	if !ok || st == "" {
+		return 0, ok
+	}
+	return len(strings.Split(st, "\n")), true
+}
+
+// Left reads what branch, which End found neither gone nor merged, still
+// holds (V0.settled-open-changes), in the checkout at dir. worktree is the
+// change's own folder, "" for none: when it left the branch, its changed
+// files and its commits on no branch are still work that is nowhere else.
+// The main checkout's files on another branch are not the change's. known is
+// false when git cannot say: a branch is never taken as empty then.
+func (Git) Left(dir, worktree, branch, base string) (l core.BranchLeft, known bool) {
+	git, _ := runner(dir)
+	tip, ok := git("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	if !ok || tip == "" {
+		return l, false
+	}
+	l.Tip = tip
+	_, origin := git("remote", "get-url", "origin")
+	bases := []string{base}
+	if base == "" || base == "HEAD" {
+		bases = baseCandidates(origin)
+	}
+	count := func(from, to string) (int, bool) {
+		out, ok := git("rev-list", "--count", from+".."+to)
+		n, err := strconv.Atoi(out)
+		return n, ok && err == nil
+	}
+	on := ""
+	for _, b := range bases {
+		if b == branch {
+			continue // the base itself is no change of its own
+		}
+		if n, ok := count(b, branch); ok {
+			on, l.Ahead = b, n
+			break
+		}
+	}
+	if on == "" {
+		return l, false
+	}
+	if origin {
+		l.Unpushed = l.Ahead
+		for _, up := range []string{branch + "@{upstream}", "refs/remotes/origin/" + branch} {
+			if _, ok := git("rev-parse", "--verify", "--quiet", up); !ok {
+				continue
+			}
+			n, ok := count(up, branch)
+			if !ok {
+				return l, false
+			}
+			l.Unpushed = min(n, l.Unpushed)
+			// Work pushed to the branch from elsewhere is work of the branch.
+			if m, ok := count(on, up); ok {
+				l.Ahead = max(l.Ahead, m)
 			}
 		}
 	}
-	return false
+	var paths []string
+	if l.Dirty, paths, ok = changedFiles(git, branch); !ok {
+		return l, false
+	}
+	if worktree == "" {
+		return l, true
+	}
+	wt, hung := runner(worktree)
+	top, ok := wt("rev-parse", "--path-format=absolute", "--show-toplevel")
+	if !ok {
+		return l, !hung() // removed: it holds nothing
+	}
+	if slices.Contains(paths, top) || top == mainCheckout(git, "") {
+		return l, true
+	}
+	n, ok := statusLines(wt)
+	if !ok {
+		return l, false
+	}
+	l.Dirty += n
+	out, ok := wt("rev-list", "--count", "HEAD", "--not", "--branches", "--remotes")
+	if l.Stray, _ = strconv.Atoi(out); !ok {
+		return l, false
+	}
+	return l, true
 }
 
 // mergedByReflog reports a gone branch that the default branch's reflog says

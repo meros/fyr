@@ -23,6 +23,15 @@ type fakeForge struct {
 	activeRuns   func(ctx context.Context, repo, sha string) ([]string, error)
 	cancelRun    func(ctx context.Context, repo, id string) error
 	updateBranch func(ctx context.Context, url, expectedHead string) (string, error)
+	mergedHeads  func(ctx context.Context, cs []core.RepoCommit) (map[core.RepoCommit]bool, error)
+}
+
+func (f *fakeForge) MergedHeads(ctx context.Context, cs []core.RepoCommit) (map[core.RepoCommit]bool, error) {
+	f.check("MergedHeads")
+	if f.mergedHeads == nil {
+		return nil, errNotSet
+	}
+	return f.mergedHeads(ctx, cs)
 }
 
 var errNotSet = errors.New("fakeForge: not set")

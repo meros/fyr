@@ -145,6 +145,9 @@ type Forge interface {
 	// UpdateBranch merges the PR's base branch into its head branch on GitHub,
 	// bound to expectedHead, and returns the resulting head commit SHA.
 	UpdateBranch(ctx context.Context, url, expectedHead string) (string, error)
+	// MergedHeads are those of cs that are the head of a merged PR of their
+	// repo, read in one call.
+	MergedHeads(ctx context.Context, cs []core.RepoCommit) (map[core.RepoCommit]bool, error)
 }
 
 // DeployDeps are the deployer's; nil: this host

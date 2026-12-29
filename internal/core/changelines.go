@@ -33,7 +33,14 @@ func ListedOpen(c *Change) bool {
 // ChangeLine is one change of t in one line: full id, the PR as
 // owner/repo#N or else the key, the title, the phase, and the failed or
 // pending facts and a held merge ask in a few words.
-func ChangeLine(t *Thread, c *Change) string {
+//
+// A change left open in a settled thread says that, and what it holds, never
+// "working" (V0.settled-open-changes).
+func ChangeLine(t *Thread, c *Change) string { return ChangeLineAt(t, c, AtRest(t, c)) }
+
+// ChangeLineAt is ChangeLine for a caller that knows whether anybody works on
+// c: a host record is at rest when every thread that shows it is settled.
+func ChangeLineAt(t *Thread, c *Change, rest bool) string {
 	var b strings.Builder
 	b.WriteString(c.ID)
 	switch {
@@ -42,8 +49,11 @@ func ChangeLine(t *Thread, c *Change) string {
 	case c.Key != "" && c.Key != c.ID:
 		fmt.Fprintf(&b, " · %s", c.Key)
 	}
-	fmt.Fprintf(&b, " · %q · %s", c.Title, c.Phase)
+	fmt.Fprintf(&b, " · %q · %s", c.Title, openPhase(c, rest))
 	var facts []string
+	if rest {
+		facts = heldWork(c)
+	}
 	for _, k := range c.Conditions {
 		switch k.Status {
 		case CondFail:
@@ -53,6 +63,9 @@ func ChangeLine(t *Thread, c *Change) string {
 			}
 			facts = append(facts, f)
 		case CondPending:
+			if rest && (k.Type == CondPushed || k.Type == CondClean) && k.Reason != "" {
+				continue // said by heldWork
+			}
 			facts = append(facts, string(k.Type)+" pending")
 		}
 	}
@@ -112,7 +125,7 @@ func OpenChangesText(t *Thread) string {
 	for i := range t.Changes {
 		c := &t.Changes[i]
 		if ListedOpen(c) {
-			lines = append(lines, fmt.Sprintf("- %s %q · %s", c.ID, TruncHead(c.Title, 120), c.Phase))
+			lines = append(lines, fmt.Sprintf("- %s %q · %s", c.ID, TruncHead(c.Title, 120), openPhase(c, AtRest(t, c))))
 		}
 	}
 	if len(lines) == 0 {

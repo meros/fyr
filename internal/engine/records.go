@@ -27,6 +27,7 @@ import (
 type GitReader interface {
 	Facts(dir string) core.GitFacts
 	End(dir, branch, base, lastHead string, since time.Time) (gone, merged, known bool)
+	Left(dir, worktree, branch, base string) (left core.BranchLeft, known bool)
 }
 
 func (e *Engine) git() GitReader {
@@ -345,11 +346,13 @@ func (e *Engine) Shown(id string) (core.Thread, []api.ChangeView, bool) {
 // (V0.landed-by-proof), then lands the facts of the thread's folder (read by
 // the agent manager) and of each workspace of its in-flight changes. A folder
 // that is not a checkout yields nothing. A cold thread (the git pass) is read
-// from the store, and warms only when a fact moves it.
-func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
+// from the store, and warms only when a fact moves it. It returns the
+// branches that are still there and not merged, for the git pass (endLeft).
+func (e *Engine) observeGit(threadID string, folder *core.GitFacts) (open []openBranch) {
 	type check struct {
 		id, path, alt, repo, branch, base, head string
 		since                                   time.Time
+		held                                    bool
 	}
 	e.mu.Lock()
 	t := e.threads[threadID]
@@ -357,11 +360,11 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		cold := e.cold[threadID] != nil
 		e.mu.Unlock()
 		if !cold {
-			return
+			return nil
 		}
 		st, _, _, ok := e.whole(threadID)
 		if !ok {
-			return
+			return nil
 		}
 		e.mu.Lock()
 		t = st // read only
@@ -413,7 +416,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		if !core.BranchEndable(t, c) {
 			continue
 		}
-		k := check{id: c.ID, branch: c.Branch, since: c.CreatedAt}
+		k := check{id: c.ID, branch: c.Branch, since: c.CreatedAt, held: core.HoldsRead(c)}
 		if w := c.Workspace; w != nil {
 			k.path, k.base, k.repo = w.Path, w.Base, w.Repo
 		}
@@ -437,6 +440,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		land(core.KindChangeObserved, core.ChangeObservedArgs{Before: rec, After: *rec})
 	}
 	for _, k := range checks {
+		at := k.path
 		gone, isMerged, known := git.End(k.path, k.branch, k.base, k.head, k.since)
 		if !known && folder == nil && k.repo != "" {
 			if cwdFacts == nil {
@@ -448,6 +452,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 			}
 		}
 		if !known && k.alt != "" && k.alt != k.path {
+			at = k.alt
 			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head, k.since)
 		}
 		if !known {
@@ -455,18 +460,28 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		}
 		if m := isMerged || merged[k.id]; m || gone {
 			land(core.KindGitEnded, core.GitEnd{Change: k.id, Merged: m})
+			continue
 		}
+		open = append(open, openBranch{thread: threadID, change: k.id, record: true, dir: at, worktree: k.path, branch: k.branch, base: k.base, repo: k.repo})
 	}
 	for _, k := range own {
+		if !endsGone && k.held {
+			// what a pass read while the thread was settled is old once it works again.
+			land(core.KindChangeBranchHeld, core.BranchHeld{Change: k.id, Clear: true})
+		}
+		at := k.path
 		gone, isMerged, known := false, false, false
 		if k.path != "" {
 			gone, isMerged, known = git.End(k.path, k.branch, k.base, k.head, k.since)
 		}
 		if !known && k.alt != "" && k.alt != k.path && sameRepoAt(git, k.alt, k.repo) {
+			at = k.alt
 			gone, isMerged, known = git.End(k.alt, k.branch, k.base, k.head, k.since)
 		}
 		if known && (isMerged || gone && endsGone) {
 			land(core.KindChangeBranchEnded, core.BranchEnd{Change: k.id, Merged: isMerged})
+		} else if known && !gone {
+			open = append(open, openBranch{thread: threadID, change: k.id, dir: at, worktree: k.path, branch: k.branch, base: k.base, repo: k.repo})
 		}
 	}
 	seen := map[string]bool{cwd: true}
@@ -494,6 +509,7 @@ func (e *Engine) observeGit(threadID string, folder *core.GitFacts) {
 		}
 		land(core.KindGitObserved, g)
 	}
+	return open
 }
 
 // prMerged reports a merged PR of a thread's change that follows rec,
@@ -544,7 +560,8 @@ var GoalGitEvery = 5 * time.Minute
 // cold ones included, that references a host record still in flight with a
 // folder or has a change of its own only git can end. A cold thread warms
 // only when a fact moves it. Tick runs it off its own goroutine, one pass at
-// a time.
+// a time. The branches of settled threads that are still there then end by
+// what they hold (endLeft, V0.settled-open-changes).
 func (e *Engine) sweepGoalGit() {
 	e.mu.Lock()
 	now := e.Now()
@@ -579,9 +596,11 @@ func (e *Engine) sweepGoalGit() {
 	}
 	e.mu.Unlock()
 	sort.Strings(ids)
+	var open []openBranch
 	for _, id := range ids {
-		e.observeGit(id, nil)
+		open = append(open, e.observeGit(id, nil)...)
 	}
+	e.goalGit.endLeft(e, open)
 }
 
 // sameRepoAt reports that the checkout at dir is of repo: its remote's name,
