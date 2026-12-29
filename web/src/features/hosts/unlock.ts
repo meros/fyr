@@ -1,10 +1,12 @@
 // V0.passkey-unlock (decision 0042 4, 6): a read-only device unlocks writes for 5 minutes with a passkey. The front
 // checks the passkey; this file is the browser's half: the two ceremonies (set up, unlock), the lock the front says the
 // device has, and the one place a refused write asks for the unlock. Desktop and phone share all of it: the lock mark
-// (lock-mark-ui.tsx) is the only surface, and a write's refusal opens that same mark's overlay.
+// (lock-mark-ui.tsx) and the card a refused write asks with are the only surfaces.
 //
-// Never interrupt the owner (U26): a refused write asks for the unlock only when the owner pressed or typed in the
-// last few seconds (it was their press that wrote); a write nobody pressed fails as before, and nothing opens.
+// Never interrupt the owner (U26): a refused write asks for the unlock only when the owner's own press started it
+// (api/press.ts); a write nobody pressed fails as before, and nothing opens. V0.unlock-every-screen: what asks is one
+// card over whatever screen is up (lock-mark-ui.tsx LockAsk, drawn by the app and not by a screen), so an ask never
+// waits for something that is not there.
 import {
   request,
   replyError,
@@ -13,6 +15,7 @@ import {
 } from "../../api/fetch.ts";
 import { rootKeyGone, rootKeyMade } from "./root-host.ts";
 import { frontPath } from "../../api/urls.ts";
+import { PRESS_FRESH_MS, forgetPress, newestPress, notePress, type Press } from "../../api/press.ts";
 
 /** What the front says of this device's lock (GET /api/front/state `lock`). Times are the front's clock, ISO. */
 export interface LockState {
@@ -55,17 +58,12 @@ export function lockWords(o: {
   unlockedFor: number | null;
   unlock: boolean;
   setup: boolean;
-  asking: boolean;
   works: boolean;
 }): string {
   if (o.unlockedFor !== null) {
     const min = Math.max(1, Math.round(o.unlockedFor / 60_000)); // round: a fresh unlock reads 5, whatever the clocks differ
     return `Writes are unlocked for ${min} more minute${min === 1 ? "" : "s"}. This device still never changes who is trusted.`;
   }
-  if (o.asking)
-    return o.unlock
-      ? "That needs an unlock: use this device's passkey to write for 5 minutes."
-      : "That needs a full device: this one has no unlock set up.";
   if (o.unlock)
     return "This device is read-only. Unlock it with its passkey to write for 5 minutes.";
   if (o.setup)
@@ -77,6 +75,13 @@ export function lockWords(o: {
     " To unlock it from this device, allow unlock setup on its row in Settings → Sign-in on a full device."
   );
 }
+
+/** V0.unlock-every-screen: what the card says while a refused write waits for the unlock. */
+export const ASK_TEXT =
+  "This device is read-only. Unlock it with its passkey, and what you pressed goes through.";
+/** What a write is refused with when its unlock was asked for and not given. */
+export const NOT_UNLOCKED =
+  "This device is read-only and was not unlocked. Press again to unlock it.";
 
 /** The minutes label beside the open lock: "4m". */
 export function minutesLeft(ms: number): string {
@@ -168,7 +173,7 @@ export function passkeysWork(): boolean {
 /** Why a ceremony did not end well, in the owner's words. */
 function words(e: unknown): string {
   const name = e instanceof DOMException ? e.name : "";
-  if (name === "NotAllowedError")
+  if (name === "NotAllowedError" || name === "TimeoutError")
     return "The passkey was not used (cancelled, or the time ran out).";
   if (name === "InvalidStateError")
     return "This device already has a passkey for Fyr here.";
@@ -251,7 +256,10 @@ export async function unlock(): Promise<Outcome> {
   if (typeof pk === "string") return { ok: false, error: pk };
   let c: Credential | null;
   try {
-    c = await navigator.credentials.get({ publicKey: requestOptions(pk) });
+    c = await navigator.credentials.get({
+      publicKey: requestOptions(pk),
+      signal: AbortSignal.timeout(PASSKEY_MS),
+    });
   } catch (e) {
     return {
       ok: false,
@@ -265,7 +273,10 @@ export async function unlock(): Promise<Outcome> {
     "/auth/unlock",
     credentialBody(c as PublicKeyCredential),
   );
-  if (out.ok) setState({ until: out.until, lockedAt: undefined });
+  if (out.ok) {
+    setState({ until: out.until, lockedAt: undefined });
+    answerAsk(true); // whichever button unlocked it, what waited goes
+  }
   return out;
 }
 
@@ -314,8 +325,10 @@ export interface LocalLock {
   lockedAt?: number;
   unlock?: boolean;
   setupUntil?: string;
-  /** A write was refused and waits for the unlock: the lock mark's overlay is open and asks. */
+  /** A write was refused and waits for the unlock: the card (LockAsk) asks. */
   asking?: boolean;
+  /** Why the passkey did not unlock it just now. */
+  askError?: string;
 }
 
 let local: LocalLock = {};
@@ -358,50 +371,68 @@ const UNLOCK_MS = 5 * 60_000;
 
 // ---- a refused write asks for the unlock ----
 
-/** The owner pressed or typed this long ago at most, for a refused write to count as theirs. */
-const PRESS_FRESH_MS = 8_000;
-let lastPress = 0;
-if (typeof window !== "undefined") {
-  const mark = () => {
-    lastPress = Date.now();
-  };
-  window.addEventListener("pointerdown", mark, {
-    capture: true,
-    passive: true,
-  });
-  window.addEventListener("keydown", mark, { capture: true, passive: true });
+/** Whether the device has a passkey to unlock with, as the app's LockAsk reads it from the front's state; undefined
+ *  while the front has not said (a page just opened): the refusal itself says it is locked, so the passkey is tried. */
+let canUnlock: boolean | undefined;
+export function setCanUnlock(v: boolean | undefined): void {
+  canUnlock = v;
 }
 
-/** Whether the device can unlock now (set by the screens from the front's state). */
-let canUnlock = () => false;
-export function setCanUnlock(f: () => boolean): void {
-  canUnlock = f;
-}
+/** The browser gives the passkey up after this long at most: the front takes a challenge for 60 s. */
+const PASSKEY_MS = 75_000;
+/** An ask nobody answers ends after this long, and the write with it. */
+const ASK_MS = 120_000;
 
-let waiting: ((ok: boolean) => void)[] = [];
-let inflight: Promise<boolean> | null = null;
+let waiting: ((ok: boolean) => void) | null = null;
+let inflight: Promise<true | string> | null = null;
 
-/** A write was refused because the device is locked: when the owner's own press sent it and the device can unlock,
- *  try the passkey at once (the browser's sheet is the first thing they see), and if that cannot start without
- *  another press, open the lock mark's overlay and wait for it. Resolves true when the device is unlocked, so the
- *  write is sent again; false leaves the refusal as it is (and what was typed where it is). */
-export function askUnlock(now = Date.now()): Promise<boolean> {
-  if (!canUnlock() || now - lastPress > PRESS_FRESH_MS)
-    return Promise.resolve(false);
-  inflight ??= (async () => {
-    const r = await unlock();
-    if (r.ok) return true;
-    return new Promise<boolean>((res) => {
-      waiting.push(res);
-      setState({ asking: true });
-    });
-  })().finally(() => {
+/** A write was refused because the device is locked. When the owner's press started it and the device can unlock, the
+ *  passkey is tried at once (the browser's sheet is the first thing they see); when that gives nothing, or the owner has
+ *  gone on to something else since (a late refusal must not take what they do now), the card asks and waits. Answers
+ *  true when the device is unlocked, so the write goes again; NOT_UNLOCKED or the reason when it was asked for and not
+ *  given; false when nothing was asked. It always answers: the card's Not now, leaving the screen, and ASK_MS end it. */
+export async function askUnlock(
+  press: Press | null,
+  now = Date.now(),
+): Promise<boolean | string> {
+  if (!press || canUnlock === false) return false;
+  if (press.declined) return NOT_UNLOCKED;
+  inflight ??= ask(press, now).finally(() => {
     inflight = null;
   });
-  return inflight;
+  const r = await inflight;
+  if (r !== true) press.declined = true;
+  return r;
 }
 
-setLockedHandler((now) => askUnlock(now));
+async function ask(press: Press, now: number): Promise<true | string> {
+  if (!passkeysWork())
+    return "This device is read-only, and this address cannot use its passkey: open Fyr by its https name.";
+  let error: string | undefined;
+  if (newestPress() === press || now - press.at <= PRESS_FRESH_MS) {
+    const r = await unlock();
+    if (r.ok) return true;
+    if (canUnlock === undefined && !r.cancelled) return r.error; // it has no passkey here
+    error = r.error;
+  }
+  return new Promise((res) => {
+    const t = setTimeout(() => answerAsk(false), ASK_MS);
+    waiting = (ok) => {
+      clearTimeout(t);
+      res(ok || NOT_UNLOCKED);
+    };
+    setState({ asking: true, askError: error });
+  });
+}
+
+/** The card's Unlock: the passkey again; why it gave nothing shows on the card. */
+export async function unlockAsked(): Promise<void> {
+  setState({ askError: undefined });
+  const r = await unlock();
+  if (!r.ok && local.asking) setState({ askError: r.error });
+}
+
+setLockedHandler((press) => askUnlock(press));
 
 // ---- the desktop apps confirm through the machine's owner socket ----
 
@@ -456,8 +487,8 @@ let confirming: Promise<boolean> | null = null;
  *  press sent it: in a desktop app the machine's owner socket confirms (nothing opens); in a browser with a passkey
  *  here, the browser's passkey sheet asks at once (it is the answer to that press, U26). True sends the call once more.
  *  Otherwise, or when the owner cancels, the refusal stays as it is and says what to do. */
-export function askConfirm(now = Date.now(), passkey = true): Promise<boolean> {
-  if (now - lastPress > PRESS_FRESH_MS) return Promise.resolve(false);
+export function askConfirm(press: Press | null, passkey = true): Promise<boolean> {
+  if (!press) return Promise.resolve(false);
   const app = !!appBridge();
   if (!app && !passkey) return Promise.resolve(false);
   confirming ??= (app ? appConfirm() : confirm())
@@ -468,29 +499,30 @@ export function askConfirm(now = Date.now(), passkey = true): Promise<boolean> {
   return confirming;
 }
 
-setStepUpHandler((now, passkey) => askConfirm(now, passkey));
+setStepUpHandler((press, passkey) => askConfirm(press, passkey));
 
-/** The overlay's answer to an ask: unlocked, or the owner closed it. */
+/** The answer to an ask: unlocked, or not (Not now, the screen was left, the time ran out). */
 export function answerAsk(ok: boolean): void {
   const w = waiting;
-  waiting = [];
-  setState({ asking: false });
-  for (const f of w) f(ok);
+  if (!w) return;
+  waiting = null;
+  setState({ asking: false, askError: undefined });
+  w(ok);
 }
 
 /** For tests: forget what this page learned. */
 export function resetLock(): void {
   local = {};
-  waiting = [];
+  waiting = null;
   inflight = null;
   confirming = null;
-  lastPress = 0;
-  canUnlock = () => false;
+  forgetPress();
+  canUnlock = false;
 }
 
 /** For tests: the owner pressed now. */
 export function pressedNow(at = Date.now()): void {
-  lastPress = at;
+  notePress(at);
 }
 
 /** V0.root-key (decision 0051 3): makes this device's Run as root passkey. The front keeps its public half; it
