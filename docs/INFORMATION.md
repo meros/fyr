@@ -33,6 +33,7 @@ Every change that adds or alters something the owner reads (a row, a card, a hea
 | Back after hours | What changed? | What the agent last said, what landed, what is still coming | The messages before it, the run |
 | How far is the goal? | What is done, what holds the rest, and is it my turn? | Points done, what waits for the owner, the lead's last words; per open point how much landed and what happens or is missing | The threads behind a point, finished points, settled threads, the rules |
 | Change what runs a thread | Will the agent still know what we did, and when does it change? | What runs it now, what the press changes, what happens to the conversation, why a change has to wait | Why the conversation could not move whole |
+| A look at the status page | Does anything need me, and how is today going? | The next decision or "Nothing needs you", a host that is down, today's tokens, merges and open changes | The chart, tokens per hour, versions; hosts and quotas further down |
 | Something is wrong | Is it wrong now, and what can I do? | What fails, on which host, the one action | The log, the time, past trouble |
 
 ## What models say

@@ -15,4 +15,7 @@ export function railNow(real: number): number {
 }
 
 /** ?hosts=2: a second host, "lab" (read once at load, like the other switches). */
-export const MOCK_HOSTS = mockParam("hosts") === "2";
+/** V0.status-today-first: ?fleet=1 is one host with six quota lines; ?fleet=3 is three hosts (one offline, long names, one
+ *  with a queue of heavy jobs) with the same six, the case the status page is judged with. */
+export const MOCK_FLEET = mockParam("fleet") ?? "";
+export const MOCK_HOSTS = mockParam("hosts") === "2" || MOCK_FLEET === "3";

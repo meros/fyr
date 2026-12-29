@@ -2,7 +2,10 @@
 // pane while no thread is open, the phone as its own Status screen. On the phone (useFront) it has 44 px targets and
 // one-column tiles (touch, a 360 px screen); the desktop adds its key hints (it has a keyboard).
 // V0.home-next-decision: it leads with one of three states: the next decision (a card), all clear (a harbour at rest)
-// or host unreachable, which must never pass for all clear. The day's numbers fold into Today below.
+// or host unreachable, which must never pass for all clear.
+// V0.status-today-first: then today's main numbers, without a press, and after them the hosts, the quotas and the
+// versions. The whole page is one scroll on both fronts: nothing is pinned over it. The desktop's foot goes to the
+// bottom of the pane when there is room, because its keys are looked for there; the phone names no keys.
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useApi } from "../../api/api-context.ts";
@@ -11,8 +14,9 @@ import { StateIcon, stateClass } from "../../ui/icons.tsx";
 import { profilesOf, type HostInfo, type HostProfiles } from "../hosts/hosts.ts";
 import { HostMeters, useLoad } from "../hosts/load-ui.tsx";
 import { stripHosts } from "../hosts/host-load.ts";
-import { QuotaLine, useQuotas } from "../providers/quota-ui.tsx";
+import { QuotaCell, useQuotas } from "../providers/quota-ui.tsx";
 import { UsageBars } from "../providers/usage-ui.tsx";
+import type { Quota } from "../providers/quota.ts";
 import { todayHours, todayRange, tokens, type HostUsage } from "../providers/usage.ts";
 import { SECTIONS, type Sections } from "./inbox-order.ts";
 import { type Conn } from "../../state/store.ts";
@@ -62,9 +66,6 @@ export function HomeScreen(p: HomeProps) {
   const running = useMemo(() => homeRunning(listed), [listed]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
   const wake = useMemo(() => nextWake(listed, p.now), [listed, minuteOf(p.now)]);
-  // Today is folded: its numbers explain the day, they are not what needs the owner. Its chart and its token read wait
-  // until the owner opens it, and it stays as they left it while the screen is shown.
-  const [todayOpen, setTodayOpen] = useState(false);
   const pbAll = useMemo(() => playbookWaitingProjects(p.projects, p.hosts), [p.projects, p.hosts]);
   const day = longWeekday(p.now);
 
@@ -109,31 +110,84 @@ export function HomeScreen(p: HomeProps) {
             {needs.length > 0 && <RoundButton onRound={p.onRound} />}
           </AllClear>
         )}
-        {pbWaiting.length > 0 && p.onOpenPlaybook && <PlaybookStatus items={pbWaiting} onOpen={p.onOpenPlaybook} />}
         {down.length > 0 && (
           <p class="st-down" role="status">
             {down.join(" · ")}
           </p>
         )}
-        <details class="st-fold" open={todayOpen} onToggle={(e) => setTodayOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary class="st-fh">Today</summary>
-          {todayOpen && <TodayBlocks byId={byId} projects={p.projects} now={p.now} onOpen={p.onOpen} />}
-        </details>
+        <TodaySection byId={byId} projects={p.projects} hosts={p.hosts} now={p.now} onOpen={p.onOpen} />
+        {pbWaiting.length > 0 && p.onOpenPlaybook && <PlaybookStatus items={pbWaiting} onOpen={p.onOpenPlaybook} />}
       </div>
       <SystemStrip hosts={p.hosts} profiles={p.profiles} keys={p.keys} hideMeters={dedup} />
     </div>
   );
 }
 
-/** Today's two blocks, built only while Today is open. */
-function TodayBlocks(p: { byId: Record<string, Thread>; projects: Project[]; now: number; onOpen(id: string): void }) {
+/** How often the day's tokens are read again while only their sum shows; each minute while the details are open. */
+const USAGE_EVERY_MIN = 5;
+
+/** Today's tokens on every host that answers. One read serves the sum and the chart. `hosts` is null until the first
+ *  answer, `failed` when there is none to show; a read that fails later keeps the last answer. */
+function useTodayUsage(now: number, open: boolean): { can: boolean; hosts: HostUsage[] | null; failed: boolean } {
+  const api = useApi();
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  const [hosts, setHosts] = useState<HostUsage[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const minute = minuteOf(now);
+  const turn = open ? minute : Math.floor(minute / USAGE_EVERY_MIN) * USAGE_EVERY_MIN;
+  useEffect(() => {
+    const a = apiRef.current;
+    if (!a.usage) return;
+    let live = true;
+    a.usage({ ...todayRange(Date.now()), group: ["hour"] })
+      .then((r) => {
+        if (!live) return;
+        if (r.hosts.length) setHosts(r.hosts);
+        setFailed(!r.hosts.length);
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [turn]);
+  return { can: !!api.usage, hosts, failed };
+}
+
+/** V0.status-today-first: today's three main numbers, seen without a press, and the chart and the rest of the day in a
+ *  fold under them, built only while it is open. The token number's room is held while it is read (U26). */
+function TodaySection(p: { byId: Record<string, Thread>; projects: Project[]; hosts: HostInfo[]; now: number; onOpen(id: string): void }) {
+  // It stays as the owner left it while the screen is shown.
+  const [open, setOpen] = useState(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed once a minute (the minute of now), not on each tick of now
-  const today = useMemo(() => homeDay(p.byId, p.projects, p.now), [p.byId, p.projects, minuteOf(p.now)]);
+  const day = useMemo(() => homeDay(p.byId, p.projects, p.now), [p.byId, p.projects, minuteOf(p.now)]);
+  const usage = useTodayUsage(p.now, open);
+  const total = usage.hosts && todayHours(usage.hosts, p.now).reduce((n, h) => n + h.total, 0);
   return (
-    <div class="st-fb">
-      <Today day={today} onOpen={p.onOpen} />
-      <TodayTokens now={p.now} />
-    </div>
+    <section class="st-day1" aria-label="Today">
+      <div class="st-bh">
+        <span>Today</span>
+      </div>
+      <div class="st-sum">
+        {usage.can && (
+          <div class="st-num" aria-busy={total === null && !usage.failed}>
+            {total !== null ? <b class="tnum">{tokens(total)}</b> : usage.failed ? <b>–</b> : <b><i class="skel" /></b>}
+            <span>{total === null && usage.failed ? "tokens: no answer" : "tokens"}</span>
+          </div>
+        )}
+        <Num n={day.merges.length} label="merged" />
+        <Num n={day.open} label={day.open === 1 ? "open change" : "open changes"} />
+      </div>
+      <details class="st-fold" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary class="st-fh">Chart and details</summary>
+        {open && (
+          <div class="st-fb">
+            <Today day={day} onOpen={p.onOpen} />
+            {usage.hosts && <TodayTokens usage={usage.hosts} hosts={p.hosts} now={p.now} />}
+          </div>
+        )}
+      </details>
+    </section>
   );
 }
 
@@ -263,67 +317,34 @@ function Harbour({ off }: { off?: boolean }) {
 
 const hhmm = (at: number) => clockTime(new Date(at).toISOString());
 
-/** V0.usage-page: today's tokens on every host, one bar per local hour from midnight to now (the hour now drawn
- *  lighter: it is still filling), read again each minute. One series, one hue, no legend; a bar names its hour and
- *  count on hover, and Settings → Usage has the table. The same block on both fronts; none on a front that cannot read
- *  usage, or before a host counted anything today. */
-function TodayTokens({ now }: { now: number }) {
+/** V0.usage-page: today's tokens, one bar per local hour from midnight to now (the hour now drawn lighter: it is still
+ *  filling). One series, one hue, no legend; a bar names its hour and count on hover, and Settings → Usage has the
+ *  table. The sum stands above the fold; here are the busiest hour and the hosts whose tokens are not in the sum. */
+function TodayTokens({ usage, hosts, now }: { usage: HostUsage[]; hosts: HostInfo[]; now: number }) {
   const { phone } = useFront();
-  const api = useApi();
-  const apiRef = useRef(api);
-  apiRef.current = api;
-  const [hosts, setHosts] = useState<HostUsage[] | null>(null);
-  const minute = minuteOf(now);
-  useEffect(() => {
-    const a = apiRef.current;
-    if (!a.usage) return;
-    let live = true;
-    a.usage({ ...todayRange(Date.now()), group: ["hour"] }).then((r) => live && setHosts(r.hosts)).catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [minute]);
-  if (!api.usage) return null;
-  if (!hosts) {
-    return (
-      <section class="st-blk st-tokens" aria-label="Today's tokens" aria-busy="true">
-        <div class="st-bh">
-          <span>Today · tokens</span>
-        </div>
-        <div class="st-tok-skel">
-          <span class="skel" style={{ width: "28%" }} />
-          <span class="skel s" style={{ width: "44%" }} />
-        </div>
-      </section>
-    );
-  }
-  const hours = todayHours(hosts, now);
+  const hours = todayHours(usage, now);
   const total = hours.reduce((n, h) => n + h.total, 0);
-  if (!total) return null;
+  const missing = hosts.filter((h) => !usage.some((u) => u.host === h.name)).map((h) => h.name);
+  if (!total && !missing.length) return null;
   const peak = hours.reduce((a, b) => (b.total > a.total ? b : a));
   const ticks = (phone ? [0, 12] : [0, 6, 12, 18]).filter((h) => h < hours.length);
   return (
     <section class="st-blk st-tokens" aria-label="Today's tokens">
       <div class="st-bh">
-        <span>Today · tokens</span>
+        <span>Tokens per hour</span>
       </div>
-      <div class="st-nums">
-        <div class="st-num">
-          <b class="tnum">{tokens(total)}</b>
-          <span>tokens so far</span>
-        </div>
-        <div class="st-num">
-          <b class="tnum">{peak.at}</b>
-          <span>busiest hour</span>
-          <small>{tokens(peak.total)} tokens</small>
-        </div>
-      </div>
-      <UsageBars bars={hours} label={`Tokens per hour today: ${tokens(total)} so far`} ticks={ticks} cls="st-ug" />
+      {total > 0 && (
+        <p class="st-cap">
+          Busiest hour {peak.at}, {tokens(peak.total)} tokens
+        </p>
+      )}
+      {missing.length > 0 && <p class="st-cap">Not counted, no answer: {missing.join(", ")}</p>}
+      {total > 0 && <UsageBars bars={hours} label={`Tokens per hour today: ${tokens(total)} so far`} ticks={ticks} cls="st-ug" />}
     </section>
   );
 }
 
-/** V0.day-chart: the day so far: four numbers, then the open changes from midnight to now as a step area, with a dot
+/** V0.day-chart: the day so far: four numbers (not the two that stand above the fold), then the open changes from midnight to now as a step area, with a dot
  *  on the axis for each merge. Hover (or a touch) shows the time and the open count; a dot near the pointer names the
  *  merge, and a click on it opens its thread. The phone's chart is shorter and its numbers sit two by two (a 360 px
  *  screen). */
@@ -367,12 +388,12 @@ function Today({ day, onOpen }: { day: HomeDay; onOpen(id: string): void }) {
   return (
     <section class="st-blk st-today" aria-label="Today">
       <div class="st-bh">
-        <span>Today · open changes</span>
+        <span>Changes</span>
       </div>
       <div class="st-nums">
-        <Num n={day.finished} label="finished" sub={day.merges.length ? `${day.merges.length} merged` : ""} />
+        <Num n={day.finished} label="finished" />
         <Num n={day.opened} label="opened" />
-        <Num n={day.open} label="open now" sub={day.peak > day.open ? `peak ${day.peak}` : ""} />
+        <Num n={day.peak} label="most open at once" />
         <Num n={day.started} label={day.started === 1 ? "thread started" : "threads started"} />
       </div>
       {!quiet && (
@@ -417,95 +438,93 @@ function Today({ day, onOpen }: { day: HomeDay; onOpen(id: string): void }) {
   );
 }
 
-function Num({ n, label, sub }: { n: number; label: string; sub?: string }) {
+function Num({ n, label }: { n: number; label: string }) {
   return (
     <div class="st-num">
       <b class="tnum">{n}</b>
       <span>{label}</span>
-      {sub && <small>{sub}</small>}
     </div>
   );
 }
 
 
 
-/** The machines and the quotas, at the foot: each host's two meters (as on the rail and the phone's strip) and every
- *  provider's quota line; the desktop adds its keys. When `hideMeters` is true (Desktop with inbox list + rail open),
- *  redundant host meters and quotas are omitted, leaving only quiet version & key hints. */
+/** The machines and the quotas, last on the page: each host's two meters in words, every provider's quota, the versions
+ *  folded (a build's id is not status, INFORMATION rule 3) and, on the desktop, its keys. When `hideMeters` is true
+ *  (Desktop with inbox list + rail open), the host meters and quotas are omitted: the rail beside it has them. */
 function SystemStrip({ hosts, profiles, keys, hideMeters }: { hosts: HostInfo[]; profiles: HostProfiles; keys?: [string, string][]; hideMeters?: boolean }) {
   const versions = hostVersions(hosts); // V0.versioned-releases
-  if (hideMeters) {
-    if (!versions.length && !keys?.length) return null;
-    return (
-      <footer class="st-sys" aria-label="Host info and keys">
-        <div class="st-sysr st-meta2">
-          {versions.map((v) => (
-            <span class="st-ver" key={v}>
-              {v}
+  const foot = (versions.length > 0 || !!keys?.length) && (
+    <div class="st-meta2">
+      {versions.length > 0 && (
+        <details class="st-vers">
+          <summary class="st-fh">{versions.length > 1 ? "Fyr versions" : "Fyr version"}</summary>
+          <ul>
+            {versions.map((v) => (
+              <li class="st-ver" key={v}>
+                {v}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!!keys?.length && (
+        <span class="st-keys">
+          {keys.map(([k, l]) => (
+            <span key={k}>
+              <kbd>{k}</kbd> {l}
             </span>
           ))}
-          {keys && keys.length > 0 && (
-            <span class="st-keys">
-              {keys.map(([k, l]) => (
-                <span>
-                  <kbd>{k}</kbd> {l}
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
+        </span>
+      )}
+    </div>
+  );
+  if (hideMeters) {
+    return foot ? (
+      <footer class="st-sys" aria-label="Host info and keys">
+        {foot}
       </footer>
-    );
+    ) : null;
   }
-  return <SystemStripFull hosts={hosts} profiles={profiles} keys={keys} versions={versions} />;
+  return <SystemStripFull hosts={hosts} profiles={profiles} foot={foot} />;
 }
 
-function SystemStripFull({ hosts, profiles, keys, versions }: { hosts: HostInfo[]; profiles: HostProfiles; keys?: [string, string][]; versions: string[] }) {
+function SystemStripFull({ hosts, profiles, foot }: { hosts: HostInfo[]; profiles: HostProfiles; foot: ComponentChildren }) {
   const strip = stripHosts(useLoad(), hosts);
-  const quotas = useQuotas();
-  if (!strip.length && !quotas.length && !keys?.length && !versions.length) return null;
+  // One with many windows takes a whole row, so these come last and leave no hole in the grid.
+  const quotas = [...useQuotas()].sort((a, b) => Number(isWide(a)) - Number(isWide(b)));
+  if (!strip.length && !quotas.length && !foot) return null;
   // One host is not named, as on the rail (V0.140).
   const several = strip.length > 1;
   return (
-    // Three rows, each its own kind (V0.tight-cards): the hosts' meters side by side and top-aligned, the quotas, then
-    // the versions and keys. One wrapping line mixed them and a quota could land under a host's second meter.
     <footer class="st-sys" aria-label="Hosts and quotas">
       {strip.length > 0 && (
-        <div class="st-sysr st-hosts">
-          {strip.map((h) => (
-            <span class="st-host">
-              <HostMeters h={h.load} offline={!h.load} name={several ? h.name : undefined} full={h.name} />
-            </span>
-          ))}
-        </div>
+        <section class="st-sysr" aria-label="Hosts">
+          <div class="st-bh">{several ? "Hosts" : "Host"}</div>
+          <div class="st-hosts">
+            {strip.map((h) => (
+              <span class="st-host" key={h.name}>
+                <HostMeters h={h.load} offline={!h.load} name={several ? h.name : undefined} full={h.name} words />
+              </span>
+            ))}
+          </div>
+        </section>
       )}
       {quotas.length > 0 && (
-        <div class="st-sysr st-qs">
-          {quotas.map((q) => (
-            <span class="st-q">
-              <QuotaLine q={q} name={profilesOf(q, profiles).find((x) => x.id === q.profile)?.name ?? q.profile} bare={false} meter />
-            </span>
-          ))}
-        </div>
+        <section class="st-sysr" aria-label="Quotas">
+          <div class="st-bh">Quota used</div>
+          <div class="st-qs">
+            {quotas.map((q) => (
+              <span class={`st-q${isWide(q) ? " wide" : ""}`} key={`${q.hostId ?? q.host ?? ""}:${q.profile}`}>
+                <QuotaCell q={q} name={profilesOf(q, profiles).find((x) => x.id === q.profile)?.name ?? q.profile} />
+              </span>
+            ))}
+          </div>
+        </section>
       )}
-      {(versions.length > 0 || (keys && keys.length > 0)) && (
-        <div class="st-sysr st-meta2">
-          {versions.map((v) => (
-            <span class="st-ver" key={v}>
-              {v}
-            </span>
-          ))}
-          {keys && keys.length > 0 && (
-            <span class="st-keys">
-              {keys.map(([k, l]) => (
-                <span>
-                  <kbd>{k}</kbd> {l}
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
-      )}
+      {foot}
     </footer>
   );
 }
+
+const isWide = (q: Quota) => (q.windows?.length ?? 0) > 2;

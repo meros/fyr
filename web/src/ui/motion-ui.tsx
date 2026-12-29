@@ -425,7 +425,7 @@ export function SlideMark({ at, under }: { at: string; under?: boolean }) {
 // ---- presses ----
 
 const PRESSABLE = "button,a.btn,a.ui-btn,[role=button],[role=tab],[role=menuitem],summary,label.m-dchip,.rw,.one,.fpr,.pli,.tl,.al.click,.sec.tog,.m-ah";
-const SCROLLS = ".m-list,.list,.m-sheet,.m-nbody,.m-abody,.convo,.chtab,.db,.stp,.prv,.chg,.st-body,.bdpb,.m-lsheet,.fps,.pls";
+const SCROLLS = ".m-list,.list,.m-sheet,.m-nbody,.m-abody,.convo,.chtab,.db,.stp,.prv,.chg,.home,.bdpb,.m-lsheet,.fps,.pls";
 const SCROLL_DELAY_MS = 70;
 const MIN_SHOWN_MS = 90;
 const SLOP_PX = 10;

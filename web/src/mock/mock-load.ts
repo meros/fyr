@@ -7,7 +7,7 @@ import type { HostLoad, Slots, UndeclaredUse } from "../features/hosts/host-load
 import type { Guard, GuardEvent, Invariants } from "../features/hosts/guard.ts";
 import type { Leftover, Temp } from "../features/hosts/leftovers.ts";
 import type { HeavyEntry } from "../features/hosts/heavy-queue.ts";
-import { MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
+import { MOCK_FLEET, MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
 
 /** Decision 0029 S5: ?paused=1 has the memory guard freeze map perf's job. */
 const MOCK_PAUSED = mockParam("paused") === "1";
@@ -25,6 +25,18 @@ export const UNDECLARED_NOTICE = {
 /** SPEC 0.5 V0.44: provider quota for the mock profiles; "work" is busy and stale. */
 export function mockQuota(now: number): Quota[] {
   const at = (min: number) => new Date(now + min * 60_000).toISOString();
+  if (MOCK_FLEET) {
+    const many = ["5 h Gemini", "7 d Gemini", "5 h Claude & GPT", "7 d Claude & GPT"].map((name, i) => ({ name, usedPct: 1 + i, resetsAt: at(140) }));
+    const week = (usedPct: number) => [{ name: "7 d", usedPct, resetsAt: at(3 * 1440) }];
+    return [
+      { profile: "claude", kind: "anthropic-oauth", windows: week(11), updatedAt: at(-2) },
+      { profile: "DeepSeek", kind: "deepseek", balance: { amount: 50, currency: "USD" }, updatedAt: at(-2) },
+      { profile: "Claude (acme platform infrastructure)", kind: "anthropic-oauth", windows: week(86), updatedAt: at(-2) },
+      { profile: "Antigravity", kind: "antigravity", windows: many, updatedAt: at(-2) },
+      { profile: "work", kind: "anthropic-oauth", windows: week(7), updatedAt: at(-40), stale: true },
+      { profile: "Antigravity (acme)", kind: "antigravity", windows: many, updatedAt: at(-2) },
+    ];
+  }
   return [
     { profile: "claude", kind: "anthropic-oauth", windows: [{ name: "5 h", usedPct: 34, resetsAt: at(140) }, { name: "7 d", usedPct: 61, resetsAt: at(3 * 1440) }], updatedAt: at(-2) },
     { profile: "work", kind: "anthropic-oauth", windows: [{ name: "5 h", usedPct: 86, resetsAt: at(45) }, { name: "7 d", usedPct: 40, resetsAt: at(5 * 1440) }], updatedAt: at(-14), stale: true, error: "Rate limited by the provider; trying again later", retryAt: at(6) },
@@ -312,6 +324,12 @@ export function mockUndeclaredCommand(h: HostLoad, action: string, args: Record<
 function mockLoadBase(): HostLoad[] {
   // V0.141: with ?hosts=2, lab's load follows the laptop's (calm, two free slots), as a front with two hosts shows.
   const lab: HostLoad[] = MOCK_HOSTS ? [{ host: "lab", cores: 16, load: [0.3, 0.5, 0.6], cpuPressure: 0.4, cgroups: true, agents: { cpu: 0.1, cpuMax: 8, memory: 1e9, memoryMax: 28 * 2 ** 30 }, threads: [], slots: { n: 2, held: [], waiting: [] } }] : [];
+  if (MOCK_FLEET) {
+    // V0.status-today-first: a host past its cores, short of memory, with nine heavy jobs waiting
+    const [h] = laptopLoad();
+    const waiting = Array.from({ length: 9 }, (_, i) => ({ owner: `t_q${i}`, kind: "test" }));
+    return [{ ...h, host: MOCK_HOSTS ? "desk" : h.host, load: [16.5, 14, 12], memoryStall: "critical", slowdown: 1.2, slots: { ...h.slots!, waiting, usedPct: 42, undeclaredCpuPct: 14 } }, ...lab];
+  }
   return [...laptopLoad(), ...lab];
 }
 function laptopLoad(): HostLoad[] {
