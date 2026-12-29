@@ -83,7 +83,7 @@
 .ho-dir .ell{flex:1;min-width:0}
 /* the phone's sheet scrolls as a whole: what happens to the conversation and the buttons stay in sight above its end */
 .ho-foot{flex:none}
-.m-sheet .ho-foot{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1;background:var(--raised);box-shadow:0 calc(16px + env(safe-area-inset-bottom)) 0 var(--raised)}
+.m-sheet .ho-foot{position:sticky;bottom:0;z-index:1;background:var(--raised);box-shadow:0 calc(16px + env(safe-area-inset-bottom)) 0 var(--raised)}
 .df.ho-ph .btn{justify-content:center;min-height:44px;height:auto;flex:1;min-width:0;padding:6px 12px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .df.ho-ph .btn.p{flex:2}
 .ho-waits.on{color:var(--ink);font-weight:500}

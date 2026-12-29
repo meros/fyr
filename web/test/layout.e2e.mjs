@@ -2768,9 +2768,9 @@ for (const [w, ht] of [[1280, 800], [1024, 600], [390, 844], [360, 640], [320, 5
     return { picked: s?.selectedOptions[0]?.textContent ?? '', groups: s?.querySelectorAll('optgroup').length ?? 0, off: s ? [...s.options].filter((o) => o.disabled).map((o) => [o.textContent, o.title]) : [],
       effort: r.querySelector('select[aria-label="Effort"]')?.value ?? null, map: r.querySelector('.ho-map')?.textContent ?? '', line: r.querySelector('.ho-rung')?.textContent.trim() ?? '',
       waits: r.querySelector('.ho-waits')?.textContent ?? '', held: !!r.querySelector('.ho-waits.on'), err: r.querySelector('.err')?.textContent ?? '', note: r.querySelector('.ho-note')?.textContent ?? '', also: r.querySelector('.ho-wt input')?.checked ?? null,
-      go: go.textContent.replace('⏎', '').trim(), goOff: go.disabled, wide: vis, inView: df.bottom <= innerHeight + 0.5 && df.top >= 0, page: document.documentElement.scrollWidth <= innerWidth,
+      go: go.textContent.replace('⏎', '').trim(), goOff: go.disabled, wide: vis, inView: df.bottom <= innerHeight + 0.5 && df.top >= 0, under: ${phone} ? Math.round(b.bottom - df.bottom) : 0, page: document.documentElement.scrollWidth <= innerWidth,
       small: ${phone} ? [...r.querySelectorAll('.ho-b select, .df .btn, .ho-b .htab, .ho-b .btn')].map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44) : [] }; })()`;
-  const fits = (d, at) => check(d.wide.length === 0 && d.inView && d.page && d.small.length === 0, `${ctx} ${at}: does not fit ${JSON.stringify({ wide: d.wide, inView: d.inView, page: d.page, small: d.small })}`);
+  const fits = (d, at) => check(d.wide.length === 0 && d.inView && d.under <= 51 && d.page && d.small.length === 0, `${ctx} ${at}: does not fit ${JSON.stringify({ wide: d.wide, inView: d.inView, under: d.under, page: d.page, small: d.small })}`);
   const openIt = async (url) => {
     await openScreen({ url, ready: `!!document.querySelector('${phone ? ".m-chipsd" : ".thh .tdc"}')` }, w, ht);
     await evaluate(`document.querySelector('${phone ? ".m-chipsd" : ".thh .tdc"}').click()`);
