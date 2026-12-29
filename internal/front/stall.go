@@ -86,7 +86,9 @@ func (f *Front) probeStalled(ctx context.Context, l *link, why string, release f
 			if marked {
 				release()
 				f.opt.Logf("front: host %s answers again after its stall", l.name())
-				f.load(l, st)
+				if err := f.readRest(ctx, l, st, f.loadRead(l, st)); err != nil && ctx.Err() == nil {
+					f.opt.Logf("front: host %s: its settled threads: %v", l.name(), err) // the next session reads them
+				}
 			}
 			return
 		}
