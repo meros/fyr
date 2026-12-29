@@ -3,6 +3,7 @@ package engine
 import (
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -109,12 +110,11 @@ func TestUnansweredStopMarksUnresponsive(t *testing.T) {
 	}
 }
 
-// (3): a fyrd that adopts a process whose input is closed (the runner says
-// so) never writes into it. The message waits, the thread says why at once,
-// and when the CLI ends after its background work the message goes to a
-// new process of the same session.
-func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
-	t.Parallel()
+// closedInputProcess is a thread whose process, kept by a runner, has a
+// closed input and lives on for a background task that ends when the
+// returned gate opens. The fyrd that started it is stopped.
+func closedInputProcess(t *testing.T, dir, db string) (rc *rnr.Client, id string, build taskGate, procs []rnr.Proc) {
+	t.Helper()
 	sock := rnr.SocketPath(t.TempDir())
 	srv := &rnr.Server{} // no t.Logf: the runner logs exits from its own goroutines
 	if err := srv.Listen(sock); err != nil {
@@ -122,12 +122,11 @@ func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
 	}
 	go srv.Serve()
 	t.Cleanup(func() { srv.Close(time.Second) })
-	rc := &rnr.Client{Path: sock}
-	dir := t.TempDir()
-	db := filepath.Join(dir, "fyr.db")
+	rc = &rnr.Client{Path: sock}
 
 	h := startHarnessWith(t, dir, db, time.Minute, rc, nil)
-	id := h.create("bgwait 2500")
+	build = newTaskGate(t)
+	id = h.create("bgwait " + build.path)
 	h.wait(id, "first turn", func(th core.Thread, _ core.Attention) bool {
 		return !th.Running && th.Summary == "waiting for the build"
 	})
@@ -155,6 +154,18 @@ func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	return rc, id, build, procs
+}
+
+// (3): a fyrd that adopts a process whose input is closed (the runner says
+// so) never writes into it. The message waits, the thread says why at once,
+// and when the CLI ends after its background work the message goes to a
+// new process of the same session.
+func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	db := filepath.Join(dir, "fyr.db")
+	rc, id, build, procs := closedInputProcess(t, dir, db)
 
 	h2 := startHarnessWith(t, dir, db, time.Minute, rc, agent.Kept(procs), ackOpts(time.Minute, time.Minute, time.Minute))
 	h2.m.Adopt(procs)
@@ -163,7 +174,8 @@ func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
 	if !strings.Contains(th.Unresponsive.Reason, "input") {
 		t.Fatalf("reason %q", th.Unresponsive.Reason)
 	}
-	h2.waitEvent(id, msg, "read")
+	build.open() // the process lived on only for its task
+	h2.waitRedelivered(id, msg)
 	if stateEvent(h2.events(id), msg, "lost") {
 		t.Fatal("the message was marked lost")
 	}
@@ -173,6 +185,61 @@ func TestAdoptedClosedInputIsNotWrittenTo(t *testing.T) {
 	if th.Unresponsive != nil {
 		t.Fatalf("still unresponsive: %+v", th.Unresponsive)
 	}
+}
+
+// exitDuringSend is a host that lets the thread's process end between the
+// moment a message is held back for it and the moment that is recorded.
+type exitDuringSend struct {
+	agent.Host
+	m     *agent.Manager
+	build taskGate
+	once  sync.Once
+}
+
+func (x *exitDuringSend) Apply(in core.Input) (any, error) {
+	if a, ok := in.Args.(core.MessageSentArgs); ok && !a.Pending {
+		x.once.Do(func() {
+			x.build.open()
+			for deadline := time.Now().Add(8 * time.Second); x.m.Live(in.Thread) && time.Now().Before(deadline); {
+				time.Sleep(5 * time.Millisecond)
+			}
+			// Time for an exit that does not wait for this record to go on
+			// without it; with the wait in place, any length passes.
+			time.Sleep(300 * time.Millisecond)
+		})
+	}
+	return x.Host.Apply(in)
+}
+
+// A process with a closed input that ends while a message to it is being
+// held back: the message goes to the next process and is not left "sent".
+func TestMessageHeldAsTheProcessEndsIsDelivered(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	db := filepath.Join(dir, "fyr.db")
+	rc, id, build, procs := closedInputProcess(t, dir, db)
+
+	var cfg agent.Config
+	h2 := startHarnessWith(t, dir, db, time.Minute, rc, agent.Kept(procs), func(c *agent.Config) { cfg = *c })
+	host := &exitDuringSend{Host: h2.e, build: build}
+	host.m = agent.New(host, cfg)
+	t.Cleanup(host.m.StopAll)
+	h2.m, h2.e.Agents = host.m, host.m
+	h2.m.Adopt(procs)
+	msg := messageID(t, h2.cmd("thread.send", id, core.Args{"text": "status?"}))
+	h2.waitRedelivered(id, msg)
+}
+
+// waitRedelivered waits for each step that takes a held message to the next
+// process: the old one's end, the new one's start, the read. One wait for
+// all of them was too short on a loaded host, and did not say which was slow.
+func (h *harness) waitRedelivered(id, msg string) {
+	h.t.Helper()
+	h.wait(id, "the process with the closed input ended", func(core.Thread, core.Attention) bool {
+		return hasEvent(h.events(id), "agent.restarted", "input closed")
+	})
+	h.waitEvent(id, msg, "queued")
+	h.waitEvent(id, msg, "read")
 }
 
 func countEvents(evs []store.Event, typ, contains string) int {
