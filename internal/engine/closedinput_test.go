@@ -1,12 +1,32 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/meros/fyr/internal/core"
 )
+
+// taskGate is a file a fake agent's background task waits for, so the task ends
+// when the test says so and not when a time is up.
+type taskGate struct {
+	t    *testing.T
+	path string
+}
+
+func newTaskGate(t *testing.T) taskGate {
+	return taskGate{t, filepath.Join(t.TempDir(), "gate")}
+}
+
+func (g taskGate) open() {
+	g.t.Helper()
+	if err := os.WriteFile(g.path, nil, 0o600); err != nil {
+		g.t.Fatal(err)
+	}
+}
 
 // Fyr never closes the CLI's input while it has background
 // work. claude 2.1.322 keeps running for a background task after stdin
@@ -16,7 +36,16 @@ import (
 func TestIdleStopWaitsForBackgroundWork(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, 100*time.Millisecond) // idle stop long before the task ends
-	id := h.create("bgwait 700")
+	build := newTaskGate(t)
+	id := h.create("bgwait " + build.path)
+	h.wait(id, "the first turn ended", func(t core.Thread, _ core.Attention) bool {
+		return !t.Running && t.Summary == "waiting for the build"
+	})
+	time.Sleep(600 * time.Millisecond) // six idle windows: a stop that does not come has nothing to wait on
+	if !h.m.Live(id) {
+		t.Fatal("the idle stop ended the process while its background task ran")
+	}
+	build.open()
 	th := h.wait(id, "the self-started turn read its task's output", func(t core.Thread, _ core.Attention) bool {
 		return !t.Running && (t.Summary == "background read ok" || t.Summary == "I've stopped as you asked.")
 	})
@@ -41,13 +70,15 @@ func TestIdleStopWaitsForBackgroundWork(t *testing.T) {
 func TestViewRefreshWaitsForBackgroundWork(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, time.Minute)
-	id := h.create("bgwait 700")
+	build := newTaskGate(t)
+	id := h.create("bgwait " + build.path)
 	h.wait(id, "the first turn ended", func(t core.Thread, _ core.Attention) bool {
 		return !t.Running && t.Summary == "waiting for the build"
 	})
 	if r := h.cmd("thread.setView", id, core.Args{"on": true}); !r.OK {
 		t.Fatalf("setView: %+v", r)
 	}
+	build.open()
 	th := h.wait(id, "the self-started turn ended", func(t core.Thread, _ core.Attention) bool {
 		return !t.Running && (t.Summary == "background read ok" || t.Summary == "I've stopped as you asked.")
 	})

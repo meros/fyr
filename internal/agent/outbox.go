@@ -135,10 +135,30 @@ func (m *Manager) observeStartInterrupted(threadID, cwd string) {
 	m.observe(threadID, core.KindRunEnded, core.RunEndedArgs{Git: git, Data: map[string]any{"interrupted": true}})
 }
 
+// ensureOpen is ensure for a delivery: it returns the session with sendMu
+// and m.mu held. A process whose input was closed can exit between ensure and
+// the locks. Its exit has then already handed over the messages it held back, so
+// one held on it now would wait for good: the next process takes it instead.
+func (m *Manager) ensureOpen(threadID string) (*session, error) {
+	for {
+		s, err := m.ensure(threadID)
+		if err != nil {
+			return nil, err
+		}
+		s.sendMu.Lock()
+		m.mu.Lock()
+		if !s.closed || !s.inputClosed || m.stopping {
+			return s, nil
+		}
+		m.mu.Unlock()
+		s.sendMu.Unlock()
+	}
+}
+
 // deliver starts the thread's process if needed and writes the message
 // sendAs recorded.
 func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEnded, trig string) error {
-	s, err := m.ensure(threadID)
+	s, err := m.ensureOpen(threadID)
 	if err != nil {
 		if errors.Is(err, errStartInterrupted) {
 			// owner pressed Stop while the session was
@@ -161,9 +181,7 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 			Log: []core.Event{{Type: "message.state", Data: map[string]any{"id": e.MessageID, "state": "lost"}}, {Type: "run.ended", Data: map[string]any{"failure": map[string]any{"class": "process", "message": err.Error()}}}}})
 		return err
 	}
-	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
-	m.mu.Lock()
 	first := !s.live
 	if first && s.interrupt {
 		// Stop arrived right after ensureAs installed

@@ -93,6 +93,14 @@ func (m *Manager) read(s *session) {
 	if s.log != nil {
 		s.log.Close()
 	}
+	if closedIn {
+		// A deliver that held its message back on this process records it as
+		// sent under sendMu. Until then the message is pending, and redeliver
+		// leaves a pending one to its own deliver: wait for the record, or
+		// neither delivers it. A deliver that comes later sees closed.
+		s.sendMu.Lock()
+		s.sendMu.Unlock() //nolint:staticcheck // only waits
+	}
 	if restarting != "" {
 		return // restart observes it and delivers the unread messages
 	}

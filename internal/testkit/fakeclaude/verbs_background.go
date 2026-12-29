@@ -2,6 +2,7 @@ package fakeclaude
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -63,8 +64,25 @@ func (f *fake) bg() {
 	}()
 }
 
+// awaitGate returns once the file gate exists, or its folder is gone: the
+// test that would make it is over.
+func awaitGate(gate string) {
+	for {
+		if _, err := os.Stat(gate); err == nil {
+			return
+		}
+		if _, err := os.Stat(filepath.Dir(gate)); err != nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func (f *fake) bgWait(text string) {
-	ms := num(text, 300)
+	ms, gate := num(text, 300), ""
+	if w := strings.Fields(text); len(w) > 1 && filepath.IsAbs(w[1]) {
+		gate = w[1]
+	}
 	task := msg{"task_id": "bw1", "task_type": "local_bash", "description": "Wait for the build"}
 	f.write(msg{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{task}})
 	f.write(msg{"type": "system", "subtype": "task_started", "task_id": "bw1", "description": "Wait for the build", "task_type": "local_bash", "is_backgrounded": true})
@@ -75,7 +93,11 @@ func (f *fake) bgWait(text string) {
 	f.result(false, "success", "turn 1")
 	go func() {
 		defer f.bgwg.Done()
-		time.Sleep(time.Duration(ms) * time.Millisecond)
+		if gate != "" {
+			awaitGate(gate)
+		} else {
+			time.Sleep(time.Duration(ms) * time.Millisecond)
+		}
 		f.write(msg{"type": "system", "subtype": "task_notification", "task_id": "bw1", "status": "completed", "summary": "Background command \"Wait for the build\" completed"})
 		f.write(msg{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{}})
 		f.initBG()

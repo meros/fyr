@@ -23,8 +23,9 @@
 //	         response, as claude does
 //	bg       ends its turn, then starts a second turn on its own (as the CLI
 //	         does when a background task finishes) with no user message
-//	bgwait N starts a background task, ends its turn, and N ms later
-//	         starts a turn on its own whose Bash call asks the PreToolUse
+//	bgwait N|F starts a background task, ends its turn, and N ms later,
+//	         or once the gate path F exists (so a test ends the task
+//	         itself, whatever the load), starts a turn on its own whose Bash call asks the PreToolUse
 //	         hook; when stdin is closed by then, the call is refused with
 //	         the CLI's reject text and no request, as claude
 //	         2.1.322 does. The fake, like the CLI, waits for its background
