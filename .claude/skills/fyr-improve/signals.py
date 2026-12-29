@@ -22,6 +22,7 @@ import sys
 # The owner asking a thread what goes on: the clearest sign that the state on screen did not say it.
 PROD = re.compile(
     r"(are you (still )?(waiting|stuck|working|done)|what('s| is) (going on|happening|the status)|"
+    r"what('?s| is| are) .{0,30}\bin[- ]?flight\b|"
     r"\bstatus\b\??$|is (it|this) (stuck|running|done)|why (did|does|is)n?'?t? .{0,40}(stop|wait|hang|move)|"
     r"(show|give) me (some )?progress|any progress|how far|"
     r"väntar du|hänger (den|det|du)|vad händer|vad gör du|är du klar|kör (den|du)|status\?|"
@@ -89,7 +90,18 @@ def main():
         changes[cid] = json.loads(data)
 
     # Events are stored with UTC RFC 3339 strings on some hosts and local offsets on others: compare parsed times.
-    rows = db.execute("select seq, at, subject, type, data from events where at >= ? order by seq", ((since - dt.timedelta(days=1)).strftime("%Y-%m-%d"),))
+    # at has no index, and a scan of a log of some GB takes minutes. Events are appended in time order, so
+    # find the first seq a day before the window by halving, and read from there.
+    day = (since - dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    lo, hi = db.execute("select coalesce(min(seq), 0), coalesce(max(seq), 0) + 1 from events").fetchone()
+    while lo < hi:
+        mid = (lo + hi) // 2
+        r = db.execute("select at from events where seq >= ? order by seq limit 1", (mid,)).fetchone()
+        if r and r[0] < day:
+            lo = mid + 1
+        else:
+            hi = mid
+    rows = db.execute("select seq, at, subject, type, data from events where seq >= ? and at >= ? order by seq", (lo, day))
     per = collections.defaultdict(lambda: collections.Counter())
     notices = collections.Counter()
     notice_example = {}
