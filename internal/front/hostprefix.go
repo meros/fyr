@@ -193,6 +193,11 @@ func (f *Front) hostRoute(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if get && path == "/api/state" && f.liveCopy(l, r2) {
+		f.cachedState(w, r2, l)
+		f.refreshProfiles(l)
+		return
+	}
 	f.forwardTo(l, w, r2)
 }
 
@@ -259,7 +264,12 @@ func (f *Front) cachedState(w http.ResponseWriter, r *http.Request, l *link) {
 		projects = append(projects, c)
 	}
 	st["threads"], st["projects"] = threads, projects
-	readAt(w, l)
+	if wantIDs != nil && q.Get("only") == "threads" {
+		st = map[string]any{"now": st["now"], "partial": true, "threads": threads}
+	}
+	if !l.online {
+		readAt(w, l)
+	}
 	f.mu.Unlock()
 	b, err := json.Marshal(st)
 	if err != nil {

@@ -5,7 +5,7 @@
 // the list draws at once on start, and each host's own state (`host:<id>`, saved here) is what the next sync diffs
 // against, thread by thread.
 
-import { cache, mergeStateDelta, nextHostState } from "./cache.ts";
+import { cache, nextHostState } from "./cache.ts";
 import { chunks, planSync, type IndexEntry } from "./hostsync.ts";
 import { addressable, ref, snapshotOf, type FrontState, type HostResult, type Snapshot } from "../api/hostfeed.ts";
 import type { HostId } from "./hostid.ts";
@@ -18,7 +18,15 @@ export const BATCH = 40;
 const BATCH_PAUSE_MS = 30;
 const SAVE_EVERY = 3;
 
-export type Batch = StateDTO & { partial: true };
+export type Batch = Pick<StateDTO, "threads"> & { partial: true };
+
+/** A batch's threads over the state the index came with. Only its threads: the rest of a host's state is read once, with
+ *  the index (V0.front-live-copy: a batch leaves it out; an older host still sends it). */
+const mergeBatch = (state: StateDTO, b: Batch): StateDTO => {
+  const byId = new Map(state.threads.map((t) => [t.id, t]));
+  for (const t of b.threads) byId.set(t.id, t);
+  return { ...state, threads: [...byId.values()] };
+};
 
 /** What the sync reads from a host: api.ts's HTTP reads. */
 export interface SyncReads {
@@ -74,7 +82,7 @@ export async function syncHosts(f: FrontState, reads: SyncReads, run: SyncRun, s
         if (!plan.kept.length && want.length) {
           const first = await reads.batch(id, want.slice(0, BATCH));
           if (first) {
-            state = mergeStateDelta(state, first);
+            state = mergeBatch(state, first);
             want = want.slice(BATCH);
           }
         }
@@ -110,7 +118,7 @@ async function backfill(f: FrontState, results: HostResult[], todo: Todo[], read
         if (!run.current()) break;
         const b = await reads.batch(m.id, ids);
         if (!b || !run.current()) break;
-        results[m.i] = { host: results[m.i].host, state: mergeStateDelta(results[m.i].state, b) };
+        results[m.i] = { host: results[m.i].host, state: mergeBatch(results[m.i].state, b) };
         left -= ids.length;
         if (left <= 0) open.delete(m);
         draw();

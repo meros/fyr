@@ -2,10 +2,10 @@
 
 import { decodeHostMarks, type Conn, type ThreadPatch } from "../state/store.ts";
 import type { DeployProgress } from "../features/hosts/deploy.ts";
-import { syncHosts, type Batch, type SyncReads } from "../state/sync.ts";
+import { syncHosts, type SyncReads } from "../state/sync.ts";
 import type { IndexEntry } from "../state/hostsync.ts";
 import type { FyrEvent } from "../state/types/events.ts";
-import type { Project } from "../state/types/project.ts";
+import type { Profile, Project } from "../state/types/project.ts";
 import type { StateDTO } from "../state/types/state.ts";
 import type { ThreadDTO } from "../state/types/thread.ts";
 import { decodeGroupProviders, decodeProjectGroups } from "../features/projects/project-groups.ts";
@@ -75,8 +75,8 @@ export function createStreamController(read: <T>(url: string, decode: (raw: unkn
   const syncReads: SyncReads = {
     index: (host) => read(hostPath(host, "/state?index=1"), decodeObject<StateDTO & { partial?: boolean; index?: IndexEntry[] }>),
     batch: async (host, ids) => {
-      const r = await read(hostPath(host, `/state?ids=${ids.map(encodeURIComponent).join(",")}`), decodeObject<StateDTO & { partial?: boolean }>);
-      return r.ok ? ({ ...r.data, partial: true } as Batch) : null;
+      const r = await read(hostPath(host, `/state?only=threads&ids=${ids.map(encodeURIComponent).join(",")}`), decodeObject<Pick<StateDTO, "threads">>);
+      return r.ok ? { threads: r.data.threads, partial: true } : null;
     },
   };
 
@@ -197,6 +197,12 @@ export function createStreamController(read: <T>(url: string, decode: (raw: unkn
       const raw = frame<{ host?: string; groupProviders?: unknown }>(m);
       const host = raw && hostOfFrame(hostsNow(), raw);
       if (raw && host) h.groupProviders?.(host.id, decodeGroupProviders(raw.groupProviders));
+    });
+    // V0.front-live-copy: a host's providers changed since the front last sent them.
+    es.addEventListener("profiles", (m) => {
+      const raw = frame<{ host?: string; profiles?: unknown }>(m);
+      const host = raw && hostOfFrame(hostsNow(), raw);
+      if (raw && host && Array.isArray(raw.profiles)) h.profiles?.(host.id, raw.profiles as Profile[]);
     });
     es.addEventListener("hosts", (m) => {
       const raw = frame<{ hosts?: unknown }>(m);

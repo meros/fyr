@@ -63,6 +63,7 @@ func TestRelinkSendsWhatChanged(t *testing.T) {
 		"projects": []any{map[string]any{"id": "p1", "rev": 2, "name": "acme two"}},
 		"goals":    []any{map[string]any{"id": "g1", "title": "two"}},
 		"stacks":   []any{map[string]any{"id": "s1"}},
+		"profiles": []any{map[string]any{"id": "other"}},
 	}))
 	got, open := frames(ch)
 	if !open {
@@ -94,6 +95,9 @@ func TestRelinkSendsWhatChanged(t *testing.T) {
 	if s := got["stacks"]; len(s) != 1 || fmt.Sprint(s[0]["stacks"]) != "[map[id:s1]]" {
 		t.Errorf("stacks sent: %v", s)
 	}
+	if p := got["profiles"]; len(p) != 1 || fmt.Sprint(p[0]["profiles"]) != "[map[id:other]]" {
+		t.Errorf("profiles sent: %v", p)
+	}
 	// A list that is gone goes out empty.
 	f.load(l, relinkState([]any{relinkThread("t1", 2, "new"), relinkThread("t2", 1, "same"), relinkThread("t3", 3, "made")}, map[string]any{
 		"projects": []any{map[string]any{"id": "p1", "rev": 2, "name": "acme two"}}, "goals": nil}))
@@ -123,9 +127,9 @@ func TestRelinkEndsTheStreamsWhenFramesCannotSayIt(t *testing.T) {
 		many = append(many, relinkThread(fmt.Sprintf("n%d", i), 5, "x"))
 	}
 	for name, st := range map[string]map[string]any{
-		"a thread is gone":  relinkState(same[:1], nil),
-		"a provider change": relinkState(same, map[string]any{"profiles": []any{map[string]any{"id": "other"}}}),
-		"many threads":      relinkState(many, nil),
+		"a thread is gone": relinkState(same[:1], nil),
+		"other actions":    relinkState(same, map[string]any{"actions": []any{map[string]any{"name": "other"}}}),
+		"many threads":     relinkState(many, nil),
 	} {
 		f, l, ch := relinkFront(t)
 		f.load(l, st)
