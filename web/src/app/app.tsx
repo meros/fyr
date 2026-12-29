@@ -17,6 +17,7 @@ import { useWholeThread } from "./cold.ts";
 import { PreviewViewer } from "../features/thread/preview-ui.tsx";
 import { CompareViewer } from "../features/thread/compare-ui.tsx";
 import { FileViewer } from "../features/thread/file-view-ui.tsx";
+import { LockAsk } from "../features/hosts/lock-mark-ui.tsx";
 import { SystemBanner } from "../features/hosts/system-banner-ui.tsx";
 import type { HostId } from "../state/hostid.ts";
 import { installPress } from "../ui/motion-ui.tsx";
@@ -52,10 +53,18 @@ function App() {
           ) : (
             <DesktopApp s={s} banner={banner} />
           )}
+          {/* V0.unlock-every-screen: the one ask of both fronts, on every screen */}
+          <LockAsk on={s.store.readOnly} lock={s.store.lock} skew={s.store.clockOffset} route={whereOf(s)} dialogs={modalStack.modals.map((m) => m.id)} phone={phone} />
         </ShellProvider>
       </AppProviders>
     </FrontContext.Provider>
   );
+}
+
+/** The screen the owner is on, without its tab: what leaving it means for an ask that waits (LockAsk). */
+function whereOf(s: Shell): string {
+  const at = s.phone ? s.nav.screen : s.route;
+  return `${"name" in at ? at.name : at.kind}:${"id" in at ? at.id : ""}`;
 }
 
 /** The system banner both fronts draw: a stalled host, a new build, a freeze. */

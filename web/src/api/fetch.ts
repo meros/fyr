@@ -2,6 +2,8 @@
 // JSON body read once and never thrown on, the error a reply carries in one place. The long-lived SSE stream is not a
 // request and does not come through here.
 
+import { currentPress, type Press } from "./press.ts";
+
 /** A call that has not answered in this long is given up (a stalled network must not hold a screen's spinner for ever). */
 export const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -17,6 +19,8 @@ export interface RequestOptions {
   /** The caller's own cancel, besides the timeout. */
   signal?: AbortSignal;
   keepalive?: boolean;
+  /** V0.unlock-every-screen: the owner's press this call belongs to; read when the call starts when it is not given. */
+  press?: Press | null;
 }
 
 export interface Reply {
@@ -28,16 +32,18 @@ export interface Reply {
 }
 
 /** V0.passkey-unlock: what a write refused for a locked device does (unlock.ts sets it): true when the device was
- *  unlocked and the write may be sent again. */
-let onLocked: (now: number) => Promise<boolean> = () => Promise.resolve(false);
-export function setLockedHandler(f: (now: number) => Promise<boolean>): void {
+ *  unlocked and the write may be sent again; a text when the unlock was asked for and not given (V0.unlock-every-screen):
+ *  it is the refusal the owner reads; false leaves the front's own refusal. */
+type LockedHandler = (press: Press | null) => Promise<boolean | string>;
+let onLocked: LockedHandler = () => Promise.resolve(false);
+export function setLockedHandler(f: LockedHandler): void {
   onLocked = f;
 }
 
 /** V0.passkey-step-up: what a call refused for want of a passkey's confirmation does (unlock.ts sets it): true when
  *  the device confirmed and the call may be sent again. */
-let onStepUp: (now: number, passkey: boolean) => Promise<boolean> = () => Promise.resolve(false);
-export function setStepUpHandler(f: (now: number, passkey: boolean) => Promise<boolean>): void {
+let onStepUp: (press: Press | null, passkey: boolean) => Promise<boolean> = () => Promise.resolve(false);
+export function setStepUpHandler(f: (press: Press | null, passkey: boolean) => Promise<boolean>): void {
   onStepUp = f;
 }
 
@@ -61,9 +67,14 @@ export function isLocked(status: number | null, json: unknown): boolean {
  *  refused asks for the unlock, and is sent once more when the device was unlocked; one refused for want of a passkey's
  *  confirmation asks for it, and is sent once more when it was given (V0.passkey-step-up). */
 export async function request(url: string, o: RequestOptions = {}): Promise<Reply> {
+  const press = o.press !== undefined ? o.press : currentPress();
   const r = await requestOnce(url, o);
-  if (o.method === "POST" && isLocked(r.status, r.json) && (await onLocked(Date.now()))) return requestOnce(url, o);
-  if (o.method === "POST" && isStepUp(r.status, r.json) && (await onStepUp(Date.now(), hasPasskey(r.json)))) return requestOnce(url, o);
+  if (o.method === "POST" && isLocked(r.status, r.json)) {
+    const a = await onLocked(press);
+    if (a === true) return requestOnce(url, o);
+    if (a) return { ...r, json: { ...(r.json as object), error: a } };
+  }
+  if (o.method === "POST" && isStepUp(r.status, r.json) && (await onStepUp(press, hasPasskey(r.json)))) return requestOnce(url, o);
   return r;
 }
 
@@ -116,9 +127,12 @@ export interface UploadAnswer {
  *  from the last progress, so a large file on a slow link is not cut. The caller's `signal` cancels it, and its listener
  *  is removed when the upload ends however it ends. Every upload carries X-Fyr. */
 export async function upload(url: string, file: Blob, headers: Record<string, string>, onProgress: (loaded: number, total: number) => void, signal?: AbortSignal, stallMs = REQUEST_TIMEOUT_MS): Promise<UploadAnswer> {
+  const press = currentPress();
   const a = await uploadOnce(url, file, headers, onProgress, signal, stallMs);
-  if (isLocked(a.status, a.json) && !signal?.aborted && (await onLocked(Date.now()))) return uploadOnce(url, file, headers, onProgress, signal, stallMs);
-  return a;
+  if (!isLocked(a.status, a.json) || signal?.aborted) return a;
+  const u = await onLocked(press);
+  if (u === true) return uploadOnce(url, file, headers, onProgress, signal, stallMs);
+  return u ? { ...a, json: { ...(a.json as object), error: u } } : a;
 }
 
 function uploadOnce(url: string, file: Blob, headers: Record<string, string>, onProgress: (loaded: number, total: number) => void, signal: AbortSignal | undefined, stallMs: number): Promise<UploadAnswer> {

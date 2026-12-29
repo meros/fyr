@@ -1,5 +1,6 @@
 // HTTP implementation of the Api contract (docs/API-v0.md).
 
+import { currentPress } from "./press.ts";
 import { isTransient, sendWithRetry } from "./retry.ts";
 import type { CommandReply } from "../state/types/state.ts";
 import type { FyrEvent } from "../state/types/events.ts";
@@ -68,11 +69,12 @@ export function createHttpApi(): Api {
     // One commandId for every try: the host applies it once (I7), so a restart during a deploy is ridden out
     // (SPEC 0.5 V0.13).
     const body = { commandId: newCommandId(), action, threadId, args: args ?? {}, ...(origin ? { origin } : {}) };
+    const press = currentPress(); // V0.unlock-every-screen: every try is the same press's
     let reply: CommandReply = failed(UNREACHABLE);
     const { gaveUp } = await sendWithRetry(
       async () => {
         try {
-          const r = await request(path, { method: "POST", body, timeoutMs: COMMAND_TIMEOUT_MS });
+          const r = await request(path, { method: "POST", body, timeoutMs: COMMAND_TIMEOUT_MS, press });
           if (isTransient(r.status)) return r.status;
           reply = r.json && typeof r.json === "object" ? (r.json as CommandReply) : { ok: false, error: `HTTP ${r.status}` };
           if (!r.ok && reply.ok !== false) reply = { ok: false, error: `HTTP ${r.status}` };

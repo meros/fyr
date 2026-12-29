@@ -1,5 +1,6 @@
 // The Changes board (SPEC 0.5 V0.64): every change of every thread on one screen, grouped by stage. Pure.
 
+import { currentPress, withPress } from "../../api/press.ts";
 import type { HostId } from "../../state/hostid.ts";
 import type { Change } from "../../state/types/change.ts";
 import type { Project } from "../../state/types/project.ts";
@@ -248,13 +249,15 @@ export function greenMerges(items: BoardItem[]): GreenMerge[] {
   return out;
 }
 
-/** V0.97: sends the merges one after another; a refusal is kept for its row (by thread/change) and the rest go on. */
+/** V0.97: sends the merges one after another; a refusal is kept for its row (by thread/change) and the rest go on.
+ *  V0.unlock-every-screen: each is the press's that started the batch, however long the ones before it took. */
 export async function mergeAllGreen(list: GreenMerge[], send: (m: GreenMerge) => Promise<{ ok: boolean; error?: string }>): Promise<Record<string, string>> {
   const errs: Record<string, string> = {};
+  const press = currentPress();
   for (const m of list) {
     let r: { ok: boolean; error?: string };
     try {
-      r = await send(m);
+      r = await withPress(press, () => send(m));
     } catch (e) {
       r = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }

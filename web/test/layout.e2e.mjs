@@ -4335,6 +4335,134 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 39
   });
 }
 
+// V0.unlock-every-screen: on a read-only device every press that merges leads to the unlock, on the screen it was made
+// on, and the merge goes once the device is unlocked. Each page is opened straight on its screen, as a notification or a
+// link opens it: on the phone nothing of the inbox was ever drawn. `press` is the presses that lead to the merge, in
+// order, made with real pointer events; `sent` is how many commands the host then takes.
+{
+  const btn = (scope, re) => `[...document.querySelectorAll(${JSON.stringify(scope)})].find((b) => ${re}.test(b.textContent.trim()) && !b.disabled && b.getBoundingClientRect().height > 0)`;
+  const dialog = btn("button.commit", "/merge/i"); // "Squash and merge" where the dialog offers the method
+  const all = btn(".df button, .cfm-f button", "/^Merge all/");
+  // Two more green PRs, in threads of the workspace, so that a batch has several merges.
+  const greens = `(() => { for (const [id, n] of [['t_w3', 5001], ['t_s1', 5002]]) {
+    const head = String(n).repeat(10), url = 'https://github.com/acme/web/pull/' + n;
+    window.__fyrThread(id, { changes: [{ id: 'c_' + n, key: 'pr:acme/web#' + n, kind: 'code', title: 'Green ' + n, targets: ['repo:github.com/acme/web'], phase: 'review', phaseBy: 'observed', ready: 'Merge',
+      need: { cause: 'ready', text: 'Merge', head }, pr: { url, repo: 'acme/web', number: n, state: 'OPEN', checks: 'pass', review: 'APPROVED', head, mergeState: 'CLEAN' }, conditions: [], evidence: [],
+      offers: [{ id: 'fyr.merge', label: 'Merge', run: 'fyr', effect: 'pr.merge', primary: true, by: 'observed', digest: 'x' }], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] });
+  } })()`;
+  const ENTRIES = [
+    { name: "the merge card in the thread", url: "?mock=1&open=t_effect", press: [btn(".dcard button", "/^Merge/")], sent: 1 },
+    { name: "a row's Merge", url: "?mock=1", press: [btn(".rneed button", "/^Merge/"), dialog], sent: 1 },
+    { name: "the change card's Merge", url: "?mock=1&changes", press: [btn(".chneed.ready button", "/^Merge/"), dialog], sent: 1 },
+    { name: "the PR tab and the Merge dialog", url: "?mock=1&open=t_s2&tab=pr", press: [btn(".prv-merge", "/^Merge/"), dialog], sent: 1 },
+    { name: "Merge all green on the board", url: "?mock=1&changes", prep: greens, press: [btn(".bdgreen", "/^Merge all green .3/"), all], sent: 3 },
+    { name: "Merge all ready in a workspace", url: "?mock=1&goals=1&ws=goal_search", prep: `${greens}, [...document.querySelectorAll('[role=radio], [role=tab], .ui-seg button')].find((b) => /^Changes/.test(b.textContent))?.click()`, press: [btn(".ws-chg-bar button", "/^Merge all ready .2/"), all], sent: 2 },
+    { name: "one merge in the Round", url: "?mock=1&calm=1&merges=1&round", grace: true, press: [btn(".rd .dcard button", "/^Merge/")], sent: 1 },
+    { name: "several merges in the Round", url: "?mock=1&calm=1&merges=4&round", grace: true, press: [btn('.rd [data-key="1"]', "/^Merge 4/")], sent: 4 },
+  ];
+  const CARD = "document.querySelector('.lockask')";
+  const cardBtn = (word) => btn(".lockask button", `/^${word}$/`);
+  const sent = `(window.__fyrCommands ?? []).filter((x) => /^(action\\.run|thread\\.answer|pr\\.merge)$/.test(x.action)).length`;
+  for (const [w, hh, phone] of [[1280, 800, false], [390, 844, true]]) {
+    const tools = (h) => {
+      const { send, evaluate, waitFor, navigate, openScreen } = h;
+      const press = async (expr) => {
+        await waitFor(`!!(${expr})`, { what: `the button ${expr.slice(0, 160)}` });
+        const [x, y] = await evaluate(`(() => { const b = ${expr}; if (!b.closest('.lockask')) b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+        if (phone) {
+          await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+          await sleep(40);
+          await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        } else for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      };
+      const open = async (e, passkey) => {
+        if (phone) await openScreen({ url: `${e.url}&readonly=locked` }, w, hh);
+        else {
+          await send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 1, mobile: false });
+          await navigate(`${origin}/${e.url}&readonly=locked`);
+        }
+        await evaluate(`(window.__fyrPasskey = ${JSON.stringify(passkey)}, ${e.prep ?? "0"}, true)`);
+        if (e.grace) await sleep(1100); // ROUND_GRACE: a new card takes no press before
+        for (const b of e.press) await press(b);
+      };
+      return { press, open };
+    };
+    for (const e of ENTRIES) section(`V0.unlock-every-screen ${phone ? "phone" : "desktop"}: ${e.name}`, async (h) => {
+      const { evaluate, waitFor, settle, shot } = h;
+      const { press, open } = tools(h);
+      const ctx = `V0.unlock-every-screen ${phone ? "phone" : "desktop"}: ${e.name}`;
+      const last = e.press.at(-1);
+      try {
+        // The passkey gives nothing: the card asks, on top of everything and without the focus; Not now ends every wait.
+        await open(e, "cancel");
+        await waitFor(`!!${CARD}`, { what: "the unlock to be asked for" });
+        await settle();
+        const c = await evaluate(`(() => { const c = ${CARD}; return { focus: c.contains(document.activeElement), text: c.innerText, wide: document.documentElement.scrollWidth - innerWidth,
+          parts: [...c.querySelectorAll('p, button')].map((x) => { const r = x.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: !!t && (t === x || x.contains(t)), h: r.height, b: x.tagName === 'BUTTON', in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; }) }; })()`);
+        check(!c.focus && c.wide <= 0 && c.parts.every((x) => x.on && x.in && (!phone || !x.b || x.h >= 44)), `${ctx}: the unlock card (${JSON.stringify(c)})`);
+        check(/passkey was not used/.test(c.text), `${ctx}: the card does not say why (${c.text})`);
+        await shot(`unlock-${phone ? "phone" : "desktop"}-${ENTRIES.indexOf(e)}.png`);
+        await press(cardBtn("Not now"));
+        await waitFor(`!${CARD} && !!document.body && /was not unlocked/.test(document.body.innerText)`, { what: "Not now to end the wait with its reason" });
+        await waitFor(`!!(${e.sent > 1 ? btn("button", "/^Merge/") : last})`, { what: "the merge button to take a press again" });
+        const n = await evaluate(`({ sent: ${sent}, passkeys: window.__fyrLock.passkeys })`);
+        check(n.sent === 0 && n.passkeys === 1, `${ctx}: one no is not one ask and no merge (${JSON.stringify(n)})`);
+        // The passkey unlocks: every merge of the press goes, and nothing else had to be pressed.
+        await evaluate("(sessionStorage.clear(), localStorage.clear(), true)"); // the Round keeps its cards over a load
+        await open(e, "ok");
+        await waitFor(`${sent} === ${e.sent}`, { what: `${e.sent} merges to go after the unlock` });
+        const k = await evaluate(`({ passkeys: window.__fyrLock.passkeys, refused: window.__fyrLock.refused, card: !!${CARD} })`);
+        check(k.passkeys === 1 && k.refused === 1 && !k.card, `${ctx}: not one unlock for one press (${JSON.stringify(k)})`);
+      } catch (x) {
+        failures.push(`${ctx}: ${x.message}`);
+      }
+    });
+    section(`V0.unlock-every-screen ${phone ? "phone" : "desktop"}: the card's Unlock, and leaving`, async (h) => {
+      const { evaluate, waitFor } = h;
+      const { press, open } = tools(h);
+      const ctx = `V0.unlock-every-screen ${phone ? "phone" : "desktop"}`;
+      try {
+        await open(ENTRIES[3], "cancel");
+        await waitFor(`!!${CARD}`, { what: "the card over the Merge dialog" });
+        await evaluate(`window.__fyrPasskey = "ok"`);
+        await press(cardBtn("Unlock"));
+        await waitFor(`${sent} === 1 && !${CARD} && !(${dialog})`, { what: "the card's Unlock to send the merge" });
+        // Closing the dialog that asked, and leaving the screen, are a no: nothing waits out of sight.
+        await open(ENTRIES[3], "cancel");
+        await waitFor(`!!${CARD}`, { what: "the card again" });
+        await press(btn(".df button, .cfm-f button", "/^Cancel/"));
+        await waitFor(`!${CARD}`, { what: "closing the dialog to end the ask" });
+        await open(ENTRIES[0], "cancel");
+        await waitFor(`!!${CARD}`, { what: "the card on the thread" });
+        await evaluate("history.back()");
+        await waitFor(`!${CARD}`, { what: "leaving the thread to end the ask" });
+        check((await evaluate(sent)) === 0, `${ctx}: a merge went out after the owner left`);
+      } catch (x) {
+        failures.push(`${ctx}: ${x.message}`);
+      }
+    });
+  }
+  // A press inside an agent's view reaches no listener of the page, and the page has had no other press: it is the owner's.
+  section("V0.unlock-every-screen: a press in the live view", async ({ send, evaluate, poll, waitIn, waitFor, settle, navigate, attached }) => {
+    try {
+      await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+      attached.length = 0;
+      await navigate(`${origin}/?mock=1&open=t_view&readonly=locked`, "!!document.querySelector('.th .lv-f')");
+      await waitFor(`(document.querySelector('.th .lv-f')?.getBoundingClientRect().height ?? 0) > 120`);
+      const frame = await poll(() => attached.filter((a) => a.targetInfo.type === "iframe").pop());
+      const at = (el) => `(() => { const r = ${el}?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height]; })()`;
+      await settle();
+      const b = await waitIn(frame.sessionId, at(`document.querySelector('[data-send="Open the PR"]')`));
+      const f = await evaluate(at("document.querySelector('.th .lv-f')"));
+      for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: f[0] + b[0] + b[2] / 2, y: f[1] + b[1] + b[3] / 2, button: "left", clickCount: 1 });
+      await waitFor(`window.__fyrLock.passkeys === 1 && window.__fyrCommands.some((x) => x.action === 'thread.send')`, { what: "the view's press to unlock and be sent" });
+      await send("Target.setAutoAttach", { autoAttach: false, waitForDebuggerOnStart: false, flatten: true });
+    } catch (x) {
+      failures.push(`V0.unlock-every-screen: a press in the live view: ${x.message}`);
+    }
+  });
+}
+
 // V0.54: with two hosts the phone rows name each thread's host and an offline host's rows say so; the offline
 // thread's header carries "<host> offline since HH:MM · read-only" inside the screen; one host shows no host at all.
 section('V0.54', async (h) => {

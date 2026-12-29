@@ -318,6 +318,15 @@ html.list-resizing iframe{pointer-events:none}
 .lockmk-acts:empty{display:none}
 .lockmk-acts.m{margin-top:0;padding:0 16px 16px}
 .lockmk-acts.m .btn{min-height:44px} /* touch */
+/* V0.unlock-every-screen: a refused write asks for the unlock at the top of any screen, over an open dialog or sheet. */
+.lockask{position:fixed;z-index:var(--z-popover);top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:max-content;max-width:min(600px,calc(100vw - 32px));padding:10px 10px 10px 16px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);color:var(--ink);box-shadow:var(--lift-2)}
+.lockask-t p{margin:0;font:var(--t-copy)}
+.lockask-t .lockask-why{margin-top:4px;color:var(--ink-muted)} /* a cancelled passkey is not a failure: no red */
+.lockask-acts{display:flex;flex:none;gap:8px}
+.lockask.m{left:12px;right:12px;transform:none;width:auto;max-width:none;flex-direction:column;align-items:stretch;gap:12px;padding:16px}
+.lockask.m .lockask-t p{font-size:var(--fs-15);line-height:22px}
+.lockask.m .lockask-acts{justify-content:flex-end}
+.lockask.m .btn{min-height:44px} /* touch */
 
 /* V0.merge-brief: the merge card's brief, the same on desktop and phone (.m-eff sizes it for touch). What Fyr knows
    and what the agent says are rows with a small source label; pictures pair a before with its after. A risk and a

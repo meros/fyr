@@ -27,6 +27,7 @@ import { baseName } from "../features/projects/paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
 import { MOCK_HOSTS, mockParam } from "./mock-util.ts";
 import { setRootReader } from "../features/hosts/root-host.ts";
+import { mockLockedFront } from "./mock-lock.ts";
 import { mockRootKeys, mockRootReader, mockRootSend } from "./mock-root.ts";
 
 /** V0.device-add-origin: `?mock=…&noorigin=1` is an install with neither tls nor Tailscale Serve. Read once at load (the
@@ -52,7 +53,10 @@ export function createMockApi(scenario: string): Api {
   const offline = q.get("conn") === "offline";
   // V0.readonly-client, for screenshots: &readonly=1 makes this device read-only (the lock mark, its Devices row).
   // V0.lock-sheet-on-top: &readonly=setup also opens a passkey setup window, so the overlay offers Set up unlock.
-  const readOnly = q.get("readonly") === "1" || q.get("readonly") === "setup";
+  // V0.unlock-every-screen: &readonly=locked has a passkey, and its writes are refused until it unlocks (mock-lock.ts).
+  const locked = q.get("readonly") === "locked";
+  const readOnly = q.get("readonly") === "1" || q.get("readonly") === "setup" || locked;
+  const passLock = locked ? mockLockedFront() : null;
   // Measured from the fixture's own clock: the front subtracts the skew between that clock and the page's.
   const lockSetup = q.get("readonly") === "setup";
   if (readOnly) for (const d of mockAuth.devices) if (d.id === "dev_you") d.readOnly = true;
@@ -216,7 +220,7 @@ export function createMockApi(scenario: string): Api {
         ...(mockGroupProviders[h.id] ? { groupProviders: mockGroupProviders[h.id] } : {}),
       };
     }
-    return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), ...(mockGroups.length ? { projectGroups: mockGroups } : {}), ...(readOnly ? { readOnly: true } : {}), ...(rootKey || lockSetup ? { lock: { ...(rootKey ? { rootKeys: ["mock-root-key"] } : {}), ...(lockSetup ? { setupUntil: new Date(Date.parse(st.now) + 10 * 60_000).toISOString() } : {}) } } : {}), states };
+    return { now: st.now, user: st.user, ...(st.buildId ? { buildId: st.buildId } : {}), front: { id: deskId, name: st.host ?? "" }, hosts: decodeHosts(hosts), ...(mockGroups.length ? { projectGroups: mockGroups } : {}), ...(readOnly ? { readOnly: true } : {}), ...(rootKey || lockSetup || locked ? { lock: { ...(locked ? { unlock: true } : {}), ...(rootKey ? { rootKeys: ["mock-root-key"] } : {}), ...(lockSetup ? { setupUntil: new Date(Date.parse(st.now) + 10 * 60_000).toISOString() } : {}) } } : {}), states };
   };
   let watch = initialBuildWatch();
   // V0.121: the owner's project order, the front's own (&order=p_fyr,p_web sets one; none: by name).
@@ -270,6 +274,8 @@ export function createMockApi(scenario: string): Api {
   let onGroupProviders: ((host: HostId, gp: Record<string, ProviderPolicy>) => void) | undefined;
   let nextGroupId = seedGroups ? 3 : 1;
   const mockCommand = async (host: string, action: string, threadId: string | undefined, args: Record<string, unknown> | undefined): Promise<CommandReply> => {
+      const refused = await passLock?.(action);
+      if (refused) return refused;
       log.push({ host, action, threadId, args: JSON.parse(JSON.stringify(args ?? {})) });
       if (offline) return { ok: false, error: "no connection to the host" };
       const hn = nameOf(host);

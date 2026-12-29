@@ -22,6 +22,7 @@ import type { useThreadActions } from "./app-actions.tsx";
 import type { useAnswers, useDecisionCards } from "./app-cards.tsx";
 import type { useNavHistory } from "./app-history.tsx";
 import { fromRound } from "../api/origin.ts";
+import { currentPress, withPress } from "../api/press.ts";
 
 const ROUND_KEY = "fyr.round";
 const NONE: ReadonlyMap<string, Thread> = new Map();
@@ -211,9 +212,10 @@ export function useRoundActions(
     if (!list.length) return;
     setRound((r) => r && list.reduce((x, m) => roundSent(x, m.item.key), r));
     const took: string[] = [];
+    const press = currentPress(); // V0.unlock-every-screen: every merge of the card is this press's
     for (const m of list) {
       const d = currentDecision(m.thread);
-      if (!d || !(await fromRound([m.thread.id], () => answers.mergeOne(m.thread.id, d)).catch(() => false))) continue;
+      if (!d || !(await withPress(press, () => fromRound([m.thread.id], () => answers.mergeOne(m.thread.id, d))).catch(() => false))) continue;
       took.push(m.item.key);
       setRound((r) => r && roundAnswered(r, m.item.key));
     }

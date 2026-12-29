@@ -393,6 +393,21 @@ try {
     await t.waitFor(`${mark} && !document.querySelector('.lockmk.open') && !document.querySelector('.lockmk-acts')`, `${size.name}: Lock now to close the lock and the front to answer it`);
     const after = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.lock)`);
     check(!after?.until, `${size.name}: the front says the device is locked again (${JSON.stringify(after)})`);
+    // V0.unlock-every-screen: a write pressed on a page opened straight on another screen than the inbox (on the phone no
+    // lock mark is drawn there) asks for the passkey, and goes through once the front took it.
+    await t.navigate(size.mobile ? `${u.origin}/?settings=hosts/laptop` : `${u.origin}/?dialog=settings&page=hosts/laptop`);
+    const tab = `[...document.querySelectorAll('[role=radio], [role=tab], button')].find((b) => /^Updates/.test(b.textContent.trim()))`;
+    await t.waitFor(tab, `${size.name}: the host's page to offer Updates`);
+    await t.evaluate(`${tab}.click()`);
+    const sw = `document.querySelector('[role=switch]:not(:disabled)')`;
+    await t.waitFor(sw, `${size.name}: a switch that writes to the host`);
+    const was = await t.evaluate(`${sw}.getAttribute('aria-checked')`);
+    if (size.mobile) check((await t.evaluate(`!document.querySelector('.lockmk')`)) === true, `${size.name}: the settings screen has no lock mark, which this checks`);
+    const [x, y] = await t.evaluate(`(() => { const b = ${sw}; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await t.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    await t.waitFor(`${sw}?.getAttribute('aria-checked') === ${JSON.stringify(was === "true" ? "false" : "true")}`, `${size.name}: the switch to change after the unlock`);
+    const open = await t.evaluate(`fetch('/api/front/state').then(r => r.json()).then(j => j.lock)`);
+    check(!!open?.until, `${size.name}: the press unlocked the device (${JSON.stringify(open)})`);
     await t.close();
   }));
 } catch (e) {
