@@ -43,15 +43,18 @@ var relinkFrames = []struct{ env, event, key string }{
 var relinkRead = []string{"actions", "profiles", "capabilities"}
 
 // relinkedLocked sends the clients what differs between was and what the front
-// holds of l now; the caller holds f.mu.
-func (f *Front) relinkedLocked(l *link, was held) {
-	if !f.sendMissedLocked(l, was) {
-		f.hub.DropAll() // each client opens its stream again and reads what differs
+// holds of l now; more threads are still to be read. It reports false when it
+// made the clients read again instead. The caller holds f.mu.
+func (f *Front) relinkedLocked(l *link, was held, more int) bool {
+	if f.sendMissedLocked(l, was, more) {
+		return true
 	}
+	f.hub.DropAll() // each client opens its stream again and reads what differs
+	return false
 }
 
 // sendMissedLocked reports false, with nothing sent, when frames cannot say it.
-func (f *Front) sendMissedLocked(l *link, was held) bool {
+func (f *Front) sendMissedLocked(l *link, was held, more int) bool {
 	for id := range was.raw {
 		if l.raw[id] == nil { // no frame says that a thread is gone
 			return false
@@ -64,11 +67,11 @@ func (f *Front) sendMissedLocked(l *link, was held) bool {
 	}
 	var moved []*threadDoc
 	for id, d := range l.raw {
-		if old := was.raw[id]; old == nil || old.rev != d.rev || old.state != d.state { // attention can move under the same rev
+		if old := was.raw[id]; old == nil || old.rev != d.rev || old.state != d.state {
 			moved = append(moved, d)
 		}
 	}
-	if len(moved) > maxRelinkThreads {
+	if len(moved)+more > maxRelinkThreads {
 		return false
 	}
 	// Projects first: a new thread may name a new one.
@@ -87,14 +90,7 @@ func (f *Front) sendMissedLocked(l *link, was held) bool {
 		f.sendLocked(l, stream.FrameProject, map[string]any{"id": id, "deleted": true})
 	}
 	for _, d := range moved {
-		m := d.m()
-		if m == nil {
-			continue
-		}
-		m["host"] = f.idOfLocked(l)
-		if b, err := json.Marshal(m); err == nil {
-			f.hub.PublishThread(b, m)
-		}
+		f.sendThreadLocked(l, d)
 	}
 	for _, x := range relinkFrames {
 		v := l.env[x.env]

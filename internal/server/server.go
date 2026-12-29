@@ -421,6 +421,10 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			ids = ids[:api.MaxStateIDs]
 		}
 		threads = s.Engine.ThreadsByID(ids, false) // a cold thread as its row
+		if q.Get("only") == "threads" {            // V0.front-delta-sync: a batch without the rest of the state
+			api.WriteJSON(w, 200, map[string]any{"now": time.Now().UTC(), "partial": true, "threads": threads})
+			return
+		}
 	default:
 		threads = s.Engine.Snapshot()
 		// ?since=REV lists only threads changed after REV (revs grow

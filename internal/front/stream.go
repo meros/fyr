@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/meros/fyr/internal/stream"
@@ -163,12 +164,27 @@ func (f *Front) session(ctx context.Context, l *link) error {
 	if err != nil {
 		return err
 	}
-	f.load(l, st)
+	// The settled threads that differ come beside the live stream. A batch that
+	// fails ends the session, and the next one goes on from what is kept.
+	tell := f.loadRead(l, st)
+	var restErr error
+	var rest sync.WaitGroup
+	defer func() { cancel(); rest.Wait() }()
+	rest.Go(func() {
+		if restErr = f.readRest(ctx, l, st, tell); restErr != nil {
+			cancel()
+		}
+	})
 	// The host patches against what it sent on this connection.
 	conn := map[string]map[string]any{}
 	for {
 		ev, data, err := next()
 		if err != nil {
+			cancel()
+			rest.Wait()
+			if restErr != nil && !errors.Is(restErr, context.Canceled) {
+				return restErr
+			}
 			return err
 		}
 		f.apply(ctx, l, conn, ev, data)
@@ -192,22 +208,6 @@ func (f *Front) get(ctx context.Context, l *link, path string, v any) error {
 	return dec.Decode(v)
 }
 
-// getState reads the host's whole state, its threads kept as JSON.
-func (f *Front) getState(ctx context.Context, l *link) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, hostReadTimeout)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", l.base.String()+"/api/state", nil)
-	resp, err := l.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("/api/state: %s", resp.Status)
-	}
-	return decodeState(resp.Body)
-}
-
 func decode(b []byte) (map[string]any, error) {
 	var m map[string]any
 	dec := json.NewDecoder(bytes.NewReader(b))
@@ -229,8 +229,14 @@ func revOf(m map[string]any) int64 {
 	return 0
 }
 
-// load takes a host's whole state after (re)connecting.
-func (f *Front) load(l *link, st map[string]any) {
+// load takes a host's whole state.
+func (f *Front) load(l *link, st map[string]any) { f.loadRead(l, snapshot{st: st}) }
+
+// loadRead takes a host's state after (re)connecting: the host is online. It
+// reports that the clients still hold the older threads and were sent what
+// differs, so that they need the threads in s.rest too.
+func (f *Front) loadRead(l *link, s snapshot) (tell bool) {
+	st := s.st
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	was, relinked := held{l.raw, l.projects, l.env}, l.online // V0.front-relink
@@ -243,22 +249,20 @@ func (f *Front) load(l *link, st map[string]any) {
 	goals := l.goals
 	l.setEnv(env)
 	f.pinLocked(l)
-	raw := threadDocs(st)
-	for id, d := range raw {
-		old := l.raw[id]
-		switch {
-		case old == nil:
-		case old.rev > d.rev:
+	var raw map[string]*threadDoc
+	if s.index != nil { // its threads are kept already (keepRead)
+		raw = s.threadsLocked(l)
+		was.raw = s.was
+	} else {
+		raw = threadDocs(st)
+		for id, d := range raw {
 			// a stalled host's state is loaded beside its live
 			// stream; a newer frame taken meanwhile is kept.
-			raw[id] = old
-		case d.rev > old.rev && f.opt.Push != nil:
-			// a thread whose attention changed while the front was
-			// not following the host (an outage, a front restart) still
-			// notifies.
-			prev, next := old.m(), d.m()
-			f.noticeLocked(l, prev, next)
-			f.deployLocked(l, prev, next)
+			if old := l.raw[id]; old != nil && old.rev > d.rev {
+				raw[id] = old
+			} else {
+				f.returnedLocked(l, old, d)
+			}
 		}
 	}
 	l.raw = raw
@@ -293,8 +297,9 @@ func (f *Front) load(l *link, st map[string]any) {
 	f.publishGroupsLocked()
 	f.publishHostsLocked()
 	if relinked { // it never showed as offline: no client reads its state again
-		f.relinkedLocked(l, was)
+		return f.relinkedLocked(l, was, len(s.rest))
 	}
+	return false
 }
 
 func (f *Front) stampProject(l *link, p map[string]any) map[string]any {
