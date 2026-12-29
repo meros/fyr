@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/proc"
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 // sweepRepo is a repository with an origin, .env and node_modules ignored.
@@ -136,9 +137,7 @@ func TestWorktreeSweepRestoreMakesARemovedWorktreeAgain(t *testing.T) {
 
 	hook := filepath.Join(runGit(t, repo, "rev-parse", "--absolute-git-dir"), "hooks", "post-checkout")
 	os.MkdirAll(filepath.Dir(hook), 0o755)
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho \"$FYR_PLACED\" >placed\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, hook, "#!/bin/sh\necho \"$FYR_PLACED\" >placed\n")
 	tp.Place = func(ctx context.Context) context.Context {
 		return proc.WithWrap(ctx, func() []string { return []string{"env", "FYR_PLACED=yes"} })
 	}
