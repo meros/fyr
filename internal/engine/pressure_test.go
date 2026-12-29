@@ -28,7 +28,8 @@ func (p *pressure) get() (bool, string) {
 	return false, ""
 }
 
-// slowStart: the fake answers initialize after the ms in the returned file.
+// slowStart: the fake answers initialize after the ms in the returned file,
+// or, with "hold", not before the test calls answerNow on that file.
 func slowStart(t *testing.T, ms string, init, maxWait time.Duration, p *pressure) (func(*agent.Config), string) {
 	f := filepath.Join(t.TempDir(), "init-delay")
 	os.WriteFile(f, []byte(ms), 0o600)
@@ -40,13 +41,24 @@ func slowStart(t *testing.T, ms string, init, maxWait time.Duration, p *pressure
 	}, f
 }
 
+// answerNow lets a fake that slowStart holds answer initialize.
+func answerNow(t *testing.T, file string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte("0"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // (1): a start slower than the initialize deadline goes on while the host
 // thrashes, and the thread says it waits for the machine, not a failure.
+//
+// The start is held until the test has seen the wait: a start that ends by
+// itself can be over before a busy host lets the test look (V0.start-wait-flakes).
 func TestSlowStartWaitsUnderPressure(t *testing.T) {
 	t.Parallel()
 	p := &pressure{}
 	p.on.Store(true)
-	opt, _ := slowStart(t, "1200", 300*time.Millisecond, 10*time.Second, p)
+	opt, f := slowStart(t, "hold", 300*time.Millisecond, time.Minute, p)
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, opt)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hello"})
@@ -54,6 +66,7 @@ func TestSlowStartWaitsUnderPressure(t *testing.T) {
 	h.wait(id, "waiting for the machine", func(th core.Thread, a core.Attention) bool {
 		return th.MachineWait != nil && th.MachineWait.Why == "memory pressure"
 	})
+	answerNow(t, f)
 	th := h.wait(id, "answered", func(th core.Thread, _ core.Attention) bool {
 		return !th.Running && strings.HasPrefix(th.Summary, "echo:")
 	})
@@ -65,7 +78,7 @@ func TestSlowStartWaitsUnderPressure(t *testing.T) {
 // (1): on a calm host the deadline holds as before: the start fails.
 func TestSlowStartFailsOnCalmHost(t *testing.T) {
 	t.Parallel()
-	opt, _ := slowStart(t, "1200", 300*time.Millisecond, 10*time.Second, &pressure{})
+	opt, _ := slowStart(t, "hold", 300*time.Millisecond, 10*time.Second, &pressure{})
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, opt)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hello"})
@@ -196,7 +209,7 @@ func TestMessageShowsWhileStartWaits(t *testing.T) {
 	t.Parallel()
 	p := &pressure{}
 	p.on.Store(true)
-	opt, _ := slowStart(t, "1500", 300*time.Millisecond, 10*time.Second, p)
+	opt, f := slowStart(t, "hold", 300*time.Millisecond, time.Minute, p)
 	dir := t.TempDir()
 	h := startHarnessWith(t, dir, filepath.Join(dir, "fyr.db"), time.Minute, nil, nil, opt)
 	r := h.cmd("thread.create", "", core.Args{"cwd": h.dir, "text": "hello"})
@@ -217,6 +230,7 @@ func TestMessageShowsWhileStartWaits(t *testing.T) {
 	if users != 1 {
 		t.Fatalf("%d user events while waiting, want 1", users)
 	}
+	answerNow(t, f)
 	h.wait(id, "answered", func(th core.Thread, _ core.Attention) bool {
 		return !th.Running && strings.HasPrefix(th.Summary, "echo:")
 	})
