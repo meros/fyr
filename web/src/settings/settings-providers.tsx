@@ -22,6 +22,7 @@ import { type Run, type Data, type AllSettings } from "./settings-load.ts";
 import { KeyRow, LoginGroup } from "./settings-provider-login.tsx";
 import { ModelsGroup } from "./settings-provider-models.tsx";
 import { McpGroup } from "./settings-provider-mcp.tsx";
+import { hostWords, type ProviderAccount } from "../features/providers/provider-links.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
 // ---- Providers ----
@@ -88,7 +89,7 @@ export function ProviderBadge({ p, host, online }: { p: ProviderDTO; host: strin
   return <span class={`pst${online ? ` ${p.status}` : ""}`}>{quota && p.status === "ready" ? CARD_WORD[cardState(quota)] : STATUS_TEXT[p.status]}</span>;
 }
 
-export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
+export function ProvidersPage({ d, go, accountOn }: { d: Data; go(r: PageRef): void; /** decision 0056: the account a provider of this host is linked in; it has its row above the host tabs */ accountOn(id: string): ProviderAccount | undefined }) {
   const quotas = useQuotas();
   const [more, setMore] = useState(false);
   const env = useSet();
@@ -115,6 +116,27 @@ export function ProvidersPage({ d, go }: { d: Data; go(r: PageRef): void }) {
           how="A project's defaults are on its page (Projects, a project, New threads). When its project names none, a new thread starts on what you picked last on this device; when there is no such pick either, on the first provider here that is ready, with its ★ model."
         >
           {d.providers.map((x) => {
+            const a = accountOn(x.id);
+            if (a)
+              // V0.provider-link-settings: a pointer to the account's one row, not a second one. A login that is missing
+              // on this host shows here too: the tab's count is of this host.
+              return (
+                <Row
+                  key={x.id}
+                  onClick={() => go(d.ref(x.id))}
+                  data={{ sub: subKey(d.ref(x.id)) }}
+                  class="prow plink"
+                  title={x.name}
+                  ell
+                  desc={`Listed above, with ${hostWords(a.members.filter((m) => m.hostId !== d.host.id).map((m) => m.host))}`}
+                  end={
+                    <>
+                      {x.status !== "ready" && <ProviderBadge p={x} host={d.host.name} online={d.host.online} />}
+                      <span class="chev"><Chevron /></span>
+                    </>
+                  }
+                />
+              );
             const q = quotaFor(quotas, x.id, d.host.name || undefined);
             return (
               <Row
@@ -316,6 +338,8 @@ export function ProviderPage({
   clockKnown,
   go,
   onRemoved,
+  hosts,
+  linkRow,
 }: {
   p: ProviderDTO;
   host: string;
@@ -327,6 +351,10 @@ export function ProviderPage({
   clockKnown: boolean;
   go(r: PageRef): void;
   onRemoved(): void;
+  /** decision 0056: the hosts of its linked account, first on the page */
+  hosts?: ComponentChildren;
+  /** linking it with the same account on another host */
+  linkRow?: ComponentChildren;
 }) {
   const quota = quotaFor(useQuotas(), p.id, host || undefined);
   const ask = useAsk();
@@ -335,6 +363,7 @@ export function ProviderPage({
   const [removing, setRemoving] = useState(false);
   return (
     <>
+      {hosts}
       {p.kind === "endpoint" ? (
         <Group title="API key">
           <KeyRow p={p} run={run} />
@@ -348,6 +377,7 @@ export function ProviderPage({
       <Group title="Quota" class="usage">
         <Row title={quota ? <QuotaLine q={quota} name={p.name} bare /> : "No reading yet"} desc={usageLine(p)} />
       </Group>
+      {linkRow}
       <Group danger title="Remove">
         <Row
           title="Remove provider"

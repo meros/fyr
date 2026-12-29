@@ -3,20 +3,20 @@
 // here.
 import type { HostId } from "../../state/hostid.ts";
 import type { Profile } from "../../state/types/project.ts";
-import type { HostInfo, HostProfiles } from "../hosts/hosts.ts";
+import type { HostInfo } from "../hosts/hosts.ts";
 import { hasData, type Quota, type QuotaMember } from "./quota.ts";
 
-export interface AccountMember {
+export interface AccountMember<P = Profile> {
   hostId: HostId;
   /** its host's name; the id when the front does not list the host */
   host: string;
-  p: Profile;
+  p: P;
 }
 
-export interface LinkedAccount {
+export interface LinkedAccount<P = Profile> {
   link: string;
   /** one per host, in the owner's host order; at least two */
-  members: AccountMember[];
+  members: AccountMember<P>[];
   /** the members that can say whose login they hold agree. When they do not, somebody signed in to another account
    *  since: each member then stands alone, as if it had no link, until they agree again or the owner unlinks */
   same: boolean;
@@ -24,10 +24,10 @@ export interface LinkedAccount {
 
 /** Every link with members on two or more hosts, in the owner's host order. A link with one member is a plain
  *  provider. */
-export function linkedAccounts(byHost: HostProfiles, hosts: readonly Pick<HostInfo, "id" | "name">[] = []): LinkedAccount[] {
+export function linkedAccounts<P extends Pick<Profile, "id" | "link" | "loginId"> = Profile>(byHost: Record<string, readonly P[]>, hosts: readonly Pick<HostInfo, "id" | "name">[] = []): LinkedAccount<P>[] {
   const names = new Map(hosts.flatMap((h) => (h.id ? [[h.id as string, h.name] as const] : [])));
   const order = [...names.keys(), ...Object.keys(byHost).filter((id) => !names.has(id))];
-  const links = new Map<string, AccountMember[]>();
+  const links = new Map<string, AccountMember<P>[]>();
   for (const id of order)
     for (const p of byHost[id] ?? []) if (p.link) links.set(p.link, [...(links.get(p.link) ?? []), { hostId: id as HostId, host: names.get(id) ?? id, p }]);
   return [...links]
@@ -36,7 +36,7 @@ export function linkedAccounts(byHost: HostProfiles, hosts: readonly Pick<HostIn
 }
 
 /** The account a host's provider is a member of; none when it stands alone. */
-export function accountOf(accounts: readonly LinkedAccount[], host: HostId | undefined, profile: string): LinkedAccount | undefined {
+export function accountOf<P extends { id: string }>(accounts: readonly LinkedAccount<P>[], host: HostId | undefined, profile: string): LinkedAccount<P> | undefined {
   return accounts.find((a) => a.same && a.members.some((m) => m.hostId === host && m.p.id === profile));
 }
 

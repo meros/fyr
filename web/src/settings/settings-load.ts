@@ -15,6 +15,7 @@ import {
 } from "../features/providers/providers.ts";
 import { type SettingsProps } from "./settings-types.ts";
 import { failed, type Result } from "../api/contract.ts";
+import { linkFailure } from "../features/providers/provider-links.ts";
 
 export type Run = (action: string, args: Record<string, unknown>) => Promise<string | null>;
 
@@ -250,10 +251,26 @@ export function useSettingsData(p: SettingsProps, saved: () => void) {
     };
   };
   const all = hosts.map(of);
+  /** Decision 0056: links or unlinks providers of several hosts. The front writes each host's own record, so every
+   *  host's list is read again; a link only some hosts stored says which ones did not. */
+  const linkCommand = async (action: "front.providerLink" | "front.providerUnlink", args: Record<string, unknown>): Promise<string | null> => {
+    const r = await api.frontCommand(action, args);
+    const e = r.ok ? linkFailure(r.result, hosts) : (r.error ?? "Could not save the change.");
+    if (!e) saved();
+    await Promise.all(hosts.filter((h) => h.id && h.online).map((h) => loadProviders(h.name)));
+    p.onChanged?.();
+    return e;
+  };
   /** The part a sub-page belongs to: its host's (the one part of a front with one host has no name); none for a host
    *  that is not one of the parts. */
   const at = (host: string | undefined) => all.find((d) => d.host.name === (host ?? "")) ?? (!host && all.length === 1 ? all[0] : undefined);
-  return { all, at, grouped: hosts.length > 1 };
+  return {
+    all,
+    at,
+    grouped: hosts.length > 1,
+    linkProviders: (refs: string[]) => linkCommand("front.providerLink", { refs }),
+    unlinkProvider: (ref: string) => linkCommand("front.providerUnlink", { ref }),
+  };
 }
 export type AllSettings = ReturnType<typeof useSettingsData>;
 export type Data = AllSettings["all"][number];
