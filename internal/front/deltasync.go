@@ -145,6 +145,7 @@ func (f *Front) keepRead(l *link, docs, was map[string]*threadDoc, tell bool) {
 	for id, d := range docs {
 		old := l.raw[id]
 		if old != nil && old != was[id] && old.rev >= d.rev {
+			delete(l.unread, id)
 			continue
 		}
 		f.returnedLocked(l, old, d)
@@ -152,6 +153,7 @@ func (f *Front) keepRead(l *link, docs, was map[string]*threadDoc, tell bool) {
 			l.raw = map[string]*threadDoc{}
 		}
 		l.raw[id] = d
+		delete(l.unread, id)
 		l.dirty = true
 		if tell {
 			f.sendThreadLocked(l, d)

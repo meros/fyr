@@ -8,6 +8,8 @@
 
 (1) **The front sends what differs** between what it held and the new snapshot, as the frames the host would have sent: the threads whose `rev` or attention moved, the projects (also a deleted one), goals, stacks, live slots, trains, provider policies, a deploy and a stall. The marks, the project groups and the hosts already had their frames.
 
+*Amended by V0.front-live-copy: providers have a frame now.*
+
 (2) **What a frame cannot say ends the clients' streams:** a thread that is gone, other providers, actions or capabilities, or more than 200 changed threads (a client's queue holds 512 frames). Each client opens its stream again and reads the threads that differ, as after a drop of its own. A drop that short does not show.
 
 (3) **A host that did show as offline** sends none of this: its return makes the clients read its state, as before.

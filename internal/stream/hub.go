@@ -41,6 +41,8 @@ const (
 	// FrameFreeze is the owner's freeze of all work on the host.
 	FrameFreeze = "freeze"
 	FrameEvent  = "event"
+	// FrameProfiles are a host's providers, the whole list; a front sends it.
+	FrameProfiles = "profiles"
 )
 
 // Frame is one Server-Sent Event.

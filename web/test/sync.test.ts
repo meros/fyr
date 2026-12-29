@@ -43,6 +43,19 @@ test("the stored copy draws at once; a changed thread is read in a batch, a drop
   assert.ok(pruned.length === 1 && !pruned[0].has(`${H}/gone`), "the dropped thread's timeline goes");
 });
 
+test("a batch with only threads leaves the rest of the state as the index gave it", async () => {
+  const { store, saved } = fakeStore(null);
+  const profiles = [{ id: "claude" }] as unknown as StateDTO["profiles"];
+  const reads: SyncReads = {
+    index: async () => ({ ok: true, data: { ...state([]), profiles, index: [{ id: "a", rev: 1 }] } }),
+    batch: async () => ({ threads: [thread("a", "done", "needs", { rev: 1 })], partial: true }),
+  };
+  const snap = await syncHosts(front, reads, { current: () => true, progress: () => {} }, store);
+  assert.deepEqual(snap.states[H].profiles.map((p) => p.id), ["claude"]);
+  assert.equal(snap.states[H].threads.length, 1);
+  assert.deepEqual(saved.at(-1)?.profiles, profiles, "also in the stored copy");
+});
+
 test("a newer connection stops the backfill; a host that cannot be read is listed with no records", async () => {
   const { store, saved } = fakeStore(state([thread("x", "seen", "seen", { rev: 1 })]));
   let live = true;

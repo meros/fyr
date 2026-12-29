@@ -391,7 +391,7 @@ func (p *phone) load(ctx context.Context) {
 			p.mu.Unlock()
 			for ids := range slices.Chunk(want, 40) {
 				time.Sleep(30 * time.Millisecond)
-				b, err := p.get(ctx, "/api/h/"+id+"/state?ids="+strings.Join(ids, ","))
+				b, err := p.get(ctx, "/api/h/"+id+"/state?only=threads&ids="+strings.Join(ids, ","))
 				if err != nil {
 					return
 				}

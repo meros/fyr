@@ -35,12 +35,13 @@ var relinkFrames = []struct{ env, event, key string }{
 	{"groupProviders", stream.FrameGroupProviders, "groupProviders"},
 	{stream.FrameDeploy, stream.FrameDeploy, ""},
 	{"stall", stream.FrameStall, ""},
+	{"profiles", stream.FrameProfiles, "profiles"},
 }
 
 // relinkRead are the parts no frame carries: a change of one makes the clients
 // read again. The rest of the state goes out with the front's own frames (hosts,
 // hostMarks, projectGroups).
-var relinkRead = []string{"actions", "profiles", "capabilities"}
+var relinkRead = []string{"actions", "capabilities"}
 
 // relinkedLocked sends the clients what differs between was and what the front
 // holds of l now; more threads are still to be read. It reports false when it

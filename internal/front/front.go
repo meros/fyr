@@ -208,10 +208,15 @@ type link struct {
 	ctx     context.Context
 	probing atomic.Bool
 
-	raw      map[string]*threadDoc // the host's thread DTOs, host revs
-	projects []map[string]any
-	env      map[string]any  // the rest of the host's state: actions, profiles, deploy, user, host
-	goals    []core.GoalView // env["goals"], read for the pushes
+	raw map[string]*threadDoc // the host's thread DTOs, host revs
+	// unread are the threads whose copy in raw is older than the host's index
+	// said, or missing: still to be read (V0.front-live-copy).
+	unread map[string]bool
+	// profilesAt is when the host's providers were last asked for.
+	profilesAt time.Time
+	projects   []map[string]any
+	env        map[string]any  // the rest of the host's state: actions, profiles, deploy, user, host
+	goals      []core.GoalView // env["goals"], read for the pushes
 	// reported is the name the host reports (env["host"]), kept apart so
 	// name() needs no lock: the proxy's error handler calls it (#40).
 	reported atomic.Pointer[string]
