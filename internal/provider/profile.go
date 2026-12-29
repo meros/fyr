@@ -52,6 +52,10 @@ type Profile struct {
 	Projects []string `json:"projects,omitempty"`
 	// Groups: the provider is offered to projects in these group ids (decision 0047).
 	Groups []string `json:"groups,omitempty"`
+	// Link: the record's link with the same account on other hosts; LoginID
+	// tells whether two logins are one account (decision 0056).
+	Link    string `json:"link,omitempty"`
+	LoginID string `json:"loginId,omitempty"`
 }
 
 // DefaultProfile is the id of the profile a thread runs on when it names

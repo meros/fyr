@@ -35,7 +35,9 @@
       ],
       "groups": [
         "x"
-      ]
+      ],
+      "link": "x",
+      "loginId": "x"
     }
   ],
   "nullable": [
@@ -54,7 +56,9 @@
     "[].modelCaps[].efforts",
     "[].defaultEffort",
     "[].projects",
-    "[].groups"
+    "[].groups",
+    "[].link",
+    "[].loginId"
   ],
   "zero": null
 }

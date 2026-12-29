@@ -73,6 +73,10 @@ type Provider struct {
 	// Groups limits the provider to projects in these group ids (decision 0047);
 	// combined with Projects (union), empty with empty Projects offers it to all.
 	Groups []string `json:"groups,omitempty"`
+	// Link joins this record with the records of the same account on other
+	// hosts (decision 0056); "" is a provider on this host alone. A front
+	// writes it, at most one record of a link per host.
+	Link string `json:"link,omitempty"`
 	// QuotaKind: "" picks by auth and endpoint.
 	QuotaKind string `json:"quotaKind,omitempty"`
 	// Imported: where an imported provider came from ("" when made here).
@@ -238,7 +242,7 @@ func (p Provider) Profile(key func() (string, error), permissionMode string) Pro
 	return Profile{ID: p.ID, Name: p.Name, Binary: p.binary(), Color: p.Color, Models: ids, DefaultModel: def,
 		PermissionMode: permissionMode, Quota: p.quotaSpec(), ConfigDir: p.Auth.ConfigDir,
 		CLI: p.CLI, AuthKind: string(p.Auth.Kind), Auth: p.Auth, Endpoint: p.Endpoint, Key: key, KeyRequired: p.Auth.Kind == cli.APIKey || p.TokenLogin,
-		ModelCaps: p.Models, DefaultEffort: p.DefaultEffort, Projects: p.Projects, Groups: p.Groups}
+		ModelCaps: p.Models, DefaultEffort: p.DefaultEffort, Projects: p.Projects, Groups: p.Groups, Link: p.Link}
 }
 
 // modelsFor gives each id its name and effort levels: the catalog's, else a known model of the adapter; other ids get none.

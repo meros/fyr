@@ -29,9 +29,14 @@ const (
 // KindRefreshModels asks a provider for its models now.
 const KindRefreshModels = "provider.refreshModels"
 
+// KindProviderLink sets or clears a provider's link (decision 0056): args
+// {id, link}. A kind of its own, not an argument of provider.update: an older
+// host ignores an argument it does not know and would answer OK.
+const KindProviderLink = "provider.link"
+
 // ProviderKinds are the provider registry's commands (3.16).
 var ProviderKinds = []string{"provider.import", "provider.create", "provider.update", "provider.setKey",
-	"provider.login", "provider.loginCode", "provider.loginCancel", "provider.delete", KindRefreshModels,
+	"provider.login", "provider.loginCode", "provider.loginCancel", "provider.delete", KindRefreshModels, KindProviderLink,
 	// the provider's MCP servers.
 	"provider.mcpList", "provider.mcpAdd", "provider.mcpRemove", "provider.mcpLogin", "provider.mcpLoginCode",
 	"provider.mcpLoginCancel", "provider.mcpLogout"}

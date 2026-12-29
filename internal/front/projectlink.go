@@ -15,6 +15,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/core/hostkinds"
 	"github.com/meros/fyr/internal/principal"
 )
 
@@ -72,7 +73,7 @@ func (f *Front) projectAtLocked(ref string) (linkTarget, int, error) {
 	return linkTarget{}, 404, fmt.Errorf("this front follows no host %s", host)
 }
 
-// hostCommand runs one project command on a host.
+// hostCommand runs one project or provider command on a host.
 func (f *Front) hostCommand(ctx context.Context, l *link, actor principal.Principal, origin, action, commandID string, args map[string]any) (map[string]any, error) {
 	body, _ := json.Marshal(map[string]any{"commandId": commandID, "action": action, "args": args})
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
@@ -99,7 +100,11 @@ func (f *Front) hostCommand(ctx context.Context, l *link, actor principal.Princi
 		return r.Result, nil
 	}
 	if strings.HasPrefix(r.Error, "unknown action") {
-		return nil, fmt.Errorf("%s needs an update of Fyr to link projects", l.name())
+		what := "projects"
+		if action == hostkinds.KindProviderLink {
+			what = "providers"
+		}
+		return nil, fmt.Errorf("%s needs an update of Fyr to link %s", l.name(), what)
 	}
 	if r.Error == "" {
 		r.Error = resp.Status
