@@ -42,6 +42,9 @@ export { shownHereFor };
 import { type AllSettings, useSettingsData } from "./settings-load.ts";
 import { countsFrom, noteSetup, publishCounts, settingsOpened, setupAge, useKnown } from "./settings-count.ts";
 import { EMPTY_FORM } from "../features/providers/providers.ts";
+import { accountOf } from "../features/providers/linked.ts";
+import { hostWords, providerAccounts, providerCount } from "../features/providers/provider-links.ts";
+import { AccountHosts, LinkedProviders, LinkProvider } from "./settings-provider-link.tsx";
 import { UsagePage } from "./settings-usage.tsx";
 import { ThemePicker } from "../ui/ThemePicker.tsx";
 import { Button, cx } from "../ui/index.ts";
@@ -135,11 +138,12 @@ export function Settings(p: SettingsProps) {
     if (p.at?.page === "hosts" && !p.at.sub && p.at.focus && shownFirst) (p.replace ?? p.go)({ page: "hosts", sub: shownFirst.name, focus: p.at.focus });
   }, [p.at?.page, p.at?.sub, p.at?.focus, shownFirst?.name]);
   /* eslint-enable react-hooks/exhaustive-deps */
+  const accounts = providerAccounts(read);
   const summaries: Record<PageId, string> = {
     device: deviceSummary(p.device.push, p.device.theme, hiddenCount(p.device.hidden)),
     devices: devicesSummary(auth.s),
     hosts: hostsSummary(p.hosts, counts.pages.hosts),
-    providers: providersSummary(provs, blocked, read.some((d) => d.providers === null && !!d.provErr)),
+    providers: providersSummary(provs, blocked, read.some((d) => d.providers === null && !!d.provErr), providerCount(provs?.length ?? 0, accounts)),
     projects: projectsSummary(settingsProjects(p.projects).length, counts.pages.projects),
     usage: "Quotas, tokens and pace", // V0.usage-page, V0.usage-quota: read only when the page opens
   };
@@ -366,11 +370,14 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
       if (d && at.sub) {
         const x = d.providers?.find((y) => y.id === at.sub);
         const note = readOnlyNote(d.host, d.readAt, p.now);
+        const linked = x?.link ? providerAccounts(s.all).find((a) => a.link === x.link) : undefined;
+        // another member takes this page's place, so Back still goes to the list
+        const open = (r: PageRef) => (p.replace ?? go)(r);
         return {
           title: x?.name ?? "Provider",
           parent: "Providers",
           end: x && <ProviderBadge p={x} host={d.host.name} online={d.host.online} />,
-          lede: on ? `On ${on}.` : undefined,
+          lede: linked?.same ? `On ${hostWords(linked.members.map((m) => m.host))}. The login, models and settings below are ${on}'s.` : on ? `On ${on}.` : undefined,
           body: (
             <HostEnv d={d}>
               {note && x && <div class="note hnote">{note}</div>}
@@ -398,6 +405,8 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
                   clockKnown={p.clockKnown ?? true}
                   go={go}
                   onRemoved={() => go({ page: "providers" })}
+                  hosts={linked && <AccountHosts account={linked} here={d} s={s} open={open} />}
+                  linkRow={s.grouped && <LinkProvider p={x} here={d} s={s} />}
                 />
               ) : d.providers === null && !d.provErr ? (
                 <Skeleton rows={4} />
@@ -425,14 +434,17 @@ function pageView(at: PageRef, p: SettingsProps, s: AllSettings, ui: PageUi, aut
         ),
         lede: s.grouped ? "The logins and API endpoints threads run on, each host with its own." : "The logins and API endpoints threads run on.",
         body: (
-          <HostParts
-            s={s}
-            now={p.now}
-            picked={ui.hostPick}
-            onPick={ui.setHostPick}
-            badge={(d) => ui.counts.tabs.providers[d.host.name] ?? 0}
-            part={(d) => <ProvidersPage d={d} go={go} />}
-          />
+          <>
+            {s.grouped && <LinkedProviders s={s} go={go} />}
+            <HostParts
+              s={s}
+              now={p.now}
+              picked={ui.hostPick}
+              onPick={ui.setHostPick}
+              badge={(d) => ui.counts.tabs.providers[d.host.name] ?? 0}
+              part={(d) => <ProvidersPage d={d} go={go} accountOn={(id) => (s.grouped ? accountOf(providerAccounts(s.all), d.host.id, id) : undefined)} />}
+            />
+          </>
         ),
       };
     }

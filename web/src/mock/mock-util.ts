@@ -19,11 +19,15 @@ export function railNow(real: number): number {
  *  with a queue of heavy jobs) with the same six, the case the status page is judged with. */
 export const MOCK_FLEET = mockParam("fleet") ?? "";
 /** Decision 0056, ?linked=1 with ?hosts=2: desk's and lab's Claude are one linked account. "long" gives it a long name on
- *  desk; "differ" says the two are signed in to different accounts. */
+ *  desk; "differ" says the two are signed in to different accounts; "login" has lab's login gone; "offer" has one account
+ *  that is not linked, and "fail" the same with a lab that does not store the link. */
 export const MOCK_LINKED = mockParam("linked") ?? "";
-export function mockLinked<P extends { id: string; name: string }>(host: "desk" | "lab", list: P[]): P[] {
-  if (!MOCK_LINKED) return list;
+/** The links, by "<host>/<provider id>"; front.providerLink and front.providerUnlink change them. */
+export const mockLinks = new Map<string, string>(MOCK_LINKED && MOCK_LINKED !== "offer" && MOCK_LINKED !== "fail" ? [["desk/claude", "l_00000000000000c1"], ["lab/claude", "l_00000000000000c1"]] : []);
+export function mockLinked<P extends { id: string; name: string }>(host: string, list: P[]): P[] {
+  if (!MOCK_LINKED && !mockLinks.size) return list;
   const loginId = MOCK_LINKED === "differ" && host === "lab" ? "u_00000000000000b2" : "u_00000000000000a1";
-  return list.map((p) => (p.id !== "claude" ? p : { ...p, link: "l_00000000000000c1", loginId, ...(MOCK_LINKED === "long" && host === "desk" ? { name: "Claude (acme platform infrastructure and tooling)" } : {}) }));
+  const link = (id: string) => (mockLinks.has(`${host}/${id}`) ? { link: mockLinks.get(`${host}/${id}`) } : {});
+  return list.map((p) => (p.id !== "claude" || !MOCK_LINKED || (host !== "desk" && host !== "lab") ? { ...p, ...link(p.id) } : { ...p, ...link(p.id), ...(MOCK_LINKED === "login" && host === "lab" ? { status: "needs-login" } : { loginId }), ...(MOCK_LINKED === "long" && host === "desk" ? { name: "Claude (acme platform infrastructure and tooling)" } : {}) }));
 }
 export const MOCK_HOSTS = mockParam("hosts") === "2" || MOCK_FLEET === "3";

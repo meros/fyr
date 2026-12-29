@@ -25,7 +25,7 @@ import { mockGoals } from "./mock-goals.ts";
 import { asHostId, type HostId } from "../state/hostid.ts";
 import { baseName } from "../features/projects/paths.ts";
 import { mockUsage, mockUsageQuota } from "./mock-usage.ts";
-import { MOCK_FLEET, MOCK_HOSTS, mockParam } from "./mock-util.ts";
+import { MOCK_FLEET, MOCK_HOSTS, MOCK_LINKED, mockLinked, mockLinks, mockParam } from "./mock-util.ts";
 import { setRootReader } from "../features/hosts/root-host.ts";
 import { mockLockedFront } from "./mock-lock.ts";
 import { mockRootKeys, mockRootReader, mockRootSend } from "./mock-root.ts";
@@ -447,6 +447,23 @@ export function createMockApi(scenario: string): Api {
         for (const r of refs) server.command(newCommandId(), "project.link", undefined, { id: r.slice(r.indexOf("/") + 1), link });
         return { ok: true, result: { link, stored: refs, failed: [] } };
       }
+      // Decision 0056: the same for providers, by "<host id>/<provider id>".
+      if (action === "front.providerLink" || action === "front.providerUnlink") {
+        const at = (r: string) => ({ hostId: r.slice(0, r.indexOf("/")), key: `${nameOf(r.slice(0, r.indexOf("/")))}${r.slice(r.indexOf("/"))}` });
+        if (action === "front.providerUnlink") {
+          const { key } = at(String(args?.ref ?? ""));
+          const link = mockLinks.get(key);
+          mockLinks.delete(key);
+          const rest = [...mockLinks].filter(([, l]) => l === link);
+          if (rest.length === 1) mockLinks.delete(rest[0][0]);
+          return { ok: true, result: { ref: args?.ref } };
+        }
+        const refs = ((args?.refs as string[]) ?? []).map(at);
+        const link = refs.map((r) => mockLinks.get(r.key)).find(Boolean) ?? "l_00000000000000c2";
+        const bad = refs.filter((r) => MOCK_LINKED === "fail" && r.key.startsWith("lab/"));
+        for (const r of refs) if (!bad.includes(r)) mockLinks.set(r.key, link);
+        return { ok: true, result: { link, stored: refs.filter((r) => !bad.includes(r)).map((r) => r.hostId), failed: bad.map((r) => ({ host: r.hostId, error: "lab needs an update of Fyr to link providers" })) } };
+      }
       if (action === "front.projectAdd") {
         const from = String(args?.ref ?? "");
         const source = server.state().projects.find((p) => p.id === from.slice(from.indexOf("/") + 1));
@@ -566,7 +583,7 @@ export function createMockApi(scenario: string): Api {
     async providers(host) {
       return read(nameOf(host), (h) => {
         if (providersMode === "fail" && h === desk) throw new Error("desk did not answer in 10 s");
-        return h.providers.list();
+        return mockLinked(nameOf(host) || "desk", h.providers.list());
       });
     },
     async providersFound(host) {
