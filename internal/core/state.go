@@ -108,7 +108,7 @@ func stateChanges(b *strings.Builder, t *Thread, cs []Change, now time.Time) {
 	}
 	b.WriteString("changes:\n")
 	for _, c := range cs {
-		fmt.Fprintf(b, "- %s %q %s · %s", c.ID, c.Title, c.Kind, c.Phase)
+		fmt.Fprintf(b, "- %s %q %s · %s", c.ID, c.Title, c.Kind, openPhase(&c, AtRest(t, &c)))
 		if c.PhaseBy == ByAgent && c.Phase != PhaseWorking {
 			b.WriteString(" (reported)")
 		}

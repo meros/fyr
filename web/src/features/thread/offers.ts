@@ -40,8 +40,24 @@ export function rail(c: Pick<Change, "phase">): { steps: { phase: ChangePhase; s
   return { steps: RAIL.map((phase, i) => ({ phase, state: i < at ? "done" : i === at ? "now" : "ahead" })) };
 }
 
-/** The phase in words, "reported" when the agent set it (a fact Fyr did not see). */
-export function phaseText(c: Pick<Change, "phase" | "phaseBy" | "label">): string {
+/** V0.settled-open-changes: a change left open in a settled thread: nobody works on it now. A host record is so only
+ *  when each thread that shows it is settled; one this client does not know counts as not settled. */
+export function leftOpen(c: Pick<Change, "phase" | "done" | "threads">, t?: Partial<Pick<Thread, "id" | "settledAt">>, threads?: Record<string, Pick<Thread, "settledAt">>): boolean {
+  if (!t?.settledAt || isDone(c) || (c.phase !== "working" && c.phase !== "review")) return false;
+  return (c.threads ?? []).every((id) => id === t.id || !!threads?.[id]?.settledAt);
+}
+
+/** What a change left open holds, in the host's words: "4 commits not pushed"; "" when git was not read. */
+export function heldText(c: Pick<Change, "conditions" | "pr">): string {
+  const at = (type: string) => (c.conditions ?? []).find((k) => k.type === type);
+  const held = [at("clean"), at("pushed")].flatMap((k) => (k?.status === "pending" && k.reason ? [k.reason] : []));
+  if (held.length) return held.join(", ");
+  return at("pushed")?.status === "ok" && !c.pr ? "pushed, not merged" : "";
+}
+
+/** The phase in words, "reported" when the agent set it (a fact Fyr did not see). `left`: leftOpen. */
+export function phaseText(c: Pick<Change, "phase" | "phaseBy" | "label">, left = false): string {
+  if (left) return `${c.phase === "working" ? "open" : c.phase}, thread settled${c.label ? ` · ${c.label}` : ""}`;
   const reported = c.phaseBy === "agent" && c.phase !== "working" ? " (reported)" : "";
   return `${c.phase}${reported}${c.label ? ` · ${c.label}` : ""}`;
 }

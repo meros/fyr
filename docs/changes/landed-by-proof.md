@@ -1,6 +1,6 @@
 # V0.landed-by-proof: a change whose branch landed or went stops being listed as open
 
-→ 3.14 (observed facts, a record, following), 5.12 (`change_list`). *Amends V0.59 (3), V0.96 (1), V0.branch-landed-no-head and V0.local-repo-landed.*
+→ 3.14 (observed facts, a record, following), 5.12 (`change_list`). *Amends V0.59 (3), V0.96 (1), V0.branch-landed-no-head and V0.local-repo-landed.* *Amended by V0.settled-open-changes: in a settled thread an empty branch and one squash merged under another change's PR end too, and a change that stays open says what it holds.*
 
 **Why.** In a project whose work lands by local merges, without pull requests, `change_list {scope: project}` said 46 open changes when one was live work. Three causes kept them open:
 

@@ -876,6 +876,7 @@ function WorkspaceChanges({
                     thread={i.thread}
                     stages={stagesOf(i.project)}
                     project={i.project}
+                    left={i.left}
                     onRun={(a, args) => void commands.run(a, [i.thread.id], args)}
                   />
                 );

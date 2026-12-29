@@ -946,7 +946,7 @@ func formatWorkspaceChange(threadID string, t *Thread, c *Change, deps []GoalDep
 	if k := condition(c, CondPushed); k != nil && k.Status == CondPending && k.Reason != "" {
 		parts = append(parts, "unpushed="+k.Reason)
 	}
-	parts = append(parts, "phase="+string(c.Phase))
+	parts = append(parts, "phase="+openPhase(c, AtRest(t, c)))
 	if u := c.ForgeURL(); u != "" {
 		parts = append(parts, "pr="+u)
 	}

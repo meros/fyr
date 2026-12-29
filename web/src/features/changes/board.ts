@@ -5,19 +5,20 @@ import type { HostId } from "../../state/hostid.ts";
 import type { Change } from "../../state/types/change.ts";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
-import { afterCondition, changeList, ended, isDone, needsOwner } from "../thread/offers.ts";
+import { afterCondition, changeList, ended, isDone, leftOpen, needsOwner } from "../thread/offers.ts";
 import { findProject, projectOf } from "../projects/projects.ts";
 import { clickHost, hostKey, type FilterView, type HostChip, type ProjectChip, type WorkspaceChip } from "../inbox/filters.ts";
 import { openGoals, type Goal } from "../goals/goals.ts";
 import { shortHostNames } from "../hosts/host-load.ts";
 import { shortID, type HostInfo } from "../hosts/hosts.ts";
 
-type Column = "needs" | "working" | "review" | "landed" | "live" | "ended";
+type Column = "needs" | "working" | "review" | "left" | "landed" | "live" | "ended";
 
 const COLUMNS: { key: Column; label: string }[] = [
   { key: "needs", label: "Your move" },
   { key: "working", label: "Working" },
   { key: "review", label: "Review" },
+  { key: "left", label: "Left in settled threads" }, // V0.settled-open-changes; only when there is one
   { key: "landed", label: "Landed" },
   { key: "live", label: "Live" },
   { key: "ended", label: "Ended" },
@@ -27,6 +28,8 @@ export interface BoardItem {
   change: Change;
   thread: Thread;
   project?: Project;
+  /** V0.settled-open-changes: open in a settled thread, so nobody works on it now */
+  left?: boolean;
 }
 
 interface BoardFilter {
@@ -59,6 +62,12 @@ export function columnOf(c: Change): Column {
   return c.phase as Column;
 }
 
+/** A card's column on the board: a change left in a settled thread is in no stage of work. */
+function columnAt(i: BoardItem): Column {
+  const col = columnOf(i.change);
+  return i.left && (col === "working" || col === "review") ? "left" : col;
+}
+
 /** Every change of every thread that is not archived, filtered. V0.98 (2): a done change is not on the board, unless
  *  it still needs the owner, or "Show ended" asks for the ended ones. */
 export function boardItems(threads: Record<string, Thread>, projects: Project[], f: BoardFilter = {}): BoardItem[] {
@@ -84,7 +93,7 @@ function collect(threads: Record<string, Thread>, projects: Project[], f: BoardF
       if (!keep(c)) continue;
       if (away && columnOf(c) !== "needs") continue; // before once(): a host record shows under an open thread
       if (q && ![c.title, c.key, c.group ?? "", ...(c.targets ?? []), t.title].join(" ").toLowerCase().includes(q)) continue;
-      out.push({ change: c, thread: t, project });
+      out.push({ change: c, thread: t, project, ...(leftOpen(c, t, threads) ? { left: true } : {}) });
     }
   }
   return once(out);
@@ -116,8 +125,8 @@ export type Entry = { kind: "one"; item: BoardItem } | { kind: "group"; group: s
 export function columns(items: BoardItem[], showEnded = false, now?: number): { key: Column; label: string; entries: Entry[]; count: number }[] {
   // V0.98 (4): with the time, an untouched change is in its own group, not in a column.
   const shown = now === undefined ? items : items.filter((i) => !untouched(i.change, now));
-  return COLUMNS.filter((c) => c.key !== "ended" || showEnded).map((col) => {
-    const mine = shown.filter((i) => columnOf(i.change) === col.key).sort((a, b) => b.change.updatedAt.localeCompare(a.change.updatedAt));
+  return COLUMNS.filter((c) => (c.key !== "ended" || showEnded) && (c.key !== "left" || shown.some((i) => columnAt(i) === "left"))).map((col) => {
+    const mine = shown.filter((i) => columnAt(i) === col.key).sort((a, b) => b.change.updatedAt.localeCompare(a.change.updatedAt));
     const groups = new Map<string, BoardItem[]>();
     const entries: Entry[] = [];
     for (const i of mine) {
