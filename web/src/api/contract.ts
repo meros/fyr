@@ -61,6 +61,8 @@ export interface ApiHandlers {
   projectGroups?(gs: ProjectGroup[]): void;
   /** Decision 0047: a host's host-local group provider policies changed */
   groupProviders?(host: HostId, gp: Record<string, ProviderPolicy>): void;
+  /** V0.front-live-copy: a host's providers changed (the front's own event) */
+  profiles?(host: HostId, ps: Profile[]): void;
   /** V0.124: the front's hosts changed (state, id); the front's own event */
   hosts?(hs: HostInfo[]): void;
   /** V0.171: the owner's host marks changed (by install id) */

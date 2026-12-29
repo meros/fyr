@@ -266,6 +266,10 @@ func (f *Front) loadRead(l *link, s snapshot) (tell bool) {
 		}
 	}
 	l.raw = raw
+	l.unread = make(map[string]bool, len(s.rest))
+	for _, id := range s.rest {
+		l.unread[id] = true
+	}
 	f.goalsLocked(l, goals)
 	f.rearmPendingLocked(l, time.Now())
 	l.dirty = true
