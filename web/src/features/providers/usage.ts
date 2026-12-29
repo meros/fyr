@@ -570,6 +570,7 @@ function joinSeen(a: QuotaWindowEst, b: QuotaWindowEst | undefined): QuotaWindow
   if (!b) return a;
   const add = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0));
   const est = a.method === "window" && b.method === "window" ? add : (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : Math.max(x ?? 0, y ?? 0));
+  const perPct = est(a.estTokensPerPct, b.estTokensPerPct);
   return {
     ...a,
     method: a.method ?? b.method,
@@ -578,9 +579,10 @@ function joinSeen(a: QuotaWindowEst, b: QuotaWindowEst | undefined): QuotaWindow
     windowReports: add(a.windowReports, b.windowReports),
     windowObservedPct: add(a.windowObservedPct, b.windowObservedPct),
     weightedPerPct: est(a.weightedPerPct, b.weightedPerPct),
-    estTokensPerPct: est(a.estTokensPerPct, b.estTokensPerPct),
-    estWindowTokens: est(a.estWindowTokens, b.estWindowTokens),
-    estRemainingTokens: est(a.estRemainingTokens, b.estRemainingTokens),
+    estTokensPerPct: perPct,
+    // the whole and what is left follow from it and the percent that shows, not from the other host's older percent
+    estWindowTokens: perPct === undefined ? undefined : perPct * 100,
+    estRemainingTokens: perPct === undefined ? undefined : Math.round(perPct * Math.max(0, 100 - a.usedPct)),
   };
 }
 

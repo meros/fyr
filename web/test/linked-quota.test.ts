@@ -119,6 +119,15 @@ test("usage: a linked account is one row and one quota, and counts once in the s
   assert.deepEqual(estimateQuotaShare({ [`${A}/a_1`]: 600, [`${B}/a_2`]: 400 }, buildQuotaCalib(quotas, linkOf)).long, { name: "7 d", pct: 10, pooled: false });
 });
 
+test("usage: what is left follows from the percent that shows, not from the host that read less", () => {
+  const h = (hostId: typeof A, host: string, provider: string, usedPct: number, perPct: number): HostUsageQuota => ({
+    hostId, host, accounts: [{ account: "a_1", label: "Claude", providers: [provider], kind: "anthropic-oauth", windows: [{ name: "7 d", spanHours: 168, usedPct, estTokensPerPct: perPct, estWindowTokens: perPct * 100, estRemainingTokens: perPct * (100 - usedPct), method: "samples" }] }],
+  });
+  const quotas = [h(A, "host-a", "claude", 60, 1000), h(B, "host-b", "main", 20, 1200)];
+  const w = flattenQuotaAccounts(quotas, linkOfUsage(quotas, linked))[0].windows![0];
+  assert.deepEqual([w.usedPct, w.estTokensPerPct, w.estWindowTokens, w.estRemainingTokens], [60, 1200, 120_000, 48_000]);
+});
+
 test("New thread's load rule counts a linked account's threads on every host", () => {
   // host-b offers "main" (linked) and "other"; both are used equally there, and host-a runs three threads on the account.
   const policy = { pickMode: "balance", primary: [{ profile: "main" }, { profile: "other" }], fallback: [] };
