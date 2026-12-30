@@ -1180,9 +1180,10 @@ func (m *Manager) Closing() {
 // message) has landed and been sent to the clients. Stop waits only for the
 // process: its reader may still be applying what the process said last.
 func (m *Manager) StopAll() {
-	m.quitOnce.Do(func() { close(m.quit) })
 	m.mu.Lock()
+	// before quit closes: a start that quit ends must read as the shutdown's.
 	m.stopping, m.closing = true, true
+	m.quitOnce.Do(func() { close(m.quit) })
 	inFlight := make([]*starting, 0, len(m.starting))
 	for _, st := range m.starting {
 		inFlight = append(inFlight, st)
