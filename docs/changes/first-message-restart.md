@@ -8,3 +8,5 @@
 2. **Restart.** `host.restarted` sends every pending message again (an effect that only delivers; the conversation already shows the message, once), to the kept process or a new one, and the row reads Starting until the run starts. A restart that kept no process still loses the messages a process had. A pending message is never `lost`, and a start that waited only for pending messages does not fail.
 3. **The freeze still holds.** A resend made while the owner's freeze holds waits for the thaw, like any send.
 4. A process restart in the same Fyr (V0.143) leaves a pending message to its own delivery, so it is not written twice.
+
+*Amended by V0.start-survives-update: a start that Fyr's own stop cuts leaves its message pending too, instead of failing the run.*

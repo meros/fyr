@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"time"
@@ -39,6 +40,9 @@ func (m *Manager) withAttachments(e core.SendFx) (core.SendFx, []map[string]any)
 			if b, err := os.ReadFile(a.Path); err == nil {
 				e.Images = append(e.Images, core.Image{MediaType: a.MediaType, Data: base64.StdEncoding.EncodeToString(b)})
 			}
+		}
+		if strings.Contains(e.Text, a.Path) {
+			continue // a message left by leavePending carries its lines
 		}
 		lines = append(lines, fmt.Sprintf("Attached: %s (%s, %s) at %s", a.Name, a.MediaType, humanSize(a.Size), a.Path))
 	}
@@ -155,9 +159,23 @@ func (m *Manager) ensureOpen(threadID string) (*session, error) {
 	}
 }
 
+// leaveToNext ends a delivery that fyrd's own stop cut before anything was
+// written. The message stays pending, and the next fyrd delivers it
+// (V0.first-message-restart, V0.start-survives-update). Only a message whose
+// sender waits for its result is withdrawn: that sender dies with this fyrd.
+func (m *Manager) leaveToNext(threadID, id string, result chan cli.TurnEnded, cause error) error {
+	if result != nil {
+		m.observe(threadID, core.KindMessageState, core.MessageStateArgs{ID: id, State: "cancelled"})
+		return cause
+	}
+	log.Printf("thread %s: fyrd stops; the next one delivers message %s (%v)", threadID, id, cause)
+	return nil
+}
+
 // deliver starts the thread's process if needed and writes the message
 // sendAs recorded.
 func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEnded, trig string) error {
+	defer m.handOver()()
 	s, err := m.ensureOpen(threadID)
 	if err != nil {
 		if errors.Is(err, errStartInterrupted) {
@@ -175,6 +193,9 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 				return err
 			}
 			return nil
+		}
+		if m.ending() {
+			return m.leaveToNext(threadID, e.MessageID, result, err)
 		}
 		// the message stays in the log, marked lost.
 		m.observe(threadID, core.KindSendFailed, core.SendFailedArgs{Message: "Could not start the agent: " + err.Error(),
@@ -195,6 +216,11 @@ func (m *Manager) deliver(threadID string, e core.SendFx, result chan cli.TurnEn
 			return errStartInterrupted
 		}
 		return nil
+	}
+	if m.stopping {
+		// StopAll lets go of this process: nothing is written to it now.
+		m.mu.Unlock()
+		return m.leaveToNext(threadID, e.MessageID, result, errors.New("agent manager is stopping"))
 	}
 	s.live = true
 	s.everLive = true

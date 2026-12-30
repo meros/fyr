@@ -156,6 +156,12 @@ func (m *Manager) handover(threadID string, mc core.ModelFx, e core.HandoverFx) 
 	effort := cli.EffortFor(to.ModelCaps, model, asked, to.DefaultEffort)
 	var notes []string
 	fail := func(err error) {
+		if m.ending() {
+			// fyrd's own stop cut it: the next fyrd ends the handover and
+			// says so (host.restarted).
+			log.Printf("thread %s: handover to %s cut: fyrd stops (%v)", threadID, e.Profile, err)
+			return
+		}
 		log.Printf("thread %s: handover to %s: %v", threadID, e.Profile, err)
 		m.observe(threadID, core.KindHandoverFailed, err.Error())
 	}
@@ -227,7 +233,7 @@ func (m *Manager) handover(threadID string, mc core.ModelFx, e core.HandoverFx) 
 		} else {
 			if _, err := m.ensureAs(threadID, &as{profile: to, model: model, session: t.SessionID, resume: true,
 				effort: effort}); err != nil {
-				if errors.Is(err, errStartInterrupted) {
+				if errors.Is(err, errStartInterrupted) || m.ending() {
 					fail(err)
 					return
 				}
