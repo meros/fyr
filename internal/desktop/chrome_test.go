@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"math"
+	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -176,7 +180,7 @@ func TestChromeWindowHooksComeBeforeThePage(t *testing.T) {
 		t.Fatalf("boot flag = %q", got)
 	}
 	joined := strings.Join(f.args, " ")
-	if !strings.Contains(joined, "--remote-debugging-pipe") || !strings.Contains(joined, "--window-size=1000,700") || !strings.Contains(joined, "--window-position=120,80") || !strings.Contains(joined, "--class=io.github.meros.Fyr") {
+	if !strings.Contains(joined, "--remote-debugging-pipe") || !strings.Contains(joined, "--window-size=1000,700") || !strings.Contains(joined, "--window-position=120,80") || !strings.Contains(joined, "--class="+AppID) {
 		t.Fatalf("args = %q", f.args)
 	}
 	ua := f.waitFor("Emulation.setUserAgentOverride", nil)
@@ -310,7 +314,7 @@ func TestChromeWindowReloadsACrashedPage(t *testing.T) {
 
 // Chromium opens a bare app window only for an
 // --app page on a web-safe scheme; about:blank gave a tabbed browser window.
-// Every boot page is http(s), or data: while no origin is known.
+// Every boot page is http(s).
 func TestChromeBootPageIsWebSafe(t *testing.T) {
 	for _, c := range []struct {
 		origin, want, boot string
@@ -318,7 +322,7 @@ func TestChromeBootPageIsWebSafe(t *testing.T) {
 		{"http://fyr.localhost:7777", "", "http://fyr.localhost:7777/"},
 		{"http://fyr.localhost:7777", "http://fyr.localhost:7777/?open=t_1", "http://fyr.localhost:7777/"},
 		{"", "https://host-a.example.com/auth/once?t=x", "https://host-a.example.com/"},
-		{"", "data:text/html,offline", "data:text/html,offline"},
+		{"", "data:text/html,offline", "http://fyr.localhost/"},
 		{"", "", ""},
 	} {
 		o := c.origin
@@ -327,8 +331,59 @@ func TestChromeBootPageIsWebSafe(t *testing.T) {
 		if got != c.boot {
 			t.Errorf("origin %q want %q: boot = %q, want %q", c.origin, c.want, got, c.boot)
 		}
-		if got != "" && !strings.HasPrefix(got, "http://") && !strings.HasPrefix(got, "https://") && !strings.HasPrefix(got, "data:") {
+		if got != "" && !strings.HasPrefix(got, "http://") && !strings.HasPrefix(got, "https://") {
 			t.Errorf("boot %q is not a scheme Chromium honours for --app", got)
+		}
+	}
+}
+
+// chromiumAppID is the Wayland app id Chromium gives an --app window: the
+// page's host and path, with "/" as "_", between "chrome-" and the profile's
+// folder. Read from real windows (docs/changes/desktop-app-id.md).
+func chromiumAppID(t *testing.T, page string) string {
+	t.Helper()
+	u, err := url.Parse(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "chrome-" + u.Hostname() + "_" + strings.ReplaceAll(u.Path, "/", "_") + "-Default"
+}
+
+// V0.desktop-app-id: whatever the window starts on, its app id and its X11
+// class are the name of the one .desktop file, so every shell finds Fyr's name
+// and icon.
+func TestDesktopEntryIsNamedAfterTheWindow(t *testing.T) {
+	for _, c := range []struct{ origin, want string }{
+		{"http://fyr.localhost:7777", ""},
+		{"http://fyr.localhost:7777", "http://fyr.localhost:7777/?open=t_1"},
+		{"", "http://fyr.localhost:7790/auth/once?t=x"}, // the first link
+		{"", "data:text/html,offline"},                  // nothing answers yet
+	} {
+		w := &Chrome{Origin: func() string { return c.origin }, want: c.want}
+		boot := w.bootURL()
+		if got := chromiumAppID(t, boot); got != AppID {
+			t.Errorf("origin %q want %q: the window on %q gets the app id %q, not %q", c.origin, c.want, boot, got, AppID)
+		}
+		if args := ChromeArgs("/p", "", Geometry{}, boot); !slices.Contains(args, "--class="+AppID) {
+			t.Errorf("args = %q: the X11 class is not %q", args, AppID)
+		}
+	}
+
+	files, err := filepath.Glob("../../cmd/fyr-desktop/*.desktop")
+	if err != nil || len(files) != 1 {
+		t.Fatalf("desktop entries = %q (%v), want one", files, err)
+	}
+	if got := strings.TrimSuffix(filepath.Base(files[0]), ".desktop"); got != AppID {
+		t.Errorf("the entry is named %q, the window's app id is %q", got, AppID)
+	}
+	b, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(b), "\n")
+	for _, l := range []string{"Name=Fyr", "Icon=io.github.meros.Fyr", "StartupWMClass=" + AppID} {
+		if !slices.Contains(lines, l) {
+			t.Errorf("the entry has no line %q:\n%s", l, b)
 		}
 	}
 }
