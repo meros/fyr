@@ -1,6 +1,7 @@
 // The mock Api for ?mock=…: fixtures and a tiny in-memory fyrd (mock.ts). api.ts loads this module with
 // import() only when a mock scenario is set, so none of it is in the production bundle (#42).
 
+import { decodeWake } from "../features/hosts/wake.ts";
 import { failed, newCommandId, type Api, type Result, type UploadResult } from "../api/contract.ts";
 import { initialBuildWatch, observeBuildId } from "../features/hosts/buildid.ts";
 import { MOCK_COMMANDS, createMockServer } from "./mock.ts";
@@ -155,7 +156,16 @@ export function createMockApi(scenario: string): Api {
   };
   // Decision 0031 2.6: a front lists every host it follows, its own too; a front with one host lists that one, reached
   // over the pipe.
-  const oneHostRow = (st: ReturnType<typeof server.state>): HostInfo & { id: HostId } => ({ name: st.host ?? "", online: true, since: st.now, id: deskId, ...(st.machine ? { machine: st.machine } : {}), link: { state: "up", via: "pipe" } });
+  // V0.sleep-hold: &wake=unlock (or calm, sleep, release) has desk hold three heavy jobs after a wake.
+  const wakeMode = q.get("wake");
+  const wakeRow = (now: string) => {
+    if (!wakeMode) return {};
+    const t = Date.parse(now);
+    const phase = wakeMode === "sleep" ? "asleep" : wakeMode === "release" ? "release" : "waking";
+    const wake = decodeWake({ phase, wait: wakeMode, jobs: 3, since: new Date(t - 11 * 3600_000).toISOString(), woke: new Date(t - 2 * 60_000).toISOString(), ...(phase === "waking" ? { until: new Date(t + 8 * 60_000).toISOString() } : {}) });
+    return wake ? { wake } : {};
+  };
+  const oneHostRow = (st: ReturnType<typeof server.state>): HostInfo & { id: HostId } => ({ name: st.host ?? "", online: true, since: st.now, id: deskId, ...(st.machine ? { machine: st.machine } : {}), link: { state: "up", via: "pipe" }, ...wakeRow(st.now) });
   // The host's row for a fixture's host name (a fixture record without one is desk's). Read once: stamping runs per
   // thread, and server.state() builds every thread, so calling it here made each snapshot quadratic and froze ?mock=1.
   // Stamping reads only the name and the id, which do not change.

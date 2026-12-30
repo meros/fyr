@@ -76,7 +76,12 @@ function AppBanner({ s }: { s: Shell }) {
     const r = await api.command(id, "host.freezeAll", undefined, { on: false });
     return r.ok ? null : (r.error ?? "That did not work");
   };
-  return <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} onThaw={thawHost} onRestartNow={() => void s.restartNow()} holdOk={MOCK_OK_HOLD} />;
+  /** V0.sleep-hold: the banner's Go on, the owner's press. */
+  const wakeGoOn = async (id: HostId): Promise<string | null> => {
+    const r = await api.command(id, "host.wakeGoOn", undefined, {});
+    return r.ok ? null : (r.error ?? "That did not work");
+  };
+  return <SystemBanner hosts={store.hostList} stalls={store.stalls} deploy={bannerDeploy(store)} threads={store.threads} conn={store.conn} now={now} onThaw={thawHost} onWakeGoOn={wakeGoOn} onRestartNow={() => void s.restartNow()} holdOk={MOCK_OK_HOLD} />;
 }
 
 installPress();

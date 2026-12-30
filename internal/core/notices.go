@@ -174,6 +174,12 @@ func slotNotices(r Reduced) []Notice {
 			out = append(out, Notice{About: "thread", Key: "slot.memory", Urgency: Next, Ephemeral: true, What: fmt.Sprintf("Memory is short on this host (%s); your job grew %.1f GB since its slot was granted, the most of the running jobs. New heavy jobs wait until memory recovers; nothing is stopped. If you can, finish or shrink the job.", why, float64(grew)/1e9)})
 			continue
 		}
+		if d["stood"] == true { // V0.sleep-hold
+			from, _ := time.Parse(time.RFC3339, str(d["from"]))
+			to, _ := time.Parse(time.RFC3339, str(d["to"]))
+			out = append(out, Notice{About: "thread", Key: "slot.pause", Urgency: Next, What: StoodText(from, to)})
+			continue
+		}
 		if class, ok := d["cancelled"].(string); ok { // the owner's Cancel
 			out = append(out, Notice{About: "thread", Key: "slot", Urgency: Wake, What: CancelledText(class)})
 			continue

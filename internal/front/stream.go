@@ -288,7 +288,7 @@ func (f *Front) loadRead(l *link, s snapshot) (tell bool) {
 	defer f.mu.Unlock()
 	was, relinked := held{l.raw, l.projects, l.env}, l.online // V0.front-relink
 	env := map[string]any{}
-	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "projectGroups", "groupProviders", "goals", "stacks", "liveSlots", "capabilities"} {
+	for _, k := range []string{"actions", "profiles", "deploy", "stall", "user", "host", "hostId", "hostOrder", "machine", "os", "hostMarks", "agentMark", "update", "trains", "freeze", "wake", "projectGroups", "groupProviders", "goals", "stacks", "liveSlots", "capabilities"} {
 		if v, ok := st[k]; ok {
 			env[k] = v
 		}
@@ -468,6 +468,18 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 				l.env["freeze"] = d
 			} else {
 				delete(l.env, "freeze")
+			}
+			l.dirty = true
+			f.publishHostsLocked()
+			f.mu.Unlock()
+		}
+	case "wake": // the host's sleep hold (V0.sleep-hold)
+		if d, err := decode(data); err == nil {
+			f.mu.Lock()
+			if p, _ := d["phase"].(string); p != "" {
+				l.env["wake"] = d
+			} else {
+				delete(l.env, "wake")
 			}
 			l.dirty = true
 			f.publishHostsLocked()

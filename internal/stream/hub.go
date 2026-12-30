@@ -41,6 +41,9 @@ const (
 	FrameLiveSlots = "liveSlots"
 	// FrameFreeze is the owner's freeze of all work on the host.
 	FrameFreeze = "freeze"
+	// FrameWake is the sleep hold: the heavy jobs held while the host wakes
+	// (V0.sleep-hold); phase "" when none are.
+	FrameWake = "wake"
 	FrameEvent  = "event"
 	// FrameProfiles are a host's providers, the whole list; a front sends it.
 	FrameProfiles = "profiles"

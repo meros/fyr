@@ -136,6 +136,9 @@ func init() {
 		}
 		return done(e.FreezeAll())
 	})
+	hostCommand(hostkinds.KindWakeGoOn, func(core.Args) (struct{}, error) { return struct{}{}, nil }, func(e *Engine, _ core.Input, _ struct{}) api.Reply {
+		return done(e.Sleep.GoOn())
+	})
 	hostCommand(hostkinds.KindSystemAgentsSet, func(a core.Args) (systemAgentsArgs, error) {
 		job := strings.TrimSpace(a.Str("job"))
 		if job != "" && !core.IsSystemJob(job) {

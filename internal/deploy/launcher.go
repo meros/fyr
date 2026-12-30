@@ -196,6 +196,7 @@ func (l *Launcher) Run() error {
 		done := make(chan error, 1)
 		go func() {
 			werr := cmd.Wait()
+			ThawSleepFrozen(l.Data) // V0.sleep-hold: what fyrd froze over a sleep never outlives it
 			l.mu.Lock()
 			if l.child == cmd.Process {
 				l.child = nil

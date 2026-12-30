@@ -225,6 +225,9 @@ type State[T, P, F any] struct {
 	// Freeze: on a host, the owner's freeze of all work on it:
 	// {on, since}; nil when none holds.
 	Freeze any `json:"freeze,omitempty"`
+	// Wake: on a host, the sleep hold (V0.sleep-hold): {phase, since, woke,
+	// until, jobs, wait}; nil when nothing is held.
+	Wake any `json:"wake,omitempty"`
 	// ProjectGroups are the replicated project groups (decision 0047):
 	// includes tombstones on host /api/state for cross-host catch-up.
 	ProjectGroups []core.ProjectGroup `json:"projectGroups,omitempty"`
@@ -264,6 +267,8 @@ type Host struct {
 	// Freeze is the owner's freeze of all work on the host,
 	// as it sent it; nil when none holds.
 	Freeze any `json:"freeze,omitempty"`
+	// Wake is the host's sleep hold, as it sent it; nil when nothing is held.
+	Wake any `json:"wake,omitempty"`
 	// Found: not in the config; the roster brought it (a paired install).
 	Found bool `json:"found,omitempty"`
 	// ID is the host's key id (decision 0026): the one it reports,

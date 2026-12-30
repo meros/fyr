@@ -969,6 +969,8 @@ type Provider = { id: string; name: string; color?: string;
 
 `fyrd` runs as a host, a front, or both (V0.51, decision 0016).
 
+- **A host that sleeps (V0.sleep-hold).** Before the computer sleeps, a host freezes its threads' heavy work (each thread's `job/` and `undeclared/`, never the agents' CLIs) inside logind's delay inhibitor. After the wake the work stays frozen and new heavy jobs wait until the owner's session is unlocked and the host has been calm for a minute, or until it has been awake for 10 min; then the work thaws one piece at a time. The owner's `host.wakeGoOn` lets it all go on at once, and each agent is told when its work stood still. A fyrd that stops or crashes never leaves it frozen: the launcher, a clean stop and the next start each thaw it.
+
 | Role | Does | Keeps |
 |---|---|---|
 | Host | runs threads; serves the host protocol and `/mcp` | its records: threads, views, changes, projects, providers, keys, effects, receipts |

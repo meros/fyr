@@ -136,6 +136,7 @@ var kinds = map[string]Class{
 	"host.deployNow":          Write,
 	"host.updateNow":          Write,
 	"host.freezeAll":          Write,
+	"host.wakeGoOn":           Write,
 	"host.heavyQueue":         Write,
 	"host.heavyRemove":        Write,
 	"host.invariantDismiss":   Write,

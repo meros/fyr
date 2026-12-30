@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"time"
 )
 
@@ -152,6 +153,9 @@ func GateHoldText(h *GateHold) string {
 
 // FrozenText is the one line of work the memory guard froze.
 func FrozenText(f *Frozen) string {
+	if f.Why == SleepWhyAsleep || f.Why == SleepWhyWaking { // V0.sleep-hold
+		return strings.ToUpper(f.Why[:1]) + f.Why[1:]
+	}
 	return "Frozen by Fyr: " + f.Why
 }
 

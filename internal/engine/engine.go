@@ -690,6 +690,7 @@ func (e *Engine) Tick() {
 	e.refreezeAll()
 	e.sweepSlots()
 	e.hostCalm.tick(e)
+	e.Sleep.tick()
 	e.sweepQuietWaits()
 	e.checkThreadTick(now)
 	// git off the tick, one pass at a time.
