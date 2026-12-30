@@ -4510,7 +4510,10 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 800, false], ["phone", 39
       const frame = await poll(() => attached.filter((a) => a.targetInfo.type === "iframe").pop());
       const at = (el) => `(() => { const r = ${el}?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height]; })()`;
       await settle();
-      const b = await waitIn(frame.sessionId, at(`document.querySelector('[data-send="Open the PR"]')`));
+      // V0.unlock-view-press-flake: the state the page sends draws the headline and the steps above the button and moves it
+      // down, and until the frame's first paint the browser gives a mousedown to the page's iframe element, not to the frame.
+      const drawn = `performance.getEntriesByName("first-paint").length && document.querySelector('[data-text="headline"]').textContent && document.querySelector("#steps li")`;
+      const b = await waitIn(frame.sessionId, `${drawn} && ${at(`document.querySelector('[data-send="Open the PR"]')`)}`, { what: "the view to draw its state" });
       const f = await evaluate(at("document.querySelector('.th .lv-f')"));
       for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: f[0] + b[0] + b[2] / 2, y: f[1] + b[1] + b[3] / 2, button: "left", clickCount: 1 });
       await waitFor(`window.__fyrLock.passkeys === 1 && window.__fyrCommands.some((x) => x.action === 'thread.send')`, { what: "the view's press to unlock and be sent" });
