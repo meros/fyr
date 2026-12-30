@@ -129,6 +129,11 @@ type Thread struct {
 	// HostCalm is the host's last grant of a calm spell to this thread, for
 	// its hostIdle watch (V0.watch-host-idle).
 	HostCalm *HostCalmFact `json:"hostCalm,omitempty"`
+	// Quiet is the thread's last quiet turn (V0.quiet-turns).
+	Quiet *QuietTurn `json:"quiet,omitempty"`
+	// CalmFirst is when the owner moved the thread's wait for a calm host
+	// first in the line (V0.calm-line-view); its turn clears it.
+	CalmFirst *time.Time `json:"calmFirst,omitempty"`
 
 	// slim marks a cold thread's row (SlimThread):
 	// never stored, never reduced. JSON drops it.

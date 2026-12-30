@@ -6,6 +6,7 @@ import type { Quota } from "../features/providers/quota.ts";
 import type { HostLoad, Slots, UndeclaredUse } from "../features/hosts/host-load.ts";
 import type { Guard, GuardEvent, Invariants } from "../features/hosts/guard.ts";
 import type { Leftover, Temp } from "../features/hosts/leftovers.ts";
+import type { CalmEntry } from "../features/hosts/calm-line.ts";
 import type { HeavyEntry } from "../features/hosts/heavy-queue.ts";
 import { MOCK_FLEET, MOCK_HOSTS, mockParam, railNow } from "./mock-util.ts";
 
@@ -46,7 +47,35 @@ export function mockQuota(now: number): Quota[] {
 /** SPEC 0.5 V0.80: a busy host: load past the cores, the agents at their cap; one thread in each fixture is hot
  * (t_w2, t_mapperf), one calm, one without a second read yet. */
 export function mockLoad(): HostLoad[] {
-  return withHeavyQueue(withInvariants(withGuard(withLeftovers(withUndeclared(mockLoadBase(), MOCK_UNDECLARED), MOCK_LEFTOVERS), MOCK_GUARD), MOCK_INVARIANTS), MOCK_QUEUE);
+  return withCalm(withHeavyQueue(withInvariants(withGuard(withLeftovers(withUndeclared(mockLoadBase(), MOCK_UNDECLARED), MOCK_LEFTOVERS), MOCK_GUARD), MOCK_INVARIANTS), MOCK_QUEUE), MOCK_CALM);
+}
+
+/** V0.calm-line-view: ?calm=1 sends a line where one thread has the quiet, =clear one it is cleared for, =wait only
+ *  threads that wait. */
+const MOCK_CALM = mockParam("calm") ?? "";
+export function withCalm(list: HostLoad[], mode: string, now = railNow(Date.now())): HostLoad[] {
+  if (!mode) return list;
+  const [h, ...rest] = list;
+  const at = (min: number) => new Date(now + min * 60_000).toISOString();
+  const waiting: CalmEntry[] = [
+    { thread: "t_w4", kind: "quiet", state: "waiting", place: 1, since: at(-22), minutes: 5, why: mode === "wait" ? "the running heavy jobs need about 9 min more" : "the quiet time of this hour is used; the next turn is at 15:05" },
+    { thread: "t_w1", kind: "start", state: "waiting", place: 2, since: at(-95), why: "2 of 2 threads already started work here" },
+    { thread: "t_w3", kind: "start", state: "waiting", place: 3, since: at(-12), why: "the computer runs on battery; it goes on with the charger" },
+  ];
+  const head: CalmEntry[] = mode === "wait" ? [] : [{ thread: "t_w2", kind: "quiet", state: mode === "clear" ? "clearing" : "quiet", since: at(-3), until: at(7), minutes: 10, held: 2 }];
+  return [{ ...h, calm: [...head, ...waiting] }, ...rest];
+}
+
+/** V0.calm-line-view: host.calmLine on the mock host's line, as the host does it. */
+export function mockCalmCommand(h: HostLoad, args: Record<string, unknown>): CommandReply {
+  const line = h.calm ?? [];
+  const e = line.find((x) => x.thread === args.thread);
+  if (!e || (args.action === "end") !== (e.state !== "waiting")) return { ok: false, error: "this thread is no longer in the line" };
+  const others = line.filter((x) => x !== e);
+  const next = args.action === "first" ? [...others.filter((x) => x.state !== "waiting"), { ...e, first: true }, ...others.filter((x) => x.state === "waiting")] : others;
+  let n = 0;
+  h.calm = next.map((x) => (x.state === "waiting" ? { ...x, place: ++n } : x));
+  return { ok: true, result: JSON.parse(JSON.stringify(h.calm)) };
 }
 
 /** V0.heavy-queue: ?queue=1 sends the host's one queue: two jobs run (one paused with ?paused=1), search waits for room

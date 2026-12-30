@@ -18,6 +18,8 @@ import { railUndeclared } from "./undeclared.ts";
 import { hostLeftovers, leftoverRows } from "./leftovers.ts";
 import { threadEntry, type HeavyEntry } from "./heavy-queue.ts";
 import { HeavyQueueList } from "./heavy-queue-ui.tsx";
+import { CalmLineList } from "./calm-line-ui.tsx";
+import { quietNews } from "./calm-line.ts";
 import { QuotaList } from "../providers/quota-ui.tsx";
 import type { HostProfiles } from "./hosts.ts";
 import { AnchoredOverlay } from "../../ui/AnchoredOverlay.tsx";
@@ -180,6 +182,7 @@ export function HostMeters({ h, name, full, offline, dots, words }: { /** V0.sta
   const m = h && railMeter(h);
   const bud = h && railBudget(h);
   const news = h && !offline ? loadNews(h) : null;
+  const quiet = h && !offline ? quietNews(h) : null;
   const hasUnd = !!(dots && !offline && h?.slots?.undeclared?.length);
   const hasLeft = !!(dots && !offline && h?.leftovers?.length);
   return (
@@ -225,7 +228,18 @@ export function HostMeters({ h, name, full, offline, dots, words }: { /** V0.sta
               </span>
             </span>
           )}
-          {news && <span class="hmw">{news}</span>}
+          {(quiet || news) && (
+            <span class="hmw">
+              {/* V0.calm-line-view: short enough for the rail's 76 px and several hosts in the phone's strip, which hide the news */}
+              {quiet && (
+                <span class="hmq">
+                  quiet <span class="hmqu">until </span>
+                  {quiet.slice("quiet until ".length)}
+                </span>
+              )}
+              {news && <span class="hmnews">{quiet ? ` · ${news}` : news}</span>}
+            </span>
+          )}
         </>
       )}
     </span>
@@ -395,6 +409,7 @@ function HostLoadBody({
             onReorder={(owners) => reorderHostQueue(api, h.load!, owners)}
           />
         )}
+        {h.load && <CalmLineList h={h.load} refresh={() => refreshLoad(api)} onOpenThread={openThread} />}
         {h.load && <HostUndeclaredSection h={h.load} onOpenThread={openThread} />}
         {h.load && <HostLeftoversSection h={h.load} onOpenThread={openThread} onManage={openSettings} />}
       </section>

@@ -64,6 +64,9 @@ type Guard struct {
 	Logf func(format string, args ...any)
 	// Sleep is the sleep hold (sleephold.go, V0.sleep-hold).
 	Sleep *SleepHold
+	// Calm is the line of work that waits for a calm host (hostcalm.go); its
+	// own lock.
+	Calm *CalmLine
 	// The host's measures and controls (deps.go, rerun.go), called without mu.
 	SlotDeps
 	UndeclaredDeps
@@ -175,7 +178,7 @@ type guardKV interface {
 
 // newGuard makes the engine's guard; e.mu is its core lock.
 func newGuard(e *Engine) *Guard {
-	g := &Guard{host: e, engineMu: &e.mu, projectOf: e.ranks.project, Sleep: newSleepHold(e)}
+	g := &Guard{host: e, engineMu: &e.mu, projectOf: e.ranks.project, Sleep: newSleepHold(e), Calm: newCalmLine(e)}
 	if e.st != nil {
 		g.kv = e.st
 	}

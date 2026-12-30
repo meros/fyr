@@ -452,6 +452,20 @@
           "priority": true,
           "late": true
         }
+      ],
+      "calm": [
+        {
+          "thread": "x",
+          "kind": "x",
+          "state": "x",
+          "place": 1,
+          "since": "2026-01-01T00:00:00Z",
+          "until": "2026-01-01T00:00:00Z",
+          "minutes": 1,
+          "why": "x",
+          "first": true,
+          "held": 1
+        }
       ]
     }
   ],
@@ -666,7 +680,15 @@
     "[].queue[].front",
     "[].queue[].inCall",
     "[].queue[].priority",
-    "[].queue[].late"
+    "[].queue[].late",
+    "[].calm",
+    "[].calm[].kind",
+    "[].calm[].place",
+    "[].calm[].until",
+    "[].calm[].minutes",
+    "[].calm[].why",
+    "[].calm[].first",
+    "[].calm[].held"
   ],
   "zero": null
 }

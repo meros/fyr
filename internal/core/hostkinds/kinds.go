@@ -62,6 +62,8 @@ const (
 	KindJobReset = "host.jobReset"
 	// KindHeavyQueue is the owner's Run now or Cancel of a waiting heavy job, so no agent jumps the queue or drops another's job.
 	KindHeavyQueue = "host.heavyQueue"
+	// KindCalmLine is the owner's press on the line of work that waits for a calm host: first, end or drop.
+	KindCalmLine = "host.calmLine"
 	// KindSlotOrderSet is the owner's order of the queue for heavy-job slots: which queued thread gets the next free slot.
 	KindSlotOrderSet = "host.slotOrder"
 	// KindHeavyRemove removes a learned heavy command.

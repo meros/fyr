@@ -10,6 +10,7 @@ import { BusyCommandsContext, isCommandBusy } from "../state/commands.ts";
 import type { Thread } from "../state/types/thread.ts";
 import { LoadSheetBody, useLoad } from "../features/hosts/load-ui.tsx";
 import { loadNews, stripHosts } from "../features/hosts/host-load.ts";
+import { quietNews } from "../features/hosts/calm-line.ts";
 import { currentDecision } from "../api/decode.ts";
 import { GlyphIcon, StateIcon, ThreadIcon, stateClass } from "../ui/icons.tsx";
 import { rowDetail, rowState } from "../features/inbox/rows.ts";
@@ -57,7 +58,7 @@ function MSettingsItem({ onClick }: { onClick(): void }) {
 function MLoadItem({ hosts, onClick }: { hosts: HostInfo[]; onClick(): void }) {
   const list = stripHosts(useLoad(), hosts);
   const several = list.length > 1;
-  const news = list.flatMap((h) => (!h.load ? [`${h.name} offline`] : ((n) => (n ? [several ? `${h.name} ${n}` : n] : []))(loadNews(h.load))));
+  const news = list.flatMap((h) => (!h.load ? [`${h.name} offline`] : [quietNews(h.load), loadNews(h.load)].flatMap((n) => (n ? [several ? `${h.name} ${n}` : n] : []))));
   return <Item label="Host load" icon={<LineIcon name="cpu" />} sub={news.length ? news.join(" · ") : "Nothing slows new jobs"} onClick={onClick} />;
 }
 

@@ -229,6 +229,14 @@ func TestNoticeRules(t *testing.T) {
 			}
 		},
 		// a slot the agent queued for is its own: wake.
+		"quiet": func(t *testing.T) {
+			th := feedThread()
+			th.Quiet = &QuietTurn{Rule: "w_1", From: ct0, Until: ct0.Add(time.Minute)}
+			th, res := fstep(t, th, Input{Source: Observer(ObsHost), Kind: KindQuietEnd, Args: QuietEndArgs{Report: "The computer stayed calm.", Tell: true}}, ct0)
+			if n := queued(t, th, "quiet"); !wakes(res) || !strings.Contains(n.What, "stayed calm") {
+				t.Fatalf("notice %+v wakes=%v", n, wakes(res))
+			}
+		},
 		"slot": func(t *testing.T) {
 			th, res := fstep(t, feedThread(), Input{Source: Observer(ObsHost), Kind: KindSlotGranted, Args: "test"}, ct0)
 			n := queued(t, th, "slot")

@@ -87,6 +87,21 @@ func init() {
 		return done(e.HeavyQueue())
 	})
 
+	hostCommand(hostkinds.KindCalmLine, func(a core.Args) (heavyQueueArgs, error) {
+		th, act := strings.TrimSpace(a.Str("thread")), a.Str("action")
+		if th == "" || (act != CalmFirst && act != CalmEnd && act != CalmDrop) {
+			return heavyQueueArgs{}, badArgs("host.calmLine needs a thread and an action (%s, %s or %s)", CalmFirst, CalmEnd, CalmDrop)
+		}
+		return heavyQueueArgs{th, act}, nil
+	}, func(e *Engine, _ core.Input, a heavyQueueArgs) api.Reply {
+		if err := e.Calm.Press(a.Thread, a.Action); errors.Is(err, ErrNotInCalmLine) {
+			return failed(409, err.Error())
+		} else if err != nil {
+			return failed(500, err.Error())
+		}
+		return done(e.Calm.View())
+	})
+
 	hostCommand(hostkinds.KindSlotOrderSet, func(a core.Args) (slotOrderArgs, error) {
 		raw, ok := a["owners"].([]any)
 		if !ok || len(raw) > maxSlotOrder {

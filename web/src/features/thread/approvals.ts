@@ -134,6 +134,8 @@ function describeWatchWhen(when: unknown): string {
     case "idleFor":
       return typeof w.ms === "number" ? `After idle for ${Math.round(w.ms / 1000)} s` : "After idle";
     case "hostIdle":
+      if (w.for === "quiet") return `When the computer can be kept quiet for ${typeof w.minutes === "number" ? w.minutes : 5} min`;
+      if (w.for === "start") return w.onBattery === true ? "When the computer has room to start work" : "When the computer is plugged in and has room to start work";
       return typeof w.ms === "number" ? `When the computer has been calm for ${Math.round(w.ms / 1000)} s` : "When the computer is calm";
     default:
       return JSON.stringify(when, null, 2);

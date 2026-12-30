@@ -83,3 +83,50 @@ func linuxBattery(root string) bool {
 func darwinBattery(pmset string) bool {
 	return strings.Contains(pmset, "InternalBattery")
 }
+
+// Plugged says the machine does not run on battery: it has none, or its
+// charger gives power. A machine that cannot say counts as plugged in.
+func Plugged() bool {
+	switch runtime.GOOS {
+	case "linux":
+		return linuxPlugged("/sys/class/power_supply")
+	case "darwin":
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		out, err := proc.Command(ctx, "pmset", "-g", "batt").Output()
+		return err != nil || !strings.Contains(string(out), "Battery Power")
+	}
+	return true
+}
+
+// linuxPlugged: no battery powers the system, or a supply that is not a
+// battery (Mains, USB) is online. With no such supply listed, the battery's
+// own status says it.
+func linuxPlugged(root string) bool {
+	if !linuxBattery(root) {
+		return true
+	}
+	ents, _ := os.ReadDir(root)
+	read := func(e os.DirEntry, name string) string {
+		b, _ := os.ReadFile(filepath.Join(root, e.Name(), name))
+		return strings.TrimSpace(string(b))
+	}
+	charger, discharging := false, false
+	for _, e := range ents {
+		if read(e, "scope") == "Device" {
+			continue
+		}
+		if read(e, "type") == "Battery" {
+			discharging = discharging || read(e, "status") == "Discharging"
+			continue
+		}
+		switch read(e, "online") {
+		case "":
+		case "0":
+			charger = true
+		default:
+			return true
+		}
+	}
+	return !charger && !discharging
+}

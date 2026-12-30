@@ -438,6 +438,7 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 
 - `GET /api/state` has `wake` `{"phase": "asleep|waking|release", "since", "woke"?, "until"?, "jobs", "wait": "sleep|unlock|calm|release"}` while the host holds heavy work over a sleep; absent otherwise. `until` is when it goes on at the latest (while `waking`).
 - Stream `event: wake` with the same object (or `{}` when the hold ends) when its phase, its `jobs` or its `wait` changes. A front keeps it per host while `phase` is set, serves it as `hosts[].wake`, and sends `hosts` again.
+- `host.calmLine {thread, action: first|end|drop}` (owner only): moves the thread's entry in the calm line first, ends the quiet it has or gets, or takes it out of the line (its agent is told). `result` is the line after it, as `calm` in `GET /api/load`; 409 when the thread has no such entry.
 - `host.wakeGoOn {}` (owner only): everything held runs again now. The reply's `result` is the state after it (`{}` when nothing is held).
 
 ## Stalls (SPEC 0.5 V0.147)

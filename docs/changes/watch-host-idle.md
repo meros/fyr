@@ -14,3 +14,5 @@
 6. **The agent is told.** The watch tool's description names the kind, and the agent's instructions say to use it for work meant for an idle computer and never to sample the load in a background loop.
 
 *Tests:* `internal/guard` `TestHostCalm`; `internal/hostload` `TestReadCPUTimesLeavesIOWaitOut`; `internal/core` `TestHostIdleWatch`; `internal/engine` `TestHostCalmWakesOneThreadAtATime`.
+
+*Amended by V0.calm-line: a watch may say what the calm is for, `for: "start"`; settled threads and threads on hold leave the line; the order and the reasons are in `internal/calmline`.*

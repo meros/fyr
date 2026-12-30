@@ -26,18 +26,22 @@ func stateTool(h Host) mcp.Tool {
 			if !ok {
 				return "", errors.New("no such thread")
 			}
-			return core.StateText(&t, a.About, h.Clock())
+			s, err := core.StateText(&t, a.About, h.Clock())
+			if w := h.CalmWaits(th); err == nil && w != "" && (a.About == "" || a.About == "rules") {
+				s += "\n" + w
+			}
+			return s, err
 		})
 }
 
 // watchWhenDesc describes watch's when: the kinds of condition.
-const watchWhenDesc = `A condition over Fyr's records (never the network). One of: {"kind":"runEnded"} (your current run ends); {"kind":"changeReached","change":<id, key or PR URL>,"phase":<phase>} (landed is a merge; live is also landed); {"kind":"changeLanded","change":<thread/change, project:branch, owner/repo#N, or PR URL in this workspace>} (fires when that sibling workspace change lands, delivering its project/repo, PR and mergeSha; if already landed, returns the landing fact immediately); {"kind":"condition","change":<id or key>,"type":"checks"|"review"|"conflict"|"deploy"|...,"status":"ok"|"fail"|"pending"} (review: fail on a requested change or on any unresolved review thread, whoever left it and also when the review only commented; ok when approved with no thread open; pending while a required review waits; otherwise no review condition, so an ok watch never fires on a PR nobody must approve); {"kind":"headMoved","change":<id, key or PR URL>} (the change's PR head differs from the head when you armed it: a push by anyone, a bot, a person or you; fires once, and never on checks or reviews alone); {"kind":"at","at":<RFC 3339 time>}; {"kind":"quota","provider":<profile id, optional (default this thread's)>,"window":<"5 h"|"7 d"|"7 d Opus"|..., a window the provider reports, optional>} (when that provider's quota window resets; refused when no fresh reset time is known); {"kind":"idleFor","ms":<n>} (nothing happened on the thread for n ms); {"kind":"hostIdle","ms":<n, 30000 to 86400000>} (this host has been calm for n ms: no heavy job runs or waits, the CPU, disk and memory are unloaded; Fyr wakes one waiting thread at a time, at least 3 min apart: use it for work meant for an idle computer instead of sampling the load yourself); {"kind":"workDone"} (only alone, with then settle: no run or task is live, nothing waits for the owner, and no PR or branch of yours is still open); or {"any":[...]}, {"all":[...]}, {"not":{...}}.`
+const watchWhenDesc = `A condition over Fyr's records (never the network). One of: {"kind":"runEnded"} (your current run ends); {"kind":"changeReached","change":<id, key or PR URL>,"phase":<phase>} (landed is a merge; live is also landed); {"kind":"changeLanded","change":<thread/change, project:branch, owner/repo#N, or PR URL in this workspace>} (fires when that sibling workspace change lands, delivering its project/repo, PR and mergeSha; if already landed, returns the landing fact immediately); {"kind":"condition","change":<id or key>,"type":"checks"|"review"|"conflict"|"deploy"|...,"status":"ok"|"fail"|"pending"} (review: fail on a requested change or on any unresolved review thread, whoever left it and also when the review only commented; ok when approved with no thread open; pending while a required review waits; otherwise no review condition, so an ok watch never fires on a PR nobody must approve); {"kind":"headMoved","change":<id, key or PR URL>} (the change's PR head differs from the head when you armed it: a push by anyone, a bot, a person or you; fires once, and never on checks or reviews alone); {"kind":"at","at":<RFC 3339 time>}; {"kind":"quota","provider":<profile id, optional (default this thread's)>,"window":<"5 h"|"7 d"|"7 d Opus"|..., a window the provider reports, optional>} (when that provider's quota window resets; refused when no fresh reset time is known); {"kind":"idleFor","ms":<n>} (nothing happened on the thread for n ms); {"kind":"hostIdle","ms":<n, 30000 to 86400000>} (this host has been calm for n ms: no heavy job runs or waits, the CPU, disk and memory are unloaded; Fyr wakes one waiting thread at a time, at least 3 min apart: use it for work meant for an idle computer instead of sampling the load yourself; add "for":"start" when you then begin work: Fyr also waits for the charger, unless "onBattery":true, and keeps one limit of such starts for the whole host, so check neither yourself; ms is then optional; "for":"quiet","minutes":<1 to 10, default 5> instead when you measure or record: Fyr lets the running heavy jobs end, holds other threads' new ones for that time, wakes you, and says at the end whether the computer stayed calm; fyr_state says your place in the line and why you wait, so do not measure without it); {"kind":"workDone"} (only alone, with then settle: no run or task is live, nothing waits for the owner, and no PR or branch of yours is still open); or {"any":[...]}, {"all":[...]}, {"not":{...}}.`
 
 type watchArgs struct {
 	When   json.RawMessage `json:"when"`
 	Then   string          `json:"then" enum:"notify|settle"`
 	Note   string          `json:"note" desc:"For notify: one sentence for yourself, what to do when it fires."`
-	Remove string          `json:"remove" desc:"The id of a watch of yours to remove; nothing else is needed."`
+	Remove string          `json:"remove" desc:"The id of a watch of yours to remove, or whose quiet turn to end; nothing else is needed."`
 }
 
 // watchTool is the agent's own Rules (SPEC 7, #46): arm a watch over Fyr's
@@ -46,6 +50,9 @@ func watchTool(h Host) mcp.Tool {
 	return mcp.Typed(toolname.Watch, "Watch something in Fyr and act once when it becomes true: then \"notify\" tells you (for example when CI on a change passes or a provider's quota window resets), then \"settle\" settles the thread (never while a run is live), for example when the owner says the thread is finished once a PR merges. It fires once, when the condition goes from false to true, and is then removed. A watch with then \"notify\" waits while the thread is settled, except one on a time or a quota reset (a wake-up): that stays armed, and when it fires the thread comes back. The same watch armed again returns the one already armed. The owner sees your watches on the thread. Remove one with {remove: <id>}.",
 		func(ctx context.Context, th string, a watchArgs) (string, error) {
 			if a.Remove != "" {
+				if report, ok := h.GiveBackQuiet(th, a.Remove); ok {
+					return "The quiet turn is over. " + report, nil
+				}
 				if _, err := h.Apply(core.Input{Source: core.FromAgent, Kind: core.KindRuleRemove, Thread: th, Args: a.Remove}); err != nil {
 					return "", err
 				}
@@ -100,6 +107,9 @@ func watchTool(h Host) mcp.Tool {
 			verb := "Armed"
 			if r.ID != id && strings.HasPrefix(r.ID, "w_") { // a retry
 				verb = "Already armed:"
+				if w := h.CalmWaits(th); w != "" {
+					note += " " + w
+				}
 			}
 			return verb + " the watch " + r.ID + " (then " + a.Then + "). Remove it with watch {remove: \"" + r.ID + "\"}." + note, nil
 		}, mcp.Describe("when", watchWhenDesc))
