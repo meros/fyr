@@ -183,9 +183,9 @@ type Engine struct {
 	// LongRunAfter is when a pressed run request that still runs tells the
 	// agent it started; 0 is core.LongRunAfter.
 	LongRunAfter time.Duration
-	pressMu      sync.Mutex
-	presses      map[string]*pressRun
-	Hub          *stream.Hub
+	// OwnWork is what Fyr runs itself (hostwork.go).
+	OwnWork
+	Hub *stream.Hub
 	// clock is what Now reads; SetNow swaps it. Effects read the clock on
 	// their own goroutines, so a swap is atomic.
 	clock atomic.Pointer[func() time.Time]
@@ -299,8 +299,9 @@ func (e *Engine) goBG(fn func()) bool {
 
 // Close cancels the engine's background context and waits for tracked
 // background goroutines (effect runners, autoTitle, readMergeText,
-// LeftoverSweep) to exit; then it stores the threads' revs. Safe to call more
-// than once.
+// LeftoverSweep) to exit, for closeWait at most: work that does not end must
+// not keep the owner without Fyr (V0.update-waits-for-work). Then it stores the
+// threads' revs. Safe to call more than once.
 func (e *Engine) Close() {
 	e.bgMu.Lock()
 	already := e.bgClosed
@@ -310,7 +311,13 @@ func (e *Engine) Close() {
 	if !already && cancel != nil {
 		cancel()
 	}
-	e.bgWG.Wait()
+	done := make(chan struct{})
+	go func() { e.bgWG.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-e.closeAfter():
+		log.Printf("shutdown: background work did not end in time; Fyr stops without it")
+	}
 	if !already {
 		saveRevs(e) // V0.revs-across-restart
 	}

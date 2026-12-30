@@ -7,6 +7,7 @@ import "time"
 const (
 	loginShellWait     = 5 * time.Second    // how long the login shell may take to print PATH
 	shutdownWait       = 5 * time.Second    // listeners get this long to finish in-flight requests
+	shutdownLimit      = 20 * time.Second   // all of a shutdown; under the unit's TimeoutStopSec (30 s)
 	runnerListWait     = 10 * time.Second   // how long to wait for the runner's list at start
 	quotaHTTPTimeout   = 10 * time.Second   // one provider quota read
 	releaseHTTPTimeout = 15 * time.Minute   // a release download

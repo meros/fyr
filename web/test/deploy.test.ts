@@ -97,3 +97,23 @@ test("V0.update-off-top: the line sits on top only for a failure or Restart now;
   for (const ph of ["download", "build", "smoke", "test", "switch", "done"]) assert.equal(top(ph), false, ph);
   assert.equal(deployOnTop(null, null, "live"), false);
 });
+
+// V0.update-waits-for-work: a ready update says which command, merge or train of Fyr's own it waits for, as the quiet
+// mark with Restart now; the confirmation says what a restart does to each.
+test("an update that waits for Fyr's own work says for what", () => {
+  const command = { kind: "command", thread: "t_a", what: "Update the system", survives: true };
+  const train = { kind: "train", what: "#1 #2 #3" };
+  const line = (work: unknown[]) => deployLine(p("drain", { work }), threads, now, "live")?.text;
+  assert.equal(line([command]), "The update is ready and waits for the command “Update the system” to finish");
+  assert.equal(line([train]), "The update is ready and waits for the merge train that tests #1 #2 #3 to finish");
+  assert.equal(line([{ kind: "merge", thread: "t_a" }, train]), "The update is ready and waits for the merge you approved in “Plan a custom client” and the merge train that tests #1 #2 #3 to finish");
+  const x = p("drain", { work: [command, train] });
+  assert.equal(canRestartNow(x, "live"), true);
+  assert.equal(canRestartNow(x, "offline"), false);
+  assert.equal(deployOnTop(x, deployLine(x, threads, now, "live"), "live"), false, "it needs no press");
+  const ask = restartNowAsk(x, threads);
+  assert.equal(ask.text, "The command “Update the system” goes on, and its result comes after the restart. The merge train that tests #1 #2 #3 stops, and its tests start again after the restart.");
+  assert.equal(ask.danger, true);
+  assert.equal(restartNowAsk(p("drain", { work: [command] }), threads).danger, false, "nothing is lost");
+  assert.match(restartNowAsk(p("drain", { work: [{ ...command, survives: false }] }), threads).text ?? "", /may stop halfway/);
+});

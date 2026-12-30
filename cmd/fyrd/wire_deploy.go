@@ -18,6 +18,7 @@ import (
 
 	"github.com/meros/fyr/internal/agent"
 	"github.com/meros/fyr/internal/cgroup"
+	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
 	"github.com/meros/fyr/internal/github"
@@ -37,6 +38,7 @@ import (
 func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *slots.Pool, peers func() *peer.Env) (*deploy.Deployer, *github.Client, *setup.Checker) {
 	// with the runner the agents outlive the switch: no drain.
 	dep := &deploy.Deployer{Data: b.data, DB: b.h.st, Host: b.eng, Quit: stop, Live: BuildID(), Cgroup: b.tree.Deploy(), Wrap: b.tree.DeployWrap(), Survive: b.rn != nil}
+	dep.Work = func() []core.HostWork { return engine.HostWork(b.eng) } // V0.update-waits-for-work
 	dep.OnProgress = func(p deploy.Progress) { b.eng.SetDeploy(p, p.Phase) }
 	// a launcher that does not say its pid predates
 	// probation-ok, and so does no launcher at all.
@@ -133,7 +135,7 @@ func wireDeploy(ctx context.Context, stop context.CancelFunc, b hostBase, pool *
 			return setup.PeerInfo{Paired: paired, Candidates: len(pe.Candidates(ctx))}
 		},
 	}
-	b.eng.DeployDeps = engine.DeployDeps{DeployGate: dep.Gate, DeployBusy: dep.Busy, DeployNow: dep.DeployNow /* the owner's Restart now */, UpdateNow: func() error { return dep.UpdateNow(watcher.Kick) },
+	b.eng.DeployDeps = engine.DeployDeps{DeployGate: dep.Gate, DeployBusy: dep.Busy, UpdateComing: watcher.Coming, DeployNow: dep.DeployNow /* the owner's Restart now */, UpdateNow: func() error { return dep.UpdateNow(watcher.Kick) },
 		SetupFix: func(action string, args map[string]any) (any, error) {
 			return setupChecker.Fix(context.Background(), action, args)
 		}}

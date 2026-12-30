@@ -314,10 +314,10 @@ html.list-resizing iframe{pointer-events:none}
 .lockmk-m{font:var(--t-micro);font-variant-numeric:tabular-nums}
 .umk-t.err{margin-top:8px;font-weight:600}
 .umk-t.m.err{margin-top:0;padding-top:0}
-.lockmk-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.umk-acts,.lockmk-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .lockmk-acts:empty{display:none}
-.lockmk-acts.m{margin-top:0;padding:0 16px 16px}
-.lockmk-acts.m .btn{min-height:44px} /* touch */
+.umk-acts.m,.lockmk-acts.m{margin-top:0;padding:0 16px 16px}
+.umk-acts.m .ui-btn,.lockmk-acts.m .btn{min-height:44px} /* touch */
 /* V0.unlock-every-screen: a refused write asks for the unlock at the top of any screen, over an open dialog or sheet. */
 .lockask{position:fixed;z-index:var(--z-popover);top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:max-content;max-width:min(600px,calc(100vw - 32px));padding:10px 10px 10px 16px;border:1px solid var(--line-strong);border-radius:var(--ui-radius-m);background:var(--raised);color:var(--ink);box-shadow:var(--lift-2)}
 .lockask-t p{margin:0;font:var(--t-copy)}

@@ -29,6 +29,7 @@ import (
 	"github.com/meros/fyr/internal/peerwire"
 	"github.com/meros/fyr/internal/preview"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/roothelper"
 	"github.com/meros/fyr/internal/runner"
 	"github.com/meros/fyr/internal/server"
 	"github.com/meros/fyr/internal/setup"
@@ -51,6 +52,10 @@ func main() {
 		// Decision 0029 S1: the slowdown probe, a child in agents/probe/.
 		cgroup.LoadProbe(os.Stdout)
 		return
+	}
+	if cmd == rootRelayCmd {
+		// V0.update-waits-for-work: holds a Run as root card's connection.
+		os.Exit(roothelper.Relay(os.NewFile(4, "root helper"), os.Stdin, os.Stdout))
 	}
 	if cmd == "serve" && len(args) > 0 && (args[0] == "--version" || args[0] == "-version") {
 		// the version, or the build on main.
@@ -188,6 +193,9 @@ func runHost(cmd string, cfg config, webFS fs.FS, hostName, data string, tree *c
 	}
 }
 
+// rootRelayCmd is the subcommand that runs roothelper.Relay.
+const rootRelayCmd = "root-relay"
+
 // serve runs the host until a signal: its agents, effects and pollers, the
 // host protocol, and in role both the front on the same port. It
 // returns the process exit code so deferred cleanups run before os.Exit.
@@ -247,6 +255,7 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 
 	<-ctx.Done()
 	log.Printf("shutting down")
+	hardStop(time.After(shutdownLimit), func() int { return exitCode(&hup, dep) }, os.Exit)
 	mgr.Closing()              // before the servers drain: an agent that dies now died with the host
 	hp.stops.ResumeStopped()   // non-cgroup hosts: resume guard-stopped processes
 	hp.groups.ThawAtShutdown() // cgroup hosts: thaw guard-frozen leaves (owner FreezeAll stays frozen across restarts)
@@ -259,10 +268,27 @@ func (h *host) serve(cfg config, webFS fs.FS, hostName, data string, tree *cgrou
 	}
 	mgr.StopAll()
 	eng.Close()
+	return exitCode(&hup, dep)
+}
+
+// exitCode tells the launcher what to do next: a reload or a deploy starts
+// fyrd again.
+func exitCode(hup *atomic.Bool, dep *deploy.Deployer) int {
 	if hup.Load() {
 		return deploy.ExitDeploy
 	}
 	return dep.ExitCode()
+}
+
+// hardStop ends the process when limit fires, whatever its shutdown still
+// waits for (V0.update-waits-for-work): the servers are closed by then, so
+// each second more is one the owner is without Fyr.
+func hardStop(limit <-chan time.Time, code func() int, exit func(int)) {
+	go func() {
+		<-limit
+		log.Printf("shutdown: not done in time; Fyr stops now")
+		exit(code())
+	}()
 }
 
 // serveFront runs fyrd as a front only: the client and the browser

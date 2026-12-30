@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -71,6 +72,13 @@ type Deployer struct {
 	Survive bool
 	Poll    time.Duration // drain and probation-ok poll interval
 	Drain   time.Duration // max drain wait
+	// Work is what Fyr runs itself now: commands and effects the owner
+	// approved, a merge train. A deploy waits for it before the switch, for
+	// WorkWait at most (0 is DefaultWorkWait), so that nothing that hangs
+	// blocks updates for ever; nil is none (V0.update-waits-for-work).
+	Work     func() []core.HostWork
+	WorkWait time.Duration
+	Now      func() time.Time // the clock of WorkWait; nil is time.Now
 	// OldLauncher, when not 0: the launcher may be from before probation-ok
 	// (#165), so the success report also comes after this wait, once its
 	// probation has surely ended. The launcher is the
@@ -124,6 +132,13 @@ type Deployer struct {
 	gen    int
 	cancel context.CancelFunc
 	force  chan struct{} // set while a deploy drains
+	// workSince is when a deploy first waited for Work alone; it stays while a
+	// newer release takes the waiting one's place. forWork: one waits so now.
+	workSince time.Time
+	forWork   bool
+	// follows: the one that waits so is the watcher's, which a newer release
+	// replaces; a local build or an ask of the owner's stays.
+	follows bool
 	// launch, when set, takes the release installs startDeploy would run
 	// in the background (tests); nil runs them.
 	launch func(core.EffectReq)
@@ -147,12 +162,14 @@ func (d *Deployer) DeployNow() error {
 // Progress is where a deploy is: build, test, drain (with
 // the threads it waits for), switch, then done or failed.
 type Progress struct {
-	Phase     string    `json:"phase"`
-	Detail    string    `json:"detail,omitempty"`
-	Blocking  []string  `json:"blocking,omitempty"`
-	Build     string    `json:"build,omitempty"`
-	StartedAt time.Time `json:"startedAt"`
-	At        time.Time `json:"at"`
+	Phase    string   `json:"phase"`
+	Detail   string   `json:"detail,omitempty"`
+	Blocking []string `json:"blocking,omitempty"`
+	// Work is what Fyr runs itself and the drain waits for.
+	Work      []core.HostWork `json:"work,omitempty"`
+	Build     string          `json:"build,omitempty"`
+	StartedAt time.Time       `json:"startedAt"`
+	At        time.Time       `json:"at"`
 	// Client marks the client-only path, so the page shows nothing beyond its reload.
 	Client bool `json:"client,omitempty"`
 	// start makes this update's record (#151) when its first phase comes.
@@ -266,7 +283,11 @@ func (d *Deployer) runner() Runner {
 	return d.Run
 }
 
-func (d *Deployer) ExitCode() int { return d.exit }
+func (d *Deployer) ExitCode() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.exit
+}
 
 func tail(b []byte, n int) string {
 	return core.TruncTail(strings.TrimSpace(string(b)), n)
@@ -316,6 +337,10 @@ func (d *Deployer) Deploy(ctx context.Context, threadID string, req core.EffectR
 		return Update{Build: prog.Build, Commit: recCommit, Trigger: trigger, Local: dir != "", Thread: threadID, Result: UpdateRunning, StartedAt: prog.StartedAt}
 	}
 	failed := func(err error) (string, error) {
+		if errors.Is(err, errReplaced) { // the newer one reports from here on
+			d.finish(prog.Build, UpdateReplaced, "")
+			return "", err
+		}
 		if err != nil && !errors.Is(err, core.ErrReportLater) {
 			d.report(prog, "failed", err.Error(), nil)
 		}
@@ -464,6 +489,10 @@ func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, thread
 		return "", err
 	}
 	failed := func(err error) (string, error) {
+		if errors.Is(err, errReplaced) { // the newer one reports from here on
+			d.finish(prog.Build, UpdateReplaced, "")
+			return "", err
+		}
 		if err != nil && !errors.Is(err, core.ErrReportLater) {
 			d.report(prog, "failed", err.Error(), nil)
 		}
@@ -496,21 +525,38 @@ func (d *Deployer) switchTo(ctx context.Context, prog *Progress, gen int, thread
 		}
 		d.mu.Unlock()
 	}()
+	trigger, _ := req.Args["trigger"].(string)
+	defer d.setForWork(false, false)
 	var cut []string
 drain:
 	for {
 		// Every run must end, the requester's too: the switch stops the
-		// process, and a live turn would die with it.
-		running := d.Host.Running()
-		others := len(running)
-		if others == 0 || d.Survive {
+		// process, and a live turn would die with it. With Survive the
+		// agents outlive the switch, and only Fyr's own work counts.
+		var running []string
+		if !d.Survive {
+			running = d.Host.Running()
+		}
+		var work []core.HostWork
+		if d.Work != nil {
+			work = d.Work()
+		}
+		if len(running) == 0 && len(work) == 0 {
 			break
 		}
-		if strings.Join(running, ",") != strings.Join(prog.Blocking, ",") || prog.Phase != "drain" {
+		d.setForWork(len(running) == 0, trigger == "deployable")
+		if prog.Phase != "drain" || !slices.Equal(running, prog.Blocking) || !slices.Equal(work, prog.Work) {
+			prog.Work = work
 			d.report(prog, "drain", "", append([]string(nil), running...))
 		}
-		if time.Now().After(deadline) {
-			return failed(fmt.Errorf("%d threads (the requester included) were still running after %s; nothing was switched", others, max))
+		switch {
+		case len(running) > 0:
+			if time.Now().After(deadline) {
+				return failed(fmt.Errorf("%d threads (the requester included) were still running after %s; nothing was switched", len(running), max))
+			}
+		case d.workedLong():
+			log.Printf("update: %d pieces of Fyr's own work still run after the longest wait; the update goes on", len(work))
+			break drain
 		}
 		select {
 		case <-ctx.Done():
@@ -518,11 +564,14 @@ drain:
 		case <-force:
 			// The turns running now end with the process; each gets
 			// "continue" from the new daemon.
-			cut = d.Host.Running()
+			if !d.Survive {
+				cut = d.Host.Running()
+			}
 			break drain
 		case <-time.After(poll):
 		}
 	}
+	prog.Work = nil
 	d.mu.Lock()
 	if d.gen != gen {
 		d.mu.Unlock()
@@ -686,6 +735,9 @@ func (d *Deployer) ended() {
 		d.cancel = nil
 	}
 	last := d.active == 0
+	if last {
+		d.workSince = time.Time{}
+	}
 	d.mu.Unlock()
 	if last {
 		d.idle()
@@ -703,6 +755,46 @@ func short7(s string) string {
 		return s[:7]
 	}
 	return s
+}
+
+// DefaultWorkWait is how long an update waits for Fyr's own work: longer than
+// any command may run (1 h) and than one run of a merge train's gate (90 min).
+const DefaultWorkWait = 2 * time.Hour
+
+// setForWork notes that a deploy waits for Fyr's own work alone.
+func (d *Deployer) setForWork(on, follows bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.forWork, d.follows = on, on && follows
+	if on && d.workSince.IsZero() {
+		d.workSince = d.now()
+	}
+}
+
+func (d *Deployer) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+// workedLong: the wait for Fyr's own work reached its limit.
+func (d *Deployer) workedLong() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	limit := d.WorkWait
+	if limit == 0 {
+		limit = DefaultWorkWait
+	}
+	return d.now().Sub(d.workSince) >= limit
+}
+
+// waitsForWork: a deploy is ready to switch and waits for Fyr's own work;
+// follows: it is the watcher's, so a newer release takes its place.
+func (d *Deployer) waitsForWork() (waits, follows bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.forWork, d.follows
 }
 
 // localChanges lists the commits of a checkout between what runs and what is built, with git:

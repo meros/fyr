@@ -451,7 +451,7 @@ export function createMockServer(scenario: string, real0: number): MockServer {
       // V0.83: the drain stops and the mock host switches; a real one restarts here.
       const d = mockDeploy();
       if (d?.phase !== "drain") return { ok: false, error: "No update is waiting for running threads" };
-      setTimeout(() => sub?.deploy?.({ ...d, phase: "switch", blocking: undefined, at: new Date().toISOString() }), fast(30));
+      setTimeout(() => sub?.deploy?.({ ...d, phase: "switch", blocking: undefined, work: undefined, at: new Date().toISOString() }), fast(30));
       return { ok: true };
     }
     if (!t) return { ok: false, error: "No such thread" };

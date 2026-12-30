@@ -2,6 +2,8 @@
 
 → amends V0.merge-queue, V0.102 (auto-merge) and SPEC 8.4 (new).
 
+*Amended by V0.update-waits-for-work: no train starts while an update is coming, and an update waits for the train that runs.*
+
 Why: V0.merge-queue gave a script that tests many PRs in one gate run, but someone had to notice the pile-up, pick the PRs, run it, bisect a red train by hand and tell each thread not to push. With one self-hosted runner and about ten minutes a job, twenty PRs that wait at once are hours of queue, and each merge sent the other threads to rebase and the back of the queue.
 
 (1) **Detect.** In a repo whose checkout holds `scripts/merge-queue.sh`, 3 or more open PRs with an open merge ask on their current head and pending checks make a pile-up. Fyr forms a train of them, oldest ask first, at most 8 (SPEC 8.4).

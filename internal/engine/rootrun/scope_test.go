@@ -29,7 +29,7 @@ func TestPolkitAgentFromProcesses(t *testing.T) {
 
 func TestRootArgv(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(Argv("/srv/x", []string{"bash", "-c", "ls"}, "/usr/bin/env", "/bin:/usr/bin", nil), " ")
+	got := strings.Join(Argv("/srv/x", []string{"bash", "-c", "ls"}, "/usr/bin/env", "/bin:/usr/bin", nil, nil), " ")
 	if got != "pkexec /usr/bin/env --chdir=/srv/x PATH=/bin:/usr/bin bash -c ls" {
 		t.Fatalf("argv: %q", got)
 	}
@@ -75,7 +75,7 @@ func TestRootScope(t *testing.T) {
 	}
 	// A system service: the scope of the owner's user manager.
 	s := scopeFrom("0::/ui.slice/fyr.service\n", 1000, rt, true, run, sh)
-	got := strings.Join(Argv("/srv/x", []string{"bash", "-c", "id -u"}, "/bin/env", "/bin", s.Wrap), "|")
+	got := strings.Join(Argv("/srv/x", []string{"bash", "-c", "id -u"}, "/bin/env", "/bin", s.Wrap, nil), "|")
 	want := "/bin/env|XDG_RUNTIME_DIR=/run/user/1000|DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus|/bin/systemd-run|--user|--scope|--quiet|--collect|--|/bin/sh|-c|\"$@\"; exit $?|sh|pkexec|/bin/env|--chdir=/srv/x|PATH=/bin|bash|-c|id -u"
 	if !s.Session || got != want {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)

@@ -273,7 +273,7 @@ function MBottomBar() {
 function MInbox() {
   const { store, now, allProjects, allHosts, filters, device, onRetry } = useView();
   const nav = useNav();
-  const { commands, actions } = useCommands();
+  const { commands, actions, restartNow } = useCommands();
   const { inbox, list, round } = useInbox();
   const api = useApi();
   const live = useLive<RowLive>({ nav, list, commands, actions });
@@ -370,7 +370,7 @@ function MInbox() {
           {/* V0.update-off-top: the phone has no rail, so the rail's update mark (above its connection foot) sits beside the
               connection here; a press opens a sheet with the sentence (no hover on a phone). */}
           <LockMark on={store.readOnly} lock={store.lock} skew={store.clockOffset} />
-          <DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />
+          <DeployMark p={bannerDeploy(store)} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} onRestartNow={restartNow} />
           <span class="sp" />
           {/* V0.166: each host's load and heavy jobs, as on the desktop rail; a tap opens the details */}
           {loadShown && <LoadStrip hosts={strip} onOpen={() => nav.go({ ...nav.at, sheet: { kind: "load" } })} />}

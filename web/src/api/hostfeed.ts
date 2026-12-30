@@ -263,7 +263,7 @@ export function stampLiveSlots(raw: unknown, host: HostId): unknown {
 }
 
 export function stampDeploy(d: DeployProgress, host: HostId): DeployProgress {
-  return { ...d, host, ...(d.blocking ? { blocking: d.blocking.map((x) => ref(host, x)) } : {}) };
+  return { ...d, host, ...(d.blocking ? { blocking: d.blocking.map((x) => ref(host, x)) } : {}), ...(d.work ? { work: d.work.map((w) => (w.thread ? { ...w, thread: ref(host, w.thread) } : w)) } : {}) };
 }
 
 /** One host's state with the host it came from. */

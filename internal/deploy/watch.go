@@ -149,6 +149,31 @@ func (w *Watcher) now() time.Time {
 	return time.Now()
 }
 
+// comingFor is how long past its quiet period a release that did not install
+// still counts as coming: the reads may fail, and nothing waits for ever.
+const comingFor = 10 * time.Minute
+
+// Coming says that an update installs here soon or installs now, so Fyr starts
+// no long work of its own (a merge train): on a day when trains run back to
+// back the update would else never get its turn (V0.update-waits-for-work).
+func (w *Watcher) Coming() bool {
+	d := w.D
+	if d == nil || d.DB == nil {
+		return false
+	}
+	if d.Busy() {
+		return true
+	}
+	raw, _ := d.DB.GetKV(wantedKey)
+	var wt wanted
+	if raw == "" || json.Unmarshal([]byte(raw), &wt) != nil || wt.SHA == "" ||
+		w.now().Sub(wt.Seen) > w.quiet()+comingFor || w.On != nil && !w.On() || sameCommit(wt.SHA, d.running()) || d.PausedBy() != nil {
+		return false
+	}
+	bad, _ := d.Bad()
+	return bad != wt.SHA
+}
+
 // Step reads deployable once and starts an install when one is due.
 func (w *Watcher) Step(ctx context.Context) {
 	d := w.D
@@ -192,7 +217,7 @@ func (w *Watcher) Step(ctx context.Context) {
 	if w.On != nil && !w.On() {
 		return // the update line offers Update now (#153)
 	}
-	if d.Busy() {
+	if _, follows := d.waitsForWork(); d.Busy() && !follows {
 		return
 	}
 	drop := func(why string) {

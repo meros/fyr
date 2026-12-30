@@ -16,6 +16,9 @@ import (
 // ErrUpdateRunning: Update now came while an update runs here.
 var ErrUpdateRunning = errors.New("An update runs already")
 
+// ErrUpdateWaits: Update now came while an update waits for Fyr's own work.
+var ErrUpdateWaits = errors.New("An update is ready and waits for something Fyr runs. Press the update's mark to see what, or to restart now")
+
 // Gate decides whether a fyr.deploy ask runs without the owner's press
 // (#159). An ask without a checkout installs the channel's newest
 // release by itself and gets its commit; a local build of a checkout always
@@ -41,6 +44,9 @@ func (d *Deployer) Gate(ctx context.Context, dir string) (commit, why string) {
 // again it is marked again. kick makes the watcher read `deployable` at once, so the host's update state follows; nil kicks
 // nothing. ErrUpdateRunning while an update runs.
 func (d *Deployer) UpdateNow(kick func()) error {
+	if waits, _ := d.waitsForWork(); waits {
+		return ErrUpdateWaits
+	}
 	if d.Busy() {
 		return ErrUpdateRunning
 	}

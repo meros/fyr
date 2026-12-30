@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/keptrun"
 	"github.com/meros/fyr/internal/proc"
 )
 
@@ -86,6 +87,7 @@ const defaultPressLimit = 10 * time.Minute
 func pressKey(thread, on, action string) string { return thread + "\x00" + on + "\x00" + action }
 
 type pressRun struct {
+	ctx     context.Context
 	cancel  context.CancelFunc
 	stopped bool
 }
@@ -98,98 +100,119 @@ func (e *Engine) runPress(threadID string, ef core.Effect) (string, int, error) 
 	if limit == 0 {
 		limit = defaultPressLimit
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	defer cancel()
 	argv := sc.Argv
 	if !sc.Root && e.FolderEnv != nil {
 		argv = e.FolderEnv(sc.Dir, argv)
 	}
-	if sc.Root && sc.Approval == nil {
-		argv = e.RootArgv(sc.Dir, argv)
+	kept := keepsCommand(e, ef)
+	if sc.Root && sc.Approval == nil && !kept {
+		argv = e.RootArgv(sc.Dir, argv, nil)
 	}
-	var r *pressRun
-	if ef.Press != nil {
-		r = &pressRun{cancel: cancel}
-		k := pressKey(threadID, ef.Press.On, ef.Press.Action.ID)
-		e.pressMu.Lock()
-		if e.presses == nil {
-			e.presses = map[string]*pressRun{}
-		}
-		e.presses[k] = r
-		e.pressMu.Unlock()
-		defer func() {
-			e.pressMu.Lock()
-			if e.presses[k] == r {
-				delete(e.presses, k)
-			}
-			e.pressMu.Unlock()
-		}()
-	}
-	if ef.Press != nil && ef.Press.Action.Request {
-		after := e.LongRunAfter
-		if after == 0 {
-			after = core.LongRunAfter
-		}
-		t := time.AfterFunc(after, func() {
-			e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindActionLong, Thread: threadID,
-				Args: core.ActionLongArgs{On: ef.Press.On, Action: ef.Press.Action.ID}})
-		})
-		defer t.Stop()
-	}
-	var out string
-	var exit int
-	var err error
-	switch {
-	case sc.Approval != nil:
-		// approved with a passkey, through the root helper only.
-		var feed func(string)
-		if ef.Press != nil {
-			feed = func(s string) {
-				e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindActionOutput, Thread: threadID,
-					Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
-			}
-		}
-		if !sc.Root {
-			out, exit, err = "", -1, errors.New("a root approval on a script that is not root")
-			break
-		}
-		out, exit, err = e.RunRootApproved(ctx.Done(), threadID, ef, feed)
-		if ctx.Err() == context.DeadlineExceeded {
-			out += "\nstopped after the time limit"
-		}
-	case e.Scripts != nil:
-		out, exit, err = e.Scripts(ctx, sc.Dir, argv)
-	default:
-		var feed func(string)
-		if ef.Press != nil {
-			feed = func(s string) {
-				e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindActionOutput, Thread: threadID,
-					Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
-			}
-		}
+	return followPress(e, threadID, ef, e.openPress(threadID, ef, time.Now().Add(limit)), 0, func(ctx context.Context, feed func(string)) (string, int, error) {
 		run := ctx
 		if !sc.Root { // a root run's pkexec is placed by RootArgv, where polkit finds the owner's session
 			run = e.Place.In(ctx)
 		}
-		if len(sc.Env) > 0 && e.LiveScripts == nil {
-			out, exit, err = runScriptLiveEnv(run, sc.Dir, argv, sc.Env, feed)
-		} else {
-			live := e.LiveScripts
-			if live == nil {
-				live = runScriptLive
+		switch {
+		case sc.Approval != nil && !sc.Root:
+			return "", -1, errors.New("a root approval on a script that is not root")
+		case sc.Approval != nil && kept:
+			// approved with a passkey, through the root helper only; the relay
+			// holds its connection, so it goes on without this fyrd.
+			rel, out, err := e.RootRelayed(threadID, ef, e.RootRelay)
+			if err != nil {
+				return out, -1, err
 			}
-			out, exit, err = live(run, sc.Dir, argv, feed)
+			return e.Commands.Start(run, e.context().Done(), ef.ID, rel, feed)
+		case sc.Approval != nil:
+			out, exit, err := e.RunRootApproved(ctx.Done(), threadID, ef, feed)
+			if ctx.Err() == context.DeadlineExceeded {
+				out += "\nstopped after the time limit"
+			}
+			return out, exit, err
+		case kept:
+			line := func(keeper []string) []string {
+				if sc.Root {
+					return e.RootArgv(sc.Dir, argv, keeper)
+				}
+				return append(keeper, argv...)
+			}
+			return e.Commands.Start(run, e.context().Done(), ef.ID, keptrun.Cmd{Argv: line, Dir: sc.Dir, Env: sc.Env}, feed)
+		case e.Scripts != nil:
+			return e.Scripts(ctx, sc.Dir, argv)
+		case len(sc.Env) > 0 && e.LiveScripts == nil:
+			return runScriptLiveEnv(run, sc.Dir, argv, sc.Env, feed)
+		case e.LiveScripts != nil:
+			return e.LiveScripts(run, sc.Dir, argv, feed)
+		}
+		return runScriptLive(run, sc.Dir, argv, feed)
+	})
+}
+
+// openPress makes the context of a press that ends at deadline, and lets
+// action.stop reach it from here on. followPress closes it.
+func (o *OwnWork) openPress(threadID string, ef core.Effect, deadline time.Time) *pressRun {
+	r := &pressRun{}
+	r.ctx, r.cancel = context.WithDeadline(context.Background(), deadline)
+	if ef.Press != nil {
+		o.pressMu.Lock()
+		defer o.pressMu.Unlock()
+		if o.presses == nil {
+			o.presses = map[string]*pressRun{}
+		}
+		o.presses[pressKey(threadID, ef.Press.On, ef.Press.Action.ID)] = r
+	}
+	return r
+}
+
+func (o *OwnWork) closePress(threadID string, ef core.Effect, r *pressRun) {
+	r.cancel()
+	if ef.Press == nil {
+		return
+	}
+	o.pressMu.Lock()
+	defer o.pressMu.Unlock()
+	if k := pressKey(threadID, ef.Press.On, ef.Press.Action.ID); o.presses[k] == r {
+		delete(o.presses, k)
+	}
+}
+
+// followPress runs the open press r with run: its output streams into the
+// run, action.stop ends its ctx, and the agent hears when it runs long. ran is
+// how long it ran already, under an earlier fyrd.
+func followPress(e *Engine, threadID string, ef core.Effect, r *pressRun, ran time.Duration, run func(ctx context.Context, feed func(string)) (string, int, error)) (string, int, error) {
+	defer e.closePress(threadID, ef, r)
+	ctx := r.ctx
+	if ef.Press == nil {
+		return run(ctx, nil)
+	}
+	if ef.Press.Action.Request {
+		after := e.LongRunAfter
+		if after == 0 {
+			after = core.LongRunAfter
+		}
+		if ran < after { // else the earlier fyrd told the agent
+			t := time.AfterFunc(after-ran, func() {
+				e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindActionLong, Thread: threadID,
+					Args: core.ActionLongArgs{On: ef.Press.On, Action: ef.Press.Action.ID}})
+			})
+			defer t.Stop()
 		}
 	}
-	if r != nil {
-		e.pressMu.Lock()
-		stopped := r.stopped
-		e.pressMu.Unlock()
-		if stopped {
-			out = strings.TrimRight(out, "\n") + "\n" + core.StoppedText
-			if err == nil {
-				err = errors.New(core.StoppedText)
-			}
+	out, exit, err := run(ctx, func(s string) {
+		e.Apply(core.Input{Source: core.Observer(core.ObsProcess), Kind: core.KindActionOutput, Thread: threadID,
+			Args: core.ActionOutputArgs{On: ef.Press.On, Action: ef.Press.Action.ID, Output: s}})
+	})
+	if errors.Is(err, keptrun.ErrUnseen) {
+		out = strings.TrimLeft(strings.TrimRight(out, "\n")+"\n"+core.EndedUnseenText, "\n")
+	}
+	e.pressMu.Lock()
+	stopped := r.stopped
+	e.pressMu.Unlock()
+	if stopped && !errors.Is(err, keptrun.ErrDetached) {
+		out = strings.TrimRight(out, "\n") + "\n" + core.StoppedText
+		if err == nil {
+			err = errors.New(core.StoppedText)
 		}
 	}
 	return out, exit, err

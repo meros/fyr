@@ -68,6 +68,7 @@ export function shellSlices(s: Shell, opened: Thread | undefined): ShellSlices {
     commands: s.cmds,
     actions: s.phoneActions,
     projectActions: s.projectActions,
+    restartNow: () => void s.restartNow(),
     inbox: {
       sec: s.sec,
       threads: s.secThreads,

@@ -13,6 +13,7 @@ func TestRootrunImports(t *testing.T) {
 	const mod = "github.com/meros/fyr/internal/"
 	allowed := map[string]bool{
 		mod + "core":       true,
+		mod + "keptrun":    true, // a leaf too: a command that outlives fyrd
 		mod + "proc":       true,
 		mod + "procfs":     true,
 		mod + "roothelper": true,
@@ -29,7 +30,7 @@ func TestRootrunImports(t *testing.T) {
 				t.Errorf("rootrun (%s) production code imports testing", goos)
 			}
 			if strings.HasPrefix(imp, mod) && !allowed[imp] {
-				t.Errorf("rootrun (%s) production code imports %s (allowed internal imports: core, proc, procfs, roothelper)", goos, imp)
+				t.Errorf("rootrun (%s) production code imports %s (allowed internal imports: core, keptrun, proc, procfs, roothelper)", goos, imp)
 			}
 		}
 	}

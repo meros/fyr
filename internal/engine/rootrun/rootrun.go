@@ -7,12 +7,15 @@
 package rootrun
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +23,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/keptrun"
 	"github.com/meros/fyr/internal/roothelper"
 )
 
@@ -181,14 +185,9 @@ func (r *Root) take(tok string) *pending {
 // the output streams into feed; done's close (Stop, the time limit) closes
 // the connection, which stops the script.
 func (r *Root) RunRootApproved(done <-chan struct{}, threadID string, ef core.Effect, feed func(string)) (string, int, error) {
-	ap := ef.AsScript().Script.Approval
-	rp := r.take(ap.Token)
-	if rp == nil {
-		return "The passkey's approval ended (two minutes, or Fyr restarted): press Approve again.", -1, errors.New("root approval expired")
-	}
-	if ef.Press == nil || rp.thread != threadID || rp.on != ef.Press.On || rp.action != ef.Press.Action.ID || rp.digest != ef.Press.Action.Digest {
-		rp.p.Close()
-		return "That approval was for another card.", -1, errors.New("root approval for another card")
+	rp, why, err := r.approved(threadID, ef)
+	if err != nil {
+		return why, -1, err
 	}
 	stop := make(chan struct{})
 	defer close(stop)
@@ -201,8 +200,7 @@ func (r *Root) RunRootApproved(done <-chan struct{}, threadID string, ef core.Ef
 	}()
 	var b strings.Builder
 	var last time.Time
-	exit, err := rp.p.Approve(roothelper.Assertion{ID: ap.Assertion.ID, ClientDataJSON: ap.Assertion.ClientDataJSON,
-		AuthenticatorData: ap.Assertion.AuthenticatorData, Signature: ap.Assertion.Signature}, func(s string) {
+	exit, err := rp.p.Approve(assertionOf(ef), func(s string) {
 		b.WriteString(s)
 		if feed != nil && time.Since(last) >= time.Second { // the output so far, at most once a second
 			last = time.Now()
@@ -220,6 +218,54 @@ func (r *Root) RunRootApproved(done <-chan struct{}, threadID string, ef core.Ef
 		return out + err.Error(), -1, err
 	}
 	return out, exit, nil
+}
+
+// approved takes the open request that ef's passkey approval names, or says
+// why there is none for it.
+func (r *Root) approved(threadID string, ef core.Effect) (*pending, string, error) {
+	rp := r.take(ef.AsScript().Script.Approval.Token)
+	if rp == nil {
+		return nil, "The passkey's approval ended (two minutes, or Fyr restarted): press Approve again.", errors.New("root approval expired")
+	}
+	if ef.Press == nil || rp.thread != threadID || rp.on != ef.Press.On || rp.action != ef.Press.Action.ID || rp.digest != ef.Press.Action.Digest {
+		rp.p.Close()
+		return nil, "That approval was for another card.", errors.New("root approval for another card")
+	}
+	return rp, "", nil
+}
+
+func assertionOf(ef core.Effect) roothelper.Assertion {
+	a := ef.AsScript().Script.Approval.Assertion
+	return roothelper.Assertion{ID: a.ID, ClientDataJSON: a.ClientDataJSON, AuthenticatorData: a.AuthenticatorData, Signature: a.Signature}
+}
+
+// RootRelayed is RunRootApproved for a command that outlives fyrd: relay, a
+// command line that ends in roothelper.Relay, gets the connection as its
+// descriptor 4 and the passkey's answer on its stdin. The script lives as long
+// as that connection, so it lives with the relay and not with fyrd. The text
+// says why there is no command.
+func (r *Root) RootRelayed(threadID string, ef core.Effect, relay []string) (keptrun.Cmd, string, error) {
+	rp, why, err := r.approved(threadID, ef)
+	if err != nil {
+		return keptrun.Cmd{}, why, err
+	}
+	defer rp.p.Close() // the relay has its own copy
+	f, err := rp.p.File()
+	if err != nil {
+		return keptrun.Cmd{}, err.Error(), err
+	}
+	a, err := json.Marshal(assertionOf(ef))
+	if err != nil {
+		f.Close()
+		return keptrun.Cmd{}, err.Error(), err
+	}
+	return keptrun.Cmd{Stdin: bytes.NewReader(a), Files: []*os.File{f}, Argv: func(keeper []string) []string {
+		var out []string
+		if env, wrap := r.wrapNow(); len(wrap) > 0 { // out of fyrd's unit, whose restart would end it
+			out = append([]string{env}, wrap...)
+		}
+		return append(append(out, keeper...), relay...)
+	}}, "", nil
 }
 
 func b64url(b []byte) string { return base64RawURL.EncodeToString(b) }
