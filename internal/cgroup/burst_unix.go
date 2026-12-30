@@ -5,6 +5,7 @@ package cgroup
 import (
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -26,14 +27,15 @@ func threadCPU() time.Duration {
 	return time.Duration(ts.Nano())
 }
 
-var sink uint64
+// sink keeps the loop from being optimised away. Atomic: two bursts may run at once.
+var sink atomic.Uint64
 
 func spin(n int) {
-	x := sink
+	x := sink.Load()
 	for i := 0; i < n; i++ {
 		x = x*6364136223846793005 + 1442695040888963407
 	}
-	sink = x
+	sink.Store(x)
 }
 
 // calibrate finds the loop count of about burstCPU of CPU time; CPU time,

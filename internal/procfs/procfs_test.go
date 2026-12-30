@@ -94,6 +94,12 @@ func TestArgvSplitsAtNULDropsEmptyAndFallsBackToComm(t *testing.T) {
 	if a := Argv(root, 2); !reflect.DeepEqual(a, []string{"kthreadd"}) {
 		t.Fatalf("a kernel thread's Argv = %q, want its comm", a)
 	}
+	if _, full := ReadArgv(root, 1); !full {
+		t.Fatal("a real command line reads as unknown")
+	}
+	if _, full := ReadArgv(root, 2); full {
+		t.Fatal("a comm in place of the command line reads as the real one")
+	}
 	if a, c := Argv(root, 3), Cmdline(root, 3); a != nil || c != "" {
 		t.Fatalf("a gone process: %q %q", a, c)
 	}

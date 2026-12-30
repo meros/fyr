@@ -96,18 +96,26 @@ func Zombie(root string, pid int) bool {
 // dropped. An empty command line gives the comm, or nil for a zombie or a
 // process that is gone.
 func Argv(root string, pid int) []string {
+	a, _ := ReadArgv(root, pid)
+	return a
+}
+
+// ReadArgv is Argv, and whether it is the real command line. false is the comm
+// (or nothing) in its place: a process caught in exec has its new comm before
+// its new command line, so its arguments are not known yet.
+func ReadArgv(root string, pid int) ([]string, bool) {
 	b, _ := os.ReadFile(Path(root, pid, "cmdline"))
 	if a := strings.FieldsFunc(string(b), func(r rune) bool { return r == 0 }); len(a) > 0 {
-		return a
+		return a, true
 	}
 	if st, ok := ReadStat(root, pid); ok && st.Zombie() {
-		return nil
+		return nil, false
 	}
 	c, _ := os.ReadFile(Path(root, pid, "comm"))
 	if s := strings.TrimSpace(string(c)); s != "" {
-		return []string{s}
+		return []string{s}, false
 	}
-	return nil
+	return nil, false
 }
 
 // Cmdline is Argv joined with single spaces; "" when it has none.

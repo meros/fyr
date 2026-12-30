@@ -71,6 +71,7 @@ type Leftover struct {
 
 	pids   []int
 	starts map[int]uint64
+	unread bool // the command line of one of pids could not be read
 }
 
 // Keep holds a leftover: the agent's declaration (keep_process) or the
@@ -109,6 +110,7 @@ type pinfo struct {
 	at        time.Time
 	rss       uint64
 	argv      []string
+	unread    bool // argv is not its command line: caught in exec
 }
 
 // ---- the tracker ----
@@ -136,6 +138,7 @@ type Leftovers struct {
 	mu        sync.Mutex
 	seen      map[string]time.Time // leftover id → first seen
 	idleSince map[string]time.Time // thread → when its run was last seen ended
+	unread    map[string]time.Time // leftover id → since when a command line of it is not readable
 	keeps     []Keep
 	loaded    bool
 	// The process-tree mode: each remembered process (pid@start) → its thread.
@@ -355,6 +358,9 @@ func (l *Leftovers) Tick() {
 	if l.idleSince == nil {
 		l.idleSince = map[string]time.Time{}
 	}
+	if l.unread == nil {
+		l.unread = map[string]time.Time{}
+	}
 	timersDirty := false
 	ids := map[string]bool{}
 	for i := range found {
@@ -365,6 +371,16 @@ func (l *Leftovers) Tick() {
 			timersDirty = true
 		}
 		x.Seen = l.seen[x.ID]
+		if !x.unread {
+			delete(l.unread, x.ID)
+		} else if _, ok := l.unread[x.ID]; !ok {
+			l.unread[x.ID] = now
+		}
+	}
+	for id := range l.unread {
+		if !ids[id] {
+			delete(l.unread, id)
+		}
 	}
 	for id := range l.seen {
 		if !ids[id] {
@@ -423,6 +439,12 @@ func (l *Leftovers) Tick() {
 				from = x.Seen
 			}
 			at, reason = from.Add(LeftoverIdle), fmt.Sprintf("idle %d min after the run ended", int(LeftoverIdle/time.Minute))
+			// V0.timeout-in-exec: without its command line nobody can tell a
+			// `timeout` or a keep by text, so it waits to be read; one that
+			// never has a command line waits only the grace.
+			if u, ok := l.unread[x.ID]; ok && at.Before(u.Add(LeftoverGrace)) {
+				at = u.Add(LeftoverGrace)
+			}
 		}
 		at2 := at
 		x.EndsAt = &at2

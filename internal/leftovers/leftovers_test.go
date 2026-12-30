@@ -193,6 +193,43 @@ func TestV176BLiveThreadKeepsLeftoversUntilIdleLimitUnlessKeptOrTimed(t *testing
 	waitFor(t, func() bool { return !alive(kept) && !alive(timed) })
 }
 
+// V0.timeout-in-exec: a process caught in exec has its new comm and no command
+// line yet. A `timeout` read then is not ended for idleness: its end is not
+// known. One that never has a command line ends after the grace.
+func TestTimeoutInExecIsNotEndedBeforeItsCommandLineIsRead(t *testing.T) {
+	t.Parallel()
+	tr, agents := scratch(t)
+	proc := t.TempDir()
+	const pid = 4242
+	write(t, filepath.Join(proc, "stat"), "btime 1700000000\n")
+	write(t, filepath.Join(proc, "4242", "stat"), "4242 (timeout) S 1"+strings.Repeat(" 0", 17)+" 100"+strings.Repeat(" 0", 30)+"\n")
+	write(t, filepath.Join(proc, "4242", "comm"), "timeout\n")
+	cmdline := func(s string) { write(t, filepath.Join(proc, "4242", "cmdline"), s) }
+	cmdline("bash\x00job.sh\x00")
+	putProcs(t, filepath.Join(agents, "t_a"), pid)
+	now := time.Unix(1700000000, 0).Add(time.Hour)
+	l, _ := newTracker(t, tr, map[string]int{}, fakeThreads{"t_a": {Known: true}}, &now)
+	l.Proc, l.TermWait = proc, time.Millisecond
+	signalled := 0
+	l.Signal = func(int, syscall.Signal) error { signalled++; return nil }
+	tick := func(after time.Duration, want bool, when string) {
+		t.Helper()
+		now = now.Add(after)
+		l.Tick()
+		if (signalled > 0) != want {
+			t.Fatalf("%s: signalled %d times, want a signal: %v", when, signalled, want)
+		}
+	}
+	tick(0, false, "first seen")
+	cmdline("")
+	tick(LeftoverIdle, false, "past the idle limit, in exec")
+	cmdline("timeout\x003h\x00sleep\x00306\x00")
+	tick(LeftoverGrace, false, "read: its own timeout holds")
+	cmdline("")
+	tick(LeftoverTick, false, "no command line")
+	tick(LeftoverGrace, true, "still none after the grace")
+}
+
 func TestV176BOwnerKeepHoldsThroughSettleAndOwnerEndEndsAtOnce(t *testing.T) {
 	t.Parallel()
 	needLinux(t)
