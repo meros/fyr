@@ -43,8 +43,8 @@ const (
 	FrameFreeze = "freeze"
 	// FrameWake is the sleep hold: the heavy jobs held while the host wakes
 	// (V0.sleep-hold); phase "" when none are.
-	FrameWake = "wake"
-	FrameEvent  = "event"
+	FrameWake  = "wake"
+	FrameEvent = "event"
 	// FrameProfiles are a host's providers, the whole list; a front sends it.
 	FrameProfiles = "profiles"
 	// FrameMark is a point in a host's stream: what was sent before it is on

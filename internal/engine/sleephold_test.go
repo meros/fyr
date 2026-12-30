@@ -173,7 +173,6 @@ func TestSleepHoldWaitsForTheUnlockThenOneByOne(t *testing.T) {
 	}
 }
 
-
 // The owner's Go on thaws everything at once, before the unlock.
 func TestSleepHoldGoOn(t *testing.T) {
 	t.Parallel()
