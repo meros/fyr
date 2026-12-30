@@ -106,7 +106,7 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	}
 	if !hp.pool.Off() {
 		// decision 0029 S4: the budget adapts; and outlives a deploy
-		sd.SlotAIMD = &guard.AIMD{N: float64(hp.n), Path: filepath.Join(b.data, "slot-budget.json"), Policy: adm.Policy} // the configured reserve
+		sd.SlotAIMD = &guard.AIMD{N: float64(hp.n), KV: b.h.st, OldPath: filepath.Join(b.data, "slot-budget.json"), Policy: adm.Policy} // the configured reserve
 	}
 	b.eng.SlotDeps = sd
 	// kill and rerun, for the classes the owner marked.

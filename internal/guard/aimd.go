@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/meros/fyr/internal/fsutil"
 	"github.com/meros/fyr/internal/guard/resource"
 )
 
@@ -54,9 +53,12 @@ const (
 // a factor never falls under 1/N (one prior job's share).
 type AIMD struct {
 	N float64
-	// Path keeps the budget across a restart of fyrd;
-	// empty keeps it in memory only.
-	Path string
+	// KV keeps the budget across a restart of fyrd, beside the guard's other
+	// state; nil keeps it in memory only.
+	KV KV
+	// OldPath is the file a fyrd before V0.budget-in-store kept the budget in.
+	// It is read at the start and never written; "" reads none.
+	OldPath string
 	// Policy is the host's thresholds, as admission reads them;
 	// zero is DefaultPolicy.
 	Policy resource.Policy
@@ -68,8 +70,17 @@ type AIMD struct {
 	critSince time.Time // the agents' critical stall, held since
 	why       string
 	written   time.Time
-	wrote     resource.Factors // the budget Path holds
+	wrote     resource.Factors // the budget KV holds
 }
+
+// KV is the host's store, where the guard's state outlives fyrd.
+type KV interface {
+	GetKV(key string) (string, error)
+	SetKV(key, value string) error
+}
+
+// BudgetKey is the budget's key in KV.
+const BudgetKey = "engine.slotBudget"
 
 // keptPrefix starts the reason of a budget read back after a restart.
 const keptPrefix = "kept across a restart: "
@@ -83,7 +94,7 @@ func trimKept(why string) string {
 	return why
 }
 
-// kept is the budget as Path holds it.
+// kept is the budget as KV holds it.
 type kept struct {
 	resource.Factors
 	Why string    `json:"why"`
@@ -203,22 +214,40 @@ func round(v float64) float64 { return float64(int(v*1000+0.5)) / 1000 }
 // before, every start of fyrd (each deploy) began at the
 // full budget, admitted two jobs into a host the budget had learned was full,
 // and the memory guard froze one within a minute (19 Nov: 09:53, 11:04,
-// 12:34). The budget is now kept in Path and taken back when it is younger
+// 12:34). The budget is now kept in KV and taken back when it is younger
 // than AIMDKeep, bounded to 1/N–AIMDMax.
+//
+// The newest of KV and OldPath counts: the file is newer after an update from
+// a fyrd that wrote it, and after a rollback to one.
 func (a *AIMD) load(now time.Time) (kept, bool) {
-	if a.Path == "" {
-		return kept{}, false
-	}
-	b, err := os.ReadFile(a.Path)
-	if err != nil {
-		return kept{}, false
-	}
 	var k kept
-	if json.Unmarshal(b, &k) != nil || k.CPU <= 0 || k.Mem <= 0 {
-		log.Printf("slots: ignoring an unreadable %s", a.Path)
-		return kept{}, false
+	found := false
+	take := func(from string, b []byte) {
+		var c kept
+		if json.Unmarshal(b, &c) != nil || c.CPU <= 0 || c.Mem <= 0 {
+			log.Printf("slots: ignoring an unreadable %s", from)
+			return
+		}
+		if age := now.Sub(c.At); age < 0 || age > AIMDKeep {
+			return
+		}
+		if !found || c.At.After(k.At) {
+			k, found = c, true
+		}
 	}
-	if age := now.Sub(k.At); age < 0 || age > AIMDKeep {
+	if a.KV != nil {
+		if raw, err := a.KV.GetKV(BudgetKey); err != nil {
+			log.Printf("slots: cannot read the kept budget: %v", err)
+		} else if raw != "" {
+			take("kept budget", []byte(raw))
+		}
+	}
+	if a.OldPath != "" {
+		if b, err := os.ReadFile(a.OldPath); err == nil {
+			take(a.OldPath, b)
+		}
+	}
+	if !found {
 		return kept{}, false
 	}
 	floor := 1.0
@@ -230,10 +259,10 @@ func (a *AIMD) load(now time.Time) (kept, bool) {
 	return k, true
 }
 
-// save writes the budget to Path when it moved or the last write is
+// save writes the budget to KV when it moved or the last write is
 // AIMDWrite old, so a kept budget's age says when it was last true.
 func (a *AIMD) save(now time.Time) {
-	if a.Path == "" {
+	if a.KV == nil {
 		return
 	}
 	if a.wrote == a.f && now.Sub(a.written) < AIMDWrite {
@@ -243,7 +272,7 @@ func (a *AIMD) save(now time.Time) {
 	if err != nil {
 		return
 	}
-	if err := fsutil.WriteAtomic(a.Path, b, 0o600); err != nil {
+	if err := a.KV.SetKV(BudgetKey, string(b)); err != nil {
 		log.Printf("slots: cannot keep the budget: %v", err)
 		return
 	}
