@@ -38,7 +38,7 @@ export function overlayModal(s: Shell, entry: ModalEntry, isTop: boolean) {
     const close = () => modalStack.resolveFolder(entry.id, null);
     // The phone's folder sheet stands 88 % high, so its heading carries a Cancel (there is little scrim left to tap); it is
     // a layer of its own over the screen (Back closes it). The desktop's dialog pads the picker in its body (db).
-    const overlay = (
+    return (
       <AnchoredOverlay
         key={entry.id}
         open
@@ -54,16 +54,11 @@ export function overlayModal(s: Shell, entry: ModalEntry, isTop: boolean) {
           </div>
         }
         sheetClass="fsheet"
-        scrimClass={phone ? "fscrim" : undefined}
+        scrimClass={phone ? "fscrim" : "fmodal"}
         dialogClass="wide"
       >
         {phone ? body : <div class="db">{body}</div>}
       </AnchoredOverlay>
-    );
-    return phone ? overlay : (
-      <div key={entry.id} class="fmodal">
-        {overlay}
-      </div>
     );
   }
   if (entry.kind === "confirm") {

@@ -13,6 +13,10 @@
 
 **The fix.** `DialogScrim` draws itself in `<body>`, as menus and popovers do, so the next dialog opened from a pane is right too. What a dialog reads from where it stands (`useFront` and the other contexts) still comes from there. Focus in, Tab, the return of the focus, Esc and Back do not depend on the place. A dialog over a dialog stays on top: the later one comes later in `<body>`, and a confirmation has the higher `z-index`.
 
+The folder picker had a wrapper (`.fmodal`) around its dialog that only the layout test looked for; it is gone, and the class is on the dialog's scrim.
+
 **The phone** does not change: its sheet (`BottomSheet`) already covers the whole screen there, with no pane beside it. The test checks that as well.
 
 The layout test (section `V0.dialog-over-window`) opens Ship local changes from a workspace's page at 1280 px and asks what is on top at points across the whole window; then it presses over the list and checks that the dialog closes, that no thread opens and that the focus is back on the button. Without the fix 190 points are not covered and the press opens a thread.
+
+**A race in an older check.** The section `V0.workspace-stacks-ui` typed in the command field as soon as Save as stack was drawn, but the dialog takes the focus in an effect about 10 ms later (the same with and without this change, measured on 12 openings each). It failed 2 of 8 runs under load. It now waits until the dialog has the focus.

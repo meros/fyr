@@ -10933,6 +10933,9 @@ section("V0.workspace-stacks-ui", async (h) => {
       await waitFor("!!document.querySelector('.ws-savestk')", { what: `Save as stack overlay on ${label}` });
       const saveInfo = await evaluate("({ text: document.querySelector('.ws-savestk').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
       check(saveInfo.text.includes("A workspace works without one") && !saveInfo.text.includes("FYR_WS_") && saveInfo.wide <= 1, `V0.stack-explains-itself ${label} Save as stack, no command: ${JSON.stringify(saveInfo)}`);
+      // V0.dialog-over-window: the dialog takes the focus in an effect, a frame after it is drawn. Type after that, as a
+      // person does, or it takes the focus from the command's field.
+      await waitFor("!!document.activeElement?.closest('[role=dialog]')?.querySelector('.ws-savestk')", { what: `the focus in the Save as stack overlay on ${label}` });
       // V0.stack-explains-itself: typing a command opens the folder names below it; nothing the owner types in moves,
       // and the name field holds a long name on the narrowest phone.
       const typed = await evaluate(`(async () => {
