@@ -281,8 +281,8 @@ func (g *Guard) gateHold(c HeavyCall, soft, rerun bool) (string, string) {
 	h, holds := g.Slots.Holding(c.Thread)
 	tiny := !rerun && g.SlotClassTiny != nil && g.SlotClassTiny(c.Thread, c.Class)
 	extreme := false
-	if short && tiny && g.SlotSignals != nil {
-		extreme = guard.InstantBlocked(g.SlotSignals().Fresh(trig, g.host.Now()), g.SlotPolicy)
+	if short && tiny && g.Mech != nil {
+		extreme = guard.InstantBlocked(g.Mech.Sample().Fresh(trig, g.host.Now()), g.SlotPolicy)
 	}
 	if !guard.GateHolds(guard.GateIn{Short: short, Draining: draining, Holds: holds, Priority: h.Priority, Soft: soft, Tiny: tiny, Extreme: extreme}) {
 		// the rerun of a killed job goes on to the pool,

@@ -23,7 +23,7 @@ func TestWakeOnceCountsTheFrozenJobOnce(t *testing.T) {
 	a := th[0] // flagFor: 2.8 GB
 	e.Slots.Acquire(th[1], resource.Test)
 	resident := uint64(2_800_000_000)
-	e.SlotMem = func(string) uint64 { return resident }
+	mech(e).mem = func(string) uint64 { return resident }
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free, z.stall, z.mem = 0.04, resource.StallCritical, 10e9 // the cap
 	e.Tick()

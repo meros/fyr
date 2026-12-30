@@ -209,7 +209,7 @@ func TestInvariantProbeSilent(t *testing.T) {
 
 func TestInvariantProbeSilentOnSysctl(t *testing.T) {
 	e, _, now, _, _ := fzEngine(t)
-	e.SlotSignals = func() resource.Signals { return resource.Signals{Provider: "sysctl", CPU: 8, Memory: 16e9} }
+	mech(e).sample = func() resource.Signals { return resource.Signals{Provider: "sysctl", CPU: 8, Memory: 16e9} }
 	out := invLog(t, e)
 	tickFor(e, now, InvProbeSilentAfter+time.Minute)
 	if n := invLines(out, InvProbeSilent); n != 1 || !strings.Contains(out.String(), "provider=sysctl") {
@@ -263,7 +263,7 @@ func TestInvariantShortNothingFrozen(t *testing.T) {
 	out := invLog(t, e)
 	a := th[0]
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
-	e.UndeclaredRootsMem = func(string) (uint64, bool) { return 1e6, true } // its work holds little: never frozen
+	mech(e).rootsMem = func(string) (uint64, bool) { return 1e6, true } // its work holds little: never frozen
 	z.free = 0.04
 	// alone, the only heavy work that runs is never frozen
 	// whole, so nothing frozen keeps the rule.

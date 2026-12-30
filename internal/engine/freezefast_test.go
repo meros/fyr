@@ -16,7 +16,7 @@ import (
 func growing(t *testing.T, e *Engine, u *und, thread string, now *time.Time) *int {
 	t.Helper()
 	asked := new(int)
-	e.UndeclaredFlagNow = func() string {
+	mech(e).flagNow = func() string {
 		*asked++
 		for _, f := range u.flags {
 			if f.Thread == thread {

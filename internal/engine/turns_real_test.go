@@ -117,11 +117,11 @@ func TestRealGuardTakesTurns(t *testing.T) {
 	start = time.Now()
 	cmd, done := proofRunner(t, td)
 	roots := []cgroup.Root{{PID: cmd.Process.Pid}}
-	e.UndeclaredFreeze = func(o string) bool { return g.FreezeUndeclared(o, roots) }
-	e.UndeclaredThaw = g.ThawUndeclared
-	e.UndeclaredEmpty = g.UndeclaredEmpty
-	e.UndeclaredFaults = g.MajorFaultBytes
-	e.UndeclaredUnits = func(o string) []resource.WorkUnit {
+	mech(e).freezeUndeclared = func(o string) bool { return g.FreezeUndeclared(o, roots) }
+	mech(e).thawUndeclared = g.ThawUndeclared
+	mech(e).emptyUndeclared = g.UndeclaredEmpty
+	mech(e).faults = g.MajorFaultBytes
+	mech(e).units = func(o string) []resource.WorkUnit {
 		var out []resource.WorkUnit
 		for _, x := range g.Units(o, roots) {
 			out = append(out, resource.WorkUnit{PID: x.PID, RSS: x.RSS, Command: "hog"})
@@ -129,7 +129,7 @@ func TestRealGuardTakesTurns(t *testing.T) {
 		return out
 	}
 	turns := map[int]bool{}
-	e.UndeclaredRotate = func(o string, us []resource.WorkUnit, active int) bool {
+	mech(e).rotate = func(o string, us []resource.WorkUnit, active int) bool {
 		cu := make([]cgroup.Unit, 0, len(us))
 		for _, x := range us {
 			cu = append(cu, cgroup.Unit{PID: x.PID, RSS: x.RSS})

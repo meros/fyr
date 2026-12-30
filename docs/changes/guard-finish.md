@@ -23,7 +23,7 @@ They are not folded into `Tick`: the sweep runs before the guard's tick and the 
 
 The file now holds wiring only.
 
-(5) **What is left.** The engine still calls the host through `SlotDeps`, `UndeclaredDeps` and `RerunDeps` (functions wired from the Mechanism and `Parts`), not through one `guard.Mechanism` value. Changing that touches every engine test that fakes a control and changes no decision, so it is left for when one of those tests changes anyway.
+(5) **What is left.** The engine still calls the host through `SlotDeps`, `UndeclaredDeps` and `RerunDeps` (functions wired from the Mechanism and `Parts`), not through one `guard.Mechanism` value. Changing that touches every engine test that fakes a control and changes no decision, so it is left for when one of those tests changes anyway. *Amended by V0.guard-one-mechanism: done.*
 
 (6) The file-cache finding of V0.guard-mechanism (5) stands: the policy should take a signal that tells reclaim stalls of the agents' file cache from a shortage of anonymous memory. This change keeps the guard's behaviour as it is.
 

@@ -172,8 +172,8 @@ func TestRerunWaitSurvivesRestart(t *testing.T) {
 	free := 0.5
 	cgroupSignals(e, &free)
 	e.SlotGrowth = func(string) uint64 { return 0 }
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	r := useRerun(t, e, "make test")
 	r.wall = 3 * time.Minute
 	if got := e.HeavyGate(HeavyCall{Thread: a, Class: "go test ./...", ToolUse: "a1"}); got != "" {

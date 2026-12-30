@@ -190,3 +190,45 @@ func (m *ProcMechanism) Rotate(thread string, units []resource.WorkUnit, active 
 
 // Faults: the process table keeps no read-back counter.
 func (m *ProcMechanism) Faults(string) uint64 { return 0 }
+
+// Flags are the threads that run undeclared heavy work now.
+func (m *Mechanism) Flags() []resource.Undeclared { return m.Sampler.Undeclared() }
+
+// FlagNow flags the thread whose work grew most over the memory threshold.
+func (m *Mechanism) FlagNow() string { return m.Sampler.FlagNow() }
+
+// Mem is thread's memory now.
+func (m *Mechanism) Mem(thread string) uint64 { return m.Sampler.ThreadMemory(thread) }
+
+// Empty says thread's frozen cgroup holds no process any more.
+func (m *Mechanism) Empty(thread string, undeclared bool) bool {
+	if undeclared {
+		return m.Groups.UndeclaredEmpty(thread)
+	}
+	return m.Groups.JobEmpty(thread)
+}
+
+// FrozenUsec is the cgroup's frozen_usec.
+func (m *Mechanism) FrozenUsec(thread string, undeclared bool) (uint64, bool) {
+	return m.Groups.FrozenUsec(thread, undeclared)
+}
+
+// Flags are the threads that run undeclared heavy work now.
+func (m *ProcMechanism) Flags() []resource.Undeclared { return m.Sampler.Undeclared() }
+
+// FlagNow flags the thread whose work grew most over the memory threshold.
+func (m *ProcMechanism) FlagNow() string { return m.Sampler.FlagNow() }
+
+// Mem is thread's memory now.
+func (m *ProcMechanism) Mem(thread string) uint64 { return m.Sampler.ThreadMemory(thread) }
+
+// Empty says no process stopped for thread's job or work is left.
+func (m *ProcMechanism) Empty(thread string, undeclared bool) bool {
+	if undeclared {
+		return m.Stops.UndeclaredEmpty(thread)
+	}
+	return m.Stops.JobEmpty(thread)
+}
+
+// FrozenUsec: the process table does not say how long work was stopped.
+func (m *ProcMechanism) FrozenUsec(string, bool) (uint64, bool) { return 0, false }

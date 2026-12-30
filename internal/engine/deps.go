@@ -6,7 +6,6 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
-	"github.com/meros/fyr/internal/guard"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/quota"
@@ -15,13 +14,15 @@ import (
 // The engine's dependencies on the rest of the host. The host's
 // wiring (cmd/fyrd) sets each group once, as one value, before it serves;
 // tests set the fields they need. Every group is embedded in Engine, or in
-// its Guard (SlotDeps, UndeclaredDeps, RerunDeps), so its fields read as e.X.
+// its Guard (JobDeps, ClassDeps), so its fields read as e.X. What the guard
+// reads and does on the host is one value, Guard.Mech.
 //
 // The lock rule: the engine calls every func and method in these
 // groups without e.mu. They take their own locks (the agent manager's, the
 // pool's, the job tracker's, the sampler's) and may call back into the
 // engine; under e.mu that is the cycle that hung fyrd on 17 Nov (#206).
-// guardDeps (deps_test.go) checks every func field, and the hooks set on
+// guardDeps (deps_test.go) checks every func field, every method of
+// Guard.Mech, and the hooks set on
 // Engine and its Guard themselves (SubagentLive, FolderEnv, RunProbe,
 // RootPrompt, FetchIcon).
 //
@@ -170,24 +171,19 @@ type DeployDeps struct {
 	SetupFix func(action string, args map[string]any) (any, error)
 }
 
-// SlotDeps are the heavy-job measures and controls beside the pool
-// (decision 0029). All optional.
-type SlotDeps struct {
+// JobDeps are what Fyr knows of the threads' heavy jobs beside the host: what
+// it measured of a job since its admission, what admission predicts of a class
+// and what a job is. The host itself is Guard.Mech. All optional.
+type JobDeps struct {
 	// SlotActive tells when a held slot last ran a heavy job (#174: the
 	// job tracker's last heavy command or busy reading).
 	SlotActive func(owner string) (time.Time, bool)
-	// SlotSignals and SlotGrowth feed decision 0029 S2's memory guard:
-	// the host's measures and how much a holder's memory grew.
-	SlotSignals func() resource.Signals
-	SlotGrowth  func(owner string) uint64
-	SlotPolicy  resource.Policy
-	// Decision 0029 S3: SlotOver says whether a holder's job is heavier than predicted (its
-	// class, live and predicted cost); JobReset forgets a learned class
-	// (the owner's Reset).
+	// SlotGrowth is how much a holder's memory grew since its grant (decision
+	// 0029 S2).
+	SlotGrowth func(owner string) uint64
+	// SlotOver says whether a holder's job is heavier than predicted (its
+	// class, live and predicted cost; decision 0029 S3).
 	SlotOver func(owner string) (class string, live, predicted float64, over bool)
-	JobReset func(class string) bool
-	// SlotAIMD adapts the pool's budget at each tick (decision 0029 S4).
-	SlotAIMD *guard.AIMD
 	// SlotClassNeed is the need of thread's heavy command
 	// of class, as admission predicts it (the gate admits a heavier second
 	// command for the difference); SlotBaseline takes thread's job baseline at
@@ -198,22 +194,19 @@ type SlotDeps struct {
 	// recovery draining and mild memory short for it.
 	SlotClassTiny func(thread, class string) bool
 	SlotBaseline  func(thread string)
-	// Decision 0029 S5: freeze and thaw a holder's job (its own cgroup, not
-	// its CLI).
-	SlotFreeze func(owner string) bool
-	SlotThaw   func(owner string)
-	// SlotEmpty says the frozen job cgroup of owner holds no process any more
-	// (its job ended): the freeze holds nothing and is released.
-	SlotEmpty func(owner string) bool
-	// decision 0036 E3, E6: SlotMem is a thread's memory now,
-	// kept at a freeze for the wake rule; FrozenUsec is how long a thread's
-	// job (or undeclared work) cgroup has been frozen in all (frozen_usec),
-	// false where the kernel does not say.
-	SlotMem    func(thread string) uint64
-	FrozenUsec func(thread string, undeclared bool) (uint64, bool)
+	// RerunWall is the learned wall time (p90) of thread's admitted job's
+	// class; false while unknown.
+	RerunWall func(thread string) (time.Duration, bool)
+	// RerunRaise raises the learned peak of thread's admitted job's class
+	// (×1.2), before its admission goes back.
+	RerunRaise func(thread string)
+	// LateAdmitted hears that thread's flagged work was admitted late under
+	// class: the job records and the job's cgroup take it
+	// as a gate's admission, needle the text its processes are found by.
+	LateAdmitted func(thread, class, needle string)
 	// GuardService says thread's heavy job or flagged work is a service (a dev
 	// stack, `docker compose up`): the guard never freezes it (decision 0036
-	// (D), E4). Nil until the service class lands; then nothing is a service.
+	// (D), E4). Nil: nothing is a service.
 	GuardService func(thread string) bool
 	// JobElsewhere says thread's job is a client whose heavy work runs outside
 	// the agents' slice (a nix build under nix-daemon): the guard does not
@@ -221,42 +214,25 @@ type SlotDeps struct {
 	JobElsewhere func(thread string) bool
 }
 
-// UndeclaredDeps are for heavy work nobody declared. Undeclared lists
-// the flagged threads (the detector's published view); UndeclaredFreeze and
-// UndeclaredThaw move a thread's undeclared work in and out of its frozen
-// cgroup; the others are the owner's commands. All optional.
-type UndeclaredDeps struct {
-	Undeclared       func() []resource.Undeclared
-	UndeclaredFreeze func(thread string) bool
-	UndeclaredThaw   func(thread string)
-	// UndeclaredEmpty says the frozen cgroup of thread holds no process any
-	// more (its work ended): the freeze holds nothing and is released.
-	UndeclaredEmpty func(thread string) bool
-	// UndeclaredRootsMem is the resident memory of the roots of thread's
-	// episode and their descendants; false when thread is not flagged
-	// (the work holds little of the thread's memory).
-	UndeclaredRootsMem func(thread string) (uint64, bool)
-	// UndeclaredFlagNow flags at once the thread whose work grew most over
-	// the memory threshold, without the detector's window, and returns it
-	// ("" for none).
-	UndeclaredFlagNow func() string
-	// Decision 0032 slice 2: UndeclaredUnits lists the parts of a thread's
-	// undeclared work, UndeclaredRotate lets one run and freezes the others,
-	// and UndeclaredFaults is what the thread has read back so far, in bytes.
-	UndeclaredUnits    func(thread string) []resource.WorkUnit
-	UndeclaredRotate   func(thread string, units []resource.WorkUnit, active int) bool
-	UndeclaredFaults   func(thread string) uint64
-	UndeclaredSettings func(args map[string]any) error
-	HeavyRemove        func(pattern string) bool
-	// ServicePatterns adds or removes a service pattern.
-	ServicePatterns func(add, remove string) error
-	HeavyRefused    func(class string)
+// ClassDeps are the classes of heavy work, learned or named by the owner, and
+// the owner's commands that change them. All optional.
+type ClassDeps struct {
 	// HeavySoft says a class is learned: it never waits.
 	HeavySoft func(class string) bool
-	// LateAdmitted hears that thread's flagged work was admitted late under
-	// class: the job records and the job's cgroup take it
-	// as a gate's admission, needle the text its processes are found by.
-	LateAdmitted func(thread, class, needle string)
+	// HeavyRefused counts a refusal of an added pattern.
+	HeavyRefused func(class string)
+	HeavyRemove  func(pattern string) bool
+	// JobReset forgets a learned class (the owner's Reset).
+	JobReset func(class string) bool
+	// ServicePatterns adds or removes a service pattern.
+	ServicePatterns func(add, remove string) error
+	// UndeclaredSettings sets the detector of undeclared work.
+	UndeclaredSettings func(args map[string]any) error
+	// RerunMatch is the owner's entry that a job's heavy class or command
+	// matches, "" for none. Nil: nothing is killed for a rerun.
+	RerunMatch func(class, command string) string
+	// RerunSet is the owner's add or remove (host.rerunClasses).
+	RerunSet func(args map[string]any) error
 }
 
 // QuietDeps report the CPU time a thread and everything it started

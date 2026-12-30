@@ -19,15 +19,15 @@ type turns struct {
 func turnEngine(t *testing.T, units ...resource.WorkUnit) (*Engine, *und, *time.Time, *fz, []string, *turns) {
 	e, u, now, z, th := fzEngine(t)
 	r := &turns{units: units}
-	e.UndeclaredUnits = func(string) []resource.WorkUnit { return r.units }
-	e.UndeclaredRotate = func(_ string, _ []resource.WorkUnit, active int) bool {
+	mech(e).units = func(string) []resource.WorkUnit { return r.units }
+	mech(e).rotate = func(_ string, _ []resource.WorkUnit, active int) bool {
 		if r.refuse {
 			return false
 		}
 		r.active = append(r.active, active)
 		return true
 	}
-	e.UndeclaredFaults = func(string) uint64 { return r.faults }
+	mech(e).faults = func(string) uint64 { return r.faults }
 	guardDeps(t, e)
 	return e, u, now, z, th, r
 }
@@ -127,7 +127,7 @@ func TestT7TheThawEndsTheTurns(t *testing.T) {
 	t.Parallel()
 	e, u, now, z, th, r := turnEngine(t, threeUnits...)
 	thawed := 0
-	e.UndeclaredThaw = func(string) { thawed++ }
+	mech(e).thawUndeclared = func(string) { thawed++ }
 	u.flags = []resource.Undeclared{flagFor(th[0], *now)}
 	z.free = 0.04
 	e.Tick()

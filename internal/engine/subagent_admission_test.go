@@ -148,11 +148,11 @@ func TestSubagentAdmissionMemoryRecoveryReachesTheSubagent(t *testing.T) {
 	e.SubagentLive = func(thread, agent string) bool { return thread == a && live[agent] }
 	free := 0.5
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: resource.StallOK, CPU: 8, Memory: 16 << 30}
 	}
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	guardDeps(t, e)
 	e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"})
 	free = 0.04

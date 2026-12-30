@@ -286,8 +286,8 @@ func (g *Guard) GuardNow() {
 	g.guardTrig = g.host.Now()
 	g.engineMu.Unlock()
 	msg := "PSI trigger: the agents' memory stall crossed 200 ms in 2 s (critical); the guard runs now"
-	if g.SlotSignals != nil {
-		if p := g.SlotSignals().Provider; p != "" && p != "cgroups" {
+	if g.Mech != nil {
+		if p := g.Mech.Sample().Provider; p != "" && p != "cgroups" {
 			msg = "memory stall trigger: memory stalls critically; the guard runs now"
 		}
 	}
@@ -340,10 +340,10 @@ func (g *Guard) heavierThanPredicted(s resource.Snapshot) {
 // adaptBudget steps the budget controller and sets the pool's budget
 // (decision 0029 S4, guard.Budget), outside g.engineMu.
 func (g *Guard) adaptBudget(s resource.Snapshot) {
-	if g.SlotAIMD == nil || g.SlotSignals == nil {
+	if g.SlotAIMD == nil || g.Mech == nil {
 		return
 	}
-	sig := g.SlotSignals()
+	sig := g.Mech.Sample()
 	m := guard.Budget(g.SlotAIMD, guard.BudgetIn{Now: g.host.Now(), Snapshot: s, Old: g.Slots.Budget(), LastGrant: g.Slots.LastGrant(), Signals: sig})
 	if m.Log != "" { // the budget's moves can be read back
 		g.logf("%s", m.Log)

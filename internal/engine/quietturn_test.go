@@ -30,7 +30,7 @@ func (h *quietHost) wire(e *Engine) {
 	e.UseSlots(p)
 	p.Hold = e.Calm.HoldWhy
 	e.Calm.Cores = 10
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		b := h.busy
 		return resource.Signals{Provider: "proc", HostBusy: &b, Stall: resource.StallOK, AgentsStall: resource.StallOK}
 	}

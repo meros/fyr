@@ -158,19 +158,9 @@ func (r *simRun) newEngine() {
 	}
 	h := r.h
 	u2s := func(th string) string { return r.sim[th] }
-	e.SlotDeps = SlotDeps{
-		SlotActive: func(o string) (time.Time, bool) {
-			hd := h.holds[u2s(o)]
-			if hd == nil {
-				return time.Time{}, false
-			}
-			return r.t0.Add(hd.active), true
-		},
-		SlotSignals: func() resource.Signals { return h.signals() },
-		SlotGrowth:  func(o string) uint64 { return uint64(r.growth(u2s(o))) },
-		SlotPolicy:  adm.Policy,
-		SlotOver:    adm.Over,
-		SlotFreeze: func(o string) bool {
+	e.Mech = &fakeMech{
+		sample: func() resource.Signals { return h.signals() },
+		freeze: func(o string) bool {
 			th := u2s(o)
 			us := h.threadUnits(th, kAdmitted)
 			if len(us) == 0 {
@@ -182,23 +172,11 @@ func (r *simRun) newEngine() {
 			r.res.freezes++
 			return true
 		},
-		SlotThaw:  func(o string) { r.checkThaw(u2s(o), kAdmitted); h.thaw(h.threadUnits(u2s(o), kAdmitted)) },
-		SlotEmpty: func(o string) bool { return len(h.threadUnits(u2s(o), kAdmitted)) == 0 },
-		SlotMem:   func(th string) uint64 { return uint64(h.threadMem(u2s(th))) },
-		GuardService: func(th string) bool {
-			return len(h.threadUnits(u2s(th), kService)) > 0
-		},
-		SlotClassNeed: adm.ClassNeed,
-		SlotBaseline: func(th string) {
-			if hd := h.holds[u2s(th)]; hd != nil {
-				hd.mem0 = 0
-			}
-		},
-		SlotAIMD: &guard.AIMD{N: 2, KV: r.st, Policy: adm.Policy},
-	}
-	e.UndeclaredDeps = UndeclaredDeps{
-		Undeclared: func() []resource.Undeclared { return r.flags() },
-		UndeclaredFreeze: func(o string) bool {
+		thaw:     func(o string) { r.checkThaw(u2s(o), kAdmitted); h.thaw(h.threadUnits(u2s(o), kAdmitted)) },
+		emptyJob: func(o string) bool { return len(h.threadUnits(u2s(o), kAdmitted)) == 0 },
+		mem:      func(th string) uint64 { return uint64(h.threadMem(u2s(th))) },
+		flags:    func() []resource.Undeclared { return r.flags() },
+		freezeUndeclared: func(o string) bool {
 			th := u2s(o)
 			us := h.threadUnits(th, kUndeclared)
 			if len(us) == 0 {
@@ -210,7 +188,7 @@ func (r *simRun) newEngine() {
 			r.res.freezes++
 			return true
 		},
-		UndeclaredThaw: func(o string) {
+		thawUndeclared: func(o string) {
 			r.checkThaw(u2s(o), kUndeclared)
 			us := h.threadUnits(u2s(o), kUndeclared)
 			h.thaw(us)
@@ -218,8 +196,8 @@ func (r *simRun) newEngine() {
 				u.turns = false // endTurns: its limit comes back
 			}
 		},
-		UndeclaredEmpty: func(o string) bool { return len(h.threadUnits(u2s(o), kUndeclared)) == 0 },
-		UndeclaredRootsMem: func(o string) (uint64, bool) {
+		emptyUndeclared: func(o string) bool { return len(h.threadUnits(u2s(o), kUndeclared)) == 0 },
+		rootsMem: func(o string) (uint64, bool) {
 			th := u2s(o)
 			if f := h.flags[th]; f == nil || !f.flagged {
 				return 0, false
@@ -230,14 +208,14 @@ func (r *simRun) newEngine() {
 			}
 			return uint64(m), true
 		},
-		UndeclaredUnits: func(o string) []resource.WorkUnit {
+		units: func(o string) []resource.WorkUnit {
 			var out []resource.WorkUnit
 			for _, u := range h.threadUnits(u2s(o), kUndeclared) {
 				out = append(out, resource.WorkUnit{PID: u.pid, RSS: uint64(u.res), Command: u.Name})
 			}
 			return out
 		},
-		UndeclaredRotate: func(o string, units []resource.WorkUnit, active int) bool {
+		rotate: func(o string, units []resource.WorkUnit, active int) bool {
 			th := u2s(o)
 			var stop []*simUnit
 			for _, u := range h.threadUnits(th, kUndeclared) {
@@ -261,7 +239,7 @@ func (r *simRun) newEngine() {
 			}
 			return true
 		},
-		UndeclaredFaults: func(o string) uint64 {
+		faults: func(o string) uint64 {
 			f := 0.0
 			for _, u := range h.units {
 				if u.Thread == u2s(o) {
@@ -270,21 +248,43 @@ func (r *simRun) newEngine() {
 			}
 			return uint64(f)
 		},
+		// The guard's kill (rerunnable classes, and frozen work before oomd).
+		kill: func(o string, undeclared bool) int {
+			kind := kAdmitted
+			if undeclared {
+				kind = kUndeclared
+			}
+			us := h.threadUnits(u2s(o), kind)
+			for _, u := range us {
+				u.state, u.ended, u.res, u.frozen, u.byFyr = sKilled, h.t, 0, false, true
+			}
+			return len(us)
+		},
 	}
+	e.JobDeps = JobDeps{
+		SlotActive: func(o string) (time.Time, bool) {
+			hd := h.holds[u2s(o)]
+			if hd == nil {
+				return time.Time{}, false
+			}
+			return r.t0.Add(hd.active), true
+		},
+		SlotGrowth: func(o string) uint64 { return uint64(r.growth(u2s(o))) },
+		SlotOver:   adm.Over,
+		GuardService: func(th string) bool {
+			return len(h.threadUnits(u2s(th), kService)) > 0
+		},
+		SlotClassNeed: adm.ClassNeed,
+		SlotBaseline: func(th string) {
+			if hd := h.holds[u2s(th)]; hd != nil {
+				hd.mem0 = 0
+			}
+		},
+	}
+	e.SlotPolicy = adm.Policy
+	e.SlotAIMD = &guard.AIMD{N: 2, KV: r.st, Policy: adm.Policy}
 	if r.sc.soft != nil {
 		e.HeavySoft = func(class string) bool { return r.sc.soft[class] }
-	}
-	// The guard's kill (rerunnable classes, and frozen work before oomd).
-	e.JobKill = func(o string, undeclared bool) int {
-		kind := kAdmitted
-		if undeclared {
-			kind = kUndeclared
-		}
-		us := h.threadUnits(u2s(o), kind)
-		for _, u := range us {
-			u.state, u.ended, u.res, u.frozen, u.byFyr = sKilled, h.t, 0, false, true
-		}
-		return len(us)
 	}
 	r.e = e
 	for sth, id := range r.ids {

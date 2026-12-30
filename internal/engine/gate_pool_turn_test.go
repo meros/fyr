@@ -18,8 +18,8 @@ func gatePoolEngine(t *testing.T) (e *Engine, now *time.Time, a, b, c string, fr
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
 	f := 0.5
 	cgroupSignals(e, &f)
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	guardDeps(t, e)
 	return e, now, a, b, c, &f
 }

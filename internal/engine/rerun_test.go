@@ -35,7 +35,7 @@ func useRerun(t *testing.T, e *Engine, entries ...string) *rerunRec {
 		}
 		return ""
 	}
-	e.JobKill = func(th string, und bool) int { r.killed = append(r.killed, th); return 3 }
+	mech(e).kill = func(th string, und bool) int { r.killed = append(r.killed, th); return 3 }
 	e.RerunWall = func(string) (time.Duration, bool) { return r.wall, r.wall > 0 }
 	e.RerunRaise = func(th string) { r.raised = append(r.raised, th) }
 	guardDeps(t, e)
@@ -119,8 +119,8 @@ func slotEngine(t *testing.T) (*Engine, *time.Time, string, string, map[string]b
 	cgroupSignals(e, &free)
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "go test ./...", ToolUse: "a1"}); r != "" {
 		t.Fatal(r)
 	}
