@@ -63,13 +63,13 @@ type ThreadWire = Omit<ThreadDTO, "host" | "hostId" | "hostOffline" | "rid">;
  *  are not fixed there. */
 type ProjectWire = Omit<Project, "host" | "hostId" | "rid" | "imageFrom" | "members" | "deleted" | "by">;
 
-/** GET /api/state as a host sends it. deploy, hostMarks and a front's hosts' deploy, update, freeze and profiles are
+/** GET /api/state as a host sends it. deploy, hostMarks and a front's hosts' deploy, update, freeze, wake and profiles are
  *  `any` in Go (each passes on what another part sent), so their keys are checked where they are made, not here. */
 type StateWire = Omit<StateDTO, "threads" | "projects" | "projectGroups" | "deploy" | "hostMarks" | "hosts"> & {
   threads: ThreadWire[];
   projects: ProjectWire[];
   projectGroups?: ProjectGroup[];
-  hosts?: Omit<HostInfo, "deploy" | "update" | "freeze" | "profiles">[];
+  hosts?: Omit<HostInfo, "deploy" | "update" | "freeze" | "wake" | "profiles">[];
 };
 
 export type Contract = [

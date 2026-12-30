@@ -434,6 +434,12 @@ Both reply at once; the result arrives as an `effect.result` event with `"by": "
 - `GET /api/state` has `freeze` `{"on": true, "since"}` while the owner's freeze holds; absent otherwise.
 - Stream `event: freeze` `data: {"on", "since"?}` on each change. A front keeps it per host while `on`, serves it as `hosts[].freeze`, and sends `hosts` again.
 
+## Sleep hold (V0.sleep-hold)
+
+- `GET /api/state` has `wake` `{"phase": "asleep|waking|release", "since", "woke"?, "until"?, "jobs", "wait": "sleep|unlock|calm|release"}` while the host holds heavy work over a sleep; absent otherwise. `until` is when it goes on at the latest (while `waking`).
+- Stream `event: wake` with the same object (or `{}` when the hold ends) when its phase, its `jobs` or its `wait` changes. A front keeps it per host while `phase` is set, serves it as `hosts[].wake`, and sends `hosts` again.
+- `host.wakeGoOn {}` (owner only): everything held runs again now. The reply's `result` is the state after it (`{}` when nothing is held).
+
 ## Stalls (SPEC 0.5 V0.147)
 
 - Stream `event: stall` `data: {"at", "what", "file", "exiting"}`: the host's watchdog saw a watched lock held, or a request running, past its limit (`what` names the longest holder; `file` is the goroutine dump on that host). A front adds `"host"`.

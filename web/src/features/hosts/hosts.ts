@@ -6,6 +6,7 @@ import type { DeployProgress } from "./deploy.ts";
 import { channelLabel } from "./updates.ts";
 import { asHostId, type HostId } from "../../state/hostid.ts";
 import { decodeFreeze, type HostFreeze } from "./freeze.ts";
+import { decodeWake, type HostWake } from "./wake.ts";
 
 export interface HostInfo {
   name: string;
@@ -34,6 +35,8 @@ export interface HostInfo {
   update?: HostUpdate;
   /** V0.freeze-all: the owner froze all work on it; missing while none holds */
   freeze?: HostFreeze;
+  /** V0.sleep-hold: heavy jobs held while the computer wakes; missing while none are */
+  wake?: HostWake;
 }
 
 /** V0.host-updates (#154): what a host runs, the release it wants, how far behind, its last update, a release it holds back. */
@@ -113,6 +116,7 @@ export function decodeHosts(raw: unknown): HostInfo[] {
       ...(h.link && typeof h.link === "object" && typeof (h.link as { state?: unknown }).state === "string" ? { link: h.link as HostLink } : {}),
       ...(h.update && typeof h.update === "object" ? { update: decodeUpdate(h.update as Record<string, unknown>) } : {}),
       ...(decodeFreeze(h.freeze) ? { freeze: decodeFreeze(h.freeze) } : {}),
+      ...(decodeWake(h.wake) ? { wake: decodeWake(h.wake) } : {}),
     }));
 }
 

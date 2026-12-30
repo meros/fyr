@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { canRestartNow, type DeployProgress } from "./deploy.ts";
 import { useDeploy } from "./deploy-ui.tsx";
 import { freezeLine } from "./freeze.ts";
+import { wakeLine } from "./wake.ts";
 import type { HostInfo } from "./hosts.ts";
 import type { HostId } from "../../state/hostid.ts";
 import { stallKey, stallLine, type StallInfo } from "../thread/stall.ts";
@@ -22,6 +23,8 @@ export interface SystemBannerProps {
   conn: string;
   now: number;
   onThaw(id: HostId): Promise<string | null>;
+  /** V0.sleep-hold: the owner's Go on, the held heavy jobs run now */
+  onWakeGoOn(id: HostId): Promise<string | null>;
   onRestartNow?: () => void;
   holdOk?: boolean;
 }
@@ -34,6 +37,7 @@ export function SystemBanner({
   conn,
   now,
   onThaw,
+  onWakeGoOn,
   onRestartNow,
   holdOk,
 }: SystemBannerProps) {
@@ -55,6 +59,8 @@ export function SystemBanner({
   const itemKey =
     item?.kind === "frozen"
       ? `frozen:${item.host.name}`
+      : item?.kind === "waking"
+        ? `waking:${item.host.name}`
       : item?.kind === "stall"
         ? `stall:${stallKey(item.stall)}`
         : item?.kind === "deploy"
@@ -101,6 +107,45 @@ export function SystemBanner({
           >
             {thawBusy === h.name ? "Unfreezing…" : "Unfreeze"}
           </button>
+        }
+      />
+    );
+  }
+
+  if (item.kind === "waking") {
+    // Info, not red: nothing is wrong, the jobs wait on purpose. It comes by itself and takes no focus.
+    const h = item.host;
+    const line = wakeLine(h.name, h.wake!, multiHost);
+    const text = thawErr?.host === h.name ? `${line}. Go on failed: ${thawErr.text}` : line;
+    const goOn = async () => {
+      if (!h.id) return setThawErr({ host: h.name, text: "This host reports no id, so nothing can be sent to it until it updates" });
+      setThawBusy(h.name);
+      const e = await onWakeGoOn(h.id);
+      setThawBusy(null);
+      setThawErr(e ? { host: h.name, text: e } : null);
+    };
+    return (
+      <NoticeBar
+        tone="info"
+        class="dbn busy wake"
+        summaryClass="dbn-x"
+        textClass="dbn-t"
+        summaryTitle={line}
+        icon={<span class="dbn-dot" aria-hidden="true" />}
+        summary={text}
+        meta={extraMeta}
+        actions={
+          h.wake!.wait === "release" ? undefined : (
+            <button
+              type="button"
+              class="dbn-b"
+              disabled={thawBusy === h.name || !h.online}
+              title={h.online ? "The held jobs go on now, all at once" : `${h.name} is offline`}
+              onClick={() => void goOn()}
+            >
+              {thawBusy === h.name ? "Going on…" : "Go on now"}
+            </button>
+          )
         }
       />
     );

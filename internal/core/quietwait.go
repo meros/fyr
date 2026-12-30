@@ -101,8 +101,9 @@ func RemoteWait(cmd string) bool {
 // QuietCandidates are the tasks whose wait the CPU can judge: the turn is
 // over, nothing else will wake the agent, and it has no unread message. A
 // running subagent reports by itself when it ends, so it rules the thread out.
+// Work Fyr froze (the guard, the sleep hold) is quiet by Fyr's doing.
 func QuietCandidates(t *Thread) []Task {
-	if t.Running || t.MachineWait != nil || t.Unresponsive != nil || len(t.Outbox) > 0 || len(t.Decisions) > 0 {
+	if t.Running || t.MachineWait != nil || t.Unresponsive != nil || t.Frozen != nil || len(t.Outbox) > 0 || len(t.Decisions) > 0 {
 		return nil
 	}
 	var out []Task

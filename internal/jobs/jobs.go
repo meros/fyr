@@ -55,7 +55,11 @@ type JobRecord struct {
 	Start   time.Time `json:"start"`
 	End     time.Time `json:"end"`
 	// Wall is the hold's length in seconds.
-	Wall        float64 `json:"wall"`
+	Wall float64 `json:"wall"`
+	// Frozen is the seconds of Wall the job stood frozen (by the guard, the
+	// owner's freeze or the sleep hold): the class learns Wall less it
+	// (V0.sleep-hold).
+	Frozen      float64 `json:"frozen,omitempty"`
 	CoreSeconds float64 `json:"coreSeconds"`
 	// Cores is the CPU it used over the time it could run: Wall less the
 	// time it was frozen (V0.job-cpu-uncapped).
@@ -483,7 +487,7 @@ func classes(recs []JobRecord) []JobClass {
 		}
 		c.Runs++
 		if len(walls[r.Class]) < 10 {
-			walls[r.Class] = append(walls[r.Class], r.Wall)
+			walls[r.Class] = append(walls[r.Class], r.ranWall())
 		}
 	}
 	out := make([]JobClass, 0, len(order))
@@ -730,6 +734,15 @@ type measured struct {
 	own, shared bool
 }
 
+// ranWall is the time the job could run: its wall less the time it stood
+// frozen, so a night's sleep does not teach its class a night's length.
+func (r JobRecord) ranWall() float64 {
+	if w := r.Wall - r.Frozen; w > 0 {
+		return w
+	}
+	return r.Wall
+}
+
 // learn keeps the records and teaches their classes, the I/O without j.mu.
 func (j *Jobs) learn(ms []measured) {
 	if len(ms) == 0 {
@@ -739,7 +752,7 @@ func (j *Jobs) learn(ms []measured) {
 	runs := make([]learn.Run, len(ms))
 	for i, r := range ms {
 		recs[i] = r.JobRecord
-		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Work: r.Work, Wall: r.Wall, Own: r.own, Shared: r.shared}
+		runs[i] = learn.Run{Class: r.Class, Demand: r.Demand, Cores: r.Cores, Peak: r.Peak, Work: r.Work, Wall: r.ranWall(), Own: r.own, Shared: r.shared}
 	}
 	j.mu.Lock()
 	j.load()
@@ -803,7 +816,8 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 	}
 	cs := float64(h.cpu-h.cpu0)/1e6 - h.base*wall
 	cs = max(0, cs)
-	run := ran(wall, frozenSince(h.frozen0, h.frozen))
+	frozen := frozenSince(h.frozen0, h.frozen)
+	run := ran(wall, frozen)
 	cores := cs / run
 	demand := cores
 	if h.hasStall {
@@ -818,6 +832,9 @@ func (j *Jobs) record(owner string, h *hold) (JobRecord, bool) {
 	r := JobRecord{
 		Class: h.class, Thread: owner, Kind: h.kind, Start: h.since.UTC(), End: end,
 		Wall: round2(wall), CoreSeconds: round2(cs), Cores: round2(cores), Demand: round2(demand),
+	}
+	if frozen > 0 {
+		r.Frozen = round2(min(frozen, wall))
 	}
 	if r.Class == "" {
 		r.Class = h.kind

@@ -42,7 +42,7 @@
           pname = "fyr";
           version = "0-${rev}";
           src = ./.;
-          vendorHash = "sha256-+GV6f45A+AcPTjboUx0yQ1p62rywC3MKzs35EoQKspM=";
+          vendorHash = "sha256-VCPENvAi0ZhDtfwEjqKUV0Tv3sqcnsw4loG8Sdrkf1I=";
           subPackages = [ "cmd/fyrd" "cmd/fyr" ];
           env.CGO_ENABLED = 0;
           ldflags = [ "-s" "-w" "-X main.buildID=nix-${rev}" ];
@@ -138,7 +138,8 @@
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
           # nodejs is nixpkgs' current LTS (the Makefile refuses any other).
-          packages = with pkgs; [ go nodejs gnumake git gh sqlite ];
+          # dbus: internal/logind's tests run a private dbus-daemon.
+          packages = with pkgs; [ go nodejs gnumake git gh sqlite ] ++ lib.optional stdenv.hostPlatform.isLinux dbus;
           CGO_ENABLED = "0";
         };
         # `nix develop .#desktop`: build and run cmd/fyr-desktop with

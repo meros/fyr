@@ -1434,6 +1434,9 @@
         "freeze": {
           "key": "x"
         },
+        "wake": {
+          "key": "x"
+        },
         "found": true,
         "id": "x",
         "idWas": "x",
@@ -1492,6 +1495,9 @@
       "key": "x"
     },
     "freeze": {
+      "key": "x"
+    },
+    "wake": {
       "key": "x"
     },
     "projectGroups": [
@@ -2273,6 +2279,7 @@
     ".hosts[].deploy",
     ".hosts[].update",
     ".hosts[].freeze",
+    ".hosts[].wake",
     ".hosts[].found",
     ".hosts[].id",
     ".hosts[].idWas",
@@ -2302,6 +2309,7 @@
     ".agentMark",
     ".update",
     ".freeze",
+    ".wake",
     ".projectGroups",
     ".projectGroups[].quiet",
     ".projectGroups[].quiet[].days",

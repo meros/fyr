@@ -76,10 +76,10 @@ type JobGroups struct {
 	Limited func(thread, class, why, high string, budget uint64, runs int)
 	sized   map[string]sizedJob
 
-	// the owner's freeze of all work (freezeall.go): the
-	// leaves it froze, and those the guard wants frozen after it.
-	all        bool
-	allDirs    map[string]bool
+	// the holds that freeze leaves beside the guard (freezeall.go):
+	// the owner's freeze of all work and the sleep hold, each with the
+	// leaves it keeps, and the leaves the guard wants frozen after them.
+	holds      map[string]map[string]bool
 	guardWants map[string]bool
 
 	// OOMKilled hears each kill for memory in a thread's
@@ -650,6 +650,7 @@ func (g *JobGroups) LiftLeftCPUCaps() {
 // stuck frozen. When the owner's FreezeAll holds, leaves stay frozen so
 // FreezeAll holds seamlessly across restarts.
 func (g *JobGroups) ThawAtShutdown() {
+	g.EndSleep() // the sleep hold ends with this fyrd (V0.sleep-hold)
 	if g.AllFrozen() {
 		return
 	}

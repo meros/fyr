@@ -98,6 +98,9 @@ const (
 	// KindFreezeAllSet is the owner's freeze of all work on the host and its
 	// thaw.
 	KindFreezeAllSet = "host.freezeAll"
+	// KindWakeGoOn is the owner's Go on: the heavy jobs the sleep hold
+	// keeps run again now (V0.sleep-hold).
+	KindWakeGoOn = "host.wakeGoOn"
 	// KindSystemAgentsSet picks the provider and model of the calls Fyr
 	// starts itself, for all jobs or one.
 	KindSystemAgentsSet = "host.systemAgents"

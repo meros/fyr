@@ -13,6 +13,128 @@ import (
 	"strings"
 )
 
+// The holds that freeze leaves beside the guard: the owner's freeze of all
+// work, and the sleep hold (sleepfreeze.go, V0.sleep-hold). A leaf any hold
+// keeps is frozen; it thaws when the last hold lets it go, unless the guard
+// wants it frozen then.
+const (
+	holdAll   = "all"
+	holdSleep = "sleep"
+)
+
+// begin starts hold h. Holds mu.
+func (g *JobGroups) beginLocked(h string) {
+	if g.holds == nil {
+		g.holds = map[string]map[string]bool{}
+	}
+	if g.holds[h] == nil {
+		g.holds[h] = map[string]bool{}
+	}
+	if g.guardWants == nil {
+		g.guardWants = map[string]bool{}
+	}
+}
+
+// heldLocked says some hold keeps d frozen. Holds mu.
+func (g *JobGroups) heldLocked(d string) bool {
+	for _, ds := range g.holds {
+		if ds[d] {
+			return true
+		}
+	}
+	return false
+}
+
+// freezeFor freezes d for hold h: false when h keeps it already. A leaf the
+// guard held frozen before stays the guard's after every hold lets go.
+func (g *JobGroups) freezeFor(h, d string) (bool, error) {
+	g.mu.Lock()
+	g.beginLocked(h)
+	if g.holds[h][d] {
+		g.mu.Unlock()
+		return false, nil
+	}
+	other := g.heldLocked(d)
+	g.mu.Unlock()
+	held := false
+	if !other {
+		held = readFreeze(d)
+		if err := put(d, "cgroup.freeze", "1"); err != nil {
+			return false, err
+		}
+	}
+	g.mu.Lock()
+	if g.holds[h] == nil { // the hold ended meanwhile
+		g.mu.Unlock()
+		if !other {
+			put(d, "cgroup.freeze", "0")
+		}
+		return false, nil
+	}
+	g.holds[h][d] = true
+	if held {
+		g.guardWants[d] = true // the guard's own freeze outlives the hold
+	}
+	g.mu.Unlock()
+	return true, nil
+}
+
+// releaseFor lets hold h's freeze of d go: the leaf thaws when no other
+// hold keeps it and the guard does not want it frozen. It reports a thaw.
+func (g *JobGroups) releaseFor(h, d string) (bool, error) {
+	g.mu.Lock()
+	if !g.holds[h][d] {
+		g.mu.Unlock()
+		return false, nil
+	}
+	delete(g.holds[h], d)
+	keep := g.heldLocked(d) || g.guardWants[d]
+	if !g.heldLocked(d) {
+		delete(g.guardWants, d)
+	}
+	g.mu.Unlock()
+	if keep {
+		return false, nil
+	}
+	if err := put(d, "cgroup.freeze", "0"); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// endHold lets every leaf of hold h go and ends it; it returns the thaws.
+func (g *JobGroups) endHold(h string) (thawed int, had int) {
+	g.mu.Lock()
+	var dirs []string
+	for d := range g.holds[h] {
+		dirs = append(dirs, d)
+	}
+	g.mu.Unlock()
+	for _, d := range dirs {
+		ok, err := g.releaseFor(h, d)
+		if err != nil {
+			g.Tree.Logf("%s: thaw %s failed: %v", holdName(h), d, err)
+		}
+		if ok {
+			thawed++
+		}
+	}
+	g.mu.Lock()
+	delete(g.holds, h)
+	g.mu.Unlock()
+	return thawed, len(dirs)
+}
+
+func holdName(h string) string {
+	if h == holdAll {
+		return "freeze-all"
+	}
+	return h + "-hold"
+}
+
 // FreezeAll freezes every thread's work on this host, its CLI included. It
 // is idempotent; a later call freezes leaves made since. It returns the
 // number of leaves frozen by this call.
@@ -21,11 +143,7 @@ func (g *JobGroups) FreezeAll() int {
 		return 0
 	}
 	g.mu.Lock()
-	if !g.all {
-		g.all = true
-		g.allDirs = map[string]bool{}
-		g.guardWants = map[string]bool{}
-	}
+	g.beginLocked(holdAll)
 	g.mu.Unlock()
 	n := 0
 	for _, c := range g.Tree.ThreadCgroups() {
@@ -40,25 +158,14 @@ func (g *JobGroups) FreezeAll() int {
 			if !e.IsDir() {
 				continue
 			}
-			d := filepath.Join(c.Dir, e.Name())
-			g.mu.Lock()
-			done := g.allDirs[d]
-			g.mu.Unlock()
-			if done {
-				continue
-			}
-			held := readFreeze(d)
-			if err := put(d, "cgroup.freeze", "1"); err != nil {
+			ok, err := g.freezeFor(holdAll, filepath.Join(c.Dir, e.Name()))
+			if err != nil {
 				g.Tree.Logf("freeze-all: %s/ thread=%s failed: %v", e.Name(), c.Name, err)
 				continue
 			}
-			g.mu.Lock()
-			g.allDirs[d] = true
-			if held {
-				g.guardWants[d] = true // the guard's own freeze outlives the owner's
+			if ok {
+				n++
 			}
-			g.mu.Unlock()
-			n++
 		}
 	}
 	if n > 0 {
@@ -68,27 +175,13 @@ func (g *JobGroups) FreezeAll() int {
 }
 
 // ThawAll ends the owner's freeze: every leaf FreezeAll froze runs again,
-// except the ones the guard still holds frozen.
+// except the ones the guard or another hold still keeps frozen.
 func (g *JobGroups) ThawAll() int {
 	if g == nil || g.Tree == nil {
 		return 0
 	}
-	g.mu.Lock()
-	dirs, wants := g.allDirs, g.guardWants
-	g.all, g.allDirs, g.guardWants = false, nil, nil
-	g.mu.Unlock()
-	n := 0
-	for d := range dirs {
-		if wants[d] {
-			continue
-		}
-		if err := put(d, "cgroup.freeze", "0"); err == nil {
-			n++
-		} else if !os.IsNotExist(err) {
-			g.Tree.Logf("freeze-all: thaw %s failed: %v", d, err)
-		}
-	}
-	if len(dirs) > 0 {
+	n, had := g.endHold(holdAll)
+	if had > 0 {
 		g.Tree.Logf("freeze-all: thawed %d cgroups", n)
 	}
 	return n
@@ -101,35 +194,34 @@ func (g *JobGroups) AllFrozen() bool {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.all
+	return g.holds[holdAll] != nil
 }
 
-// setFreeze is the guard's write of a leaf's cgroup.freeze. While the owner's
-// freeze holds a leaf, a thaw is only remembered, so the guard cannot let
-// the owner's frozen work run; ThawAll then leaves frozen what the guard
-// froze last.
+// setFreeze is the guard's write of a leaf's cgroup.freeze. While a hold
+// keeps a leaf, a thaw is only remembered, so the guard cannot let held work
+// run; the last hold's thaw then leaves frozen what the guard froze last.
 func (g *JobGroups) setFreeze(dir, v string) error {
 	g.mu.Lock()
-	if g.all && g.allDirs[dir] {
+	if g.heldLocked(dir) {
 		if v == "1" {
 			g.guardWants[dir] = true
 		} else {
 			delete(g.guardWants, dir)
 		}
 		g.mu.Unlock()
-		return nil // frozen already, and stays so until ThawAll
+		return nil // frozen already, and stays so until the holds let go
 	}
 	g.mu.Unlock()
 	return put(dir, "cgroup.freeze", v)
 }
 
 // moving says whether the guard may move processes between a thread's
-// leaves now: not while the owner's freeze holds, since a process moved
+// leaves now: not while a hold keeps leaves frozen, since a process moved
 // into a leaf that is not frozen would run again.
 func (g *JobGroups) moving() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return !g.all
+	return len(g.holds) == 0
 }
 
 func readFreeze(dir string) bool {

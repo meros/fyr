@@ -62,6 +62,8 @@ type Guard struct {
 	// Logf overrides log.Printf for guard log lines when set (so tests can capture
 	// logs per engine without mutating the global logger).
 	Logf func(format string, args ...any)
+	// Sleep is the sleep hold (sleephold.go, V0.sleep-hold).
+	Sleep *SleepHold
 	// The host's measures and controls (deps.go, rerun.go), called without mu.
 	SlotDeps
 	UndeclaredDeps
@@ -173,7 +175,7 @@ type guardKV interface {
 
 // newGuard makes the engine's guard; e.mu is its core lock.
 func newGuard(e *Engine) *Guard {
-	g := &Guard{host: e, engineMu: &e.mu, projectOf: e.ranks.project}
+	g := &Guard{host: e, engineMu: &e.mu, projectOf: e.ranks.project, Sleep: newSleepHold(e)}
 	if e.st != nil {
 		g.kv = e.st
 	}

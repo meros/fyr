@@ -74,6 +74,10 @@ type Pool struct {
 	// normal, -1 low; nil ranks all alike. It places a new waiter, under the
 	// pool's lock, so it must read a published value and not call the pool.
 	Rank func(owner string) int
+	// Hold says why no new job may start now, "" when one may: the sleep
+	// hold (V0.sleep-hold) keeps the queue while the host wakes. Optional;
+	// under the pool's lock, so it must read a published value.
+	Hold func() string
 	// Wall is how long a waiter's job typically takes; with it the pool
 	// orders the queue itself (order.go), nil keeps the order of arrival.
 	// Optional; under the pool's lock, like Admit.
@@ -556,7 +560,7 @@ func (p *Pool) grantLocked(i int, told []resource.Holder) []resource.Holder {
 // pass a head that does not fit (EASY, capped). Call it with p.mu held.
 func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 	grant := func(i int) { told = p.grantLocked(i, told) }
-	if len(p.wait) < 2 || p.Backfill == nil {
+	if len(p.wait) < 2 || p.Backfill == nil || p.Hold != nil && p.Hold() != "" {
 		return told
 	}
 	head := p.wait[0].Holder
@@ -589,6 +593,12 @@ func (p *Pool) backfillLocked(told []resource.Holder) []resource.Holder {
 // admitLocked asks Admit (else the count rule) about head and keeps why it
 // waits; call it with p.mu held.
 func (p *Pool) admitLocked(head resource.Holder) bool {
+	if p.Hold != nil {
+		if why := p.Hold(); why != "" {
+			p.why, p.binding = why, ""
+			return false
+		}
+	}
 	others := p.othersLocked(head.Owner)
 	// when the head holds a slot and waits to grow, and every
 	// other holder waits to grow too, no holder runs ungrown: each one's decision

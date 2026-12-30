@@ -110,6 +110,9 @@ func (f *Front) hostLocked(l *link) api.Host {
 	if z := l.env["freeze"]; z != nil {
 		h.Freeze = z
 	}
+	if w := l.env["wake"]; w != nil {
+		h.Wake = w
+	}
 	if gp := groupProvidersOf(l.env["groupProviders"]); len(gp) > 0 { // decision 0047
 		h.GroupProviders = gp
 	}
