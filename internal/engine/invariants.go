@@ -282,7 +282,7 @@ func (e *Engine) invEvent(ev resource.GuardEvent, sig resource.Signals) {
 // checkInvariants runs on the guard's tick, after freezeGuard and
 // memoryGuard: the state invariants, then every violation since the last.
 func (e *Engine) checkInvariants() {
-	if e.SlotSignals == nil {
+	if e.Mech == nil {
 		return
 	}
 	now := e.Now()
@@ -292,7 +292,7 @@ func (e *Engine) checkInvariants() {
 	short, since, held := e.Guard.gs.Short, e.Guard.gs.ShortSince, len(e.Guard.gateHeld)
 	trig := e.Guard.guardTrig
 	e.mu.Unlock()
-	sig := e.SlotSignals().Fresh(trig, now) // as freezeGuard reads it
+	sig := e.Mech.Sample().Fresh(trig, now) // as freezeGuard reads it
 	// with nothing frozen the guard keeps its rules when
 	// memory does not stall (the headroom alone freezes nothing) or the only
 	// heavy work that runs is one part (it is never frozen whole); then

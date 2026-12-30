@@ -32,7 +32,7 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 	var unitStall *float64
 	oomdLimit := 0.0
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{
 			Provider:    "cgroups",
 			Headroom:    &free,
@@ -45,8 +45,8 @@ func TestInstantGateHoldSkipsDrainingAndMildShort(t *testing.T) {
 			Memory:      31 << 30,
 		}
 	}
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	guardDeps(t, e)
 
 	// 1. Mild memory short (headroom < reserve, swap not full, stall ok):

@@ -43,10 +43,9 @@ func depFields(e *Engine) []depField {
 		reflect.ValueOf(&e.AgentDeps).Elem(),
 		reflect.ValueOf(&e.OutsideDeps).Elem(),
 		reflect.ValueOf(&e.DeployDeps).Elem(),
-		reflect.ValueOf(&e.SlotDeps).Elem(),
-		reflect.ValueOf(&e.UndeclaredDeps).Elem(),
+		reflect.ValueOf(&e.JobDeps).Elem(),
+		reflect.ValueOf(&e.ClassDeps).Elem(),
 		reflect.ValueOf(&e.LeftoverDeps).Elem(),
-		reflect.ValueOf(&e.RerunDeps).Elem(),
 		reflect.ValueOf(&e.QuietDeps).Elem(),
 	}
 	var out []depField
@@ -64,11 +63,20 @@ func depFields(e *Engine) []depField {
 	return out
 }
 
-// guardDeps wraps every dependency func e holds now, so a call made while
+// guardDeps wraps every dependency func e holds now, and its fake host, so a call made while
 // the calling goroutine holds e.mu fails t. Call it after the test set its
 // hooks.
 func guardDeps(t *testing.T, e *Engine) {
 	t.Helper()
+	called := func(name string) {
+		if h, ok := e.mu.Holder(); ok && h.Goroutine == goid() {
+			t.Errorf("%s was called under e.mu (taken at %s)", name, h.Where)
+		}
+		depsSeen.Store(name, true)
+	}
+	if e.Mech != nil {
+		mech(e).called = func(method string) { called("Mech." + method) }
+	}
 	for _, d := range depFields(e) {
 		f, name := d.v, d.name
 		if f.IsNil() {
@@ -76,18 +84,15 @@ func guardDeps(t *testing.T, e *Engine) {
 		}
 		inner := reflect.ValueOf(f.Interface())
 		f.Set(reflect.MakeFunc(f.Type(), func(args []reflect.Value) []reflect.Value {
-			if h, ok := e.mu.Holder(); ok && h.Goroutine == goid() {
-				t.Errorf("%s was called under e.mu (taken at %s)", name, h.Where)
-			}
-			depsSeen.Store(name, true)
+			called(name)
 			return inner.Call(args)
 		}))
 	}
 }
 
-// depFuncs names every dependency func.
+// depFuncs names every dependency func and every method of the host.
 func depFuncs() []string {
-	var out []string
+	out := mechMethods()
 	for _, d := range depFields(New(nil)) {
 		out = append(out, d.name)
 	}

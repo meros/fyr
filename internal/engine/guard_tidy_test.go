@@ -32,13 +32,13 @@ func jobGuard(t *testing.T) (*Engine, *time.Time, string, string, *float64, *res
 	p.Acquire(b, resource.Test)
 	free, agents := 0.02, resource.StallElevated // the headroom alone freezes nothing while memory does not stall
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: resource.StallOK, AgentsStall: agents}
 	}
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
 	return e, now, a, b, &free, &agents, frozen
 }
 
@@ -47,7 +47,7 @@ func jobGuard(t *testing.T) (*Engine, *time.Time, string, string, *float64, *res
 func TestGuardTidyAnEmptyJobFreezeIsReleased(t *testing.T) {
 	e, now, _, b, _, _, frozen := jobGuard(t)
 	empty := map[string]bool{}
-	e.SlotEmpty = func(o string) bool { return empty[o] }
+	mech(e).emptyJob = func(o string) bool { return empty[o] }
 	guardDeps(t, e)
 	var out logBuf
 	log.SetOutput(&out)
@@ -75,7 +75,7 @@ func TestGuardTidyWorkThatHoldsLittleIsNotFrozen(t *testing.T) {
 	e.Slots.Acquire(b, resource.Test)
 	u.flags = []resource.Undeclared{flagFor(a, *now)} // 2.8 GB flagged
 	var roots uint64
-	e.UndeclaredRootsMem = func(string) (uint64, bool) { return roots, true }
+	mech(e).rootsMem = func(string) (uint64, bool) { return roots, true }
 	guardDeps(t, e)
 	var out logBuf
 	log.SetOutput(&out)

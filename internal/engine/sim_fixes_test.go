@@ -40,7 +40,7 @@ func newSimFixGuard(t *testing.T, how string) *simFixGuard {
 	running(e, g.a)
 	running(e, g.b)
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &g.free, Stall: resource.StallOK, AgentsStall: g.agents, AgentsMem: g.mem, UnitStall: g.unit, OomdLimit: g.oomd}
 	}
 	e.SlotGrowth = func(o string) uint64 {
@@ -56,9 +56,9 @@ func newSimFixGuard(t *testing.T, how string) *simFixGuard {
 		at, ok := g.active[o]
 		return at, ok
 	}
-	e.SlotFreeze = func(o string) bool { g.frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(g.frozen, o) }
-	e.SlotMem = func(o string) uint64 { return g.threadMem[o] }
+	mech(e).freeze = func(o string) bool { g.frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(g.frozen, o) }
+	mech(e).mem = func(o string) uint64 { return g.threadMem[o] }
 	guardDeps(t, e)
 	e.HeavyGate(HeavyCall{Thread: g.a, Class: "pytest", ToolUse: "tu-a"})
 	setClock(now, now.Add(time.Minute))
@@ -170,9 +170,9 @@ func TestSimFixesTheTimedThawCountsTheMemoryThatComesBack(t *testing.T) {
 	a := th[0]
 	e.Slots.Acquire(th[1], resource.Test)
 	resident := uint64(2.8e9)
-	e.SlotMem = func(string) uint64 { return resident }
-	inner := e.SlotSignals
-	e.SlotSignals = func() resource.Signals { s := inner(); s.Memory = 12e9; return s }
+	mech(e).mem = func(string) uint64 { return resident }
+	inner := mech(e).sample
+	mech(e).sample = func() resource.Signals { s := inner(); s.Memory = 12e9; return s }
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free, z.agents = 0.04, resource.StallCritical
 	e.Tick()
@@ -222,7 +222,7 @@ func TestSimFixesTheWakeRuleOfTurnsCountsTheFrozenPartsOnly(t *testing.T) {
 	e.Slots.Acquire(th[1], resource.Test)
 	u.flags = []resource.Undeclared{flagFor(a, *now)} // 2.8 GB at the freeze
 	resident := uint64(3.2e9)
-	e.SlotMem = func(string) uint64 { return resident }
+	mech(e).mem = func(string) uint64 { return resident }
 	z.free, z.agents, z.mem = 0.04, resource.StallCritical, 10e9 // the cap: 10 GB
 	e.Tick()
 	if e.first().Active != 30 {

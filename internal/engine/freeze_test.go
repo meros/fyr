@@ -32,13 +32,13 @@ func TestS5MemoryGuardFreezesTheNewestJob(t *testing.T) {
 	p.Acquire(c, resource.E2E)
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
 	}
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
 	guardDeps(t, e)
 
 	e.Tick()
@@ -76,13 +76,13 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 	p.Acquire(a, resource.Test)
 	free := 0.02
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
 	}
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
 	guardDeps(t, e)
 	e.Tick()
 	if len(frozen) != 0 {
@@ -97,7 +97,7 @@ func TestS5AFreezeEndsAfterTenMinutesAndNeverTakesTheLastJob(t *testing.T) {
 	// decision 0036 E2: not while memory stalls critically;
 	// the agents' memory.
 	stall := resource.StallCritical
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, AgentsStall: stall}
 	}
 	setClock(now, now.Add(10*time.Minute+time.Second))
@@ -131,7 +131,7 @@ func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
 	p.Acquire(idle, resource.Test)
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
 	}
 	e.SlotGrowth = func(o string) uint64 {
@@ -144,10 +144,10 @@ func TestGuardFreezesTheJobThatGrewMostButNeverTheOldest(t *testing.T) {
 		return 0
 	}
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
-	e.SlotMem = func(string) uint64 { return 2 << 30 }
-	e.FrozenUsec = func(string, bool) (uint64, bool) { return 0, true }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
+	mech(e).mem = func(string) uint64 { return 2 << 30 }
+	mech(e).frozenUsec = func(string, bool) (uint64, bool) { return 0, true }
 	guardDeps(t, e)
 	e.Tick()
 	if !frozen[mid] || frozen[big] || frozen[idle] {
@@ -173,14 +173,14 @@ func TestGuardNeverFreezesAService(t *testing.T) {
 	p.Acquire(svc, resource.E2E) // the newest: it would be frozen first
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
 	}
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	e.GuardService = func(th string) bool { return th == svc }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
 	guardDeps(t, e)
 	e.Tick()
 	if frozen[svc] || !frozen[c] {
@@ -207,14 +207,14 @@ func TestGuardPassesOverAJobWhoseMemoryIsElsewhere(t *testing.T) {
 	p.Acquire(nix, resource.Test) // the newest: it would be frozen first
 	free := 0.05
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
 	}
 	e.SlotGrowth = func(string) uint64 { return 0 }
 	e.JobElsewhere = func(th string) bool { return th == nix }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
 	guardDeps(t, e)
 	e.Tick()
 	if frozen[nix] || !frozen[c] {

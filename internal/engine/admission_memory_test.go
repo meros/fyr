@@ -27,7 +27,7 @@ func memoryWait(t *testing.T, headroom float64, held, head uint64) (*slots.Pool,
 		return guard.Decide(resource.DefaultPolicy, sig, p.Budget(), 2, c, resource.Need{CPU: 1, Mem: head})
 	}
 	e.UseSlots(p)
-	e.SlotSignals = func() resource.Signals { return sig }
+	mech(e).sample = func() resource.Signals { return sig }
 	guardDeps(t, e)
 	e.SlotAIMD = &guard.AIMD{N: 2}
 	a, b := bareThread(t, e), bareThread(t, e)

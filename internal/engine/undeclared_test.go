@@ -27,7 +27,7 @@ func undEngine(t *testing.T) (*Engine, *und, *time.Time, string) {
 	e, _, now := poolEngine(t, 2)
 	e.HostName = "desk"
 	u := &und{}
-	e.Undeclared = func() []resource.Undeclared { return u.flags }
+	mech(e).flags = func() []resource.Undeclared { return u.flags }
 	guardDeps(t, e)
 	return e, u, now, runningThreads(t, e, 1)[0]
 }
@@ -72,7 +72,7 @@ func fzEngine(t *testing.T) (*Engine, *und, *time.Time, *fz, []string) {
 	e, u, now, a := undEngine(t)
 	z := &fz{free: 0.30, frozen: map[string]bool{}, slotted: map[string]bool{}, empty: map[string]bool{}}
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		st := z.stall
 		if st == "" {
 			st = resource.StallOK
@@ -83,11 +83,11 @@ func fzEngine(t *testing.T) (*Engine, *und, *time.Time, *fz, []string) {
 		return resource.Signals{Provider: "cgroups", Headroom: &z.free, Stall: st, AgentsStall: z.agents, AgentsMem: z.mem, Slowdown: z.slow, UnitStall: z.unit, OomdLimit: z.oomd}
 	}
 	e.SlotGrowth = func(string) uint64 { return 0 }
-	e.SlotFreeze = func(o string) bool { z.slotted[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(z.slotted, o) }
-	e.UndeclaredFreeze = func(o string) bool { z.frozen[o] = true; return true }
-	e.UndeclaredThaw = func(o string) { delete(z.frozen, o) }
-	e.UndeclaredEmpty = func(o string) bool { return z.empty[o] }
+	mech(e).freeze = func(o string) bool { z.slotted[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(z.slotted, o) }
+	mech(e).freezeUndeclared = func(o string) bool { z.frozen[o] = true; return true }
+	mech(e).thawUndeclared = func(o string) { delete(z.frozen, o) }
+	mech(e).emptyUndeclared = func(o string) bool { return z.empty[o] }
 	guardDeps(t, e)
 	return e, u, now, z, []string{a, runningThreads(t, e, 1)[0]}
 }
@@ -417,7 +417,7 @@ func TestF12WhereNothingCanBeFrozenNothingIsToldItWasPaused(t *testing.T) {
 	e, u, now, z, th := fzEngine(t)
 	a, b := th[0], th[1]
 	e.Slots.Acquire(b, resource.Test)
-	e.UndeclaredFreeze = func(string) bool { return false } // no cgroups
+	mech(e).freezeUndeclared = func(string) bool { return false } // no cgroups
 	guardDeps(t, e)
 	u.flags = []resource.Undeclared{flagFor(a, *now)}
 	z.free = 0.04

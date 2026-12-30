@@ -178,7 +178,7 @@ func TestThawSaysHowLongItWasFrozen(t *testing.T) {
 		a := th[0]
 		e.Slots.Acquire(th[1], resource.Test)
 		usec := uint64(5_000_000)
-		e.FrozenUsec = func(string, bool) (uint64, bool) { return usec, kernel }
+		mech(e).frozenUsec = func(string, bool) (uint64, bool) { return usec, kernel }
 		u.flags = []resource.Undeclared{flagFor(a, *now)}
 		z.free = 0.04
 		e.Tick()

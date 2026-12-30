@@ -141,7 +141,7 @@ func TestV182DepsAreCalledWithoutTheEngineLock(t *testing.T) {
 		return map[string]any{"ok": true}, nil
 	}
 	e.HeavyRefused = func(class string) { calls = append(calls, "refused "+class) }
-	e.Undeclared = func() []resource.Undeclared { return []resource.Undeclared{flagFor(a, *now)} }
+	mech(e).flags = func() []resource.Undeclared { return []resource.Undeclared{flagFor(a, *now)} }
 	guardDeps(t, e)
 	for i, c := range []api.Cmd{
 		{Action: hostkinds.KindHeavyRemove, Args: map[string]any{"pattern": "make check"}},
@@ -178,13 +178,13 @@ func TestGuardLocksDoNotDeadlock(t *testing.T) {
 	half, short := 0.5, 0.04
 	free.Store(&half)
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		f := free.Load()
 		return resource.Signals{Provider: "cgroups", Headroom: f, Stall: shortStall(*f), CPU: 8, Memory: 16 << 30}
 	}
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	e.SlotGrowth = func(string) uint64 { return 1 << 30 }
 	e.SubagentLive = func(string, string) bool { return true }
 	guardDeps(t, e)

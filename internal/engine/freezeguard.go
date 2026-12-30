@@ -23,13 +23,13 @@ func (g *Guard) guardTick(s resource.Snapshot) {
 	g.guardMu.Lock()
 	defer g.guardMu.Unlock()
 	can := guard.Can{
-		Guard:      g.SlotFreeze != nil && g.SlotThaw != nil && g.SlotSignals != nil,
-		Undeclared: g.UndeclaredFreeze != nil && g.UndeclaredThaw != nil,
-		FlagNow:    g.UndeclaredFlagNow != nil,
+		Guard:      g.Mech != nil,
+		Undeclared: g.Mech != nil,
+		FlagNow:    g.Mech != nil,
 		Rerun:      g.RerunMatch != nil,
-		Kill:       g.RerunMatch != nil && g.JobKill != nil,
-		End:        g.JobKill != nil,
-		Memory:     g.SlotSignals != nil && g.SlotGrowth != nil,
+		Kill:       g.RerunMatch != nil && g.Mech != nil,
+		End:        g.Mech != nil,
+		Memory:     g.Mech != nil && g.SlotGrowth != nil,
 	}
 	if !can.Guard && !can.Memory {
 		return
@@ -41,7 +41,7 @@ func (g *Guard) guardTick(s resource.Snapshot) {
 	g.engineMu.Unlock()
 	in.GateNext = g.gateNext()
 	if can.Guard {
-		in.Signals = g.SlotSignals()
+		in.Signals = g.Mech.Sample()
 		in.Flags = g.flags()
 		in.Running = g.host.Running()
 	}
@@ -93,35 +93,32 @@ func (g *Guard) applyGuard(d guard.Decision, now time.Time) guard.Answer {
 		// the memory is read before the freeze. The freeze
 		// reclaims the frozen pages to swap, so read after it
 		// a 3 GB job read 0.4 GB, and the wake rule thawed it as fitting.
-		var mem uint64
-		if g.SlotMem != nil {
-			mem = g.SlotMem(d.Thread)
-		}
-		a := guard.Answer{OK: g.SlotFreeze(d.Thread)}
+		mem := g.Mech.Mem(d.Thread)
+		a := guard.Answer{OK: g.Mech.Freeze(d.Thread)}
 		if a.OK {
 			a.Mem = mem
 		}
 		return a
 	case guard.FreezeUndeclared:
-		return guard.Answer{OK: g.UndeclaredFreeze(d.Thread)}
+		return guard.Answer{OK: g.Mech.FreezeUndeclared(d.Thread)}
 	case guard.Thaw:
 		if d.Undeclared {
-			g.UndeclaredThaw(d.Thread)
+			g.Mech.ThawUndeclared(d.Thread)
 		} else {
-			g.SlotThaw(d.Thread)
+			g.Mech.Thaw(d.Thread)
 		}
 		// every thaw ends the record, also one the agent
 		// is not told about (its processes are gone, the hold ended).
 		g.setFrozen(d.Thread, d.Undeclared, "")
 	case guard.Rotate:
-		return guard.Answer{OK: g.UndeclaredRotate(d.Thread, d.Units, d.PID)}
+		return guard.Answer{OK: g.Mech.Rotate(d.Thread, d.Units, d.PID)}
 	case guard.Kill:
-		return guard.Answer{N: g.JobKill(d.Thread, d.Undeclared)}
+		return guard.Answer{N: g.Mech.Kill(d.Thread, d.Undeclared)}
 	case guard.FlagNow:
-		th := g.UndeclaredFlagNow()
+		th := g.Mech.FlagNow()
 		return guard.Answer{Thread: th, Flags: g.flags()}
 	case guard.ReadSignals:
-		return guard.Answer{Signals: g.SlotSignals()}
+		return guard.Answer{Signals: g.Mech.Sample()}
 	case guard.ReadGrowth:
 		grow := map[string]uint64{}
 		for _, th := range d.Threads {
@@ -458,10 +455,10 @@ func (v *guardView) Growth(th string) uint64 {
 
 func (v *guardView) Mem(th string) uint64 {
 	return once(v, "mem:"+th, func() uint64 {
-		if v.g.SlotMem == nil {
+		if v.g.Mech == nil {
 			return 0
 		}
-		return v.g.SlotMem(th)
+		return v.g.Mech.Mem(th)
 	})
 }
 
@@ -475,17 +472,17 @@ func (v *guardView) Elsewhere(th string) bool {
 
 func (v *guardView) Empty(th string, undeclared bool) bool {
 	if undeclared {
-		return once(v, "uempty:"+th, func() bool { return v.g.UndeclaredEmpty != nil && v.g.UndeclaredEmpty(th) })
+		return once(v, "uempty:"+th, func() bool { return v.g.Mech != nil && v.g.Mech.Empty(th, true) })
 	}
-	return once(v, "empty:"+th, func() bool { return v.g.SlotEmpty != nil && v.g.SlotEmpty(th) })
+	return once(v, "empty:"+th, func() bool { return v.g.Mech != nil && v.g.Mech.Empty(th, false) })
 }
 
 func (v *guardView) RootsMem(th string) (uint64, bool) {
 	r := once(v, "roots:"+th, func() usecRead {
-		if v.g.UndeclaredRootsMem == nil {
+		if v.g.Mech == nil {
 			return usecRead{}
 		}
-		m, ok := v.g.UndeclaredRootsMem(th)
+		m, ok := v.g.Mech.RootsMem(th)
 		return usecRead{m, ok}
 	})
 	return r.u, r.ok
@@ -505,10 +502,10 @@ func (v *guardView) FrozenUsec(th string, undeclared bool) (uint64, bool) {
 		key = "uusec:" + th
 	}
 	r := once(v, key, func() usecRead {
-		if v.g.FrozenUsec == nil {
+		if v.g.Mech == nil {
 			return usecRead{}
 		}
-		u, ok := v.g.FrozenUsec(th, undeclared)
+		u, ok := v.g.Mech.FrozenUsec(th, undeclared)
 		return usecRead{u, ok}
 	})
 	return r.u, r.ok
@@ -534,7 +531,7 @@ func (v *guardView) Class(th string) string {
 }
 
 func (v *guardView) Rerunnable(class, command string) string {
-	if v.g.RerunMatch == nil || v.g.JobKill == nil {
+	if v.g.RerunMatch == nil || v.g.Mech == nil {
 		return ""
 	}
 	return once(v, "rerun:"+class+"\x00"+command, func() string { return v.g.RerunMatch(class, command) })

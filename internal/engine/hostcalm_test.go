@@ -17,7 +17,7 @@ func TestHostCalmWakesOneThreadAtATime(t *testing.T) {
 	e, _, now := bare(t)
 	t0 := readClock(now)
 	busy := 0.05
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		b := busy
 		return resource.Signals{Provider: "proc", HostBusy: &b, Stall: resource.StallOK, AgentsStall: resource.StallOK}
 	}
@@ -73,7 +73,7 @@ func TestStartWaitsForTheCharger(t *testing.T) {
 	t.Parallel()
 	e, _, now := bare(t)
 	t0 := readClock(now)
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		b := 0.05
 		return resource.Signals{Provider: "proc", HostBusy: &b, Stall: resource.StallOK, AgentsStall: resource.StallOK}
 	}

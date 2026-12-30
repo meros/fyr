@@ -184,8 +184,8 @@ func (c *CalmLine) read() (look, []calmline.Entry, int) {
 		starts = startsRunning(e.threads, l.now)
 	}
 	e.mu.Unlock()
-	if e.SlotSignals != nil && (me != "" || len(es) > 0) {
-		l.sig, l.sigOK = e.SlotSignals(), true
+	if e.Mech != nil && (me != "" || len(es) > 0) {
+		l.sig, l.sigOK = e.Mech.Sample(), true
 	}
 	if me != "" && e.ThreadCPUTime != nil {
 		l.cpu, l.cpuOK = e.ThreadCPUTime(me)

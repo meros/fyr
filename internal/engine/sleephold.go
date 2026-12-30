@@ -210,9 +210,9 @@ func (s *SleepHold) tick() {
 	locked := s.locked
 	s.mu.Unlock()
 	calm, memShort := false, false
-	if s.e.SlotSignals != nil {
+	if s.e.Mech != nil {
 		// the host's calm without its jobs: the held ones count as held.
-		sig := s.e.SlotSignals()
+		sig := s.e.Mech.Sample()
 		calm, _ = guard.HostCalm(sig, resource.Snapshot{})
 		memShort = sig.SwapFull || stalls(sig.Stall) || stalls(sig.AgentsStall)
 	}

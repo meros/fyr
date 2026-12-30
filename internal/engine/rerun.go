@@ -107,25 +107,6 @@ func (g *Guard) clearRerunWait(thread string) {
 // gate holds that rerun until memory is fine and it fits, and its learned
 // peak rises.
 
-// RerunDeps are the rerunnable classes' measures and controls. All optional:
-// without RerunMatch and JobKill nothing is killed.
-type RerunDeps struct {
-	// RerunMatch is the owner's entry that a job's heavy class or command
-	// matches, "" for none.
-	RerunMatch func(class, command string) string
-	// RerunWall is the learned wall time (p90) of thread's admitted job's
-	// class; false while unknown.
-	RerunWall func(thread string) (time.Duration, bool)
-	// JobKill kills thread's job (undeclared: its undeclared work) and
-	// returns how many processes it killed.
-	JobKill func(thread string, undeclared bool) int
-	// RerunRaise raises the learned peak of thread's admitted job's class
-	// (×1.2), before its admission goes back.
-	RerunRaise func(thread string)
-	// RerunSet is the owner's add or remove (host.rerunClasses).
-	RerunSet func(args map[string]any) error
-}
-
 // RerunWaiting says thread's job was killed for a rerun that has not been
 // admitted yet; fyrd's gate then names an undeclared command's class by its
 // entry, so the rerun is admitted like a heavy job.

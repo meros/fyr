@@ -28,7 +28,7 @@ func TestS4TheTickRaisesTheBudgetOnACalmHost(t *testing.T) {
 		return guard.Decide(resource.DefaultPolicy, sig, p.Budget(), 1, c, resource.Need{CPU: 4, Mem: 1 << 30})
 	}
 	e.UseSlots(p)
-	e.SlotSignals = func() resource.Signals { return sig }
+	mech(e).sample = func() resource.Signals { return sig }
 	guardDeps(t, e)
 	e.SlotAIMD = &guard.AIMD{N: 1}
 	a, b := bareThread(t, e), bareThread(t, e)

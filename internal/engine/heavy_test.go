@@ -39,7 +39,7 @@ func runningThreads(t *testing.T, e *Engine, k int) []string {
 // 16 GiB whose free memory is *free, with the stall that follows from it.
 func cgroupSignals(e *Engine, free *float64) {
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: free, Stall: shortStall(*free), CPU: 8, Memory: 16 << 30}
 	}
 }
@@ -203,11 +203,11 @@ func TestGuardWakeTheGateHoldsANewCommandWhileMemoryIsShort(t *testing.T) {
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
 	free := 0.5
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: resource.StallOK, CPU: 8, Memory: 16 << 30}
 	}
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	guardDeps(t, e)
 	if r := e.HeavyGate(HeavyCall{Thread: a, Class: "make test", ToolUse: "tu1"}); r != "" || !holds(e, a) {
 		t.Fatalf("not admitted while memory is fine: %q", r)
@@ -284,11 +284,11 @@ func TestGateReleaseBreaksTiedTimestampsByArrivalOrder(t *testing.T) {
 	e.HeavySoft = func(class string) bool { return class == "gradle assemble" }
 	free := 0.5
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: resource.StallOK, CPU: 8, Memory: 16 << 30}
 	}
-	e.SlotFreeze = func(string) bool { return true }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return true }
+	mech(e).thaw = func(string) {}
 	guardDeps(t, e)
 
 	// Hold the thread with the lexicographically larger id first at the exact

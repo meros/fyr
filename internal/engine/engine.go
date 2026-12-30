@@ -208,7 +208,7 @@ type Engine struct {
 	// Guard admits heavy work and keeps the host's memory in bounds
 	// (guard.go): the heavy gate, the memory guard, the slots, subagent
 	// admission and reruns. Embedded, so the host's wiring sets its
-	// dependency groups (SlotDeps, UndeclaredDeps, RerunDeps) and settings
+	// dependency groups (JobDeps, ClassDeps), the host (Mech) and settings
 	// (Slots, HeavyHoldCap, SubagentLive, Logf) on the engine.
 	*Guard
 	quietWaits  map[string]*quietWait // under mu: thread → its CPU watch

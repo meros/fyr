@@ -6,10 +6,10 @@ import "github.com/meros/fyr/internal/guard/resource"
 
 // flags are the threads that run undeclared heavy work now.
 func (g *Guard) flags() []resource.Undeclared {
-	if g.Undeclared == nil {
+	if g.Mech == nil {
 		return nil
 	}
-	return g.Undeclared()
+	return g.Mech.Flags()
 }
 
 // HasUndeclared says thread runs heavy work Fyr did not admit now: a repeat of its command is a class (heavy.Calls).

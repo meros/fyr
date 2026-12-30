@@ -25,20 +25,20 @@ func TestGuardFreezeRecordsTheMemoryBeforeTheFreeze(t *testing.T) {
 	p.Acquire(b, resource.Test)
 	free := 0.02
 	e.SlotPolicy = resource.DefaultPolicy
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		return resource.Signals{Provider: "cgroups", Headroom: &free, Stall: shortStall(free)}
 	}
 	e.SlotGrowth = func(string) uint64 { return 1 << 30 }
 	frozen := map[string]bool{}
-	e.SlotFreeze = func(o string) bool { frozen[o] = true; return true }
-	e.SlotThaw = func(o string) { delete(frozen, o) }
-	e.SlotMem = func(o string) uint64 {
+	mech(e).freeze = func(o string) bool { frozen[o] = true; return true }
+	mech(e).thaw = func(o string) { delete(frozen, o) }
+	mech(e).mem = func(o string) uint64 {
 		if frozen[o] {
 			return 400 << 20 // what the reclaim left in RAM
 		}
 		return 3 << 30
 	}
-	e.FrozenUsec = func(string, bool) (uint64, bool) { return 0, true }
+	mech(e).frozenUsec = func(string, bool) (uint64, bool) { return 0, true }
 	guardDeps(t, e)
 	e.Tick()
 	e.mu.Lock()

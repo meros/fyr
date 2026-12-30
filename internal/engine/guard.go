@@ -20,11 +20,11 @@ import (
 // (freezeguard.go, guardlog.go), the slots (slots.go), subagent admission
 // (subagent_admission.go), late admission (latejoin.go) and reruns
 // (rerun.go). internal/guard decides; the Guard gathers its inputs and
-// applies its decisions through the host's controls (SlotDeps,
-// UndeclaredDeps, RerunDeps) and the engine (guardHost).
+// applies its decisions through the host's mechanism (Mech) and
+// the engine (guardHost).
 //
 // The engine holds it as an embedded pointer (Engine.Guard), so the host's
-// wiring sets e.SlotDeps and calls e.HeavyAdmit as before.
+// wiring sets e.Mech and calls e.HeavyAdmit as before.
 //
 // Locks, in the order they may nest (an outer one is never taken while an
 // inner one is held):
@@ -42,7 +42,7 @@ import (
 //     pool calls its grant (OnGrant) outside its own lock; the grant takes
 //     engineMu.
 //
-// Like every dependency group, the host's controls are called without
+// Like every dependency group, Mech is called without
 // engineMu.
 type Guard struct {
 	host     guardHost
@@ -67,10 +67,18 @@ type Guard struct {
 	// Calm is the line of work that waits for a calm host (hostcalm.go); its
 	// own lock.
 	Calm *CalmLine
-	// The host's measures and controls (deps.go, rerun.go), called without mu.
-	SlotDeps
-	UndeclaredDeps
-	RerunDeps
+	// Mech is the host: its signals, the work on it, and the freeze, thaw and
+	// kill. nil: this host can do none of it, and the guard does nothing.
+	// Called without mu.
+	Mech guard.Mechanism
+	// SlotPolicy is the host's thresholds, as admission reads them.
+	SlotPolicy resource.Policy
+	// SlotAIMD adapts the pool's budget at each tick (decision 0029 S4); nil
+	// keeps the full budget.
+	SlotAIMD *guard.AIMD
+	// What Fyr knows of the jobs and their classes (deps.go), called without mu.
+	JobDeps
+	ClassDeps
 
 	slotIdle map[string]time.Time // under mu: held slots without a live run, since
 	// the heavy commands that carry each thread's admission.

@@ -31,7 +31,6 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	// signals go through its Mechanism: the cgroup tree's, or the process
 	// table's on a host without it. ctl is the same host's job control.
 	var mech guard.Mechanism
-	var parts guard.Parts // the same host's undeclared work and its turns
 	var ctl cgroup.Control
 	if b.tree == nil {
 		// no cgroup tree, so each thread is its
@@ -45,37 +44,16 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 		hp.services.Trees, hp.services.CLIs = trees, mgr.CLIs
 		hp.stops.Trees, hp.stops.CLIs = trees, mgr.CLIs
 		hp.stops.ResumeStopped() // what the last fyrd left stopped
-		pm := &hostload.ProcMechanism{Stops: hp.stops, Sampler: hp.sampler, Detector: hp.detector, Bashes: hp.groups.Bashes}
-		mech, parts, ctl = pm, pm, hp.stops
+		mech, ctl = &hostload.ProcMechanism{Stops: hp.stops, Sampler: hp.sampler, Detector: hp.detector, Bashes: hp.groups.Bashes}, hp.stops
 		b.eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: hp.stops}
 		b.eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: hp.sampler.TreeCPUTime, ThreadFrozen: hp.stops.Frozen}
 	} else {
 		hp.sampler.CLIs = mgr.CLIs  // the roots never take the CLI
 		hp.groups.ThawLeftFrozen()  // what the last fyrd left frozen
 		hp.groups.LiftLeftCPUCaps() // the CPU caps an older fyrd wrote
-		cm := &hostload.Mechanism{Groups: hp.groups, Sampler: hp.sampler, Detector: hp.detector}
-		mech, parts, ctl = cm, cm, hp.groups
+		mech, ctl = &hostload.Mechanism{Groups: hp.groups, Sampler: hp.sampler, Detector: hp.detector}, hp.groups
 		b.eng.FreezeAllDeps = engine.FreezeAllDeps{Procs: hp.groups}
 		b.eng.QuietDeps = engine.QuietDeps{ThreadCPUTime: b.tree.CPUTime, ThreadFrozen: hp.groups.Frozen}
-	}
-	b.eng.UndeclaredDeps = engine.UndeclaredDeps{
-		Undeclared: hp.sampler.Undeclared, UndeclaredSettings: hp.usettings.Set,
-		UndeclaredThaw: mech.ThawUndeclared, // its calm counts again
-		// what the episode's processes hold, against its flagged memory.
-		UndeclaredRootsMem: parts.RootsMem,
-		UndeclaredFlagNow:  hp.sampler.FlagNow,
-		UndeclaredEmpty:    ctl.UndeclaredEmpty, HeavyRemove: hp.book.Remove, ServicePatterns: hp.svcBook.Edit, HeavyRefused: hp.heavyCmds.Refused, HeavySoft: hp.heavyCmds.Soft,
-		UndeclaredFreeze: mech.FreezeUndeclared,
-		// Decision 0032 slice 2: the parts of the work take turns.
-		UndeclaredUnits: parts.Units, UndeclaredRotate: parts.Rotate,
-		UndeclaredFaults: parts.Faults,
-		// flagged work admitted late is the gate's admission
-		// to the job records and the job's cgroup.
-		LateAdmitted: func(thread, class, needle string) {
-			hp.jobs.Saw(thread, class)
-			hp.groups.Seen(thread, needle)
-			hp.stops.Seen(thread, needle)
-		},
 	}
 	// Decision 0029 S2–S4, admission by a budget of costs,
 	// gated by the slowdown and memory; the policy is internal/guard.
@@ -90,28 +68,34 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	b.eng.HostName = b.hostName                                     // the heavy-job answers name this host
 	b.eng.FolderEnv = engine.FolderArgv                             // a Run card runs in its folder's direnv
 	b.eng.RootOffers = filepath.Join(b.data, roothelper.OffersFile) // fyr root key add reads it
-	sd := engine.SlotDeps{
-		SlotActive:  hp.jobs.Active, // #174
-		SlotSignals: mech.Sample, SlotGrowth: hp.jobs.Growth, SlotPolicy: adm.Policy,
+	b.eng.Mech, b.eng.SlotPolicy = mech, adm.Policy
+	b.eng.JobDeps = engine.JobDeps{
+		SlotActive: hp.jobs.Active, // #174
+		SlotGrowth: hp.jobs.Growth,
 		SlotOver:   adm.Over,
-		JobReset:   hp.jobs.Reset,
-		SlotFreeze: mech.Freeze, SlotThaw: mech.Thaw, // decision 0029 S5
-		SlotEmpty: ctl.JobEmpty,
-		// the wake rule's memory and the time frozen.
-		SlotMem: hp.sampler.ThreadMemory, FrozenUsec: hp.groups.FrozenUsec,
-		GuardService: hp.services.HoldChecker(ctl), // decision 0036 (D)
-		JobElsewhere: jobElsewhere(hp.groups),      // V0.guard-nix-elsewhere
 		// a heavier second command, and the job's baseline at the grant
 		SlotClassNeed: adm.ClassNeed, SlotClassTiny: adm.ClassTinyMemory, SlotBaseline: hp.sampler.Baseline,
+		RerunWall: adm.RerunWall, RerunRaise: adm.RerunRaise,
+		// flagged work admitted late is the gate's admission
+		// to the job records and the job's cgroup.
+		LateAdmitted: func(thread, class, needle string) {
+			hp.jobs.Saw(thread, class)
+			hp.groups.Seen(thread, needle)
+			hp.stops.Seen(thread, needle)
+		},
+		GuardService: hp.services.HoldChecker(ctl), // decision 0036 (D)
+		JobElsewhere: jobElsewhere(hp.groups),      // V0.guard-nix-elsewhere
+	}
+	b.eng.ClassDeps = engine.ClassDeps{
+		HeavySoft: hp.heavyCmds.Soft, HeavyRefused: hp.heavyCmds.Refused, HeavyRemove: hp.book.Remove,
+		JobReset: hp.jobs.Reset, ServicePatterns: hp.svcBook.Edit, UndeclaredSettings: hp.usettings.Set,
+		// kill and rerun, for the classes the owner marked.
+		RerunMatch: hp.rerun.Match, RerunSet: hp.rerun.Set,
 	}
 	if !hp.pool.Off() {
 		// decision 0029 S4: the budget adapts; and outlives a deploy
-		sd.SlotAIMD = &guard.AIMD{N: float64(hp.n), KV: b.h.st, OldPath: filepath.Join(b.data, "slot-budget.json"), Policy: adm.Policy} // the configured reserve
+		b.eng.SlotAIMD = &guard.AIMD{N: float64(hp.n), KV: b.h.st, OldPath: filepath.Join(b.data, "slot-budget.json"), Policy: adm.Policy} // the configured reserve
 	}
-	b.eng.SlotDeps = sd
-	// kill and rerun, for the classes the owner marked.
-	b.eng.RerunDeps = engine.RerunDeps{RerunMatch: hp.rerun.Match, RerunSet: hp.rerun.Set, JobKill: mech.Kill,
-		RerunWall: adm.RerunWall, RerunRaise: adm.RerunRaise}
 }
 
 // jobElsewhere says a thread's job is a nix client whose builds run under

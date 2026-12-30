@@ -307,3 +307,35 @@ func TestSamplerOnCriticalWakesGuardWithoutCgroups(t *testing.T) {
 		t.Fatalf("woke %d on re-entry after recovery, want 3", woke)
 	}
 }
+
+// V0.guard-one-mechanism: a host without cgroups says so for what only a
+// cgroup knows, and answers the rest from its processes.
+func TestProcMechanismSaysWhatAHostWithoutCgroupsCannot(t *testing.T) {
+	t.Parallel()
+	var out string
+	var sent []sentSignal
+	stops := stopGroups(&out, &memKV{}, &sent)
+	s := flaggedSampler(t, &out, stops)
+	var m guard.Mechanism = &ProcMechanism{Stops: stops, Sampler: s, Detector: s.Detect}
+	if fl := m.Flags(); len(fl) != 1 || fl[0].Thread != "t_a" {
+		t.Fatalf("flags %+v", fl)
+	}
+	if !m.FreezeUndeclared("t_a") {
+		t.Fatal("the flagged work was not stopped")
+	}
+	if m.Empty("t_a", true) {
+		t.Fatal("stopped work that still runs reads as ended")
+	}
+	for _, undeclared := range []bool{true, false} {
+		if u, ok := m.FrozenUsec("t_a", undeclared); ok || u != 0 {
+			t.Fatalf("frozen for %d µs, though no cgroup counts it", u)
+		}
+	}
+	if n := m.Faults("t_a"); n != 0 {
+		t.Fatalf("read back %d bytes, though nothing counts them", n)
+	}
+	out = psRow(10, 1, 100000, 3600, 1, "claude") // the work ended while stopped
+	if !m.Empty("t_a", true) {
+		t.Fatal("work that ended while stopped still holds its freeze")
+	}
+}

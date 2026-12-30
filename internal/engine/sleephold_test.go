@@ -74,7 +74,7 @@ func sleepHarness(t *testing.T) (*harness, *fakeClock, *fakeSleepJobs, string, s
 	busy, free := 0.05, 0.8
 	calm := true
 	var mu sync.Mutex
-	h.e.SlotSignals = func() resource.Signals {
+	mech(h.e).sample = func() resource.Signals {
 		mu.Lock()
 		defer mu.Unlock()
 		if !calm {

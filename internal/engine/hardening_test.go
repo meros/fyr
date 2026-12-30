@@ -363,7 +363,7 @@ func TestGuardTickSerializedConcurrent(t *testing.T) {
 
 	var inFlight atomic.Int32
 	var maxConcurrent atomic.Int32
-	e.SlotSignals = func() resource.Signals {
+	mech(e).sample = func() resource.Signals {
 		n := inFlight.Add(1)
 		for {
 			cur := maxConcurrent.Load()
@@ -375,8 +375,8 @@ func TestGuardTickSerializedConcurrent(t *testing.T) {
 		inFlight.Add(-1)
 		return resource.Signals{Provider: "test"}
 	}
-	e.SlotFreeze = func(string) bool { return false }
-	e.SlotThaw = func(string) {}
+	mech(e).freeze = func(string) bool { return false }
+	mech(e).thaw = func(string) {}
 
 	var wg sync.WaitGroup
 	for range 8 {
