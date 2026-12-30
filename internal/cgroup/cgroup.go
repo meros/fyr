@@ -130,6 +130,9 @@ type Tree struct {
 	// proc is /proc (Options.Proc): MemTotal sizes the agents' budget when
 	// the agents' cgroup has no memory limit.
 	proc string
+	// fs is the cgroup2 mount (Options.FS): MemoryLimit reads the agents'
+	// parents up to it. Empty for a Tree a test made by hand.
+	fs string
 	// oomd's pressure limit in percent (0: none) on the unit
 	// it watches for the agents (fyr.service in the split layout, the agents'
 	// slice in the scope layout), that unit's cgroup, and when the guard last
@@ -232,7 +235,7 @@ func selfPath(o Options) (string, error) {
 
 func newTree(root string, o Options) *Tree {
 	return &Tree{root: root, layout: LayoutUnit, agents: filepath.Join(root, "agents"), Logf: o.Logf, refs: map[string]int{}, focus: map[string]focusBeat{}, raised: map[string]bool{}, weights: map[string]string{},
-		cur: map[string]string{}, pending: map[string]time.Time{}, proc: o.Proc}
+		cur: map[string]string{}, pending: map[string]time.Time{}, proc: o.Proc, fs: cleanFS(o.FS)}
 }
 
 func setup(o Options, path string, err error) (*Tree, error) {
@@ -768,4 +771,12 @@ func ReadBytes(path string) uint64 {
 		return 0
 	}
 	return n * mult
+}
+
+// cleanFS is the cgroup2 mount without a trailing slash; empty stays empty.
+func cleanFS(fs string) string {
+	if fs == "" {
+		return ""
+	}
+	return filepath.Clean(fs)
 }

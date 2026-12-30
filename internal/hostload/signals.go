@@ -65,10 +65,13 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 			if inactive, ok := cgroup.ReadKey(stat, "inactive_file"); ok && inactive <= ws {
 				ws -= inactive - min(inactive, s.refaulting(stat))
 			}
-			if ws <= c.Memory {
-				h = min(h, float64(c.Memory-ws)/float64(c.Memory))
-			} else {
-				h = 0
+			h = min(h, roomOf(c.Memory, ws))
+			// V0.parent-memory-limit: a parent's limit (fyr.slice, shared
+			// with the builds in fyr-batch.slice) binds the agents: what is
+			// free is that limit less the parent's working set, the
+			// siblings' included.
+			if lim := s.Tree.MemoryLimit(); lim.Parent && lim.Bytes == c.Memory {
+				h = min(h, roomOf(c.Memory, cgroup.WorkingSet(lim.Dir)))
 			}
 		}
 		h = round2(clamp01(h)*1000) / 1000
@@ -113,6 +116,15 @@ func (s *Sampler) signals(l *Load, proc string, agentsMem uint64) {
 		psiNow = l.CPUPressure
 	}
 	l.Slowdown = s.Probe.Value(s.now(), psiNow)
+}
+
+// roomOf is the share of limit left above the working set ws, 0 when it is
+// over.
+func roomOf(limit, ws uint64) float64 {
+	if limit == 0 || ws >= limit {
+		return 0
+	}
+	return float64(limit-ws) / float64(limit)
 }
 
 // firstSome is some avg10 of the first pressure file that can be read, nil for none.

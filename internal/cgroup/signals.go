@@ -113,7 +113,9 @@ func cpuCount(list string) int {
 }
 
 // Capacity is C: the smallest of agents/cpu.max, the cpuset and the CPU
-// count; agents/memory.high (else memory.max), else share of the RAM.
+// count; the agents' effective memory limit (MemoryLimit: their own
+// memory.high, else memory.max, or a parent's smaller memory.high), else
+// share of the RAM.
 func Capacity(t *Tree, proc string, cores int, share float64) resource.Capacity {
 	c := resource.Capacity{CPU: float64(cores)}
 	if t != nil {
@@ -126,10 +128,7 @@ func Capacity(t *Tree, proc string, cores int, share float64) resource.Capacity 
 				c.CPU = float64(n)
 			}
 		}
-		c.Memory = ReadBytes(filepath.Join(agents, "memory.high"))
-		if c.Memory == 0 {
-			c.Memory = ReadBytes(filepath.Join(agents, "memory.max"))
-		}
+		c.Memory = t.MemoryLimit().Bytes
 	}
 	if c.Memory == 0 {
 		if total, _, ok := Meminfo(proc); ok {
@@ -137,6 +136,53 @@ func Capacity(t *Tree, proc string, cores int, share float64) resource.Capacity 
 		}
 	}
 	return c
+}
+
+// MemLimit is the memory limit that binds the agents and the cgroup it is
+// set on.
+type MemLimit struct {
+	// Bytes is the limit; 0 when no cgroup on the way sets one.
+	Bytes uint64
+	// Dir is the cgroup whose limit it is: the agents' own, or a parent's.
+	Dir string
+	// Parent: Dir is a parent of the agents' cgroup (fyr.slice above
+	// fyr-agents.slice), whose limit its other children (builds in
+	// fyr-batch.slice) share, so its working set counts theirs too.
+	Parent bool
+}
+
+// MemoryLimit is the agents' effective memory limit (V0.parent-memory-limit):
+// the agents' own memory.high (else memory.max), or the memory.high of a
+// parent below the cgroupfs root when it is smaller. It is read on each
+// call, since a host service may move a parent's limit at any time (lower
+// while the screen is in use, higher while it is locked). "max" or no file
+// sets nothing; with none set Bytes is 0. On a tie the agents' own binds.
+func (t *Tree) MemoryLimit() MemLimit {
+	if t == nil {
+		return MemLimit{}
+	}
+	agents := t.agentsDir()
+	l := MemLimit{Bytes: ReadBytes(filepath.Join(agents, "memory.high")), Dir: agents}
+	if l.Bytes == 0 {
+		l.Bytes = ReadBytes(filepath.Join(agents, "memory.max"))
+	}
+	// A Tree a test made by hand knows no mount: the agents' own only.
+	for d := filepath.Dir(agents); t.fs != "" && strings.HasPrefix(d, t.fs+string(filepath.Separator)); d = filepath.Dir(d) {
+		if n := ReadBytes(filepath.Join(d, "memory.high")); n > 0 && (l.Bytes == 0 || n < l.Bytes) {
+			l = MemLimit{Bytes: n, Dir: d, Parent: true}
+		}
+	}
+	return l
+}
+
+// WorkingSet is dir's memory.current less its inactive_file, the page
+// cache the kernel drops first.
+func WorkingSet(dir string) uint64 {
+	ws := ReadBytes(filepath.Join(dir, "memory.current"))
+	if in, ok := ReadKey(filepath.Join(dir, "memory.stat"), "inactive_file"); ok && in <= ws {
+		ws -= in
+	}
+	return ws
 }
 
 // SwapFullShare is the share of agents/memory.swap.max at which the agents'
