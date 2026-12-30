@@ -6,6 +6,6 @@
 
 (2) **The repair.** The restart reduce of an idle thread returns `agent.feed` when its queue holds a notice that may wake it now, whoever queued it. `ResumeEffects` starts it once the agents are wired, as in V0.restart-feed. Threads already stuck this way are delivered at the first start with this version.
 
-(3) **What does not change.** A settled, archived or on-hold thread, one that waits for its quota, and a notice over the wake budget are not woken. A thread whose run died with its process, at the stop or at the restart, waits for the owner's Retry, as in V0.gate-hold-restart (2); what was queued before it died goes out with its next turn, and a wake queued after that is delivered.
+(3) **What does not change.** A settled or archived thread, one in a handover, one that waits for its quota, and a notice over the wake budget are not woken. A thread whose run died with its process, at the stop or at the restart, waits for the owner's Retry, as in V0.gate-hold-restart (2); what was queued before it died goes out with its next turn, and a wake queued after that is delivered.
 
 (4) **Behaviour while the owner types.** Nothing new appears by itself: the thread starts the turn that the result was to start.
