@@ -497,7 +497,7 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 		return
 	}
 	if res.OK {
-		m.trainPassed(ctx, tr, in)
+		m.trainPassed(ctx, tr, in, res.Covers)
 		edit(func() { tr.State = TrainPassed })
 		return
 	}
@@ -516,7 +516,7 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 			edit(func() { tr.Main = r.Main })
 		}
 		if r.OK {
-			m.trainPassed(ctx, tr, in[:k])
+			m.trainPassed(ctx, tr, in[:k], r.Covers)
 		}
 	}
 	// Bisect takes main alone to pass. When even the first member alone
@@ -549,8 +549,9 @@ func (m *MergeTrain) runTrain(ctx context.Context, repo, dir string, ms []merget
 }
 
 // trainPassed: the script posted local/test on each unmoved head. Each member
-// is told, then (never before) its own redundant runner jobs are cancelled.
-func (m *MergeTrain) trainPassed(ctx context.Context, tr *Train, ms []mergetrain.Member) {
+// is told, then (never before) its runs of the workflows the gate covers are
+// cancelled.
+func (m *MergeTrain) trainPassed(ctx context.Context, tr *Train, ms []mergetrain.Member, covers []string) {
 	var order string
 	m.editTrain(func() {
 		for _, mem := range ms {
@@ -566,30 +567,42 @@ func (m *MergeTrain) trainPassed(ctx context.Context, tr *Train, ms []mergetrain
 	m.setTrainOrder(tr)
 	m.tellTrain(ms, core.CondOK, fmt.Sprintf("passed in merge train %s; its CI is the local/test the train posted. The PRs merge in train order: %s", tr.Name, order))
 	for _, mem := range ms {
-		m.cancelRedundantRuns(ctx, tr.Repo, mem)
+		m.cancelRedundantRuns(ctx, tr.Repo, mem, covers)
 	}
 }
 
-// cancelRedundantRuns cancels the runner jobs of mem's head that are queued or
-// running, only when Fyr reads a green local/test on that head (a cancelled
-// test without one fails the PR).
-func (m *MergeTrain) cancelRedundantRuns(ctx context.Context, repo string, mem mergetrain.Member) {
+// cancelRedundantRuns cancels the runs of mem's head that are queued or
+// running and belong to a workflow the gate covers, only when Fyr reads a
+// green local/test on that head. It records them first (CoverRuns), so what
+// it cancels is what no longer counts, and no read of the checks between the
+// two takes a cancel for a failure. A workflow the gate does not name keeps
+// running and counts (V0.train-covered-runs).
+func (m *MergeTrain) cancelRedundantRuns(ctx context.Context, repo string, mem mergetrain.Member, covers []string) {
 	f := m.trainEngine.forge()
-	if f == nil {
+	if f == nil || len(covers) == 0 {
 		return
 	}
 	if st, err := f.CommitStatus(ctx, repo, mem.Head, "local/test"); err != nil || st != "success" {
 		log.Printf("merge train: #%d %s has no green local/test; its runner jobs stay", mem.Number, mem.Head)
 		return
 	}
-	ids, err := f.ActiveRuns(ctx, repo, mem.Head)
+	ids, err := f.ActiveRuns(ctx, repo, mem.Head, covers)
 	if err != nil {
 		log.Printf("merge train: #%d: list runs: %v", mem.Number, err)
+		return
+	}
+	if len(ids) == 0 {
+		return
+	}
+	if err := f.CoverRuns(repo, ids); err != nil {
+		log.Printf("merge train: #%d: record runs %v: %v; they stay", mem.Number, ids, err)
 		return
 	}
 	for _, id := range ids {
 		if err := f.CancelRun(ctx, repo, id); err != nil {
 			log.Printf("merge train: #%d: cancel run %s: %v", mem.Number, id, err)
+		} else {
+			log.Printf("merge train: #%d: cancelled run %s of %s: the train's local/test stands in for it", mem.Number, id, mem.Head)
 		}
 		select { // serialize writes (content-creation limits)
 		case <-ctx.Done():

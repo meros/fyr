@@ -20,7 +20,8 @@ type fakeForge struct {
 	createPR     func(ctx context.Context, req PRCreate) (string, error)
 	mergeFacts   func(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error)
 	commitStatus func(ctx context.Context, repo, sha, name string) (string, error)
-	activeRuns   func(ctx context.Context, repo, sha string) ([]string, error)
+	activeRuns   func(ctx context.Context, repo, sha string, workflows []string) ([]string, error)
+	coverRuns    func(repo string, ids []string) error
 	cancelRun    func(ctx context.Context, repo, id string) error
 	updateBranch func(ctx context.Context, url, expectedHead string) (string, error)
 	mergedHeads  func(ctx context.Context, cs []core.RepoCommit) (map[core.RepoCommit]bool, error)
@@ -85,12 +86,20 @@ func (f *fakeForge) CommitStatus(ctx context.Context, repo, sha, name string) (s
 	return f.commitStatus(ctx, repo, sha, name)
 }
 
-func (f *fakeForge) ActiveRuns(ctx context.Context, repo, sha string) ([]string, error) {
+func (f *fakeForge) ActiveRuns(ctx context.Context, repo, sha string, workflows []string) ([]string, error) {
 	f.check("ActiveRuns")
 	if f.activeRuns == nil {
 		return nil, errNotSet
 	}
-	return f.activeRuns(ctx, repo, sha)
+	return f.activeRuns(ctx, repo, sha, workflows)
+}
+
+func (f *fakeForge) CoverRuns(repo string, ids []string) error {
+	f.check("CoverRuns")
+	if f.coverRuns == nil {
+		return errNotSet
+	}
+	return f.coverRuns(repo, ids)
 }
 
 func (f *fakeForge) CancelRun(ctx context.Context, repo, id string) error {

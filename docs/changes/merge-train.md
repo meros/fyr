@@ -17,3 +17,5 @@ Why: V0.merge-queue gave a script that tests many PRs in one gate run, but someo
 (6) **See.** One train line at the top, in the stall line's place, the same on desktop and phone, shows the train and its state. It appears by itself, so it takes no focus and moves nothing the owner types in.
 
 *Amended by V0.work-out-of-fyrd: the gate runs in the agents' slice, not in fyrd's cgroup.*
+
+*Amended by V0.train-covered-runs: only the runs of the workflows the gate names are cancelled, and exactly those stop counting.*

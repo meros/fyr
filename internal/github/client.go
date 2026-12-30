@@ -36,6 +36,10 @@ type Client struct {
 	contains        sync.Map // repo@sha...deployed → bool
 	saveMu          sync.Mutex
 
+	// The runs a passed merge train stands in for (runs.go), by runKey.
+	coveredMu sync.Mutex
+	covered   map[string]time.Time
+
 	// The login's scopes and which PR heads edit workflows (scopes.go).
 	scopeMu     sync.Mutex
 	scope       scopeState

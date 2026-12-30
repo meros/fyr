@@ -21,7 +21,7 @@ const prFields = `state mergeable reviewDecision title headRefName headRefOid ba
   mergeCommit { oid parents(first: 1) { nodes { oid } } } autoMergeRequest { enabledAt } labels(first: 20) { nodes { name } } reviewThreads(first: 100) { totalCount nodes { isResolved } }
   closingIssuesReferences(first: 10) { nodes { url number title state } }
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { pageInfo { hasNextPage } nodes {
-    __typename ... on CheckRun { name status conclusion startedAt completedAt checkSuite { workflowRun { event createdAt workflow { name } } } }
+    __typename ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { event createdAt workflow { name } } } }
     ... on StatusContext { context state description } } } } } } }`
 
 // mainFields read the default branch's tip once per query.
