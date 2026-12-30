@@ -31,9 +31,9 @@ func writeTranscriptLine(t *testing.T, path string, step map[string]any) {
 	}
 }
 
-func waitForBatch(t *testing.T, ch <-chan cli.Batch, timeout time.Duration, pred func(cli.Event) bool) cli.Event {
+func waitForBatch(t *testing.T, ch <-chan cli.Batch, pred func(cli.Event) bool) cli.Event {
 	t.Helper()
-	deadline := time.After(timeout)
+	deadline := time.After(hangLimit)
 	for {
 		select {
 		case b, ok := <-ch:
@@ -46,7 +46,7 @@ func waitForBatch(t *testing.T, ch <-chan cli.Batch, timeout time.Duration, pred
 				}
 			}
 		case <-deadline:
-			t.Fatalf("timed out after %v waiting for expected event", timeout)
+			t.Fatal("timed out waiting for expected event")
 		}
 	}
 }
@@ -163,7 +163,7 @@ func TestACPSubagentFullLifecycleNoACPOutput(t *testing.T) {
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "review branch"}}, "u1"); err != nil {
 		t.Fatal(err)
 	}
-	req1 := nextWritten(t, p, 2*time.Second)
+	req1 := nextWritten(t, p)
 
 	// Parent invokes subagent; ACP omits rawOutput/content on tool_call_update.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-conv-1","update":{"sessionUpdate":"tool_call","toolCallId":"call_sub1","name":"invoke_subagent","args":{"TypeName":"self","Role":"Code Reviewer","Workspace":"inherit","Prompt":"Review acme diff"},"status":"in_progress"}}}`)
@@ -221,7 +221,7 @@ func TestACPSubagentFullLifecycleNoACPOutput(t *testing.T) {
 
 	// Expect child assistant message (Parent: call_sub1) and TaskProgress.
 	var sawChildCall, sawProgress bool
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(hangLimit)
 	for !(sawChildCall && sawProgress) {
 		select {
 		case b := <-sess.Events():
@@ -255,7 +255,7 @@ func TestACPSubagentFullLifecycleNoACPOutput(t *testing.T) {
 		"step_index": 3, "source": "MODEL", "type": "GENERIC", "status": "DONE",
 		"content": "Created At: 2026-01-01T00:00:02Z\nCompleted At: 2026-01-01T00:00:02Z\nok acme 0.1s",
 	})
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskProgress && tc.Task.ID == "call_sub1" && tc.Task.Description == "Thinking"
 	})
@@ -267,7 +267,7 @@ func TestACPSubagentFullLifecycleNoACPOutput(t *testing.T) {
 	})
 
 	var sawEnded, sawBGEmpty bool
-	deadline = time.After(2 * time.Second)
+	deadline = time.After(hangLimit)
 	for !(sawEnded && sawBGEmpty) {
 		select {
 		case b := <-sess.Events():
@@ -309,7 +309,7 @@ func TestACPSubagentInlineResultAndManageKill(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-kill","update":{"sessionUpdate":"tool_call","toolCallId":"call_b","name":"invoke_subagent","args":{"TypeName":"research","Role":"Worker B","Prompt":"Task B"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-kill","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_b","name":"invoke_subagent","status":"completed","rawOutput":"Created the following subagent:\n{\"conversationId\":\"conv-b\"}"}}}`)
 
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		bg, ok := ev.(cli.BackgroundTasks)
 		return ok && len(bg.Tasks) == 2
 	})
@@ -319,7 +319,7 @@ func TestACPSubagentInlineResultAndManageKill(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-kill","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_k1","name":"manage_subagents","status":"completed"}}}`)
 
 	var stoppedA, remainingB bool
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(hangLimit)
 	for !(stoppedA && remainingB) {
 		select {
 		case b := <-sess.Events():
@@ -341,7 +341,7 @@ func TestACPSubagentInlineResultAndManageKill(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-kill","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_k2","name":"manage_subagents","status":"completed"}}}`)
 
 	var stoppedB, emptyBG bool
-	deadline = time.After(2 * time.Second)
+	deadline = time.After(hangLimit)
 	for !(stoppedB && emptyBG) {
 		select {
 		case b := <-sess.Events():
@@ -392,7 +392,7 @@ func TestACPSubagentChildErrorAndDirectCompletion(t *testing.T) {
 	})
 
 	var sawFailed, sawCompleted bool
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(hangLimit)
 	for !(sawFailed && sawCompleted) {
 		select {
 		case b := <-sess.Events():
@@ -436,7 +436,7 @@ func TestACPSubagentSendMessageReopensSubagent(t *testing.T) {
 	writeTranscriptLine(t, childLog, map[string]any{
 		"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "content": "First pass done.",
 	})
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskEnded && tc.Task.ID == "call_r" && tc.Task.Summary == "First pass done."
 	})
@@ -445,7 +445,7 @@ func TestACPSubagentSendMessageReopensSubagent(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-reuse","update":{"sessionUpdate":"tool_call","toolCallId":"call_sm","name":"send_message","args":{"Recipient":"conv-reuse","Message":"Check edge case"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-reuse","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_sm","name":"send_message","status":"completed"}}}`)
 
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskStarted && tc.Task.ID == "call_r"
 	})
@@ -453,7 +453,7 @@ func TestACPSubagentSendMessageReopensSubagent(t *testing.T) {
 	writeTranscriptLine(t, childLog, map[string]any{
 		"step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "content": "Second pass done.",
 	})
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskEnded && tc.Task.ID == "call_r" && tc.Task.Summary == "Second pass done."
 	})
@@ -475,7 +475,7 @@ func TestACPSubagentManageListReconciles(t *testing.T) {
 
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-list","update":{"sessionUpdate":"tool_call","toolCallId":"call_l","name":"invoke_subagent","args":{"TypeName":"self","Role":"Reviewer"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-list","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_l","name":"invoke_subagent","status":"completed"}}}`)
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskStarted && tc.Task.ID == "call_l"
 	})
@@ -483,7 +483,7 @@ func TestACPSubagentManageListReconciles(t *testing.T) {
 	// List shows Reviewer active and thinking -> binds convID and emits Thinking progress.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-list","update":{"sessionUpdate":"tool_call","toolCallId":"call_m1","name":"manage_subagents","args":{"Action":"list"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-list","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_m1","name":"manage_subagents","status":"completed","rawOutput":"You have 1 active subagent(s):\n[{\"role\":\"Reviewer\",\"type\":\"self\",\"conversationId\":\"conv-l\",\"state\":\"running\",\"stateDetail\":\"thinking\"}]"}}}`)
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskProgress && tc.Task.ID == "call_l" && tc.Task.Description == "Thinking"
 	})
@@ -491,7 +491,7 @@ func TestACPSubagentManageListReconciles(t *testing.T) {
 	// Later list shows 0 active subagents -> reconciles call_l as completed.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-list","update":{"sessionUpdate":"tool_call","toolCallId":"call_m2","name":"manage_subagents","args":{"Action":"list"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-list","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_m2","name":"manage_subagents","status":"completed","rawOutput":"You have 0 active subagent(s):"}}}`)
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskEnded && tc.Task.ID == "call_l" && tc.Task.Status == "completed"
 	})
@@ -543,7 +543,7 @@ func TestACPSubagentReattachFastForwardsWithoutDuplicates(t *testing.T) {
 	}()
 
 	// Wait for fast-forward progress ("Thinking", toolUses == 1, NOT double-counted as 2).
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(hangLimit)
 	for {
 		select {
 		case b := <-sess.Events():
@@ -575,7 +575,7 @@ afterFF:
 		"tool_calls": []any{map[string]any{"name": "read_file", "args": map[string]any{"Path": `"/work/new.go"`}}},
 	})
 	var sawNewMsg, sawTool2 bool
-	deadline = time.After(2 * time.Second)
+	deadline = time.After(hangLimit)
 	for !(sawNewMsg && sawTool2) {
 		select {
 		case b := <-sess.Events():
@@ -598,7 +598,7 @@ afterFF:
 		"step_index": 3, "source": "SYSTEM", "type": "SYSTEM_MESSAGE", "status": "DONE",
 		"content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026-01-01T00:01:00Z sender=child-reattach priority=MESSAGE_PRIORITY_HIGH content=Done after restart\n</SYSTEM_MESSAGE>",
 	})
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskEnded && tc.Task.ID == "call_re1" && tc.Task.Summary == "Done after restart"
 	})
@@ -622,7 +622,7 @@ func TestACPSubagentFlushesInterimTextOnUsageUpdate(t *testing.T) {
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "go"}}, "u1"); err != nil {
 		t.Fatal(err)
 	}
-	_ = nextWritten(t, p, 2*time.Second)
+	_ = nextWritten(t, p)
 
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-flush","update":{"sessionUpdate":"tool_call","toolCallId":"call_s","name":"invoke_subagent","args":{"TypeName":"self","Role":"Reviewer"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-flush","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_s","name":"invoke_subagent","status":"completed"}}}`)
@@ -631,7 +631,7 @@ func TestACPSubagentFlushesInterimTextOnUsageUpdate(t *testing.T) {
 
 	// Even though session/prompt has NOT returned stopReason yet, the interim
 	// text must flush immediately on usage_update.
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		m, ok := ev.(cli.Message)
 		return ok && m.Role == cli.Assistant && m.Parent == "" && m.PlainText() == "Waiting for the reviewer."
 	})
@@ -654,7 +654,7 @@ func TestACPSubagentFailedLaunchAndCoexistsWithBackgroundBash(t *testing.T) {
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "run"}}, "u1"); err != nil {
 		t.Fatal(err)
 	}
-	req1 := nextWritten(t, p, 2*time.Second)
+	req1 := nextWritten(t, p)
 
 	// Failed invoke_subagent must not emit TaskStarted.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-coexist","update":{"sessionUpdate":"tool_call","toolCallId":"call_bad","name":"invoke_subagent","args":{"TypeName":"missing","Role":"Bad"},"status":"in_progress"}}}`)
@@ -691,7 +691,7 @@ func TestACPSubagentFailedLaunchAndCoexistsWithBackgroundBash(t *testing.T) {
 
 	// Completing call_cmd must leave call_good in BackgroundTasks.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-coexist","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_cmd","name":"run_command","status":"completed","rawOutput":{"output":"done"}}}}`)
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		bg, ok := ev.(cli.BackgroundTasks)
 		return ok && len(bg.Tasks) == 1 && bg.Tasks[0].ID == "call_good"
 	})
@@ -737,7 +737,7 @@ func TestACPSubagentReattachSkipsPreRestartCompletedSubagents(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-reattach-clean","update":{"sessionUpdate":"tool_call","toolCallId":"call_new","name":"invoke_subagent","args":{"TypeName":"self","Role":"Code Reviewer"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"parent-reattach-clean","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_new","name":"invoke_subagent","status":"completed"}}}`)
 
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskStarted && tc.Task.ID == "call_new"
 	})
@@ -767,7 +767,7 @@ func TestACPSubagentReattachSkipsPreRestartCompletedSubagents(t *testing.T) {
 		"step_index": 6, "source": "SYSTEM", "type": "SYSTEM_MESSAGE", "status": "DONE",
 		"content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026-01-01T00:05:00Z sender=conv-new priority=MESSAGE_PRIORITY_HIGH content=New review ready\n</SYSTEM_MESSAGE>",
 	})
-	waitForBatch(t, sess.Events(), 2*time.Second, func(ev cli.Event) bool {
+	waitForBatch(t, sess.Events(), func(ev cli.Event) bool {
 		tc, ok := ev.(cli.TaskChanged)
 		return ok && tc.Phase == cli.TaskEnded && tc.Task.ID == "call_new" && tc.Task.Summary == "New review ready"
 	})
