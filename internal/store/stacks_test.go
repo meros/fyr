@@ -83,3 +83,39 @@ func TestStoreStacksAndLiveSlotsPersistenceAndMigration(t *testing.T) {
 		t.Fatalf("expected 0 live slots after delete, got %+v (%v)", ls, err)
 	}
 }
+
+// SPEC 3.19, V0.try-starts-in-copy: a Try command allowed when it started in
+// the normal folder is not allowed after the upgrade; one allowed since stays
+// allowed over a restart. Rollback starts where it did and keeps its permission.
+func TestUpgradeAsksForTryPermissionAgain(t *testing.T) {
+	t.Parallel()
+	const stack = `{"id":"stk_1","name":"acme","projects":[{"projectId":"p_wm","envSlug":"ACME_WM"}],"tryCmd":"./scripts/try.sh","tryAllowed":true,"rollbackCmd":"./scripts/rollback.sh","rollbackAllowed":true,"updatedAt":"2026-12-28T12:00:00Z"}`
+	path := filepath.Join(t.TempDir(), "fyr.db")
+	writeRaw(t, path, map[string][][2]string{"stacks": {{"stk_1", stack}}}, map[string]string{SchemaKey: "8"})
+	stackAfterOpen := func(allow bool) core.Stack {
+		t.Helper()
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		got, err := s.Stacks()
+		if err != nil || len(got) != 1 {
+			t.Fatalf("stacks %+v, %v", got, err)
+		}
+		was := *got[0]
+		if allow {
+			got[0].TryAllowed = true
+			if _, err := s.Write(func(tx *Tx) error { return tx.PutStack(got[0]) }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return was
+	}
+	if st := stackAfterOpen(true); st.TryAllowed || !st.RollbackAllowed || st.TryCmd != "./scripts/try.sh" {
+		t.Fatalf("after the upgrade: %+v", st)
+	}
+	if st := stackAfterOpen(false); !st.TryAllowed {
+		t.Fatalf("a permission given after the upgrade was lost: %+v", st)
+	}
+}
