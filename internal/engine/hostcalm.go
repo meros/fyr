@@ -153,7 +153,7 @@ func (c *CalmLine) read() (look, []calmline.Entry, int) {
 	e.mu.Lock()
 	for id, t := range e.threads {
 		for _, w := range core.HostIdleWaits(t) {
-			es = append(es, calmline.Entry{Thread: id, Kind: calmline.Kind(w.For), Calm: time.Duration(w.Ms) * time.Millisecond, Since: w.Since, OnBattery: w.OnBattery, Need: time.Duration(w.Minutes) * time.Minute})
+			es = append(es, entryOf(id, w))
 			l.titles[id] = t.Title
 		}
 		if t.Quiet.Open() && (l.open == "" || id == me) {

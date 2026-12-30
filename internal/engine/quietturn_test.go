@@ -321,3 +321,63 @@ func TestCalmLineTellsTheAgentItsPlace(t *testing.T) {
 		t.Fatalf("out of the line, told %q", got)
 	}
 }
+
+// V0.calm-line-view: the owner sees who has the quiet, then the line in its
+// order with each one's reason, and can move, end and drop an entry.
+func TestOwnersViewOfTheCalmLine(t *testing.T) {
+	t.Parallel()
+	h := newQuietHost(t)
+	me := h.ask(5)
+	h.at(time.Minute)
+	h.works(me, true)
+	start := func() string {
+		id := h.other()
+		if _, err := h.e.Apply(core.Input{Source: core.FromAgent, Kind: core.KindRuleArm, Thread: id,
+			Args: core.RuleArmArgs{ID: "w_s", When: core.When{Kind: core.WhenHostIdle, For: core.CalmStart}, Then: "notify", Note: "go"}}); err != nil {
+			t.Fatal(err)
+		}
+		h.works(id, false)
+		return id
+	}
+	a := start()
+	h.at(70 * time.Second)
+	b := start()
+	h.at(80 * time.Second)
+	h.e.Slots.Acquire(b, "test")
+	line := func() string {
+		s := ""
+		for _, v := range h.e.Calm.View() {
+			s += string(v.State) + ":" + map[string]string{me: "me", a: "a", b: "b"}[v.Thread] + " "
+		}
+		return s
+	}
+	if got := line(); got != "quiet:me waiting:a waiting:b " {
+		t.Fatalf("line %q", got)
+	}
+	if v := h.e.Calm.View(); v[0].Held != 1 || v[0].Until == nil || v[1].Why == "" || v[1].Place != 1 {
+		t.Fatalf("view %+v", v)
+	}
+	if err := h.e.Calm.Press(b, CalmFirst); err != nil {
+		t.Fatal(err)
+	}
+	if got := line(); got != "quiet:me waiting:b waiting:a " {
+		t.Fatalf("after Move first: %q", got)
+	}
+	if err := h.e.Calm.Press(a, CalmDrop); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.e.Calm.Press(me, CalmEnd); err != nil {
+		t.Fatal(err)
+	}
+	if got := line(); got != "waiting:b " || !h.runs(b) {
+		t.Fatalf("after Drop and End: %q, the held job runs %t", got, h.runs(b))
+	}
+	if q := h.quiet(me); !strings.Contains(q.Report, "The owner ended it early") {
+		t.Fatalf("report %q", q.Report)
+	}
+	for _, act := range []string{CalmEnd, CalmDrop} {
+		if err := h.e.Calm.Press(me, act); err != ErrNotInCalmLine {
+			t.Fatalf("%s on a gone entry: %v", act, err)
+		}
+	}
+}

@@ -23,3 +23,5 @@
 **What it costs the queue.** A turn begins only when no job waits, so it mostly falls where few jobs come. Replayed over a busy host's own queue, a 5 min hold caught less than one job on average and made it wait about half the hold longer.
 
 *Tests:* `internal/calmline` (the order, when a turn may begin, giving up, the share of any hour); `internal/slots` `TestHoldOfSomeLetsTheOthersPass`; `internal/core` `TestQuietWatch`, `TestDisturbedQuietKeepsItsPlace`; `internal/engine` `TestQuietTurn…`, `TestOwnerGoesBeforeTheQuiet`, `TestCalmLineTellsTheAgentItsPlace`.
+
+*Amended by V0.calm-line-view: the owner sees who has the quiet, and can end it.*

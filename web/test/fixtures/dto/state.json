@@ -598,6 +598,7 @@
           "since": "2026-01-01T00:00:00Z",
           "again": 1
         },
+        "calmFirst": "2026-01-01T00:00:00Z",
         "rev": 1,
         "attention": {
           "state": "x",
@@ -2012,6 +2013,7 @@
     ".threads[].quiet.report",
     ".threads[].quiet.disturbed",
     ".threads[].quiet.again",
+    ".threads[].calmFirst",
     ".threads[].attention.reason",
     ".threads[].attention.group",
     ".threads[].attention.word",

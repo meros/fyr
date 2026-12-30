@@ -269,14 +269,17 @@ var againLine = fmt.Sprintf(" Ask for the quiet again within %d min and you keep
 
 // finish ends the turn that runs, tells its thread's record, and lets the
 // queue go on. It returns the report.
-func (c *CalmLine) finish(why string, tell bool) string {
+func (c *CalmLine) finish(why string, tell bool) string { return c.finishAs(why, "", tell) }
+
+// finishAs is finish with a line of its own before the report.
+func (c *CalmLine) finishAs(why, lead string, tell bool) string {
 	now := c.e.Now()
 	c.mu.Lock()
 	if c.quiet.turns.Phase != calmline.On {
 		c.mu.Unlock()
 		return ""
 	}
-	thread, report, noisy := c.quiet.turns.Thread, c.reportLocked(now), len(c.quiet.noise) > 0
+	thread, report, noisy := c.quiet.turns.Thread, lead+c.reportLocked(now), len(c.quiet.noise) > 0 && lead == "" // the owner ended it: no new turn is offered
 	log.Printf("calm line: quiet ended thread=%s after %s: %s; %d disturbances", thread, now.Sub(c.quiet.turns.From).Round(time.Second), why, len(c.quiet.noise))
 	c.quiet.turns.End(now)
 	c.releaseLocked()

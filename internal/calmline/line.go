@@ -44,6 +44,7 @@ type Entry struct {
 	Since     time.Time     // when it began to wait
 	OnBattery bool          // a Start or a Quiet that need not wait for the charger
 	Need      time.Duration // how long a Quiet lasts
+	First     time.Time     // when the owner moved it first, zero for never
 }
 
 // rank is when e counts as having begun to wait.
@@ -64,10 +65,14 @@ type Host struct {
 	LastWake  time.Time // the last entry woken
 }
 
-// Order sorts the line: the longest wait first, where a Quiet counts as
-// having waited QuietAhead longer.
+// Order sorts the line: what the owner moved first (the latest press first),
+// then the longest wait, where a Quiet counts as having waited QuietAhead
+// longer.
 func Order(es []Entry) {
 	slices.SortFunc(es, func(a, b Entry) int {
+		if c := b.First.Compare(a.First); c != 0 {
+			return c
+		}
 		if c := a.rank().Compare(b.rank()); c != 0 {
 			return c
 		}
@@ -118,4 +123,32 @@ func waits(e Entry, h Host, now time.Time) string {
 		return "the computer has not been calm long enough yet"
 	}
 	return ""
+}
+
+// State is where an entry of the owner's view is.
+type State string
+
+const (
+	Waiting  State = "waiting"
+	Clearing State = "clearing" // the running heavy jobs end for it
+	HasQuiet State = "quiet"    // it has the computer quiet now
+)
+
+// View is one entry as the owner sees it (GET /api/load's calm).
+type View struct {
+	Thread string `json:"thread"`
+	Kind   Kind   `json:"kind,omitempty"`
+	State  State  `json:"state"`
+	// Place is its place among the waiting ones, from 1; 0 when it does not
+	// wait.
+	Place int       `json:"place,omitempty"`
+	Since time.Time `json:"since"`
+	// Until is when a quiet ends, or a clearing at the latest.
+	Until *time.Time `json:"until,omitempty"`
+	// Minutes is how long a Quiet lasts.
+	Minutes int    `json:"minutes,omitempty"`
+	Why     string `json:"why,omitempty"`
+	First   bool   `json:"first,omitempty"` // the owner moved it first
+	// Held is how many heavy jobs wait for this quiet.
+	Held int `json:"held,omitempty"`
 }

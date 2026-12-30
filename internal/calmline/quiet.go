@@ -107,7 +107,7 @@ func (t *Turns) Waits(e Entry, h Host, j Jobs, calmSince time.Time, now time.Tim
 	case t.Phase != None:
 		return "another thread has the quiet"
 	case now.Before(t.rest):
-		return "the computer did not become calm; the next try is at " + t.rest.Local().Format("15:04")
+		return "quiet rests for a while; the next try is at " + t.rest.Local().Format("15:04")
 	}
 	if at := t.free(e.Need, now); at.After(now) {
 		return "the quiet time of this hour is used; the next turn is at " + at.Local().Format("15:04")
@@ -160,9 +160,15 @@ func (t *Turns) GaveUp(now time.Time) bool {
 	if t.Phase != Clear || now.Before(t.Until) {
 		return false
 	}
+	t.Stop(now)
+	return true
+}
+
+// Stop ends what clears or runs now, and leaves the computer alone for a
+// while.
+func (t *Turns) Stop(now time.Time) {
 	t.End(now)
 	t.rest = now.Add(ClearRest)
-	return true
 }
 
 // End ends what clears or runs now.

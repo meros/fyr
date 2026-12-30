@@ -26,6 +26,7 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	hp.pool.Guard = b.eng.GuardView             // decision 0032
 	hp.sampler.Invariants = b.eng.InvariantView // fallback when slots are off
 	hp.sampler.Queue = b.eng.HeavyQueue         // the one queue of heavy jobs in GET /api/load
+	hp.sampler.Calm = b.eng.Calm.View           // the calm line in GET /api/load
 	// the guard's freeze, thaw, kill and
 	// signals go through its Mechanism: the cgroup tree's, or the process
 	// table's on a host without it. ctl is the same host's job control.

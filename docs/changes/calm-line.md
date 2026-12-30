@@ -17,3 +17,5 @@
 *Tests:* `internal/calmline`; `internal/core` `TestStartWatch`; `internal/engine` `TestStartWaitsForTheCharger`, `TestStartsRunning`; `internal/machine` `TestLinuxPlugged`.
 
 *Amended by V0.quiet-turns: a second kind, `for: "quiet"`, goes before the starts and holds other threads' new heavy jobs.*
+
+*Amended by V0.calm-line-view: the owner sees the line, and an entry they moved goes first.*

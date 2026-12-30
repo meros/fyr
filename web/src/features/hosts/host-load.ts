@@ -4,6 +4,7 @@ import type { Guard, Invariants } from "./guard.ts";
 import type { Leftover, Temp } from "./leftovers.ts";
 import type { Card, CardRow } from "../../ui/card.ts";
 import type { HeavyEntry } from "./heavy-queue.ts";
+import { quietNews, type CalmEntry } from "./calm-line.ts";
 
 interface ThreadLoad {
   /** a thread id, or "self-deploy" */
@@ -93,6 +94,8 @@ export interface HostLoad {
   oomdLimit?: number;
   /** V0.heavy-queue: the host's one queue of heavy jobs (running, paused and waiting, in order); absent on an older host */
   queue?: HeavyEntry[];
+  /** V0.calm-line-view: the threads that wait for a calm computer, who has the quiet first; absent when none does */
+  calm?: CalmEntry[];
   /** V0.176: the processes threads left running, past their grace, and the settled threads' worktrees */
   leftovers?: Leftover[];
   temps?: Temp[];
@@ -375,7 +378,7 @@ export function loadNews(h: HostLoad): string | null {
 
 /** V0.calm-chrome: whether the phone's header shows the load strip: a host is offline or its load is news. */
 export function stripNews(hosts: StripHost[]): boolean {
-  return hosts.some((h) => !h.load || loadNews(h.load) !== null);
+  return hosts.some((h) => !h.load || loadNews(h.load) !== null || quietNews(h.load) !== null);
 }
 
 /** "0.4 cores", "1.0 core", "12 cores". */
@@ -539,7 +542,7 @@ export function railLabel(h: HostLoad, several: boolean): string {
   const b = railBudget(h);
   const of = h.slots?.tight ? ` of their ${h.slots.tight === "memory" ? "memory" : "CPU"} budget` : " of their budget";
   const heavy = b ? `, heavy jobs use ${b.text}${of}${b.waiting ? `, ${b.waiting} waiting` : ""}` : "";
-  const news = loadNews(h);
+  const news = [quietNews(h), loadNews(h)].filter(Boolean).join(" · ");
   const s = `oad ${railLoad(h).text} on ${h.cores} cores${h.cores > 0 ? ` (${m.text} of the cores)` : ""}${heavy}${news ? `. ${news}` : ""}`;
   return several ? `${h.host}: l${s}` : `L${s}`;
 }

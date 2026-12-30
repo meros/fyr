@@ -138,6 +138,7 @@ var kinds = map[string]Class{
 	"host.freezeAll":          Write,
 	"host.wakeGoOn":           Write,
 	"host.heavyQueue":         Write,
+	"host.calmLine":           Write,
 	"host.heavyRemove":        Write,
 	"host.invariantDismiss":   Write,
 	"host.invariantFix":       Write,

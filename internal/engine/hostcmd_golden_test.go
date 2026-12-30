@@ -104,6 +104,8 @@ func TestHostCommandsGolden(t *testing.T) {
 		{"host.heavyQueue", map[string]any{"thread": "t_a", "action": "cancel"}},
 		{"host.heavyQueue", map[string]any{"thread": " ", "action": "front"}},
 		{"host.heavyQueue", map[string]any{"thread": "t_a", "action": "jump"}},
+		{"host.calmLine", map[string]any{"thread": "t_a", "action": "first"}},
+		{"host.calmLine", map[string]any{"thread": "t_a", "action": "jump"}},
 		{"host.invariantFix", map[string]any{"id": " nope "}},
 		{"host.invariantFix", map[string]any{"id": ""}},
 		{"host.invariantDismiss", map[string]any{"id": "nope"}},

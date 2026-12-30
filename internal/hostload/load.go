@@ -17,6 +17,7 @@ import (
 
 	"github.com/meros/fyr/internal/leftovers"
 
+	"github.com/meros/fyr/internal/calmline"
 	"github.com/meros/fyr/internal/cgroup"
 	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/learn"
@@ -104,6 +105,9 @@ type Load struct {
 	// job that runs, is paused, or waits, with its state, reason, place and
 	// estimated wait; nil without a pool.
 	Queue []resource.QueueEntry `json:"queue,omitempty"`
+	// Calm is the line of work that waits for a calm host, who has the quiet
+	// first (V0.calm-line-view); absent when nobody waits.
+	Calm []calmline.View `json:"calm,omitempty"`
 }
 
 // Use is agents/ as a whole.
@@ -209,6 +213,8 @@ type Sampler struct {
 	// Queue is the host's heavy jobs in one order (the
 	// engine's HeavyQueue); Get adds each one's memory and wait estimate.
 	Queue func() []resource.QueueEntry
+	// Calm is the calm line (the engine's); optional.
+	Calm func() []calmline.View
 	// OnCritical runs when a host without cgroups (macOS, Linux without
 	// delegation) reads a critical memory stall on Tick, waking the guard
 	// immediately as the PSI trigger does with cgroups. Optional.
@@ -313,6 +319,9 @@ func (s *Sampler) Get() Load {
 	}
 	if s.Queue != nil {
 		l.Queue = s.queue(l)
+	}
+	if s.Calm != nil {
+		l.Calm = s.Calm()
 	}
 	return l
 }

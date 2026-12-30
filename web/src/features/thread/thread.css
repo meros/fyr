@@ -484,6 +484,10 @@ button.hplft-t:hover{text-decoration:underline}
 .m-lsheet .hq-r .hq-acts,.m-lsheet .hq-r .hq-ctrls{grid-column:2}
 .m-lsheet .hq-acts .btn,.m-lsheet .hq-ord .btn{min-height:44px;padding:0 16px}
 .m-lsheet .hpund-b{min-height:44px;font-size:var(--fs-14);line-height:20px}
+/* V0.calm-line-view: the thread's title opens it; it lines up with the text below, as in the heavy-job queue above. */
+.hq-calm .hq-t.hpund-b{width:auto;min-height:20px;margin:0 -4px;padding:0 4px;font-weight:600;gap:4px;min-width:0}
+.hq-calm .hq-f{flex:none}
+.m-lsheet .hq-calm .hq-t.hpund-b{min-height:44px;margin:-12px -4px;}
 .m-lsheet .hplft-a .btn,.m-lsheet .hplft-more{min-height:44px;padding:0 14px}
 .m-lsheet .lcf{margin:4px 0 0;font:var(--tm-caption);color:var(--ink-muted)}
 /* V0.decline-reason: Change… opens one line under the card's action row */

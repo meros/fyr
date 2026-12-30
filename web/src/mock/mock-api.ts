@@ -9,7 +9,7 @@ import { HELD_COMMIT, MOCK_HELD, mockHosts, setMockHostOrder, trustMockLab } fro
 import { MOCK_PREVIEWS, MOCK_SHOTS } from "./mock-previews.ts";
 import { mockChanges, mockFilePatch } from "./mock-changes.ts";
 import { mockFileStat, mockFileText, mockFileUrl } from "./mock-files.ts";
-import { ageUndeclared, mockInvariantCommand, mockHeavyQueueCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockThreadLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
+import { ageUndeclared, mockInvariantCommand, mockCalmCommand, mockHeavyQueueCommand, mockLeftoverCommand, mockLoad, mockQueueLoad, mockThreadLoad, mockQuota, mockRerunCommand, mockUndeclaredCommand } from "./mock-load.ts";
 import { createMockProviders } from "./mock-providers.ts";
 import { withLongValues } from "./mock-long.ts";
 import { installRenderCount } from "./mock-renders.ts";
@@ -359,6 +359,10 @@ export function createMockApi(scenario: string): Api {
         const h = load.find((x) => x.host === (hn || load[0]?.host));
         if (!h?.queue) return { ok: false, error: "This host has no heavy-job queue" };
         return mockHeavyQueueCommand(h, args ?? {});
+      }
+      if (action === "host.calmLine") {
+        const h = load.find((x) => x.host === (hn || load[0]?.host));
+        return h ? mockCalmCommand(h, args ?? {}) : { ok: false, error: "No such host" };
       }
       if (action === "host.slotOrder") {
         // V0.137: as the host's pool does it: priority waits first, then the listed ones, then the rest.
@@ -845,7 +849,7 @@ export function createMockApi(scenario: string): Api {
       // V0.140: with &hosts=2 the rail has a ring per host (desk's, and a calm lab).
       const l = ageUndeclared(JSON.parse(JSON.stringify(load)) as HostLoad[], Date.now() - loadAt);
       if (!mockHostList().length || !l.length) return l.map((x) => loadOf(x, idOfName(x.host)));
-      return [{ ...l[0], host: "desk" }, { ...l[0], host: "lab", cores: 16, load: [1.4, 1.1, 0.9], threads: [], slots: undefined, queue: undefined }].map((x) => stampLoad(x as HostLoad, idOfName(x.host)));
+      return [{ ...l[0], host: "desk" }, { ...l[0], host: "lab", cores: 16, load: [1.4, 1.1, 0.9], threads: [], slots: undefined, queue: undefined, calm: undefined }].map((x) => stampLoad(x as HostLoad, idOfName(x.host)));
     },
     async boardVisit() {
       // V0.98 (3): the mock's last visit was a day ago, so its done changes show under Finished.

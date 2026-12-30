@@ -591,6 +591,7 @@
       "since": "2026-01-01T00:00:00Z",
       "again": 1
     },
+    "calmFirst": "2026-01-01T00:00:00Z",
     "rev": 1,
     "attention": {
       "state": "x",
@@ -1447,6 +1448,7 @@
     ".quiet.report",
     ".quiet.disturbed",
     ".quiet.again",
+    ".calmFirst",
     ".attention.reason",
     ".attention.group",
     ".attention.word",

@@ -18,6 +18,10 @@ import (
 // KindHostCalm is the host's grant of a calm spell to one waiting thread.
 const KindHostCalm = "host.calm"
 
+// KindCalmFirst is the owner's Move first on the thread's wait in the calm
+// line (host.calmLine, V0.calm-line-view).
+const KindCalmFirst = "calm.first"
+
 // HostIdleMin and HostIdleMax bound a watch's ms: under a minute the calm is
 // a pause between commands, over a day it is no longer a wait for calm.
 const (
@@ -67,7 +71,8 @@ type HostIdleWait struct {
 	Ms        int64
 	Since     time.Time
 	OnBattery bool
-	Minutes   int // the longest CalmQuiet it asks for
+	Minutes   int       // the longest CalmQuiet it asks for
+	First     time.Time // when the owner moved it first, zero for never
 }
 
 // HostIdleWaits are the thread's armed waits for a calm host, one per kind.
@@ -78,6 +83,10 @@ func HostIdleWaits(t *Thread) []HostIdleWait {
 		return nil
 	}
 	var out []HostIdleWait
+	var first time.Time
+	if t.CalmFirst != nil {
+		first = *t.CalmFirst
+	}
 	for _, r := range t.Rules {
 		if r.Status != RuleArmed || r.LastValue {
 			continue
@@ -92,7 +101,7 @@ func HostIdleWaits(t *Thread) []HostIdleWait {
 			}
 			i := slices.IndexFunc(out, func(w HostIdleWait) bool { return w.For == x.For })
 			if i < 0 {
-				out = append(out, HostIdleWait{For: x.For, Ms: x.Ms, Since: since, OnBattery: x.OnBattery, Minutes: x.Minutes})
+				out = append(out, HostIdleWait{For: x.For, Ms: x.Ms, Since: since, OnBattery: x.OnBattery, Minutes: x.Minutes, First: first})
 				return false
 			}
 			w := &out[i]
@@ -103,6 +112,18 @@ func HostIdleWaits(t *Thread) []HostIdleWait {
 			}
 			return false
 		})
+	}
+	return out
+}
+
+// HostIdleRules are the ids of the thread's armed watches that wait for a calm
+// host.
+func HostIdleRules(t *Thread) []string {
+	var out []string
+	for _, r := range t.Rules {
+		if r.Status == RuleArmed && r.When.has(WhenHostIdle) {
+			out = append(out, r.ID)
+		}
 	}
 	return out
 }
@@ -162,9 +183,18 @@ func reduceHostCalm(r Rec, in Input, _ time.Time) (Result, error) {
 		r.T.Quiet = &q
 	}
 	r.T.HostCalm = &f
+	r.T.CalmFirst = nil // it had its turn
 	return Result{}, nil
 }
 
 func init() {
 	RegisterKind(&InputKind{Name: KindHostCalm, From: observed, Reduce: reduceHostCalm})
+	RegisterKind(&InputKind{Name: KindCalmFirst, From: observed, Reduce: func(r Rec, _ Input, now time.Time) (Result, error) {
+		if len(HostIdleWaits(r.T)) == 0 {
+			return Result{}, reject(RejectNotFound, "this thread does not wait for a calm computer")
+		}
+		at := now.UTC()
+		r.T.CalmFirst = &at
+		return Result{}, nil
+	}})
 }

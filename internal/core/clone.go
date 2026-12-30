@@ -51,6 +51,7 @@ func CloneThread(t *Thread) *Thread {
 	c.DepLanded = maps.Clone(t.DepLanded)
 	c.HostCalm = cloneHostCalm(t.HostCalm)
 	c.Quiet = cloneQuietTurn(t.Quiet)
+	c.CalmFirst = cloneTimePtr(t.CalmFirst)
 	c.HandedOverFrom = clonePtr(t.HandedOverFrom)
 	c.HandedOverTo = clonePtr(t.HandedOverTo)
 	return &c
