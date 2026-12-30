@@ -64,7 +64,11 @@ type SleepHold struct {
 	Deps SleepDeps
 	e    *Engine
 
-	mu     sync.Mutex
+	mu sync.Mutex
+	// markMu orders the rows' updates: each reads the phase under it, so
+	// the last one written says the phase now (a freeze's late update
+	// cannot overwrite the wake's).
+	markMu sync.Mutex
 	h      sleephold.Hold
 	locked *bool
 	// asleepAt is time.Now at the freeze, with its monotonic clock, which
@@ -111,7 +115,7 @@ func (s *SleepHold) Prepare() {
 	leaves := s.Deps.SleepJobs.FreezeForSleep()
 	s.record(leaves)
 	log.Printf("sleep-hold: froze %d pieces of heavy work before the sleep", len(leaves))
-	go s.mark(leaves, core.SleepWhyAsleep)
+	go s.mark(leaves)
 }
 
 // SleepResumed is the host awake again (logind.Handler.Resume).
@@ -129,7 +133,7 @@ func (s *SleepHold) Resumed() {
 	if s.Deps.SleepJobs != nil {
 		leaves = s.Deps.SleepJobs.SleepLeaves()
 	}
-	s.mark(leaves, core.SleepWhyWaking)
+	s.mark(leaves)
 }
 
 // SleepLock is the owner's session lock (logind.Handler.Lock).
@@ -153,8 +157,11 @@ func (s *SleepHold) GoOn() SleepState {
 	return s.State()
 }
 
-// markSleeping puts the hold's why on the rows of the threads it keeps.
-func (s *SleepHold) mark(leaves []cgroup.SleepLeaf, why string) {
+// mark puts the hold's why, as the phase says now, on the rows of the
+// threads it keeps.
+func (s *SleepHold) mark(leaves []cgroup.SleepLeaf) {
+	s.markMu.Lock()
+	defer s.markMu.Unlock()
 	threads := map[string]bool{}
 	for _, l := range leaves {
 		if l.Thread != "" {
@@ -173,6 +180,10 @@ func (s *SleepHold) mark(leaves []cgroup.SleepLeaf, why string) {
 		s.threads[th] = true // a thread whose work ended meanwhile is freed by the tick
 	}
 	s.jobs = len(leaves)
+	why := core.SleepWhyWaking
+	if s.h.Phase == sleephold.Asleep {
+		why = core.SleepWhyAsleep
+	}
 	s.mu.Unlock()
 	for th := range threads {
 		if _, err := s.e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindFrozen, Thread: th, Args: core.FrozenArgs{Key: core.SleepKey, Why: why}}); err != nil {
