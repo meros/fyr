@@ -136,7 +136,8 @@ func fullTestThread() *Thread {
 		NoGoalOffer: true,
 		GoalActs:    []GoalAct{{Goal: "goal_1", Rule: GoalRuleSettle, At: *testTimePtr(15)}},
 		DepLanded:   map[string]DepLandedFact{"t_up/c_up": {Thread: "t_up", Change: "c_up", Project: "acme-wm", Repo: "acme/acme-wm", PRURL: "https://example.com/acme/acme-wm/pull/108", PRNumber: 108, MergeSHA: "deadbeef1234", At: *testTimePtr(16)}},
-		HostCalm:    &HostCalmFact{At: *testTimePtr(17), For: 90_000, Kind: CalmStart, Starts: []time.Time{*testTimePtr(17)}},
+		Quiet:       &QuietTurn{Rule: "w_1", From: *testTimePtr(17), Until: *testTimePtr(18), Ended: testTimePtr(18), Report: "calm", Disturbed: true, Since: *testTimePtr(16), Again: 1},
+		HostCalm:    &HostCalmFact{At: *testTimePtr(17), For: 90_000, Kind: CalmStart, Starts: []time.Time{*testTimePtr(17)}, Until: testTimePtr(18)},
 		Changes: []Change{{
 			ID:         "c_1",
 			Key:        "app:feat",
@@ -422,6 +423,8 @@ func TestCloneThreadDeepEqualAndIsolation(t *testing.T) {
 	cp.HeldAsks[0].Input.([]any)[0] = "mut"
 	cp.NotYet["https://example.com/acme/app/pull/1"] = "mut"
 	cp.HostCalm.For = 1
+	*cp.HostCalm.Until = time.Time{}
+	*cp.Quiet.Ended = time.Time{}
 	cp.HostCalm.Starts[0] = time.Time{}
 	cp.DepLanded["t_up/c_up"] = DepLandedFact{Thread: "mut", Change: "mut"}
 	cp.Changes[0].Targets[0] = "mut"

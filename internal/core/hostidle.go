@@ -40,6 +40,8 @@ type HostCalmFact struct {
 	At   time.Time `json:"at"`
 	For  int64     `json:"for"`
 	Kind string    `json:"kind,omitempty"`
+	// Until is the end of the quiet turn the grant gives (CalmQuiet).
+	Until *time.Time `json:"until,omitempty"`
 	// Starts are the thread's grants of the kind start, newest last, those
 	// of the last calmStartsKept: the host counts the work each began.
 	Starts []time.Time `json:"starts,omitempty"`
@@ -52,7 +54,7 @@ const calmStartsKept = 2 * time.Hour
 func cloneHostCalm(f *HostCalmFact) *HostCalmFact {
 	c := clonePtr(f)
 	if c != nil {
-		c.Starts = slices.Clone(f.Starts)
+		c.Starts, c.Until = slices.Clone(f.Starts), cloneTimePtr(f.Until)
 	}
 	return c
 }
@@ -65,6 +67,7 @@ type HostIdleWait struct {
 	Ms        int64
 	Since     time.Time
 	OnBattery bool
+	Minutes   int // the longest CalmQuiet it asks for
 }
 
 // HostIdleWaits are the thread's armed waits for a calm host, one per kind.
@@ -83,16 +86,20 @@ func HostIdleWaits(t *Thread) []HostIdleWait {
 			if x.Kind != WhenHostIdle || x.Ms <= 0 {
 				return false
 			}
+			since := r.ArmedAt
+			if x.For == CalmQuiet && t.Quiet.repeats(since) {
+				since = t.Quiet.Since
+			}
 			i := slices.IndexFunc(out, func(w HostIdleWait) bool { return w.For == x.For })
 			if i < 0 {
-				out = append(out, HostIdleWait{For: x.For, Ms: x.Ms, Since: r.ArmedAt, OnBattery: x.OnBattery})
+				out = append(out, HostIdleWait{For: x.For, Ms: x.Ms, Since: since, OnBattery: x.OnBattery, Minutes: x.Minutes})
 				return false
 			}
 			w := &out[i]
-			w.Ms = min(w.Ms, x.Ms)
+			w.Ms, w.Minutes = min(w.Ms, x.Ms), max(w.Minutes, x.Minutes)
 			w.OnBattery = w.OnBattery && x.OnBattery
-			if r.ArmedAt.Before(w.Since) {
-				w.Since = r.ArmedAt
+			if since.Before(w.Since) {
+				w.Since = since
 			}
 			return false
 		})
@@ -137,6 +144,22 @@ func reduceHostCalm(r Rec, in Input, _ time.Time) (Result, error) {
 	}
 	if f.Kind == CalmStart {
 		f.Starts = append(f.Starts, f.At)
+	}
+	if f.Kind == CalmQuiet && f.Until != nil {
+		i := slices.IndexFunc(r.T.Rules, func(x Rule) bool {
+			quiet := false
+			x.When.walk(func(w When) bool { quiet = quiet || w.Kind == WhenHostIdle && w.For == CalmQuiet; return false })
+			return quiet && x.Status == RuleArmed
+		})
+		if i < 0 {
+			return Result{}, nil
+		}
+		q, rule := QuietTurn{From: f.At, Until: f.Until.UTC()}, r.T.Rules[i]
+		q.Rule, q.Since = rule.ID, rule.ArmedAt
+		if was := r.T.Quiet; was.repeats(rule.ArmedAt) {
+			q.Since, q.Again = was.Since, was.Again+1
+		}
+		r.T.Quiet = &q
 	}
 	r.T.HostCalm = &f
 	return Result{}, nil

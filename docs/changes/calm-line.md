@@ -15,3 +15,5 @@
 7. **The agent is told** in the watch tool and in its instructions to check neither the load nor the power itself.
 
 *Tests:* `internal/calmline`; `internal/core` `TestStartWatch`; `internal/engine` `TestStartWaitsForTheCharger`, `TestStartsRunning`; `internal/machine` `TestLinuxPlugged`.
+
+*Amended by V0.quiet-turns: a second kind, `for: "quiet"`, goes before the starts and holds other threads' new heavy jobs.*

@@ -71,6 +71,12 @@ type Host interface {
 	// open workspace into canonical "<thread>/<change>", returning any
 	// upstream landing facts already observed (squash-merge SHA ready).
 	ResolveDepWhen(thread string, w *core.When) ([]core.DepLandedFact, error)
+	// GiveBackQuiet ends the quiet turn thread got by its watch rule and says
+	// whether the computer stayed calm; false when rule gave it none.
+	GiveBackQuiet(thread, rule string) (string, bool)
+	// CalmWaits is thread's place in the line for a calm host and why it
+	// waits, "" when it does not.
+	CalmWaits(thread string) string
 }
 
 // Register adds this package's tools to s.

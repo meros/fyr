@@ -22,6 +22,12 @@ func (h toolsHost) ResolveDepWhen(thread string, w *core.When) ([]core.DepLanded
 	return resolveDepWhen(h.Engine, thread, w)
 }
 
+func (h toolsHost) GiveBackQuiet(thread, rule string) (string, bool) {
+	return h.Calm.GiveBack(thread, rule)
+}
+
+func (h toolsHost) CalmWaits(thread string) string { return h.Calm.Waits(thread) }
+
 // Tools registers the agent MCP tools on an MCP server.
 func (e *Engine) Tools(s *mcp.Server) {
 	e.changeTools(s)                // change_open, change_update, change_request, pr_create

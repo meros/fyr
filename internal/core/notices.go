@@ -64,6 +64,7 @@ var NoticeRules = []NoticeRule{
 	{Name: "upkeep.reminder", Urgency: Next, OnTake: upkeepReminder},
 	{Name: "owner", Urgency: Next, OnReduce: ownerNotices},
 	{Name: "slot", Urgency: Wake, OnReduce: slotNotices},
+	{Name: "quiet", Urgency: Wake, OnReduce: quietNotices},
 	{Name: "task.quiet", Urgency: Wake, Budget: true, OnReduce: taskQuietNotices},
 	{Name: "task.stopped", Urgency: Next, OnReduce: taskStopNotices},
 	{Name: "task.lost", Urgency: Wake, Budget: true, OnReduce: taskLostNotices},
@@ -551,6 +552,9 @@ func watchNotices(r Reduced) []Notice {
 		}
 		if note != "" {
 			what += ": " + strings.TrimSuffix(note, ".")
+		}
+		if q := str(d["quiet"]); q != "" {
+			what += ". " + strings.TrimSuffix(q, ".")
 		}
 		out = append(out, Notice{About: "rule:" + id, Key: "rule:" + id, What: what + "."})
 	}

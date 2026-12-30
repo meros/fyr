@@ -65,6 +65,13 @@ type applied struct {
 // thread the reduce leaves as it was is not written and keeps its
 // UpdatedAt: an event alone does not move it up the list (#36).
 func (e *Engine) apply(in core.Input, fresh *core.Thread) (*applied, error) {
+	if in.Source == core.FromOwner && (in.Kind == "thread.send" || in.Kind == "thread.create") {
+		th := in.Thread
+		if fresh != nil {
+			th = fresh.ID
+		}
+		e.Calm.ownerSpoke(th) // before e.mu; V0.quiet-turns
+	}
 	e.mu.Lock()
 	if in.CmdID != "" {
 		if r, done := e.replay(in.CmdID); done {

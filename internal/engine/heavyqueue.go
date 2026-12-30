@@ -214,6 +214,7 @@ func (g *Guard) HeavyFront(thread string) error {
 	g.engineMu.Unlock()
 	log.Printf("heavy queue: run now thread=%s pool=%t gate=%t rerun=%t", thread, pool, gate, rerun)
 	if pool {
+		g.Calm.ownerFirst(thread) // the owner goes before a quiet turn
 		g.Slots.Reorder([]string{thread})
 		g.Slots.Fill() // admitted now only if it fits
 		g.syncSlotQueue()

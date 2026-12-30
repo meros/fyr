@@ -141,6 +141,7 @@ type When struct {
 	// For, and OnBattery, are hostIdle's: what the calm is for (CalmStart),
 	// and that the wait may end on battery power (V0.calm-line).
 	For       string `json:"for,omitempty"`
+	Minutes   int    `json:"minutes,omitempty"` // how long a CalmQuiet lasts
 	OnBattery bool   `json:"onBattery,omitempty"`
 	Rule      string `json:"rule,omitempty"`
 	Any       []When `json:"any,omitempty"`
@@ -750,6 +751,9 @@ func fire(r Rec, id string, onView bool, now time.Time, res *Result) {
 		if fs := depLandedFactsFor(r.T, rule.When); len(fs) > 0 {
 			data["depLanded"] = fs
 		}
+		if r.T.Quiet.Open() && r.T.Quiet.Rule == id && rule.When.has(WhenHostIdle) {
+			data["quiet"] = quietGiven(r.T.Quiet)
+		}
 		if err != nil {
 			data["reason"] = err.Error()
 		}
@@ -908,14 +912,28 @@ func checkAgentWhen(t *Thread, w *When, depth int) error {
 			return errors.New("idleFor needs ms > 0")
 		}
 	case WhenHostIdle:
-		if w.For != "" && w.For != CalmStart {
-			return fmt.Errorf("hostIdle's for is %q, or absent", CalmStart)
+		switch w.For {
+		case CalmQuiet:
+			if w.Minutes == 0 {
+				w.Minutes = QuietMinutesDefault
+			}
+			if w.Minutes < 1 || w.Minutes > QuietMinutesMax {
+				return fmt.Errorf("a quiet turn is 1 to %d minutes; split a longer measurement", QuietMinutesMax)
+			}
+			w.Ms = HostIdleMin // Fyr clears the computer itself: a short spell shows it is calm
+		case CalmStart:
+			if w.Ms == 0 {
+				w.Ms = HostIdleDefault
+			}
+		case "":
+			if w.OnBattery {
+				return errors.New("onBattery goes with for: without for, the wait does not look at the power")
+			}
+		default:
+			return fmt.Errorf("hostIdle's for is %q, %q or absent", CalmQuiet, CalmStart)
 		}
-		if w.For != "" && w.Ms == 0 {
-			w.Ms = HostIdleDefault
-		}
-		if w.For == "" && w.OnBattery {
-			return fmt.Errorf("onBattery goes with for %q: without for, the wait does not look at the power", CalmStart)
+		if w.For != CalmQuiet && w.Minutes != 0 {
+			return fmt.Errorf("minutes goes with for %q", CalmQuiet)
 		}
 		if w.Ms < HostIdleMin || w.Ms > HostIdleMax {
 			return fmt.Errorf("hostIdle needs ms from %d (30 s) to %d (24 h)", HostIdleMin, HostIdleMax)
