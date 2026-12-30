@@ -9,10 +9,11 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugUrl } from "./chrome-debug.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const failures = [];
@@ -58,17 +59,7 @@ const watchdog = setTimeout(() => {
   process.exit(2);
 }, RUN_HANG_MS);
 
-// Chrome picks a free debug port itself and writes it to its profile. A port drawn here could be taken, or be 10080,
-// which fetch refuses to open.
-const chromeReady = (async () => {
-  for (const t0 = Date.now(); Date.now() - t0 < HANG_MS; await sleep(50)) {
-    try {
-      const [port, path] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n");
-      if (port && path) return `ws://127.0.0.1:${port}${path}`;
-    } catch {}
-  }
-  throw new Error(`Chrome (${chromeBin}) did not open its debug port`);
-})();
+const chromeReady = debugUrl(chrome, profile);
 
 const stackReady = (async () => {
   await new Promise((resolve, reject) => {
@@ -89,9 +80,9 @@ const stackReady = (async () => {
   });
 })();
 
-let debugUrl, stackInfo;
+let browserUrl, stackInfo;
 try {
-  [debugUrl, stackInfo] = await Promise.all([chromeReady, stackReady]);
+  [browserUrl, stackInfo] = await Promise.all([chromeReady, stackReady]);
 } catch (e) {
   console.error(`auth e2e: ${e.message}`);
   cleanup();
@@ -119,7 +110,7 @@ const owner = (method, path, body) =>
     req.on("error", reject);
     req.end(body ? JSON.stringify(body) : undefined);
   });
-const ws = new WebSocket(debugUrl);
+const ws = new WebSocket(browserUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();
