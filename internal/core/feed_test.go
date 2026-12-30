@@ -825,3 +825,43 @@ func TestFactMilestones(t *testing.T) {
 		t.Fatalf("merged: %+v", ms)
 	}
 }
+
+// V0.shutdown-feed: at a restart a wake the last host left queued is fed;
+// not one on a settled thread, one that may not wake, or on a thread whose
+// run died with the restart (the owner's Retry goes on).
+func TestARestartFeedsTheWakeLeftInTheQueue(t *testing.T) {
+	t.Parallel()
+	wake := Notice{About: "thread", Key: "k", What: "The owner ran it.", Urgency: Wake, At: ct0}
+	next := wake
+	next.Urgency = Next
+	for _, c := range []struct {
+		name string
+		n    Notice
+		set  func(*Thread)
+		kept bool
+		want bool
+	}{
+		{name: "idle", n: wake, want: true},
+		{name: "idle, process kept", n: wake, kept: true, want: true},
+		{name: "nothing that wakes", n: next},
+		{name: "settled", n: wake, set: func(th *Thread) { at := ct0; th.Settle.At = &at }},
+		{name: "run died with the restart", n: wake, set: func(th *Thread) { th.Running = true }},
+		{name: "run died as the host stopped", n: wake, set: func(th *Thread) { th.Failure = &Failure{Class: "process", At: ct0.Add(time.Second)} }},
+		{name: "queued after the run died", n: wake, set: func(th *Thread) { th.Failure = &Failure{Class: "process", At: ct0.Add(-time.Second)} }, want: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			th := &Thread{ID: "t1", SessionID: "s"}
+			th.Feed.Queue = []Notice{c.n}
+			if c.set != nil {
+				c.set(th)
+			}
+			_, _, res, err := Reduce(th, &View{SeenAt: ct0}, Input{Source: Observer(ObsHost), Kind: KindHostRestarted, Thread: th.ID, Args: RestartArgs{Kept: c.kept}}, ct0.Add(time.Minute))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := hasEffectKind(res, EffectFeed); got != c.want {
+				t.Fatalf("fed %t, want %t: %+v", got, c.want, res.Effects)
+			}
+		})
+	}
+}
