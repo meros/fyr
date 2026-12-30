@@ -1,7 +1,7 @@
 // Decision 0054, V0.workspace-stacks-ui: 1-press `Save as stack…` compact Overlay (modal on desktop, bottom sheet on
 // phone) opened from Workspace Details tab or `⋯` menu whenever a workspace has >=2 projects and no stackId.
-// Pre-fills ws.Projects with auto-suggested, editable, validated EnvSlugs and optional TryCmd, creates the Stack,
-// and attaches it to the workspace in one step.
+// Pre-fills ws.Projects with auto-suggested EnvSlugs and optional TryCmd, creates the Stack, and attaches it to the
+// workspace in one step. V0.stack-explains-itself: says what a stack is for first; the folder names are folded.
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Project } from "../../state/types/project.ts";
@@ -11,14 +11,16 @@ import { ProjectIcon } from "../projects/project-ui.tsx";
 import {
   MAX_STACK_CMD,
   MAX_STACK_NAME,
+  STACK_INTRO,
   buildStackProjects,
-  envVarName,
   stackCmdError,
   stackNameError,
   stackProjectsError,
-  validEnvSlug,
+  stackSampleCommand,
+  tryCommandHelp,
   type StackProject,
 } from "../projects/stacks.ts";
+import { StackNames } from "../projects/stack-names-ui.tsx";
 import { Button, Input, cx } from "../../ui/index.ts";
 import { Overlay } from "../../ui/Overlay.tsx";
 import { useFront } from "../../app/front.ts";
@@ -52,20 +54,7 @@ export function SaveStackOverlay({ g, projects, onClose, onSave }: SaveStackOver
     // eslint-disable-next-line react-hooks/exhaustive-deps -- focus once on desktop open
   }, []);
 
-  const updateSlug = (idx: number, raw: string) => {
-    const val = raw.toUpperCase().replace(/[^A-Z0-9_]/g, "");
-    setItems((cur) => cur.map((it, i) => (i === idx ? { ...it, envSlug: val } : it)));
-    setErr(null);
-  };
-
-  const slugCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const it of items) {
-      const s = it.envSlug.trim();
-      if (s) m.set(s, (m.get(s) ?? 0) + 1);
-    }
-    return m;
-  }, [items]);
+  const sample = stackSampleCommand(items, "./scripts/try.sh");
 
   const submit = async () => {
     if (busy) return;
@@ -86,7 +75,7 @@ export function SaveStackOverlay({ g, projects, onClose, onSave }: SaveStackOver
 
   const body = (
     <div class={cx("gk ws-savestk", phone && "phone")} data-fyr-busy="">
-      <p class="gk-h">Reuse these {items.length} projects together across future workspaces, in build and ship order.</p>
+      <p class="gk-h">{STACK_INTRO}</p>
       <label class="ws-fld">
         <span>Stack name</span>
         <Input
@@ -102,41 +91,31 @@ export function SaveStackOverlay({ g, projects, onClose, onSave }: SaveStackOver
         />
       </label>
       <div class="ws-fld">
-        <span>Projects &amp; environment slugs</span>
-        <ul class="ws-stk-list">
+        <span>Projects, in order</span>
+        <ol class="ws-stk-list">
           {items.map((it, idx) => {
             const pr = recordOf(projects, it.projectId) ?? findProject(projects, it.projectId);
             const pname = pr?.name ?? it.projectId;
-            const slug = it.envSlug.trim();
-            const badSlug = !validEnvSlug(slug) || (slugCounts.get(slug) ?? 0) > 1;
             return (
-              <li key={it.projectId} class="ws-stk-item">
-                <div class="ws-stk-row">
-                  <ProjectIcon project={pr} name={pname} size={18} />
-                  <b class="ell">{pname}</b>
-                  <input
-                    class={cx("mono ws-slug-in", badSlug && "bad")}
-                    value={it.envSlug}
-                    maxLength={64}
-                    aria-label={`Env slug for ${pname}`}
-                    aria-invalid={badSlug}
-                    onInput={(e) => updateSlug(idx, (e.target as HTMLInputElement).value)}
-                  />
-                </div>
-                <span class="ws-stk-env mono">{envVarName(slug)}</span>
+              <li key={it.projectId} class="ws-stk-row">
+                <span class="tnum">{idx + 1}</span>
+                <ProjectIcon project={pr} name={pname} size={18} />
+                <b class="ell">{pname}</b>
               </li>
             );
           })}
-        </ul>
+        </ol>
       </div>
       <label class="ws-fld">
         <span>Try command (optional)</span>
+        <span class="ws-fld-d">{tryCommandHelp(items, projects)}</span>
         <textarea
           class="ws-stk-cmd mono"
-          rows={2}
+          rows={sample.length > 50 ? 4 : 2} // the whole sample shows on a 320 px phone
+          aria-label="Try command"
           value={tryCmd}
           maxLength={MAX_STACK_CMD}
-          placeholder="CARGO_TARGET_DIR=$FYR_WS_CACHE_DIR/cargo ./scripts/try.sh"
+          placeholder={sample}
           onInput={(e) => {
             const v = (e.target as HTMLTextAreaElement).value;
             setTryCmd(v);
@@ -150,10 +129,19 @@ export function SaveStackOverlay({ g, projects, onClose, onSave }: SaveStackOver
           <input type="checkbox" checked={allowTry} onChange={(e) => setAllowTry((e.target as HTMLInputElement).checked)} />
           <span class="gt-t">
             <b>Allow try command now</b>
-            <span>Enable 1-tap Try for this exact command on this host</span>
+            <span>For exactly this text. An edit takes the permission away.</span>
           </span>
         </label>
       )}
+      <StackNames
+        items={items}
+        projects={projects}
+        hasCommand={!!tryCmd.trim()}
+        onChange={(next) => {
+          setItems(next);
+          setErr(null);
+        }}
+      />
       {err && (
         <div class="ws-err" role="alert">
           {err}

@@ -9,7 +9,7 @@ import { ProjectIcon } from "../features/projects/project-ui.tsx";
 import { Empty, Group, Row, useSet } from "./settings-rows.tsx";
 import { bySetting, groupMembers, groupMembersWord, groupPolicySummary, membersLine, scopeParts, sourceWords, VIEW_KEYS, type ViewKey } from "../features/projects/project-groups.ts";
 import { activeTabId, type HostTabItem } from "../features/hosts/host-tabs.ts";
-import { stackSummary } from "../features/projects/stacks.ts";
+import { STACK_INTRO, stackSummary } from "../features/projects/stacks.ts";
 import { storedGet, storedSet } from "../state/prefs.ts";
 import { Grip, MoveControls, ReorderButton, useReorder } from "../features/inbox/reorder-ui.tsx";
 import { archivedProjects, isArchived } from "../features/inbox/archived.ts";
@@ -152,6 +152,7 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
           title="Stacks"
           label="Stacks"
           class="stkcard"
+          foot={visibleStacks.length > 0 && STACK_INTRO}
           end={
             <span class="stk-head-end">
               {addressableHosts.length > 1 && stackHost && (
@@ -181,7 +182,7 @@ function ProjectsPage({ p, ui, s }: { p: SettingsProps; ui: PageUi; s?: AllSetti
           }
         >
           {visibleStacks.length === 0 ? (
-            <Row desc="Combine projects you build and ship together, with optional Try and Rollback commands." />
+            <Row desc={STACK_INTRO} />
           ) : (
             visibleStacks.map((st) => {
               const live = liveSlots.find((l) => l.stackId === st.id);

@@ -1,7 +1,7 @@
 // Decision 0054, V0.workspace-stacks-ui: Settings → Projects → Stacks sub-pages (`projects/stack/new` and
 // `projects/stack/<id>`), shared by desktop Settings and phone Settings screens.
 // Stacks are strictly owner-only and host-local: ordered Projects (canonical stack & default ship order) with
-// validated EnvSlugs (^[A-Z][A-Z0-9_]*$, exporting FYR_WS_DIR_<SLUG>), TryCmd + explicit Allow switch (reset on
+// folder names (EnvSlug, StackNames below the commands: V0.stack-explains-itself), TryCmd + explicit Allow switch (reset on
 // any edit), RollbackCmd + explicit Allow switch (reset on any edit), optional Notes (<=500 chars), and Delete.
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -10,6 +10,7 @@ import type { HostId } from "../state/hostid.ts";
 import type { Project } from "../state/types/project.ts";
 import { activeTabId, type HostTabItem } from "../features/hosts/host-tabs.ts";
 import { HostTabs } from "../features/hosts/host-tabs-ui.tsx";
+import { StackNames } from "../features/projects/stack-names-ui.tsx";
 import { ProjectIcon } from "../features/projects/project-ui.tsx";
 import { findProject, projectRecords, recordOf } from "../features/projects/projects.ts";
 import { isArchived } from "../features/inbox/archived.ts";
@@ -17,21 +18,23 @@ import {
   MAX_STACK_CMD,
   MAX_STACK_NAME,
   MAX_STACK_NOTES,
+  STACK_INTRO,
   deleteStackAsk,
-  envVarName,
   hostDisplayName,
+  rollbackCommandHelp,
   stackCmdError,
   stackNameError,
   stackNotesError,
   stackProjectsError,
+  stackSampleCommand,
   suggestEnvSlug,
-  validEnvSlug,
+  tryCommandHelp,
   type HostLiveSlot,
   type Stack,
   type StackProject,
 } from "../features/projects/stacks.ts";
 import { useAsk } from "../ui/confirm-ui.tsx";
-import { Button, Callout, cx } from "../ui/index.ts";
+import { Button, Callout } from "../ui/index.ts";
 import { Empty, Group, Row, SaveField, Switch, useSet } from "./settings-rows.tsx";
 import { useFront } from "../app/front.ts";
 
@@ -41,7 +44,9 @@ export interface StackActions {
   delete(host: HostId, id: string): Promise<string | null>;
 }
 
-/** Editable ordered list of StackProjects with ↑/↓ reordering, EnvSlug validation, and FYR_WS_DIR_<SLUG> preview. */
+const ORDER_FOOT = "The order is the one they ship in, unless you choose otherwise.";
+
+/** Editable ordered list of StackProjects with ↑/↓ reordering. Their folder names are in StackNames, below the commands. */
 function StackProjectsEditor({
   items,
   hostProjects,
@@ -68,11 +73,6 @@ function StackProjectsEditor({
     onChange(next);
   };
 
-  const updateSlug = (idx: number, raw: string) => {
-    const val = raw.toUpperCase().replace(/[^A-Z0-9_]/g, "");
-    onChange(items.map((it, i) => (i === idx ? { ...it, envSlug: val } : it)));
-  };
-
   const removeAt = (idx: number) => onChange(items.filter((_, i) => i !== idx));
 
   const addProject = () => {
@@ -84,27 +84,16 @@ function StackProjectsEditor({
     setAddId("");
   };
 
-  const slugCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const it of items) {
-      const s = it.envSlug.trim();
-      if (s) m.set(s, (m.get(s) ?? 0) + 1);
-    }
-    return m;
-  }, [items]);
-
   return (
     <div class="stk-projs">
       {items.length === 0 ? (
-        <Empty text="Add at least one project on this host. Order sets the canonical stack and default ship order." />
+        <Empty text="Add at least one project on this host." />
       ) : (
         items.map((it, idx) => {
           const pr = recordOf(allProjects, it.projectId) ?? findProject(allProjects, it.projectId);
           const name = pr?.name ?? it.projectId;
-          const slug = it.envSlug.trim();
-          const badSlug = !validEnvSlug(slug) ? "Use A–Z, 0–9, _ starting with a letter." : (slugCounts.get(slug) ?? 0) > 1 ? `Duplicate slug “${slug}”.` : null;
           return (
-            <div key={it.projectId} class={cx("sr stk-pr", badSlug && "bad")} data-stack-project={it.projectId}>
+            <div key={it.projectId} class="sr stk-pr" data-stack-project={it.projectId}>
               <div class="stk-pr-top">
                 <span class="stk-ord tnum" aria-label={`Position ${idx + 1}`}>
                   {idx + 1}
@@ -143,29 +132,6 @@ function StackProjectsEditor({
                   </Button>
                 </span>
               </div>
-              <div class="stk-slug-row">
-                <label class="stk-slug-fld">
-                  <span class="setd">Env slug</span>
-                  <input
-                    class="mono stk-slug-in"
-                    value={it.envSlug}
-                    maxLength={64}
-                    disabled={disabled}
-                    aria-label={`Env slug for ${name}`}
-                    aria-invalid={!!badSlug}
-                    placeholder="ACME_WM"
-                    onInput={(e) => updateSlug(idx, (e.target as HTMLInputElement).value)}
-                  />
-                </label>
-                <span class="stk-env-prev mono" title="Environment variable exported to Try and Rollback commands">
-                  {envVarName(slug)}
-                </span>
-              </div>
-              {badSlug && (
-                <div class="seterr" role="alert">
-                  {badSlug}
-                </div>
-              )}
             </div>
           );
         })
@@ -272,6 +238,7 @@ export function NewStackPage({
 
   return (
     <div class="pedit">
+      <p class="stk-intro">{STACK_INTRO}</p>
       {multi && activeHost && (
         <HostTabs items={hostTabs} active={activeHost.name} onPick={onPickHost} label="Stack host" />
       )}
@@ -280,7 +247,7 @@ export function NewStackPage({
           {activeHost.name} is offline. Stacks live on their host and cannot be created until it is back.
         </div>
       )}
-      <Group title="Stack" foot="Stacks are host-local and owner-only. Commands start unapproved; allow them after creating the stack.">
+      <Group title="Stack">
         <Row col>
           <div class="pform">
             <label class="fld">
@@ -301,21 +268,22 @@ export function NewStackPage({
         </Row>
       </Group>
 
-      <Group title="Projects (in build & ship order)" foot="Order sets the canonical stack order and default ship order. Each project exports FYR_WS_DIR_<SLUG> to Try and Rollback commands.">
+      <Group title="Projects" foot={ORDER_FOOT}>
         <StackProjectsEditor items={items} hostProjects={hostProjects} allProjects={projects} disabled={ro} onChange={(next) => (setItems(next), setErr(null))} />
       </Group>
 
-      <Group title="Local integration (optional)" foot="Paths are passed exclusively via environment variables: FYR_WS_DIR_<SLUG>, FYR_WS_CACHE_DIR, FYR_WS_MANIFEST, FYR_WS_ID, and FYR_WS_TITLE.">
+      <Group title="Commands (optional)" foot="You allow a command on the stack’s page, after you create the stack.">
         <Row col>
           <label class="fld">
             <span>Try command</span>
+            <span class="setd">{tryCommandHelp(items, projects)}</span>
             <textarea
               class="stk-cmd mono"
               rows={3}
               value={tryCmd}
               maxLength={MAX_STACK_CMD}
               disabled={ro}
-              placeholder="CARGO_TARGET_DIR=$FYR_WS_CACHE_DIR/cargo ./scripts/try.sh"
+              placeholder={stackSampleCommand(items, "./scripts/try.sh")}
               onInput={(e) => {
                 setTryCmd((e.target as HTMLTextAreaElement).value);
                 setErr(null);
@@ -324,19 +292,36 @@ export function NewStackPage({
           </label>
           <label class="fld">
             <span>Rollback command</span>
+            <span class="setd">{rollbackCommandHelp(items, projects)}</span>
             <textarea
               class="stk-cmd mono"
               rows={2}
               value={rollbackCmd}
               maxLength={MAX_STACK_CMD}
               disabled={ro}
-              placeholder="./scripts/rollback.sh"
+              placeholder={stackSampleCommand(items, "./scripts/rollback.sh")}
               onInput={(e) => {
                 setRollbackCmd((e.target as HTMLTextAreaElement).value);
                 setErr(null);
               }}
             />
           </label>
+        </Row>
+        {items.length > 0 && (
+          <div class="sr col">
+            <StackNames
+              items={items}
+              projects={projects}
+              hasCommand={!!(tryCmd.trim() || rollbackCmd.trim())}
+              disabled={ro}
+              onChange={(next) => (setItems(next), setErr(null))}
+            />
+          </div>
+        )}
+      </Group>
+
+      <Group title="Notes (optional)">
+        <Row col>
           <label class="fld">
             <span>
               Notes <span class="setd tnum">({[...notes.trim()].length}/{MAX_STACK_NOTES})</span>
@@ -417,7 +402,9 @@ export function StackPage({
   useEffect(() => setRollbackCmd(stack.rollbackCmd ?? ""), [stack.id, stack.rollbackCmd]);
   useEffect(() => setNotes(stack.notes ?? ""), [stack.id, stack.notes]);
 
-  const projDirty = JSON.stringify(items) !== serverProjSig;
+  // The names stand below the commands, away from the list, so each place has the Save of what was changed there.
+  const namesDirty = items.some((it) => stack.projects.some((x) => x.projectId === it.projectId && x.envSlug !== it.envSlug));
+  const listDirty = items.map((x) => x.projectId).join("\n") !== stack.projects.map((x) => x.projectId).join("\n");
   const tryDirty = tryCmd.trim() !== (stack.tryCmd ?? "").trim();
   const rbDirty = rollbackCmd.trim() !== (stack.rollbackCmd ?? "").trim();
   const notesDirty = notes.trim() !== (stack.notes ?? "").trim();
@@ -460,8 +447,25 @@ export function StackPage({
   const showTryWarn = (!!tryCmd.trim() && !tryAllowedShown) || tryDirty;
   const showRbWarn = (!!rollbackCmd.trim() && !rbAllowedShown) || rbDirty;
 
+  const projError = errs.projects && (
+    <div class="sr seterr" role="alert">
+      {errs.projects}
+    </div>
+  );
+  const saveBar = (label: string) => (
+    <div class="sr stk-savebar">
+      <Button size="sm" variant="ghost" disabled={busyKey === "projects"} onClick={() => (setItems(stack.projects.map((x) => ({ ...x }))), setErr("projects", null))}>
+        Reset
+      </Button>
+      <Button size="sm" variant="primary" loading={busyKey === "projects"} onClick={() => void saveProjects()}>
+        {label}
+      </Button>
+    </div>
+  );
+
   return (
     <div class="pedit">
+      <p class="stk-intro">{STACK_INTRO}</p>
       {!hostOnline && (
         <div class="note hnote">
           {hostName} is offline. This stack shows as last read and cannot be changed until it is back.
@@ -490,32 +494,13 @@ export function StackPage({
         )}
       </Group>
 
-      <Group
-        title="Projects (canonical stack & ship order)"
-        foot="Order sets the canonical stack order and default ship order. Each project exports FYR_WS_DIR_<SLUG> to Try and Rollback commands."
-      >
+      <Group title="Projects" foot={ORDER_FOOT}>
         <StackProjectsEditor items={items} hostProjects={hostProjects} allProjects={projects} disabled={ro} onChange={(next) => (setItems(next), setErr("projects", null))} />
-        {errs.projects && (
-          <div class="sr seterr" role="alert">
-            {errs.projects}
-          </div>
-        )}
-        {projDirty && !ro && (
-          <div class="sr stk-savebar">
-            <Button size="sm" variant="ghost" disabled={busyKey === "projects"} onClick={() => setItems(stack.projects.map((x) => ({ ...x })))}>
-              Reset
-            </Button>
-            <Button size="sm" variant="primary" loading={busyKey === "projects"} onClick={() => void saveProjects()}>
-              Save projects
-            </Button>
-          </div>
-        )}
+        {(listDirty || !namesDirty) && projError}
+        {listDirty && !ro && saveBar("Save projects")}
       </Group>
 
-      <Group
-        title="Try command"
-        foot="Runs on this host with FYR_WS_DIR_<SLUG>, FYR_WS_CACHE_DIR, FYR_WS_MANIFEST, FYR_WS_ID, and FYR_WS_TITLE in the environment. Editing the command automatically turns off approval."
-      >
+      <Group title="Try command (optional)" foot={tryCommandHelp(items, projects)}>
         <Row col error={errs.tryCmd}>
           <textarea
             class="stk-cmd mono"
@@ -524,7 +509,7 @@ export function StackPage({
             maxLength={MAX_STACK_CMD}
             disabled={ro}
             aria-label="Try command"
-            placeholder="CARGO_TARGET_DIR=$FYR_WS_CACHE_DIR/cargo ./scripts/try.sh"
+            placeholder={stackSampleCommand(items, "./scripts/try.sh")}
             onInput={(e) => {
               setTryCmd((e.target as HTMLTextAreaElement).value);
               setErr("tryCmd", null);
@@ -546,7 +531,7 @@ export function StackPage({
             <Callout inline tone="beam" role="status">
               {tryDirty
                 ? "Command edited — saving resets Allow try command to off until you approve it again."
-                : "Try command is not allowed yet. Review the command above and turn on Allow try command to enable 1-tap Try."}
+                : "Try command is not allowed yet. Review the command above and turn on Allow try command to use the Try button."}
             </Callout>
           </div>
         )}
@@ -572,10 +557,7 @@ export function StackPage({
         />
       </Group>
 
-      <Group
-        title="Rollback command"
-        foot="Optional command to undo a live Try build on this host. Editing the command automatically turns off approval."
-      >
+      <Group title="Rollback command (optional)" foot={rollbackCommandHelp(items, projects)}>
         <Row col error={errs.rollbackCmd}>
           <textarea
             class="stk-cmd mono"
@@ -584,7 +566,7 @@ export function StackPage({
             maxLength={MAX_STACK_CMD}
             disabled={ro}
             aria-label="Rollback command"
-            placeholder="./scripts/rollback.sh"
+            placeholder={stackSampleCommand(items, "./scripts/rollback.sh")}
             onInput={(e) => {
               setRollbackCmd((e.target as HTMLTextAreaElement).value);
               setErr("rollbackCmd", null);
@@ -631,6 +613,22 @@ export function StackPage({
           }
         />
       </Group>
+
+      {items.length > 0 && (
+        <Group label="Folder names for the commands">
+          <div class="sr col">
+            <StackNames
+              items={items}
+              projects={projects}
+              hasCommand={!!(tryCmd.trim() || rollbackCmd.trim())}
+              disabled={ro}
+              onChange={(next) => (setItems(next), setErr("projects", null))}
+            />
+          </div>
+          {namesDirty && !listDirty && projError}
+          {namesDirty && !ro && saveBar("Save names")}
+        </Group>
+      )}
 
       <Group title="Notes" foot={`Optional short static note included in workspace context (${[...notes.trim()].length}/${MAX_STACK_NOTES} characters).`}>
         <Row col error={errs.notes}>
