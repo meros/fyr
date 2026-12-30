@@ -25,6 +25,9 @@ const (
 	// OwnerFresh is how long after the owner wrote to a thread its heavy jobs
 	// go past a quiet turn: the owner goes before the line.
 	OwnerFresh = 30 * time.Minute
+	// quietCores is how many cores a thread's work that was not admitted uses
+	// before it counts as a disturbance: memory it only holds disturbs nobody.
+	quietCores = 1.0
 	// quietNoises is how many disturbances a report names.
 	quietNoises = 5
 )
@@ -51,12 +54,13 @@ type quietTurn struct {
 	seen  time.Time     // the last look
 	cpu   time.Duration // the thread's CPU time then
 	cpuOK bool
-	loud  int                  // looks in a row with others' load
-	blind bool                 // the rest of the computer's load could not be read
-	ran   bool                 // the thread was seen to work in its turn
-	plug  bool                 // plugged in at the last look
-	spoke map[string]time.Time // when the owner last wrote, by thread
-	front map[string]bool      // the jobs the owner moved first in this turn
+	used  map[string]time.Duration // look.used then
+	loud  int                      // looks in a row with others' load
+	blind bool                     // the rest of the computer's load could not be read
+	ran   bool                     // the thread was seen to work in its turn
+	plug  bool                     // plugged in at the last look
+	spoke map[string]time.Time     // when the owner last wrote, by thread
+	front map[string]bool          // the jobs the owner moved first in this turn
 }
 
 // HoldWhy is why h may not start now (the pool's Hold), "" when it may. The
@@ -129,6 +133,7 @@ type look struct {
 	turn   *core.QuietTurn
 	cpu    time.Duration
 	cpuOK  bool
+	used   map[string]time.Duration // the CPU time of the threads flagged with work that was not admitted
 	titles map[string]string
 	left   func(resource.Holder) (time.Duration, bool)
 }
@@ -169,6 +174,18 @@ func (l look) jobs(thread string, pass map[string]bool) calmline.Jobs {
 	return j
 }
 
+// worked says that u used the CPU since the last look. The flag alone does not:
+// it stays while a thread holds the memory of a job that ended, also one from
+// before the turn. Where the CPU time cannot be read, the flag counts.
+func (q *quietTurn) worked(l look, u resource.Undeclared) bool {
+	now, ok := l.used[u.Thread]
+	if !ok {
+		return !u.Paused
+	}
+	was, ok := q.used[u.Thread]
+	return ok && l.now.After(q.seen) && (now-was).Seconds()/l.now.Sub(q.seen).Seconds() >= quietCores
+}
+
 // watchLocked looks for load that is not the turn's own.
 func (c *CalmLine) watchLocked(l look) {
 	q := &c.quiet
@@ -197,7 +214,7 @@ func (c *CalmLine) watchLocked(l look) {
 		}
 	}
 	for _, u := range l.snap.Undeclared {
-		if u.Thread != me {
+		if u.Thread != me && q.worked(l, u) {
 			heard = true
 			add(l.title(u.Thread) + " ran heavy work")
 		}
@@ -228,7 +245,7 @@ func (c *CalmLine) watchLocked(l look) {
 			q.loud = 0
 		}
 	}
-	q.seen, q.cpu, q.cpuOK = l.now, l.cpu, l.cpuOK
+	q.seen, q.cpu, q.cpuOK, q.used = l.now, l.cpu, l.cpuOK, l.used
 	q.ran = q.ran || l.works
 }
 
@@ -342,7 +359,7 @@ func (c *CalmLine) tickTurn(l look) bool {
 		// it ran when Fyr stopped.
 		q.turns.Restore(l.open, l.turn.From, l.turn.Until)
 		q.noise = []noise{{l.turn.From, l.now, "Fyr restarted and could not look the whole time"}}
-		q.seen, q.cpuOK, q.loud, q.blind, q.ran, q.plug = time.Time{}, false, 0, false, true, l.plug
+		q.seen, q.used, q.cpuOK, q.loud, q.blind, q.ran, q.plug = time.Time{}, nil, false, 0, false, true, l.plug
 		c.holdLocked(l, l.turn.Until)
 	}
 	if q.turns.Phase != calmline.On {
@@ -392,7 +409,7 @@ func (c *CalmLine) tickClear(l look, e calmline.Entry, inLine bool) {
 	case q.turns.Ready(e, l.jobs(e.Thread, nil), q.since, l.now):
 		cleared, calmFor := l.now.Sub(q.turns.From), l.now.Sub(q.since)
 		until := q.turns.Give(e.Need, l.now)
-		q.noise, q.seen, q.cpuOK, q.loud, q.blind, q.ran, q.plug = nil, l.now, false, 0, false, false, l.plug
+		q.noise, q.seen, q.used, q.cpuOK, q.loud, q.blind, q.ran, q.plug = nil, l.now, l.used, false, 0, false, false, l.plug
 		c.holdLocked(l, until)
 		c.mu.Unlock()
 		c.give(e, calmFor, until, cleared, l)

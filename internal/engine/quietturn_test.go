@@ -381,3 +381,43 @@ func TestOwnersViewOfTheCalmLine(t *testing.T) {
 		}
 	}
 }
+
+// V0.quiet-leftover-memory: a thread that only holds the memory of a job that
+// ended is no disturbance; one that uses the CPU is.
+func TestQuietTurnIgnoresLeftoverMemory(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		cores float64
+		want  bool
+	}{"holds memory": {0.2, false}, "works": {3, true}} {
+		t.Run(name, func(t *testing.T) {
+			h := newQuietHost(t)
+			b := h.other()
+			h.e.Slots.Host = func() resource.Signals { return resource.Signals{CPU: 8, Memory: 16 << 30} }
+			h.e.Slots.Cost = func(resource.Holder) resource.Need { return resource.Need{CPU: 1, Mem: 1 << 30} }
+			h.e.Slots.Undeclared = func() []resource.Undeclared {
+				return []resource.Undeclared{{Thread: b, Mem: 2 << 30, OverMem: true, MemOver: true, Queued: true}}
+			}
+			me := h.ask(5)
+			used := time.Duration(0)
+			h.e.ThreadCPUTime = func(id string) (time.Duration, bool) {
+				if id == b {
+					return used, true
+				}
+				return 0, true
+			}
+			for range 12 {
+				h.at(readClock(h.now).Sub(h.t0) + 10*time.Second)
+				used += time.Duration(c.cores * float64(10*time.Second))
+			}
+			if !h.quiet(me).Open() {
+				t.Fatal("no quiet turn")
+			}
+			h.works(me, true)
+			r, _ := h.e.Calm.GiveBack(me, "w_quiet")
+			if got := strings.Contains(r, "ran heavy work"); got != c.want {
+				t.Fatalf("report %q", r)
+			}
+		})
+	}
+}
