@@ -6,6 +6,7 @@
 // Transforms and opacity only, played by the compositor. With reduced motion everything lands at once.
 
 import type { ComponentChildren, RefObject } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { useFocusTrap } from "./focus-trap.ts";
 import { useBackLayer } from "../app/back-layer.ts";
@@ -264,7 +265,10 @@ export function BottomSheet({ onClose, label, cls, scrimCls, role = "dialog", pa
 }
 
 /** The dialog of both fronts. At phone width with `onClose` it is a bottom sheet and drags like one (V0.32's reused
- *  dialogs); on the desktop it fades and settles, and the mouse has nothing to drag. */
+ *  dialogs); on the desktop it fades and settles, and the mouse has nothing to drag.
+ *  V0.dialog-over-window: drawn in <body>, as menus and popovers are, not where it was opened. The desktop's main pane has
+ *  a view-transition-name, which makes it a stacking context, and the list beside it has z-index 1: a dialog left in the
+ *  pane was drawn, scrim and all, under the list. */
 export function DialogScrim({ onClose, onBack, label, cls, scrimCls, role = "dialog", panelRef, onKeyDown, children }: { onClose?: () => void; onBack?: () => void; label: string; cls?: string; scrimCls?: string; role?: "dialog" | "alertdialog"; panelRef?: ElRef<HTMLDivElement>; /** the panel's own keys (V0.dialogs-review: Esc one level up in New thread, Enter in Hand over) */ onKeyDown?: (e: KeyboardEvent) => void; children: ComponentChildren }) {
   const root = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
@@ -279,7 +283,7 @@ export function DialogScrim({ onClose, onBack, label, cls, scrimCls, role = "dia
   // V0.composer-focus-reach (2): focus in, Tab kept inside, focus back on close. As a sheet the panel takes the focus, as
   // BottomSheet's does (no keyboard raised on open); on the desktop its first control does.
   useFocusTrap(panel, asSheet ? "panel" : "first");
-  return (
+  return createPortal(
     <div class={`scrim${scrimCls ? ` ${scrimCls}` : ""}`} ref={root}>
       <div
         class="sheet-back"
@@ -296,7 +300,8 @@ export function DialogScrim({ onClose, onBack, label, cls, scrimCls, role = "dia
       <div class={`dlg${cls ? ` ${cls}` : ""}`} ref={panel} role={role} aria-modal="true" aria-label={label} onKeyDown={onKeyDown}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
