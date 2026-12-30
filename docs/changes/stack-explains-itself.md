@@ -11,3 +11,5 @@
 5. The name field has the full width of the phone, so a long name is not cut. In the editor a changed name has its own `Save names` beside it.
 
 What Try, Rollback and the variables do is unchanged.
+
+*Amended by V0.try-starts-in-copy: Try starts in the combined copy, so the samples need no `cd`.*

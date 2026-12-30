@@ -24,7 +24,6 @@ import {
   stackNameProblems,
   stackNamesOpen,
   stackProjectsError,
-  stackSampleCommand,
   stackSummary,
   tryCommandHelp,
   suggestEnvSlug,
@@ -81,7 +80,7 @@ const STACK: Stack = {
     { projectId: `${H1}/p_wm`, envSlug: "ACME_WM" },
     { projectId: `${H1}/p_bar`, envSlug: "ACME_BAR" },
   ],
-  tryCmd: 'cd "$FYR_WS_DIR_ACME_WM" && ./scripts/try.sh',
+  tryCmd: "./scripts/try.sh",
   tryAllowed: true,
   rollbackCmd: "./scripts/rollback.sh",
   rollbackAllowed: true,
@@ -320,11 +319,9 @@ test("V0.stack-explains-itself: the folder names open for a command, as pressed,
   assert.match(p[3]!, /Give it a name/);
 });
 
-test("V0.stack-explains-itself: the help names the folder a command starts in, and the sample goes to the copy", () => {
-  assert.match(tryCommandHelp(STACK.projects, PROJECTS), /runs this in the normal folder of acme-wm, the first project\. It needs your permission/);
+test("V0.try-starts-in-copy: the help says that Try starts in the copy, and Rollback in the normal folder", () => {
+  assert.match(tryCommandHelp(STACK.projects, PROJECTS), /runs this in the copy of acme-wm, the first project, or in its normal folder when nothing changed there\. It needs your permission/);
   assert.match(rollbackCommandHelp([], PROJECTS), /runs in the normal folder of the first project/);
-  assert.equal(stackSampleCommand(STACK.projects, "./scripts/try.sh"), 'cd "$FYR_WS_DIR_ACME_WM" && ./scripts/try.sh');
-  assert.equal(stackSampleCommand([], "./x.sh"), 'cd "$FYR_WS_DIR_NAME" && ./x.sh');
 });
 
 test("V0.stack-explains-itself: Save as stack folds the names, opens them for a command, and keeps an error in sight", () => {

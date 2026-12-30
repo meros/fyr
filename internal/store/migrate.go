@@ -42,6 +42,7 @@ var migrations = []migration{
 	{"a project's profile, model and effort become the first entry of its providers (V0.providers-one-form)", projectProvidersOneForm},
 	{"quiet hours stored as one object become a list, and messages and declines lose the marks of V0.49 and before V0.decline-reason (V0.read-shims-migrated)", readShimsMigrated},
 	{"add stacks and live_slots tables (V0.workspace-stacks-try-ship)", stacksAndLiveSlotsTables},
+	{"a stack's Try command is allowed again before it runs, now that it starts in the combined copy (V0.try-starts-in-copy)", tryAllowedAgain},
 }
 
 // SchemaVersion is the version Open brings a store to.
@@ -271,4 +272,12 @@ func stacksAndLiveSlotsTables(tx *sql.Tx, _ time.Time) error {
 		}
 	}
 	return nil
+}
+
+// tryAllowedAgain takes back the permission of every stack's Try command: it
+// was given to a command that started in the normal folder, and the same text
+// now runs in the combined copy. Rollback starts where it did and keeps its own.
+func tryAllowedAgain(tx *sql.Tx, _ time.Time) error {
+	_, err := tx.Exec(`UPDATE stacks SET data=json_remove(data,'$.tryAllowed') WHERE json_extract(data,'$.tryAllowed')=1`)
+	return err
 }

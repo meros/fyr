@@ -213,6 +213,7 @@ Local multi-repo integration lets the owner test one or more branches per reposi
 2. **Execution and `HostLiveSlot`:**
    - Owner-clicked `Try` in the UI executes immediately when `Stack.TryAllowed == true` as a workspace-scoped host action (working even with `Lead == ""` and 0 threads), showing inline progress and expandable output.
    - Agent-called `workspace_try` opens a standard owner-approved Run card showing the exact `TryCmd` and resolved `FYR_WS_DIR_*` paths.
+   - `TryCmd` starts in the first project's `_try-<ws-short>` when it has one, else in its normal folder; `RollbackCmd` always starts in the normal folder, since `_try-*` may be gone (V0.try-starts-in-copy; this record first left it open).
    - On exit 0, the host records `HostLiveSlot{StackID, WorkspaceID, Heads, At}`, surfacing `Live on host-a` (or `Live on host-a · 2 new commits` when any member branch advances).
    - Closing the workspace currently holding `HostLiveSlot` warns explicitly and offers `Also roll back host-a` when `RollbackCmd` is configured and allowed.
 3. **Selective `Ship local changes…`:**

@@ -122,7 +122,7 @@ type tryPlan struct {
 	stack        core.Stack
 	cacheDir     string
 	manifestPath string
-	cwd          string
+	cwd          string            // where TryCmd starts: the first project's entry in dirs
 	dirs         map[string]string // EnvSlug -> path
 	heads        map[string]string // projectID -> assembled/current HEAD SHA
 	branchHeads  map[string]string // "<thread>/<change>" -> branch HEAD SHA
@@ -271,9 +271,6 @@ func (w *WorkspaceStacks) assembleWorkspaceTry(ctx context.Context, wsID string,
 			r := failed(400, fmt.Sprintf("project %q has no folder configured", ps.name))
 			return nil, &r
 		}
-		if plan.cwd == "" {
-			plan.cwd = ps.folder
-		}
 		if len(ps.branches) > 0 {
 			res, err := assembleTry(ctx, tryAssembleReq{
 				RepoDir:        ps.folder,
@@ -361,6 +358,10 @@ func (w *WorkspaceStacks) assembleWorkspaceTry(ctx context.Context, wsID string,
 		r := failed(500, "write workspace manifest: "+err.Error())
 		return nil, &r
 	}
+
+	// V0.try-starts-in-copy: a relative command runs the changed code, so it
+	// starts in the first project's combined copy when it has one.
+	plan.cwd = plan.dirs[specs[0].sp.EnvSlug]
 
 	env := []string{
 		"FYR_WS_ID=" + wsID,
@@ -585,7 +586,7 @@ func (w *WorkspaceStacks) runWorkspaceRollback(a workspaceRollbackArgs) api.Repl
 			continue
 		}
 		if cwd == "" {
-			cwd = pr.Folder
+			cwd = pr.Folder // never the combined copy: it may be gone by now (V0.try-starts-in-copy)
 		}
 		dir := pr.Folder
 		if wsID != "" {

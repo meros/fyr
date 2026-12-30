@@ -21,3 +21,5 @@ Implements Phase 5a (backend) of decision 0054 (`docs/decisions/0054-workspaces-
   - Ships selected `[{thread, change}]` branches individually (never combining into one PR), rejecting running threads or dirty worktrees upfront with per-branch errors (`409`), optionally wiring `GoalDep`s in `Stack.Projects` (or `ws.Projects`) order while skipping already-landed branches, resuming held threads, and sending clean per-branch owner push/PR instructions naming any upstream `after` dependency.
 - **Minimal web ref stamping and decoding (`web/src/api/hostfeed.ts`, `web/src/api/http.ts`, `web/src/state/types/state.ts`, `web/src/features/goals/goal-decode.ts`, `web/src/state/store.ts`, `web/test/fixtures/dto/`):**
   - Stamps `stacks`, `liveSlots`, `goals[].liveSlot`, and `goals[].tryRun` host-local refs and updates DTO fixtures so all web tests stay green ahead of Phase 5b UI work.
+
+*Amended by V0.try-starts-in-copy: Try starts in the first project's combined copy, and Rollback in its normal folder.*

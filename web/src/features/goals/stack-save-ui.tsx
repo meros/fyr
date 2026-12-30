@@ -16,7 +16,6 @@ import {
   stackCmdError,
   stackNameError,
   stackProjectsError,
-  stackSampleCommand,
   tryCommandHelp,
   type StackProject,
 } from "../projects/stacks.ts";
@@ -53,8 +52,6 @@ export function SaveStackOverlay({ g, projects, onClose, onSave }: SaveStackOver
     if (!phone) nameRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- focus once on desktop open
   }, []);
-
-  const sample = stackSampleCommand(items, "./scripts/try.sh");
 
   const submit = async () => {
     if (busy) return;
@@ -111,11 +108,11 @@ export function SaveStackOverlay({ g, projects, onClose, onSave }: SaveStackOver
         <span class="ws-fld-d">{tryCommandHelp(items, projects)}</span>
         <textarea
           class="ws-stk-cmd mono"
-          rows={sample.length > 50 ? 4 : 2} // the whole sample shows on a 320 px phone
+          rows={2}
           aria-label="Try command"
           value={tryCmd}
           maxLength={MAX_STACK_CMD}
-          placeholder={sample}
+          placeholder="./scripts/try.sh"
           onInput={(e) => {
             const v = (e.target as HTMLTextAreaElement).value;
             setTryCmd(v);
