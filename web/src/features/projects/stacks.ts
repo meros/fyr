@@ -68,24 +68,18 @@ export function stackNamesOpen(bad: boolean, hasCommand: boolean, pressed: boole
   return bad || (pressed ?? hasCommand);
 }
 
-/** The project whose normal folder a stack's commands start in, by name (workspace_try.go: the first of the stack). */
-function startsIn(items: readonly StackProject[], projects: readonly Project[]): string {
+/** The project a stack's commands start in, by name (workspace_try.go: the first of the stack). */
+function firstProject(items: readonly StackProject[], projects: readonly Project[]): string {
   const [first] = stackProjectNames({ projects: items.slice(0, 1) }, projects);
-  return first ? `the normal folder of ${first}, the first project` : "the normal folder of the first project";
+  return first ? `${first}, the first project` : "the first project";
 }
 
 export function tryCommandHelp(items: readonly StackProject[], projects: readonly Project[]): string {
-  return `Try combines each project’s unfinished branches in a copy, then runs this in ${startsIn(items, projects)}. It needs your permission first.`;
+  return `Try combines each project’s unfinished branches in a copy, then runs this in the copy of ${firstProject(items, projects)}, or in its normal folder when nothing changed there. It needs your permission first.`;
 }
 
 export function rollbackCommandHelp(items: readonly StackProject[], projects: readonly Project[]): string {
-  return `Undoes a Try. It runs in ${startsIn(items, projects)}, and needs your permission first.`;
-}
-
-/** A sample command that runs the changed script: it goes to the first project's combined copy, not its normal folder. */
-export function stackSampleCommand(items: readonly StackProject[], script: string): string {
-  const slug = items[0]?.envSlug.trim() ?? "";
-  return `cd "$${envVarName(validEnvSlug(slug) ? slug : "NAME")}" && ${script}`;
+  return `Undoes a Try. It runs in the normal folder of ${firstProject(items, projects)}, and needs your permission first.`;
 }
 
 /** Derive a valid, unique shell-safe EnvSlug (^[A-Z][A-Z0-9_]*$) from a project name, matching internal/core/stack.go. */

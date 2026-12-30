@@ -26,7 +26,6 @@ import {
   stackNameError,
   stackNotesError,
   stackProjectsError,
-  stackSampleCommand,
   suggestEnvSlug,
   tryCommandHelp,
   type HostLiveSlot,
@@ -283,7 +282,7 @@ export function NewStackPage({
               value={tryCmd}
               maxLength={MAX_STACK_CMD}
               disabled={ro}
-              placeholder={stackSampleCommand(items, "./scripts/try.sh")}
+              placeholder="./scripts/try.sh"
               onInput={(e) => {
                 setTryCmd((e.target as HTMLTextAreaElement).value);
                 setErr(null);
@@ -299,7 +298,7 @@ export function NewStackPage({
               value={rollbackCmd}
               maxLength={MAX_STACK_CMD}
               disabled={ro}
-              placeholder={stackSampleCommand(items, "./scripts/rollback.sh")}
+              placeholder="./scripts/rollback.sh"
               onInput={(e) => {
                 setRollbackCmd((e.target as HTMLTextAreaElement).value);
                 setErr(null);
@@ -509,7 +508,7 @@ export function StackPage({
             maxLength={MAX_STACK_CMD}
             disabled={ro}
             aria-label="Try command"
-            placeholder={stackSampleCommand(items, "./scripts/try.sh")}
+            placeholder="./scripts/try.sh"
             onInput={(e) => {
               setTryCmd((e.target as HTMLTextAreaElement).value);
               setErr("tryCmd", null);
@@ -566,7 +565,7 @@ export function StackPage({
             maxLength={MAX_STACK_CMD}
             disabled={ro}
             aria-label="Rollback command"
-            placeholder={stackSampleCommand(items, "./scripts/rollback.sh")}
+            placeholder="./scripts/rollback.sh"
             onInput={(e) => {
               setRollbackCmd((e.target as HTMLTextAreaElement).value);
               setErr("rollbackCmd", null);
