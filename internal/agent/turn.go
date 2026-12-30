@@ -32,7 +32,11 @@ func (m *Manager) read(s *session) {
 		m.heard(s)
 	}
 	<-s.c.Done()
-	m.endHolds(s, holdProcessGone)
+	gone := holdProcessGone
+	if errors.Is(s.c.Err(), runner.ErrDetached) {
+		gone = holdHostStops
+	}
+	m.endHolds(s, gone)
 	defer close(s.gone)
 	if errors.Is(s.c.Err(), runner.ErrDetached) {
 		// detached during shutdown; the process lives on in the runner

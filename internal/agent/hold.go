@@ -20,7 +20,10 @@ const GateHookTimeout = 3600
 var (
 	holdOwnerMessage = core.HoldEnded{Why: "the owner's message ended Fyr's wait for room"}
 	holdOwnerStop    = core.HoldEnded{Why: "the owner pressed Stop, which ended Fyr's wait for room"}
-	holdProcessGone  = core.HoldEnded{Why: "the agent's process ended", Drop: true}
+	// the agent lives on in the runner and asks the next fyrd again, so its
+	// thread keeps its place in the queue (V0.update-waits-for-work).
+	holdHostStops   = core.HoldEnded{Why: "Fyr restarts"}
+	holdProcessGone = core.HoldEnded{Why: "the agent's process ended", Drop: true}
 )
 
 // BashAnswer is OnBash's answer: Deny refuses the command with that reason;

@@ -54,7 +54,7 @@ const HOME_KEYS: [string, string][] = [
 /** The desktop; `banner` is the system banner the app builds for both fronts. */
 export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren }) {
   const { store, now, profiles: byHost, filters: filterView } = useView();
-  const { commands: cmds } = useCommands();
+  const { commands: cmds, restartNow } = useCommands();
   const {
     inbox: { sec, threads: secThreads, moves, rows, guest, search },
     list: { sectionOpen, toggleSection, expanded, onExpand, unfolded, onFold, picked, setPicked },
@@ -73,14 +73,15 @@ export function DesktopApp({ s, banner }: { s: Shell; banner: ComponentChildren 
   const railRetryFn = useLatest(() => api.reconnect?.());
   const railRetry = api.reconnect ? railRetryFn : undefined;
   const deploy = bannerDeploy(store);
+  const railRestart = useLatest(restartNow);
   const railUpdate = useMemo(
     () => (
       <>
         <LockMark on={store.readOnly} lock={store.lock} skew={store.clockOffset} />
-        <DeployMark p={deploy} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} />
+        <DeployMark p={deploy} threads={store.threads} conn={store.conn} holdOk={MOCK_OK_HOLD} onRestartNow={railRestart} />
       </>
     ),
-    [deploy, store.threads, store.conn, store.readOnly, store.lock, store.clockOffset],
+    [deploy, store.threads, store.conn, store.readOnly, store.lock, store.clockOffset, railRestart],
   );
 
   const activeSection: SectionKey | null = selRow ? sectionOf(selRow) : null;

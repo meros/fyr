@@ -11,6 +11,18 @@ export function mockDeploy() {
   const ph = MOCK_DEPLOY;
   if (!ph) return null;
   const started = new Date(Date.now() - 4 * 60_000).toISOString();
+  // V0.update-waits-for-work: ?deploy=work waits for a command the owner approved and for a merge train.
+  if (ph === "work")
+    return {
+      phase: "drain",
+      startedAt: started,
+      at: new Date().toISOString(),
+      build: "20261114-160324",
+      work: [
+        { kind: "command", thread: "t_mapperf", what: "Update the system packages, so the new driver is there before the next build", survives: true },
+        { kind: "train", what: "#211 #212 #213" },
+      ],
+    };
   return { phase: ph, startedAt: started, at: new Date().toISOString(), build: "20261114-160324", blocking: ph === "drain" ? ["t_mapperf", "t_lasso"] : undefined, detail: ph === "failed" ? "tests failed, nothing was switched: exit status 2\nFAIL TestX" : undefined };
 }
 

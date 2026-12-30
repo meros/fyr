@@ -7,6 +7,8 @@ export interface DeployProgress {
   phase: string; // download (V0.126), build, smoke (V0.126), test, drain, switch or (V0.81) client, done, failed
   detail?: string;
   blocking?: string[];
+  /** V0.update-waits-for-work: what Fyr runs itself and the update waits for */
+  work?: HostWork[];
   build?: string;
   startedAt?: string;
   at?: string;
@@ -16,12 +18,34 @@ export interface DeployProgress {
   host?: string;
 }
 
+/** V0.update-waits-for-work: a command, merge or other effect the owner approved, or a merge train. `what` is a Run card's
+ *  reason or the train's PRs; `survives` says it goes on over a restart. */
+interface HostWork {
+  kind: string;
+  thread?: string;
+  what?: string;
+  survives?: boolean;
+}
+
 export type DeployLine = { text: string; tone: "busy" | "ok" | "fail"; more?: string };
 
 function minutes(fromIso: string | undefined, now: number): string {
   const t = fromIso ? Date.parse(fromIso) : NaN;
   if (Number.isNaN(t)) return "";
   return ago(now - t);
+}
+
+/** One piece of Fyr's own work in the owner's words. */
+function workName(w: HostWork, threads: Record<string, Thread>): string {
+  const of = w.thread && threads[w.thread]?.title ? ` in “${threads[w.thread]!.title}”` : "";
+  if (w.kind === "command") return w.what ? `the command “${w.what}”` : `the command you approved${of}`;
+  if (w.kind === "merge") return `the merge you approved${of}`;
+  if (w.kind === "train") return `the merge train that tests ${w.what || "several PRs"}`;
+  return `the action you approved${of}`;
+}
+
+function listed(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 export function deployLine(p: DeployProgress | null | undefined, threads: Record<string, Thread>, now: number, conn: string): DeployLine | null {
@@ -41,6 +65,8 @@ export function deployLine(p: DeployProgress | null | undefined, threads: Record
       return { text: `Updating Fyr · running the tests${took ? ` · ${took}` : ""}`, tone: "busy" };
     case "drain": {
       const names = (p.blocking ?? []).map((id) => threads[id]?.title || "a thread");
+      // V0.update-waits-for-work: with no thread to wait for, what Fyr runs itself.
+      if (!names.length && p.work?.length) return { text: `The update is ready and waits for ${listed(p.work.map((w) => workName(w, threads)))} to finish`, tone: "busy" };
       if (names.length === 1) return { text: `Updating Fyr · waiting for “${names[0]}” to finish its turn`, tone: "busy" };
       return { text: `Updating Fyr · waiting for ${names.length} threads to finish: ${names.join(", ")}`, tone: "busy" };
     }
@@ -59,17 +85,29 @@ export function deployLine(p: DeployProgress | null | undefined, threads: Record
   return null;
 }
 
-/** V0.83: Restart now shows only while the update waits for at least one running thread and the host is live. */
+/** V0.83: Restart now shows only while the update waits for a running thread, or for work Fyr runs itself
+ *  (V0.update-waits-for-work), and the host is live. */
 export function canRestartNow(p: DeployProgress | null | undefined, conn: string): boolean {
-  return !!p && p.phase === "drain" && (p.blocking?.length ?? 0) > 0 && conn === "live";
+  return !!p && p.phase === "drain" && (p.blocking?.length ?? 0) + (p.work?.length ?? 0) > 0 && conn === "live";
 }
 
 /** V0.83: the confirmation before Restart now names the threads whose turns end and the "continue" each gets. */
 export function restartNowAsk(p: DeployProgress, threads: Record<string, Thread>): Ask {
   const names = (p.blocking ?? []).map((id) => threads[id]?.title || "a thread");
-  const cut = names.length === 1 ? `“${names[0]}” ends its turn now.` : `These ${names.length} threads end their turns now: ${names.join(", ")}.`;
-  const after = names.length === 1 ? "It gets the message “continue” after the restart, so it picks the work up again." : "Each gets the message “continue” after the restart, so it picks the work up again.";
-  return { title: "Restart Fyr now?", text: `${cut} ${after} A tool call in flight is lost.`, confirm: "Restart now", danger: true };
+  const say: string[] = [];
+  if (names.length === 1) say.push(`“${names[0]}” ends its turn now. It gets the message “continue” after the restart, so it picks the work up again. A tool call in flight is lost.`);
+  if (names.length > 1) say.push(`These ${names.length} threads end their turns now: ${names.join(", ")}. Each gets the message “continue” after the restart, so it picks the work up again. A tool call in flight is lost.`);
+  // V0.update-waits-for-work: what a restart does to each piece of Fyr's own work.
+  for (const w of p.work ?? []) {
+    const name = workName(w, threads);
+    const it = name[0]!.toUpperCase() + name.slice(1);
+    if (w.survives) say.push(`${it} goes on, and its result comes after the restart.`);
+    else if (w.kind === "train") say.push(`${it} stops, and its tests start again after the restart.`);
+    else say.push(`${it} may stop halfway.`);
+  }
+  // Nothing is lost when all of it goes on over the restart.
+  const danger = names.length > 0 || (p.work ?? []).some((w) => !w.survives);
+  return { title: "Restart Fyr now?", text: say.join(" "), confirm: "Restart now", danger };
 }
 
 /** SPEC 0.5 V0.118 (2): a success shows this long from when the page first sees it, then goes by itself. */
@@ -92,7 +130,7 @@ export function deployShown(p: DeployProgress | null | undefined, line: DeployLi
 /** V0.update-off-top: the owner's rule for the top of the window: a line there only when it needs the owner's press or
  *  something is broken. So the update line sits on top only for a failure and while it waits with Restart now (V0.83);
  *  a running update and its short success are a quiet mark (the rail's foot on the desktop, the inbox header on the
- *  phone). */
+ *  phone). So is a wait for work Fyr runs itself: it ends by itself and needs no press (V0.update-waits-for-work). */
 export function deployOnTop(p: DeployProgress | null | undefined, line: DeployLine | null, conn: string): boolean {
-  return !!line && (line.tone === "fail" || canRestartNow(p, conn));
+  return !!line && (line.tone === "fail" || ((p?.blocking?.length ?? 0) > 0 && canRestartNow(p, conn)));
 }

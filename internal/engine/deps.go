@@ -164,6 +164,8 @@ type DeployDeps struct {
 	DeployGate func(ctx context.Context, dir string) (commit, why string)
 	// DeployBusy: a deploy builds or a new build waits out its probation.
 	DeployBusy func() bool
+	// UpdateComing: an update installs soon or now, so no merge train starts.
+	UpdateComing func() bool
 	// DeployNow runs host.deployNow's effect: the deployer stops its
 	// drain.
 	DeployNow func() error

@@ -90,6 +90,15 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 			return nil
 		}}
 
+	// V0.update-waits-for-work: an update that comes goes first.
+	coming := true
+	h.e.UpdateComing = func() bool { return coming }
+	guardDeps(t, h.e)
+	h.e.TrainOnce(context.Background())
+	if len(runs) != 0 {
+		t.Fatalf("a train started before the update: %v", runs)
+	}
+	coming = false
 	h.e.TrainOnce(context.Background())
 
 	if want := [][]int{{1, 2, 3, 4}, {1, 2}}; !slices.EqualFunc(runs, want, slices.Equal) {

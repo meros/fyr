@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"runtime"
 
@@ -65,8 +66,13 @@ func wireGuard(b hostBase, mgr *agent.Manager, hp heavyParts) {
 	// on a thrashing host the agents wait; Fyr kills no CLI for
 	// being slow and restarts none into the same thrash.
 	mgr.SetPressure(adm.Thrashing)
-	b.eng.HostName = b.hostName                                     // the heavy-job answers name this host
-	b.eng.FolderEnv = engine.FolderArgv                             // a Run card runs in its folder's direnv
+	b.eng.HostName = b.hostName         // the heavy-job answers name this host
+	b.eng.FolderEnv = engine.FolderArgv // a Run card runs in its folder's direnv
+	// V0.update-waits-for-work: a command the owner approved outlives fyrd.
+	b.eng.Commands.Dir = filepath.Join(b.data, "commands")
+	if self, err := os.Executable(); err == nil {
+		b.eng.RootRelay = []string{self, rootRelayCmd}
+	}
 	b.eng.RootOffers = filepath.Join(b.data, roothelper.OffersFile) // fyr root key add reads it
 	b.eng.Mech, b.eng.SlotPolicy = mech, adm.Policy
 	b.eng.JobDeps = engine.JobDeps{

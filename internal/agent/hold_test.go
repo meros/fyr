@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/runner"
 )
 
 // against the fake CLI: the gate hook may hold its
@@ -159,6 +160,38 @@ func TestHeavyHoldTheProcessEndEndsTheWaitAndDropsThePlace(t *testing.T) {
 	cause := b.cause
 	b.mu.Unlock()
 	if he, ok := cause.(core.HoldEnded); !ok || !he.Drop {
+		t.Fatalf("cause %#v", cause)
+	}
+}
+
+// When fyrd stops, the agent lives on in the runner and asks the next fyrd
+// again: the wait ends, but the thread keeps its place in the queue
+// (V0.update-waits-for-work).
+func TestHeavyHoldARestartEndsTheWaitAndKeepsThePlace(t *testing.T) {
+	t.Parallel()
+	sock := runner.SocketPath(t.TempDir())
+	srv := &runner.Server{Logf: t.Logf}
+	if err := srv.Listen(sock); err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve()
+	t.Cleanup(func() { srv.Close(time.Second) })
+	m := fakeManager(t, &feedHost{cwd: t.TempDir()})
+	m.cfg.Runner = &runner.Client{Path: sock}
+	b := &heldOnBash{release: make(chan struct{})}
+	m.SetOnBash(b.onBash, nil)
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{Text: "heavy"}}); err != nil {
+		t.Fatal(err)
+	}
+	b.waitHeld(t)
+	m.StopAll()
+	if !waitFor(8*time.Second, func() bool { b.mu.Lock(); defer b.mu.Unlock(); return b.cause != nil }) {
+		t.Fatal("the restart did not end the wait")
+	}
+	b.mu.Lock()
+	cause := b.cause
+	b.mu.Unlock()
+	if he, ok := cause.(core.HoldEnded); !ok || he.Drop {
 		t.Fatalf("cause %#v", cause)
 	}
 }

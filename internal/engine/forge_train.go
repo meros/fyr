@@ -111,6 +111,7 @@ type MergeTrain struct {
 // directly.
 type trainHost interface {
 	allFrozen() bool
+	updateComing() bool
 	autoApprove(id string)
 	Apply(in core.Input) (any, error)
 	threadLocked(id string) *core.Thread
@@ -143,6 +144,7 @@ func (h engineTrainHost) kickPR(threadID string) {
 }
 
 func (h engineTrainHost) allFrozen() bool                     { return h.e.allFrozen() }
+func (h engineTrainHost) updateComing() bool                  { return h.e.UpdateComing != nil && h.e.UpdateComing() }
 func (h engineTrainHost) autoApprove(id string)               { h.e.autoApprove(id) }
 func (h engineTrainHost) Apply(in core.Input) (any, error)    { return h.e.Apply(in) }
 func (h engineTrainHost) threadLocked(id string) *core.Thread { return h.e.threads[id] }
@@ -349,6 +351,9 @@ func (m *MergeTrain) TrainOnce(ctx context.Context) {
 	}
 	m.nudgeTrainOrder()
 	m.updateStaleBranches(ctx)
+	if m.trainEngine.updateComing() { // the update goes first; the PRs join a train after it
+		return
+	}
 	cands, dirs := m.trainCandidates()
 	m.trainMu.Lock()
 	seen := maps.Clone(m.trainSeen)
@@ -899,4 +904,16 @@ func (m *MergeTrain) trainVouchesLocked(t *core.Thread) []core.Input {
 		}
 	}
 	return out
+}
+
+// trainWork is the train whose gate runs, as work an update waits for
+// (V0.update-waits-for-work).
+func trainWork(m *MergeTrain) (core.HostWork, bool) {
+	m.trainMu.Lock()
+	defer m.trainMu.Unlock()
+	tr := m.trainCur
+	if tr == nil || tr.State == TrainWaiting {
+		return core.HostWork{}, false
+	}
+	return core.HostWork{Kind: core.WorkTrain, What: mergetrain.List(mergetrain.Numbers(tr.Members))}, true
 }

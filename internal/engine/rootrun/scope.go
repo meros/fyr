@@ -103,26 +103,34 @@ func cgroupOwner(path string) int {
 
 // Argv builds the command line that runs argv as root through pkexec, in dir,
 // with this host's PATH (pkexec starts from a minimal environment and its own
-// folder). A wrap (Scope.Wrap) starts pkexec in the owner's user scope first.
-func Argv(dir string, argv []string, env, path string, wrap []string) []string {
+// folder). A wrap (Scope.Wrap) starts pkexec in the owner's user scope first;
+// keeper, when given, is the command that runs pkexec there and outlives fyrd.
+func Argv(dir string, argv []string, env, path string, wrap, keeper []string) []string {
 	var out []string
 	if len(wrap) > 0 {
 		out = append([]string{env}, wrap...)
 	}
+	out = append(out, keeper...)
 	out = append(out, "pkexec", env, "--chdir="+dir, "PATH="+path)
 	return append(out, argv...)
 }
 
-// RootArgv wraps argv to run as root through pkexec in dir using this host's
-// env, PATH, and user scope wrap (or RootWrap when set).
-func (r *Root) RootArgv(dir string, argv []string) []string {
+// wrapNow is the env command and what starts a command in the owner's user
+// scope now (RootWrap when set).
+func (r *Root) wrapNow() (env string, wrap []string) {
 	env, err := exec.LookPath("env")
 	if err != nil {
 		env = "/usr/bin/env"
 	}
-	wrap := ReadScope().Wrap
 	if r.RootWrap != nil {
-		wrap = r.RootWrap()
+		return env, r.RootWrap()
 	}
-	return Argv(dir, argv, env, os.Getenv("PATH"), wrap)
+	return env, ReadScope().Wrap
+}
+
+// RootArgv wraps argv to run as root through pkexec in dir using this host's
+// env, PATH, and user scope wrap (or RootWrap when set); keeper as in Argv.
+func (r *Root) RootArgv(dir string, argv, keeper []string) []string {
+	env, wrap := r.wrapNow()
+	return Argv(dir, argv, env, os.Getenv("PATH"), wrap, keeper)
 }

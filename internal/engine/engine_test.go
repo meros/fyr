@@ -20,6 +20,7 @@ import (
 	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/mcp"
 	"github.com/meros/fyr/internal/provider"
+	"github.com/meros/fyr/internal/roothelper"
 	rnr "github.com/meros/fyr/internal/runner"
 	"github.com/meros/fyr/internal/store"
 	"github.com/meros/fyr/internal/testkit/fakeclaude"
@@ -29,6 +30,9 @@ func TestMain(m *testing.M) {
 	if os.Getenv("FYR_FAKE_CLAUDE") == "1" {
 		fakeclaude.Main()
 		os.Exit(0)
+	}
+	if len(os.Args) == 2 && os.Args[1] == "root-relay" { // a test's RootRelay
+		os.Exit(roothelper.Relay(os.NewFile(4, "root helper"), os.Stdin, os.Stdout))
 	}
 	SerialCheckEveryApply = true
 	code := m.Run()

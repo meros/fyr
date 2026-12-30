@@ -10,6 +10,7 @@ import (
 
 	"github.com/meros/fyr/internal/api"
 	"github.com/meros/fyr/internal/core"
+	"github.com/meros/fyr/internal/keptrun"
 	"github.com/meros/fyr/internal/providerpick"
 	"github.com/meros/fyr/internal/store"
 )
@@ -45,7 +46,9 @@ func (e *Engine) runEffect(threadID string, ef core.Effect) {
 			return // another runner has it, or it ran already
 		}
 	}
+	end := e.beginEffect(threadID, ef, keepsCommand(e, ef))
 	res, later := e.do(threadID, ef)
+	end()
 	if later {
 		e.st.MoveEffect(ef.ID, store.EffectStarted, store.EffectLater, nil)
 		return
@@ -53,13 +56,22 @@ func (e *Engine) runEffect(threadID string, ef core.Effect) {
 	if res == nil {
 		return
 	}
+	finishEffect(e, threadID, ef, *res)
+}
+
+// finishEffect stores a performed effect's result and lands it.
+func finishEffect(e *Engine, threadID string, ef core.Effect, res core.EffectResult) {
 	if ef.Durable() {
 		// A restart in between landed it as lost: its result is not landed twice.
-		if won, _ := e.st.MoveEffect(ef.ID, store.EffectStarted, store.EffectFinished, res); !won {
+		won, err := e.st.MoveEffect(ef.ID, store.EffectStarted, store.EffectFinished, res)
+		if err == nil && ef.Kind == core.EffectScript {
+			e.Commands.Forget(ef.ID)
+		}
+		if !won {
 			return
 		}
 	}
-	e.land(threadID, *res)
+	e.land(threadID, res)
 }
 
 // land applies an effect's result through the path.
@@ -97,6 +109,9 @@ func (e *Engine) do(threadID string, ef core.Effect) (*core.EffectResult, bool) 
 		return res(true, 0, "Started thread "+r.ThreadID+"."), false
 	case core.EffectScript:
 		out, exit, err := e.runPress(threadID, ef) // streamed, stoppable, root through pkexec
+		if errors.Is(err, keptrun.ErrDetached) {
+			return nil, false // it stays started: the next fyrd follows it (ResumeEffects)
+		}
 		// decision 0053: a command may have merged or pushed
 		// a branch, and no agent run follows a Run card that settles: read
 		// git now, so its result reduces with what git shows.
@@ -258,8 +273,9 @@ func (e *Engine) Report(threadID string, req core.EffectReq, allowed, ok bool, t
 }
 
 // ResumeEffects finishes the durable effects the last run of the host left
-// (at most once): a pending one runs now; one that had started is not run
-// again and lands as lost; a finished one's stored result lands; one that
+// (at most once): a pending one runs now; a command that went on over the
+// restart is followed to its end (V0.update-waits-for-work); another that had
+// started is not run again and lands as lost; a finished one's stored result lands; one that
 // reports later waits for its reporter. It also starts the other effects
 // Load's restart reduces returned. Call it once, after Load, with the
 // runners set.
@@ -277,6 +293,11 @@ func (e *Engine) ResumeEffects() error {
 	if err != nil {
 		return err
 	}
+	kept := map[string]bool{}
+	for _, s := range open {
+		kept[s.ID] = true
+	}
+	e.Commands.Sweep(kept)
 	for _, s := range open {
 		var ef core.Effect
 		if err := json.Unmarshal(s.Data, &ef); err != nil {
@@ -287,6 +308,9 @@ func (e *Engine) ResumeEffects() error {
 		case store.EffectPending:
 			e.start(s.Thread, []core.Effect{ef})
 		case store.EffectStarted:
+			if adoptCommand(e, s.Thread, ef) {
+				continue
+			}
 			r := core.EffectResult{Effect: ef, Exit: -1, Text: core.LostText}
 			e.st.MoveEffect(s.ID, store.EffectStarted, store.EffectFinished, r)
 			e.land(s.Thread, r)
@@ -297,6 +321,7 @@ func (e *Engine) ResumeEffects() error {
 				continue
 			}
 			e.land(s.Thread, r)
+			e.Commands.Forget(s.ID)
 		}
 	}
 	return nil

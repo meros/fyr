@@ -151,6 +151,8 @@ export interface CommandsSlice {
   commands: ThreadCommands;
   actions: LeavingActions;
   projectActions: ProjectActions;
+  /** V0.83: Restart now, after its confirmation */
+  restartNow: () => void;
 }
 
 /** The inbox: its sections and rows, the search, the list's own state, and the round. */
@@ -196,7 +198,7 @@ export const useOpen = (): OpenThread => need(useContext(OpenContext), "useOpen"
 /** Provides each slice of `value` under its own context. */
 export function ShellProvider({ value: v, children }: { value: ShellSlices; children?: ComponentChildren }) {
   const view: ViewSlice = { store: v.store, profiles: v.profiles, now: v.now, allProjects: v.allProjects, allHosts: v.allHosts, shownHere: v.shownHere, filters: v.filters, device: v.device, onRetry: v.onRetry };
-  const commands: CommandsSlice = { commands: v.commands, actions: v.actions, projectActions: v.projectActions };
+  const commands: CommandsSlice = { commands: v.commands, actions: v.actions, projectActions: v.projectActions, restartNow: v.restartNow };
   const inbox: InboxSlice = { inbox: v.inbox, list: v.list, round: v.round };
   return (
     <ViewContext.Provider value={view}>

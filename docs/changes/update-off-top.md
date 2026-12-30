@@ -2,6 +2,8 @@
 
 → V0.39, V0.118, V0.83, V0.train-home. *Amends V0.118 (1) and (2) (where the status sits) and the #85 check (the dismissed result it tests is a failure now).*
 
+*Amended by V0.update-waits-for-work: an update that waits for Fyr's own work is the quiet mark too, with Restart now under it.*
+
 The top of the window had grown to four lines that could all show at once (freeze, a host's stall, the update, the merge train), and most said something that needed nothing from the owner. The rule for the top of the window is now: **a line there only when it needs the owner's press or something is broken.** The freeze line (Thaw) and the stall line fit and stay; V0.train-home moved the merge train to the Changes board. This entry applies the rule to the update status.
 
 (1) **On top.** The update's line (`DeployBanner`, `web/src/deploy-ui.tsx`) shows only for a failure (red, Details, ×, dismissed until the next result, #85) and while the update waits for running threads with **Restart now** (V0.83: phase `drain`, a blocking thread, the host live). It keeps V0.118's place and rules: in the layout, never over a control, one line that a press opens. `deployOnTop` (`web/src/deploy.ts`) says which.
