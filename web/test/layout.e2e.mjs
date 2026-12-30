@@ -10924,7 +10924,7 @@ section("V0.workspace-stacks-ui", async (h) => {
       await clickBtn(".ws-ship", "Cancel");
       await waitFor("!document.querySelector('.ws-ship')", { what: `Ship sheet closed on ${label}` });
 
-      // 5. Details tab: attached Stack card, detach reveals Save as stack… overlay pre-filled with EnvSlugs.
+      // 5. Details tab: attached Stack card, detach reveals Save as stack… overlay with the folder names folded.
       await clickBtn(".gl-tabs", "Details");
       await waitFor("!!document.querySelector('.ws-stk-card')", { what: `Details tab Stack card on ${label}` });
       await clickBtn(".ws-stk-card", "Detach");
@@ -10932,7 +10932,23 @@ section("V0.workspace-stacks-ui", async (h) => {
       await clickBtn(".gl-b", "Save as stack");
       await waitFor("!!document.querySelector('.ws-savestk')", { what: `Save as stack overlay on ${label}` });
       const saveInfo = await evaluate("({ text: document.querySelector('.ws-savestk').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
-      check(saveInfo.text.includes("FYR_WS_DIR_ACME_WEB") && saveInfo.text.includes("FYR_WS_DIR_ACME_OPS") && saveInfo.wide <= 1, `V0.workspace-stacks-ui ${label} Save as stack overlay: ${JSON.stringify({ wide: saveInfo.wide })}`);
+      check(saveInfo.text.includes("A workspace works without one") && !saveInfo.text.includes("FYR_WS_") && saveInfo.wide <= 1, `V0.stack-explains-itself ${label} Save as stack, no command: ${JSON.stringify(saveInfo)}`);
+      // V0.stack-explains-itself: typing a command opens the folder names below it; nothing the owner types in moves,
+      // and the name field holds a long name on the narrowest phone.
+      const typed = await evaluate(`(async () => {
+        const ta = document.querySelector('.ws-stk-cmd');
+        ta.focus();
+        const top = ta.getBoundingClientRect().top;
+        ta.value = 'x';
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const inputs = [...document.querySelectorAll('.stk-nm-in')];
+        return { text: document.querySelector('.ws-savestk').textContent, order: !!inputs[0] && ta.getBoundingClientRect().bottom < inputs[0].getBoundingClientRect().top, focus: document.activeElement === ta, top0: top, top1: ta.getBoundingClientRect().top, field: Math.min(...inputs.map((i) => i.clientWidth)), wide: document.documentElement.scrollWidth - innerWidth };
+      })()`);
+      check(
+        typed.text.includes("FYR_WS_DIR_ACME_WEB") && typed.text.includes("FYR_WS_DIR_ACME_OPS") && typed.order && typed.focus && typed.field >= 250 && typed.wide <= 1,
+        `V0.stack-explains-itself ${label} Save as stack, with a command: ${JSON.stringify(typed)}`,
+      );
     }
   } catch (e) {
     failures.push(`V0.workspace-stacks-ui: ${e.message}`);

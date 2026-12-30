@@ -20,8 +20,13 @@ import {
   hostDisplayName,
   stackNameError,
   stackNotesError,
+  rollbackCommandHelp,
+  stackNameProblems,
+  stackNamesOpen,
   stackProjectsError,
+  stackSampleCommand,
   stackSummary,
+  tryCommandHelp,
   suggestEnvSlug,
   validEnvSlug,
   type Stack,
@@ -76,7 +81,7 @@ const STACK: Stack = {
     { projectId: `${H1}/p_wm`, envSlug: "ACME_WM" },
     { projectId: `${H1}/p_bar`, envSlug: "ACME_BAR" },
   ],
-  tryCmd: "CARGO_TARGET_DIR=$FYR_WS_CACHE_DIR/cargo ./scripts/try.sh",
+  tryCmd: 'cd "$FYR_WS_DIR_ACME_WM" && ./scripts/try.sh',
   tryAllowed: true,
   rollbackCmd: "./scripts/rollback.sh",
   rollbackAllowed: true,
@@ -275,8 +280,8 @@ test("SaveStackOverlay pre-fills ws.Projects with auto-suggested EnvSlugs and op
       onSave: async (args) => (saved.push(args), null),
     }),
     (m) => {
-      assert.match(m.text(), /FYR_WS_DIR_ACME_WM/);
-      assert.match(m.text(), /FYR_WS_DIR_ACME_BAR/);
+      assert.match(m.text(), /A workspace works without one/);
+      assert.doesNotMatch(m.text(), /FYR_WS_/, "the folder names are folded while no command is typed");
       const nameInput = m.one('input[aria-label="Stack name"]') as unknown as { value: string };
       assert.equal(nameInput.value, "acme-wm + acme-bar");
       const saveBtn = m.all("button").find((b) => b.text.includes("Save & attach stack"));
@@ -294,6 +299,89 @@ test("SaveStackOverlay pre-fills ws.Projects with auto-suggested EnvSlugs and op
     tryCmd: "",
     allowTry: false,
   });
+});
+
+// ---- V0.stack-explains-itself ----
+
+const foldBtn = (m: { all(q: string): unknown[] }) => (m.all("button") as { text: string; getAttribute(n: string): string | null }[]).find((b) => b.text.includes("Folder names for the commands"))!;
+
+test("V0.stack-explains-itself: the folder names open for a command, as pressed, and always for an error", () => {
+  assert.equal(stackNamesOpen(false, false, null), false);
+  assert.equal(stackNamesOpen(false, true, null), true);
+  assert.equal(stackNamesOpen(false, true, false), false, "the owner may fold them with a command typed");
+  assert.equal(stackNamesOpen(false, false, true), true);
+  assert.equal(stackNamesOpen(true, false, false), true, "an error is never hidden");
+  const item = (envSlug: string) => ({ projectId: envSlug, envSlug });
+  assert.deepEqual(stackNameProblems([item("A"), item("B")]), [null, null]);
+  const p = stackNameProblems([item("A"), item("1X"), item("A"), item("")]);
+  assert.match(p[0]!, /Two projects are named A/);
+  assert.match(p[1]!, /Start with a letter/);
+  assert.match(p[2]!, /Two projects are named A/);
+  assert.match(p[3]!, /Give it a name/);
+});
+
+test("V0.stack-explains-itself: the help names the folder a command starts in, and the sample goes to the copy", () => {
+  assert.match(tryCommandHelp(STACK.projects, PROJECTS), /runs this in the normal folder of acme-wm, the first project\. It needs your permission/);
+  assert.match(rollbackCommandHelp([], PROJECTS), /runs in the normal folder of the first project/);
+  assert.equal(stackSampleCommand(STACK.projects, "./scripts/try.sh"), 'cd "$FYR_WS_DIR_ACME_WM" && ./scripts/try.sh');
+  assert.equal(stackSampleCommand([], "./x.sh"), 'cd "$FYR_WS_DIR_NAME" && ./x.sh');
+});
+
+test("V0.stack-explains-itself: Save as stack folds the names, opens them for a command, and keeps an error in sight", () => {
+  withMount(h(SaveStackOverlay, { g: makeGoal({ stackId: undefined }), projects: PROJECTS, onClose: () => {}, onSave: async () => null }), (m) => {
+    assert.equal(foldBtn(m).getAttribute("aria-expanded"), "false");
+    assert.doesNotMatch(m.text(), /slug|\benv\b|environment/i);
+    const cmd = m.one("textarea") as unknown as { value: string };
+    cmd.value = "./try.sh";
+    m.fire("textarea", "input");
+    assert.equal(foldBtn(m).getAttribute("aria-expanded"), "true");
+    assert.match(m.text(), /\$FYR_WS_DIR_ACME_BAR is the combined copy of acme-bar, or its normal folder when nothing changed there/);
+    assert.doesNotMatch(m.text(), /slug|\benv\b|environment/i);
+
+    const q = 'input[aria-label="Folder name for acme-bar"]';
+    const field = m.one(q) as unknown as { value: string };
+    field.value = "acme_wm";
+    m.fire(q, "input");
+    assert.match(m.text(), /Two projects are named ACME_WM/);
+    cmd.value = "";
+    m.fire("textarea", "input");
+    m.fire(foldBtn(m) as never, "click");
+    assert.equal(foldBtn(m).getAttribute("aria-expanded"), "true", "it does not close over an error");
+    field.value = "ACME_BAR";
+    m.fire(q, "input");
+    assert.equal(foldBtn(m).getAttribute("aria-expanded"), "true", "it stays while the owner types in it");
+    m.fire(foldBtn(m) as never, "click");
+    assert.equal(foldBtn(m).getAttribute("aria-expanded"), "false");
+  });
+});
+
+test("V0.stack-explains-itself: a stack with no command shows its names folded, and a changed name has its own Save", () => {
+  const { tryCmd: _t, rollbackCmd: _r, ...plain } = STACK;
+  const updates: Record<string, unknown>[] = [];
+  withMount(
+    h(
+      SetContext.Provider,
+      { value: { readOnly: false, saved: () => {} } },
+      h(StackPage, {
+        stack: plain,
+        projects: PROJECTS,
+        hosts: HOSTS,
+        actions: { create: async () => ({ error: null }), update: async (_h, a) => (updates.push(a), null), delete: async () => null },
+        onDeleted: () => {},
+      }),
+    ),
+    (m) => {
+      assert.equal(foldBtn(m).getAttribute("aria-expanded"), "false");
+      assert.doesNotMatch(m.text(), /slug|\benv\b|environment/i);
+      m.fire(foldBtn(m) as never, "click");
+      const q = 'input[aria-label="Folder name for acme-bar"]';
+      (m.one(q) as unknown as { value: string }).value = "BAR";
+      m.fire(q, "input");
+      assert.ok(!m.all("button").some((b) => b.text.includes("Save projects")));
+      m.fire(m.all("button").find((b) => b.text.includes("Save names"))!, "click");
+      assert.deepEqual((updates[0].projects as { envSlug: string }[]).map((x) => x.envSlug), ["ACME_WM", "BAR"]);
+    },
+  );
 });
 
 // ---- 4. Saved Stacks in New → Workspace ----

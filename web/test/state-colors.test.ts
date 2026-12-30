@@ -68,7 +68,7 @@ const FAILED = [
   ":is(.pr,.chip.pr,.m-chip.prc).fail", ".st-off .st-ch", ".bdqp.fail",
   ".st-pbm.bad" /* V0.playbook-surface: a broken or doubted playbook probe on Status */,
   ".pbcard-e" /* V0.playbook-surface: a failed update on an inline playbook card */,
-  ".ws-try-fail", ".ws-err", ".ws-slug-in.bad", '.stk-slug-in[aria-invalid="true"]' /* V0.workspace-stacks-ui: failed try run, error note, and invalid EnvSlug field */,
+  ".ws-try-fail", ".ws-err", '.stk-nm-in[aria-invalid="true"]', ".stk-nm-e" /* V0.workspace-stacks-ui, V0.stack-explains-itself: failed try run, error note, and a wrong folder name with its error */,
 ];
 /** a press that destroys or removes, and a diff's removed lines: red by convention, not a state */
 const DESTROYS = [

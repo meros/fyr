@@ -141,13 +141,10 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .ws-stk-card-a{display:flex;align-items:center;gap:4px;flex:none}
 /* Save as stack & Ship overlays */
 .ws-fld{display:flex;flex-direction:column;gap:4px;font:var(--t-meta-strong);color:var(--ink-muted);min-width:0}
-.ws-stk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.ws-stk-item{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--surface)}
-.ws-stk-row{display:flex;align-items:center;gap:8px;min-width:0}
+.ws-fld-d{font:var(--t-meta);color:var(--ink-muted);overflow-wrap:anywhere}
+.ws-stk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ws-stk-row{display:flex;align-items:center;gap:8px;min-width:0;min-height:28px}
 .ws-stk-row b{flex:1;min-width:0;font:var(--t-label);color:var(--ink)}
-.ws-slug-in{width:130px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:var(--ui-radius-xs);background:var(--raised);color:var(--ink);font:var(--t-mono-s)}
-.ws-slug-in.bad{border-color:var(--signal-ink)}
-.ws-stk-env{font:var(--t-mono-s);color:var(--ink-muted);padding-left:24px;overflow-wrap:anywhere}
 .ws-stk-cmd{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius-s);background:var(--raised);color:var(--ink);font:var(--t-mono-s);resize:vertical}
 .ws-ship-r{display:flex;align-items:center;gap:8px;min-width:0;border-bottom:1px solid var(--line)}
 .ws-ship-r:last-child{border-bottom:0}
@@ -241,7 +238,6 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gk.phone .gk-r{min-height:48px}
 .gk.phone .gk-f{flex-wrap:wrap}
 .gk.phone .gk-f .ui-btn{flex:1;min-height:48px}
-.gk.phone .ws-slug-in{height:44px;font-size:var(--fs-16)}
 .gk.phone .ws-stk-cmd{font-size:var(--fs-16)}
 .gl.phone .ws-try-x{width:44px;height:44px}
 .gl.phone .ws-try-lnk{min-height:44px;display:inline-flex;align-items:center}

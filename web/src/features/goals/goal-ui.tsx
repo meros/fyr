@@ -1016,7 +1016,7 @@ export function GoalMenu({ g, onRename, onAddPoint, onSaveStack }: { g: Goal; on
     { id: "rename", label: "Rename…" },
     ...(!g.finishedAt && !g.points.length && onAddPoint ? [{ id: "addPoint", label: "Add point", hint: "Track a “done when” checklist" }] : []),
     ...(!g.finishedAt && canWs && g.projects.length >= 2 && !g.stackId && onSaveStack
-      ? [{ id: "saveStack", label: "Save as stack…", hint: "Reuse these projects with Try and ship order" }]
+      ? [{ id: "saveStack", label: "Save as stack…", hint: "Use these projects again in other workspaces" }]
       : []),
     ...goalMenuEntries(g, "page"),
   ];

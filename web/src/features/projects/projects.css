@@ -260,3 +260,20 @@ button.pbp{cursor:pointer}
 .pbcard-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 .pbcard-e{font:var(--t-meta);color:var(--signal-ink)}
 .pbthread.phone .pbcard-open{min-height:44px;display:inline-flex;align-items:center} /* touch target */
+
+/* V0.stack-explains-itself: the folder names of a stack's commands, in Save as stack and in Settings */
+.stk-nms{width:100%;font:var(--t-meta);color:var(--ink-muted)}
+.stk-nms > .ui-disc-btn{justify-content:space-between;gap:12px;min-height:44px}
+.stk-nms-s{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stk-nms-s b{font:var(--t-label);color:var(--ink)}
+.stk-nms-l{list-style:none;margin:0;padding:8px 0 0;display:flex;flex-direction:column;gap:16px}
+.stk-nms-l li{display:flex;flex-direction:column;gap:4px;min-width:0}
+.stk-nm-p{display:flex;align-items:center;gap:8px;min-width:0}
+.stk-nm-p b{min-width:0;font:var(--t-label);color:var(--ink)}
+.stk-nm-in{width:100%;max-width:420px;box-sizing:border-box;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:var(--ui-radius-xs);background:var(--raised);color:var(--ink);font:var(--t-mono-s)}
+.stk-nm-in[aria-invalid="true"]{border-color:var(--signal-ink)}
+.stk-nm-e{color:var(--signal-ink)}
+.stk-nm-d,.stk-nm-more{overflow-wrap:anywhere}
+.stk-nms code{font:var(--t-mono-s);color:var(--ink)}
+.stk-nm-more{margin:16px 0 0}
+.stk-nms.phone .stk-nm-in{height:44px;max-width:none;font-size:var(--fs-16)}

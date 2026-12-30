@@ -47,7 +47,45 @@ export function validEnvSlug(s: string): boolean {
 
 /** Exported shell variable name for a StackProject's EnvSlug (paths are passed exclusively via exec.Cmd.Env). */
 export function envVarName(slug: string): string {
-  return `FYR_WS_DIR_${slug || "<SLUG>"}`;
+  return `FYR_WS_DIR_${slug || "…"}`;
+}
+
+/** V0.stack-explains-itself: what a stack is for, the same words wherever one is made. */
+export const STACK_INTRO = "A stack saves a list of projects for other workspaces. A workspace works without one.";
+
+/** What is wrong with each project's folder name, in the order of items; null when it is fine. */
+export function stackNameProblems(items: readonly StackProject[]): (string | null)[] {
+  const slugs = items.map((it) => it.envSlug.trim());
+  return slugs.map((s) => {
+    if (!s) return "Give it a name.";
+    if (!validEnvSlug(s)) return "Start with a letter, then use only A–Z, 0–9 and _.";
+    return slugs.filter((x) => x === s).length > 1 ? `Two projects are named ${s}. Change one.` : null;
+  });
+}
+
+/** Whether the folder names show: always when one is wrong, else as the owner pressed, else when a command is typed. */
+export function stackNamesOpen(bad: boolean, hasCommand: boolean, pressed: boolean | null): boolean {
+  return bad || (pressed ?? hasCommand);
+}
+
+/** The project whose normal folder a stack's commands start in, by name (workspace_try.go: the first of the stack). */
+function startsIn(items: readonly StackProject[], projects: readonly Project[]): string {
+  const [first] = stackProjectNames({ projects: items.slice(0, 1) }, projects);
+  return first ? `the normal folder of ${first}, the first project` : "the normal folder of the first project";
+}
+
+export function tryCommandHelp(items: readonly StackProject[], projects: readonly Project[]): string {
+  return `Try combines each project’s unfinished branches in a copy, then runs this in ${startsIn(items, projects)}. It needs your permission first.`;
+}
+
+export function rollbackCommandHelp(items: readonly StackProject[], projects: readonly Project[]): string {
+  return `Undoes a Try. It runs in ${startsIn(items, projects)}, and needs your permission first.`;
+}
+
+/** A sample command that runs the changed script: it goes to the first project's combined copy, not its normal folder. */
+export function stackSampleCommand(items: readonly StackProject[], script: string): string {
+  const slug = items[0]?.envSlug.trim() ?? "";
+  return `cd "$${envVarName(validEnvSlug(slug) ? slug : "NAME")}" && ${script}`;
 }
 
 /** Derive a valid, unique shell-safe EnvSlug (^[A-Z][A-Z0-9_]*$) from a project name, matching internal/core/stack.go. */
@@ -116,8 +154,8 @@ export function stackProjectsError(items: readonly StackProject[]): string | nul
     if (!pid) return "Each stack project needs a project.";
     if (seenProj.has(pid)) return "Each project can appear only once in a stack.";
     seenProj.add(pid);
-    if (!validEnvSlug(slug)) return `Env slug “${slug || "(empty)"}” must start with A–Z and use only A–Z, 0–9, and _.`;
-    if (seenSlug.has(slug)) return `Duplicate env slug “${slug}”.`;
+    if (!validEnvSlug(slug)) return slug ? `The folder name “${slug}” must start with a letter and use only A–Z, 0–9 and _.` : "Each project needs a folder name.";
+    if (seenSlug.has(slug)) return `Two projects have the folder name “${slug}”.`;
     seenSlug.add(slug);
   }
   return null;

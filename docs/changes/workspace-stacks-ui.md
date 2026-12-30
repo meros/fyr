@@ -1,5 +1,7 @@
 # V0.workspace-stacks-ui: frontend Stacks Settings UI, `Save as stack…`, `Try`/`Live on <host>`/`Rollback`, selective `Ship` sheet, and `CondAfter` dependency badges
 
+*Amended by V0.stack-explains-itself: the folder names (`EnvSlug`) are folded below the commands, and the screens say what a stack is for.*
+
 Implements Phase 5b (frontend) of decision 0054 (`docs/decisions/0054-workspaces-and-stacks.md`) across desktop and phone in sync (`SPEC 13.6b`, `13.8`, `U26`).
 
 **Situations addressed (`docs/INFORMATION.md`):**
