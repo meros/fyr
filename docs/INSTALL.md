@@ -128,13 +128,28 @@ A version is a release named `vX.Y.Z` (V0.versioned-releases); `vX.Y.Z-rc.N` is 
 
 **Install a version:** `scripts/install-linux.sh --version v1.2.3` (or `install-macos.sh`). Without `--channel`, the install is then pinned to it; `--version v1.2.3 --channel stable` installs it and follows stable from there. Add `--print` to see what it would do. On a host that is already installed you can also set the key and press Update now.
 
-**Switch channels:** set `"updateChannel"` in `~/.config/fyr/config.json` and restart Fyr (`systemctl restart fyr`, or on a Mac `launchctl kickstart -k gui/$(id -u)/fyr.agent` for Fyr.app, `gui/$(id -u)/app.fyr.fyrd` for a script install), or run the install script again with `--channel stable` or `--channel main`. A host that moves from `main` to `stable` goes to the newest version at its next check, even though that is older than the main build it ran (as when `deployable` is moved back); the version's smoke test runs on a copy of your data first, and if it cannot open it the host stays where it is and says so in Settings → Hosts → that host → Updates. The NixOS module has no option for the key yet (#624): a NixOS host follows `main`.
+**Switch channels:** set `"updateChannel"` in `~/.config/fyr/config.json` and restart Fyr (`systemctl restart fyr`, or on a Mac `launchctl kickstart -k gui/$(id -u)/fyr.agent` for Fyr.app, `gui/$(id -u)/app.fyr.fyrd` for a script install), or run the install script again with `--channel stable` or `--channel main`. A host that moves from `main` to `stable` goes to the newest version at its next check, even though that is older than the main build it ran (as when `deployable` is moved back); the version's smoke test runs on a copy of your data first, and if it cannot open it the host stays where it is and says so in Settings → Hosts → that host → Updates.
+
+**On NixOS** the module writes the config, so set the channel there and rebuild; the switch restarts fyrd on the new channel and the agents keep running:
+
+```nix
+services.fyr.updateChannel = "stable"; # or "main" (also when unset), or a version such as "v1.2.3"
+```
+
+A value fyrd would not take fails the rebuild. `services.fyr.package` is only the build Fyr starts with when no update is installed: once auto-update has installed a release, the host runs that release, and a newer or a pinned package does not replace it. To hold a host on one version, set `updateChannel` to it.
+
+**While no stable version is published,** a host on `stable` stays on the build it runs, logs that there is none yet and looks again every hour.
 
 **Cut a version** (the repository's owner): tag a commit of `main` and push the tag, `git tag v1.2.3 <sha> && git push origin v1.2.3`, or run `gh workflow run test.yml -f version=v1.2.3 -f commit=<sha>`. CI runs the gate on that commit, builds it with the version in the binaries, signs it and publishes the release `v1.2.3` with the commits since the previous version as its notes; a `-rc.N` version is published as a prerelease.
 
 **No `gh` needed** (V0.release-without-gh). The installs and the updater read a public release repo over plain HTTPS: the tag with `git ls-remote`, a release's files from their download URLs (`https://github.com/<repo>/releases/download/build-<sha12>/…`), and the compares (how far behind, the changelog) from GitHub's REST API without a login. GitHub allows 60 such calls an hour per address without a login; the updater spends a few per new release, asks again with the answer's ETag, and when GitHub says the limit is spent waits until its reset without asking. A token (`GH_TOKEN` or `GITHUB_TOKEN` in `github.env`, else `gh auth token` when `gh` is installed) is sent to the API only: it raises the limit and reads a private fork's releases. The first install checks the sums over HTTPS; the running fyrd checks every later release's signature.
 
-**A fork** that publishes its own releases sets `updateRepo` to its repository and `updateKey` to the public half of its own key (`go run ./cmd/fyrrelease keygen` makes a pair; the private half is `FYR_RELEASE_KEY` in `.github/workflows/test.yml`). `go run ./cmd/fyrrelease verify DIR KEY` checks a downloaded release against it. The install scripts take the repo from `FYR_REPO`.
+**A fork** that publishes its own releases sets `updateRepo` to its repository and `updateKey` to the public half of its own key (`go run ./cmd/fyrrelease keygen` makes a pair; the private half is `FYR_RELEASE_KEY` in `.github/workflows/test.yml`). `go run ./cmd/fyrrelease verify DIR KEY` checks a downloaded release against it. The install scripts take the repo from `FYR_REPO`. With `updateRepo` alone, the fork's releases do not verify against the built-in key, and the host stays on the build it runs. On NixOS (the key is the public half; the config is in the world-readable Nix store):
+
+```nix
+services.fyr.updateRepo = "acme/fyr";
+services.fyr.updateKey = "<the line keygen prints after public:>";
+```
 
 To stop a bad release on every host, move the tag back: `git push -f origin <sha>:refs/tags/deployable`.
 
