@@ -18,9 +18,42 @@ import (
 
 const slice = "fyr.slice/fyr-agents.slice"
 
+// callLog holds the systemctl calls of a fake host. A lock on every read too:
+// Tree.reweight writes from a goroutine of its own.
+type callLog struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (c *callLog) add(s string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lines = append(c.lines, s)
+}
+
+func (c *callLog) all() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.lines)
+}
+
+func (c *callLog) last() string {
+	a := c.all()
+	if len(a) == 0 {
+		return ""
+	}
+	return a[len(a)-1]
+}
+
+func (c *callLog) reset() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lines = nil
+}
+
 // scopeFS is a host with the module's slice: fyrd's unit is not delegated
 // (no controllers to split), and the probe lands in the slice.
-func scopeFS(t *testing.T, delegated bool) (Options, *logs, *[]string) {
+func scopeFS(t *testing.T, delegated bool) (Options, *logs, *callLog) {
 	t.Helper()
 	o, l := fakeFS(t, "0::/"+unit+"\n")
 	if !delegated {
@@ -36,12 +69,9 @@ func scopeFS(t *testing.T, delegated bool) (Options, *logs, *[]string) {
 		unit := strings.TrimPrefix(prefix[slices.IndexFunc(prefix, func(a string) bool { return strings.HasPrefix(a, "--unit=") })], "--unit=")
 		return "/" + slice + "/" + unit, "0", nil
 	}
-	var mu sync.Mutex
-	calls := &[]string{}
+	calls := &callLog{}
 	o.ScopeExec = func(name string, args ...string) error {
-		mu.Lock()
-		defer mu.Unlock()
-		*calls = append(*calls, name+" "+strings.Join(args, " "))
+		calls.add(name + " " + strings.Join(args, " "))
 		return nil
 	}
 	return o, l, calls
@@ -243,25 +273,25 @@ func TestAgentsUnitScopeWeightsGoThroughSystemctl(t *testing.T) {
 	tr.Focus("dev", "t_a", time.Now())
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		if got := strings.Join(*calls, "\n"); strings.Contains(got, "set-property --runtime fyr-agent-t_a.scope CPUWeight="+focusWeight) {
+		if got := strings.Join(calls.all(), "\n"); strings.Contains(got, "set-property --runtime fyr-agent-t_a.scope CPUWeight="+focusWeight) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("calls %q", *calls)
+			t.Fatalf("calls %q", calls.all())
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	if err := tr.setAttr(filepath.Join(o.FS, slice, "fyr-agent-t_a.scope"), "memory.high", "max"); err != nil {
 		t.Fatal(err)
 	}
-	if got := (*calls)[len(*calls)-1]; !strings.HasSuffix(got, "fyr-agent-t_a.scope MemoryHigh=infinity") || !strings.HasPrefix(got, "/run/sw/bin/systemctl ") {
+	if got := calls.last(); !strings.HasSuffix(got, "fyr-agent-t_a.scope MemoryHigh=infinity") || !strings.HasPrefix(got, "/run/sw/bin/systemctl ") {
 		t.Fatalf("call %q", got)
 	}
 	// job/ inside the scope is fyrd's own: written directly.
 	job := filepath.Join(o.FS, slice, "fyr-agent-t_a.scope", JobDir)
 	os.MkdirAll(job, 0o755)
-	n := len(*calls)
-	if err := tr.setAttr(job, "memory.high", "1000"); err != nil || len(*calls) != n || read(t, filepath.Join(job, "memory.high")) != "1000" {
-		t.Fatalf("job write: %v %d", err, len(*calls))
+	n := len(calls.all())
+	if err := tr.setAttr(job, "memory.high", "1000"); err != nil || len(calls.all()) != n || read(t, filepath.Join(job, "memory.high")) != "1000" {
+		t.Fatalf("job write: %v %d", err, len(calls.all()))
 	}
 }

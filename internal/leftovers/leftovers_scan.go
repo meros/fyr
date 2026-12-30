@@ -20,8 +20,9 @@ func readP(proc string, pid int, boot time.Time) (pinfo, bool) {
 	if !ok || st.Zombie() {
 		return pinfo{}, false
 	}
+	argv, full := procfs.ReadArgv(proc, pid)
 	return pinfo{pid: pid, ppid: st.PPID, start: st.Start, at: boot.Add(time.Duration(st.Start) * time.Second / cgroup.ClkTck),
-		rss: cgroup.ReadRSS(proc, pid), argv: procfs.Argv(proc, pid)}, true
+		rss: cgroup.ReadRSS(proc, pid), argv: argv, unread: !full}, true
 }
 
 // ScanLeftovers reads every thread's cgroup under agents/ and returns its
@@ -102,6 +103,7 @@ func rootsOf(thread string, table map[int]pinfo, cli int) []Leftover {
 			l.pids = append(l.pids, q)
 			l.starts[q] = x.start
 			l.RSS += x.rss
+			l.unread = l.unread || x.unread
 			if until == 0 {
 				if d := timeoutOf(x.argv); d > 0 {
 					until, untilFrom = d, x.at

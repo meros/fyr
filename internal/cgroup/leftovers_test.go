@@ -29,7 +29,7 @@ func orphan(t *testing.T, script string) int {
 	pid, _ := strconv.Atoi(strings.TrimSpace(string(out)))
 	t.Cleanup(func() { killTree(pid) })
 	prog := strings.Fields(script)[0]
-	waitFor(t, func() bool { a := procfs.Argv("/proc", pid); return len(a) > 0 && a[0] == prog })
+	waitFor(t, func() bool { a, full := procfs.ReadArgv("/proc", pid); return full && a[0] == prog })
 	return pid
 }
 

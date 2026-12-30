@@ -14,7 +14,7 @@ import (
 
 // scopeTree is a scope layout tree with testBudget, its log and its
 // systemctl calls.
-func scopeTree(t *testing.T) (*Tree, string, *[]string, *[]string) {
+func scopeTree(t *testing.T) (*Tree, string, *callLog, *[]string) {
 	t.Helper()
 	o, _, calls := scopeFS(t, false)
 	agents := filepath.Join(o.FS, slice)
@@ -77,11 +77,11 @@ func TestBudgetEndedScopeIsNotLimited(t *testing.T) {
 	runScope(t, filepath.Join(agents, "fyr-agent-t_b.scope"), 100)
 	runScope(t, filepath.Join(agents, "fyr-agent-t_c.scope"), 100)
 	tr.ApplyThreadBudget(nil)
-	if got := highCalls(*calls, "fyr-agent-t_a.scope"); len(got) != 0 {
+	if got := highCalls(calls.all(), "fyr-agent-t_a.scope"); len(got) != 0 {
 		t.Fatalf("an empty cgroup was limited: %q (%q)", got, *lines)
 	}
 	// The one that ended does not divide the share either.
-	if got := highCalls(*calls, "fyr-agent-t_b.scope"); len(got) != 1 || !strings.HasSuffix(got[0], "="+pages(testBudget/2)) {
+	if got := highCalls(calls.all(), "fyr-agent-t_b.scope"); len(got) != 1 || !strings.HasSuffix(got[0], "="+pages(testBudget/2)) {
 		t.Fatalf("t_b %q", got)
 	}
 }
@@ -95,7 +95,7 @@ func TestBudgetEndedScopeOfASlotHolderStillCounts(t *testing.T) {
 	endScope(t, left)
 	runScope(t, filepath.Join(agents, "fyr-agent-t_b.scope"), 100)
 	tr.ApplyThreadBudget(map[string]bool{"t_a": true})
-	if got := highCalls(*calls, "fyr-agent-t_b.scope"); len(got) != 1 || !strings.HasSuffix(got[0], "="+pages(testBudget/2)) {
+	if got := highCalls(calls.all(), "fyr-agent-t_b.scope"); len(got) != 1 || !strings.HasSuffix(got[0], "="+pages(testBudget/2)) {
 		t.Fatalf("t_b %q", got)
 	}
 }
@@ -113,7 +113,7 @@ func TestBudgetANewScopeGetsItsLimitThoughTheShareIsTheSame(t *testing.T) {
 			runScope(t, old, 100)
 			runScope(t, filepath.Join(agents, "fyr-agent-t_b.scope"), 100)
 			tr.ApplyThreadBudget(nil)
-			if got := highCalls(*calls, "fyr-agent-t_a.scope"); len(got) != 1 {
+			if got := highCalls(calls.all(), "fyr-agent-t_a.scope"); len(got) != 1 {
 				t.Fatalf("first scope: %q", got)
 			}
 			endScope(t, old)
@@ -123,14 +123,14 @@ func TestBudgetANewScopeGetsItsLimitThoughTheShareIsTheSame(t *testing.T) {
 				}
 			}
 			runScope(t, filepath.Join(agents, next), 100)
-			*calls = nil
+			calls.reset()
 			tr.ApplyThreadBudget(nil)
-			if got := highCalls(*calls, next); len(got) != 1 || !strings.HasSuffix(got[0], "="+pages(testBudget/2)) {
+			if got := highCalls(calls.all(), next); len(got) != 1 || !strings.HasSuffix(got[0], "="+pages(testBudget/2)) {
 				t.Fatalf("the new scope runs without its limit: %q (%q)", got, *lines)
 			}
-			*calls = nil
+			calls.reset()
 			tr.ApplyThreadBudget(nil)
-			if got := highCalls(*calls, next); len(got) != 0 {
+			if got := highCalls(calls.all(), next); len(got) != 0 {
 				t.Fatalf("written again: %q", got)
 			}
 		})

@@ -309,7 +309,7 @@ func TestThreadShareSetsAScopesLimitThroughSystemd(t *testing.T) {
 	}
 	tr.ApplyThreadBudget(nil)
 	var high, maxes []string
-	for _, c := range *calls {
+	for _, c := range calls.all() {
 		if strings.Contains(c, "MemoryHigh=") {
 			high = append(high, c)
 		}
