@@ -2067,6 +2067,7 @@ The Signal holds when a `serves` PR exists, no run is current, and at least one 
   - `clientOrigin` (and the peers, post-v1);
   - the state directory, the modules and the slots;
   - the pinned `claude` CLI (16.2).
+- **Updates (V0.nixos-update-channel).** The module's `updateChannel`, `updateRepo` and `updateKey` are fyrd's config keys. An unset one writes no key; a value fyrd would not take fails the evaluation.
 - **Without Nix.** Use the release binary with a systemd or launchd unit. Everything works except the `nix` Environment. The `claude` CLI version is then checked at start against the supported range.
 - **Environment `nix`.**
   - It applies when the checkout has `flake.nix` with `devShells.<system>.default`, or `shell.nix`.

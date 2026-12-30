@@ -35,7 +35,20 @@ let
   } // lib.optionalAttrs (cfg.role != "both") { role = cfg.role; }
     // lib.optionalAttrs (cfg.peerPort != null) { peerListen = "0.0.0.0:${toString cfg.peerPort}"; }
     // lib.optionalAttrs (cfg.ownerLogin != null) { ownerLogin = cfg.ownerLogin; }
-    // lib.optionalAttrs (cfg.forwardPorts != [ 7450 7451 7452 7453 ]) { forwardPorts = cfg.forwardPorts; });
+    // lib.optionalAttrs (cfg.forwardPorts != [ 7450 7451 7452 7453 ]) { forwardPorts = cfg.forwardPorts; }
+    # V0.nixos-update-channel: an unset option writes no key, so fyrd's own default holds.
+    // lib.optionalAttrs (cfg.updateChannel != null) { updateChannel = cfg.updateChannel; }
+    // lib.optionalAttrs (cfg.updateRepo != null) { updateRepo = cfg.updateRepo; }
+    // lib.optionalAttrs (cfg.updateKey != null) { updateKey = cfg.updateKey; });
+  # V0.nixos-update-channel: what fyrd takes (deploy.ParseChannel,
+  # release.ParseKey), so a bad value fails the build of the system and is not
+  # a line in fyrd's log. cmd/fyrd TestNixModuleUpdatePatterns reads these
+  # lines and holds them to the Go code. fyrd checks no repo name; the pattern
+  # is GitHub's owner/name, so a URL is refused.
+  updateChannelPattern = "main|stable|v(0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?";
+  updateRepoPattern = "[A-Za-z0-9_-]+/[A-Za-z0-9._-]+";
+  updateKeyPattern = "[A-Za-z0-9+/]{43}=";
+  matching = pattern: description: lib.types.nullOr (lib.types.strMatching pattern // { inherit description; });
   # V0.agents-unit (decision 0036 (B), #221): the agents' slice. Its parent
   # is fyr.slice (systemd's dash rule), so it is outside system.slice.
   agentsSlice = "fyr-agents.slice";
@@ -221,6 +234,45 @@ in
         loopback) is opened on from another device (V0.forwarded-ports). Each
         is a loopback port of the front, and with `tailnet.enable` an HTTPS
         port on the tailnet; `[ ]` forwards nothing.
+      '';
+    };
+    updateChannel = lib.mkOption {
+      type = matching updateChannelPattern ''"main", "stable" or a version such as "v1.2.3" or "v1.3.0-rc.1"'';
+      default = null;
+      example = "stable";
+      description = ''
+        Which releases this host's auto-update follows
+        (V0.versioned-releases): `main` is every green commit, `stable` the
+        newest version that is not a prerelease, and a version such as
+        `v1.2.3` keeps the host on that one. Null writes no key: `main`.
+        A change applies at the switch: fyrd restarts and the agents keep
+        running.
+      '';
+    };
+    updateRepo = lib.mkOption {
+      type = matching updateRepoPattern ''GitHub repository as "owner/name"'';
+      default = null;
+      example = "acme/fyr";
+      description = ''
+        The GitHub repository releases come from. Null is `meros/fyr`. A fork
+        that signs its own releases needs `updateKey` too: without it only
+        releases signed with the key built into fyrd are installed, so every
+        release of the fork is refused and the host stays on the build it runs.
+      '';
+    };
+    updateKey = lib.mkOption {
+      type = matching updateKeyPattern "base64 ed25519 public key (44 characters)";
+      default = null;
+      example = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+      description = ''
+        The public key every release must be signed with. Null is the key
+        built into fyrd. Set it together with `updateRepo`: releases of
+        `meros/fyr` do not verify with another key.
+
+        This is the public key, and it is written to the world-readable Nix
+        store. Never put the private key here. `fyrrelease keygen` prints both
+        and they look alike (44 characters of base64), so nothing can refuse
+        the wrong one for you: take the line that starts with `public:`.
       '';
     };
     # V0.agents-budget-share (#198): every memory default is a share of the

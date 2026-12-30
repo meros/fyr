@@ -10,3 +10,5 @@
 6. **Install scripts.** `install-linux.sh` and `install-macos.sh` read the tag with `git ls-remote` and the files with `curl`; neither needs nor checks a gh login (they note when gh is missing: the agents need it for pull requests). The first install checks the sums over HTTPS; fyrd checks every later release's signature.
 7. **The Mac's label** is `app.fyr.fyrd`. An install or an uninstall stops the agents of `com.github.meros.fyr` and `com.github.meros.fyr.update` and removes their plists before it starts the new one, so a Mac that had the old label never runs two. Fyr.app (V0.mac-shell) takes over both labels at its first start (`macos/build.sh`'s `FYR_REPLACES`), and the script's `Fyr.app` it removes is the one whose bundle id is `app.fyr.fyrd.app`.
 8. **Not changed:** the NixOS module (`nix/module.nix`) has no option for `updateKey` yet; a NixOS host sets it in the config the module writes once the module has one.
+
+*Amended by V0.nixos-update-channel: (8) the module has the option `updateKey`.*

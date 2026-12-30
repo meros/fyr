@@ -192,6 +192,13 @@
           # V0.agents-budget-share: a host that sets a CPU cap gets it on both layouts.
           capped = mkSys { cgroups.agentsCpuCores = 4; };
           cappedConf = builtins.fromJSON (builtins.unsafeDiscardStringContext capped.config.environment.etc."fyr/config.json".text);
+          # V0.nixos-update-channel: the update options, as written and as refused.
+          confText = s: s.config.environment.etc."fyr/config.json".text;
+          updateConf = o: let c = builtins.fromJSON (builtins.unsafeDiscardStringContext (confText (mkSys o))); in
+            nixpkgs.lib.filterAttrs (n: _: builtins.elem n [ "updateChannel" "updateRepo" "updateKey" ]) c;
+          refused = o: !(builtins.tryEval (builtins.deepSeq (updateConf o) true)).success;
+          forkKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+          stable = mkSys { updateChannel = "stable"; };
           unitFyr = unit.config.systemd.services.fyr.serviceConfig;
           unitConf = builtins.fromJSON (builtins.unsafeDiscardStringContext unit.config.environment.etc."fyr/config.json".text);
           slice = sys.config.systemd.slices.fyr-agents.sliceConfig;
@@ -262,6 +269,15 @@
         assert builtins.any (p: (p.pname or "") == "fyr-root") rooted.config.environment.systemPackages;
         # V0.root-any-host: the prompt that adds a key says what it does, and always asks.
         assert builtins.any (p: (p.name or "") == "fyr-root-polkit-action" && nixpkgs.lib.hasInfix "auth_admin</allow_active>" p.text) rooted.config.environment.systemPackages;
+        # V0.nixos-update-channel: unset writes no key; each value fyrd takes is
+        # written as it is; any other fails the evaluation; a change reloads.
+        assert updateConf { } == { };
+        assert builtins.all (c: updateConf { updateChannel = c; } == { updateChannel = c; }) [ "main" "stable" "v1.2.3" "v1.3.0-rc.1" ];
+        assert builtins.all (c: refused { updateChannel = c; }) [ "" "nightly" "1.2.3" "v1.2" "v01.2.3" "v1.2.3-" "stable " ];
+        assert updateConf { updateRepo = "acme/fyr"; updateKey = forkKey; } == { updateRepo = "acme/fyr"; updateKey = forkKey; };
+        assert builtins.all (r: refused { updateRepo = r; }) [ "" "fyr" "https://github.com/acme/fyr" "acme/fyr/x" ];
+        assert builtins.all (k: refused { updateKey = k; }) [ "" "not-a-key" (forkKey + forkKey) ];
+        assert stable.config.systemd.services.fyr.reloadTriggers == [ (confText stable) ] && confText stable != confText (mkSys { });
         nixpkgs.legacyPackages.x86_64-linux.runCommand "fyr-module-check" { } "touch $out";
 
       nixosModules.fyr = import ./nix/module.nix self;

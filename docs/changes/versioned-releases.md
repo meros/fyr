@@ -12,3 +12,5 @@
 8. **Not changed:** the NixOS module (`nix/module.nix`) has no option for `updateChannel` yet; a NixOS host follows main until it has one.
 
 *Amended by V0.status-today-first: (5) the status page has the versions in a fold.*
+
+*Amended by V0.nixos-update-channel: (8) the module has the option `updateChannel`.*
