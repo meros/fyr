@@ -41,7 +41,7 @@ func TestStartsShareOneLimit(t *testing.T) {
 	h.Starts = MaxStarts
 	es := []Entry{{Thread: "a", Kind: Start}, {Thread: "b"}}
 	i, why := Pick(es, h, t0)
-	if i != 1 || !strings.Contains(why[0], "2 of 2 starts") {
+	if i != 1 || !strings.Contains(why[0], "2 of 2 threads") {
 		t.Fatalf("picked %d, why %q", i, why)
 	}
 	h.Starts--

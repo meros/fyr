@@ -90,9 +90,9 @@ func Pick(es []Entry, h Host, now time.Time) (int, []string) {
 func waits(e Entry, h Host, now time.Time) string {
 	switch {
 	case e.Kind == Start && !e.OnBattery && !h.Plugged:
-		return "the computer runs on battery"
+		return "the computer runs on battery; it goes on with the charger"
 	case e.Kind == Start && h.Starts >= MaxStarts:
-		return fmt.Sprintf("%d of %d starts run now", h.Starts, MaxStarts)
+		return fmt.Sprintf("%d of %d threads already started work here", h.Starts, MaxStarts)
 	case h.CalmSince.IsZero():
 		return "the computer is busy: " + h.Busy
 	case !h.LastWake.IsZero() && now.Sub(h.LastWake) < Gap:
