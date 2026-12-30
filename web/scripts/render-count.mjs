@@ -10,6 +10,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugUrl } from "../test/chrome-debug.mjs";
 
 const many = Number(process.argv[2]) || 200;
 // RENDER_DIST=<dir> serves another build, e.g. one from `node scripts/build.mjs --dev --out <dir>`, whose component
@@ -32,8 +33,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const chromeBin = process.env.FYR_CHROME || "google-chrome";
 const profile = mkdtempSync(join(tmpdir(), "fyr-renders-"));
-const port = 9800 + Math.floor(Math.random() * 150);
-const chrome = spawn(chromeBin, ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
+const chrome = spawn(chromeBin, ["--headless=new", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
 const cleanup = () => {
   try {
     process.kill(-chrome.pid, "SIGKILL");
@@ -44,15 +44,15 @@ const cleanup = () => {
 const guard = setTimeout(() => (console.error("render-count: timed out"), cleanup(), process.exit(2)), 180_000);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let version;
-for (const t0 = Date.now(); Date.now() - t0 < 30_000; ) {
-  try {
-    version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    if (version.webSocketDebuggerUrl) break;
-  } catch {}
-  await sleep(100);
+let browserUrl;
+try {
+  browserUrl = await debugUrl(chrome, profile);
+} catch (e) {
+  console.error(`render-count: ${e.message}`);
+  cleanup();
+  process.exit(1);
 }
-const ws = new WebSocket(version.webSocketDebuggerUrl);
+const ws = new WebSocket(browserUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();

@@ -106,12 +106,12 @@ web-unit: web-deps
 
 # Runs against the web/dist already built (make test builds it first).
 web-layout: web-deps
-	$(call cached,web-layout,web/dist web/test/layout.e2e.mjs web/test/fixtures $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) FYR_LAYOUT_SIZES=$(LAYOUT_SIZES) FYR_LAYOUT_TABS=$(LAYOUT_TABS) npm run test:layout'
+	$(call cached,web-layout,web/dist web/test/layout.e2e.mjs web/test/chrome-debug.mjs web/test/fixtures $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && FYR_LAYOUT_TIMING=$(FYR_LAYOUT_TIMING) FYR_LAYOUT_SIZES=$(LAYOUT_SIZES) FYR_LAYOUT_TABS=$(LAYOUT_TABS) npm run test:layout'
 
 # Decision 0030 (4.5): sign-in in a real browser, against scratch fyrds and a fake tailscaled (internal/testkit/authtest).
 # Needs web/dist built (the fyrd it builds embeds it) and Go on the PATH.
 web-auth: web-deps
-	$(call cached,web-auth,web/dist web/test/auth.e2e.mjs go 'cmd:go version' $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && npm run test:auth'
+	$(call cached,web-auth,web/dist web/test/auth.e2e.mjs web/test/chrome-debug.mjs go 'cmd:go version' $(CHROME_VERSION) 'cmd:node --version' env:FYR_CHROME) sh -c 'cd web && npm run test:auth'
 
 test-timing: web-deps
 	cd web && npm run build
