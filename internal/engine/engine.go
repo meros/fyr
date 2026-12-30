@@ -63,8 +63,6 @@ type Engine struct {
 	// a reduce works on a clone and commit puts the new record in its place, so a reader may keep a record and read it
 	// without e.mu. Write it only with putThread or dropThread.
 	threads map[string]*core.Thread
-	// hostCalm is the calm-host watch's clock (hostcalm.go); its own lock.
-	hostCalm hostCalmClock
 	// refIdx is the live threads that reference each host record, sorted; nil until referencing builds it, and nil again
 	// when putThread or dropThread changes who references what.
 	refIdx map[string][]string
@@ -689,7 +687,7 @@ func (e *Engine) Tick() {
 	e.goalsMoved("")
 	e.refreezeAll()
 	e.sweepSlots()
-	e.hostCalm.tick(e)
+	e.Calm.tick()
 	e.Sleep.tick()
 	e.sweepQuietWaits()
 	e.checkThreadTick(now)

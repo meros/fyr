@@ -1,0 +1,104 @@
+// Package calmline is the host's one line of work that waits for a calm
+// computer (V0.calm-line): who goes next, and why each other entry waits. It
+// is pure: the engine reads the threads' watches, the host's signals and the
+// power, asks Pick on each tick, and wakes the entry it names.
+package calmline
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Kind is what an entry wants of the calm.
+type Kind string
+
+const (
+	// Any is a hostIdle watch without `for` (V0.watch-host-idle): it is woken
+	// on a calm host, whatever the power and however many starts run.
+	Any Kind = ""
+	// Start begins work that makes load.
+	Start Kind = "start"
+)
+
+const (
+	// Gap is the least time between two wakes: the work the first starts
+	// shows in the signals before the next is woken.
+	Gap = 3 * time.Minute
+	// MaxStarts is how many starts may run at once on the host, whichever
+	// threads they come from.
+	MaxStarts = 2
+	// StartGrace is how long a start counts before its thread's run is seen.
+	StartGrace = 2 * time.Minute
+	// StartMax is how long a start counts at the most, so that work that
+	// never ends cannot stop the line.
+	StartMax = 2 * time.Hour
+)
+
+// Entry is one thread's wait in the line.
+type Entry struct {
+	Thread    string
+	Kind      Kind
+	Calm      time.Duration // how long the host must have been calm
+	Since     time.Time     // when it began to wait
+	OnBattery bool          // a Start that need not wait for the charger
+}
+
+// Host is what the line reads of the host now.
+type Host struct {
+	CalmSince time.Time // zero while the host is not calm
+	Busy      string    // why it is not calm, in a few words
+	Plugged   bool
+	Starts    int       // the starts whose work runs now
+	LastWake  time.Time // the last entry woken
+}
+
+// Order sorts the line: the longest wait first.
+func Order(es []Entry) {
+	slices.SortFunc(es, func(a, b Entry) int {
+		if c := a.Since.Compare(b.Since); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.Thread, b.Thread); c != 0 {
+			return c
+		}
+		return strings.Compare(string(a.Kind), string(b.Kind))
+	})
+}
+
+// Pick is the index in es, already in order, of the entry to wake now, -1 for
+// none, and why each entry waits ("" for the one to wake). An entry that
+// waits for something of its own (the charger, the starts) holds nobody
+// behind it.
+func Pick(es []Entry, h Host, now time.Time) (int, []string) {
+	next, why := -1, make([]string, len(es))
+	for i, e := range es {
+		why[i] = waits(e, h, now)
+		if why[i] != "" {
+			continue
+		}
+		if next < 0 {
+			next = i
+		} else {
+			why[i] = "another thread goes first"
+		}
+	}
+	return next, why
+}
+
+func waits(e Entry, h Host, now time.Time) string {
+	switch {
+	case e.Kind == Start && !e.OnBattery && !h.Plugged:
+		return "the computer runs on battery"
+	case e.Kind == Start && h.Starts >= MaxStarts:
+		return fmt.Sprintf("%d of %d starts run now", h.Starts, MaxStarts)
+	case h.CalmSince.IsZero():
+		return "the computer is busy: " + h.Busy
+	case !h.LastWake.IsZero() && now.Sub(h.LastWake) < Gap:
+		return "another thread was just woken"
+	case now.Sub(h.CalmSince) < e.Calm:
+		return "the computer has not been calm long enough yet"
+	}
+	return ""
+}

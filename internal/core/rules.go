@@ -138,10 +138,14 @@ type When struct {
 	Ms       int64      `json:"ms,omitempty"`
 	Provider string     `json:"provider,omitempty"`
 	Window   string     `json:"window,omitempty"`
-	Rule     string     `json:"rule,omitempty"`
-	Any      []When     `json:"any,omitempty"`
-	All      []When     `json:"all,omitempty"`
-	Not      *When      `json:"not,omitempty"`
+	// For, and OnBattery, are hostIdle's: what the calm is for (CalmStart),
+	// and that the wait may end on battery power (V0.calm-line).
+	For       string `json:"for,omitempty"`
+	OnBattery bool   `json:"onBattery,omitempty"`
+	Rule      string `json:"rule,omitempty"`
+	Any       []When `json:"any,omitempty"`
+	All       []When `json:"all,omitempty"`
+	Not       *When  `json:"not,omitempty"`
 }
 
 // The Condition kinds. Each reads the thread record only.
@@ -904,6 +908,15 @@ func checkAgentWhen(t *Thread, w *When, depth int) error {
 			return errors.New("idleFor needs ms > 0")
 		}
 	case WhenHostIdle:
+		if w.For != "" && w.For != CalmStart {
+			return fmt.Errorf("hostIdle's for is %q, or absent", CalmStart)
+		}
+		if w.For != "" && w.Ms == 0 {
+			w.Ms = HostIdleDefault
+		}
+		if w.For == "" && w.OnBattery {
+			return fmt.Errorf("onBattery goes with for %q: without for, the wait does not look at the power", CalmStart)
+		}
 		if w.Ms < HostIdleMin || w.Ms > HostIdleMax {
 			return fmt.Errorf("hostIdle needs ms from %d (30 s) to %d (24 h)", HostIdleMin, HostIdleMax)
 		}

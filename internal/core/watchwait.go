@@ -101,6 +101,12 @@ func watchText(t *Thread, w When, now time.Time) string {
 	case WhenDepLanded:
 		return "waiting for an upstream change to land"
 	case WhenHostIdle:
+		if w.For == CalmStart {
+			if w.OnBattery {
+				return "waiting for room on the computer to start work"
+			}
+			return "waiting for room on the computer, plugged in, to start work"
+		}
 		return fmt.Sprintf("waiting for the computer to be calm for %s", calmFor(w.Ms))
 	}
 	return "watching"

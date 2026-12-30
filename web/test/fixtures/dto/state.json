@@ -495,6 +495,8 @@
               "ms": 1,
               "provider": "x",
               "window": "x",
+              "for": "x",
+              "onBattery": true,
               "rule": "x",
               "any": [
                 {}
@@ -578,7 +580,11 @@
         },
         "hostCalm": {
           "at": "2026-01-01T00:00:00Z",
-          "for": 1
+          "for": 1,
+          "kind": "x",
+          "starts": [
+            "2026-01-01T00:00:00Z"
+          ]
         },
         "rev": 1,
         "attention": {
@@ -609,6 +615,8 @@
                 "ms": 1,
                 "provider": "x",
                 "window": "x",
+                "for": "x",
+                "onBattery": true,
                 "rule": "x",
                 "any": [
                   {}
@@ -1938,6 +1946,8 @@
     ".threads[].rules[].when.ms",
     ".threads[].rules[].when.provider",
     ".threads[].rules[].when.window",
+    ".threads[].rules[].when.for",
+    ".threads[].rules[].when.onBattery",
     ".threads[].rules[].when.rule",
     ".threads[].rules[].when.any",
     ".threads[].rules[].when.all",
@@ -1980,6 +1990,8 @@
     ".threads[].depLanded.*.prNumber",
     ".threads[].depLanded.*.mergeSha",
     ".threads[].hostCalm",
+    ".threads[].hostCalm.kind",
+    ".threads[].hostCalm.starts",
     ".threads[].attention.reason",
     ".threads[].attention.group",
     ".threads[].attention.word",
@@ -1996,6 +2008,8 @@
     ".threads[].view.rules[].when.ms",
     ".threads[].view.rules[].when.provider",
     ".threads[].view.rules[].when.window",
+    ".threads[].view.rules[].when.for",
+    ".threads[].view.rules[].when.onBattery",
     ".threads[].view.rules[].when.rule",
     ".threads[].view.rules[].when.any",
     ".threads[].view.rules[].when.all",
