@@ -10933,6 +10933,9 @@ section("V0.workspace-stacks-ui", async (h) => {
       await waitFor("!!document.querySelector('.ws-savestk')", { what: `Save as stack overlay on ${label}` });
       const saveInfo = await evaluate("({ text: document.querySelector('.ws-savestk').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
       check(saveInfo.text.includes("A workspace works without one") && !saveInfo.text.includes("FYR_WS_") && saveInfo.wide <= 1, `V0.stack-explains-itself ${label} Save as stack, no command: ${JSON.stringify(saveInfo)}`);
+      // V0.dialog-over-window: the dialog takes the focus in an effect, a frame after it is drawn. Type after that, as a
+      // person does, or it takes the focus from the command's field.
+      await waitFor("!!document.activeElement?.closest('[role=dialog]')?.querySelector('.ws-savestk')", { what: `the focus in the Save as stack overlay on ${label}` });
       // V0.stack-explains-itself: typing a command opens the folder names below it; nothing the owner types in moves,
       // and the name field holds a long name on the narrowest phone.
       const typed = await evaluate(`(async () => {
@@ -10952,6 +10955,57 @@ section("V0.workspace-stacks-ui", async (h) => {
     }
   } catch (e) {
     failures.push(`V0.workspace-stacks-ui: ${e.message}`);
+  }
+});
+
+// V0.dialog-over-window: a dialog opened from inside a pane (a workspace's page) covers the whole window: over the list
+// beside it lies the dialog's scrim, so a press there closes the dialog and does not open the row under it.
+section("V0.dialog-over-window", async (h) => {
+  const { openScreen, navigate, evaluate, waitFor, send } = h;
+  const click = (root, text) => evaluate(`[...document.querySelectorAll('${root} button')].find((b) => b.textContent.includes('${text}')).click()`);
+  const openShip = async (on) => {
+    await click(".gl-tabs", "Changes");
+    await waitFor("!!document.querySelector('.ws-chg-bar')", { what: `the Changes tab on the ${on}` });
+    await evaluate("[...document.querySelectorAll('.ws-chg-bar button')].find((b) => b.textContent.includes('Ship local changes')).focus()");
+    await click(".ws-chg-bar", "Ship local changes");
+    await waitFor("!!document.querySelector('.ws-ship')", { what: `the Ship dialog on the ${on}` });
+  };
+  const url = "?mock=rail&goals=big&ws=goal_big";
+  const ready = "!!document.querySelector('.gl-tabs')";
+  try {
+    await navigate(`${origin}/${url}`, `${ready} && !!document.querySelector('.list [data-id]')`);
+    await openShip("desktop");
+    // What lies on top at points across the window, and which ancestor of the scrim makes a stacking context (for the message).
+    const at = await evaluate(`(() => {
+      const scrim = document.querySelector('.scrim:not([data-ghost])');
+      const under = [];
+      for (let x = 4; x < innerWidth; x += 40) for (let y = 4; y < innerHeight; y += 40) {
+        const e = document.elementFromPoint(x, y);
+        if (!scrim.contains(e)) under.push(x + ',' + y + ' ' + (e?.className || e?.tagName));
+      }
+      const ctx = [];
+      for (let e = scrim.parentElement; e && e !== document.body; e = e.parentElement) {
+        const c = getComputedStyle(e);
+        const why = ['transform', 'filter', 'backdropFilter', 'isolation', 'contain', 'containerType', 'willChange', 'perspective', 'opacity', 'position', 'zIndex'].filter((k) => !['none', 'auto', 'normal', '1', 'static', 'relative', ''].includes(c[k])).map((k) => k + ':' + c[k]);
+        if (why.length) ctx.push('.' + e.className + ' {' + why.join(';') + '}');
+      }
+      const row = document.querySelector('.list [data-id]').getBoundingClientRect();
+      return { n: under.length, under: under.slice(0, 4), ctx, row: { x: row.left + 12, y: row.top + row.height / 2 }, url: location.search };
+    })()`);
+    check(at.n === 0, `V0.dialog-over-window: ${at.n} points of the window are not covered by the dialog: ${JSON.stringify(at)}`);
+    await waitFor("document.querySelector('.ws-ship').closest('.dlg').contains(document.activeElement)", { what: "the focus in the dialog" });
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: at.row.x, y: at.row.y, button: "left", clickCount: 1 });
+    await waitFor("!document.querySelector('.ws-ship')", { what: "a press over the list to close the dialog", soft: true });
+    const after = await evaluate("({ open: !!document.querySelector('.scrim:not([data-ghost])'), url: location.search, focus: document.activeElement?.textContent ?? '' })");
+    check(!after.open && after.url === at.url && after.focus.includes("Ship local changes"), `V0.dialog-over-window: a press over the list beside the dialog: ${JSON.stringify(after)}`);
+
+    // Phone: the same dialog is a sheet over the whole screen, the bottom bar and the header too.
+    await openScreen({ url, ready }, 390, 844);
+    await openShip("phone");
+    const sheet = await evaluate(`(() => { const s = document.querySelector('.m-scrim:not([data-ghost])'); const out = []; for (let y = 4; y < innerHeight; y += 40) for (const x of [4, innerWidth / 2, innerWidth - 4]) { const e = document.elementFromPoint(x, y); if (!s.contains(e)) out.push(x + ',' + y + ' ' + (e?.className || e?.tagName)); } return out; })()`);
+    check(sheet.length === 0, `V0.dialog-over-window phone: not covered by the sheet: ${JSON.stringify(sheet.slice(0, 4))}`);
+  } catch (e) {
+    failures.push(`V0.dialog-over-window: ${e.message}`);
   }
 });
 
