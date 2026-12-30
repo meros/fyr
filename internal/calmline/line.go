@@ -42,7 +42,16 @@ type Entry struct {
 	Kind      Kind
 	Calm      time.Duration // how long the host must have been calm
 	Since     time.Time     // when it began to wait
-	OnBattery bool          // a Start that need not wait for the charger
+	OnBattery bool          // a Start or a Quiet that need not wait for the charger
+	Need      time.Duration // how long a Quiet lasts
+}
+
+// rank is when e counts as having begun to wait.
+func (e Entry) rank() time.Time {
+	if e.Kind == Quiet {
+		return e.Since.Add(-QuietAhead)
+	}
+	return e.Since
 }
 
 // Host is what the line reads of the host now.
@@ -51,13 +60,15 @@ type Host struct {
 	Busy      string    // why it is not calm, in a few words
 	Plugged   bool
 	Starts    int       // the starts whose work runs now
+	Quiet     string    // who has or gets the quiet now, "" for nobody
 	LastWake  time.Time // the last entry woken
 }
 
-// Order sorts the line: the longest wait first.
+// Order sorts the line: the longest wait first, where a Quiet counts as
+// having waited QuietAhead longer.
 func Order(es []Entry) {
 	slices.SortFunc(es, func(a, b Entry) int {
-		if c := a.Since.Compare(b.Since); c != 0 {
+		if c := a.rank().Compare(b.rank()); c != 0 {
 			return c
 		}
 		if c := strings.Compare(a.Thread, b.Thread); c != 0 {
@@ -67,14 +78,18 @@ func Order(es []Entry) {
 	})
 }
 
-// Pick is the index in es, already in order, of the entry to wake now, -1 for
-// none, and why each entry waits ("" for the one to wake). An entry that
-// waits for something of its own (the charger, the starts) holds nobody
-// behind it.
-func Pick(es []Entry, h Host, now time.Time) (int, []string) {
+// Pick is the index in es, already in order, of the entry to go now, -1 for
+// none, and why each entry waits ("" for the one to go). An entry that waits
+// for something of its own (the charger, the starts) holds nobody behind it.
+// quiet is why a Quiet cannot begin now (Turns.Waits).
+func Pick(es []Entry, h Host, quiet func(Entry) string, now time.Time) (int, []string) {
 	next, why := -1, make([]string, len(es))
 	for i, e := range es {
-		why[i] = waits(e, h, now)
+		if e.Kind == Quiet {
+			why[i] = quiet(e)
+		} else {
+			why[i] = waits(e, h, now)
+		}
 		if why[i] != "" {
 			continue
 		}
@@ -89,6 +104,8 @@ func Pick(es []Entry, h Host, now time.Time) (int, []string) {
 
 func waits(e Entry, h Host, now time.Time) string {
 	switch {
+	case h.Quiet != "":
+		return h.Quiet
 	case e.Kind == Start && !e.OnBattery && !h.Plugged:
 		return "the computer runs on battery; it goes on with the charger"
 	case e.Kind == Start && h.Starts >= MaxStarts:

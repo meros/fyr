@@ -10,6 +10,7 @@ import (
 
 	"github.com/meros/fyr/internal/deploy"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/guard/resource"
 	"github.com/meros/fyr/internal/logind"
 	"github.com/meros/fyr/internal/machine"
 )
@@ -19,7 +20,12 @@ import (
 // the hold to the heavy-job queue. A host without the cgroup tree or without
 // logind notices nothing.
 func wireSleep(ctx context.Context, b hostBase, hp heavyParts) {
-	hp.pool.Hold = b.eng.Sleep.HoldWhy
+	hp.pool.Hold = func(h resource.Holder) string {
+		if why := b.eng.Sleep.HoldWhy(); why != "" {
+			return why
+		}
+		return b.eng.Calm.HoldWhy(h) // V0.quiet-turns
+	}
 	b.eng.Calm.Plugged = machine.Plugged // V0.calm-line
 	b.eng.Sleep.EndLeftRecords()         // the last fyrd's hold was thawed at this start
 	if b.tree == nil {

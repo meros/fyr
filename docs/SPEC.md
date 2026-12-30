@@ -1619,7 +1619,7 @@ A Condition is one kind with its params, or `any`, `all` or `not` of others. It 
 | `changeEnded {change}` | no | the change ended: abandoned or reverted |
 | `condition {change, type, status}` | no | the change has that condition with that status |
 | `idleFor {ms}` | no | `now − activityAt ≥ ms` |
-| `hostIdle {ms}` | yes | the host granted this thread a calm spell of at least `ms` after the Rule was armed (`t.hostCalm`, the Input `host.calm`); the engine grants one waiting thread at a time (V0.watch-host-idle). With `for: "start"` the grant also waits for the charger (unless `onBattery`) and for the host's shared limit of starts (V0.calm-line) |
+| `hostIdle {ms}` | yes | the host granted this thread a calm spell of at least `ms` after the Rule was armed (`t.hostCalm`, the Input `host.calm`); the engine grants one waiting thread at a time (V0.watch-host-idle). With `for: "start"` the grant also waits for the charger (unless `onBattery`) and for the host's shared limit of starts (V0.calm-line). With `for: "quiet", minutes` it is a quiet turn: the host first lets the running heavy jobs end, holds other threads' new ones until the turn ends, and says at the end whether the computer stayed calm (V0.quiet-turns) |
 | `idle` | no | no run is live and the last run did not fail |
 | `workOver` | no | no work goes on, the thread needs the owner, or it is settled or archived (V0.185); only in the snooze Rule, evaluated last in `Reduce` |
 

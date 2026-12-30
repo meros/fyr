@@ -50,6 +50,7 @@ func CloneThread(t *Thread) *Thread {
 	c.GoalActs = slices.Clone(t.GoalActs)
 	c.DepLanded = maps.Clone(t.DepLanded)
 	c.HostCalm = cloneHostCalm(t.HostCalm)
+	c.Quiet = cloneQuietTurn(t.Quiet)
 	c.HandedOverFrom = clonePtr(t.HandedOverFrom)
 	c.HandedOverTo = clonePtr(t.HandedOverTo)
 	return &c

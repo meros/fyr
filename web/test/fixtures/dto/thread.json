@@ -489,6 +489,7 @@
           "provider": "x",
           "window": "x",
           "for": "x",
+          "minutes": 1,
           "onBattery": true,
           "rule": "x",
           "any": [
@@ -575,9 +576,20 @@
       "at": "2026-01-01T00:00:00Z",
       "for": 1,
       "kind": "x",
+      "until": "2026-01-01T00:00:00Z",
       "starts": [
         "2026-01-01T00:00:00Z"
       ]
+    },
+    "quiet": {
+      "rule": "x",
+      "from": "2026-01-01T00:00:00Z",
+      "until": "2026-01-01T00:00:00Z",
+      "ended": "2026-01-01T00:00:00Z",
+      "report": "x",
+      "disturbed": true,
+      "since": "2026-01-01T00:00:00Z",
+      "again": 1
     },
     "rev": 1,
     "attention": {
@@ -609,6 +621,7 @@
             "provider": "x",
             "window": "x",
             "for": "x",
+            "minutes": 1,
             "onBattery": true,
             "rule": "x",
             "any": [
@@ -1382,6 +1395,7 @@
     ".rules[].when.provider",
     ".rules[].when.window",
     ".rules[].when.for",
+    ".rules[].when.minutes",
     ".rules[].when.onBattery",
     ".rules[].when.rule",
     ".rules[].when.any",
@@ -1426,7 +1440,13 @@
     ".depLanded.*.mergeSha",
     ".hostCalm",
     ".hostCalm.kind",
+    ".hostCalm.until",
     ".hostCalm.starts",
+    ".quiet",
+    ".quiet.ended",
+    ".quiet.report",
+    ".quiet.disturbed",
+    ".quiet.again",
     ".attention.reason",
     ".attention.group",
     ".attention.word",
@@ -1444,6 +1464,7 @@
     ".view.rules[].when.provider",
     ".view.rules[].when.window",
     ".view.rules[].when.for",
+    ".view.rules[].when.minutes",
     ".view.rules[].when.onBattery",
     ".view.rules[].when.rule",
     ".view.rules[].when.any",
