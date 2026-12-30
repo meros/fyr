@@ -97,3 +97,14 @@ func TestFreshCIMainAndStaleMembers(t *testing.T) {
 		t.Fatal("a stale green's key does not name main")
 	}
 }
+
+// V0.train-covered-runs: the gate names the workflows it stands in for; one
+// that names none covers none.
+func TestParseCovers(t *testing.T) {
+	if r := Parse("merge-queue: covers checks.yml lint.yml\nmerge-queue: train mq/train-5 = main + #5\n", 0); !slices.Equal(r.Covers, []string{"checks.yml", "lint.yml"}) {
+		t.Fatalf("covers %v", r.Covers)
+	}
+	if r := Parse("merge-queue: train mq/train-5 = main + #5\n", 0); r.Covers != nil {
+		t.Fatalf("covers %v", r.Covers)
+	}
+}

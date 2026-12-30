@@ -3,6 +3,7 @@ package github
 // Which of a PR's checks gate its merge, and in which state.
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -29,14 +30,14 @@ func Counts(name string) bool {
 func (d Detail) gating() []Check { return Gating(d.Checks) }
 
 // Gating is the checks of one head that gate a merge: every check but an
-// advisory one (Counts), a run that a newer run of the same check replaced, and one of a fallback pair that the
-// other settled (localFallback). Every place that decides whether CI passed
+// advisory one (Counts), a run that a newer run of the same check replaced, one of a fallback pair that the
+// other settled (localFallback), and one a passed merge train stands in for (coveredByTrain). Every place that decides whether CI passed
 // reads the checks through it: the poll and the merge ask (fromView), the
 // detail's summary and the host's last look before it merges (MergeBlock).
 func Gating(cs []Check) []Check {
 	out := make([]Check, 0, len(cs))
 	for i, c := range cs {
-		if Counts(c.Name) && !superseded(cs, i) && !localFallback(cs, i) {
+		if Counts(c.Name) && !superseded(cs, i) && !localFallback(cs, i) && !coveredByTrain(cs, i) {
 			out = append(out, c)
 		}
 	}
@@ -104,6 +105,23 @@ func localFallback(cs []Check, i int) bool {
 		}
 	}
 	return false
+}
+
+// GateStatus is the commit status a merge train's gate posts on each head it
+// passed (SPEC 8.4).
+const GateStatus = LocalPrefix + "test"
+
+// coveredByTrain reports whether cs[i] is a job of a run that a passed merge
+// train stands in for (Check.Covered) and that has no result of its own: it
+// is still going, or was cancelled, and the train's status on the head is
+// green. Whatever the job is called (V0.train-covered-runs). A job that
+// failed always counts.
+func coveredByTrain(cs []Check, i int) bool {
+	c := cs[i]
+	if !c.Covered || c.State != checkRunning && !strings.EqualFold(c.Conclusion, "CANCELLED") {
+		return false
+	}
+	return slices.ContainsFunc(cs, func(o Check) bool { return o.Name == GateStatus && o.State == "pass" })
 }
 
 // CheckState reads a CheckRun (status, conclusion) or a commit status (state)

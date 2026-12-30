@@ -43,6 +43,8 @@ type Check struct {
 	RunCreatedAt *time.Time `json:"-"`
 	RunEvent     string     `json:"-"`
 	Description  string     `json:"-"`
+	// Covered: a passed merge train stands in for the check's run (CoverRuns).
+	Covered bool `json:"-"`
 }
 
 type Comment struct {
@@ -174,13 +176,13 @@ func (c *Client) fetchDetail(ctx context.Context, gh ghclient.Runner, url string
 	for _, r := range v.Reviews {
 		d.Reviews = append(d.Reviews, Review{Author: r.Author.name(), State: r.State, At: ts(r.SubmittedAt)})
 	}
-	for _, c := range v.Rollup {
-		ck := Check{Name: c.Name, Workflow: c.Workflow, Status: c.Status, Conclusion: c.Conclusion,
-			StartedAt: ts(c.StartedAt), CompletedAt: ts(c.CompletedAt), URL: c.DetailsURL}
-		if c.Typename == "StatusContext" {
-			ck = Check{Name: c.Context, Conclusion: c.State, StartedAt: ts(c.StartedAt), URL: c.TargetURL}
+	for _, r := range v.Rollup {
+		ck := Check{Name: r.Name, Workflow: r.Workflow, Status: r.Status, Conclusion: r.Conclusion,
+			StartedAt: ts(r.StartedAt), CompletedAt: ts(r.CompletedAt), URL: r.DetailsURL, Covered: c.runCovered(repo, r.DetailsURL)}
+		if r.Typename == "StatusContext" {
+			ck = Check{Name: r.Context, Conclusion: r.State, StartedAt: ts(r.StartedAt), URL: r.TargetURL}
 		}
-		ck.State = CheckState(c.Typename, c.Status, c.Conclusion, c.State, c.StartedAt, c.CompletedAt)
+		ck.State = CheckState(r.Typename, r.Status, r.Conclusion, r.State, r.StartedAt, r.CompletedAt)
 		d.Checks = append(d.Checks, ck)
 	}
 	d.Checked = core.ChecksNone

@@ -111,11 +111,15 @@ type Result struct {
 	Tail string
 	// Main is the origin/main the train was built on.
 	Main string
+	// Covers are the workflow files whose pull_request runs the gate stands
+	// in for (V0.train-covered-runs); none when the script names none.
+	Covers []string
 }
 
 var leftLine = regexp.MustCompile(`(?m)^merge-queue: left out[^:]*\):\s*(.*)$`)
 var prNum = regexp.MustCompile(`#(\d+)`)
 var mainLine = regexp.MustCompile(`(?m)^merge-queue: main ([0-9a-f]{40})\s*$`)
+var coversLine = regexp.MustCompile(`(?m)^merge-queue: covers ([^\n]+)$`)
 var skipLine = regexp.MustCompile(`(?m)^merge-queue: left out #(\d+): (.*)$`)
 
 // Parse reads the merge-queue script's output and exit code.
@@ -138,6 +142,9 @@ func Parse(out string, exit int) Result {
 	}
 	if m := mainLine.FindStringSubmatch(out); m != nil {
 		r.Main = m[1]
+	}
+	if m := coversLine.FindStringSubmatch(out); m != nil {
+		r.Covers = strings.Fields(m[1])
 	}
 	r.Tail = tail(out, 1500)
 	return r

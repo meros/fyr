@@ -96,6 +96,7 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 			RunCreatedAt *time.Time `json:"runCreatedAt"`
 			RunEvent     string     `json:"runEvent"`
 			Description  string     `json:"description"`
+			DetailsURL   string     `json:"detailsUrl"`
 		} `json:"statusCheckRollup"`
 	}
 	v.UnresolvedThreads = -1
@@ -103,12 +104,12 @@ func (c *Client) fromView(ctx context.Context, gh ghclient.Runner, url, repo str
 		return core.PR{}, 0, fmt.Errorf("gh pr view: %w", err)
 	}
 	all := make([]Check, 0, len(v.Rollup))
-	for _, c := range v.Rollup {
-		ck := Check{Name: c.Name + c.Context, Workflow: c.Workflow, Conclusion: c.Conclusion, StartedAt: ts(c.StartedAt),
-			State: CheckState(c.Typename, c.Status, c.Conclusion, c.State, c.StartedAt, c.CompletedAt), RunCreatedAt: c.RunCreatedAt, RunEvent: c.RunEvent,
-			Description: c.Description}
-		if c.Typename == "StatusContext" {
-			ck.Conclusion = c.State
+	for _, r := range v.Rollup {
+		ck := Check{Name: r.Name + r.Context, Workflow: r.Workflow, Conclusion: r.Conclusion, StartedAt: ts(r.StartedAt),
+			State: CheckState(r.Typename, r.Status, r.Conclusion, r.State, r.StartedAt, r.CompletedAt), RunCreatedAt: r.RunCreatedAt, RunEvent: r.RunEvent,
+			Description: r.Description, Covered: c.runCovered(repo, r.DetailsURL)}
+		if r.Typename == "StatusContext" {
+			ck.Conclusion = r.State
 		}
 		all = append(all, ck)
 	}

@@ -73,6 +73,9 @@ git checkout -q -B "$train" origin/main
 main=$(git rev-parse origin/main)
 # Fyr reads this line, and the status names it, so a green counts only while main is still this commit (V0.fresh-ci).
 echo "merge-queue: main $main"
+# The workflows whose every pull_request job the gate below stands in for: Fyr cancels their runs on a head that passed,
+# and only theirs (V0.train-covered-runs). mac-pr.yml builds what this gate does not, so it is not one.
+echo "merge-queue: covers pr.yml"
 
 : >"$heads"
 left=()

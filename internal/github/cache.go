@@ -45,6 +45,7 @@ func (c *Client) load() {
 	c.loadDefaultBranches(now)
 	c.loadRepoDeploys(now)
 	c.loadFinalStatus(now)
+	c.loadCoveredRuns(now)
 }
 
 type savedCIFact struct {

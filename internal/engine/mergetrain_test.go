@@ -57,7 +57,7 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 		if d != dir {
 			t.Errorf("gate ran in %s", d)
 		}
-		r := mergetrain.Result{OK: !slices.Contains(prs, 3)}
+		r := mergetrain.Result{OK: !slices.Contains(prs, 3), Covers: []string{"checks.yml"}}
 		if slices.Contains(prs, 4) {
 			r.Left = []int{4}
 		}
@@ -74,9 +74,16 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 			call(fmt.Sprintf("repos/%s/commits/%s/status %s", repo, sha, name))
 			return "success", nil
 		},
-		activeRuns: func(_ context.Context, repo, sha string) ([]string, error) {
+		activeRuns: func(_ context.Context, repo, sha string, workflows []string) ([]string, error) {
+			if !slices.Equal(workflows, []string{"checks.yml"}) {
+				t.Errorf("asked for the runs of %v", workflows)
+			}
 			call(fmt.Sprintf("repos/%s/actions/runs?head_sha=%s", repo, sha))
 			return []string{"77"}, nil
+		},
+		coverRuns: func(repo string, ids []string) error {
+			call(fmt.Sprintf("cover %s %v", repo, ids))
+			return nil
 		},
 		cancelRun: func(_ context.Context, repo, id string) error {
 			call(fmt.Sprintf("repos/%s/actions/runs/%s/cancel", repo, id))
@@ -112,13 +119,14 @@ func TestMergeTrainBisectsAndKeepsOrder(t *testing.T) {
 	if len(ts) != 1 || ts[0].State != TrainBroke || ts[0].Culprit != 3 || !slices.Equal(ts[0].Passed, []int{1, 2}) || !slices.Equal(ts[0].Left, []int{4}) || ts[0].Runs != 2 {
 		t.Fatalf("state %+v", ts)
 	}
-	// Cancelled only for #1 and #2, each after its status read.
+	// Cancelled only for #1 and #2, each after its status read, and recorded
+	// before the cancel (V0.train-covered-runs).
 	var cancels []string
 	for i, c := range gh {
 		if strings.Contains(c, "/cancel") {
 			cancels = append(cancels, c)
-			if i < 2 || !strings.Contains(gh[i-2], "/status") {
-				t.Fatalf("cancel without a status read before it: %v", gh)
+			if i < 3 || !strings.Contains(gh[i-3], "/status") || gh[i-1] != "cover acme/app [77]" {
+				t.Fatalf("cancel without a status read and a record before it: %v", gh)
 			}
 		}
 	}
@@ -362,5 +370,37 @@ func TestMergeTrainGateRedOnMainBlamesNoPR(t *testing.T) {
 				t.Fatalf("ran again while held: %v", runs)
 			}
 		})
+	}
+}
+
+// V0.train-covered-runs: Fyr cancels nothing when the gate names no workflow
+// it covers, when the head has no green local/test, or when the runs could
+// not be recorded: a cancel without a record would read as a failed check.
+func TestTrainCancelsOnlyWhatItRecorded(t *testing.T) {
+	t.Parallel()
+	mem := mergetrain.Member{PR: "https://github.com/acme/app/pull/1", Number: 1, Head: "h1"}
+	for name, c := range map[string]struct {
+		covers []string
+		status string
+		record error
+		want   int
+	}{
+		"covered":           {[]string{"checks.yml"}, "success", nil, 1},
+		"nothing named":     {nil, "success", nil, 0},
+		"no green status":   {[]string{"checks.yml"}, "failure", nil, 0},
+		"the record failed": {[]string{"checks.yml"}, "success", errNotSet, 0},
+	} {
+		cancels := 0
+		e := &Engine{}
+		e.Forge = &fakeForge{
+			commitStatus: func(context.Context, string, string, string) (string, error) { return c.status, nil },
+			activeRuns:   func(context.Context, string, string, []string) ([]string, error) { return []string{"77"}, nil },
+			coverRuns:    func(string, []string) error { return c.record },
+			cancelRun:    func(context.Context, string, string) error { cancels++; return nil },
+		}
+		newMergeTrain(e).cancelRedundantRuns(context.Background(), "acme/app", mem, c.covers)
+		if cancels != c.want {
+			t.Errorf("%s: %d cancels, want %d", name, cancels, c.want)
+		}
 	}
 }

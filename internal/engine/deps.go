@@ -139,8 +139,12 @@ type Forge interface {
 	MergeFacts(ctx context.Context, url string, diff bool) (core.MergeFacts, string, error)
 	// CommitStatus is the state of the newest commit status name on sha.
 	CommitStatus(ctx context.Context, repo, sha, name string) (string, error)
-	// ActiveRuns are the ids of sha's pull_request runs still going.
-	ActiveRuns(ctx context.Context, repo, sha string) ([]string, error)
+	// ActiveRuns are the ids of sha's pull_request runs still going whose
+	// workflow file is one of workflows.
+	ActiveRuns(ctx context.Context, repo, sha string, workflows []string) ([]string, error)
+	// CoverRuns records that a passed train stands in for the runs ids of
+	// repo: cancelled or still going, their checks no longer count.
+	CoverRuns(repo string, ids []string) error
 	// CancelRun cancels the run id of repo.
 	CancelRun(ctx context.Context, repo, id string) error
 	// UpdateBranch merges the PR's base branch into its head branch on GitHub,
