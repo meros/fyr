@@ -41,7 +41,7 @@ type sizedJob struct {
 	kept *resource.Limit
 }
 
-// agentsNow is the agents' memory budget, its use, its cores and whether the
+// agentsNow is the agents' memory budget (their effective limit), its use, its cores and whether the
 // swap valve is open.
 func (g *JobGroups) agentsNow() (budget, used uint64, cores float64, lifted bool) {
 	agents := g.Tree.agentsDir() // fyr-agents.slice in the scope layout
@@ -52,7 +52,13 @@ func (g *JobGroups) agentsNow() (budget, used uint64, cores float64, lifted bool
 	// without a memory limit on the agents, MemoryShare
 	// of the RAM, as the guard and the thread share count it.
 	c := Capacity(g.Tree, g.proc(), n, MemoryShare)
-	return c.Memory, ReadBytes(filepath.Join(agents, "memory.current")), c.CPU, SwapFull(agents)
+	// V0.parent-memory-limit: under a parent's limit the use is the
+	// parent's, its other children's (builds) included.
+	usedDir := agents
+	if lim := g.Tree.MemoryLimit(); lim.Parent && lim.Bytes == c.Memory {
+		usedDir = lim.Dir
+	}
+	return c.Memory, ReadBytes(filepath.Join(usedDir, "memory.current")), c.CPU, SwapFull(agents)
 }
 
 // sizeJob writes the limits of the job cgroup dir of thread, made by the

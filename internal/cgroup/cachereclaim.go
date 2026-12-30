@@ -52,9 +52,8 @@ func (t *Tree) ReclaimCache(now time.Time) {
 		return
 	}
 	agents := t.agentsDir()
-	high := ReadBytes(filepath.Join(agents, "memory.high"))
-	cur := ReadBytes(filepath.Join(agents, "memory.current"))
-	if high == 0 || cur <= uint64(float64(high)*CacheReclaimAt) {
+	want, high, use := t.cacheReclaimWant()
+	if want == 0 {
 		return
 	}
 	t.cacheMu.Lock()
@@ -64,10 +63,9 @@ func (t *Tree) ReclaimCache(now time.Time) {
 	}
 	t.cache.running = true
 	t.cacheMu.Unlock()
-	want := cur - uint64(float64(high)*CacheReclaimTo)
 	go func() {
 		freed, err := reclaimCache(agents, want)
-		after := ReadBytes(filepath.Join(agents, "memory.current"))
+		after := ReadBytes(filepath.Join(use, "memory.current"))
 		t.cacheMu.Lock()
 		defer t.cacheMu.Unlock()
 		t.cache.running = false
@@ -86,6 +84,25 @@ func (t *Tree) ReclaimCache(now time.Time) {
 			t.cache.freed, t.cache.times, t.cache.logged = 0, 0, now
 		}
 	}()
+}
+
+// cacheReclaimWant is how much page cache to drop now (0: none), the limit it
+// is held against and the cgroup whose memory.current is held against it.
+// V0.parent-memory-limit: the effective limit, a parent's when it is
+// smaller, held against that cgroup's use (the builds beside the agents
+// included); the cache dropped is still the agents' own. Otherwise the
+// agents' memory.high, as before.
+func (t *Tree) cacheReclaimWant() (want, high uint64, use string) {
+	use = t.agentsDir()
+	high = ReadBytes(filepath.Join(use, "memory.high"))
+	if lim := t.MemoryLimit(); lim.Parent {
+		high, use = lim.Bytes, lim.Dir
+	}
+	cur := ReadBytes(filepath.Join(use, "memory.current"))
+	if high == 0 || cur <= uint64(float64(high)*CacheReclaimAt) {
+		return 0, high, use
+	}
+	return cur - uint64(float64(high)*CacheReclaimTo), high, use
 }
 
 // reclaimCache asks the kernel to drop want bytes of page cache under agents:
