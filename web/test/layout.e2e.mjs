@@ -27,6 +27,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RADIUS_PRESETS } from "../src/ui/theme.ts";
+import { debugUrl } from "./chrome-debug.mjs";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 if (!existsSync(join(dist, "index.html"))) {
@@ -98,12 +99,11 @@ const profile = mkdtempSync(join(tmpdir(), "fyr-layout-"));
 // The files a screen attaches (s.files), written once: tabs that run at the same time read them.
 writeFileSync(join(profile, "shot.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
 writeFileSync(join(profile, "build-output-with-a-very-long-name-that-does-not-fit.log"), "log line\n".repeat(200));
-const port = 9400 + Math.floor(Math.random() * 400);
 const chrome = spawn(chromeBin, [
   "--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars",
   "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-ipc-flooding-protection",
   "--disable-extensions", "--disable-component-update", "--disable-sync", "--metrics-recording-only", "--no-first-run", "--disable-default-apps",
-  `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank",
+  "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
 ], { stdio: "ignore", detached: true });
 const cleanup = () => {
   try {
@@ -128,26 +128,17 @@ const armWatchdog = () => {
 armWatchdog();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Chrome's debug port: up to 60 s, since make test starts Chrome beside the Go tests, the typecheck and the unit tests
-// (CI, 16 Nov: not up after 10 s on a busy runner).
-let version;
-let chromeExit = null;
-chrome.on("exit", (code, signal) => (chromeExit = `exit ${code ?? signal}`));
-for (const t0 = Date.now(); Date.now() - t0 < 60_000 && !chromeExit; ) {
-  try {
-    version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    if (version.webSocketDebuggerUrl) break;
-  } catch {}
-  await sleep(100);
-}
-if (!version?.webSocketDebuggerUrl) {
-  console.error(`layout test: Chrome (${chromeBin}) did not open its debug port ${port}${chromeExit ? ` (${chromeExit})` : " within 60 s"}`);
+let browserUrl;
+try {
+  browserUrl = await debugUrl(chrome, profile);
+} catch (e) {
+  console.error(`layout test: ${e.message}`);
   cleanup();
   process.exit(1);
 }
 // One browser connection; each tab is a flat session on it (Target.attachToTarget with flatten), so the
 // sandboxed frames a tab auto-attaches come over the same socket.
-const ws = new WebSocket(version.webSocketDebuggerUrl);
+const ws = new WebSocket(browserUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();

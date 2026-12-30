@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugUrl } from "../test/chrome-debug.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
@@ -31,9 +32,8 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const port = 9400 + Math.floor(Math.random() * 400);
 const profile = mkdtempSync(join(tmpdir(), "fyr-shots-chrome-"));
-const chrome = spawn(process.env.FYR_CHROME || "google-chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
+const chrome = spawn(process.env.FYR_CHROME || "google-chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
 const done = () => {
   try {
     process.kill(-chrome.pid, "SIGKILL");
@@ -43,19 +43,14 @@ const done = () => {
   rmSync(raw, { recursive: true, force: true });
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let version;
-for (const t0 = Date.now(); Date.now() - t0 < 60_000 && !version?.webSocketDebuggerUrl; ) {
-  try {
-    version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-  } catch {
-    await sleep(100);
-  }
-}
-if (!version?.webSocketDebuggerUrl) {
+let browserUrl;
+try {
+  browserUrl = await debugUrl(chrome, profile);
+} catch (e) {
   done();
-  throw new Error("Chrome did not open its debug port");
+  throw e;
 }
-const ws = new WebSocket(version.webSocketDebuggerUrl);
+const ws = new WebSocket(browserUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();

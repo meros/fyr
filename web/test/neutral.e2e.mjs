@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { debugUrl } from "./chrome-debug.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const failures = [];
@@ -67,8 +68,7 @@ async function startStack() {
 
 const chromeBin = process.env.FYR_CHROME || "google-chrome";
 const profile = mkdtempSync(join(tmpdir(), "fyr-neutral-e2e-"));
-const port = 9400 + Math.floor(Math.random() * 400);
-const chrome = spawn(chromeBin, ["--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
+const chrome = spawn(chromeBin, ["--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-sandbox", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore", detached: true });
 const stacks = [];
 const cleanup = () => {
   try {
@@ -84,20 +84,15 @@ const watchdog = setTimeout(() => {
   process.exit(2);
 }, 600_000);
 
-let version;
-for (const t0 = Date.now(); Date.now() - t0 < 60_000; ) {
-  try {
-    version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    if (version.webSocketDebuggerUrl) break;
-  } catch {}
-  await sleep(100);
-}
-if (!version?.webSocketDebuggerUrl) {
-  console.error(`neutral e2e: Chrome (${chromeBin}) did not open its debug port ${port}`);
+let browserUrl;
+try {
+  browserUrl = await debugUrl(chrome, profile);
+} catch (e) {
+  console.error(`neutral e2e: ${e.message}`);
   cleanup();
   process.exit(1);
 }
-const ws = new WebSocket(version.webSocketDebuggerUrl);
+const ws = new WebSocket(browserUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();
