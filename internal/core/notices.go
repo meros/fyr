@@ -232,8 +232,9 @@ func SubagentName(agent, agentType string) string {
 
 // project runs the reduce rules on one reduce and queues their notices. It
 // returns the effect that wakes the agent when a notice may start a turn:
-// a new one, a pending one on a thread that was just revived, or one the
-// wake budget held back, at the clock. It also returns a
+// a new one, a pending one on a thread that was just revived, one the wake
+// budget held back, at the clock, or one the last host left in the queue, at
+// the restart (its agent.feed died with that host). It also returns a
 // milestone event for each fact it tells: the thread's
 // log shows the owner what the agent heard (merged, reached dev, CI failed).
 func project(r Reduced) ([]Effect, []Event) {
@@ -272,10 +273,22 @@ func project(r Reduced) ([]Effect, []Event) {
 	}
 	revived := !r.Before.wakeableAt(now) && t.wakeableAt(now)
 	freed := r.In.Kind == KindClock
-	if !t.wakeableAt(now) || !t.Feed.wakes(now) || !(added || revived || freed) {
+	left := r.In.Kind == KindHostRestarted && leftWaking(t, now)
+	if !t.wakeableAt(now) || !t.Feed.wakes(now) || !(added || revived || freed || left) {
 		return nil, evs
 	}
 	return []Effect{{Kind: EffectFeed}}, evs
+}
+
+// leftWaking reports a queued notice that is to start a turn at a restart. A
+// run that died with its process waits for the owner's Retry, and so does
+// what was queued before it died; a wake queued after that was on its way.
+func leftWaking(t *Thread, now time.Time) bool {
+	f := t.Failure
+	died := f != nil && (f.Class == "restart" || f.Class == "process")
+	return slices.ContainsFunc(t.Feed.Queue, func(n Notice) bool {
+		return t.Feed.waking(n, now) && (!died || n.At.After(f.At))
+	})
 }
 
 // milestone is the log's line of a fact notice: a
