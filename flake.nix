@@ -120,13 +120,34 @@
           subPackages = [ "cmd/fyr-desktop" ];
           env.CGO_ENABLED = 1;
           ldflags = [ "-s" "-w" "-X main.chromium=${pkgs.chromium}/bin/chromium" ];
-          nativeBuildInputs = with pkgs; [ pkg-config wrapGAppsHook3 ];
+          nativeBuildInputs = with pkgs; [ pkg-config wrapGAppsHook3 imagemagick desktop-file-utils ];
           buildInputs = with pkgs; [ gtk3 libayatana-appindicator ];
           # Its logic is tested with the rest (internal/desktop, go test ./internal/...).
           doCheck = false;
           postInstall = ''
-            install -Dm644 cmd/fyr-desktop/io.github.meros.Fyr.desktop $out/share/applications/io.github.meros.Fyr.desktop
-            install -Dm644 design/logo/lighthouse-512.png $out/share/icons/hicolor/512x512/apps/io.github.meros.Fyr.png
+            install -Dm644 -t $out/share/applications cmd/fyr-desktop/*.desktop
+            icons=$out/share/icons/hicolor
+            install -Dm644 design/logo/lighthouse-512.png $icons/512x512/apps/io.github.meros.Fyr.png
+            for s in 16 22 24 32 48 64 128 256; do
+              mkdir -p $icons/''${s}x$s/apps
+              magick design/logo/lighthouse-512.png -filter Lanczos -resize ''${s}x$s -strip \
+                -define png:exclude-chunks=date,time PNG32:$icons/''${s}x$s/apps/io.github.meros.Fyr.png
+            done
+          '';
+          # V0.desktop-app-id: the installed entry is named after the window's
+          # app id (internal/desktop AppID, which its test ties to the window),
+          # and its icon is there in every size.
+          doInstallCheck = true;
+          installCheckPhase = ''
+            runHook preInstallCheck
+            entry=$(echo $out/share/applications/*.desktop)
+            desktop-file-validate "$entry"
+            grep -qx "StartupWMClass=$(basename "$entry" .desktop)" "$entry"
+            icon=$(sed -n 's/^Icon=//p' "$entry")
+            for s in 16 22 24 32 48 64 128 256 512; do
+              test "$(magick identify -format %wx%h $out/share/icons/hicolor/''${s}x$s/apps/$icon.png)" = "''${s}x$s"
+            done
+            runHook postInstallCheck
           '';
           meta.mainProgram = "fyr-desktop";
           meta.platforms = pkgs.lib.platforms.linux;

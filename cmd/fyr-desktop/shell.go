@@ -34,6 +34,7 @@ static AppIndicator *ind;
 static GtkWidget *status_item, *pause_item;
 static GDBusConnection *bus;
 static char *icon_path;
+static char *desktop_entry; // the .desktop file's name (desktop.AppID)
 static int start_hidden;
 
 static void quit_app(void) { g_application_quit(G_APPLICATION(app)); }
@@ -153,11 +154,12 @@ static void on_activate(GApplication *a, gpointer d) {
 	goActivate();
 }
 
-static int shell_run(char *icon, int hidden) {
+static int shell_run(char *icon, char *entry, int hidden) {
 	icon_path = icon;
+	desktop_entry = entry;
 	start_hidden = hidden;
 	g_set_application_name("Fyr");
-	g_set_prgname("io.github.meros.Fyr"); // the .desktop file's name, for the window's icon in a dock
+	g_set_prgname(entry); // the app id of the dialogs, the same as the window's
 	#if GLIB_CHECK_VERSION(2, 74, 0)
 	app = gtk_application_new("io.github.meros.Fyr", G_APPLICATION_DEFAULT_FLAGS);
 #else
@@ -239,7 +241,7 @@ static void notify(shell_op *o) {
 	g_variant_builder_add(&actions, "s", "default");
 	g_variant_builder_add(&actions, "s", "Open");
 	g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
-	g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string("io.github.meros.Fyr"));
+	g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string(desktop_entry));
 	g_variant_builder_add(&hints, "{sv}", "urgency", g_variant_new_byte((guchar)o->j));
 	const char *note_icon = (icon_path && icon_path[0] != '\0') ? icon_path : "io.github.meros.Fyr";
 	g_dbus_connection_call(bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
@@ -297,7 +299,7 @@ func shellRun(icon string, hidden bool) int {
 		hd = 1
 	}
 	// These live as long as the process.
-	return int(C.shell_run(cstr(icon), C.int(hd)))
+	return int(C.shell_run(cstr(icon), cstr(desktop.AppID), C.int(hd)))
 }
 
 func shellOpenURI(uri string) {

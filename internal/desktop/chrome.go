@@ -63,6 +63,17 @@ const bridgeScript = `(() => {
   Object.defineProperty(window, "webkit", { value: { messageHandlers: { fyrPush } } });
 })();`
 
+// AppHost is the host of every link the owner socket gives (cmd/fyrd).
+const AppHost = "fyr.localhost"
+
+// AppID is the window's app id on Wayland and its class on X11, and so the
+// name of the app's .desktop file and that entry's StartupWMClass: a shell
+// that looks a window up by either finds Fyr's name and icon
+// (V0.desktop-app-id). Chromium makes it from the --app page's host and path
+// and the profile's folder, and has no flag for another one: on Wayland
+// --class reaches only windows that show an address bar.
+const AppID = "chrome-" + AppHost + "__-Default"
+
 // Chrome is the app's window. Its methods may be called from any goroutine.
 type Chrome struct {
 	Exec    string   // the Chromium binary
@@ -206,14 +217,14 @@ func (w *Chrome) Quit() {
 	}
 }
 
-// bootURL is the --app page: always Fyr's origin, so the window's app id
-// (chrome-<host>__-Default) and its icon stay the same; the page the app
-// wants is loaded once the hooks are in place. w.mu is held.
+// bootURL is the --app page: always the root of Fyr's host, so the window's
+// app id is always AppID; the page the app wants (the offline page too) is
+// loaded once the hooks are in place. "" while there is nothing to show.
+// w.mu is held.
 //
-// It must be an http(s) page (or data: while nothing answers): Chromium
-// honours --app only for a web-safe scheme and opens an ordinary browser
-// window, with tabs and an address bar, for anything else. about:blank did
-// that.
+// It must be an http(s) page: Chromium honours --app only for a web-safe
+// scheme and opens an ordinary browser window, with tabs and an address bar,
+// for anything else. about:blank did that.
 func (w *Chrome) bootURL() string {
 	o := ""
 	if w.Origin != nil {
@@ -223,7 +234,10 @@ func (w *Chrome) bootURL() string {
 		o = OriginOf(w.want)
 	}
 	if o == "" {
-		return w.want // a data: page while nothing answers
+		if w.want == "" {
+			return ""
+		}
+		o = "http://" + AppHost // nothing answers yet: want is the offline page
 	}
 	return o + "/"
 }
@@ -257,7 +271,7 @@ func ChromeArgs(profile, ua string, g Geometry, boot string) []string {
 		"--disable-features=Translate",
 		"--hide-crash-restore-bubble",
 		"--ozone-platform-hint=auto",
-		"--class=io.github.meros.Fyr",
+		"--class=" + AppID,
 	}
 	if ua != "" {
 		a = append(a, "--user-agent="+ua)

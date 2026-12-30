@@ -13,3 +13,5 @@ Why: WebKitGTK could not both draw the page fast and keep it from flickering. Wi
 7. **Packaging:** the flake's `fyr-desktop` depends on nixpkgs' `chromium` (the path is built in with `-X main.chromium`) and no longer on WebKitGTK or glib-networking. A build without that path uses `-chromium`, else `chromium`, `chromium-browser`, `google-chrome-stable` or `google-chrome` on `PATH`.
 
 Checked in a headless sway with the built binary, a throwaway `fyrd` and its own session bus: sign-in by a link, sign-in after a 401 with browser auth enforced, the user agent, the bridge's answer, no service worker, the page on the GPU (ANGLE on Mesa), the app id, close and open again, and quit leaving no Chromium behind.
+
+*Amended by V0.desktop-app-id: the `.desktop` file is named after the app id, and the window has that app id also while no origin is known.*
