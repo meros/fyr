@@ -9,7 +9,8 @@
 // whatever the lock says (a lid open on a desk, a server, an owner on the
 // phone), so work never stands still for ever. Then they thaw one at a
 // time, ReleaseGap apart while the host is calm and at most ReleaseMaxGap
-// apart when it is not. The owner's Go on thaws them all at once.
+// apart when it is not, but never while memory stalls. The owner's Go on
+// thaws them all at once.
 package sleephold
 
 import "time"
@@ -66,6 +67,10 @@ type Seen struct {
 	Locked *bool
 	// Calm says the host's CPU, disk and memory are calm now.
 	Calm bool
+	// MemShort says memory stalls now: no thaw then, not even the one
+	// ReleaseMaxGap forces, since a frozen job's memory comes back with it
+	// and something else may be reclaiming at that moment.
+	MemShort bool
 	// Left is how many held jobs are left to thaw.
 	Left int
 }
@@ -145,6 +150,9 @@ func (h *Hold) Step(now time.Time, s Seen) (thaw int) {
 		if gap < ReleaseGap || !s.Calm && gap < ReleaseMaxGap {
 			return 0
 		}
+	}
+	if s.MemShort && !s.Calm {
+		return 0
 	}
 	h.LastThaw = now
 	return 1

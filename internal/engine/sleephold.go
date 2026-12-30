@@ -198,15 +198,17 @@ func (s *SleepHold) tick() {
 	}
 	locked := s.locked
 	s.mu.Unlock()
-	calm := false
+	calm, memShort := false, false
 	if s.e.SlotSignals != nil {
 		// the host's calm without its jobs: the held ones count as held.
-		calm, _ = guard.HostCalm(s.e.SlotSignals(), resource.Snapshot{})
+		sig := s.e.SlotSignals()
+		calm, _ = guard.HostCalm(sig, resource.Snapshot{})
+		memShort = sig.SwapFull || stalls(sig.Stall) || stalls(sig.AgentsStall)
 	}
 	leaves := jobs.SleepLeaves()
 	s.mu.Lock()
 	since := s.h.Since
-	n := s.h.Step(now, sleephold.Seen{Locked: locked, Calm: calm, Left: len(leaves)})
+	n := s.h.Step(now, sleephold.Seen{Locked: locked, Calm: calm, MemShort: memShort, Left: len(leaves)})
 	ended := !s.h.Holding()
 	s.calm = calm
 	s.mu.Unlock()
@@ -251,6 +253,10 @@ func (s *SleepHold) tick() {
 		}
 	}
 	s.publish()
+}
+
+func stalls(l resource.Stall) bool {
+	return l == resource.StallElevated || l == resource.StallCritical
 }
 
 // stood ends the thread's sleep record and tells its agent when its work

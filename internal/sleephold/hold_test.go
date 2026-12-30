@@ -132,3 +132,25 @@ func TestNothingLeftWhileWakingEnds(t *testing.T) {
 		t.Fatal("holds with nothing to hold")
 	}
 }
+
+// V0.sleep-hold (3): the forced step waits while memory stalls; the
+// owner's Go on does not.
+func TestNoThawWhileMemoryStalls(t *testing.T) {
+	var h Hold
+	h.Sleep(t0)
+	h.Resume(t0)
+	short := Seen{Locked: ptr(true), MemShort: true, Left: 2}
+	for at := time.Duration(0); at <= MaxAwake+5*time.Minute; at += 10 * time.Second {
+		if n := h.Step(t0.Add(at), short); n != 0 {
+			t.Fatalf("thawed at %s while memory stalls", at)
+		}
+	}
+	short.MemShort = false
+	if n := h.Step(t0.Add(MaxAwake+6*time.Minute), short); n != 1 {
+		t.Fatal("no thaw once the stall ended")
+	}
+	h.GoOn(t0.Add(MaxAwake + 7*time.Minute))
+	if n := h.Step(t0.Add(MaxAwake+7*time.Minute), Seen{MemShort: true, Left: 1}); n != 1 {
+		t.Fatal("the owner's Go on waited for memory")
+	}
+}
