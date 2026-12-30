@@ -416,25 +416,36 @@ func TestRestartRearmUnderPressureChecksLiveness(t *testing.T) {
 
 type slowCloseAdapter struct {
 	stubAdapter
+	kills sync.WaitGroup // the kills still to come; Kill returns when all came
 }
 
 func (a *slowCloseAdapter) Start(l cli.Launch, _ cli.Handlers) (cli.Session, error) {
 	a.starts.Add(1)
 	return &slowCloseSession{
 		stubSession: stubSession{a: &a.stubAdapter, model: l.Model, out: make(chan cli.Batch, 64), done: make(chan struct{})},
+		kills:       &a.kills,
 	}, nil
 }
 
 type slowCloseSession struct {
 	stubSession
+	kills *sync.WaitGroup
 }
 
 // Close intentionally ignores input close so Stop must wait for stopGrace and then Kill.
 func (s *slowCloseSession) Close() error { return nil }
-func (s *slowCloseSession) Kill()        { s.stubSession.Close() }
+
+// Kill returns once every session is being killed.
+func (s *slowCloseSession) Kill() {
+	s.kills.Done()
+	s.kills.Wait()
+	s.stubSession.Close()
+}
 
 // TestStopAllParallel verifies StopAll stops multiple unresponsive sessions
-// concurrently rather than sequentially summing their stopGrace timeouts.
+// concurrently rather than sequentially summing their stopGrace timeouts: no
+// Kill returns before all four were called, so one after another never ends.
+// No clock says how fast it must be (V0.agent-test-hang-limits).
 func TestStopAllParallel(t *testing.T) {
 	t.Parallel()
 	a := &slowCloseAdapter{}
@@ -443,19 +454,21 @@ func TestStopAllParallel(t *testing.T) {
 		Adapters: map[string]cli.Adapter{"stub": a},
 		Prompt:   "-",
 	})
-	m.stopTimeout = 150 * time.Millisecond
+	m.stopTimeout = 10 * time.Millisecond
 
-	for _, id := range []string{"t1", "t2", "t3", "t4"} {
+	ids := []string{"t1", "t2", "t3", "t4"}
+	a.kills.Add(len(ids))
+	for _, id := range ids {
 		if _, err := m.ensure(id); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	start := time.Now()
-	m.StopAll()
-	elapsed := time.Since(start)
-	// Sequential would take >= 4 * 150ms = 600ms; parallel takes ~150ms.
-	if elapsed >= 450*time.Millisecond {
-		t.Fatalf("StopAll took %s across 4 sessions (expected parallel ~150ms)", elapsed)
+	stopped := make(chan struct{})
+	go func() { m.StopAll(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(time.Minute): // hung, not slow
+		t.Fatal("StopAll did not return: it waits for one session before it stops the next")
 	}
 }

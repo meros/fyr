@@ -453,7 +453,7 @@ func TestACPLifecycleMCPSystemPromptAndImages(t *testing.T) {
 		sess.Kill()
 		<-sess.Done()
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	ans, err := sess.Initialize(ctx, cli.Checkpoints{})
 	if err != nil {
@@ -535,7 +535,7 @@ func TestACPPermissionsGateAndAllowedMCP(t *testing.T) {
 		sess.Kill()
 		<-sess.Done()
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
@@ -599,7 +599,7 @@ func TestACPQueueCancelAndInterrupt(t *testing.T) {
 		sess.Kill()
 		<-sess.Done()
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
@@ -656,7 +656,7 @@ func TestACPStartedFollowsThePrompt(t *testing.T) {
 		sess.Kill()
 		<-sess.Done()
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
@@ -696,7 +696,7 @@ func TestPrintAndListModels(t *testing.T) {
 	t.Parallel()
 	l := fakeLaunch(t)
 	l.Model = "gemini-3.8-flash"
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	out, err := Adapter{}.Print(ctx, l, "TITLE_SYS", "hello world")
 	if err != nil {
@@ -731,7 +731,7 @@ func TestAgentEnvDropsAmbientCredentials(t *testing.T) {
 	t.Setenv("GOOGLE_API_KEY", "ambient-google")
 	t.Setenv("GOOGLE_GEMINI_BASE_URL", "https://ambient.example.com")
 	t.Setenv("AGY_ADC_AUTH", "1")
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	childEnv := func(l cli.Launch) []string {
 		t.Helper()
@@ -974,7 +974,7 @@ func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
 		sess.Kill()
 		<-sess.Done()
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	if _, err := sess.Initialize(ctx, cli.Checkpoints{}); err != nil {
 		t.Fatal(err)
@@ -996,8 +996,9 @@ func TestACPDoesNotDropFeedNoticesOnToolResult(t *testing.T) {
 }
 
 type pipeLine struct {
-	seq int64
-	b   []byte
+	seq     int64
+	b       []byte
+	reached chan struct{} // a marker, not a line: closed when the reader gets to it
 }
 
 // chanPipe is an interactive runner.Pipe for driving ACP streams step by step
@@ -1043,11 +1044,30 @@ func (p *chanPipe) WriteLine(b []byte) error {
 }
 
 func (p *chanPipe) ReadLine() ([]byte, int64, error) {
-	item, ok := <-p.in
-	if !ok {
-		return nil, 0, io.EOF
+	for {
+		item, ok := <-p.in
+		if !ok {
+			return nil, 0, io.EOF
+		}
+		if item.reached != nil {
+			close(item.reached)
+			continue
+		}
+		return item.b, item.seq, nil
 	}
-	return item.b, item.seq, nil
+}
+
+// drained waits until the session has handled every line pushed so far: its
+// reader asks for the next line only when it is done with the last.
+func (p *chanPipe) drained(t *testing.T) {
+	t.Helper()
+	reached := make(chan struct{})
+	p.in <- pipeLine{reached: reached}
+	select {
+	case <-reached:
+	case <-time.After(hangLimit):
+		t.Fatal("timed out waiting for the session to read its lines")
+	}
 }
 
 func (p *chanPipe) Ack(upTo int64, _ []int64) {
@@ -1108,7 +1128,7 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 				t.Fatal("session output closed unexpectedly")
 			}
 			return m
-		case <-time.After(5 * time.Second):
+		case <-time.After(hangLimit):
 			t.Fatal("timed out waiting for session output")
 			return nil
 		}
@@ -1122,7 +1142,7 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 				t.Fatalf("unmarshal written: %v", err)
 			}
 			return m
-		case <-time.After(5 * time.Second):
+		case <-time.After(hangLimit):
 			t.Fatal("timed out waiting for session/prompt write")
 			return nil
 		}
@@ -1138,7 +1158,7 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 	}
 
 	// Cancelling a restored pre-restart queued message must succeed.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	ok, err := sess.CancelMessage(ctx, "q1")
 	if err != nil || !ok {
@@ -1156,8 +1176,8 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 	}
 
 	// Finish the pre-restart turn (seq 12).
-	p.in <- pipeLine{11, []byte(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"pre-restart done"}}}}`)}
-	p.in <- pipeLine{12, []byte(`{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}`)}
+	p.in <- pipeLine{seq: 11, b: []byte(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"pre-restart done"}}}}`)}
+	p.in <- pipeLine{seq: 12, b: []byte(`{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}`)}
 
 	if m := readMsg(); m["type"] != "assistant" {
 		t.Fatalf("expected pre-restart assistant text, got %+v", m)
@@ -1183,7 +1203,7 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 
 	// Answer q2 at seq 13; runner ack must wait until Fyr handles the result.
 	id2 := int64(req2["id"].(float64))
-	p.in <- pipeLine{13, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"stopReason":"end_turn"}}`, id2))}
+	p.in <- pipeLine{seq: 13, b: []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"stopReason":"end_turn"}}`, id2))}
 	if m := readMsg(); m["type"] != "command_lifecycle" || m["command_uuid"] != "q2" || m["state"] != "completed" {
 		t.Fatalf("expected q2 completed, got %+v", m)
 	}
@@ -1209,7 +1229,7 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 		t.Fatalf("expected q3 started, got %+v", m)
 	}
 	id3 := int64(req3["id"].(float64))
-	p.in <- pipeLine{14, []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"stopReason":"end_turn"}}`, id3))}
+	p.in <- pipeLine{seq: 14, b: []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"stopReason":"end_turn"}}`, id3))}
 	if m := readMsg(); m["type"] != "command_lifecycle" || m["command_uuid"] != "q3" || m["state"] != "completed" {
 		t.Fatalf("expected q3 completed, got %+v", m)
 	}
@@ -1223,7 +1243,12 @@ func TestACPReattachRestoresQueueAndAllowsCancel(t *testing.T) {
 	}
 }
 
-func nextOut(t *testing.T, out <-chan cli.Msg, timeout time.Duration) cli.Msg {
+// hangLimit is when a wait for something that must come counts as hung. It is
+// no budget: a wait returns as soon as the thing is there
+// (V0.agent-test-hang-limits).
+const hangLimit = time.Minute
+
+func nextOut(t *testing.T, out <-chan cli.Msg) cli.Msg {
 	t.Helper()
 	select {
 	case m, ok := <-out:
@@ -1231,13 +1256,13 @@ func nextOut(t *testing.T, out <-chan cli.Msg, timeout time.Duration) cli.Msg {
 			t.Fatal("Out closed unexpectedly")
 		}
 		return m
-	case <-time.After(timeout):
+	case <-time.After(hangLimit):
 		t.Fatal("timed out waiting for message on Out()")
 		return nil
 	}
 }
 
-func nextWritten(t *testing.T, p *chanPipe, timeout time.Duration) cli.Msg {
+func nextWritten(t *testing.T, p *chanPipe) cli.Msg {
 	t.Helper()
 	select {
 	case b := <-p.writeCh:
@@ -1246,9 +1271,37 @@ func nextWritten(t *testing.T, p *chanPipe, timeout time.Duration) cli.Msg {
 			t.Fatalf("unmarshal written line: %v", err)
 		}
 		return m
-	case <-time.After(timeout):
+	case <-time.After(hangLimit):
 		t.Fatal("timed out waiting for written JSON-RPC message")
 		return nil
+	}
+}
+
+// staysOpen fails when the session has settled its turn or is about to. A
+// window alone passes when the reader or the timer is late, so it first waits
+// until every pushed line is handled and looks at the settle timer itself.
+func staysOpen(t *testing.T, p *chanPipe, sess *acpSession, why string) {
+	t.Helper()
+	p.drained(t)
+	sess.mu.Lock()
+	armed := sess.settleArmed
+	sess.mu.Unlock()
+	if armed {
+		t.Fatalf("the settle timer runs %s", why)
+	}
+	window := time.After(6 * 40 * time.Millisecond)
+	for {
+		select {
+		case m, ok := <-outOf(sess):
+			if !ok {
+				t.Fatal("Out closed unexpectedly")
+			}
+			if m["type"] == "result" {
+				t.Fatalf("turn settled %s: %+v", why, m)
+			}
+		case <-window:
+			return
+		}
 	}
 }
 
@@ -1275,7 +1328,7 @@ func TestACPReactiveWakeupSettlesAndTracksBackgroundTool(t *testing.T) {
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "run tests"}}, "u1"); err != nil {
 		t.Fatal(err)
 	}
-	req1 := nextWritten(t, p, 2*time.Second)
+	req1 := nextWritten(t, p)
 	if req1["method"] != "session/prompt" {
 		t.Fatalf("expected session/prompt, got %+v", req1)
 	}
@@ -1288,7 +1341,7 @@ func TestACPReactiveWakeupSettlesAndTracksBackgroundTool(t *testing.T) {
 
 	var turn1Msgs []cli.Msg
 	for {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		turn1Msgs = append(turn1Msgs, m)
 		if m["type"] == "result" {
 			break
@@ -1329,7 +1382,7 @@ func TestACPReactiveWakeupSettlesAndTracksBackgroundTool(t *testing.T) {
 
 	var wakeupMsgs []cli.Msg
 	for {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		wakeupMsgs = append(wakeupMsgs, m)
 		if m["type"] == "result" {
 			break
@@ -1403,19 +1456,22 @@ func TestACPReactiveWakeupCompactionAndMidTurnToolDoNotPrematurelySettle(t *test
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-compact","update":{"sessionUpdate":"usage_update","used":500000,"size":1048576}}}`)
 
 	// Drain the initial thinking message.
-	m := nextOut(t, outOf(sess), time.Second)
+	m := nextOut(t, outOf(sess))
 	if m["type"] != "assistant" {
 		t.Fatalf("expected thinking assistant message, got %+v", m)
 	}
 
-	// Wait longer than 2x SettleDelay: must NOT emit a premature result.
-	select {
-	case unexpected := <-outOf(sess):
-		t.Fatalf("unexpected message during compaction pause: %+v", unexpected)
-	case <-time.After(110 * time.Millisecond):
-	}
+	staysOpen(t, p, sess, "during the compaction pause")
 
 	// Now emit interim text + usage_update, immediately followed by a tool_call.
+	// The usage_update arms the settle, rightly, so the window is long here: a
+	// reader that stalls before the tool_call must not run into it.
+	setSettleDelay := func(d time.Duration) {
+		sess.mu.Lock()
+		sess.settleDelay = d
+		sess.mu.Unlock()
+	}
+	setSettleDelay(time.Hour)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-compact","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Checking file."}}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-compact","update":{"sessionUpdate":"usage_update","used":28000,"size":1048576}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-compact","update":{"sessionUpdate":"tool_call","toolCallId":"c1","name":"read_file","args":{"Path":"/x"},"status":"in_progress"}}}`)
@@ -1423,18 +1479,20 @@ func TestACPReactiveWakeupCompactionAndMidTurnToolDoNotPrematurelySettle(t *test
 
 	// Drain interim text, tool_use, tool_result — none should be result yet.
 	for i := 0; i < 3; i++ {
-		got := nextOut(t, outOf(sess), time.Second)
+		got := nextOut(t, outOf(sess))
 		if got["type"] == "result" {
 			t.Fatalf("premature result before final reply: %+v", got)
 		}
 	}
+	staysOpen(t, p, sess, "after a tool_call that follows the interim text")
+	setSettleDelay(40 * time.Millisecond)
 
 	// Final reply + usage_update settles cleanly.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-compact","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Done."}}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-compact","update":{"sessionUpdate":"usage_update","used":29000,"size":1048576}}}`)
 
-	gotText := nextOut(t, outOf(sess), time.Second)
-	gotRes := nextOut(t, outOf(sess), time.Second)
+	gotText := nextOut(t, outOf(sess))
+	gotRes := nextOut(t, outOf(sess))
 	if gotText["type"] != "assistant" || gotRes["type"] != "result" || gotRes["subtype"] != "success" {
 		t.Fatalf("expected final assistant+result, got %+v and %+v", gotText, gotRes)
 	}
@@ -1457,13 +1515,13 @@ func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
 
 	// Reactive wakeup starts a tool.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-q","update":{"sessionUpdate":"tool_call","toolCallId":"c1","name":"read_file","args":{"Path":"/a"},"status":"in_progress"}}}`)
-	_ = nextOut(t, outOf(sess), time.Second) // tool_use
+	_ = nextOut(t, outOf(sess)) // tool_use
 
 	// User sends a follow-up while reactive wakeup is running.
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "next question"}}, "u2"); err != nil {
 		t.Fatal(err)
 	}
-	queuedMsg := nextOut(t, outOf(sess), time.Second)
+	queuedMsg := nextOut(t, outOf(sess))
 	if queuedMsg["type"] != "command_lifecycle" || queuedMsg["command_uuid"] != "u2" || queuedMsg["state"] != "queued" {
 		t.Fatalf("expected queued lifecycle, got %+v", queuedMsg)
 	}
@@ -1476,7 +1534,7 @@ func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
 	// Expect tool_result, assistant("Reactive reply preserved."), result, then started for u2.
 	var sawPreserved, sawWakeResult, sawStarted bool
 	for !sawStarted {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "assistant" {
 			inner, _ := m["message"].(cli.Msg)
 			if blocks, _ := inner["content"].([]any); len(blocks) == 1 {
@@ -1496,13 +1554,13 @@ func TestACPReactiveWakeupQueuesPromptAndPreservesReply(t *testing.T) {
 		}
 	}
 
-	req := nextWritten(t, p, 2*time.Second)
+	req := nextWritten(t, p)
 	if req["method"] != "session/prompt" {
 		t.Fatalf("expected queued session/prompt, got %+v", req)
 	}
 	p.push(fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"result":{"stopReason":"end_turn"}}`, req["id"]))
 	for {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "result" {
 			break
 		}
@@ -1537,7 +1595,7 @@ func TestACPUnsolicitedTurnWaitsForItsOpenTool(t *testing.T) {
 	// Drain what the turn emitted, then prove nothing settled it.
 	sawToolUse := false
 	for !sawToolUse {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "result" {
 			t.Fatalf("the turn settled while its command was open: %+v", m)
 		}
@@ -1551,20 +1609,14 @@ func TestACPUnsolicitedTurnWaitsForItsOpenTool(t *testing.T) {
 		}
 	}
 	// Well past the settle window: still nothing.
-	select {
-	case m := <-outOf(sess):
-		if m["type"] == "result" {
-			t.Fatalf("the turn settled while its command was open: %+v", m)
-		}
-	case <-time.After(6 * sess.settleDelay):
-	}
+	staysOpen(t, p, sess, "while its command was open")
 
 	// The command ends; the model answers and the turn settles on its own.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-open","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_long","name":"run_command","status":"completed","rawOutput":{"output":"ok all tests"}}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-open","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"All green."}}}}`)
 	var sawResult bool
 	for {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "background_tasks_changed" || (m["type"] == "system" && m["subtype"] == "task_notification") {
 			t.Fatalf("a finished command became background work: %+v", m)
 		}
@@ -1602,7 +1654,7 @@ func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
 	drainToolResult := func(id string) {
 		t.Helper()
 		for {
-			m := nextOut(t, outOf(sess), 2*time.Second)
+			m := nextOut(t, outOf(sess))
 			if m["type"] == "result" {
 				t.Fatalf("turn settled before tool %s completed: %+v", id, m)
 			}
@@ -1619,24 +1671,16 @@ func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
 			}
 		}
 	}
-	expectNoResult := func(why string) {
-		t.Helper()
-		select {
-		case m := <-outOf(sess):
-			t.Fatalf("turn settled %s: %+v", why, m)
-		case <-time.After(6 * sess.settleDelay):
-		}
-	}
 
 	// A reactive turn starts with a thought and a tool, and writes no
 	// assistant text: the live case of a model working quietly.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Reading the tests."}}}}`)
-	_ = nextOut(t, outOf(sess), time.Second) // thinking
+	_ = nextOut(t, outOf(sess)) // thinking
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"tool_call","toolCallId":"call_a","name":"read_file","args":{"Path":"/a"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"usage_update","used":1000,"size":1048576}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_a","name":"read_file","status":"completed"}}}`)
 	drainToolResult("call_a")
-	expectNoResult("on a tool completion with no answer text")
+	staysOpen(t, p, sess, "on a tool completion with no answer text")
 
 	// The model keeps working after the tool result: another thought, then
 	// another tool batch. Still no answer, so still no settle.
@@ -1644,14 +1688,14 @@ func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"tool_call","toolCallId":"call_b","name":"edit_file","args":{"Path":"/a"},"status":"in_progress"}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_b","name":"edit_file","status":"completed"}}}`)
 	drainToolResult("call_b")
-	expectNoResult("on the second tool completion with no answer text")
+	staysOpen(t, p, sess, "on the second tool completion with no answer text")
 
 	// The final answer is the turn's end: its text plus usage_update settle
 	// the whole turn exactly once, with all of it in one result.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Done."}}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-mid","update":{"sessionUpdate":"usage_update","used":1500,"size":1048576}}}`)
 	for {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "result" {
 			if m["result"] != "Done." {
 				t.Fatalf("result text %q, want the final answer", m["result"])
@@ -1659,7 +1703,7 @@ func TestACPUnsolicitedToolCompletionDoesNotSettleMidAnswer(t *testing.T) {
 			break
 		}
 	}
-	expectNoResult("again after the final answer was delivered")
+	staysOpen(t, p, sess, "again after the final answer was delivered")
 }
 
 // Interrupt during an unsolicited turn sends
@@ -1680,23 +1724,23 @@ func TestACPReactiveWakeupInterruptAndFallbackSettle(t *testing.T) {
 
 	// Case 1: Interrupt an active unsolicited turn.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-int","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Working..."}}}}`)
-	_ = nextOut(t, outOf(sess), time.Second) // thinking
+	_ = nextOut(t, outOf(sess)) // thinking
 	if err := sess.Interrupt(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	cancelMsg := nextWritten(t, p, time.Second)
+	cancelMsg := nextWritten(t, p)
 	if cancelMsg["method"] != "session/cancel" {
 		t.Fatalf("expected session/cancel, got %+v", cancelMsg)
 	}
-	res := nextOut(t, outOf(sess), time.Second)
+	res := nextOut(t, outOf(sess))
 	if res["type"] != "result" || res["subtype"] != "interrupted" {
 		t.Fatalf("expected interrupted result, got %+v", res)
 	}
 
 	// Case 2: Unsolicited agent_message_chunk with NO usage_update settles via fallback.
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-int","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Quota reached."}}}}`)
-	txt := nextOut(t, outOf(sess), time.Second)
-	res2 := nextOut(t, outOf(sess), time.Second)
+	txt := nextOut(t, outOf(sess))
+	res2 := nextOut(t, outOf(sess))
 	if txt["type"] != "assistant" || res2["type"] != "result" || res2["result"] != "Quota reached." {
 		t.Fatalf("expected fallback assistant+result, got %+v and %+v", txt, res2)
 	}
@@ -1719,11 +1763,11 @@ func TestACPProcessExitEndsWithoutMadeUpResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := nextWritten(t, p, 2*time.Second); m["method"] != "session/prompt" {
+	if m := nextWritten(t, p); m["method"] != "session/prompt" {
 		t.Fatalf("first write %+v", m)
 	}
 	p.closeRead() // the process exits before it answers
-	timeout := time.After(5 * time.Second)
+	timeout := time.After(hangLimit)
 	for {
 		select {
 		case m, ok := <-outOf(sess):
@@ -1779,7 +1823,7 @@ func TestACPLateAvailableCommandsUpdateEmitsEvent(t *testing.T) {
 		if len(got.Commands) != 2 || got.Commands[0].Name != "fyr-improve" || got.Commands[0].ArgumentHint != "24h" || got.Commands[1].Name != "compact" || got.Commands[1].ArgumentHint != "<focus>" {
 			t.Fatalf("unexpected commands: %+v", got.Commands)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("timed out waiting for cli.Commands event from late available_commands_update")
 	}
 }
@@ -1810,30 +1854,21 @@ func TestACPReattachPromptedTurnDoesNotSettleOnInterimText(t *testing.T) {
 
 	// The interim status note should flush immediately, and NO result may
 	// arrive well past the settle window.
-	var sawNote bool
-	deadline := time.After(6 * sess.settleDelay)
-	for {
-		select {
-		case m := <-outOf(sess):
-			if m["type"] == "result" {
-				t.Fatalf("reattached prompted turn settled prematurely on interim text: %+v", m)
-			}
-			if m["type"] == "assistant" {
-				inner, _ := m["message"].(cli.Msg)
-				if blocks, _ := inner["content"].([]any); len(blocks) == 1 {
-					if b, _ := blocks[0].(cli.Msg); b["type"] == "text" && b["text"] == "Waiting for workspace tests to complete." {
-						sawNote = true
-					}
+	for sawNote := false; !sawNote; {
+		m := nextOut(t, outOf(sess))
+		if m["type"] == "result" {
+			t.Fatalf("reattached prompted turn settled prematurely on interim text: %+v", m)
+		}
+		if m["type"] == "assistant" {
+			inner, _ := m["message"].(cli.Msg)
+			if blocks, _ := inner["content"].([]any); len(blocks) == 1 {
+				if b, _ := blocks[0].(cli.Msg); b["type"] == "text" && b["text"] == "Waiting for workspace tests to complete." {
+					sawNote = true
 				}
 			}
-		case <-deadline:
-			goto afterWait
 		}
 	}
-afterWait:
-	if !sawNote {
-		t.Fatal("expected interim status note to flush on usage_update during reattached turn")
-	}
+	staysOpen(t, p, sess, "on interim text of a reattached prompted turn")
 
 	// Pre-restart command completes, model writes final reply + usage_update,
 	// still must wait for the real stopReason RPC response.
@@ -1841,22 +1876,12 @@ afterWait:
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"\nAll green."}}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-wait","update":{"sessionUpdate":"usage_update","used":226000,"size":1048576}}}`)
 
-	deadline2 := time.After(6 * sess.settleDelay)
-	for {
-		select {
-		case m := <-outOf(sess):
-			if m["type"] == "result" {
-				t.Fatalf("reattached prompted turn settled before stopReason arrived: %+v", m)
-			}
-		case <-deadline2:
-			goto sendStop
-		}
-	}
-sendStop:
+	staysOpen(t, p, sess, "before the stopReason arrived")
+
 	// Now the real pre-restart session/prompt response arrives with seq 42.
 	p.line(42, `{"jsonrpc":"2.0","id":5,"result":{"stopReason":"end_turn"}}`)
 	for {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "result" {
 			if m[runner.SeqKey] != int64(42) {
 				t.Fatalf("result seq = %v, want 42", m[runner.SeqKey])
@@ -1888,20 +1913,21 @@ func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
 	if err := sess.SendUser([]cli.Msg{{"type": "text", "text": "check CI"}}, "u1"); err != nil {
 		t.Fatal(err)
 	}
-	req := nextWritten(t, p, 2*time.Second)
+	req := nextWritten(t, p)
 	if req["method"] != "session/prompt" {
 		t.Fatalf("expected session/prompt, got %+v", req)
 	}
 	newID := req["id"]
 
 	// Drain initial command_lifecycle started.
-	m := nextOut(t, outOf(sess), 2*time.Second)
+	m := nextOut(t, outOf(sess))
 	if m["type"] != "command_lifecycle" || m["state"] != "started" {
 		t.Fatalf("expected started lifecycle, got %+v", m)
 	}
 
 	// Stale pre-restart stopReason for id=5 arrives 10ms after id=1000001 starts.
 	p.line(50, `{"jsonrpc":"2.0","id":5,"result":{"stopReason":"end_turn"}}`)
+	p.drained(t)
 	select {
 	case got := <-outOf(sess):
 		t.Fatalf("stale pre-restart stopReason closed the active new turn: %+v", got)
@@ -1912,7 +1938,7 @@ func TestACPStalePreRestartStopReasonIgnoredDuringNewTurn(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-stale","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Checked CI."}}}}`)
 	p.line(51, fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"result":{"stopReason":"end_turn"}}`, newID))
 	for {
-		got := nextOut(t, outOf(sess), 2*time.Second)
+		got := nextOut(t, outOf(sess))
 		if got["type"] == "result" {
 			if got[runner.SeqKey] != int64(51) || got["result"] != "Checked CI." {
 				t.Fatalf("unexpected result for new turn: %+v", got)
@@ -1946,17 +1972,7 @@ func TestACPUnsolicitedTurnWaitsForRunningSubagent(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-unsol-sub","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Waiting for the reviewer subagent."}}}}`)
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-unsol-sub","update":{"sessionUpdate":"usage_update","used":2000,"size":1048576}}}`)
 
-	deadline := time.After(6 * sess.settleDelay)
-	for {
-		select {
-		case m := <-outOf(sess):
-			if m["type"] == "result" {
-				t.Fatalf("unsolicited turn settled while its subagent was still running: %+v", m)
-			}
-		case <-deadline:
-			return
-		}
-	}
+	staysOpen(t, p, sess, "while its subagent was still running")
 }
 
 // a reattached reactive-wakeup turn (no session/prompt
@@ -1981,7 +1997,7 @@ func TestACPReattachUnsolicitedTurnStillSettles(t *testing.T) {
 
 	var sawText, sawResult bool
 	for !sawResult {
-		m := nextOut(t, outOf(sess), 2*time.Second)
+		m := nextOut(t, outOf(sess))
 		if m["type"] == "assistant" {
 			sawText = true
 		}
@@ -2022,7 +2038,7 @@ func TestACPReattachRestoresBackgroundToolTask(t *testing.T) {
 	p.push(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-reattach-bg","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_bg_pre","name":"run_command","status":"completed","rawOutput":{"output":"ok all"}}}}`)
 
 	var sawResult, sawTaskNotif, sawBGEmpty, sawDupUse bool
-	deadline := time.After(2 * time.Second)
+	deadline := time.After(hangLimit)
 	for !(sawResult && sawTaskNotif && sawBGEmpty) {
 		select {
 		case m := <-outOf(sess):

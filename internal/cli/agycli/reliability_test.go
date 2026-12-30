@@ -106,14 +106,14 @@ func TestPermissionAfterExitBeforeTool(t *testing.T) {
 
 	select {
 	case <-inBefore:
-	case <-time.After(2 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("BeforeTool was not entered")
 	}
 
 	p.Kill()
 	select {
 	case <-s.Done():
-	case <-time.After(2 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("session did not exit")
 	}
 	close(releaseBefore)
