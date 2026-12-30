@@ -47,7 +47,7 @@ import (
 type Guard struct {
 	host     guardHost
 	engineMu *lockwatch.Mutex // the engine's core lock (see above)
-	kv       guardKV          // the host's kv store: the guard's state that survives a restart
+	kv       guard.KV         // the host's kv store: the guard's state that survives a restart
 
 	// Slots is the host's pool of slots for heavy jobs; set it with
 	// UseSlots. nil: the slot tools say there are none.
@@ -168,12 +168,6 @@ type guardHost interface {
 	checkSlotQueueInvariant()
 	invEvent(ev resource.GuardEvent, sig resource.Signals)
 	invariantView() *resource.Invariants
-}
-
-// guardKV is the part of the host's store the guard keeps its state in.
-type guardKV interface {
-	GetKV(key string) (string, error)
-	SetKV(key, value string) error
 }
 
 // newGuard makes the engine's guard; e.mu is its core lock.

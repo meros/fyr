@@ -17,7 +17,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -111,7 +110,6 @@ type simRun struct {
 	ids     map[string]string // sim thread → engine thread
 	sim     map[string]string // engine thread → sim thread
 	logs    *logBuf
-	dir     string
 	res     simResult
 	allStop time.Duration // since when all live heavy work is frozen, -1 when not
 	lastNow time.Duration
@@ -196,7 +194,7 @@ func (r *simRun) newEngine() {
 				hd.mem0 = 0
 			}
 		},
-		SlotAIMD: &guard.AIMD{N: 2, Path: filepath.Join(r.dir, "slot-budget.json"), Policy: adm.Policy},
+		SlotAIMD: &guard.AIMD{N: 2, KV: r.st, Policy: adm.Policy},
 	}
 	e.UndeclaredDeps = UndeclaredDeps{
 		Undeclared: func() []resource.Undeclared { return r.flags() },
@@ -1368,7 +1366,7 @@ func runScenario(t *testing.T, sc scenario) simResult {
 			h.learned[k] = v
 		}
 		r := &simRun{t: t, sc: sc, h: h, ids: map[string]string{}, sim: map[string]string{}, ended: map[string]bool{}, allStop: -1,
-			res: simResult{name: sc.name, viol: map[string][]string{}}, dir: t.TempDir(), logs: &logBuf{}, lastLet: -1}
+			res: simResult{name: sc.name, viol: map[string][]string{}}, logs: &logBuf{}, lastLet: -1}
 		for i := range sc.idle {
 			h.threads[fmt.Sprintf("idle%d", i)] = true
 		}
