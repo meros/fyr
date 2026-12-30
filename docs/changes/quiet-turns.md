@@ -25,3 +25,5 @@
 *Tests:* `internal/calmline` (the order, when a turn may begin, giving up, the share of any hour); `internal/slots` `TestHoldOfSomeLetsTheOthersPass`; `internal/core` `TestQuietWatch`, `TestDisturbedQuietKeepsItsPlace`; `internal/engine` `TestQuietTurn…`, `TestOwnerGoesBeforeTheQuiet`, `TestCalmLineTellsTheAgentItsPlace`.
 
 *Amended by V0.calm-line-view: the owner sees who has the quiet, and can end it.*
+
+*Amended by V0.quiet-leftover-memory: a flagged thread is a disturbance only while it uses the CPU.*

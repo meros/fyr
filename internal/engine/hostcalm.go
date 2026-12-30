@@ -189,6 +189,12 @@ func (c *CalmLine) read() (look, []calmline.Entry, int) {
 	}
 	if me != "" && e.ThreadCPUTime != nil {
 		l.cpu, l.cpuOK = e.ThreadCPUTime(me)
+		l.used = map[string]time.Duration{}
+		for _, u := range l.snap.Undeclared {
+			if d, ok := e.ThreadCPUTime(u.Thread); ok {
+				l.used[u.Thread] = d
+			}
+		}
 	}
 	stopped := e.allFrozen() || e.Sleep.HoldWhy() != ""
 	if l.sigOK {
