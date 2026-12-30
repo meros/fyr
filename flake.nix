@@ -133,6 +133,10 @@
               magick design/logo/lighthouse-512.png -filter Lanczos -resize ''${s}x$s -strip \
                 -define png:exclude-chunks=date,time PNG32:$icons/''${s}x$s/apps/io.github.meros.Fyr.png
             done
+            # Some task switchers read no entry and look for an icon named after
+            # the app id.
+            id=$(basename $out/share/applications/*.desktop .desktop)
+            for d in $icons/*/apps; do ln -s io.github.meros.Fyr.png "$d/$id.png"; done
           '';
           # V0.desktop-app-id: the installed entry is named after the window's
           # app id (internal/desktop AppID, which its test ties to the window),
@@ -145,7 +149,9 @@
             grep -qx "StartupWMClass=$(basename "$entry" .desktop)" "$entry"
             icon=$(sed -n 's/^Icon=//p' "$entry")
             for s in 16 22 24 32 48 64 128 256 512; do
-              test "$(magick identify -format %wx%h $out/share/icons/hicolor/''${s}x$s/apps/$icon.png)" = "''${s}x$s"
+              for i in "$icon" "$(basename "$entry" .desktop)"; do
+                test "$(magick identify -format %wx%h "$out/share/icons/hicolor/''${s}x$s/apps/$i.png")" = "''${s}x$s"
+              done
             done
             runHook postInstallCheck
           '';

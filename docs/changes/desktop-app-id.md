@@ -6,7 +6,7 @@ The situation: the owner looks for the Fyr window in a bar, a task switcher or a
 
 1. **The `.desktop` file has the window's app id as its name:** `chrome-fyr.localhost__-Default.desktop`, with the same `StartupWMClass`. It is how Chromium names the entries it writes for its own app windows. The X11 class (`--class`), the app id of the app's own dialogs and the `desktop-entry` hint of its notifications are that name too (`desktop.AppID`).
 2. **The app id is always the same.** Before Fyr's origin is known the window started on the offline page itself (a `data:` URL), and Chromium made an app id out of the page's text. It now starts on `http://fyr.localhost/` and loads the offline page from there, as it already did when the origin was known.
-3. **The icon is installed in 16, 22, 24, 32, 48, 64, 128, 256 and 512 px**, cut from the master render. Only 512 px was there. The tray icon and the browser tab's icon are unchanged.
+3. **The icon is installed in 16, 22, 24, 32, 48, 64, 128, 256 and 512 px**, cut from the master render. Only 512 px was there. Each is also there under the app id's name, for a task switcher that reads no entry and looks for an icon called that. The tray icon and the browser tab's icon are unchanged.
 
 Why the window does not get `io.github.meros.Fyr` as its app id instead: Chromium has no supported way to do it for a window without browser controls. Read from real windows in a headless sway, Chromium 159, all started with `--class=io.github.meros.Fyr`:
 
