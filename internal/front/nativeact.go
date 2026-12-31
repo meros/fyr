@@ -31,7 +31,7 @@ import (
 // NativePusher is the part of a Pusher that serves native devices
 // (*push.Pusher implements it).
 type NativePusher interface {
-	NewNative(user, endpoint, device string, offers int) (string, error)
+	NewNative(user, endpoint, device string, offers int, quiet bool) (string, error)
 	Listen(endpoint string) (<-chan []byte, func())
 	NativeSub(endpoint string) (push.Subscription, bool)
 	WantsOffers(user string) bool
@@ -51,11 +51,13 @@ func (f *Front) nativeRoutes(mux *http.ServeMux) {
 		func(r *http.Request, b struct {
 			Endpoint, Device string
 			Offers           int
+			// Quiet: notifications are off in the app; it keeps its list and quick entry.
+			Quiet bool
 			// Cookie is the app's window's session cookie: the app is the client
 			// its window signed in as.
 			Cookie string
 		}) (map[string]any, error) {
-			ep, err := np.NewNative(core.Owner, b.Endpoint, nameOr(b.Device, "Fyr.app"), b.Offers)
+			ep, err := np.NewNative(core.Owner, b.Endpoint, nameOr(b.Device, "Fyr.app"), b.Offers, b.Quiet)
 			if err != nil {
 				return nil, err // 500
 			}
@@ -65,11 +67,11 @@ func (f *Front) nativeRoutes(mux *http.ServeMux) {
 				}
 			}
 			_, signedIn := f.nativePrincipal(ep)
-			return map[string]any{"ok": true, "endpoint": ep, "signedIn": signedIn}, nil
+			return map[string]any{"ok": true, "endpoint": ep, "signedIn": signedIn, "quiet": b.Quiet}, nil
 		}))
 	mux.HandleFunc("GET "+session.OwnerPathPushNativeStream, func(w http.ResponseWriter, r *http.Request) {
 		ep := r.URL.Query().Get("endpoint")
-		if !push.IsNative(ep) || !f.opt.Push.Known(ep) {
+		if _, ok := np.NativeSub(ep); !ok {
 			api.Fail(w, http.StatusNotFound, "no such native device")
 			return
 		}

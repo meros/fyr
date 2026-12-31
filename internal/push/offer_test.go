@@ -43,7 +43,7 @@ func restarted(t *testing.T, p *Pusher) *Pusher {
 // shows every line as a notification.
 func TestADeviceWithoutOffersGetsTodaysBytes(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "old", 0)
+	ep, _ := p.NewNative("owner", "", "old", 0, false)
 	pl := offered("t1", "n1")
 	want, _ := json.Marshal(Payload{Title: "t1", ThreadID: "t1", State: "asking"})
 	p.Notify("owner", pl) // waits
@@ -69,7 +69,7 @@ func TestADeviceWithoutOffersGetsTodaysBytes(t *testing.T) {
 
 func TestADeviceWithOffersGetsTheOfferAndTheWithdraw(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "new", 1)
+	ep, _ := p.NewNative("owner", "", "new", 1, false)
 	ch, stop := p.Listen(ep)
 	defer stop()
 	p.Notify("owner", offered("t1", "n1"))
@@ -94,7 +94,7 @@ func TestADeviceWithOffersGetsTheOfferAndTheWithdraw(t *testing.T) {
 // restarted in between.
 func TestAWithdrawReachesADeviceThatWasAway(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "new", 1)
+	ep, _ := p.NewNative("owner", "", "new", 1, false)
 	ch, stop := p.Listen(ep)
 	p.Notify("owner", offered("t1", "n1"))
 	lineOf(t, ch)
@@ -118,7 +118,7 @@ func TestAWithdrawReachesADeviceThatWasAway(t *testing.T) {
 // it may be withdrawn itself before the device listens.
 func TestAWithdrawIsNotReplacedByANewerPush(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "new", 1)
+	ep, _ := p.NewNative("owner", "", "new", 1, false)
 	ch, stop := p.Listen(ep)
 	p.Notify("owner", offered("t1", "n1"))
 	lineOf(t, ch)
@@ -136,7 +136,7 @@ func TestAWithdrawIsNotReplacedByANewerPush(t *testing.T) {
 
 func TestAnOfferThatNoLongerStandsIsNotSent(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "new", 1)
+	ep, _ := p.NewNative("owner", "", "new", 1, false)
 	ch, stop := p.Listen(ep)
 	defer stop()
 	pl := offered("t1", "n1")
@@ -149,7 +149,7 @@ func TestAnOfferThatNoLongerStandsIsNotSent(t *testing.T) {
 // older lines again, also for what already waits.
 func TestTheVersionFollowsTheApp(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "app", 1)
+	ep, _ := p.NewNative("owner", "", "app", 1, false)
 	p.SetPrefs(ep, Prefs{Finished: false})
 	ch, stop := p.Listen(ep)
 	p.Notify("owner", offered("t1", "n1"))
@@ -157,7 +157,7 @@ func TestTheVersionFollowsTheApp(t *testing.T) {
 	stop()
 	p.Withdraw("n1", "t1", "")
 	p.Notify("owner", offered("t2", "n2"))
-	if again, _ := p.NewNative("owner", ep, "app", 0); again != ep {
+	if again, _ := p.NewNative("owner", ep, "app", 0, false); again != ep {
 		t.Fatalf("the endpoint changed: %s", again)
 	}
 	ch, stop = p.Listen(ep)
@@ -175,7 +175,7 @@ func TestTheVersionFollowsTheApp(t *testing.T) {
 // Neither many pushes nor many withdraws push the other out of the queue.
 func TestTheQueueKeepsPushesAndWithdraws(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, _ := p.NewNative("owner", "", "new", 1)
+	ep, _ := p.NewNative("owner", "", "new", 1, false)
 	ch, stop := p.Listen(ep)
 	for i := range 25 {
 		p.Notify("owner", offered(fmt.Sprint("a", i), fmt.Sprint("a", i)))
