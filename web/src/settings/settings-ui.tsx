@@ -865,7 +865,7 @@ function QuickEntry() {
     setErr(on && r?.can && !r.on ? "The desktop did not give the key." : null);
   };
   return (
-    <Group title="Quick entry" label="Quick entry" foot="Also in the tray menu: New thread….">
+    <Group title="Quick entry" label="Quick entry" foot="Also in the tray menu: New thread…">
       {k.can ? (
         <Row label title="Key" desc={quickKeyDesc(k)} error={err} class="quickkey" end={<Switch on={k.on} label="Key for quick entry" disabled={busy} onChange={(on) => void toggle(on)} />} />
       ) : (
