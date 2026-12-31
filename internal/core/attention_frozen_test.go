@@ -49,9 +49,15 @@ func TestFrozenWorkWaits(t *testing.T) {
 	if a := Compute(th, v, now); a.Reason != want {
 		t.Fatalf("one of two thawed: %+v", a)
 	}
+	if th.ThawedAt != nil {
+		t.Fatalf("one freeze still holds, yet thawed at %v", th.ThawedAt)
+	}
 	th = reduce(th, Input{Source: Observer(ObsHost), Kind: KindFrozen, Thread: th.ID, Args: FrozenArgs{Key: "job"}})
 	if th.Frozen != nil || Compute(th, v, now).Reason != "Running in background: Run the smoke check" {
 		t.Fatalf("thawed: %+v %+v", th.Frozen, Compute(th, v, now))
+	}
+	if th.ThawedAt == nil || !th.ThawedAt.Equal(now) {
+		t.Fatalf("thawed at %v, want %v", th.ThawedAt, now) // V0.ack-from-thaw
 	}
 
 	// A kill of the frozen work ends the freeze.
@@ -59,6 +65,9 @@ func TestFrozenWorkWaits(t *testing.T) {
 	th = reduce(th, Input{Source: Observer(ObsHost), Kind: KindSlotPause, Thread: th.ID, Args: map[string]any{"killed": "yarn smoke", "work": true}})
 	if th.Frozen != nil {
 		t.Fatalf("killed: %+v", th.Frozen)
+	}
+	if th.ThawedAt == nil {
+		t.Fatal("a kill ended the freeze, but not when")
 	}
 	// so does the guard's kill before oomd, and the
 	// agent is told what it was and why.
@@ -76,6 +85,9 @@ func TestFrozenWorkWaits(t *testing.T) {
 	th = reduce(th, Input{Source: Observer(ObsProcess), Kind: KindTask, Thread: th.ID, Args: TaskArgs{Task: Task{ID: "b1", Status: TaskStopped}}})
 	if th.Frozen != nil {
 		t.Fatalf("task ended: %+v", th.Frozen)
+	}
+	if th.ThawedAt == nil {
+		t.Fatal("the task's end ended the freeze, but not when")
 	}
 
 	// A lost process, a restart and a settle end it.

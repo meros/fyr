@@ -245,6 +245,9 @@ type Conversation struct {
 	// frozen: its processes sit still and the row must
 	// not read them as running.
 	Frozen *Frozen `json:"frozen,omitempty"`
+	// ThawedAt is when the last freeze ended: the agent waited until then,
+	// so the watchdogs count its silence from there (V0.ack-from-thaw).
+	ThawedAt *time.Time `json:"thawedAt,omitempty"`
 	// Handover is set while the thread moves to another profile.
 	Handover *Handover `json:"handover,omitempty"`
 	// SlotQueued: the thread has a place in the host's queue for heavy jobs. The pool owns the queue; this copy is what Conditions read.

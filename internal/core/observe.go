@@ -189,7 +189,7 @@ func TaskObserved(t *Thread, k Task, now time.Time) {
 		if ended {
 			t.ActivityAt = now
 			if !t.Running && t.RunningTasks() == 0 {
-				t.Frozen = nil // nothing of it runs to be frozen
+				endFreeze(t, now) // nothing of it runs to be frozen
 			}
 		}
 		return
