@@ -74,7 +74,7 @@ Without this rule the 5 minutes would be enough to make the access permanent: un
 - **Devices:** each row has "Read-only", with "unlock set up" or "no unlock yet".
 - **On the read-only device:** a lock mark in the header on both fronts. The composer, the Decision cards, Run cards and action buttons stay where they are; the first press that writes opens the system's biometric sheet and then does what was pressed. While unlocked the mark shows the minutes left, and a tap locks again.
 - **A refusal is never silent:** a `403 {locked: true}` that the client did not expect (the window ended between the press and the request) opens the unlock sheet and keeps what was typed.
-- **Notifications** on a read-only device open a thread, as today. No notification action writes.
+- **Notifications** on a read-only device open a thread, as today. No notification action writes. *(Amended by 0057: an action may write from a client that may; a locked read-only client is refused and the card opens.)*
 
 ## Threats
 
