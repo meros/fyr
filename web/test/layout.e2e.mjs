@@ -7086,8 +7086,24 @@ try {
   const hd = front === "phone" ? ".m-sec" : ".sec";
   await evaluate(`for (const k of ['seen', 'working']) { const h = document.querySelector(${JSON.stringify(pfx)} + k + ' ${hd}'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
   await waitFor(`document.querySelectorAll('${list} .rw, ${list} .one').length >= 8`, { what: "expanded inbox rows" });
+  // V0.row-placeholder-height: a desktop row Chrome has not rendered yet (content-visibility: auto) holds a placeholder
+  // height, and it is the row's real one: else the list moves under the pointer as rows render. A row just put in the
+  // page is not rendered before the next frame, so a clone measured at once shows the placeholder.
+  // A metadata line of text alone is 2 px lower than one with a chip, which the placeholder is made for.
+  const ph = await evaluate(`(() => [...document.querySelectorAll('${list} .one')].map((row) => {
+    const c = row.cloneNode(true);
+    row.after(c);
+    const held = c.getBoundingClientRect().height;
+    c.style.contentVisibility = 'visible';
+    const real = c.getBoundingClientRect().height;
+    c.remove();
+    return { id: row.dataset.id, lead: row.matches('.has-lead'), meta: !row.matches('.no-meta'), held, real };
+  }))()`);
+  const off = ph.filter((x) => !x.lead && Math.abs(x.held - x.real) > (x.meta ? 2.5 : 0.5));
+  check(ph.some((x) => x.meta) && ph.some((x) => !x.meta) && off.length === 0, `V0.row-placeholder-height ${front}: rows not rendered yet have another height (${JSON.stringify(off)} of ${JSON.stringify(ph)})`);
   const r = await evaluate(`(() => {
     const bad = [], rows = [...document.querySelectorAll('${list} .rw, ${list} .one')];
+    for (const row of rows) row.style.contentVisibility = 'visible'; // the rows as rendered, also before their first frame
     let marks = 0, named = 0, clamped = 0, seenRows = 0;
     for (const row of rows) {
       const id = row.dataset.id || row.textContent.slice(0, 24), box = row.getBoundingClientRect();
