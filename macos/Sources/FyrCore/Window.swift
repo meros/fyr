@@ -232,6 +232,17 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
     }
   }
 
+  // tie tells the notifier which session the window has (decision 0057): the
+  // notifications act as the client the window signed in as. It needs no window.
+  public func tie() {
+    guard let o = origin, let n = notifier else { return }
+    let store = web?.configuration.websiteDataStore ?? .default()
+    store.httpCookieStore.getAllCookies { jar in
+      let kept = UserDefaults.standard.string(forKey: "session")
+      if let c = Session.now(in: jar, kept: kept, origin: o), !c.isEmpty { n.signedIn(cookie: c) }
+    }
+  }
+
   private func revealWeb() {
     if web?.isHidden == true { web.isHidden = false }
   }
@@ -471,6 +482,7 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
     revealWeb()
     paint()
     keep()
+    if let u = w.url, isFyr(u) { tie() }
     if let next = pendingPath, let o = origin, let cur = w.url, isFyr(cur), !cur.path.hasPrefix("/auth/") {
       pendingPath = nil
       if let target = Self.resolveURL(path: next, origin: o), target.absoluteString != cur.absoluteString {

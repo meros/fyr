@@ -106,6 +106,20 @@ The owner left this question open, so this is a direction and starts nothing. By
 
 **The difference between desktop and phone** until then: the phone's notifications only open the thread, because the service worker's offer is a slice of its own.
 
+## Amended while slice 3 was built
+
+What was seen, and where (`macos/spike/notify`, V0.mac-offers). GitHub's Mac ran macOS 15.8.3 with a desktop but nobody at it; it shows no question for the notification permission, so it says nothing about notifications.
+
+| Question | GitHub's Mac | A real Mac with its owner |
+|---|---|---|
+| Which buttons show, in both alert styles, with 2, 3 and 5 actions | not seen | open |
+| An action and a reply on a locked screen, with and without `authenticationRequired` | not seen | open |
+| Does a replaced notification alert again, as active and as passive | not seen | open |
+| Do `com.apple.screenIsLocked` and `screenIsUnlocked` still come | not seen | open |
+| Does `RegisterEventHotKey` with Control-Option-Space ask for a permission | no: it registered, the press came, and the app had no Accessibility permission | open |
+
+The app is built so that a bad answer costs comfort, not safety: it looks at the lock itself before it sends, it looks again every 3 s while a notification waits for its words, and a replaced notification is `passive` and has no sound. macOS uses Control-Option-Space for "select the next input source" too, which matters with more than one keyboard layout; the key's window says so.
+
 ## Not now
 
 | What | Why |

@@ -1,5 +1,6 @@
 import AppKit
 import FyrCore
+import FyrOffers
 import ServiceManagement
 
 // Fyr.app's shell (decision 0037): registers fyrd's agent, keeps a menu-bar
@@ -9,9 +10,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let window = Window()
   let notifier = Notifier()
   let updater = Updater()
-  var item: NSStatusItem!
+  let keys = KeyCenter()
+  lazy var quick = QuickPanel(notifier: notifier)
+  lazy var keyWindow = KeyWindow(keys)
+  var bar: MenuBar!
   var atLogin = false
   let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+  let keyItem = NSMenuItem(title: "", action: #selector(changeKey), keyEquivalent: "")
   let pauseItem = NSMenuItem(title: "Pause Fyr", action: #selector(togglePause), keyEquivalent: "")
 
   // macOS says in the open event whether it started the app as a login item.
@@ -24,25 +29,35 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let args = CommandLine.arguments
     if args.count == 3, args[1] == "--agent" { agentCommand(args[2]) }
     NSApp.mainMenu = mainMenu()
-    item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let icon = NSImage(named: "MenuIcon") ?? NSImage(systemSymbolName: "light.beacon.max", accessibilityDescription: "Fyr")
     icon?.size = NSSize(width: 18, height: 18)
     icon?.isTemplate = true
-    item.button?.image = icon
     let m = NSMenu()
     m.delegate = self
+    m.addItem(withTitle: "New Thread…", action: #selector(newThread), keyEquivalent: "")
     m.addItem(withTitle: "Open Fyr", action: #selector(open), keyEquivalent: "")
     m.addItem(withTitle: "Open in Browser", action: #selector(openInBrowser), keyEquivalent: "")
     m.addItem(.separator())
     stateItem.isEnabled = false
     m.addItem(stateItem)
     m.addItem(pauseItem)
+    m.addItem(keyItem)
     m.addItem(withTitle: "Show Log", action: #selector(showLog), keyEquivalent: "")
     m.addItem(withTitle: "Check for Updates…", action: #selector(checkUpdates), keyEquivalent: "")
     m.addItem(.separator())
     m.addItem(withTitle: "Uninstall…", action: #selector(uninstall), keyEquivalent: "")
     m.addItem(withTitle: "Quit Fyr (agents keep running)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-    item.menu = m
+    // Decision 0057: the number of what waits, the list, and quick entry.
+    bar = MenuBar(icon: icon, menu: m)
+    bar.open = { [weak self] path in self?.window.show(path: path) }
+    bar.newThread = { [weak self] in self?.quick.show() }
+    bar.key = { [weak self] in self?.keys.key }
+    quick.open = { [weak self] path in self?.window.show(path: path) }
+    notifier.waits = { [weak self] w in
+      self?.bar.show(w)
+      self?.quick.show(w)
+    }
+    keys.pressed = { [weak self] in self?.quick.toggle() }
     if !Agent.paused { report(Agent.start()) }
     // V0.mac-notify: the app starts at login, so notifications arrive with
     // the window closed; at login it stays in the menu bar.
@@ -50,6 +65,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     notifier.open = { [weak self] path in self?.window.show(path: path) }
     window.notifier = notifier
     notifier.start()
+    window.tie()
+    keys.start()
+    DispatchQueue.main.async { self.quick.prepare() }
     // V0.mac-selfupdate: the new build starts with --updated and keeps the
     // window as the old one had it. It starts once this process has exited,
     // not after a guessed delay; if this one still runs after 60 s, the quit
@@ -94,6 +112,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case .failed(let why): stateItem.title = "Fyr is not running: \(Self.shortError(why))"
     }
     pauseItem.title = Agent.paused ? "Resume Fyr" : "Pause Fyr"
+    let key = keys.key
+    keyItem.title = "Quick Entry Key: \(key?.shown ?? "Off")\(keys.failed == nil ? "" : " (taken)")…"
   }
 
   private static func shortError(_ s: String, limit: Int = 80) -> String {
@@ -123,6 +143,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc func open() { window.show() }
+  @objc func newThread() { quick.show() }
+  @objc func changeKey() { keyWindow.show() }
   @objc func openInBrowser() { window.openInBrowser() }
   @objc func settings() { window.show(path: "/?settings") }
   @objc func reload() { window.reload() }

@@ -2225,6 +2225,7 @@ type HoursBody = {
   - the subject, exactly as `payloadHash` covers it (for a Bash command: the command, the working directory and the host);
   - the default and its time, only if there is one;
   - the deadline, only within 2 h of it.
+- **The Mac app outside its window (V0.mac-offers, decision 0057).** A notification shows the front's actions in its order, never some of the answers as if they were all, and none of them while the Mac is locked; a press that is refused changes that notification's text without a sound. The menu-bar item lists Your move with its count, and one key opens quick entry, which starts a thread. The list, quick entry and the key's window open from the owner's press only (U26).
 - **Approvals.** An async approval card says what Fyr will do after approval ("Merge #4170 with squash"), and that the agent does not wait. `confirm` is inline. `verified` uses the passkey prompt (post-v1).
 - **Proposals** list their calls. Each call shows a sentence, its target thread, why, its level, whether a deferred undo window applies (7.5), and an expandable exact payload. The buttons are "Accept N" and "Decline all".
 

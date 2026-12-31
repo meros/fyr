@@ -13,3 +13,5 @@ Why: Fyr.app's window is a WKWebView, which has no Web Push, so the Mac app got 
 Not yet: closing a thread's notification when it is read elsewhere (`clearThreadNotification` closes only the service worker's), and the Dock badge.
 
 *Amended by V0.native-offers: an app that says so gets actions, withdraws and the list of what waits.*
+
+*Amended by V0.mac-offers: a notification of the Mac app takes an answer, and goes when the thing was handled elsewhere.*
