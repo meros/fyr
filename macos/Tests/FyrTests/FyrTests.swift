@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Network
 import XCTest
 @testable import FyrCore
 
@@ -110,6 +111,65 @@ final class FyrTests: XCTestCase {
     }
     XCTAssertNil(c)
     XCTAssertFalse(asked)
+  }
+
+  // V0.mac-loopback: fyr.localhost answers whatever the system's resolver
+  // says, on the origin itself where macOS lets the app carry it. On a macOS
+  // 15 this fails without the proxy.
+  func testLoopbackReachesFyrWithoutTheResolver() throws {
+    let served = DispatchQueue(label: "served")
+    let l = try NWListener(using: .tcp, on: .any)
+    let up = expectation(description: "listening")
+    l.stateUpdateHandler = { if case .ready = $0 { up.fulfill() } }
+    var asked: [String] = []
+    l.newConnectionHandler = { c in
+      c.start(queue: served)
+      c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { d, _, _, _ in
+        asked.append(String(decoding: d ?? Data(), as: UTF8.self))
+        let body = #"{"state":"in"}"#
+        c.send(
+          content: Data("HTTP/1.1 200 OK\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8),
+          contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in })
+      }
+    }
+    l.start(queue: served)
+    defer { l.cancel() }
+    wait(for: [up], timeout: 5)
+    let port = try XCTUnwrap(l.port).rawValue
+    let origin = Loopback.address(URL(string: "http://fyr.localhost:\(port)/")!)
+    XCTAssertNil(Session.ensure(origin: origin, have: "abc", agent: "UA") { throw Owner.Failure(description: "no link is needed") })
+    let head = served.sync { asked }
+    XCTAssertEqual(head.count, 1)
+    XCTAssertTrue(head.first?.contains("GET /auth/status HTTP/1.1") ?? false)
+    XCTAssertTrue(head.first?.contains("Host: \(origin.host!):\(port)") ?? false)
+  }
+
+  func testLoopbackTakesOnlyFyrsNameAndPort() {
+    XCTAssertEqual(Loopback.target("CONNECT fyr.localhost:7777 HTTP/1.1\r\nHost: x"), 7777)
+    for bad in ["CONNECT example.com:443 HTTP/1.1", "CONNECT fyr.localhost HTTP/1.1", "CONNECT fyr.localhost:0 HTTP/1.1", "GET http://fyr.localhost:7777/ HTTP/1.1", ""] {
+      XCTAssertNil(Loopback.target(bad), bad)
+    }
+  }
+
+  // macOS 13 has no proxy for a web view: the app's own origin is localhost.
+  func testLoopbackAddressWithoutAProxy() {
+    let link = URL(string: "http://fyr.localhost:7777/auth/once#tok")!
+    XCTAssertEqual(Loopback.address(link, proxied: true), link)
+    XCTAssertEqual(Loopback.address(link, proxied: false).absoluteString, "http://localhost:7777/auth/once#tok")
+    let other = URL(string: "http://127.0.0.1:7777/")!
+    XCTAssertEqual(Loopback.address(other, proxied: false), other)
+  }
+
+  // On localhost the app keeps the session itself: WKWebView forgets it.
+  func testSessionComesBackOnLocalhostOnly() throws {
+    let local = URL(string: "http://localhost:7777/")!
+    let c = try XCTUnwrap(Session.again("abc", origin: local))
+    XCTAssertEqual(Session.held(in: [c], origin: local)?.value, "abc")
+    XCTAssertTrue(c.isHTTPOnly)
+    XCTAssertEqual(c.sameSitePolicy, .sameSiteStrict)
+    XCTAssertFalse(c.isSecure)
+    XCTAssertNil(Session.again(nil, origin: local))
+    XCTAssertNil(Session.again("abc", origin: URL(string: "http://fyr.localhost:7777/")!))
   }
 
   func testWindowBadgeAndHTML() {

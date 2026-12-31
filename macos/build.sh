@@ -113,7 +113,7 @@ cat >"$c/Info.plist" <<EOF
   <key>FyrData</key><string>$(xml "$data")</string>
   <key>FyrLog</key><string>$(xml "$log")</string>
   <key>FyrReplaces</key><array>$replaces_xml</array>
-  <!-- The page is plain HTTP on fyr.localhost (decision 0037, spike): ATS
+  <!-- The page is plain HTTP on fyr.localhost, on macOS 13 on localhost (decision 0037, V0.mac-loopback): ATS
        blocks that even with NSAllowsLocalNetworking. -->
   <key>NSAppTransportSecurity</key>
   <dict>
