@@ -15,6 +15,21 @@ enum Session {
     return jar.first { $0.name == cookie && $0.domain.lowercased() == host }
   }
 
+  // again is the session the app kept itself, as the front sets it
+  // (internal/front/authmw.go setSession). WKWebView forgets the cookies of
+  // localhost when the app quits, so on macOS 13 (V0.mac-loopback) each start
+  // would sign in anew and leave one more device in Settings. nil for an
+  // origin whose cookies WKWebView keeps.
+  static func again(_ value: String?, origin: URL) -> HTTPCookie? {
+    guard forgotten(origin), let value, !value.isEmpty else { return nil }
+    return HTTPCookie(properties: [
+      .name: cookie, .value: value, .domain: "localhost", .path: "/", HTTPCookiePropertyKey("HttpOnly"): "TRUE",
+      .sameSitePolicy: HTTPCookieStringPolicy.sameSiteStrict, .expires: Date(timeIntervalSinceNow: 400 * 24 * 3600),
+    ])
+  }
+
+  static func forgotten(_ origin: URL) -> Bool { origin.host?.lowercased() == "localhost" }
+
   // state reads GET /auth/status: "in", "waiting" or "none"; nil for an answer that is none of Fyr's.
   static func state(_ data: Data?, status: Int?) -> String? {
     struct Out: Decodable { let state: String? }
@@ -41,7 +56,7 @@ enum Session {
   // main thread.
   static func ensure(origin: URL, have: String?, agent: String, onceURL: () throws -> URL) -> HTTPCookie? {
     let cfg = URLSessionConfiguration.ephemeral
-    cfg.connectionProxyDictionary = [:] // the request carries the owner's token
+    Loopback.shared.use(in: cfg, for: origin)
     let net = URLSession(configuration: cfg)
     defer { net.finishTasksAndInvalidate() }
     func send(_ r: URLRequest?) -> (Data?, HTTPURLResponse?) {

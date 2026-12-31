@@ -47,9 +47,10 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
 
   public override init() { super.init() }
 
-  // The origin of the last one-time link, e.g. http://fyr.localhost:7777.
+  // The origin of the last one-time link, e.g. http://fyr.localhost:7777, as
+  // this macOS can load it (V0.mac-loopback).
   private var origin: URL? {
-    get { UserDefaults.standard.url(forKey: "origin") }
+    get { UserDefaults.standard.url(forKey: "origin").map { Loopback.address($0) } }
     set { UserDefaults.standard.set(newValue, forKey: "origin") }
   }
 
@@ -142,6 +143,7 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
   private func make(initialPath: String? = nil) {
     let cfg = WKWebViewConfiguration()
     cfg.websiteDataStore = .default() // the session cookie and the page's own storage persist
+    Loopback.shared.use(in: cfg.websiteDataStore)
     // Settings → Devices names this session "The Fyr app on macOS" (internal/front/auth.go BrowserName).
     cfg.applicationNameForUserAgent = "FyrDesktop/mac"
     cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "fyrPush") // V0.mac-notify
@@ -206,9 +208,11 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
       self.web.load(URLRequest(url: p.flatMap { Self.resolveURL(path: $0, origin: o) } ?? o))
     }
     store.getAllCookies { jar in
-      let have = Session.held(in: jar, origin: o)?.value
+      let held = Session.held(in: jar, origin: o)
+      let kept = held == nil ? Session.again(UserDefaults.standard.string(forKey: "session"), origin: o) : nil
+      let have = (held ?? kept)?.value
       DispatchQueue.global().async {
-        let new = Session.ensure(origin: o, have: have, agent: Self.sessionAgent) { try Owner.onceURL(data: data) }
+        let new = Session.ensure(origin: o, have: have, agent: Self.sessionAgent) { Loopback.address(try Owner.onceURL(data: data)) } ?? kept
         DispatchQueue.main.async {
           guard let new else { return finish() }
           store.setCookie(new, completionHandler: finish)
@@ -219,6 +223,14 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
 
   // Names the device as the page's own user agent does: "The Fyr app on macOS".
   static let sessionAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) FyrDesktop/mac"
+
+  // keep copies the session of an origin whose cookies do not outlive the app.
+  private func keep() {
+    guard let o = origin, Session.forgotten(o) else { return }
+    web.configuration.websiteDataStore.httpCookieStore.getAllCookies { jar in
+      if let v = Session.held(in: jar, origin: o)?.value { UserDefaults.standard.set(v, forKey: "session") }
+    }
+  }
 
   private func revealWeb() {
     if web?.isHidden == true { web.isHidden = false }
@@ -317,12 +329,13 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
       page("Starting Fyr…", "<p class=\"row\"><span class=\"spin\" aria-hidden=\"true\"></span>Waiting for Fyr to answer…</p>"),
       baseURL: nil)
     revealWeb()
+    Loopback.shared.use(in: web.configuration.websiteDataStore) // a proxy that stopped starts again
     let data = Agent.data
     DispatchQueue.global().async { [weak self] in
       var last: Error?
       for _ in 0..<30 {
         do {
-          let u = try Owner.onceURL(data: data)
+          let u = Loopback.address(try Owner.onceURL(data: data))
           DispatchQueue.main.async { [weak self] in
             guard let self, self.signInGen == gen else { return }
             self.signingIn = false
@@ -457,6 +470,7 @@ public final class Window: NSObject, NSWindowDelegate, WKNavigationDelegate, WKU
   public func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     revealWeb()
     paint()
+    keep()
     if let next = pendingPath, let o = origin, let cur = w.url, isFyr(cur), !cur.path.hasPrefix("/auth/") {
       pendingPath = nil
       if let target = Self.resolveURL(path: next, origin: o), target.absoluteString != cur.absoluteString {

@@ -1,5 +1,7 @@
 # V0.app-session-at-start: the desktop apps sign in when they start, a new install requires sign-in from its first run, and Settings → Hosts says what still uses the old link
 
+*Amended by V0.mac-loopback: on macOS the app makes these requests without the system's resolver.*
+
 → decision 0030 Amendment 2 (2), V0.157, V0.160, V0.desktop-chromium, V0.mac-shell-align. The first of the two steps that end observe mode (0030 Amendment 2 (1)); the second removes the modes.
 
 Why: the Linux app and Fyr.app asked for a one-time link only when the window's page answered 401. An install that observes refuses nothing, so the app ran there with no session, and its own requests counted as ones that enforce would refuse. Those requests kept resetting the three clean days of rule 3, so such an install never enforced by itself, and any local process stayed the owner meanwhile. A new install began in observe mode for no reason: nothing on it used the old ways in yet.
