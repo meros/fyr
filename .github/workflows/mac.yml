@@ -1,10 +1,9 @@
-# Fyr.app (decision 0037, V0.mac-ci) on the self-hosted Mac runner (label `macos`, the owner's Mac): a push to main
-# that changes the app's own sources builds Fyr.app and Fyr.dmg, signed with "Fyr Local Signing", and publishes them
-# as the release app-<sha12>, GitHub's latest, so https://github.com/<repo>/releases/latest/download/Fyr.dmg is the
-# download link. The fyr and fyrd inside are the seed from the release `deployable` points at; an installed app
-# updates fyrd itself, so a change to fyrd alone builds no new app. Only pushes to main run this workflow; a PR that
-# changes macos/ runs mac-pr.yml, which only compiles, on the same runner and under pr.yml's lock against forks. When
-# the Mac sleeps the run waits for it. Start a run by hand with `gh workflow run mac.yml`.
+# Fyr.app (decision 0037, V0.mac-ci) on a GitHub-hosted Mac (V0.mac-ci-hosted): a push to main that changes the app's
+# own sources builds Fyr.app and Fyr.dmg, signed with "Fyr Local Signing", and publishes them as the release
+# app-<sha12>, GitHub's latest, so https://github.com/<repo>/releases/latest/download/Fyr.dmg is the download link. The
+# fyr and fyrd inside are the seed from the release `deployable` points at; an installed app updates fyrd itself, so a
+# change to fyrd alone builds no new app. Only pushes to main run this workflow, so no PR reads the signing secret; a
+# PR that changes macos/ runs mac-pr.yml. Start a run by hand with `gh workflow run mac.yml`.
 name: mac
 
 on:
@@ -24,7 +23,7 @@ concurrency:
 
 jobs:
   app:
-    runs-on: [self-hosted, macos]
+    runs-on: macos-15
     timeout-minutes: 30
     permissions:
       contents: write

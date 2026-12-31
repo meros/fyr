@@ -1,15 +1,6 @@
-# A PR that changes Fyr.app's sources (macos/) compiles them on the self-hosted Mac runner (label `macos`) when the Mac
-# is up (V0.ci-gates): a Swift error shows on the PR instead of first in mac.yml's release run on main. It only builds:
-# no signing, no secret, no release, no download. A PR that does not touch macos/ never starts it.
-#
-# It never gates a merge: the job's name ends in "(advisory)", which Fyr leaves out of a PR's CI state
-# (V0.advisory-checks), because a job for a sleeping Mac stays queued and GitHub ends no queued job by itself. The build
-# on main (mac.yml) stays the gate for the app. Keep the suffix when renaming the job.
-#
-# The runner is the owner's Mac, so the same lock as pr.yml holds: a PR runs the workflow from its own head, and no fork
-# PR runs until the owner approves it (the repository's Actions setting "Require approval for all external
-# contributors"), which the owner does not do on these runners (V0.public-repo); the `if` makes an approved fork run
-# skip the job. When the Mac sleeps the check stays queued; the merge does not wait for it.
+# A PR that changes Fyr.app's sources (macos/) runs its tests and the whole release build on a GitHub-hosted Mac
+# (V0.mac-ci-hosted): macos/build.sh as mac.yml runs it on main, signed with a certificate made for this run. It reads no
+# secret and publishes nothing. It gates the merge like any check. A PR that does not touch macos/ never starts it.
 name: mac-pr
 
 on:
@@ -28,14 +19,43 @@ concurrency:
 
 jobs:
   build:
-    name: swift build (advisory)
+    name: Fyr.app
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macos]
-    timeout-minutes: 20
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: swift test
         run: swift test --package-path macos
-      # The architectures mac.yml's macos/build.sh builds for the release.
-      - name: swift build
-        run: swift build -c release --arch arm64 --arch x86_64 --package-path macos
+      - name: a signing certificate for this run
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          cat >cert.cnf <<'EOF'
+          [req]
+          distinguished_name = dn
+          x509_extensions = ext
+          prompt = no
+          [dn]
+          CN = Fyr PR build
+          [ext]
+          basicConstraints = critical,CA:false
+          keyUsage = critical,digitalSignature
+          extendedKeyUsage = critical,codeSigning
+          EOF
+          # macOS's own openssl: a newer one writes a .p12 that `security import` cannot read.
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config cert.cnf -keyout key.pem -out cert.pem
+          /usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -name "Fyr PR build" -out sign.p12 -passout pass:pr
+      - name: build and sign Fyr.app and Fyr.dmg
+        env:
+          FYR_SIGN_P12_PASSWORD: pr
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/fyr-app"
+          FYR_VERSION=pr FYR_SIGN_P12="$RUNNER_TEMP/sign.p12" macos/build.sh --dmg --out "$out"
+          codesign -d -r- "$out/Fyr.app" 2>&1 | grep 'certificate'
+          lipo -archs "$out/Fyr.app/Contents/MacOS/Fyr"
+          # What an installed app asks of an update (Updater.swift).
+          signer="$(plutil -extract FyrSigner raw "$out/Fyr.app/Contents/Info.plist")"
+          codesign --verify --strict --deep -R "=identifier \"fyr.app\" and certificate root = H\"$signer\"" "$out/Fyr.app"
+          ls -l "$out"

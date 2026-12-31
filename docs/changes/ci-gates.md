@@ -13,3 +13,5 @@ Why: no gate compiled the Linux GTK shell. `cmd/fyr-desktop`'s window, tray and 
 (4) **Text.** `scripts/ci-local.sh` says it is the fallback for when the runner is down; `docs/PROCESS.md`, `macos/README.md` and the Makefile's timing comment say what CI runs.
 
 *Amended by V0.fast-to-installed: a PR builds `.#fyr` with its checks, and main does not run the gate again on a tree a PR's gate passed on.*
+
+*Amended by V0.mac-ci-hosted: the build of Fyr.app on a PR runs on a GitHub-hosted Mac and gates the merge.*
