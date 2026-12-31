@@ -49,6 +49,39 @@ final class OffersTests: XCTestCase {
     XCTAssertNil(Line.read(#"{"type":"withdraw"}"#))
   }
 
+  // V0.mac-quiet-device: off keeps the device, without notifications.
+  func testNotificationsOffIsAQuietDevice() throws {
+    func reply(_ s: String, _ status: Int = 200) -> HTTPReply? { HTTPReply(Data("HTTP/1.0 \(status) X\r\n\r\n\(s)".utf8)) }
+    let quiet = Device.body(endpoint: "native:1", name: "Fyr.app on host-a", cookie: "c", off: true)
+    XCTAssertEqual(quiet["quiet"] as? Bool, true)
+    XCTAssertEqual(quiet["offers"] as? Int, 1)
+    XCTAssertEqual(quiet["endpoint"] as? String, "native:1")
+    XCTAssertEqual(quiet["cookie"] as? String, "c")
+    let on = Device.body(endpoint: nil, name: "x", cookie: nil, off: false)
+    XCTAssertNil(on["quiet"])
+    XCTAssertNil(on["cookie"])
+    XCTAssertEqual(on["endpoint"] as? String, "")
+
+    let new = reply(#"{"ok":true,"endpoint":"native:1","quiet":true}"#), old = reply(#"{"ok":true,"endpoint":"native:1"}"#)
+    XCTAssertEqual(Device.read(new, off: true), Device(endpoint: "native:1"))
+    XCTAssertEqual(Device.read(old, off: true), Device(endpoint: "native:1", deaf: true), "an older fyrd goes on sending")
+    XCTAssertEqual(Device.read(old, off: false), Device(endpoint: "native:1"))
+    XCTAssertNil(Device.read(reply("{}", 500), off: true))
+    XCTAssertNil(Device.read(nil, off: true))
+  }
+
+  func testThePageRemovesOnlyADeviceThatCannotBeQuiet() {
+    XCTAssertNil(Device.offReply(Device(endpoint: "native:1"))["endpoint"])
+    XCTAssertNil(Device.offReply(nil)["endpoint"])
+    XCTAssertEqual(Device.offReply(Device(endpoint: "native:1", deaf: true))["endpoint"] as? String, "native:1")
+    XCTAssertEqual(Device.offReply(nil)["on"] as? Bool, false)
+    let off = Device.status(endpoint: "native:1", off: true, denied: false)
+    XCTAssertEqual(off["on"] as? Bool, false)
+    XCTAssertEqual(off["endpoint"] as? String, "native:1", "what the window hides stays out of the list")
+    XCTAssertEqual(Device.status(endpoint: "native:1", off: false, denied: false)["on"] as? Bool, true)
+    XCTAssertEqual(Device.status(endpoint: nil, off: false, denied: true)["on"] as? Bool, false)
+  }
+
   func testAPayloadWithoutAnOfferIsShownAsBefore() throws {
     var s = Shelf()
     let c = card(s.take(try push(#"{"title":"T","body":"B","threadId":"t_1","state":"done"}"#), locked: false))
