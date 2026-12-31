@@ -48,6 +48,9 @@ type Subscription struct {
 	// Offers is the version of the offers this native device reads (offer.go);
 	// 0 is an app from before them.
 	Offers int `json:"offers,omitempty"`
+	// Quiet: notifications are off on this native device. It stays registered
+	// for its list and quick entry, and no push goes to it.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 // Prefs is what one device chose to be told about.
@@ -124,7 +127,8 @@ type Pusher struct {
 	Send    Sender
 	Now     func() time.Time
 	keys    Keys
-	native  natives // the native devices' queues
+	native  natives    // the native devices' queues
+	editMu  sync.Mutex // one edit of a stored subscription at a time; a leaf
 }
 
 // Init loads the VAPID key pair, or makes and stores one.
@@ -182,8 +186,11 @@ func (p *Pusher) SetPrefs(endpoint string, pr Prefs) (bool, error) {
 	})
 }
 
-// edit changes one stored subscription.
+// edit changes one stored subscription. Two edits at once both hold: the app
+// registers while its window sends what the device hides.
 func (p *Pusher) edit(endpoint string, change func(*Subscription)) (bool, error) {
+	p.editMu.Lock()
+	defer p.editMu.Unlock()
 	raw, ok, err := p.DB.PushSubData(endpoint)
 	if err != nil || !ok {
 		return false, err
@@ -200,8 +207,13 @@ func (p *Pusher) edit(endpoint string, change func(*Subscription)) (bool, error)
 	return true, p.DB.SetPushSubData(endpoint, b)
 }
 
-// Known reports whether a subscription is still stored for any user.
+// Known reports whether a subscription is still stored for any user. A quiet
+// native device is not one: its notifications are off.
 func (p *Pusher) Known(endpoint string) bool {
+	if IsNative(endpoint) {
+		s, ok := p.NativeSub(endpoint)
+		return ok && !s.Quiet
+	}
 	ok, err := p.DB.HasPushSub(endpoint)
 	return err == nil && ok
 }
@@ -235,6 +247,9 @@ func (p *Pusher) Notify(user string, pl Payload) int {
 		gate = make(chan struct{}, sendParallel)
 	)
 	for _, s := range subs {
+		if s.Quiet {
+			continue
+		}
 		pl := pl
 		if pl.For != nil {
 			var want bool

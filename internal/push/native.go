@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -125,20 +126,32 @@ func (n *natives) queue(endpoint string) *nativeQueue {
 // endpoint the app already holds and the store still knows is kept, so the
 // device's settings survive the app's restarts. offers is the version of the
 // offers the app reads now (offer.go), 0 for none: an app that went back to an
-// older build gets the older lines again.
-func (p *Pusher) NewNative(user, endpoint, device string, offers int) (string, error) {
+// older build gets the older lines again. quiet turns the device's notifications
+// off, and what waited for it is dropped, but for the withdraws of what it shows.
+func (p *Pusher) NewNative(user, endpoint, device string, offers int, quiet bool) (string, error) {
 	offers = min(max(offers, 0), OffersVersion)
 	if s, ok := p.NativeSub(endpoint); ok {
-		if s.Offers == offers {
+		if s.Offers == offers && s.Quiet == quiet {
 			return endpoint, nil
 		}
-		_, err := p.edit(endpoint, func(s *Subscription) { s.Offers = offers })
+		p.native.mu.Lock() // with deliverNative: no push comes after it went quiet
+		defer p.native.mu.Unlock()
+		_, err := p.edit(endpoint, func(s *Subscription) { s.Offers, s.Quiet = offers, quiet })
+		if err == nil && quiet {
+			p.loadNativeLocked()
+			q := p.native.queue(endpoint)
+			n := len(q.waiting)
+			q.waiting = slices.DeleteFunc(q.waiting, func(m nativeMsg) bool { return m.Withdraw == nil })
+			if n != len(q.waiting) {
+				p.saveNativeLocked()
+			}
+		}
 		return endpoint, err
 	}
 	var b [16]byte
 	rand.Read(b[:])
 	endpoint = NativePrefix + hex.EncodeToString(b[:])
-	raw, _ := json.Marshal(Subscription{Endpoint: endpoint, Offers: offers})
+	raw, _ := json.Marshal(Subscription{Endpoint: endpoint, Offers: offers, Quiet: quiet})
 	return endpoint, p.DB.PutPushSub(user, endpoint, device, raw)
 }
 
@@ -185,6 +198,9 @@ func (p *Pusher) Listen(endpoint string) (<-chan []byte, func()) {
 func (p *Pusher) deliverNative(s Subscription, pl Payload, body []byte) int {
 	p.native.mu.Lock()
 	defer p.native.mu.Unlock()
+	if now, ok := p.NativeSub(s.Endpoint); !ok || now.Quiet {
+		return 0 // removed, or turned off, while the push was on its way
+	}
 	p.loadNativeLocked()
 	q := p.native.queue(s.Endpoint)
 	m := nativeMsg{Topic: Topic(pl), At: p.now(), Body: body}

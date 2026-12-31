@@ -1,6 +1,6 @@
 # 0057 Native integration: one offer from the front to every native client, notifications the owner can finish the job from, the list of what waits, and quick entry
 
-Date: 2026-12-31 · Status: **accepted**: the owner answered three of four questions (see "The owner's answers"); slice 1 is built (V0.native-offers, V0.native-quick-entry) · Builds on 0028 and 0030 (who may act), 0037 and 0038 (the two apps), V0.mac-notify and V0.linux-desktop (the native push device), V0.merge-brief (the risk) · Amends 0042 (6): a notification action may write, under the rules below
+Date: 2026-12-31 · Status: **accepted**: the owner answered three of four questions (see "The owner's answers"); slice 1 is built (V0.native-offers, V0.native-quick-entry, V0.native-quiet-device) · Builds on 0028 and 0030 (who may act), 0037 and 0038 (the two apps), V0.mac-notify and V0.linux-desktop (the native push device), V0.merge-brief (the risk) · Amends 0042 (6): a notification action may write, under the rules below
 
 ## Context
 
@@ -146,6 +146,7 @@ The owner left this question open, so this is a direction and starts nothing. By
 - **The head is part of the decision's id** (`<id>@<head>`) in the command to the host, so that a host that does not know it refuses.
 - **A `waiting` row may have `url`**: a workspace that asks something of its own is a row of Your move too.
 - **`POST /quick/thread` also takes `endpoint`** (which app asks, so that the read-only switch holds) and answers as a press does, with the new thread's `ref`.
+- **`POST /push/native` takes `quiet: true`** (V0.native-quiet-device): turning notifications off removed the device, and with it the endpoint that `waiting` and quick entry need. A quiet device keeps both and gets no notification.
 - **A closed notice is kept for a day**, so that a late press hears how the thing was handled.
 
 ## Sources

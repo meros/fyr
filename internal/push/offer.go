@@ -214,7 +214,7 @@ func (p *Pusher) NativeSub(endpoint string) (Subscription, bool) {
 // WantsOffers: some device of user reads offers, so the front keeps notices.
 func (p *Pusher) WantsOffers(user string) bool {
 	subs, err := p.Subscriptions(user)
-	return err == nil && slices.ContainsFunc(subs, func(s Subscription) bool { return s.Offers > 0 && IsNative(s.Endpoint) })
+	return err == nil && slices.ContainsFunc(subs, func(s Subscription) bool { return s.Offers > 0 && !s.Quiet && IsNative(s.Endpoint) })
 }
 
 // hand gives a message to the listener; false when none takes it now.
