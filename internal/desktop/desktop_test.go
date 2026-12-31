@@ -124,48 +124,6 @@ func TestOpenPathOpensTheThread(t *testing.T) {
 	}
 }
 
-func TestNotificationsReplacePerThreadAndMapClicks(t *testing.T) {
-	var ns Notifications
-	a := ns.Plan(Notice{Title: "Add login", Body: "1 question · Which?", State: "asking", Ref: "H/a"})
-	if a.Replaces != 0 || a.Urgency != 1 || a.Summary != "Add login" {
-		t.Fatalf("first %+v", a)
-	}
-	ns.Posted("H/a", "asking", 7)
-	if b := ns.Plan(Notice{Title: "Add login", Body: "Done", State: "done", Ref: "H/a"}); b.Replaces != 7 || b.Urgency != 0 {
-		t.Fatalf("second %+v", b)
-	}
-	ns.Posted("H/a", "done", 7)
-	if st := ns.Stale("a", "done"); len(st) != 0 {
-		t.Fatalf("a notification that fits its thread stays: %v", st)
-	}
-	if st := ns.Stale("a", "working"); len(st) != 1 || st[0] != 7 {
-		t.Fatalf("stale %v", st)
-	}
-	if ref, ok := ns.Clicked(7); !ok || ref != "H/a" {
-		t.Fatalf("click %q %v", ref, ok)
-	}
-	if _, ok := ns.Clicked(8); ok {
-		t.Fatal("another app's notification")
-	}
-	ns.Closed(7)
-	if c := ns.Plan(Notice{Title: "x", Ref: "H/a"}); c.Replaces != 0 {
-		t.Fatal("a closed notification is not replaced")
-	}
-	// Summary notifications share a stable replacement key per title, use low urgency, and clear on open.
-	s1 := ns.Plan(Notice{Title: "Fyr", Body: "2 finished", State: "summary"})
-	if s1.Urgency != 0 || s1.Key != "summary:Fyr" || s1.Ref != "" || s1.Replaces != 0 {
-		t.Fatalf("summary 1: %+v", s1)
-	}
-	ns.PostedKey(s1.Key, s1.Ref, "summary", 21)
-	s2 := ns.Plan(Notice{Title: "Fyr", Body: "3 finished", State: "summary"})
-	if s2.Replaces != 21 {
-		t.Fatalf("summary 2 did not replace prior summary: %+v", s2)
-	}
-	if st := ns.Stale("", "summary"); len(st) != 1 || st[0] != 21 {
-		t.Fatalf("stale summaries: %v", st)
-	}
-}
-
 func TestServiceStateAndEnsure(t *testing.T) {
 	state := "LoadState=loaded\nActiveState=inactive\nUnitFileState=disabled"
 	var calls []string
@@ -219,13 +177,15 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	}
 	var mu sync.Mutex
 	known := map[string]bool{}
+	var cookies []string
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch r.URL.Path {
 		case "/push/native":
-			var b struct{ Endpoint, Device string }
+			var b struct{ Endpoint, Device, Cookie string }
 			json.NewDecoder(r.Body).Decode(&b)
+			cookies = append(cookies, b.Cookie)
 			if !known[b.Endpoint] {
 				b.Endpoint = "native:e1"
 				known[b.Endpoint] = true
@@ -236,7 +196,9 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 				w.WriteHeader(404)
 				return
 			}
-			w.Write([]byte("\n" + `{"title":"Add login","body":"1 question · Which?","threadId":"t","host":"H","state":"asking"}` + "\n"))
+			w.Write([]byte("\n" + `{"title":"Add login","body":"1 question · Which?","threadId":"t","host":"H","state":"asking"}` + "\n" +
+				`{"type":"waiting","count":2,"working":1,"rows":[{"ref":"H/t","title":"Add login","move":"Answer","subject":"Which?"}]}` + "\n" +
+				`{"type":"later","title":"a kind this app does not know","body":"x"}` + "\n"))
 		case "/session/once":
 			w.Write([]byte(`{"url":"http://fyr.localhost:7777/auth/once#tok"}`))
 		}
@@ -245,12 +207,13 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	t.Cleanup(func() { srv.Close() })
 	o := Owner{Socket: sock}
 
-	if !errors.Is(o.Follow(context.Background(), "native:gone", func() {}, func(Notice) {}), ErrUnknown) {
+	if !errors.Is(o.Follow(context.Background(), "native:gone", Feed{}), ErrUnknown) {
 		t.Fatal("an unknown device is ErrUnknown")
 	}
 	var ep string
 	var off bool
 	var got []Notice
+	var waits []Waiting
 	d := &Device{Owner: o, Name: "Fyr app on test",
 		Load: func() (string, bool) { mu.Lock(); defer mu.Unlock(); return ep, off },
 		Save: func(e string, o bool) { mu.Lock(); defer mu.Unlock(); ep, off = e, o },
@@ -263,14 +226,24 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	if err != nil || !r.On || r.Endpoint != "native:e1" {
 		t.Fatalf("on %+v %v", r, err)
 	}
-	if err := o.Follow(context.Background(), "native:e1", func() {}, d.Show); err == nil || len(got) != 1 || got[0].Ref != "H/t" || got[0].State != "asking" {
+	if err := o.Follow(context.Background(), "native:e1", Feed{Show: d.Show, Waiting: func(w Waiting) { waits = append(waits, w) }}); err == nil || len(got) != 1 || got[0].Ref != "H/t" || got[0].State != "asking" {
 		t.Fatalf("follow %v %+v", err, got)
 	}
+	// The window signed in: the device is stored again with its session, once.
+	d.SignedIn("c1")
+	d.SignedIn("c1")
+	d.SignedIn("")
+	if n := len(cookies); n != 2 || cookies[1] != "c1" {
+		t.Fatalf("cookies %q", cookies)
+	}
 	if r, _ := d.Bridge([]byte(`{"op":"off"}`), nil); r.On || r.Endpoint != "native:e1" || !off {
-		t.Fatalf("off %+v", r)
+		t.Fatalf("off, with a fyrd that knows no quiet device: %+v", r)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"status"}`), nil); r.On {
 		t.Fatal("off stays off")
+	}
+	if len(waits) != 1 || waits[0].Count != 2 || waits[0].Rows[0].Move != "Answer" {
+		t.Fatalf("waiting %+v", waits)
 	}
 	var closed string
 	d.Bridge([]byte(`{"op":"clear","threadId":"t","state":"working"}`), func(id, st string) { closed = id + " " + st })

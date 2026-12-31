@@ -51,7 +51,7 @@ test-go: go-vet go-vet-darwin go-fmt go-test
 
 go-vet:
 	go vet ./...
-	@if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists gtk+-3.0 ayatana-appindicator3-0.1; then \
+	@if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists gtk+-3.0 gtk-layer-shell-0 ayatana-appindicator3-0.1; then \
 		CGO_ENABLED=1 go vet ./cmd/fyr-desktop; \
 	fi
 

@@ -108,6 +108,7 @@
               ./internal/core
               ./internal/fsutil
               ./internal/kvstore
+              ./internal/logind # the lock (V0.linux-offers)
               ./internal/session
               ./internal/toolname # core's texts name tools by constant (V0.typed-tools)
               ./internal/webauthn # the session store checks passkeys (V0.passkey-unlock)
@@ -121,7 +122,7 @@
           env.CGO_ENABLED = 1;
           ldflags = [ "-s" "-w" "-X main.chromium=${pkgs.chromium}/bin/chromium" ];
           nativeBuildInputs = with pkgs; [ pkg-config wrapGAppsHook3 imagemagick desktop-file-utils ];
-          buildInputs = with pkgs; [ gtk3 libayatana-appindicator ];
+          buildInputs = with pkgs; [ gtk3 gtk-layer-shell libayatana-appindicator ];
           # Its logic is tested with the rest (internal/desktop, go test ./internal/...).
           doCheck = false;
           postInstall = ''
@@ -172,7 +173,7 @@
         # `nix develop .#desktop`: build and run cmd/fyr-desktop with
         # CGO_ENABLED=1 go build ./cmd/fyr-desktop.
         desktop = pkgs.mkShell {
-          packages = with pkgs; [ go gnumake git pkg-config gtk3 libayatana-appindicator chromium ];
+          packages = with pkgs; [ go gnumake git pkg-config gtk3 gtk-layer-shell libayatana-appindicator chromium ];
           CGO_ENABLED = "1";
         };
       });

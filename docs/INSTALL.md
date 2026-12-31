@@ -79,13 +79,13 @@ Then `systemctl daemon-reload`, `enable` and `restart fyr.service`. These are th
 
 ## The Linux app
 
-On a Linux desktop Fyr can run as its own app instead of a browser tab (decision 0038): a window that stays signed in, a tray item (Open, Open in Browser, Pause or Resume, Show Log, Quit) and the desktop's own notifications, with the same settings as a phone's (Settings → This device in the window). On NixOS:
+On a Linux desktop Fyr can run as its own app instead of a browser tab (decision 0038): a window that stays signed in, a tray item (how many things wait and which, Open, New thread, Open in Browser, Pause or Resume, Show Log, Quit) and the desktop's own notifications, with the same settings as a phone's (Settings → This device in the window). Where the desktop draws buttons on notifications (GNOME, KDE Plasma, swaync) you can answer there; elsewhere a click opens the card. One key opens **quick entry**, a small window that starts a thread: turn the key on in Settings → This device, or, on a desktop that gives apps no key, add the line shown there to its config (Sway: `bindsym Ctrl+Mod1+space exec fyr-desktop -quick`). On NixOS:
 
 ```nix
 services.fyr.desktop.enable = true;
 ```
 
-It installs `fyr-desktop`, starts it in the tray at login, and lets you pause and resume `fyr.service` from the tray without a password (`install-linux.sh`'s polkit rule does the same). GNOME shows tray items only with the AppIndicator extension; the window and the notifications work without it. Elsewhere, build it with `nix build .#fyr-desktop`, or with `CGO_ENABLED=1 go build ./cmd/fyr-desktop` and the GTK 3 and libayatana-appindicator development packages; its window needs Chromium or Chrome on `PATH` (or `-chromium <path>`). fyrd's updates need nothing from the app: it reconnects after each one.
+It installs `fyr-desktop`, starts it in the tray at login, and lets you pause and resume `fyr.service` from the tray without a password (`install-linux.sh`'s polkit rule does the same). GNOME shows tray items only with the AppIndicator extension; the window and the notifications work without it. Elsewhere, build it with `nix build .#fyr-desktop`, or with `CGO_ENABLED=1 go build ./cmd/fyr-desktop` and the GTK 3, gtk-layer-shell and libayatana-appindicator development packages; its window needs Chromium or Chrome on `PATH` (or `-chromium <path>`). fyrd's updates need nothing from the app: it reconnects after each one.
 
 ## The phone
 

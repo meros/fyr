@@ -47,6 +47,10 @@ type Prefs struct {
 	// device's notifications off in Settings.
 	Endpoint string `json:"endpoint,omitempty"`
 	PushOff  bool   `json:"pushOff,omitempty"`
+	// QuickProject is the project of the last quick entry; QuickKey: the owner
+	// turned its key on.
+	QuickProject string `json:"quickProject,omitempty"`
+	QuickKey     bool   `json:"quickKey,omitempty"`
 }
 
 // LoadPrefs reads path; a missing or broken file gives the defaults.
@@ -154,6 +158,15 @@ func OpenPath(ref string) string {
 		return "/"
 	}
 	return "/?open=" + url.QueryEscape(ref)
+}
+
+// pagePath is the page of a push or a row: its own url when it names a page of
+// Fyr, else its thread.
+func pagePath(u, ref string) string {
+	if strings.HasPrefix(u, "/") && !strings.HasPrefix(u, "//") && !strings.HasPrefix(u, "/\\") {
+		return u
+	}
+	return OpenPath(ref)
 }
 
 // Signin decides when a signed-out window asks the owner socket for a new

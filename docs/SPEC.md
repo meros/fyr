@@ -2226,6 +2226,7 @@ type HoursBody = {
   - the default and its time, only if there is one;
   - the deadline, only within 2 h of it.
 - **The Mac app outside its window (V0.mac-offers, decision 0057).** A notification shows the front's actions in its order, never some of the answers as if they were all, and none of them while the Mac is locked; a press that is refused changes that notification's text without a sound. The menu-bar item lists Your move with its count, and one key opens quick entry, which starts a thread. The list, quick entry and the key's window open from the owner's press only (U26).
+- **The Linux app outside its window (V0.linux-offers, V0.linux-quick-entry, decision 0057).** The same, by what the desktop can draw: a notification shows every choice or none of them, a click on it opens its card where the desktop draws no buttons, and it carries neutral words and no action while logind says that the session is locked. The tray's icon has the count of Your move and its menu a line for each, up to ten. Quick entry opens from its key, the tray or `fyr-desktop -quick`. All of it opens from the owner's press only (U26).
 - **Approvals.** An async approval card says what Fyr will do after approval ("Merge #4170 with squash"), and that the agent does not wait. `confirm` is inline. `verified` uses the passkey prompt (post-v1).
 - **Proposals** list their calls. Each call shows a sentence, its target thread, why, its level, whether a deferred undo window applies (7.5), and an expandable exact payload. The buttons are "Accept N" and "Decline all".
 

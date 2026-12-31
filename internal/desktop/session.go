@@ -104,17 +104,9 @@ func (w *Chrome) ensureSession(c *cdpConn, sid, ua, next string) {
 	if u, err := url.Parse(next); err == nil && strings.HasPrefix(u.Path, "/auth/") {
 		return
 	}
-	var jar struct {
-		Cookies []struct{ Name, Value string } `json:"cookies"`
-	}
-	if err := c.call(sid, "Network.getCookies", map[string]any{"urls": []string{o + "/"}}, &jar); err != nil {
+	have, err := w.windowSession(c, sid)
+	if err != nil {
 		return
-	}
-	have := ""
-	for _, ck := range jar.Cookies {
-		if ck.Name == session.Cookie {
-			have = ck.Value
-		}
 	}
 	if ua == "" {
 		ua = "Mozilla/5.0 (X11; Linux x86_64) FyrDesktop/linux"

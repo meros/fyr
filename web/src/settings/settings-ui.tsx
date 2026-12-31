@@ -25,7 +25,7 @@ import { readOnlyNote } from "../features/hosts/host-settings.ts";
 import type { Project, ProviderPolicy } from "../state/types/project.ts";
 import { findProject, projectRecords, recordOf, settingsProjects } from "../features/projects/projects.ts";
 import { FINISHED_DESC, QUOTA_RESET_DESC, pushRow } from "../pwa/push.ts";
-import { isNativePush, openNativeNotificationSettings } from "../pwa/pwa.ts";
+import { isNativePush, openNativeNotificationSettings, quickKey, quickKeyDesc, type QuickKey } from "../pwa/pwa.ts";
 import { onToolDetails, setToolDetails, toolDetails } from "../state/prefs.ts";
 import { readProjectsView, storeProjectsView } from "./settings-projects.tsx";
 import { DevicesPage, useAuthState } from "../features/hosts/devices-ui.tsx";
@@ -47,7 +47,7 @@ import { hostWords, providerAccounts, providerCount } from "../features/provider
 import { AccountHosts, LinkedProviders, LinkProvider } from "./settings-provider-link.tsx";
 import { UsagePage } from "./settings-usage.tsx";
 import { ThemePicker } from "../ui/ThemePicker.tsx";
-import { Button, cx } from "../ui/index.ts";
+import { Button, CodeWell, cx } from "../ui/index.ts";
 import { useFront } from "../app/front.ts";
 import { Chevron } from "../ui/Glyphs.tsx";
 
@@ -845,6 +845,36 @@ function ShownHere({ d, hosts, projects }: { d: SettingsDevice; hosts: HostInfo[
   );
 }
 
+/** V0.linux-quick-entry: quick entry's key, in the Linux app's window only (a phone has no keyboard to press it on,
+ *  and a browser cannot hear a key outside its page). The desktop may ask in its own dialog when it is turned on. */
+function QuickEntry() {
+  const [k, setK] = useState<QuickKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void quickKey("quick").then((r) => gone || setK(r));
+    return () => void (gone = true);
+  }, []);
+  if (!k) return null;
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    const r = await quickKey(on ? "quickOn" : "quickOff");
+    setBusy(false);
+    if (r) setK(r);
+    setErr(on && r?.can && !r.on ? "The desktop did not give the key." : null);
+  };
+  return (
+    <Group title="Quick entry" label="Quick entry" foot="Also in the tray menu: New thread…">
+      {k.can ? (
+        <Row label title="Key" desc={quickKeyDesc(k)} error={err} class="quickkey" end={<Switch on={k.on} label="Key for quick entry" disabled={busy} onChange={(on) => void toggle(on)} />} />
+      ) : (
+        <Row title="Key" desc={quickKeyDesc(k)} class="quickkey" col end={<CodeWell copy={k.line} copyLabel="Copy the line">{k.line}</CodeWell>} />
+      )}
+    </Group>
+  );
+}
+
 /** Notifications (V0.15), Appearance (Theme, Show tool details, Install) and what this device shows: kept in this
  *  browser. Never read-only: none of it goes to the host except the push subscription, which says so when it fails. */
 function DevicePage({ d, hosts, projects, user, front }: { d: SettingsDevice; hosts: HostInfo[]; projects: Project[]; user: string; front: string }) {
@@ -901,6 +931,7 @@ function DevicePage({ d, hosts, projects, user, front }: { d: SettingsDevice; ho
         {/* V0.quota-reset-wake: opt-in per device */}
         {d.push !== "unsupported" && <Row label={row.on} class="push-quota" title="Quota resets" desc={row.on ? QUOTA_RESET_DESC : `${QUOTA_RESET_DESC} Applies once Notifications are on.`} end={<Switch on={d.pushPrefs.quotaReset} label="Notify on quota resets" disabled={!row.on} onChange={(on) => d.setPushPrefs({ ...d.pushPrefs, quotaReset: on })} />} />}
       </Group>
+      <QuickEntry />
       <Group title="Appearance" label="Appearance">
         <Row
           title="Theme"
