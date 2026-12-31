@@ -26,8 +26,9 @@ extern void goNotified(int token, guint32 id);
 extern void goNotifyAction(guint32 id, char *action);
 extern void goNotifyClosed(guint32 id);
 extern void goActivationToken(char *token);
+extern void goQuick(char *token);
 
-enum { MENU_OPEN, MENU_BROWSER, MENU_PAUSE, MENU_LOG, MENU_QUIT };
+enum { MENU_OPEN, MENU_BROWSER, MENU_PAUSE, MENU_LOG, MENU_QUIT, MENU_QUICK };
 
 static GtkApplication *app;
 static AppIndicator *ind;
@@ -36,6 +37,7 @@ static GDBusConnection *bus;
 static char *icon_path;
 static char *desktop_entry; // the .desktop file's name (desktop.AppID)
 static int start_hidden;
+static int start_quick; // -quick: open quick entry, here or in the running app
 
 static void quit_app(void) { g_application_quit(G_APPLICATION(app)); }
 
@@ -95,6 +97,7 @@ static void make_tray(void) {
 	app_indicator_set_title(ind, "Fyr");
 	GtkWidget *m = gtk_menu_new();
 	GtkWidget *open = menu_item(m, "Open Fyr", MENU_OPEN);
+	menu_item(m, "New thread…", MENU_QUICK);
 	menu_item(m, "Open in Browser", MENU_BROWSER);
 	gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
 	status_item = menu_item(m, "Fyr", -1);
@@ -147,6 +150,11 @@ static void on_startup(GApplication *a, gpointer d) {
 // The first activation of an app started with -background (autostart)
 // leaves the window hidden; every later one (a second start) shows it.
 static void on_activate(GApplication *a, gpointer d) {
+	if (start_quick) {
+		start_quick = start_hidden = 0;
+		goQuick("");
+		return;
+	}
 	if (start_hidden) {
 		start_hidden = 0;
 		return;
@@ -154,10 +162,16 @@ static void on_activate(GApplication *a, gpointer d) {
 	goActivate();
 }
 
-static int shell_run(char *icon, char *entry, int hidden) {
+// A second start with -quick, and nothing else, activates this action.
+static void on_quick(GSimpleAction *a, GVariant *token, gpointer d) {
+	goQuick((char *)g_variant_get_string(token, NULL));
+}
+
+static int shell_run(char *icon, char *entry, int hidden, int quick) {
 	icon_path = icon;
 	desktop_entry = entry;
 	start_hidden = hidden;
+	start_quick = quick;
 	g_set_application_name("Fyr");
 	g_set_prgname(entry); // the app id of the dialogs, the same as the window's
 	#if GLIB_CHECK_VERSION(2, 74, 0)
@@ -167,6 +181,23 @@ static int shell_run(char *icon, char *entry, int hidden) {
 #endif
 	g_signal_connect(app, "startup", G_CALLBACK(on_startup), NULL);
 	g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);
+	GSimpleAction *q = g_simple_action_new("quick", G_VARIANT_TYPE_STRING);
+	g_signal_connect(q, "activate", G_CALLBACK(on_quick), NULL);
+	g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(q));
+	if (quick) {
+		const char *token = g_getenv("XDG_ACTIVATION_TOKEN"); // GTK takes it out of the environment when it starts
+		GVariant *arg = g_variant_ref_sink(g_variant_new_string(token ? token : ""));
+		GError *err = NULL;
+		if (!g_application_register(G_APPLICATION(app), NULL, &err)) {
+			g_warning("fyr-desktop: %s", err ? err->message : "cannot register");
+			return 1;
+		}
+		if (g_application_get_is_remote(G_APPLICATION(app))) {
+			g_action_group_activate_action(G_ACTION_GROUP(app), "quick", arg);
+			g_dbus_connection_flush_sync(g_application_get_dbus_connection(G_APPLICATION(app)), NULL, NULL);
+			return 0;
+		}
+	}
 	char *argv[] = {"fyr-desktop", NULL};
 	int status = g_application_run(G_APPLICATION(app), 1, argv);
 	g_object_unref(app);
@@ -293,13 +324,16 @@ func init() { runtime.LockOSThread() }
 // cstr is a C copy of s; the main-thread op frees it.
 func cstr(s string) *C.char { return C.CString(s) }
 
-func shellRun(icon string, hidden bool) int {
-	hd := 0
+func shellRun(icon string, hidden, quick bool) int {
+	hd, q := 0, 0
+	if quick {
+		q = 1
+	}
 	if hidden {
 		hd = 1
 	}
 	// These live as long as the process.
-	return int(C.shell_run(cstr(icon), cstr(desktop.AppID), C.int(hd)))
+	return int(C.shell_run(cstr(icon), cstr(desktop.AppID), C.int(hd), C.int(q)))
 }
 
 func shellOpenURI(uri string) {

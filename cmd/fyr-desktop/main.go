@@ -1,11 +1,11 @@
 //go:build linux && cgo
 
 // fyr-desktop is Fyr's Linux app (decision 0038, #461): Fyr in its own
-// window, signed in through the owner socket, a tray item (Open, Open in
-// Browser, Pause or Resume, Show Log, Quit) and the desktop's own
+// window, signed in through the owner socket, a tray item (Open, New
+// thread, Open in Browser, Pause or Resume, Show Log, Quit) and the desktop's own
 // notifications for what would be a push.
 //
-//	fyr-desktop [-background] [-data DIR] [-unit fyr.service] [-icon PNG]
+//	fyr-desktop [-background | -quick] [-data DIR] [-unit fyr.service] [-icon PNG]
 //
 // Its logic is internal/desktop; the GTK side is shell.go.
 package main
@@ -55,6 +55,10 @@ type app struct {
 	started   sync.Once
 	stopFeed  context.CancelFunc
 	win       *desktop.Chrome
+	quick     *desktop.Quick
+	key       *desktop.QuickKey
+	waiting   desktop.Waiting // what needs the owner, as fyrd last said (mu)
+	dark      atomic.Bool     // the desktop prefers dark, as last read
 }
 
 // chromium is the Chromium the package bundles (flake.nix sets it with -X);
@@ -74,6 +78,7 @@ func main() {
 	unit := flag.String("unit", "fyr.service", "fyrd's systemd unit")
 	icon := flag.String("icon", defaultIcon(), "the app's icon (PNG)")
 	background := flag.Bool("background", false, "start in the tray without the window (autostart)")
+	quick := flag.Bool("quick", false, "open quick entry, in the running app when there is one")
 	browser := flag.String("chromium", "", "the Chromium that draws the window (default: the bundled one, else one on PATH)")
 	flag.Parse()
 
@@ -113,7 +118,13 @@ func main() {
 		Confirm:    the.confirm,
 		Bounds:     the.windowSize,
 	}
-	os.Exit(shellRun(*icon, *background))
+	the.quick = &desktop.Quick{Owner: the.owner, Remembered: the.prefs.QuickProject, Save: func(ref string) {
+		the.setPrefs(func(p *desktop.Prefs) { p.QuickProject = ref })
+	}}
+	the.key = &desktop.QuickKey{Desktop: os.Getenv("XDG_CURRENT_DESKTOP"), Press: the.openQuick,
+		Load: func() bool { the.mu.Lock(); defer the.mu.Unlock(); return the.prefs.QuickKey },
+		Save: func(on bool) { the.setPrefs(func(p *desktop.Prefs) { p.QuickKey = on }) }}
+	os.Exit(shellRun(*icon, *background, *quick))
 }
 
 // defaultIcon is the icon the package installs next to the binary
@@ -135,6 +146,9 @@ func (a *app) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.stopFeed = cancel
 	go a.watchService(ctx)
+	go func() { a.dark.Store(desktop.PrefersDark()) }()
+	a.key.Start(ctx)
+	quickBuild()
 	host, _ := os.Hostname()
 	a.device = &desktop.Device{Owner: a.owner, Name: "Fyr app on " + host,
 		Load: func() (string, bool) {
@@ -152,7 +166,12 @@ func (a *app) start() {
 			a.mu.Unlock()
 			a.persist()
 		},
-		Show: a.show, Up: a.feedUp}
+		Show: a.show, Up: a.feedUp,
+		Waiting: func(w desktop.Waiting) {
+			a.mu.Lock()
+			a.waiting = w
+			a.mu.Unlock()
+		}}
 	go a.device.Run(ctx)
 	if o := a.originNow(); o == "" {
 		go a.signIn() // the window opens on the first link
@@ -170,6 +189,14 @@ func (a *app) persist() {
 	if err := p.Save(a.prefsPath); err != nil {
 		log.Printf("fyr-desktop: %v", err)
 	}
+}
+
+// setPrefs changes the prefs and writes them.
+func (a *app) setPrefs(change func(*desktop.Prefs)) {
+	a.mu.Lock()
+	change(&a.prefs)
+	a.mu.Unlock()
+	a.persist()
 }
 
 func (a *app) originNow() string { s, _ := a.origin.Load().(string); return s }
@@ -264,6 +291,7 @@ const (
 	menuPause
 	menuLog
 	menuQuit
+	menuQuick
 )
 
 func (a *app) menu(item int) {
@@ -271,6 +299,8 @@ func (a *app) menu(item int) {
 	case menuOpen:
 		a.clearSummaries()
 		a.win.Show("")
+	case menuQuick:
+		a.openQuick("")
 	case menuBrowser:
 		go func() {
 			u, err := a.owner.Once()
@@ -389,10 +419,15 @@ func goNotifyAction(id C.guint32, action *C.char) {
 	if !ok {
 		return // another app's
 	}
-	if o := the.originNow(); o != "" {
-		go the.win.Show(o + desktop.OpenPath(ref))
+	the.openRef(ref)
+}
+
+// openRef shows the window on a thread's card, the inbox for "".
+func (a *app) openRef(ref string) {
+	if o := a.originNow(); o != "" {
+		go a.win.Show(o + desktop.OpenPath(ref))
 	} else {
-		go the.win.Show("")
+		go a.win.Show("")
 	}
 }
 
@@ -416,6 +451,9 @@ func (a *app) confirm(cookie string) (any, error) {
 // stores the device on the owner socket. The window answers only Fyr's own
 // page in its main frame.
 func (a *app) bridge(m []byte) (any, error) {
+	if r, ok := a.key.Bridge(context.Background(), m); ok {
+		return r, nil
+	}
 	return a.device.Bridge(m, func(threadID, state string) {
 		for _, id := range a.notes.Stale(threadID, state) {
 			shellCloseNotification(id)

@@ -236,7 +236,9 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 				w.WriteHeader(404)
 				return
 			}
-			w.Write([]byte("\n" + `{"title":"Add login","body":"1 question · Which?","threadId":"t","host":"H","state":"asking"}` + "\n"))
+			w.Write([]byte("\n" + `{"title":"Add login","body":"1 question · Which?","threadId":"t","host":"H","state":"asking"}` + "\n" +
+				`{"type":"waiting","count":2,"working":1,"rows":[{"ref":"H/t","title":"Add login","move":"Answer","subject":"Which?"}]}` + "\n" +
+				`{"type":"later","title":"a kind this app does not know","body":"x"}` + "\n"))
 		case "/session/once":
 			w.Write([]byte(`{"url":"http://fyr.localhost:7777/auth/once#tok"}`))
 		}
@@ -245,12 +247,13 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	t.Cleanup(func() { srv.Close() })
 	o := Owner{Socket: sock}
 
-	if !errors.Is(o.Follow(context.Background(), "native:gone", func() {}, func(Notice) {}), ErrUnknown) {
+	if !errors.Is(o.Follow(context.Background(), "native:gone", Feed{}), ErrUnknown) {
 		t.Fatal("an unknown device is ErrUnknown")
 	}
 	var ep string
 	var off bool
 	var got []Notice
+	var waits []Waiting
 	d := &Device{Owner: o, Name: "Fyr app on test",
 		Load: func() (string, bool) { mu.Lock(); defer mu.Unlock(); return ep, off },
 		Save: func(e string, o bool) { mu.Lock(); defer mu.Unlock(); ep, off = e, o },
@@ -263,7 +266,7 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	if err != nil || !r.On || r.Endpoint != "native:e1" {
 		t.Fatalf("on %+v %v", r, err)
 	}
-	if err := o.Follow(context.Background(), "native:e1", func() {}, d.Show); err == nil || len(got) != 1 || got[0].Ref != "H/t" || got[0].State != "asking" {
+	if err := o.Follow(context.Background(), "native:e1", Feed{Show: d.Show, Waiting: func(w Waiting) { waits = append(waits, w) }}); err == nil || len(got) != 1 || got[0].Ref != "H/t" || got[0].State != "asking" {
 		t.Fatalf("follow %v %+v", err, got)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"off"}`), nil); r.On || r.Endpoint != "native:e1" || !off {
@@ -271,6 +274,9 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"status"}`), nil); r.On {
 		t.Fatal("off stays off")
+	}
+	if len(waits) != 1 || waits[0].Count != 2 || waits[0].Rows[0].Move != "Answer" {
+		t.Fatalf("waiting %+v", waits)
 	}
 	var closed string
 	d.Bridge([]byte(`{"op":"clear","threadId":"t","state":"working"}`), func(id, st string) { closed = id + " " + st })

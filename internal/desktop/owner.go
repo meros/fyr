@@ -142,9 +142,37 @@ func noticeOf(line []byte) (Notice, bool) {
 // fyrd sends an empty line every 30 s.
 const silence = 90 * time.Second
 
-// Follow reads endpoint's pushes until the stream ends or ctx does. up is
-// called when the stream answers.
-func (o Owner) Follow(ctx context.Context, endpoint string, up func(), show func(Notice)) error {
+// Feed hears the lines of a push stream. Each func is optional.
+type Feed struct {
+	Up      func() // the stream answers
+	Show    func(Notice)
+	Waiting func(Waiting) // what needs the owner, whole each time
+}
+
+// line gives one line of the stream to its func. A kind of line this app does
+// not know is no notification.
+func (f Feed) line(b []byte) {
+	var k struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(b, &k) != nil {
+		return
+	}
+	switch k.Type {
+	case "":
+		if n, ok := noticeOf(b); ok && f.Show != nil {
+			f.Show(n)
+		}
+	case "waiting":
+		var w Waiting
+		if json.Unmarshal(b, &w) == nil && f.Waiting != nil {
+			f.Waiting(w)
+		}
+	}
+}
+
+// Follow reads endpoint's pushes until the stream ends or ctx does.
+func (o Owner) Follow(ctx context.Context, endpoint string, feed Feed) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "http://owner"+session.OwnerPathPushNativeStream+"?endpoint="+url.QueryEscape(endpoint), nil)
@@ -159,16 +187,16 @@ func (o Owner) Follow(ctx context.Context, endpoint string, up func(), show func
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("push stream: %s", resp.Status)
 	}
-	up()
+	if feed.Up != nil {
+		feed.Up()
+	}
 	alive := time.AfterFunc(silence, cancel)
 	defer alive.Stop()
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
 		alive.Reset(silence)
-		if n, ok := noticeOf(sc.Bytes()); ok {
-			show(n)
-		}
+		feed.line(sc.Bytes())
 	}
 	if err := sc.Err(); err != nil && ctx.Err() == nil {
 		return err

@@ -27,6 +27,28 @@ function nativePush(): NativeBridge | null {
   return w.webkit?.messageHandlers?.fyrPush ?? null;
 }
 
+/** V0.linux-quick-entry: quick entry's key as the Linux app has it: on, which key, whether the desktop gives apps
+ *  one, and else the line the owner adds to the desktop's own config. */
+export type QuickKey = { on: boolean; can: boolean; key?: string; where?: string; line?: string };
+
+/** Asks the app about quick entry's key ("quick"), or turns it on or off. Null: no app with quick entry. */
+export async function quickKey(op: "quick" | "quickOn" | "quickOff"): Promise<QuickKey | null> {
+  const n = nativePush() as { postMessage(m: { op: string }): Promise<unknown> } | null;
+  if (!n) return null;
+  try {
+    const r = (await n.postMessage({ op })) as QuickKey | null;
+    return r && typeof r.can === "boolean" ? r : null;
+  } catch {
+    return null; // an app from before quick entry knows no such op
+  }
+}
+
+export function quickKeyDesc(k: QuickKey): string {
+  if (!k.can) return `This desktop gives apps no key of their own. ${k.where}:`;
+  if (!k.on) return "Start a thread from any window with one key.";
+  return k.key ? `${k.key} opens it from any window.` : "On. Waiting for the desktop to give the key.";
+}
+
 /** V0.desktop-chromium: the Linux app's window (its user agent ends in FyrDesktop/linux). */
 export function isDesktopApp(ua: string): boolean {
   return /\bFyrDesktop\//.test(ua);

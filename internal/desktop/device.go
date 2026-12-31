@@ -22,7 +22,9 @@ type Device struct {
 	Save func(endpoint string, off bool)
 	// Show posts a push; Up says whether the stream is up.
 	Show func(Notice)
-	Up   func(bool)
+	// Waiting hears what needs the owner (optional).
+	Waiting func(Waiting)
+	Up      func(bool)
 
 	mu   sync.Mutex
 	wake chan struct{}
@@ -98,7 +100,7 @@ func (d *Device) read(ctx context.Context, ep string) error {
 	d.stop = cancel
 	d.mu.Unlock()
 	defer cancel()
-	return d.Owner.Follow(rctx, ep, func() { d.Up(true) }, d.Show)
+	return d.Owner.Follow(rctx, ep, Feed{Up: func() { d.Up(true) }, Show: d.Show, Waiting: d.Waiting})
 }
 
 // Reply is the bridge's answer to the page: { on, endpoint?, error? }.

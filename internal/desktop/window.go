@@ -47,6 +47,10 @@ type Prefs struct {
 	// device's notifications off in Settings.
 	Endpoint string `json:"endpoint,omitempty"`
 	PushOff  bool   `json:"pushOff,omitempty"`
+	// QuickProject is the project of the last quick entry; QuickKey: the owner
+	// turned its key on.
+	QuickProject string `json:"quickProject,omitempty"`
+	QuickKey     bool   `json:"quickKey,omitempty"`
 }
 
 // LoadPrefs reads path; a missing or broken file gives the defaults.
