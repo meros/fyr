@@ -61,12 +61,7 @@ type WaitingRow struct {
 }
 
 // Path is the page of Fyr the row opens.
-func (r WaitingRow) Path() string {
-	if strings.HasPrefix(r.URL, "/") && !strings.HasPrefix(r.URL, "//") {
-		return r.URL
-	}
-	return OpenPath(r.Ref)
-}
+func (r WaitingRow) Path() string { return pagePath(r.URL, r.Ref) }
 
 // Waiting is what needs the owner now: how many, how many threads work, and
 // the first rows.

@@ -116,23 +116,36 @@ func (o Owner) Confirm(cookie string) (string, error) {
 // NativePrefix starts a native device's endpoint (push.NativePrefix).
 const NativePrefix = "native:"
 
-// Notice is a push for this app: a line of /push/native/stream (a
-// push.Payload), with Ref the thread it opens (`<hostId>/<threadId>`, or
-// the id alone).
+// Notice is a push for this app: a line of /push/native/stream, with Ref the
+// thread it opens (`<hostId>/<threadId>`, or the id alone). ID and what follows
+// it are the offer (V0.native-offers); without ID the notice offers nothing.
 type Notice struct {
 	Title string
 	Body  string
 	State string
 	Ref   string
+	URL   string // the page it opens, when that is not the thread
+
+	ID       string
+	Actions  []Action
+	Reply    *ReplyOffer
+	Complete bool   // Actions are every choice there is
+	Private  string // for a locked screen
 }
 
 func noticeOf(line []byte) (Notice, bool) {
 	var p struct {
-		Title    string `json:"title"`
-		Body     string `json:"body"`
-		ThreadID string `json:"threadId"`
-		Host     string `json:"host"`
-		State    string `json:"state"`
+		Title    string      `json:"title"`
+		Body     string      `json:"body"`
+		ThreadID string      `json:"threadId"`
+		Host     string      `json:"host"`
+		State    string      `json:"state"`
+		URL      string      `json:"url"`
+		Notice   string      `json:"notice"`
+		Actions  []Action    `json:"actions"`
+		Reply    *ReplyOffer `json:"reply"`
+		Complete bool        `json:"complete"`
+		Private  string      `json:"private"`
 	}
 	if json.Unmarshal(line, &p) != nil || (p.Title == "" && p.Body == "") {
 		return Notice{}, false
@@ -141,7 +154,8 @@ func noticeOf(line []byte) (Notice, bool) {
 	if p.Host != "" && ref != "" {
 		ref = p.Host + "/" + ref
 	}
-	return Notice{Title: p.Title, Body: p.Body, State: p.State, Ref: ref}, true
+	return Notice{Title: p.Title, Body: p.Body, State: p.State, Ref: ref, URL: p.URL,
+		ID: p.Notice, Actions: p.Actions, Reply: p.Reply, Complete: p.Complete, Private: p.Private}, true
 }
 
 // silence is how long the stream may say nothing before it counts as gone:
@@ -153,6 +167,8 @@ type Feed struct {
 	Up      func() // the stream answers
 	Show    func(Notice)
 	Waiting func(Waiting) // what needs the owner, whole each time
+	// Withdraw: the thing notice was about is handled, close it.
+	Withdraw func(notice string)
 }
 
 // line gives one line of the stream to its func. A kind of line this app does
@@ -168,6 +184,11 @@ func (f Feed) line(b []byte) {
 	case "":
 		if n, ok := noticeOf(b); ok && f.Show != nil {
 			f.Show(n)
+		}
+	case "withdraw":
+		var w struct{ Notice string }
+		if json.Unmarshal(b, &w) == nil && f.Withdraw != nil {
+			f.Withdraw(w.Notice)
 		}
 	case "waiting":
 		var w Waiting
