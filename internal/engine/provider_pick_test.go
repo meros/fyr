@@ -195,6 +195,26 @@ func TestThreadNewPickProviderBalancing(t *testing.T) {
 		t.Fatalf("balanced child = %+v, want profile=claude-alt", chBal)
 	}
 
+	// The owner's quick entry names no provider: the host picks as the New
+	// thread form does, and with nothing free starts on the first entry.
+	pick := func(want, model string) {
+		t.Helper()
+		id := map[string]string{"agy": pOther}[want]
+		if id == "" {
+			id = pBal
+		}
+		r := h.cmd("thread.create", "", core.Args{"projectId": id, "pick": true, "text": "quick on " + want})
+		th, _ := h.e.Thread(r.ThreadID)
+		if !r.OK || th.Profile != want || (model != "" && th.Model != model) {
+			t.Fatalf("quick entry: %+v on %q %q, want %q", r, th.Profile, th.Model, want)
+		}
+	}
+	pick("claude-alt", "")
+	pick("agy", "gemini-4-neon")
+	quotas[0].Windows[0].UsedPct, quotas[1].Windows[0].UsedPct = 100, 100
+	pick("claude-main", "")
+	quotas[0].Windows[0].UsedPct, quotas[1].Windows[0].UsedPct = 78, 18
+
 	// 2. Different target project: parent in pOrd (claude-main) spawns into otherDir ->
 	// resolves pOther via MatchFolder and runs PickProvider for pOther (picks agy).
 	r2 := h.cmd("thread.create", "", core.Args{"projectId": pOrd, "profile": "claude-main", "text": "parent ord"})

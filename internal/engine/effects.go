@@ -200,7 +200,7 @@ func childArgs(e *Engine, parent string, args core.Args) (core.Args, error) {
 		}
 		c.Policy, _ = e.resolveProjectPolicy(targetPr)
 		if providerpick.ChildPicks(c) {
-			profID, model, effort, err := e.pickForChild(targetPr, args.Str("model"))
+			profID, model, effort, err := providerPicker{e}.forChild(targetPr, args.Str("model"))
 			if err != nil {
 				return nil, err
 			}

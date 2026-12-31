@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
@@ -9,7 +8,6 @@ import (
 	"github.com/meros/fyr/internal/hostfs"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/providerpick"
-	"github.com/meros/fyr/internal/quota"
 )
 
 // cloneProject returns a shallow copy of p with its ProviderPolicy cloned so
@@ -143,82 +141,4 @@ func (e *Engine) threadPickSnapshots() []providerpick.Thread {
 		})
 	}
 	return out
-}
-
-// pickForChild runs host providerpick.Pick for project (decision 0046 §3, §4.3;
-// decision 0047 group policy resolution) when starting an agent child thread.
-// Call without e.mu.
-func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID, model, effort string, err error) {
-	policy, group := e.resolveProjectPolicy(project)
-	if policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 {
-		return "", "", "", errors.New(providerpick.DeniedReason("", nil, project, group, policy))
-	}
-	now := e.Now()
-	ps, hasProfiles := e.lookupProfiles()
-	if !hasProfiles {
-		seen := map[string]bool{}
-		for _, list := range [][]core.ProviderEntry{policy.Primary, policy.Fallback} {
-			for _, entry := range list {
-				if entry.Profile == "" || seen[entry.Profile] {
-					continue
-				}
-				seen[entry.Profile] = true
-				if e.ProfileExists != nil && !e.ProfileExists(entry.Profile) {
-					continue
-				}
-				ps = append(ps, provider.Profile{ID: entry.Profile})
-			}
-		}
-	}
-	byID := make(map[string]provider.Profile, len(ps))
-	for _, p := range ps {
-		byID[p.ID] = p
-	}
-	var snap []quota.Status
-	if e.QuotaSnapshot != nil {
-		snap = e.QuotaSnapshot()
-	}
-	quotas := e.EnrichQuota(snap)
-	inQuotas := make(map[string]bool, len(quotas))
-	for _, q := range quotas {
-		inQuotas[q.Profile] = true
-	}
-	for _, p := range ps {
-		if inQuotas[p.ID] {
-			continue
-		}
-		if out := e.knownOut(p.ID, now); out != nil {
-			u := out.Until.UTC()
-			quotas = append(quotas, quota.Status{
-				Profile:  p.ID,
-				Account:  e.accountOf(p.ID),
-				OutUntil: &u,
-			})
-		}
-	}
-	threads := e.threadPickSnapshots()
-	accounts := make(map[string]string, len(ps)+len(threads))
-	for _, p := range ps {
-		accounts[p.ID] = e.accountOf(p.ID)
-	}
-	for _, th := range threads {
-		if th.Profile != "" {
-			if _, ok := accounts[th.Profile]; !ok {
-				accounts[th.Profile] = e.accountOf(th.Profile)
-			}
-		}
-	}
-	res := providerpick.Pick(providerpick.Input{
-		Policy:   providerpick.ChildPolicy(policy, ps),
-		Project:  project,
-		Profiles: ps,
-		Quotas:   quotas,
-		Threads:  threads,
-		Now:      now,
-		Accounts: accounts,
-	})
-	if !res.Found {
-		return "", "", "", providerpick.NoneError(project, res.Reason)
-	}
-	return res.Entry.Profile, providerpick.ChildModel(byID[res.Entry.Profile], reqModel, res.Entry.Model), res.Entry.Effort, nil
 }

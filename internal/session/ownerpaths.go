@@ -33,4 +33,7 @@ const (
 	OwnerPathPushNative       = "/push/native"
 	OwnerPathPushNativeStream = "/push/native/stream"
 	OwnerPathPushNativeAct    = "/push/native/act"
+
+	OwnerPathQuickProjects = "/quick/projects"
+	OwnerPathQuickThread   = "/quick/thread"
 )
