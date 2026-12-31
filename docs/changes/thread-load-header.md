@@ -1,6 +1,6 @@
 # V0.thread-load-header: the thread header shows the thread's CPU and memory over ten minutes, and a press lists its processes
 
-→ V0.80, V0.services-not-jobs, V0.folder-chip, V0.popover-place. *Adds to the thread header of both fronts; GET /api/load does not change.*
+→ V0.80, V0.services-not-jobs, V0.folder-chip, V0.popover-place. *Adds to the thread header of both fronts; GET /api/load does not change.* *Amended by V0.calm-5x: header sparklines render only when thread load is abnormal; full sparklines and process list move inside Details → Resources.*
 
 Why: an open thread said nothing about what it costs the host. A row shows CPU only while the thread works, and only as a number now. The owner had to open the host's load to find out which thread filled the memory, and then still could not tell whether it was the agent, its test run, a browser or a dev server.
 

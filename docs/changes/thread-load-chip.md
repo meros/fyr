@@ -1,6 +1,6 @@
 # V0.thread-load-chip: every inbox row whose CLI runs shows its CPU and memory, not only a working row's CPU
 
-→ V0.80, V0.row-calm.
+→ V0.80, V0.row-calm. *Amended by V0.calm-5x: inbox rows hide resting memory and calm CPU chips and show usage only when abnormal/hot.*
 
 Before this change, a row showed its CPU ("2.6 cores") only while the thread worked. Its memory was shown nowhere, so the owner could not see which thread held the host's memory. The load already counts both for every thread with a cgroup (`threads[].cpu` and `threads[].memory` in `/api/load`). The row now shows both, in the CPU reading's place among the chips:
 

@@ -1,6 +1,6 @@
 # V0.one-action-list: one list of a thread's actions behind the desktop's row menu, its ⋯ menu and the phone's sheets, run by one dispatch
 
-→ V0.26 (the thread ⋯ menu), V0.31 (the right-click menu), V0.104 (pin), V0.189 (seenToggle), V0.203 (settle when done); CLAUDE.md (desktop and phone stay in sync).
+→ V0.26 (the thread ⋯ menu), V0.31 (the right-click menu), V0.104 (pin), V0.189 (seenToggle), V0.203 (settle when done); CLAUDE.md (desktop and phone stay in sync). *Amended by V0.calm-5x: desktop thread header keeps at most one primary button beside ⋯, and rare actions fold behind More… on both fronts.*
 
 (1) **The cause.** What a thread offers was written three times: the right-click menu (`threadMenu`, its ids mapped to commands by a second table in the app), the desktop header's ⋯ menu and the phone's action sheets. The lists had drifted. The phone had no Unsettle, Unsnooze, Unarchive, Stop run, Dismiss PR or Copy link. The desktop's row menu had no Retry. The toast "Settled; run stopped" was built in two places.
 
