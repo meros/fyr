@@ -106,7 +106,7 @@ func newApprovalTestManager(t *testing.T, ad *fakePrinterAdapter, ac approval.Co
 		thread: "t_1",
 		proc:   "t_1-abc",
 		asks:   map[string]chan core.Effect{},
-		reqs:   map[string]string{},
+		reqs:   map[string]*permRequest{},
 	}
 	m.sessions["t_1"] = s
 	return m, h, s

@@ -191,7 +191,7 @@ func (m *Manager) attach(threadID string, p runner.Proc) (*session, error) {
 		prof = m.cfg.Profile("").ID
 	}
 	sctx, scancel := context.WithCancel(context.Background())
-	s := &session{thread: t.ID, proc: p.ID, profile: prof, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]string{},
+	s := &session{thread: t.ID, proc: p.ID, profile: prof, cwd: t.Cwd, token: meta.Token, asks: map[string]chan core.Effect{}, reqs: map[string]*permRequest{},
 		digest: newDigest(), out: map[string]string{}, cancelling: map[string]bool{}, effort: meta.Effort, toolsHash: meta.Tools, timers: meta.Timers,
 		viewTools: meta.ViewTools, changeTools: meta.ChangeTools, live: t.Running, everLive: true, lifecycle: true,
 		// until the CLI reports its tasks again. The ids come with

@@ -198,3 +198,38 @@ func TestPermissionAfterExitBeforeTool(t *testing.T) {
 		t.Fatalf("openAsks has %d leaked entries after exit", n)
 	}
 }
+
+// TestPermissionIsNotedFirst: the request is noted before Permission gets it,
+// so the Cancel of an exit in between is not lost (V0.cancel-wins).
+func TestPermissionIsNotedFirst(t *testing.T) {
+	t.Parallel()
+	p := newPiTestPipe()
+	noted := make(chan string, 1)
+	asked := make(chan bool, 1)
+	s := open(p, spec{Session: "s1", Model: "p/m", PermissionMode: "default"}, cli.Handlers{
+		Requested: func(id string) { noted <- id },
+		Permission: func(r cli.PermissionRequest) cli.PermissionReply {
+			select {
+			case id := <-noted:
+				asked <- id == r.ID
+			default:
+				asked <- false
+			}
+			return cli.Deny("no")
+		},
+	}, true)
+	go func() {
+		for range s.Events() {
+		}
+	}()
+	t.Cleanup(func() { p.Kill(); <-s.Done() })
+	p.push(`{"type":"extension_ui_request","id":"ui-1","method":"input","title":"fyr","placeholder":"{\"kind\":\"tool\",\"tool\":\"bash\",\"id\":\"c1\",\"input\":{\"command\":\"echo hi\"}}"}`)
+	select {
+	case ok := <-asked:
+		if !ok {
+			t.Fatal("Permission ran before its request was noted")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Permission was not called")
+	}
+}

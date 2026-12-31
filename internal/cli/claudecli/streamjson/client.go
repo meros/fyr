@@ -68,7 +68,12 @@ type Client struct {
 	// OnCanUseTool decides a permission request and returns the response
 	// payload. It runs on its own goroutine, so it may block.
 	OnCanUseTool func(req Msg) Msg
-	// OnCancel is called when the CLI withdraws a control request.
+	// OnRequest hears the id of a permission request on the reader, before
+	// OnCanUseTool gets it on a goroutine of its own and before a later
+	// OnCancel can name it (V0.cancel-wins).
+	OnRequest func(requestID string)
+	// OnCancel is called on the reader when the CLI withdraws a control
+	// request.
 	OnCancel func(requestID string)
 	// OnHook answers a hook_callback (registered in Initialize). It gets
 	// the callback id and the hook input; nil means "no opinion".
@@ -140,6 +145,9 @@ func (c *Client) read() {
 		case "control_request":
 			id, _ := m["request_id"].(string)
 			c.Opened(id, seq) // kept for the next fyrd until answered
+			if req, _ := m["request"].(Msg); req["subtype"] == "can_use_tool" && c.OnCanUseTool != nil && c.OnRequest != nil {
+				c.OnRequest(id)
+			}
 			go c.handle(m)
 		case "control_cancel_request":
 			id, _ := m["request_id"].(string)

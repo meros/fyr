@@ -58,6 +58,7 @@ func (m *Manager) feed(threadID string) error {
 func (m *Manager) handlers(s *session) cli.Handlers {
 	return cli.Handlers{
 		Permission: func(r cli.PermissionRequest) cli.PermissionReply { return m.permission(s, r) },
+		Requested:  func(reqID string) { m.requested(s, reqID) },
 		Cancel:     func(reqID string) { m.cancelRequest(s, reqID) },
 		BeforeTool: func(c cli.ToolCheck) cli.Verdict {
 			m.subagentSeen(s, c.Agent)
