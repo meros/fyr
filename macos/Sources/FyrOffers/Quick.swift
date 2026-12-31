@@ -110,6 +110,7 @@ public struct QuickDraft {
 
   // send is the body of POST /quick/thread; nil when there is nothing to send.
   public mutating func send() -> [String: Any]? {
+    if !sending, !isEmpty, project == nil { said = "There is no project to start it in" }
     guard canSend, let project else { return nil }
     sending = true
     said = nil

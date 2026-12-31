@@ -97,6 +97,8 @@ public final class QuickPanel: NSObject, NSWindowDelegate {
         self.loading = false
         self.model.projectsSaid =
           all != nil ? nil : http == nil ? "Fyr does not answer" : http?.status == 404 ? "Quick entry needs a newer Fyr" : "The projects could not be read"
+        self.model.noProject = all?.isEmpty == true
+        if self.model.noProject { self.model.projectsSaid = "Fyr has no project yet. Add one in Fyr" }
         guard let all else { return }
         self.model.projects = all
         self.model.draft.choose(QuickProject.pick(all, chosen: self.model.draft.project))
@@ -162,6 +164,7 @@ final class QuickModel: ObservableObject {
   @Published var waiting: Waiting?
   @Published var picked: Int?
   @Published var locked = false
+  @Published var noProject = false
   let field = QuickField(frame: .zero)
   var start: () -> Void = {}
   var close: () -> Void = {}
@@ -210,7 +213,7 @@ struct QuickView: View {
       if let s = model.draft.said ?? model.projectsSaid {
         HStack {
           Text(s).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-          if model.locked { Button("Open Fyr") { model.openFyr() } }
+          if model.locked || model.noProject { Button("Open Fyr") { model.openFyr() } }
         }.padding(.horizontal, 18).padding(.top, 9)
       }
       foot
