@@ -2,6 +2,7 @@ package front
 
 import (
 	"encoding/json"
+	"slices"
 )
 
 const subsKey = "auth.pushsubs"
@@ -23,6 +24,42 @@ func (n *notifier) noteSub(device, endpoint string) {
 	m[device] = append(m[device], endpoint)
 	b, _ := json.Marshal(m)
 	n.store.SetKV(subsKey, string(b))
+}
+
+// tieSub makes client the one an endpoint belongs to: a native app keeps its
+// endpoint when its window signs in as another client.
+func (n *notifier) tieSub(client, endpoint string) {
+	if n.store == nil || n.subClient(endpoint) == client {
+		return
+	}
+	n.subMu.Lock()
+	defer n.subMu.Unlock()
+	m := n.loadSubs()
+	for c, es := range m {
+		if es = slices.DeleteFunc(es, func(e string) bool { return e == endpoint }); len(es) > 0 {
+			m[c] = es
+		} else {
+			delete(m, c)
+		}
+	}
+	m[client] = append(m[client], endpoint)
+	b, _ := json.Marshal(m)
+	n.store.SetKV(subsKey, string(b))
+}
+
+// subClient is the client an endpoint belongs to, "" for none.
+func (n *notifier) subClient(endpoint string) string {
+	if n.store == nil {
+		return ""
+	}
+	n.subMu.Lock()
+	defer n.subMu.Unlock()
+	for c, es := range n.loadSubs() {
+		if slices.Contains(es, endpoint) {
+			return c
+		}
+	}
+	return ""
 }
 
 // loadSubs reads the subscriptions by client. Called with n.subMu held.

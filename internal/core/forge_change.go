@@ -290,16 +290,16 @@ func changeByPR(t *Thread, url string) *Change {
 		return nil
 	}
 	for i := range t.Changes {
-		if onPR(&t.Changes[i], url) {
+		if OnPR(&t.Changes[i], url) {
 			return &t.Changes[i]
 		}
 	}
 	return nil
 }
 
-// onPR reports that c's PR is the one url names, in any case and with any
+// OnPR reports that c's PR is the one url names, in any case and with any
 // tail (/files, #x): an agent may name it either way (V0.merged-card-goes).
-func onPR(c *Change, url string) bool {
+func OnPR(c *Change, url string) bool {
 	u := c.PRURL()
 	return u != "" && (u == url || samePR(u, url))
 }

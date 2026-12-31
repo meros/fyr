@@ -294,5 +294,8 @@ func (n *notifier) sendHeld(host, hostID string, m map[string]any, title string,
 	pl := push.PayloadFor(d.ID, title, state, meta, detail)
 	pl.Host = hostID
 	pl.Origin = &push.Origin{Host: host, ProjectID: d.ProjectID}
+	if h.State == notify.HeldGoal { // a failed deploy is not over when the thread's state changes
+		pl.Offer = n.offer(host, hostID, d, openOnly)
+	}
 	n.push.Notify(core.Owner, pl)
 }

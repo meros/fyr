@@ -11,3 +11,5 @@ Why: Fyr.app's window is a WKWebView, which has no Web Push, so the Mac app got 
 5. **Settings → Notifications works in the window.** The shell answers the page on `window.webkit.messageHandlers.fyrPush` (`status`, `on`, `off`). `pwa.ts` uses that bridge, when it is there, in place of the service worker's subscription: the bell's state, turning it on (macOS asks for permission once), off (the app stops reading, then the page removes the device), the test push, what the device hides, and finished threads. In a browser nothing changes.
 
 Not yet: closing a thread's notification when it is read elsewhere (`clearThreadNotification` closes only the service worker's), and the Dock badge.
+
+*Amended by V0.native-offers: an app that says so gets actions, withdraws and the list of what waits.*

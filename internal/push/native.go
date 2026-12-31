@@ -37,12 +37,19 @@ type nativeMsg struct {
 	Topic string    `json:"topic,omitempty"`
 	At    time.Time `json:"at"`
 	Body  []byte    `json:"body"`
+	// Offer is what the notification offers (offer.go), kept apart from Body so
+	// that a device without offers gets Body as it is; Notice is its id.
+	Offer  json.RawMessage `json:"offer,omitempty"`
+	Notice string          `json:"notice,omitempty"`
+	// Withdraw is a whole withdraw line; Body is then empty.
+	Withdraw json.RawMessage `json:"withdraw,omitempty"`
 }
 
 // nativeQueue is one native device: what waits for it, and its listener.
 type nativeQueue struct {
 	waiting []nativeMsg
-	listen  chan []byte // nil while the app is not listening
+	listen  chan []byte   // nil while the app is not listening
+	shown   []shownNotice // the notices the device was sent and not yet told to close
 }
 
 type natives struct {
@@ -66,6 +73,7 @@ func (p *Pusher) loadNativeLocked() {
 	if p.DB == nil {
 		return
 	}
+	p.loadShownLocked()
 	raw, _ := p.DB.GetKV(nativeQueueKey)
 	if raw == "" {
 		return
@@ -74,18 +82,8 @@ func (p *Pusher) loadNativeLocked() {
 	if json.Unmarshal([]byte(raw), &m) != nil {
 		return
 	}
-	cutoff := p.now().Add(-nativeTTL)
 	for ep, ms := range m {
-		var keep []nativeMsg
-		for _, msg := range ms {
-			if msg.At.After(cutoff) {
-				keep = append(keep, msg)
-			}
-		}
-		if len(keep) > nativeKeep {
-			keep = keep[len(keep)-nativeKeep:]
-		}
-		if len(keep) > 0 {
+		if keep := trimWaiting(fresh(ms, p.now())); len(keep) > 0 {
 			p.native.queue(ep).waiting = keep
 		}
 	}
@@ -95,18 +93,11 @@ func (p *Pusher) saveNativeLocked() {
 	if p.DB == nil {
 		return
 	}
-	cutoff := p.now().Add(-nativeTTL)
 	out := map[string][]nativeMsg{}
 	for ep, q := range p.native.q {
-		var keep []nativeMsg
-		for _, msg := range q.waiting {
-			if msg.At.After(cutoff) {
-				keep = append(keep, msg)
-			}
-		}
-		q.waiting = keep
-		if len(keep) > 0 {
-			out[ep] = keep
+		q.waiting = fresh(q.waiting, p.now())
+		if len(q.waiting) > 0 {
+			out[ep] = q.waiting
 		}
 	}
 	if len(out) == 0 {
@@ -132,15 +123,22 @@ func (n *natives) queue(endpoint string) *nativeQueue {
 
 // NewNative stores a native device for user and returns its endpoint. An
 // endpoint the app already holds and the store still knows is kept, so the
-// device's settings survive the app's restarts.
-func (p *Pusher) NewNative(user, endpoint, device string) (string, error) {
-	if IsNative(endpoint) && p.Known(endpoint) {
-		return endpoint, nil
+// device's settings survive the app's restarts. offers is the version of the
+// offers the app reads now (offer.go), 0 for none: an app that went back to an
+// older build gets the older lines again.
+func (p *Pusher) NewNative(user, endpoint, device string, offers int) (string, error) {
+	offers = min(max(offers, 0), OffersVersion)
+	if s, ok := p.NativeSub(endpoint); ok {
+		if s.Offers == offers {
+			return endpoint, nil
+		}
+		_, err := p.edit(endpoint, func(s *Subscription) { s.Offers = offers })
+		return endpoint, err
 	}
 	var b [16]byte
 	rand.Read(b[:])
 	endpoint = NativePrefix + hex.EncodeToString(b[:])
-	raw, _ := json.Marshal(Subscription{Endpoint: endpoint})
+	raw, _ := json.Marshal(Subscription{Endpoint: endpoint, Offers: offers})
 	return endpoint, p.DB.PutPushSub(user, endpoint, device, raw)
 }
 
@@ -155,15 +153,19 @@ func (p *Pusher) Listen(endpoint string) (<-chan []byte, func()) {
 	if q.listen != nil {
 		close(q.listen)
 	}
-	ch := make(chan []byte, nativeKeep)
-	cutoff := p.now().Add(-nativeTTL)
-	had := len(q.waiting) > 0
-	for _, m := range q.waiting {
-		if m.At.After(cutoff) {
-			ch <- m.Body
+	ch := make(chan []byte, 2*nativeKeep) // room for all that can wait: the pushes and the withdraws
+	sub, _ := p.NativeSub(endpoint)
+	had, shown := len(q.waiting) > 0, false
+	for _, m := range fresh(q.waiting, p.now()) {
+		if b := m.line(sub.Offers); b != nil {
+			ch <- b
+			shown = q.noteShown(m) || shown
 		}
 	}
 	q.waiting = nil
+	if shown { // before the queue: a crash between the two sends a push twice, never one that cannot be withdrawn
+		p.saveShownLocked()
+	}
 	if had {
 		p.saveNativeLocked()
 	}
@@ -180,31 +182,27 @@ func (p *Pusher) Listen(endpoint string) (<-chan []byte, func()) {
 
 // deliverNative hands a push to a native device's listener, or keeps it
 // until the app listens. It is 1, as a push service that took the message.
-func (p *Pusher) deliverNative(endpoint string, pl Payload, body []byte) int {
+func (p *Pusher) deliverNative(s Subscription, pl Payload, body []byte) int {
 	p.native.mu.Lock()
 	defer p.native.mu.Unlock()
 	p.loadNativeLocked()
-	q := p.native.queue(endpoint)
-	if q.listen != nil {
-		select {
-		case q.listen <- body:
-			return 1
-		default: // the app is not reading: keep it with the rest
-		}
-	}
+	q := p.native.queue(s.Endpoint)
 	m := nativeMsg{Topic: Topic(pl), At: p.now(), Body: body}
-	if m.Topic != "" {
-		for i, w := range q.waiting {
-			if w.Topic == m.Topic {
-				q.waiting = append(q.waiting[:i], q.waiting[i+1:]...)
-				break
-			}
+	if s.Offers > 0 {
+		o := offerOf(pl)
+		if o.Live != nil && !o.Live() {
+			return 0 // handled while the push was on its way
 		}
+		m.Offer, _ = json.Marshal(o)
+		m.Notice = o.Notice
 	}
-	q.waiting = append(q.waiting, m)
-	if len(q.waiting) > nativeKeep {
-		q.waiting = q.waiting[len(q.waiting)-nativeKeep:]
+	if q.hand(m, s.Offers) {
+		if q.noteShown(m) {
+			p.saveShownLocked()
+		}
+		return 1
 	}
+	q.keep(m)
 	p.saveNativeLocked()
 	return 1
 }
@@ -219,10 +217,13 @@ func (p *Pusher) dropNative(endpoint string) {
 			close(q.listen)
 			q.listen = nil // its stop finds nothing more to close
 		}
-		had := len(q.waiting) > 0
+		had, shown := len(q.waiting) > 0, len(q.shown) > 0
 		delete(p.native.q, endpoint)
 		if had {
 			p.saveNativeLocked()
+		}
+		if shown {
+			p.saveShownLocked()
 		}
 	}
 }

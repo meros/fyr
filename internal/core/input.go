@@ -79,12 +79,16 @@ type Input struct {
 	Actor string `json:"actor,omitempty"`
 	Front string `json:"front,omitempty"`
 	// Origin is the screen an owner command came from (V0.round-measure):
-	// OriginRound, or empty. Its event records it.
+	// OriginRound, OriginNotification, or empty. Its event records it.
 	Origin string `json:"origin,omitempty"`
 }
 
 // OriginRound: the owner gave the command in the Round (V0.round-measure).
 const OriginRound = "round"
+
+// OriginNotification: the owner pressed it on a notification (decision 0057).
+// With the command's actor, the device, it is the audit line of the press.
+const OriginNotification = "notification"
 
 // Event is one line a reduce appends to the thread's log. The agent feed
 // (feed.go) projects its notices from these.

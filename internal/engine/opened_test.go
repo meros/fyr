@@ -58,12 +58,13 @@ func TestThreadOpenedQuiet(t *testing.T) {
 	}
 }
 
-// A command's origin "round" is on its event; another value is dropped.
+// A command's origin "round" or "notification" is on its event; another value is dropped.
 func TestCommandOrigin(t *testing.T) {
 	t.Parallel()
 	e, _, _, a, _ := openedEngine(t)
 	for _, c := range []api.Cmd{
 		{CommandID: "r", Action: "thread.rename", ThreadID: a, Args: core.Args{"title": "one"}, Origin: "round"},
+		{CommandID: "n", Action: "thread.rename", ThreadID: a, Args: core.Args{"title": "four"}, Origin: "notification"},
 		{CommandID: "s", Action: "thread.rename", ThreadID: a, Args: core.Args{"title": "two"}, Origin: "elsewhere"},
 		{CommandID: "t", Action: "thread.rename", ThreadID: a, Args: core.Args{"title": "three"}},
 	} {
@@ -81,7 +82,7 @@ func TestCommandOrigin(t *testing.T) {
 		json.Unmarshal(ev.Data, &m)
 		origin[m["commandId"].(string)] = m["origin"]
 	}
-	if origin["r"] != "round" || origin["s"] != nil || origin["t"] != nil {
+	if origin["r"] != "round" || origin["n"] != "notification" || origin["s"] != nil || origin["t"] != nil {
 		t.Fatalf("origins: %v", origin)
 	}
 }

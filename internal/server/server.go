@@ -457,7 +457,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Goals:        s.Engine.Goals(),
 		Stacks:       s.Engine.Stacks(),
 		LiveSlots:    s.Engine.LiveSlots(),
-		Capabilities: &api.Capabilities{Workspaces: true},
+		Capabilities: &api.Capabilities{Workspaces: true, AnswerAtHead: true},
 	})
 }
 

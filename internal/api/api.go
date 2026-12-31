@@ -22,7 +22,7 @@ type Cmd struct {
 	ThreadID  string    `json:"threadId,omitempty"`
 	Args      core.Args `json:"args,omitempty"`
 	// Origin is the screen the owner answered on (V0.round-measure): "round",
-	// or empty. The command's event records it.
+	// "notification" (decision 0057), or empty. The command's event records it.
 	Origin string `json:"origin,omitempty"`
 }
 
@@ -242,6 +242,10 @@ type State[T, P, F any] struct {
 // workspace commands safely during mixed-version rolling upgrades (decision 0054).
 type Capabilities struct {
 	Workspaces bool `json:"workspaces,omitempty"`
+	// AnswerAtHead: thread.answer takes a merge ask's id with the head the owner
+	// saw (core.AtHead) and refuses another. A front offers Merge on a
+	// notification only for a host that says so (decision 0057).
+	AnswerAtHead bool `json:"answerAtHead,omitempty"`
 }
 
 // Action is an owner action as clients list it.

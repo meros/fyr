@@ -39,14 +39,14 @@ func none(t *testing.T, ch <-chan []byte) {
 func TestNativeDevice(t *testing.T) {
 	p, out := newPusher(t, nil)
 	p.Subscribe("owner", sub("https://push/phone"), "phone")
-	ep, err := p.NewNative("owner", "", "Fyr.app")
+	ep, err := p.NewNative("owner", "", "Fyr.app", 0)
 	if err != nil || !IsNative(ep) || !p.Known(ep) {
 		t.Fatalf("NewNative: %q %v", ep, err)
 	}
-	if again, _ := p.NewNative("owner", ep, "Fyr.app"); again != ep {
+	if again, _ := p.NewNative("owner", ep, "Fyr.app", 0); again != ep {
 		t.Fatalf("a known endpoint is kept: got %q", again)
 	}
-	if other, _ := p.NewNative("owner", "native:gone", "Fyr.app"); other == "native:gone" || !p.Known(other) {
+	if other, _ := p.NewNative("owner", "native:gone", "Fyr.app", 0); other == "native:gone" || !p.Known(other) {
 		t.Fatalf("an unknown endpoint gets a new one: %q", other)
 	}
 

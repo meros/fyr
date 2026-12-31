@@ -6,7 +6,7 @@ import "testing"
 // listening survive a restart and are sent once when it listens.
 func TestNativeQueueSurvivesRestart(t *testing.T) {
 	p, _ := newPusher(t, nil)
-	ep, err := p.NewNative("owner", "", "Fyr.app")
+	ep, err := p.NewNative("owner", "", "Fyr.app", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

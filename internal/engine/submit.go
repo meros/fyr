@@ -27,7 +27,7 @@ func (e *Engine) CommandAs(c api.Cmd, actor, front string) api.Reply {
 		return api.Reply{Error: "commandId is required", Status: 400}
 	}
 	origin := ""
-	if c.Origin == core.OriginRound { // any other value is dropped: an older or newer client still gets its command
+	if c.Origin == core.OriginRound || c.Origin == core.OriginNotification { // any other value is dropped: an older or newer client still gets its command
 		origin = c.Origin
 	}
 	return e.submit(core.Input{Source: core.FromOwner, Kind: c.Action, Thread: c.ThreadID, Args: c.Args, CmdID: c.CommandID, Actor: actor, Front: front, Origin: origin})

@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"io"
+
+	"github.com/meros/fyr/internal/core"
 )
 
 // threadDoc is a host's thread DTO as the front keeps it:
@@ -16,6 +18,7 @@ type threadDoc struct {
 	b     json.RawMessage
 	rev   int64
 	state string // attention.state, for the cached index
+	needs bool   // attention.section is "needs": in Your move
 
 	sum    [sha256.Size]byte // of b, once hashed (hash)
 	hashed bool
@@ -36,7 +39,8 @@ func newThreadDoc(b []byte) (string, *threadDoc) {
 		ID        string          `json:"id"`
 		Rev       json.RawMessage `json:"rev"`
 		Attention struct {
-			State string `json:"state"`
+			State   string `json:"state"`
+			Section string `json:"section"`
 		} `json:"attention"`
 	}
 	if json.Unmarshal(b, &h) != nil || h.ID == "" {
@@ -44,7 +48,7 @@ func newThreadDoc(b []byte) (string, *threadDoc) {
 	}
 	// A rev the front cannot read is 0, as revOf reads it; the thread stays.
 	rev, _ := json.Number(bytes.Trim(h.Rev, `"`)).Int64()
-	return h.ID, &threadDoc{b: b, rev: rev, state: h.Attention.State}
+	return h.ID, &threadDoc{b: b, rev: rev, state: h.Attention.State, needs: h.Attention.Section == string(core.NeedsYou)}
 }
 
 // threadDocOf keeps a decoded thread (a test's, or one taken from a frame).
@@ -58,7 +62,14 @@ func threadDocOf(m map[string]any) (string, *threadDoc) {
 	if err != nil {
 		return "", nil
 	}
-	return id, &threadDoc{b: b, rev: revOf(m), state: attentionOf(m)}
+	return id, &threadDoc{b: b, rev: revOf(m), state: attentionOf(m), needs: sectionOf(m) == string(core.NeedsYou)}
+}
+
+// sectionOf is a decoded thread's section, "" when it has none.
+func sectionOf(m map[string]any) string {
+	a, _ := m["attention"].(map[string]any)
+	s, _ := a["section"].(string)
+	return s
 }
 
 // m decodes the thread; nil for a nil doc.
