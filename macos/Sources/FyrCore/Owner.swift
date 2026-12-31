@@ -1,4 +1,5 @@
 import Foundation
+import FyrOffers
 
 // Owner asks fyrd's owner socket for a one-time sign-in link, as `fyr open`
 // does (V0.130 (1), decision 0028). The socket is the local channel: whoever
@@ -75,8 +76,10 @@ public enum Owner {
 
   // request sends one HTTP/1.0 request over the Unix socket and returns the
   // whole reply (HTTP/1.0: the server closes after it).
-  static func request(socket path: String, method: String = "POST", route: String, body: Data = Data()) throws -> Data {
-    let fd = try connect(path, timeout: 5)
+  static func request(
+    socket path: String, method: String = "POST", route: String, body: Data = Data(), timeout: Int = 5
+  ) throws -> Data {
+    let fd = try connect(path, timeout: timeout)
     defer { close(fd) }
     try send(fd, method: method, route: route, body: body)
     var out = Data()
@@ -87,6 +90,14 @@ public enum Owner {
       out.append(buf, count: n)
     }
     return out
+  }
+
+  // ask sends one command and reads its answer (decision 0057). It throws
+  // when nothing was sent, and is nil when it was sent and no whole answer
+  // came: then nobody here knows whether it ran.
+  static func ask(socket path: String, method: String = "POST", route: String, json: [String: Any]? = nil, timeout: Int) throws -> HTTPReply? {
+    let body = try json.map { try JSONSerialization.data(withJSONObject: $0) } ?? Data()
+    return HTTPReply(try request(socket: path, method: method, route: route, body: body, timeout: timeout))
   }
 
   // stream GETs route and calls line with each line of the body until the
@@ -128,13 +139,24 @@ public enum Owner {
   private static func send(_ fd: Int32, method: String, route: String, body: Data) throws {
     var req = Data("\(method) \(route) HTTP/1.0\r\nHost: owner\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\n\r\n".utf8)
     req.append(body)
-    let n = req.withUnsafeBytes { write(fd, $0.baseAddress, req.count) }
-    guard n == req.count else { throw Failure(description: "write: \(errno)") }
+    // A long body (pictures) goes in more than one write.
+    try req.withUnsafeBytes { p in
+      var at = 0
+      while at < p.count {
+        let n = write(fd, p.baseAddress! + at, p.count - at)
+        if n < 0 && errno == EINTR { continue }
+        guard n > 0 else { throw Failure(description: "write: \(errno)") }
+        at += n
+      }
+    }
   }
 
   private static func connect(_ path: String, timeout: Int) throws -> Int32 {
     let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
     guard fd >= 0 else { throw Failure(description: "socket: \(errno)") }
+    // fyrd that goes away while the app writes is an error here, not a SIGPIPE that ends the app.
+    var on: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
     var tv = timeval(tv_sec: timeout, tv_usec: 0)
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))

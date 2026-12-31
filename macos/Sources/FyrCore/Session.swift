@@ -28,6 +28,12 @@ enum Session {
     ])
   }
 
+  // now is the session to act as before the window has loaded: the cookie, or
+  // the copy the app kept where WKWebView forgets it.
+  static func now(in jar: [HTTPCookie], kept: String?, origin: URL) -> String? {
+    (held(in: jar, origin: origin) ?? again(kept, origin: origin))?.value
+  }
+
   static func forgotten(_ origin: URL) -> Bool { origin.host?.lowercased() == "localhost" }
 
   // state reads GET /auth/status: "in", "waiting" or "none"; nil for an answer that is none of Fyr's.

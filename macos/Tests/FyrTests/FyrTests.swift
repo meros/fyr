@@ -170,6 +170,10 @@ final class FyrTests: XCTestCase {
     XCTAssertFalse(c.isSecure)
     XCTAssertNil(Session.again(nil, origin: local))
     XCTAssertNil(Session.again("abc", origin: URL(string: "http://fyr.localhost:7777/")!))
+    // Notifications sign in before the window has loaded: the cookie first, then the copy.
+    XCTAssertEqual(Session.now(in: [c], kept: "old", origin: local), "abc")
+    XCTAssertEqual(Session.now(in: [], kept: "old", origin: local), "old")
+    XCTAssertNil(Session.now(in: [], kept: "old", origin: URL(string: "http://fyr.localhost:7777/")!))
   }
 
   func testWindowBadgeAndHTML() {
