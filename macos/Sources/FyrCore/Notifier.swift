@@ -26,8 +26,8 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     set { UserDefaults.standard.set(newValue, forKey: "pushEndpoint") }
   }
 
-  // The owner turned this device's notifications off in Settings; the app
-  // then neither reads nor stores itself again until they turn them on.
+  // The owner turned this device's notifications off in Settings. The app then
+  // is a quiet device: it reads the list and shows no notification.
   private var off: Bool {
     get { UserDefaults.standard.bool(forKey: "pushOff") }
     set { UserDefaults.standard.set(newValue, forKey: "pushOff") }
@@ -53,20 +53,18 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   private func run() {
     var pause: UInt32 = 1
     while true {
-      if isOff() {
-        tell(.off)
-        wake.wait()
-        continue
-      }
       do {
-        let ep = try register()
+        let d = try register()
         pause = 1
-        try read(ep)
+        if d.deaf { // until this fyrd is a newer one, or they are turned on
+          tell(.off)
+          _ = wake.wait(timeout: .now() + 600)
+          continue
+        }
+        try read(d.endpoint)
       } catch {
-        if isOff() { continue }
         NSLog("Fyr: notifications: \(error)")
       }
-      if isOff() { continue }
       missed()
       sleep(pause)
       pause = min(pause * 2, 30)
@@ -85,10 +83,9 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     streamLock.unlock()
   }
 
-  private func beginStream() -> Owner.StreamControl? {
+  private func beginStream() -> Owner.StreamControl {
     streamLock.lock()
     defer { streamLock.unlock() }
-    if off { return nil }
     let ctrl = Owner.StreamControl()
     activeStream = ctrl
     return ctrl
@@ -100,13 +97,12 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     streamLock.unlock()
   }
 
-  private func stopStream() -> Owner.StreamControl? {
+  private func stopStream() {
     streamLock.lock()
-    off = true
     let ctrl = activeStream
     activeStream = nil
     streamLock.unlock()
-    return ctrl
+    ctrl?.cancel()
   }
 
   // The page's Settings asks through the window's fyrPush bridge
@@ -114,9 +110,7 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   // denied?, error? }.
   func status(_ reply: @escaping ([String: Any]) -> Void) {
     UNUserNotificationCenter.current().getNotificationSettings { st in
-      var r: [String: Any] = ["on": !self.off && self.endpoint != nil, "denied": st.authorizationStatus == .denied]
-      if !self.off, let ep = self.endpoint { r["endpoint"] = ep }
-      reply(r)
+      reply(Device.status(endpoint: self.endpoint, off: self.isOff(), denied: st.authorizationStatus == .denied))
     }
   }
 
@@ -136,13 +130,14 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         return
       }
       DispatchQueue.global().async {
+        let was = self.isOff()
         self.setOff(false)
         do {
-          let ep = try self.register()
-          self.tell(.unknown)
-          self.wake.signal()
-          reply(["on": true, "endpoint": ep])
+          let d = try self.register()
+          self.wake.signal() // the loop, when it waits for a newer fyrd
+          reply(["on": true, "endpoint": d.endpoint])
         } catch {
+          self.setOff(was)
           reply(["on": false, "error": "\(error)"])
         }
       }
@@ -159,30 +154,35 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  // turnOff stops reading immediately by cancelling the active stream socket;
-  // the page then removes the device and the loop waits for turnOn.
+  // turnOff makes this a quiet device; the stream goes on with the list. An
+  // older fyrd cannot: then the app stops reading and the page removes the
+  // device.
   func turnOff(_ reply: @escaping ([String: Any]) -> Void) {
-    stopStream()?.cancel()
-    var r: [String: Any] = ["on": false]
-    if let ep = endpoint { r["endpoint"] = ep }
-    reply(r)
+    setOff(true)
+    DispatchQueue.global().async {
+      let d = try? self.register()
+      if d?.deaf ?? true { self.stopStream() } // the loop registers again
+      reply(Device.offReply(d))
+    }
   }
 
   // register stores the app as a device that reads offers (decision 0057).
   // The window's session cookie ties it to the client the window signed in
   // as, so the read-only switch holds for its notifications too; without one
-  // the earlier tie is kept.
+  // the earlier tie is kept. One at a time: fyrd ends with what the owner
+  // chose last.
   @discardableResult
-  private func register() throws -> String {
-    let host = Host.current().localizedName ?? "this Mac"
-    var b: [String: Any] = ["endpoint": endpoint ?? "", "device": "Fyr.app on \(host)", "offers": offersVersion]
-    if let c = sessionCookie { b["cookie"] = c }
+  private func register() throws -> Device {
+    registering.lock()
+    defer { registering.unlock() }
+    let quiet = isOff()
+    let b = Device.body(endpoint: endpoint, name: "Fyr.app on \(Host.current().localizedName ?? "this Mac")", cookie: sessionCookie, off: quiet)
     let reply = try Owner.ask(socket: Owner.socket(data: Agent.data), route: "/push/native", json: b, timeout: 5)
-    guard let reply, let j = try? JSONSerialization.jsonObject(with: reply.body) as? [String: Any], let ep = j["endpoint"] as? String
-    else { throw Owner.Failure(description: "no device from /push/native") }
-    endpoint = ep
-    return ep
+    guard let d = Device.read(reply, off: quiet) else { throw Owner.Failure(description: "no device from /push/native") }
+    endpoint = d.endpoint
+    return d
   }
+  private let registering = NSLock()
 
   private var cookie: String?
   private var sessionCookie: String? {
@@ -197,7 +197,7 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     let same = cookie == new
     cookie = new
     streamLock.unlock()
-    if same || isOff() { return }
+    if same { return }
     DispatchQueue.global().async {
       do { try self.register() } catch { NSLog("Fyr: notifications: \(error)") }
     }
@@ -208,14 +208,16 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   // read follows the stream until it ends; an empty line is the 30 s sign of
   // life (90 s without one ends the read).
   private func read(_ ep: String) throws {
-    guard let ctrl = beginStream() else { return }
+    let ctrl = beginStream()
     defer { endStream(ctrl) }
     let q = Self.encodeQueryValue(ep)
     try Owner.stream(socket: Owner.socket(data: Agent.data), route: "/push/native/stream?endpoint=\(q)", idle: 90, control: ctrl) { line in
       self.heard()
       guard let l = Line.read(line) else { return }
       switch l {
-      case .push(let p): self.work.async { self.draw(self.shelf.take(p, locked: ScreenLock.isLocked)) }
+      case .push(let p):
+        if self.isOff() { return } // it was on its way
+        self.work.async { self.draw(self.shelf.take(p, locked: ScreenLock.isLocked)) }
       case .withdraw(let notice, _): self.work.async { self.draw(self.shelf.withdraw(notice: notice)) }
       case .waiting(let w): self.tell(.list(w))
       }
@@ -227,7 +229,7 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
   public enum Waits: Equatable {
     case unknown // nothing heard yet, or a fyrd from before the list
     case unreachable
-    case off
+    case off // and this fyrd has the list only with the notifications
     case list(Waiting)
   }
 
@@ -394,7 +396,7 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
       let ep: String
       let http: HTTPReply?
       do {
-        ep = try endpoint ?? register()
+        ep = try endpoint ?? register().endpoint
         http = try Owner.ask(socket: Owner.socket(data: Agent.data), route: route, json: body(ep), timeout: timeout)
       } catch { return .noFyr }
       if let a = Answer.read(http) { return a }

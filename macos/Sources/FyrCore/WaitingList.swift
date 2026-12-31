@@ -89,7 +89,7 @@ struct MenuList: View {
     case .unknown: line("The list comes when Fyr has started").padding(.vertical, 6)
     case .unreachable: line("Fyr does not answer").padding(.vertical, 6)
     case .off:
-      line("The list comes with this Mac's notifications, which are off").padding(.top, 6)
+      line("This Fyr is older than the app. The list comes when it has updated, or with this Mac's notifications on").padding(.top, 6)
       Button("Notification settings") { act(.notificationSettings) }
         .buttonStyle(.link).padding(.horizontal, 14).padding(.bottom, 8)
     }
