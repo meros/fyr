@@ -19,7 +19,7 @@ import (
 // instead.
 const (
 	maxEngineFields  = 94
-	maxEngineMethods = 321
+	maxEngineMethods = 320
 )
 
 func TestEngineFieldAndMethodCeilings(t *testing.T) {

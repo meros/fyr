@@ -127,7 +127,7 @@ func (e *Engine) submit(in core.Input) api.Reply {
 		profileID := args.Str("profile")
 		if pick, _ := args["pick"].(bool); pick && profileID == "" && pr != nil {
 			var model, effort string
-			profileID, model, effort = e.pickForOwner(pr)
+			profileID, model, effort = providerPicker{e}.forOwner(pr)
 			for k, v := range map[string]string{"profile": profileID, "model": model, "effort": effort} {
 				if v != "" {
 					args[k] = v
