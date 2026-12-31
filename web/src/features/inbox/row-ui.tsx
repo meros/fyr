@@ -467,7 +467,8 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
   const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
   const alert = !!und || !!heavy;
   const queued = !und && !!heavy && waits(heavy);
-  const load = !und && !!use;
+  // V0.calm-5x: hide resting memory and calm CPU chips on inbox rows; show only when load is abnormal (hot).
+  const load = !und && !!use && use.level === "hot";
   const wake = !working && !!t.wakes?.length;
   const hasChg = hasChange(t) || hasDelivery(t); // V0.delivery-row: the slot shows a delivery when there is no PR
   const chips = sub || load || hasChg || wake || !!inlineAction;

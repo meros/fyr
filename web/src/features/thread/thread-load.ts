@@ -1,6 +1,6 @@
 // V0.thread-load-header: the thread header's two meters (CPU in cores and memory with its peak, each with a ten-minute
 // sparkline) and the breakdown a press opens (the processes in the thread's cgroup). Pure.
-import { cpuText, gbText, type HostLoad } from "../hosts/host-load.ts";
+import { cpuText, gbText, HOT_MEM_BYTES, type HostLoad } from "../hosts/host-load.ts";
 
 /** One point of a thread's history as its host keeps it: mean cores over the point, memory at its end. */
 export interface LoadPoint {
@@ -74,6 +74,13 @@ export function threadRow(list: HostLoad[], id: string): ThreadRow | null {
 
 /** A thread at or above this many cores is coloured, as on its inbox row (host-load.ts HOT_CORES). */
 const HOT_CORES = 2;
+
+/** V0.calm-5x: whether a thread's resource usage warrants surfacing in the thread header (hot CPU, high memory,
+ *  memory-guard pause, or sustained CPU pressure). Calm threads show their sparklines inside Details instead. */
+export function isThreadLoadAbnormal(row: ThreadRow | null): boolean {
+  if (!row) return false;
+  return (row.cpu ?? 0) >= HOT_CORES || row.memory >= HOT_MEM_BYTES || !!row.paused || (row.cpuPressure ?? 0) >= 20;
+}
 
 export interface Meter {
   text: string;

@@ -50,7 +50,8 @@ test("V0.186: the folded section that holds the current thread is found", () => 
 
 test("V0.186: an unfolded section, a pinned row and an unknown row are not held by a fold", () => {
   assert.equal(foldedRow(sec(), "z", { settled: true }), null, "unfolded");
-  assert.equal(foldedRow(sec(), "w", {}), null, "open by default");
+  assert.equal(foldedRow(sec(), "n", {}), null, "Your move is open by default");
+  assert.equal(foldedRow(sec(), "w", { working: true }), null, "explicitly unfolded");
   assert.equal(foldedRow(sec(), "p", {}), null, "pinned rows are always drawn");
   assert.equal(foldedRow(sec(), "gone", {}), null);
   assert.equal(foldedRow(sec(), null, {}), null);

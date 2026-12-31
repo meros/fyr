@@ -381,6 +381,19 @@ export function stripNews(hosts: StripHost[]): boolean {
   return hosts.some((h) => !h.load || loadNews(h.load) !== null || quietNews(h.load) !== null);
 }
 
+/** V0.calm-5x: whether a host's load meter surfaces on the desktop rail (abnormal only: overloaded, jobs slowed/waiting,
+ *  quiet hold active, undeclared heavy work, or leftover processes). Normal calm hosts stay off the rail. */
+export function hostRailNews(h: HostLoad): boolean {
+  return (
+    loadNews(h) !== null ||
+    quietNews(h) !== null ||
+    railMeter(h).level === "hot" ||
+    (h.queue?.some((e) => e.state !== "running") ?? false) ||
+    (h.slots?.undeclared?.length ?? 0) > 0 ||
+    (h.leftovers?.length ?? 0) > 0
+  );
+}
+
 /** "0.4 cores", "1.0 core", "12 cores". */
 export function cpuText(c: number): string {
   if (c >= 10) return `${Math.round(c)} cores`;
@@ -398,6 +411,8 @@ export const memShort = (b: number) => (b < 1e9 ? `${Math.max(1, Math.round(b / 
 
 /** A thread at or above this many cores is warm on its row's bar (V0.thread-load-chip). */
 const WARM_CORES = 1;
+/** V0.calm-5x: a thread holding at least this much memory surfaces its use chip on the row and in the header. */
+export const HOT_MEM_BYTES = 4e9;
 
 /** V0.thread-load-chip: what a thread's row says of its use: its CPU (null before the second read), its level, its share
  *  of the host's cores (0 to 1) and the memory its cgroup holds; each short for the chip and in full words for its title. */
@@ -416,7 +431,8 @@ export function threadUse(list: HostLoad[], id: string): ThreadUse | null {
     const t = h.threads?.find((x) => x.id === id);
     if (!t) continue;
     const c = t.cpu;
-    const level: LoadLevel = c === undefined ? "calm" : c >= HOT_CORES ? "hot" : c >= WARM_CORES ? "warm" : "calm";
+    const hotMem = t.memory >= HOT_MEM_BYTES;
+    const level: LoadLevel = hotMem || (c !== undefined && c >= HOT_CORES) ? "hot" : c !== undefined && c >= WARM_CORES ? "warm" : "calm";
     const share = c === undefined || h.cores <= 0 ? 0 : Math.min(1, Math.max(0, c / h.cores));
     return { cpu: c === undefined ? null : cpuShort(c), cpuFull: c === undefined ? null : cpuText(c), level, share, mem: memShort(t.memory), memFull: memText(t.memory) };
   }

@@ -24,7 +24,7 @@ import { QuotaList } from "../providers/quota-ui.tsx";
 import type { HostProfiles } from "./hosts.ts";
 import { AnchoredOverlay } from "../../ui/AnchoredOverlay.tsx";
 import { Button } from "../../ui/Button.tsx";
-import { loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, slotsOf, STRIP_MAX, type LoadCard, type StripHost, threadUse, type ThreadUse, threadService, type HostLoad, type Slots } from "./host-load.ts";
+import { hostRailNews, loadCard, loadNews, normalizeLoad, railBudget, railLabel, railMeter, shortHostNames, slotsOf, STRIP_MAX, type LoadCard, type StripHost, threadUse, type ThreadUse, threadService, type HostLoad, type Slots } from "./host-load.ts";
 
 const POLL_MS = 5_000;
 
@@ -53,6 +53,7 @@ function loadStateOf(api: Pick<Api, "load">): LoadState {
     readOnce: false,
     readSubs,
     async poll() {
+      if (typeof api?.load !== "function") return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       st!.lastAt = Date.now();
       await feed.poll(() => api.load());
@@ -442,14 +443,16 @@ export function LoadRail({ profiles }: { profiles?: HostProfiles }) {
   const list = useLoad();
   const [openHost, setOpenHost] = useState<string | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  if (!list.length) return null;
+  // V0.calm-5x: only surface hosts with abnormal load/news on the rail (matching phone's V0.calm-chrome rule).
+  const active = list.filter((h) => hostRailNews(h) || h.host === openHost);
+  if (!active.length) return null;
   const several = list.length > 1;
   const short = shortHostNames(list.map((h) => h.host));
   const shown = openHost ? list.find((h) => h.host === openHost) ?? null : null;
   const close = () => setOpenHost(null);
   return (
     <div class="rld">
-      {list.map((h) => {
+      {active.map((h) => {
         const isOpen = shown?.host === h.host;
         return (
           <div key={h.host} class="rldw">

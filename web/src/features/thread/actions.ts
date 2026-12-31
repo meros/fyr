@@ -59,6 +59,8 @@ export type ThreadAction = {
   group: "open" | "state" | "thread" | "link" | "end";
   /** Offered on one front only, and why (CLAUDE.md: a difference between the fronts says its reason). */
   only?: { front: Front; why: string };
+  /** V0.calm-5x: rare/secondary actions fold behind a "More…" toggle inside menus and sheets so everyday actions stay short. */
+  secondary?: true;
 } & (
   | { kind: "command"; command: string; args?: Record<string, unknown> }
   | { kind: "sheet"; sheet: SheetId; command?: string }
@@ -108,9 +110,9 @@ function threadLink(origin: string, id: string): string {
  *  entries offered on one front only say so in `only`; actionsFor() gives one front's list. */
 export function threadActions(t: Thread, where: Where, goal?: Goal): ThreadAction[] {
   const why = (command: string) => t.unavailable?.[command];
-  const cmd = (id: ActionId, command: string, label: string, group: ThreadAction["group"], o: { key?: string; hint?: string; args?: Record<string, unknown> } = {}): ThreadAction => {
+  const cmd = (id: ActionId, command: string, label: string, group: ThreadAction["group"], o: { key?: string; hint?: string; args?: Record<string, unknown>; secondary?: true } = {}): ThreadAction => {
     const d = why(command);
-    return { id, kind: "command", command, label, group, ...(o.args ? { args: o.args } : {}), ...(o.key ? { key: o.key } : {}), ...(o.hint ? { hint: o.hint } : {}), ...(d ? { disabled: d } : {}) };
+    return { id, kind: "command", command, label, group, ...(o.args ? { args: o.args } : {}), ...(o.key ? { key: o.key } : {}), ...(o.hint ? { hint: o.hint } : {}), ...(o.secondary ? { secondary: true } : {}), ...(d ? { disabled: d } : {}) };
   };
   const settled = !!t.settledAt || t.attention.state === "settled";
   const archived = !!t.archivedAt || t.attention.state === "archived";
@@ -125,44 +127,44 @@ export function threadActions(t: Thread, where: Where, goal?: Goal): ThreadActio
   if (settled) out.push(cmd("unsettle", "thread.unsettle", "Unsettle", "state"));
   else {
     out.push(cmd("settle", "thread.settle", settleLabel(t), "state", { key: "e", hint: t.running ? "Settle now and stop the run" : "Settle now" }));
-    out.push(cmd("settleWhenDone", done.action, done.label, "state", t.settleWhenDone ? {} : { hint: SETTLE_DONE_HINT }));
+    out.push(cmd("settleWhenDone", done.action, done.label, "state", t.settleWhenDone ? {} : { hint: SETTLE_DONE_HINT, secondary: true }));
   }
   // V0.hold-and-stopped: both fronts. The owner's hold ends only by the owner.
   if (t.hold) out.push(cmd("resume", "thread.resume", "Resume", "state", { hint: "End the hold; the agent goes on" }));
-  else if (!settled && !archived) out.push(cmd("hold", "thread.hold", "Put on hold", "state", { hint: "The agent stops and starts nothing until you resume it" }));
+  else if (!settled && !archived) out.push(cmd("hold", "thread.hold", "Put on hold", "state", { hint: "The agent stops and starts nothing until you resume it", secondary: true }));
   if (snoozed) out.push(cmd("unsnooze", "thread.unsnooze", "Unsnooze", "state"));
   else {
     const d = why("thread.snooze");
     out.push({ id: "snooze", kind: "sheet", sheet: "snooze", command: "thread.snooze", label: "Snooze…", key: "s", group: "state", ...(d ? { disabled: d } : {}) });
   }
-  out.push(cmd(mark.id, mark.action, mark.label, "state", mark.key ? { key: mark.key } : {}));
+  out.push(cmd(mark.id, mark.action, mark.label, "state", { ...(mark.key ? { key: mark.key } : {}), secondary: true }));
   out.push({ id: "project", kind: "sheet", sheet: "project", command: "thread.setProject", label: "Project…", key: "p", group: "thread", ...(why("thread.setProject") ? { disabled: why("thread.setProject") } : {}) });
-  out.push(cmd("liveView", "thread.setView", t.liveView ? "Turn off live view" : "Turn on live view", "thread", { args: { on: !t.liveView }, hint: "The agent keeps its state pinned on top" }));
+  out.push(cmd("liveView", "thread.setView", t.liveView ? "Turn off live view" : "Turn on live view", "thread", { args: { on: !t.liveView }, hint: "The agent keeps its state pinned on top", secondary: true }));
   // V0.goals-client, V0.workspace-ux: the owner makes, joins and leaves a workspace; a thread that only started others is never in one by itself.
   if (goal) out.push({ id: "openGoal", kind: "goal", label: "Open its workspace", hint: goal.title, group: "thread" });
   if (goal && !goal.finishedAt) {
-    if (goal.lead !== t.id) out.push({ id: "leaveGoal", kind: "goal", label: "Take out of workspace", group: "thread" });
-  } else out.push({ id: "makeGoal", kind: "sheet", sheet: "goal", label: "Make it a workspace…", hint: "One row for it and the threads you pick", group: "thread" });
+    if (goal.lead !== t.id) out.push({ id: "leaveGoal", kind: "goal", label: "Take out of workspace", group: "thread", secondary: true });
+  } else out.push({ id: "makeGoal", kind: "sheet", sheet: "goal", label: "Make it a workspace…", hint: "One row for it and the threads you pick", group: "thread", secondary: true });
   {
     // V0.runs-on-sheet: one entry for the model, effort, provider and host. It opens while a run is live too: the model
     // and effort can change then, and the sheet says why the provider has to wait.
     const d = why("thread.setModel");
     out.push({ id: "handover", kind: "sheet", sheet: "handover", command: "thread.setModel", label: "Change model or provider…", hint: "Another model, effort, provider or host for this thread", group: "thread", ...(d ? { disabled: d } : {}) });
   }
-  out.push(cmd("regenTitle", "thread.regenerateTitle", "Regenerate title", "thread", { hint: "Name the thread from its conversation so far" })); // V0.108
-  if (t.running || !!t.starting) out.push(cmd("interrupt", "thread.interrupt", "Stop run", "thread", { key: "Esc" }));
+  out.push(cmd("regenTitle", "thread.regenerateTitle", "Regenerate title", "thread", { hint: "Name the thread from its conversation so far", secondary: true })); // V0.108
+  if (t.running || !!t.starting) out.push(cmd("interrupt", "thread.interrupt", "Stop run", "thread", { key: "Esc", secondary: true }));
   const allPrs = threadPrs(t);
   const donePr = allPrs.find((p) => p.state === "MERGED" || p.state === "CLOSED" || p.state === "MISSING");
   if (donePr) {
     const label = allPrs.length > 1 ? `Dismiss PR #${donePr.number}` : "Dismiss PR";
-    out.push(cmd("dismissPR", "thread.dismissPR", label, "thread", { args: { pr: donePr.url } }));
+    out.push(cmd("dismissPR", "thread.dismissPR", label, "thread", { args: { pr: donePr.url }, secondary: true }));
   }
   if (where === "thread")
     out.push({ id: "details", kind: "sheet", sheet: "details", label: "Details", group: "thread", only: { front: "phone", why: "the desktop's header line opens the details in place, one click from the pointer (V0.quiet-header); the phone's ⋯ sheet lists them too, a thumb's reach from the sheet the owner is in" } });
   if (where === "row")
     out.push({ id: "select", kind: "select", label: "Select", group: "thread", only: { front: "phone", why: "the desktop picks rows with x or a ⌘/⇧-click; the phone has no keyboard or modifier keys, so its sheet starts a selection" } });
-  out.push({ id: "copyLink", kind: "copy", label: "Copy link", group: "link" });
-  out.push(archived ? cmd("unarchive", "thread.unarchive", "Unarchive", "end") : cmd("archive", "thread.archive", "Archive", "end", { key: "#" }));
+  out.push({ id: "copyLink", kind: "copy", label: "Copy link", group: "link", secondary: true });
+  out.push(archived ? cmd("unarchive", "thread.unarchive", "Unarchive", "end", { secondary: true }) : cmd("archive", "thread.archive", "Archive", "end", { key: "#", secondary: true }));
   return out;
 }
 
@@ -171,13 +173,21 @@ export function actionsFor(front: Front, t: Thread, where: Where, goal?: Goal): 
   return threadActions(t, where, goal).filter((a) => !a.only || a.only.front === front);
 }
 
-/** The desktop thread header shows these as buttons beside its ⋯ menu (thread.tsx); the ⋯ menu leaves them out. */
-export const DESK_HEADER_BUTTONS: readonly ActionId[] = ["retry", "pin", "unpin", "snooze", "settle"];
+/** V0.calm-5x: the desktop thread header shows at most one primary button beside ⋯ (Retry when failed, else Settle
+ *  when not settled); Pin and Snooze move into ⋯ while keeping their keyboard shortcuts (s, e, r). */
+export function deskHeaderButtons(t: Pick<Thread, "attention" | "settledAt">): readonly ActionId[] {
+  if (t.attention.state === "failed") return ["retry"];
+  const settled = !!t.settledAt || t.attention.state === "settled";
+  return settled ? [] : ["settle"];
+}
 
-/** The desktop header's ⋯ menu: the open thread's actions that are not header buttons. V0.dialogs-review: in the
- *  one order of this list, with its groups, as the row menu and the phone's sheet show it: one list has one order. */
+/** The set of action ids that can appear as the desktop thread header's primary button. */
+export const DESK_HEADER_BUTTONS: readonly ActionId[] = ["retry", "settle"];
+
+/** The desktop header's ⋯ menu: the open thread's actions that are not currently shown as the header's primary button. */
 export function deskThreadMenu(t: Thread, goal?: Goal): ThreadAction[] {
-  return actionsFor("desktop", t, "thread", goal).filter((a) => !DESK_HEADER_BUTTONS.includes(a.id));
+  const header = deskHeaderButtons(t);
+  return actionsFor("desktop", t, "thread", goal).filter((a) => !header.includes(a.id));
 }
 
 /** The key a menu shows beside an entry: only one the menu itself acts on while it is open (menu.ts `entryForKey`). Enter

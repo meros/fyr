@@ -11,7 +11,7 @@ export { SETTLE_DONE_HINT, SETTLE_DONE_TOAST, seenToggle, settleDoneEntry } from
  *  the entry that is chosen now (the lens and project menus). V0.board-view: `sub` is a quiet line under the label (when
  *  Fyr last read a change). */
 export type MenuItem = { id: string; label: string; key?: string; disabled?: string; hint?: string; lead?: ComponentChildren; end?: ComponentChildren; on?: boolean; sub?: string };
-export type MenuEntry = MenuItem | { sep: true };
+export type MenuEntry = MenuItem | { sep: true } | { more: MenuEntry[]; label?: string };
 
 export type MenuTarget =
   | { kind: "thread"; t: Thread; /** the goal it is in */ goal?: Goal }
@@ -24,10 +24,7 @@ export type MenuTarget =
 
 const SEP: MenuEntry = { sep: true };
 
-/** Actions as menu entries, a line between groups (actions.ts `actionGroups`). The key beside an entry is one the
- *  menu acts on while it is open (`menuKey`); the desktop's two menus, the row's and the header's ⋯, both come from
- *  here, so they have one order, one look and the same keys. */
-export function menuEntries(acts: ThreadAction[]): MenuEntry[] {
+function groupedEntries(acts: ThreadAction[]): MenuEntry[] {
   const out: MenuEntry[] = [];
   for (const g of actionGroups(acts)) {
     if (out.length) out.push(SEP);
@@ -39,9 +36,30 @@ export function menuEntries(acts: ThreadAction[]): MenuEntry[] {
   return out;
 }
 
-/** The entry a key typed in an open menu runs: the one that shows the key and is not off. */
+/** Actions as menu entries, a line between groups (actions.ts `actionGroups`). V0.calm-5x: secondary/rare actions fold
+ *  behind a single "More…" disclosure so menus start short while every action stays one click or shortcut key away. */
+export function menuEntries(acts: ThreadAction[]): MenuEntry[] {
+  const primary = acts.filter((a) => !a.secondary);
+  const secondary = acts.filter((a) => a.secondary);
+  if (!secondary.length) return groupedEntries(primary);
+  if (!primary.length) return groupedEntries(secondary);
+  return [...groupedEntries(primary), SEP, { more: groupedEntries(secondary), label: "More…" }];
+}
+
+/** Flatten all concrete MenuItems in display order (including those folded inside More…). */
+export function flatMenuItems(items: MenuEntry[]): MenuItem[] {
+  const out: MenuItem[] = [];
+  for (const it of items) {
+    if ("sep" in it) continue;
+    if ("more" in it) out.push(...flatMenuItems(it.more));
+    else out.push(it);
+  }
+  return out;
+}
+
+/** The entry a key typed in an open menu runs: the one that shows the key and is not off (also inside folded More…). */
 export function entryForKey(items: MenuEntry[], key: string): MenuItem | undefined {
-  return items.find((it): it is MenuItem => !("sep" in it) && !it.disabled && it.key === key);
+  return flatMenuItems(items).find((it) => !it.disabled && it.key === key);
 }
 
 /** V0.one-action-list: a row's right-click menu is the desktop's list of the thread's actions (actions.ts). */

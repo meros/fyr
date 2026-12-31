@@ -2,7 +2,7 @@
 // ⋯ menu) and the phone's sheets. An action reachable on one front is reachable on the other, unless it says why not.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DESK_HEADER_BUTTONS, actionGroups, actionsFor, deskThreadMenu, menuKey, runAction, settleRun, settleToast, threadActions, type ActionHandlers, type ActionId, type Front, type ThreadAction, type Where } from "../src/features/thread/actions.ts";
+import { deskHeaderButtons, actionGroups, actionsFor, deskThreadMenu, menuKey, runAction, settleRun, settleToast, threadActions, type ActionHandlers, type ActionId, type Front, type ThreadAction, type Where } from "../src/features/thread/actions.ts";
 import { thread } from "./helpers.ts";
 
 const states = [
@@ -24,7 +24,8 @@ const states = [
 function reachable(front: Front, t: (typeof states)[number], where: Where): Set<ActionId> {
   if (front === "desktop" && where === "thread") {
     const all = actionsFor("desktop", t, "thread").map((a) => a.id);
-    return new Set([...deskThreadMenu(t).map((a) => a.id), ...all.filter((id) => DESK_HEADER_BUTTONS.includes(id))]);
+    const hdr = deskHeaderButtons(t);
+    return new Set([...deskThreadMenu(t).map((a) => a.id), ...all.filter((id) => hdr.includes(id))]);
   }
   return new Set(actionsFor(front, t, where).map((a) => a.id));
 }
@@ -63,7 +64,10 @@ test("the drift #452 found is gone: the phone has the desktop's entries and the 
 });
 
 test("the ⋯ menu leaves out what the header shows as buttons", () => {
-  for (const t of states) for (const a of deskThreadMenu(t)) assert.ok(!DESK_HEADER_BUTTONS.includes(a.id), `${t.id}: ${a.id} is both a button and in ⋯`);
+  for (const t of states) {
+    const hdr = deskHeaderButtons(t);
+    for (const a of deskThreadMenu(t)) assert.ok(!hdr.includes(a.id), `${t.id}: ${a.id} is both a button and in ⋯`);
+  }
   assert.ok(!deskThreadMenu(states[0]).some((a) => a.id === "open"), "the open thread is not offered Open");
 });
 

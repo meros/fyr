@@ -128,12 +128,18 @@ export function groupOf(sec: Pick<Sections, "groups">, id: string | null): { goa
   return null;
 }
 
-/** Sections that show only their header line until opened (the design draws Snoozed and Settled this way). */
-export const COLLAPSED_BY_DEFAULT: SectionKey[] = ["snoozed", "settled"];
+/** V0.calm-5x: only Your move and open Workspaces start unfolded; Finished peeks its unread threads above the fold
+ *  and folds already-seen ones, while Stopped, Moving without you, Snoozed and Settled start as quiet one-line headers. */
+export const COLLAPSED_BY_DEFAULT: SectionKey[] = ["stopped", "seen", "working", "snoozed", "settled"];
 
 /** Whether a section is unfolded: the owner's choice, else open unless collapsed by default. */
 export function isOpen(k: SectionKey, open: Partial<Record<SectionKey, boolean>>): boolean {
   return open[k] ?? !COLLAPSED_BY_DEFAULT.includes(k);
+}
+
+/** V0.calm-5x: an unread Finished row peeks above the fold while Finished has not been explicitly folded or opened. */
+export function isUnreadPeek(t: Thread, open: Partial<Record<SectionKey, boolean>>): boolean {
+  return open.seen === undefined && isUnread(t);
 }
 
 export function isPinned(t: Thread): boolean {

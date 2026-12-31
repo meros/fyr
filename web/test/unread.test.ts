@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SECTIONS, bulkSettle, bulkSettleText, finishedToSettle, flatOrder, isOpen, isUnread, sectionOf, sections, selectAllIds, sweptUnread } from "../src/features/inbox/inbox-order.ts";
 import { keyHints } from "../src/app/keys.ts";
-import { seenToggle, threadMenu } from "../src/ui/menu.ts";
+import { flatMenuItems, seenToggle, threadMenu } from "../src/ui/menu.ts";
 import { changeChip } from "../src/features/thread/offers.ts";
 import { filterEmpty, inView } from "../src/features/inbox/filters.ts";
 import { decodeSectionOpen, foldedRow } from "../src/features/inbox/selection.ts";
@@ -50,11 +50,14 @@ test("the linear sections match g1–g6 in exact visual = shortcut order", () =>
   assert.ok(help.some(([k]) => k === "g1–6"), "the shortcuts help lists g1–6");
 });
 
-test("j/k walks unread rows before seen rows inside Finished; Finished folds as one section and is open by default", () => {
+test("j/k walks unread rows before seen rows inside Finished; unread peeks above the fold while seen folds by default (V0.calm-5x)", () => {
   const sec = sections(byId(seen("s"), unread("u")));
   assert.deepEqual(flatOrder(sec), ["u", "s"]);
-  assert.equal(isOpen("seen", {}), true);
+  assert.equal(isOpen("seen", {}), false);
+  assert.equal(isOpen("seen", { seen: true }), true);
   assert.equal(isOpen("seen", { seen: false }), false);
+  assert.equal(inView(unread("u"), {}), true, "unread peeks above the fold by default");
+  assert.equal(inView(seen("s"), {}), false, "seen folds by default");
   assert.equal(inView(unread("u"), { seen: false }), false);
   assert.equal(inView(seen("s"), { seen: false }), false);
   assert.equal(filterEmpty(byId(unread("u")), { hostsOff: ["x"], project: null }, { seen: false }), "1 more in folded section.");
@@ -114,7 +117,7 @@ test("the phone's Select all leaves unread rows unpicked and counts them; a row 
 });
 
 test("the menus offer Mark seen on an unread thread and Mark unseen on a seen one", () => {
-  const label = (t: Thread) => (threadMenu(t).find((x) => "id" in x && /^mark/.test(x.id)) as { label: string }).label;
+  const label = (t: Thread) => flatMenuItems(threadMenu(t)).find((x) => /^mark/.test(x.id))!.label;
   assert.equal(label(unread("u")), "Mark seen");
   assert.equal(label(seen("s")), "Mark unseen");
   assert.equal(seenToggle(unread("u")).action, "thread.markSeen");

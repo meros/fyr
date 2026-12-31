@@ -9,6 +9,7 @@ import { ContextMenu, MenuRows } from "../../ui/menu-ui.tsx";
 import { BottomSheet } from "../../ui/motion-ui.tsx";
 import type { MenuEntry, MenuItem } from "../../ui/menu.ts";
 import { ProjectIcon } from "../projects/project-ui.tsx";
+import { HostMark } from "../hosts/host-mark-ui.tsx";
 import { colorVar, enterAction } from "../projects/projects.ts";
 import { quietNote } from "../snooze-quiet/quiet.ts";
 import { StateIcon } from "../../ui/icons.tsx";
@@ -133,21 +134,39 @@ function MenuButton(p: {
 }
 
 const ALL = "__all";
+const HOST_PREFIX = "__host:";
 
-/** The project filter, one control on both fronts (U19, U24, Decision 0049 Pillar 2.3): a funnel while no project is
- *  picked, the project's icon and name while one is. Shows inline search when 9 or more projects are offered. */
+/** The project & host filter, one control on both fronts (U19, U24, Decision 0049 Pillar 2.3, V0.calm-5x): a funnel
+ *  while no project or host is filtered, the project's icon and name while one is. Shows inline search when 9 or more
+ *  projects are offered, and includes host toggles inside the menu when multiple hosts exist so the main inbox needs
+ *  no permanent host pill strip. */
 export function ProjectFilter({ f, now, unit = "thread" }: { f: FilterView; now: number; unit?: "thread" | "change" }) {
   const { phone } = useFront();
   const [pq, setPq] = useState("");
-  if (!f.projects.length) return null;
+  if (!f.projects.length && !f.hosts.length) return null;
   const searchable = f.projects.length >= PROJECT_FILTER_SEARCH_THRESHOLD;
   const picked = f.projects.find((c) => c.selected);
+  const hiddenHosts = f.hosts.filter((h) => !h.on).length;
   const waits = f.projects.some((c) => c.waits && !c.selected);
   const n = (x: number) => `${x.toLocaleString()} ${unit}${x === 1 ? "" : "s"} in view`;
   const shown = searchable ? filterProjectChips(f.projects, pq) : f.projects;
   const hasQuery = searchable && pq.trim().length > 0;
+  const hostItems: MenuEntry[] =
+    !hasQuery && f.hosts.length > 0
+      ? [
+          ...(f.projects.length ? ([{ sep: true }] as MenuEntry[]) : []),
+          ...f.hosts.map((h): MenuItem => ({
+            id: `${HOST_PREFIX}${h.key}`,
+            label: h.name,
+            on: h.on,
+            hint: `${h.name}: ${n(h.n)}. ${h.on ? (h.last ? "Only host shown; click to show all." : "Click to hide.") : "Hidden; click to show."}`,
+            lead: <HostMark name={h.name} size={16} />,
+            end: <span class="lq tnum">{h.on ? h.n.toLocaleString() : "hidden"}</span>,
+          })),
+        ]
+      : [];
   const items = (): MenuEntry[] => [
-    ...(!hasQuery ? ([{ id: ALL, label: "All projects", on: !picked }, { sep: true }] as MenuEntry[]) : []),
+    ...(!hasQuery && f.projects.length ? ([{ id: ALL, label: "All projects", on: !picked }, { sep: true }] as MenuEntry[]) : []),
     ...shown.map(({ project: p, n: k, selected, waits: w }): MenuItem => {
       const note = quietNote(p, now);
       return {
@@ -164,6 +183,7 @@ export function ProjectFilter({ f, now, unit = "thread" }: { f: FilterView; now:
         ),
       };
     }),
+    ...hostItems,
   ];
   const header = searchable
     ? (close: (restoreFocus?: boolean) => void) => (
@@ -204,10 +224,10 @@ export function ProjectFilter({ f, now, unit = "thread" }: { f: FilterView; now:
   const quiet = picked ? quietNote(picked.project, now) : "";
   return (
     <MenuButton
-      class={cx("pfb", picked && "on", quiet && "quiet", phone && "phone")}
-      title={name ? `Showing ${name}: ${n(picked!.n)}. Click to choose another project.` : "Filter by project"}
-      label={name ? `Project filter: ${name}` : "Filter by project"}
-      menu="Projects"
+      class={cx("pfb", (picked || hiddenHosts > 0) && "on", quiet && "quiet", phone && "phone")}
+      title={name ? `Showing ${name}: ${n(picked!.n)}. Click to choose another project.` : hiddenHosts > 0 ? `${hiddenHosts} host${hiddenHosts === 1 ? "" : "s"} hidden. Click to filter.` : "Filter by project or host"}
+      label={name ? `Project filter: ${name}` : hiddenHosts > 0 ? `Filter (${hiddenHosts} host${hiddenHosts === 1 ? "" : "s"} hidden)` : "Filter by project"}
+      menu={f.hosts.length ? "Filter" : "Projects"}
       items={items}
       header={header}
       empty={<div class="lens-empty">No project matches.</div>}
@@ -215,6 +235,10 @@ export function ProjectFilter({ f, now, unit = "thread" }: { f: FilterView; now:
         if (!open) setPq("");
       }}
       onPick={(it) => {
+        if (it.id.startsWith(HOST_PREFIX)) {
+          f.toggleHost(it.id.slice(HOST_PREFIX.length));
+          return;
+        }
         const c = f.projects.find((x) => (x.project.id ?? x.project.name) === it.id);
         f.setProject(it.id === ALL || !c ? null : (c.project.id ?? null));
       }}

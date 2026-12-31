@@ -180,9 +180,9 @@ test("InboxSections shared state produces identical sections on desktop and phon
   assert.deepEqual(deskNeeds.settleOffers, phoneNeeds.settleOffers);
   assert.equal(deskNeeds.settleOffers.any, true);
 
-  // Moving section: reorder splits queued rows out of shown without spurious hasMore on either front.
-  const deskOrd = inboxSectionView({ key: "working", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: true, now, phone: false });
-  const phoneOrd = inboxSectionView({ key: "working", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: true, now, phone: true });
+  // Moving section: reorder splits queued rows out of shown without spurious hasMore on either front (when Moving is unfolded).
+  const deskOrd = inboxSectionView({ key: "working", sec, rows: sec, open: { working: true }, expanded: {}, guest: null, queue, ordering: true, now, phone: false });
+  const phoneOrd = inboxSectionView({ key: "working", sec, rows: sec, open: { working: true }, expanded: {}, guest: null, queue, ordering: true, now, phone: true });
   assert.equal(deskOrd.ord, true);
   assert.equal(phoneOrd.ord, true);
   assert.equal(deskOrd.reorder, true);
@@ -195,14 +195,14 @@ test("InboxSections shared state produces identical sections on desktop and phon
   assert.equal(phoneOrd.hasMore, false);
 
   // Phone multi-select suppresses reorder button.
-  const phoneSel = inboxSectionView({ key: "working", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: false, selecting: true, now, phone: true });
+  const phoneSel = inboxSectionView({ key: "working", sec, rows: sec, open: { working: true }, expanded: {}, guest: null, queue, ordering: false, selecting: true, now, phone: true });
   assert.equal(phoneSel.reorder, false);
 
   // Hints match across both fronts; Finished uses the consistent Settle all button instead of a desktop-only hint.
   assert.equal(inboxSectionHint("working", sec.working, now), "2 waiting");
   assert.equal(inboxSectionHint("seen", sec.seen, now), "");
   assert.equal(inboxSectionHint("snoozed", sec.snoozed, now), inboxSectionHint("snoozed", sec.snoozed, now));
-  assert.equal(inboxSectionHint("settled", [], now), "last 24 h");
+  assert.equal(inboxSectionHint("settled", [], now), "");
   const deskFin = inboxSectionView({ key: "seen", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: false, now, phone: false });
   const phoneFin = inboxSectionView({ key: "seen", sec, rows: sec, open: {}, expanded: {}, guest: null, queue, ordering: false, now, phone: true });
   assert.deepEqual(deskFin.finishedSettle, phoneFin.finishedSettle);
@@ -363,6 +363,10 @@ test("the phone's thread menu shows Mark unseen as busy while it is on its way, 
   const draw = (busy: string[]) => h(BusyCommandsContext.Provider, { value: new Set(busy) }, phoneApp(p, fakeApi(calls)));
   const m = mount(draw([]), PHONE);
   try {
+    // V0.calm-5x: Mark unseen lives under More… in the action sheet.
+    const more = m.all(".m-sheet .m-mi").find((b) => /More…/.test(b.text));
+    assert.ok(more, "the thread menu folds rare actions behind More…");
+    m.fire(more!, "click");
     const item = () => m.all(".m-sheet .m-mi").find((b) => /Mark unseen|Marking unseen/.test(b.text));
     assert.ok(item(), "the thread menu offers Mark unseen");
     assert.equal(item()!.disabled, false);

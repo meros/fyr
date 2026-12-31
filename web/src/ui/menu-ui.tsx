@@ -10,6 +10,7 @@ import { isTextTarget } from "../app/keys.ts";
 import { useEnterExit } from "./motion-ui.tsx";
 import { Button } from "./Button.tsx";
 import { cx } from "./cx.ts";
+import { Chevron } from "./Glyphs.tsx";
 
 const ENTRY = "[role=menuitem]:not([aria-disabled=true])";
 
@@ -140,13 +141,37 @@ export function ContextMenu({ x, y, items, anchor, label, cls, header, empty, on
 }
 
 /** The rows of a menu, one look for the row's right-click menu and the thread header's ⋯ menu: the label, the key at
- *  the right, a line between groups, and under an entry that is off the reason why (a tooltip alone is not read). */
+ *  the right, a line between groups, under an entry that is off the reason why, and a "More…" fold for rare actions. */
 export function MenuRows({ items, onPick }: { items: MenuEntry[]; onPick(it: MenuItem): void }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   return (
     <>
       {items.map((it, k) =>
         "sep" in it ? (
           <div key={k} class="ctxm-sep" role="separator" />
+        ) : "more" in it ? (
+          moreOpen ? (
+            <MenuRows key={`more-${k}`} items={it.more} onPick={onPick} />
+          ) : (
+            <button
+              key={`more-${k}`}
+              type="button"
+              class="ctxm-i ctxm-more"
+              role="menuitem"
+              aria-expanded={false}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMoreOpen(true);
+              }}
+            >
+              <span class="ctxm-t">
+                <span class="ell">{it.label ?? "More…"}</span>
+              </span>
+              <span class="ctxm-e" aria-hidden="true">
+                <Chevron />
+              </span>
+            </button>
+          )
         ) : (
           <button key={it.id} class={`ctxm-i${it.on ? " on" : ""}`} role="menuitem" aria-current={it.on ? true : undefined} aria-disabled={it.disabled ? true : undefined} title={it.disabled ? undefined : it.hint} onClick={() => !it.disabled && onPick(it)}>
             {it.lead && <span class="ctxm-l">{it.lead}</span>}

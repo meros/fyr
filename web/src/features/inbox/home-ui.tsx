@@ -13,10 +13,10 @@ import { clearLine, homeDay, homeMode, homeMoves, hourTicks, nextWake, offLine, 
 import { StateIcon, stateClass } from "../../ui/icons.tsx";
 import { type HostInfo, type HostProfiles } from "../hosts/hosts.ts";
 import { HostMeters, useLoad } from "../hosts/load-ui.tsx";
-import { stripHosts } from "../hosts/host-load.ts";
+import { hostRailNews, stripHosts } from "../hosts/host-load.ts";
 import { QuotaCell, quotaName, useQuotas } from "../providers/quota-ui.tsx";
 import { UsageBars } from "../providers/usage-ui.tsx";
-import type { Quota } from "../providers/quota.ts";
+import { busiestFigure, type Quota } from "../providers/quota.ts";
 import { todayHours, todayRange, tokens, type HostUsage } from "../providers/usage.ts";
 import { SECTIONS, type Sections } from "./inbox-order.ts";
 import { type Conn } from "../../state/store.ts";
@@ -496,13 +496,20 @@ function SystemStripFull({ hosts, profiles, foot }: { hosts: HostInfo[]; profile
   if (!strip.length && !quotas.length && !foot) return null;
   // One host is not named, as on the rail (V0.140).
   const several = strip.length > 1;
+  // V0.calm-5x: surface only abnormal hosts (offline / overloaded / queued / undeclared / leftovers) and nearly spent
+  // quotas immediately; fold calm hosts and remaining quotas into a disclosure one click away without duplicating them.
+  const abnormalHosts = strip.filter((h) => !h.load || hostRailNews(h.load));
+  const calmHosts = strip.filter((h) => !!h.load && !hostRailNews(h.load));
+  const hotQuotas = quotas.filter((q) => !!busiestFigure(q)?.hot);
+  const calmQuotas = quotas.filter((q) => !busiestFigure(q)?.hot);
+  const hasFolded = calmHosts.length > 0 || calmQuotas.length > 0;
   return (
     <footer class="st-sys" aria-label="Hosts and quotas">
-      {strip.length > 0 && (
-        <section class="st-sysr" aria-label="Hosts">
+      {abnormalHosts.length > 0 && (
+        <section class="st-sysr" aria-label="Hosts needing attention">
           <div class="st-bh">{several ? "Hosts" : "Host"}</div>
           <div class="st-hosts">
-            {strip.map((h) => (
+            {abnormalHosts.map((h) => (
               <span class="st-host" key={h.name}>
                 <HostMeters h={h.load} offline={!h.load} name={several ? h.name : undefined} full={h.name} words />
               </span>
@@ -510,17 +517,48 @@ function SystemStripFull({ hosts, profiles, foot }: { hosts: HostInfo[]; profile
           </div>
         </section>
       )}
-      {quotas.length > 0 && (
-        <section class="st-sysr" aria-label="Quotas">
-          <div class="st-bh">Quota used</div>
+      {hotQuotas.length > 0 && (
+        <section class="st-sysr" aria-label="Quotas near limit">
+          <div class="st-bh">Quota near limit</div>
           <div class="st-qs">
-            {quotas.map((q) => (
+            {hotQuotas.map((q) => (
               <span class={`st-q${isWide(q) ? " wide" : ""}`} key={`${(q.on?.[0] ?? q).hostId ?? q.host ?? ""}:${(q.on?.[0] ?? q).profile}`}>
                 <QuotaCell q={q} name={quotaName(q, profiles)} />
               </span>
             ))}
           </div>
         </section>
+      )}
+      {hasFolded && (
+        <details class="st-fold">
+          <summary class="st-fh">Hosts and quotas</summary>
+          <div class="st-fb">
+            {calmHosts.length > 0 && (
+              <section class="st-sysr" aria-label="Hosts">
+                <div class="st-bh">{several ? "Hosts" : "Host"}</div>
+                <div class="st-hosts">
+                  {calmHosts.map((h) => (
+                    <span class="st-host" key={h.name}>
+                      <HostMeters h={h.load} offline={!h.load} name={several ? h.name : undefined} full={h.name} words />
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+            {calmQuotas.length > 0 && (
+              <section class="st-sysr" aria-label="Quotas">
+                <div class="st-bh">Quota used</div>
+                <div class="st-qs">
+                  {calmQuotas.map((q) => (
+                    <span class={`st-q${isWide(q) ? " wide" : ""}`} key={`${(q.on?.[0] ?? q).hostId ?? q.host ?? ""}:${(q.on?.[0] ?? q).profile}`}>
+                      <QuotaCell q={q} name={quotaName(q, profiles)} />
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </details>
       )}
       {foot}
     </footer>

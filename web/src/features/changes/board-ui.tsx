@@ -198,7 +198,7 @@ export function ChangesBoard(p: BoardProps) {
         </div>
       )}
       {stale.length > 0 && (
-        <details class="bdfold" open>
+        <details class="bdfold">
           <summary>
             Untouched for 3 days <span class="bdn">{stale.length}</span>
           </summary>

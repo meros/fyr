@@ -12,7 +12,7 @@ import { shortHostNames } from "../hosts/host-load.ts";
 import { findProject, matchProjects, projectOf } from "../projects/projects.ts";
 import { isQuiet } from "../snooze-quiet/quiet.ts";
 import { openGoals, workspaceHasProject, type Goal } from "../goals/goals.ts";
-import { isOpen, sectionOf, type SectionKey } from "./inbox-order.ts";
+import { isOpen, isUnreadPeek, sectionOf, type SectionKey } from "./inbox-order.ts";
 import type { Project } from "../../state/types/project.ts";
 import type { Thread } from "../../state/types/thread.ts";
 
@@ -91,11 +91,16 @@ export function threadHost(t: Pick<Thread, "host">): string {
   return t.host ?? "";
 }
 
-/** Whether the list shows the thread: pinned (always open), or in a section that is not folded. */
-export function inView(t: Thread, open: Open): boolean {
+/** Whether a thread counts toward the active Project and Host filter menus: any active inbox section
+ *  (Your move, Workspaces, Stopped, Finished, Moving) or a pinned thread, plus Snoozed/Settled when unfolded.
+ *  This keeps projects and hosts with running or finished threads reachable in the filter menu even when those
+ *  sections start collapsed by default (V0.calm-5x). */
+function inFilterScope(t: Thread, open: Open): boolean {
   const k = sectionOf(t);
   if (!k) return false;
-  return !!t.pinnedAt || isOpen(k, open);
+  if (t.pinnedAt) return true;
+  if (k === "snoozed" || k === "settled") return isOpen(k, open);
+  return open[k] !== false;
 }
 
 /** V0.client-refs: the key the host filter knows a host by: its install id, else its name (a host older than V0.124). */
@@ -149,12 +154,19 @@ interface FilterInput {
   goals?: readonly Goal[];
 }
 
+/** Whether the list shows the thread: pinned (always open), in an open section, or an unread Finished row peeking above the fold. */
+export function inView(t: Thread, open: Open): boolean {
+  const k = sectionOf(t);
+  if (!k) return false;
+  return !!t.pinnedAt || isOpen(k, open) || isUnreadPeek(t, open);
+}
+
 /** The chips to show, group by group; a group with nothing to show is empty. */
 export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: ProjectChip[] } {
   const project = liveProject(o.sel, o.projects);
   const off = o.sel.hostsOff.length ? new Set(o.sel.hostsOff) : null;
 
-  // V0.114: quiet threads do not count in either row; count hosts and projects in a single pass over in-view threads.
+  // V0.114: quiet threads do not count in either row; count hosts and projects in a single pass over active threads.
   const perHost = new Map<string, number>();
   const nameOf = new Map<string, string>();
   const perProject = new Map<string, number>();
@@ -162,7 +174,7 @@ export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: Pr
   const seenThreadProjects = new Map<string, Set<string>>();
   for (const id in o.threads) {
     const t = o.threads[id];
-    if (isQuiet(t, o.now) || !inView(t, o.open)) continue;
+    if (isQuiet(t, o.now) || !inFilterScope(t, o.open)) continue;
     const k = threadHostKey(t);
     perHost.set(k, (perHost.get(k) ?? 0) + 1);
     if (!nameOf.has(k)) nameOf.set(k, threadHost(t));
@@ -183,7 +195,7 @@ export function activeFilters(o: FilterInput): { hosts: HostChip[]; projects: Pr
   if (o.goals?.length) {
     for (const g of openGoals(o.goals)) {
       const host = g.hostId;
-      const hasInViewMember = g.threads.some((tid) => o.threads[tid] && !isQuiet(o.threads[tid], o.now) && inView(o.threads[tid], o.open));
+      const hasInViewMember = g.threads.some((tid) => o.threads[tid] && !isQuiet(o.threads[tid], o.now) && inFilterScope(o.threads[tid], o.open));
       if (!g.threads.length && !perHost.has(host)) {
         perHost.set(host, 1);
       }

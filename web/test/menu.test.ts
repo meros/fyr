@@ -1,18 +1,19 @@
 // SPEC 0.5 V0.31: Fyr's own right-click menu, chosen by where the click lands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anchorMoved, entryForKey, menuFor, settleDoneEntry, threadMenu, type MenuEntry } from "../src/ui/menu.ts";
+import { anchorMoved, entryForKey, flatMenuItems, menuFor, settleDoneEntry, threadMenu, type MenuEntry } from "../src/ui/menu.ts";
 import { thread } from "./helpers.ts";
 
-const labels = (m: MenuEntry[]) => m.map((x) => ("sep" in x ? "—" : x.label));
+const labels = (m: MenuEntry[]) => m.map((x) => ("sep" in x ? "—" : "more" in x ? (x.label ?? "More…") : x.label));
+const allLabels = (m: MenuEntry[]) => flatMenuItems(m).map((x) => x.label);
 
-test("a thread row gets the thread's actions in a fixed order", () => {
+test("a thread row gets primary actions upfront and folds rare actions under More…", () => {
   const t = thread("t1", "seen", "seen");
-  // V0.dialogs-review round 2 (12): Archive is last, in a group of its own (it stood between Mark unseen and Project…).
-  assert.deepEqual(labels(threadMenu(t)), ["Open", "—", "Pin", "Settle", "Settle when done", "Put on hold", "Snooze…", "Mark unseen", "—", "Project…", "Turn on live view", "Make it a workspace…", "Change model or provider…", "Regenerate title", "—", "Copy link", "—", "Archive"]); // V0.37 adds the live view, V0.45 the handover, V0.108 the title, V0.hold-and-stopped the hold, V0.workspace-ux renames Goal -> Workspace
-  // The keys shown are the ones the open menu acts on.
-  const keys = threadMenu(t).flatMap((e) => ("sep" in e || !e.key ? [] : [e.key]));
-  assert.deepEqual(keys, ["e", "s", "u", "p", "#"]);
+  assert.deepEqual(labels(threadMenu(t)), ["Open", "—", "Pin", "Settle", "Snooze…", "—", "Project…", "Change model or provider…", "—", "More…"]);
+  assert.deepEqual(allLabels(threadMenu(t)), ["Open", "Pin", "Settle", "Snooze…", "Project…", "Change model or provider…", "Settle when done", "Put on hold", "Mark unseen", "Turn on live view", "Make it a workspace…", "Regenerate title", "Copy link", "Archive"]);
+  // The keys shown are the ones the open menu acts on (including keys inside More…).
+  const keys = flatMenuItems(threadMenu(t)).flatMap((e) => (e.key ? [e.key] : []));
+  assert.deepEqual(keys, ["e", "s", "p", "u", "#"]);
   assert.equal(entryForKey(threadMenu(t), "#")?.id, "archive");
   assert.equal(entryForKey(threadMenu(t), "x"), undefined);
 });
@@ -21,7 +22,7 @@ test("the menu follows the thread's state", () => {
   const settled = thread("t2", "settled", "settled", { settledAt: "2026-01-01T00:00:00Z" });
   assert.ok(labels(threadMenu(settled)).includes("Unsettle"));
   const running = thread("t3", "working", "working", { running: true });
-  assert.ok(labels(threadMenu(running)).includes("Stop run"));
+  assert.ok(allLabels(threadMenu(running)).includes("Stop run"));
   const snoozed = thread("t4", "snoozed", "snoozed", { view: { snoozeUntil: "2099-01-01T00:00:00Z" } });
   assert.ok(labels(threadMenu(snoozed)).includes("Unsnooze"));
 });
@@ -35,8 +36,8 @@ test("a pinned thread offers Unpin", () => {
 
 test("an action the host says is unavailable is disabled with its reason", () => {
   const t = thread("t5", "asking", "needs", { unavailable: { "thread.settle": "A question is open" } });
-  const settle = threadMenu(t).find((x) => !("sep" in x) && x.id === "settle");
-  assert.ok(settle && !("sep" in settle));
+  const settle = flatMenuItems(threadMenu(t)).find((x) => x.id === "settle");
+  assert.ok(settle);
   assert.equal(settle.disabled, "A question is open");
 });
 
@@ -52,15 +53,15 @@ test("the target decides the menu", () => {
 // SPEC 0.5 V0.36: a merged PR can be dismissed from the menu; an open one is not offered.
 test("Dismiss PR for a merged PR only", () => {
   const merged = thread("t6", "seen", "seen", { pr: { url: "u", number: 15, state: "MERGED" } });
-  assert.ok(labels(threadMenu(merged)).includes("Dismiss PR"));
+  assert.ok(allLabels(threadMenu(merged)).includes("Dismiss PR"));
   const open = thread("t7", "seen", "seen", { pr: { url: "u", number: 16, state: "OPEN" } });
-  assert.ok(!labels(threadMenu(open)).includes("Dismiss PR"));
+  assert.ok(!allLabels(threadMenu(open)).includes("Dismiss PR"));
 });
 
 // V0.31, V0.106: Settle is in a row's menu in every state the host allows it, and a scroll elsewhere (the open thread
 // following its run) does not close the menu under the pointer.
 test("Settle is offered for a row in each state, with the row's own id", () => {
-  const settleOf = (t: ReturnType<typeof thread>) => threadMenu(t).find((x) => !("sep" in x) && x.id === "settle") as { disabled?: string } | undefined;
+  const settleOf = (t: ReturnType<typeof thread>) => flatMenuItems(threadMenu(t)).find((x) => x.id === "settle");
   for (const t of [
     thread("t_idle", "seen", "seen"),
     thread("t_run", "working", "working", { running: true }),
@@ -89,11 +90,11 @@ test("a scroll closes the menu only when it moves what the menu was opened on", 
 test("Settle and Settle when done are separate, explicit entries", () => {
   const running = thread("r", "working", "working", { running: true });
   assert.ok(labels(threadMenu(running)).includes("Settle and stop run"));
-  assert.ok(labels(threadMenu(running)).includes("Settle when done"));
+  assert.ok(allLabels(threadMenu(running)).includes("Settle when done"));
   const pr = thread("p", "seen", "seen", { pr: { url: "u", number: 1, state: "OPEN" } });
   assert.ok(labels(threadMenu(pr)).includes("Settle"));
   const armed = thread("a", "working", "working", { running: true, settleWhenDone: true });
   assert.equal(settleDoneEntry(armed).action, "thread.unsettle");
   assert.ok(labels(threadMenu(armed)).includes("Cancel settle when done"));
-  assert.ok(!labels(threadMenu(thread("s", "settled", "settled", { settledAt: "2026-01-01T00:00:00Z" }))).includes("Settle when done"));
+  assert.ok(!allLabels(threadMenu(thread("s", "settled", "settled", { settledAt: "2026-01-01T00:00:00Z" }))).includes("Settle when done"));
 });

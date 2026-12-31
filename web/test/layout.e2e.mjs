@@ -2114,11 +2114,12 @@ section("V0.187 message copy", async ({ send, evaluate, waitFor, navigate }) => 
 // back when it leaves), after a wait the first time and at once for the next, with its key as a key cap, inside the
 // window and clear of its anchor, gone on a press; on keyboard focus too, and Escape closes it. A finger opens none.
 section("V0.tooltips", async ({ send, evaluate, navigate, waitFor, key, tapCenter, openScreen }) => {
-  await navigate(`${origin}/?mock=rail&open=t_mapperf`, "!!document.querySelector('.th [title*=\"(e)\"]') && !!document.querySelector('.th [title=\"Snooze (s)\"]')");
+  // V0.calm-5x: desktop thread header holds 1 primary button (Settle) + ⋯ (More actions).
+  await navigate(`${origin}/?mock=rail&open=t_mapperf`, "!!document.querySelector('.th [title*=\"(e)\"]') && !!document.querySelector('.th .tmenu-b[title=\"More actions\"]')");
   const at = (sel) => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.dataset.tipTest = ${JSON.stringify(sel)}; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
   const TIP = `(() => { const t = document.querySelector('.ftip'); const b = t.getBoundingClientRect(); return { on: t.classList.contains('on'), words: t.querySelector('.ftip-t')?.textContent ?? '', keys: [...t.querySelectorAll('kbd')].map((k) => k.textContent), inView: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, box: [b.left, b.top, b.right, b.bottom] }; })()`;
   const settle = await at(".th [title*=\"(e)\"]");
-  const snooze = await at(".th [title=\"Snooze (s)\"]");
+  const more = await at(".th .tmenu-b[title=\"More actions\"]");
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: settle.x, y: settle.y });
   const first = await evaluate(`({ tip: ${TIP}, title: document.querySelector('[data-tip-test*="(e)"]').getAttribute('title') })`);
   check(!first.tip.on && first.title === null, `V0.tooltips: the first tooltip opened at once, or the browser's title stayed (${JSON.stringify(first)})`);
@@ -2126,12 +2127,12 @@ section("V0.tooltips", async ({ send, evaluate, navigate, waitFor, key, tapCente
   check(!!a && /^Settle now/.test(a.words) && a.keys.join() === "e" && a.inView, `V0.tooltips: the Settle tooltip is wrong (${JSON.stringify(a)})`);
   const anchorBox = await evaluate(`(() => { const b = document.querySelector('[data-tip-test*="(e)"]').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })()`);
   check(!!a && (a.box[3] <= anchorBox[1] + 0.5 || a.box[1] >= anchorBox[3] - 0.5), `V0.tooltips: the tooltip covers its button (${JSON.stringify({ a, anchorBox })})`);
-  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: snooze.x, y: snooze.y });
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: more.x, y: more.y });
   const b = await evaluate(`({ tip: ${TIP}, settleTitle: document.querySelector('[data-tip-test*="(e)"]').getAttribute('title') })`);
-  check(b.tip.on && b.tip.words === "Snooze" && b.tip.keys.join() === "s" && /^Settle now/.test(b.settleTitle ?? ""), `V0.tooltips: the next tooltip did not open at once, or the last title did not come back (${JSON.stringify(b)})`);
-  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: snooze.x, y: snooze.y, button: "left", buttons: 1, clickCount: 1 });
+  check(b.tip.on && b.tip.words === "More actions" && /^Settle now/.test(b.settleTitle ?? ""), `V0.tooltips: the next tooltip did not open at once, or the last title did not come back (${JSON.stringify(b)})`);
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: more.x, y: more.y, button: "left", buttons: 1, clickCount: 1 });
   const pressed = await evaluate(TIP);
-  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: snooze.x, y: snooze.y, button: "left", buttons: 0, clickCount: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: more.x, y: more.y, button: "left", buttons: 0, clickCount: 1 });
   check(!pressed.on, `V0.tooltips: a press does not close the tooltip (${JSON.stringify(pressed)})`);
   await key("Escape");
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 640, y: 795 });
@@ -2572,6 +2573,9 @@ try {
   await evaluate(`document.querySelector('.thh .tmenu-b')?.focus()`);
   await key("Enter");
   await waitFor(`!!document.activeElement?.closest('.tmenu-l[role=menu]')`, { what: "the focus inside the ⋯ menu" });
+  // V0.calm-5x: Mark seen / Mark unseen sit behind More… in the ⋯ menu.
+  await evaluate(`[...document.querySelectorAll('.tmenu-l[role=menu] [role=menuitem]')].find((b) => b.textContent.trim() === 'More…')?.click()`);
+  await waitFor(`[...document.querySelectorAll('.tmenu-l[role=menu] [role=menuitem]')].some((b) => /^Mark (un)?seen/.test(b.textContent))`, { what: "More… to reveal Mark seen" });
   // V0.menu-keeps-focus: an entry that is swapped for another while it has the focus (the thread was marked seen
   // under the open menu) hands the focus to the entry in its place, so the menu's keys still reach the menu.
   const seenEntry = `[...document.querySelectorAll('.tmenu-l[role=menu] [role=menuitem]')].find((b) => /^Mark (un)?seen/.test(b.textContent))`;
@@ -3003,8 +3007,8 @@ try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rgear')");
-  const g = await evaluate(`(() => { const b = document.querySelector('.rail .rgear'); if (!b) return null; const r = b.getBoundingClientRect(), f = document.querySelector('.rail .foot').getBoundingClientRect(); b.click(); return { below: r.top > window.innerHeight / 2, aboveFoot: r.bottom <= f.top + 0.5 }; })()`);
-  check(!!g && g.below && g.aboveFoot, `V0.50 desktop: no gear at the bottom of the rail (${JSON.stringify(g)})`);
+  const g = await evaluate(`(() => { const b = document.querySelector('.rail .rgear'); if (!b) return null; const r = b.getBoundingClientRect(); b.click(); return { below: r.top > window.innerHeight / 2, inside: r.bottom <= window.innerHeight + 0.5, noFoot: !document.querySelector('.rail .foot') }; })()`);
+  check(!!g && g.below && g.inside && g.noFoot, `V0.50 desktop: no gear at the bottom of the rail (${JSON.stringify(g)})`);
   await waitFor(`document.querySelectorAll('.setpane .prow').length === 3`, { soft: true });
   await settle();
   const RECT = `(() => { const r = document.querySelector('.setpane')?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)].join('x') : ''; })()`;
@@ -3190,16 +3194,13 @@ try {
 }
 });
 
-// SPEC V0.119 (5): the rail's bell opens Settings on This device.
+// SPEC V0.119 (5), V0.calm-5x: the rail hides the bell while notifications are not blocked (Settings → This device
+// holds the toggle); when notifications are blocked it shows and opens Settings on This device.
 section('V0.119 (5)', async (h) => {
-  const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
+  const { evaluate, navigate } = h;
 try {
-  // The bell shows once the push check resolves (it starts as unsupported, hidden), so wait for it, not the rail.
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .bell')");
-  const bell = await evaluate(`(() => { const b = document.querySelector('.rail .bell'); b?.click(); return !!b; })()`);
-  await waitFor(`!!document.querySelector('.setpane')`, { soft: true });
-  const b = await evaluate(`document.querySelector('.setpane .stn-i[aria-current=page]')?.dataset.page ?? ''`);
-  check(bell && b === "device", `V0.119 desktop: the bell does not open Settings on This device (bell ${bell}, page "${b}")`);
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rgear')");
+  check(!(await evaluate(`!!document.querySelector('.rail .bell')`)), "V0.119 desktop: the rail still shows the bell while notifications are not blocked");
 } catch (e) {
   failures.push(`V0.119 desktop bell: ${e.message}`);
 }
@@ -3557,7 +3558,9 @@ try {
 section('V0.80', async (h) => {
   const { send, evaluate, poll, waitIn, waitFor, frames, settle, navigate, tapCenter, key, viewportApplied, openScreen, attached, shot, calibrate } = h;
 try {
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rld .rldr') && !!document.querySelector('.one .tcpu')");
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.rail .rld .rldr') && !!document.querySelector('#sec-working .sec')");
+  await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+  await waitFor("!!document.querySelector('.one .tcpu')", { what: "the hot thread's CPU chip in Moving" });
   // V0.load-card, V0.ux-inbox-vocabulary-queue: the host's interactive popover opens on click (never hover), beside the rail, inside the window
   await evaluate(`document.querySelector('.rail .rldr').click()`);
   await waitFor(`!!document.querySelector('.lcpop .hpop')`, { what: "the host's load popover" });
@@ -3633,7 +3636,9 @@ section('S5 paused', async (h) => {
   const { send, evaluate, navigate, waitFor, settle } = h;
   const read = `(() => { const s = [...document.querySelectorAll('.tslot')].find((x) => /paused: memory/i.test(x.textContent)); if (!s) return null; const a = s.closest('.one').getBoundingClientRect(), b = s.getBoundingClientRect(), e = s.closest('.ell').getBoundingClientRect(); return { text: s.textContent, inside: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 && b.right <= Math.min(a.right, e.right) + 0.5 }; })()`;
   try {
-    await navigate(`${origin}/?mock=rail&paused=1`, "[...document.querySelectorAll('.tslot')].some((x) => /paused: memory/i.test(x.textContent))");
+    await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('#sec-working .sec')");
+    await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+    await waitFor("[...document.querySelectorAll('.tslot')].some((x) => /paused: memory/i.test(x.textContent))", { what: "the paused row on desktop" });
     const r = await evaluate(read);
     check(r && r.text === "Paused: memory · yarn build" && r.inside, `S5 desktop: the paused job's row is wrong (${JSON.stringify(r)})`);
   } catch (e) {
@@ -3667,7 +3672,9 @@ section('V0.195 background wait', async (h) => {
     check(r && r.inside && r.seen, `V0.195 ${who}: the line is outside the screen (${JSON.stringify(r)})`);
   };
   try {
-    await navigate(url, `!!${row}`);
+    await navigate(url, "!!document.querySelector('#sec-working .sec')");
+    await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+    await waitFor(`!!${row}`, { what: "the waiting thread's row" });
     const text = await evaluate(`${row}.textContent`);
     await evaluate(`${row}.click()`);
     await waitFor("!!document.querySelector('[data-bg-wait]')", { what: "the wait line" });
@@ -3776,10 +3783,14 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
   try {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
     const rowH = `(() => { const r = document.querySelector('.one[data-id="t_mapperf"]'); return r ? Math.round(r.getBoundingClientRect().height * 10) / 10 : 0; })()`;
-    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.one[data-id=\"t_mapperf\"]')");
+    await navigate(`${origin}/?mock=rail`, "!!document.querySelector('#sec-working .sec')");
+    await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+    await waitFor("!!document.querySelector('.one[data-id=\"t_mapperf\"]')", { what: "Map perf row" });
     const base = await evaluate(rowH);
     // The rows.
-    await navigate(`${origin}/?mock=rail&undeclared=2`, "document.querySelectorAll('.one .tund').length === 2");
+    await navigate(`${origin}/?mock=rail&undeclared=2`, "!!document.querySelector('#sec-working .sec')");
+    await evaluate(`(() => { const h = document.querySelector('#sec-working .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor("document.querySelectorAll('.one .tund').length === 2", { what: "undeclared rows" });
     const r = await evaluate(`(() => {
       const ink = ${UND_INK};
       const t = [...document.querySelectorAll('.one .tund')].map((e) => ({ id: e.closest('.one').dataset.id, text: e.textContent, color: getComputedStyle(e).color, iconW: e.querySelector('.und-ic').getBoundingClientRect().width,
@@ -3928,7 +3939,7 @@ section('V0.141', async (h) => {
     const ctx = `V0.141 desktop 1280x${ht}`;
     try {
       await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: ht, deviceScaleFactor: 1, mobile: false });
-      await navigate(`${origin}/?mock=rail&hosts=2`, "!!document.querySelector('.rail .bell') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
+      await navigate(`${origin}/?mock=rail&hosts=2`, "document.querySelectorAll('.rail .rmid .rldr').length === 2");
       await settle();
       const r = await evaluate(`(() => {
         const vh = innerHeight, de = document.documentElement;
@@ -3936,9 +3947,9 @@ section('V0.141', async (h) => {
         const items = [...rail.children].filter((e) => !e.classList.contains('rmid') && e.getBoundingClientRect().height > 0);
         const box = (e) => { const b = e.getBoundingClientRect(); return { c: e.className, top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
         const out = items.map(box).filter((b) => b.top < 0 || b.bottom > vh);
-        const first = box(rail.firstElementChild), last = box(rail.lastElementChild);
+        const first = box(rail.firstElementChild), last = box(items[items.length - 1]);
         const mid = rail.querySelector('.rmid'), rings = [...mid.querySelectorAll('.rldr')].map((e) => e.getBoundingClientRect());
-        const buttons = ['.rail .bell', '.rail .rchg', '.rail .rgear'].map((q) => document.querySelector(q)).filter(Boolean).length;
+        const buttons = ['.rail .rchg', '.rail .rgear'].map((q) => document.querySelector(q)).filter(Boolean).length;
         return { vh, first, last, out, sections: rail.querySelectorAll('.ri[data-sec]').length, buttons,
           docScroll: de.scrollHeight - de.clientHeight, scrollY, bodyScroll: document.body.scrollHeight - document.body.clientHeight,
           railTop: Math.round(rb.top), railBottom: Math.round(rb.bottom), railScroll: rail.scrollHeight - rail.clientHeight,
@@ -3946,8 +3957,8 @@ section('V0.141', async (h) => {
           sideBySide: rings.length === 2 && Math.abs(rings[0].top - rings[1].top) < 1,
           hints: [...rail.querySelectorAll('.ri .k')].filter((k) => k.getBoundingClientRect().height > 0).length, keys: rail.querySelectorAll('.ri .k').length };
       })()`);
-      check(r.first.c.split(" ").includes("brand") && r.first.top >= 0 && r.last.c.startsWith("foot") && r.last.bottom <= r.vh, `${ctx}: the rail's first or last item is outside the window (${JSON.stringify(r)})`);
-      check(r.out.length === 0 && r.sections >= 5 && r.buttons === 3, `${ctx}: a section or a bottom item is outside the window (${JSON.stringify(r)})`);
+      check(r.first.c.split(" ").includes("brand") && r.first.top >= 0 && r.last.c.includes("rgear") && r.last.bottom <= r.vh, `${ctx}: the rail's first or last item is outside the window (${JSON.stringify(r)})`);
+      check(r.out.length === 0 && r.sections === 1 && r.buttons === 2, `${ctx}: a section or a bottom item is outside the window (${JSON.stringify(r)})`);
       check(r.docScroll <= 0 && r.bodyScroll <= 0 && r.scrollY === 0, `${ctx}: the document scrolls (${JSON.stringify(r)})`);
       check(r.railTop >= 0 && r.railBottom <= r.vh && r.railScroll <= 0, `${ctx}: the rail is not the window's height or scrolls as a whole (${JSON.stringify(r)})`);
       // V0.167: the hosts' meters stack (two rows each), no longer side by side.
@@ -4029,7 +4040,9 @@ for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.166 phone ${w}x${ht}
 section("V0.heavy-queue desktop", async ({ evaluate, waitFor, settle, navigate }) => {
   const ctx = "V0.heavy-queue desktop";
   try {
-    await navigate(`${origin}/?mock=rail&queue=1`, "!!document.querySelector('.one[data-id=t_search] .hq-queued')");
+    await navigate(`${origin}/?mock=rail&queue=1`, "!!document.querySelector('#sec-working .sec')");
+    await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+    await waitFor("!!document.querySelector('.one[data-id=t_search] .hq-queued')", { what: "queued row in Moving" });
     const rows = await evaluate(`({ search: document.querySelector('.one[data-id=t_search] .hq-queued')?.textContent ?? '', babysit: document.querySelector('.one[data-id=t_babysit] .tslot')?.textContent ?? '', pop: !!document.querySelector('.hqpop') })`);
     check(/^Queued 1st · fyr: make test · <1 min$/.test(rows.search) && /^Held: memory short · go test/.test(rows.babysit) && !rows.pop, `${ctx}: the rows' words (${JSON.stringify(rows)})`);
     await evaluate(`document.querySelector('.rail .rldr').click()`);
@@ -4072,7 +4085,9 @@ section("V0.heavy-queue desktop", async ({ evaluate, waitFor, settle, navigate }
 section("V0.heavy-queue phone", async ({ evaluate, waitFor, settle, openScreen, tapCenter }) => {
   const ctx = "V0.heavy-queue phone";
   try {
-    await openScreen({ url: "?mock=rail&queue=1", ready: "!!document.querySelector('.m-load .mlh') && !!document.querySelector('[data-id=t_search] .hq-queued')" }, 390, 844);
+    await openScreen({ url: "?mock=rail&queue=1", ready: "!!document.querySelector('.m-load .mlh') && !!document.querySelector('#m-sec-working .m-sec')" }, 390, 844);
+    await evaluate(`document.querySelector('#m-sec-working .m-sec')?.click()`);
+    await waitFor("!!document.querySelector('[data-id=t_search] .hq-queued')", { what: "queued row in Moving on phone" });
     await evaluate(`document.querySelector('.m-load').click()`);
     await waitFor(`!!document.querySelector('.m-sheet[aria-label="Host load"] .hq-r')`, { what: "the queue in the load sheet" });
     await settle();
@@ -4230,7 +4245,7 @@ for (const dark of [false, true]) section(`V0.167 desktop 1280x900${dark ? " dar
   try {
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
-    await navigate(`${origin}/?mock=rail&hosts=2`, "!!document.querySelector('.rail .bell') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
+    await navigate(`${origin}/?mock=rail&hosts=2`, "document.querySelectorAll('.rail .rmid .rldr').length === 2");
     await settle();
     const r = await evaluate(`(() => {
       const rail = document.querySelector('.rail').getBoundingClientRect(), mid = document.querySelector('.rail .rmid'), cs = getComputedStyle(mid);
@@ -5191,9 +5206,14 @@ for (const [label, w, ht] of [
   });
   await step("inbox", async () => {
     const ready = `document.querySelectorAll('[data-id]').length > 3`;
+    const unfoldSeen = `(() => { const h = document.querySelector(${JSON.stringify(phone ? "#m-sec-seen .m-sec" : "#sec-seen .sec")}); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`;
     await open("?mock=rail", ready);
+    await evaluate(unfoldSeen);
+    await waitFor(`!!document.querySelector('[data-id="t_nix"]')`, { soft: true });
     const before = await evaluate(`(async () => ({ row: !!document.querySelector('[data-id="t_nix"]'), chips: (await ${LENS_PROJECTS()}).map((x) => x.name) }))()`);
     await open("?mock=rail&archived=p_dot", ready);
+    await evaluate(unfoldSeen);
+    await settle();
     const after = await evaluate(`(async () => ({ row: !!document.querySelector('[data-id="t_nix"]'), chips: (await ${LENS_PROJECTS()}).map((x) => x.name) }))()`);
     check(before.row && before.chips.includes("dotfiles") && !after.row && after.chips.length > 0 && !after.chips.includes("dotfiles"), `${ctx}: the inbox of an archived project ${JSON.stringify({ before, after })}`);
     await shot(`inbox-archived-project-${label}.png`);
@@ -5486,6 +5506,10 @@ try {
       await evaluate(`(() => { const c = document.querySelector('.convo'); c.scrollTop = 0; c.dispatchEvent(new Event('scroll')); c.scrollTop = 1e9; c.dispatchEvent(new Event('scroll')); })()`);
       await settle();
     };
+    // V0.calm-5x: unfold Finished and Moving so all rows under test are drawn.
+    await evaluate(`for (const k of ['seen', 'working']) { const h = document.querySelector('#sec-' + k + ' .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+    await waitFor(`!!document.querySelector('.ib [data-id="t_copy"]') && !!document.querySelector('#sec-working [data-id="t_babysit"]')`, { what: "Finished and Moving rows" });
+    await settle();
     const ids = await evaluate(`Object.fromEntries([...document.querySelectorAll('.ib [id^=sec-]')].map((s) => [s.id, [...s.querySelectorAll('[data-id]')].map((r) => r.dataset.id)]))`);
     const pin = await center(`document.querySelector('.ib [data-id="t_copy"]')`);
     if (!pin) throw new Error(`no row t_copy (${JSON.stringify(ids)})`);
@@ -5546,6 +5570,10 @@ try {
     check(dis?.disabled === "true" && /question/i.test(dis.title), `${ctx}: an asking thread's Settle is not disabled with its reason (${JSON.stringify(dis)})`);
   } else {
     await openScreen({ url: "?mock=rail" }, w, hh);
+    // V0.calm-5x: unfold Finished and Moving so rows under test are drawn.
+    await evaluate(`for (const k of ['seen', 'working']) { const h = document.querySelector('#m-sec-' + k + ' .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+    await waitFor(`!!document.querySelector('#m-sec-working .m-mv') && document.querySelectorAll('#m-sec-seen .m-mv').length > 1`, { what: "Finished and Moving rows on phone" });
+    await settle();
     const rows = [...SETTLE_ROWS];
     await evaluate(`document.querySelector('#m-sec-snoozed .m-sec')?.click()`);
     await waitFor(`!!document.querySelector('#m-sec-snoozed .m-mv')`, { what: "the Snoozed section to open" });
@@ -5599,8 +5627,10 @@ try {
   const row = await evaluate(`(() => { const r = document.querySelector('[data-id]').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; })()`);
   await rightClick(row.x, row.y);
   const m = await evaluate(`(() => { const el = document.querySelector('.ctxm'); if (!el) return null; const r = el.getBoundingClientRect(); return { items: [...el.querySelectorAll('.ctxm-i .ell')].map(x => x.textContent), inside: r.right <= innerWidth && r.bottom <= innerHeight }; })()`);
-  check(!!m && m.items[0] === "Open" && m.items.includes("Copy link"), `V0.31 menu: no Fyr menu on a thread row (${JSON.stringify(m)})`);
+  check(!!m && m.items[0] === "Open" && m.items.includes("More…"), `V0.31 menu: no Fyr menu on a thread row (${JSON.stringify(m)})`);
   check(!!m && m.inside, "V0.31 menu: the menu runs outside the window");
+  await evaluate(`[...document.querySelectorAll('.ctxm-i')].find(x => x.querySelector('.ell')?.textContent === 'More…')?.click()`);
+  await waitFor(`[...document.querySelectorAll('.ctxm-i .ell')].some(x => x.textContent === 'Copy link')`, { what: "More… to reveal Copy link" });
   await key("Escape");
   const gone = await evaluate(`!document.querySelector('.ctxm')`);
   check(gone, "V0.31 menu: Escape does not close the menu");
@@ -5621,7 +5651,9 @@ let pinId = "";
 try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('#sec-working [data-id]')");
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('#sec-working .sec')");
+  await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+  await waitFor("!!document.querySelector('#sec-working [data-id]')", { what: "Moving rows" });
   check(!(await evaluate(`!!document.querySelector('#sec-pinned')`)), "V0.104 pin: a Pinned block shows with nothing pinned");
   const row = await evaluate(`(() => { const el = [...document.querySelectorAll('#sec-working [data-id]')].pop(); el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return { id: el.dataset.id, x: r.left + 40, y: r.top + r.height / 2 }; })()`);
   pinId = row.id;
@@ -5731,25 +5763,31 @@ section('V0.189', async (h) => {
     await tapCenter("[data-e2e-row]", until, { long: true });
   };
   const order = (front) => `[...document.querySelectorAll('[id^=${front}sec-]')].map(e => e.id.replace('${front}sec-', '')).filter(k => k !== 'pinned' && k !== 'slots')`;
-  const WANT = '["needs","stopped","seen","working","snoozed","settled"]';
+  const WANT = '["needs","seen","working","snoozed","settled"]';
   try {
     await navigate(`${origin}/?mock=rail`, isUnreadRow("", "t_triage"));
-    const d = await evaluate(`({ order: ${order("")}, inNeeds: ${inSec("", "needs", "t_triage")}, firstFinished: document.querySelector('#sec-seen [data-id]')?.dataset.id, keys: [...document.querySelectorAll('.rail .ri[data-sec]')].map(b => [b.dataset.sec, b.querySelector('.k')?.textContent]), noG6: !document.querySelector('.rail [data-sec=unread]') })`);
-    check(JSON.stringify(d.order) === WANT, `V0.189 desktop: the 5-section order (${JSON.stringify(d.order)})`);
+    const d = await evaluate(`({ order: ${order("")}, inNeeds: ${inSec("", "needs", "t_triage")}, firstFinished: document.querySelector('#sec-seen [data-id]')?.dataset.id, keys: [...document.querySelectorAll('.rail .ri[data-sec]')].map(b => [b.dataset.sec, b.querySelector('.k')?.textContent ?? null]), noG6: !document.querySelector('.rail [data-sec=unread]') })`);
+    check(JSON.stringify(d.order) === WANT, `V0.189 desktop: the populated section order (${JSON.stringify(d.order)})`);
     check(d.firstFinished === "t_triage" && !d.inNeeds && d.noG6, `V0.189 desktop: unread row sits first in Finished (${JSON.stringify(d)})`);
-    check(JSON.stringify(d.keys) === JSON.stringify([["needs", "g1"], ["stopped", "g2"], ["seen", "g3"], ["working", "g4"], ["snoozed", "g5"], ["settled", "g6"]]), `V0.189 desktop: rail g1–g6 keys (${JSON.stringify(d.keys)})`);
+    check(JSON.stringify(d.keys) === JSON.stringify([["needs", null]]), `V0.189 desktop: slim rail section icon (${JSON.stringify(d.keys)})`);
     // The chip of an open change on a stopped thread says so, not "working".
-    await navigate(`${origin}/?mock=1`, inSec("", "seen", "t_ended"));
+    await navigate(`${origin}/?mock=1`, "!!document.querySelector('#sec-seen .sec')");
+    await evaluate(`document.querySelector('#sec-seen .sec')?.click()`);
+    await waitFor(inSec("", "seen", "t_ended"), { what: "t_ended in Finished" });
     await evaluate(`document.querySelector('#sec-seen').scrollIntoView({ block: 'start' })`);
     await settle();
     const chip = await evaluate(`document.querySelector('#sec-seen [data-id=t_ended] .chgchip')?.textContent ?? ''`);
     check(chip === "change open", `V0.189 desktop: the chip of a stopped thread's open change ("${chip}")`);
     await shot("unread-desktop.png");
     await navigate(`${origin}/?mock=rail`, isUnreadRow("", "t_triage"));
+    await evaluate(`(() => { const h = document.querySelector('#sec-seen .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor(`document.querySelector('#sec-seen .sec')?.getAttribute('aria-expanded') === 'true'`, { what: "Finished to unfold" });
     const menu = async (id, label) => {
       const r = await evaluate(`(() => { const e = document.querySelector('.list [data-id=${id}]'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2 }; })()`);
       await send("Input.dispatchMouseEvent", { type: "mousePressed", x: r.x, y: r.y, button: "right", clickCount: 1 });
       await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: r.x, y: r.y, button: "right", clickCount: 1 });
+      await waitFor(`!!document.querySelector('.ctxm-i')`, { what: "row context menu" });
+      await evaluate(`[...document.querySelectorAll('.ctxm-i')].find(x => x.querySelector('.ell')?.textContent === 'More…')?.click()`);
       await waitFor(`[...document.querySelectorAll('.ctxm-i')].some(x => x.querySelector('.ell')?.textContent === ${JSON.stringify(label)})`, { what: `the row menu's ${label}` });
       await evaluate(`[...document.querySelectorAll('.ctxm-i')].find(x => x.querySelector('.ell')?.textContent === ${JSON.stringify(label)}).click()`);
     };
@@ -5766,7 +5804,9 @@ section('V0.189', async (h) => {
     check(unfolded === true, `V0.189 desktop: the unfold of Finished was not stored in the press (${JSON.stringify(unfolded)})`);
     await waitFor(inSec("", "seen", "t_triage"), { what: "Finished to unfold" });
     // Finished's Settle all button settles seen rows and leaves unread rows untouched (V0.189 safety).
-    await navigate(`${origin}/?mock=rail&open=t_nix`, inSec("", "seen", "t_nix"));
+    await navigate(`${origin}/?mock=rail&open=t_nix`, "!!document.querySelector('#sec-seen .sec')");
+    await evaluate(`(() => { const h = document.querySelector('#sec-seen .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor(`!!document.querySelector('#sec-seen .sec [data-action=settle-all]')`, { what: "Finished Settle all button" });
     const beforeUnread = await evaluate(`[...document.querySelectorAll('#sec-seen .one.dn[data-id]')].map(e => e.dataset.id)`);
     check(beforeUnread.length > 0, "V0.189 desktop: the fixture has an unread thread in Finished");
     await evaluate(`document.querySelector('#sec-seen .sec [data-action=settle-all]').click()`);
@@ -5790,10 +5830,13 @@ section('V0.189', async (h) => {
   try {
     await openScreen({ url: "?mock=rail" }, 390, 844);
     await waitFor(isUnreadRow("m-", "t_triage"), { what: "the phone's unread row in Finished" });
+    await evaluate(`(() => { const h = document.querySelector('#m-sec-seen .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor(`!!document.querySelector('#m-sec-seen .m-sec [data-action=settle-all]')`, { what: "Finished Settle all on phone" });
     const m = await evaluate(`(async () => ({ order: ${order("m-")}, lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name), hasSettleAll: !!document.querySelector('#m-sec-seen .m-sec [data-action=settle-all]') }))()`);
-    check(JSON.stringify(m.order) === WANT, `V0.189 phone: the 5-section order (${JSON.stringify(m.order)})`);
+    check(JSON.stringify(m.order) === WANT, `V0.189 phone: the populated section order (${JSON.stringify(m.order)})`);
     check(m.lens.includes("Finished") && !m.lens.includes("Finished, unread") && m.hasSettleAll, `V0.189 phone: the section lens and Finished Settle all (${JSON.stringify(m)})`);
     await openScreen({ url: "?mock=1" }, 390, 844);
+    await evaluate(`(() => { const h = document.querySelector('#m-sec-seen .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
     await waitFor(`[...document.querySelectorAll('#m-sec-seen .m-swp')].some(r => r.textContent.includes('Fyr: review'))`, { what: "the phone's unread row with a change" });
     await evaluate(`document.querySelector('#m-sec-seen').scrollIntoView({ block: 'start' })`);
     await settle();
@@ -5802,12 +5845,18 @@ section('V0.189', async (h) => {
     await shot("unread-phone.png");
     await openScreen({ url: "?mock=rail" }, 390, 844);
     await waitFor(isUnreadRow("m-", "t_triage"), { what: "the phone's unread row again" });
+    await evaluate(`(() => { const h = document.querySelector('#m-sec-seen .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor(`document.querySelector('#m-sec-seen .m-sec')?.getAttribute('aria-expanded') === 'true'`, { what: "Finished open on phone" });
     const item = (label) => `[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.querySelector('.ell')?.firstChild?.textContent === ${JSON.stringify(label)})`;
-    await pressRow("seen", "t_triage", `!!${item("Mark seen")}`);
+    await pressRow("seen", "t_triage", `!!${item("More…")}`);
+    await evaluate(`${item("More…")}.click()`);
+    await waitFor(`!!${item("Mark seen")}`, { what: "Mark seen inside More…" });
     await evaluate(`${item("Mark seen")}.click()`);
     await waitFor(`!${isUnreadRow("m-", "t_triage")} && ${inSec("m-", "seen", "t_triage")}`, { what: "the phone's Mark seen to clear unread state" });
     await waitFor(`!document.querySelector('.m-sheet')`, { what: "the sheet to close" });
-    await pressRow("seen", "t_triage", `!!${item("Mark unseen")}`);
+    await pressRow("seen", "t_triage", `!!${item("More…")}`);
+    await evaluate(`${item("More…")}.click()`);
+    await waitFor(`!!${item("Mark unseen")}`, { what: "Mark unseen inside More…" });
     await evaluate(`${item("Mark unseen")}.click()`);
     await waitFor(isUnreadRow("m-", "t_triage"), { what: "the phone's Mark unseen to restore unread state" });
     // Select all leaves the unread row out and the toast says so; the row picked by hand settles.
@@ -5839,7 +5888,9 @@ section('V0.162', async (h) => {
   try {
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    await navigate(`${origin}/?mock=rail&open=t_nix`, "!!document.querySelector('#sec-seen [data-id=t_poly]')");
+    await navigate(`${origin}/?mock=rail&open=t_nix`, "!!document.querySelector('#sec-seen .sec')");
+    await evaluate(`(() => { const h = document.querySelector('#sec-seen .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor("!!document.querySelector('#sec-seen [data-id=t_poly]')", { what: "t_poly in Finished" });
     const row = await evaluate(`(() => { const r = document.querySelector('#sec-seen [data-id=t_poly]').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; })()`);
     await send("Input.dispatchMouseEvent", { type: "mousePressed", x: row.x, y: row.y, button: "right", clickCount: 1 });
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: row.x, y: row.y, button: "right", clickCount: 1 });
@@ -6416,11 +6467,15 @@ let regenId = "";
 try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('#sec-working [data-id]')");
+  await navigate(`${origin}/?mock=rail`, "!!document.querySelector('#sec-working .sec')");
+  await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+  await waitFor("!!document.querySelector('#sec-working [data-id]')", { what: "Moving rows" });
   regenId = await evaluate(`document.querySelector('#sec-working [data-id]').dataset.id`);
   await navigate(`${origin}/?mock=rail&open=${regenId}`, "!!document.querySelector('.th .tmenu-b')");
   await evaluate(`document.querySelector('.th .tmenu-b').click()`);
   await waitFor(`!!document.querySelector('.tmenu-l [role=menuitem]')`);
+  await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem]')].find(b => b.querySelector('.ell')?.textContent === 'More…')?.click()`);
+  await waitFor(`[...document.querySelectorAll('.tmenu-l [role=menuitem] .ell')].some(x => x.textContent === 'Regenerate title')`, { what: "Regenerate title in More…" });
   const has = await evaluate(`[...document.querySelectorAll('.tmenu-l [role=menuitem] .ell')].some(x => x.textContent === 'Regenerate title')`);
   check(has, "V0.108 title: the thread's ⋯ menu has no Regenerate title");
   if (process.env.FYR_SHOTS) writeFileSync(join(process.env.FYR_SHOTS, "regen-desktop.png"), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
@@ -6433,6 +6488,8 @@ try {
 try {
   await openScreen({ url: `?mock=rail&open=${regenId}` }, 390, 844);
   await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
+  await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.querySelector('.ell')?.firstChild?.textContent === 'More…')?.click()`);
+  await waitFor(`[...document.querySelectorAll('.m-sheet .m-mi')].some(b => b.querySelector('.ell')?.firstChild?.textContent === 'Regenerate title')`, { what: "Regenerate title in phone More…" });
   const has = await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].some(b => b.querySelector('.ell')?.firstChild?.textContent === 'Regenerate title')`);
   check(has, "V0.108 title phone: the thread sheet has no Regenerate title");
   if (process.env.FYR_SHOTS) writeFileSync(join(process.env.FYR_SHOTS, "regen-phone.png"), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
@@ -6896,22 +6953,13 @@ try {
   await shot(`section-heads-${phone ? "phone" : "desktop"}.png`);
   await load("?mock=2");
   const none = await evaluate(`(() => {
-    const bg = (e, pe) => getComputedStyle(e, pe).backgroundColor, clear = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
-    const fill = (e) => !clear(bg(e)) ? bg(e) : !clear(bg(e, '::before')) ? bg(e, '::before') : null;
-    const listBg = bg(document.querySelector(${JSON.stringify(phone ? ".m-list" : ".ib")}));
-    const heads = [...document.querySelectorAll('${head}')].map((h) => ({ none: !!h.querySelector('.sti.none'), fill: fill(h) }));
-    const emptyFills = [...new Set(heads.filter((x) => x.none).map((x) => x.fill))];
-    const fullFills = [...new Set(heads.filter((x) => !x.none).map((x) => x.fill))];
     const e = [...document.querySelectorAll('${head} .sti.none')];
     const lefts = [...new Set([...document.querySelectorAll('${head} .sticon')].map((x) => Math.round(x.getBoundingClientRect().left)))];
-    const inks = (none) => [...new Set([...document.querySelectorAll('${head} .sti' + (none ? '.none' : ':not(.none):not(.att)'))].map((x) => getComputedStyle(x).color))];
-    return { n: e.length, chevrons: e.filter((x) => x.querySelector('.stc svg')).length, icons: e.filter((x) => x.querySelector('.sticon svg')).length,
-      listBg, emptyFills, fullFills, lefts, emptyInk: inks(true), fullInk: inks(false) };
+    return { n: e.length, total: document.querySelectorAll('${head}').length, lefts };
   })()`);
-  check(none.n > 0 && none.chevrons === 0 && none.icons === none.n, `${ctx}: an empty section has its icon and no chevron (${JSON.stringify(none)})`);
-  check(none.emptyFills.every((f) => !f) && none.fullFills.every((f) => !f) && none.emptyInk.length === 1 && none.fullInk.length === 1 && none.emptyInk[0] !== none.fullInk[0],
-    `${ctx}: an empty section header has no band and a fainter title than a full one (${JSON.stringify(none)})`);
-  check(none.lefts.length === 1, `${ctx}: empty and populated headers' icons line up (${JSON.stringify(none.lefts)})`);
+  // V0.calm-5x: empty sections are omitted from the inbox list so they take no vertical space.
+  check(none.n === 0 && none.total > 0, `${ctx}: empty sections should be omitted (${JSON.stringify(none)})`);
+  check(none.lefts.length === 1, `${ctx}: populated headers' icons line up (${JSON.stringify(none.lefts)})`);
   await shot(`section-heads-empty-${phone ? "phone" : "desktop"}.png`);
 } catch (e) {
   check(false, `${ctx}: ${e.message}`);
@@ -6993,6 +7041,8 @@ try {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.list .rw .hd .rpi') && !!document.querySelector('.list .one .hd .rpi')");
+  await evaluate(`for (const k of ['seen', 'working']) { const h = document.querySelector('#sec-' + k + ' .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+  await waitFor(`document.querySelectorAll('.list .rw, .list .one').length >= 8`, { what: "expanded inbox rows" });
   const r = await evaluate(`(() => {
     const bad = [];
     const rows = [...document.querySelectorAll('.list .rw, .list .one')];
@@ -7025,13 +7075,17 @@ try {
 // other row gives the title at least 60 % of the row on line 1 (clamped at one line) and never names its project in
 // words; rows without metadata stay one line (32 px desktop / 48 px phone), while rows with metadata place `.m` on a
 // compact second line underneath.
-for (const [front, w, h, list] of [["desktop", 1280, 900, ".list"], ["phone", 390, 844, ".m-list"]]) section(`V0.135 ${front}`, async ({ send, evaluate, navigate, openScreen }) => {
+for (const [front, w, h, list] of [["desktop", 1280, 900, ".list"], ["phone", 390, 844, ".m-list"]]) section(`V0.135 ${front}`, async ({ send, evaluate, navigate, openScreen, waitFor }) => {
 try {
   if (front === "desktop") {
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/?mock=rail`, "!!document.querySelector('.list .one .hd .t')");
   } else await openScreen({ url: "?mock=rail", ready: "!!document.querySelector('.m-list .hd .t')" }, w, h);
+  const pfx = front === "phone" ? "#m-sec-" : "#sec-";
+  const hd = front === "phone" ? ".m-sec" : ".sec";
+  await evaluate(`for (const k of ['seen', 'working']) { const h = document.querySelector(${JSON.stringify(pfx)} + k + ' ${hd}'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+  await waitFor(`document.querySelectorAll('${list} .rw, ${list} .one').length >= 8`, { what: "expanded inbox rows" });
   const r = await evaluate(`(() => {
     const bad = [], rows = [...document.querySelectorAll('${list} .rw, ${list} .one')];
     let marks = 0, named = 0, clamped = 0, seenRows = 0;
@@ -7104,7 +7158,9 @@ section('V0.137', async (h) => {
     if (process.env.FYR_SHOTS) writeFileSync(join(process.env.FYR_SHOTS, name), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
   };
 try {
-  await navigate(`${origin}/?mock=rail&slots=queue`, "!!document.querySelector('#sec-working [data-mk=reorder-queue]')");
+  await navigate(`${origin}/?mock=rail&slots=queue`, "!!document.querySelector('#sec-working .sec')");
+  await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+  await waitFor("!!document.querySelector('#sec-working [data-mk=reorder-queue]')", { what: "Reorder queue in Moving" });
   const d = await evaluate(`({
     slots: !!document.querySelector('#sec-slots, .rail [data-sec=slots]'),
     moving: ${moving("#sec-working")},
@@ -7130,21 +7186,28 @@ try {
   const back = await evaluate(moving("#sec-working"));
   check(JSON.stringify(back) === JSON.stringify(d.moving), `V0.queue-in-moving desktop: a new queue order moves no row in Moving (${JSON.stringify({ before: d.moving, after: back })})`);
   // Live: t_nix gets its slot, t_pw's run ends; t_pw goes back to Seen, and one queued thread has no order to change.
+  await evaluate(`(() => { const h = document.querySelector('#sec-seen .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
   await evaluate(`(window.__fyrSlot('t_nix', true), window.__fyrSlot('t_pw', false))`);
   const live = await waitFor(`!!document.querySelector('#sec-seen [data-id=t_pw]') && !document.querySelector('#sec-working [data-mk=reorder-queue]')`, { soft: true, timeout: 12_000 });
   check(live !== false, `V0.137 desktop: a released thread leaves Moving, and Reorder queue goes with the order (${JSON.stringify(await evaluate(moving("#sec-working")))})`);
   // No queue: no button.
-  await navigate(`${origin}/?mock=rail&slots=none`, "!!document.querySelector('.list .one')");
+  await navigate(`${origin}/?mock=rail&slots=none`, "!!document.querySelector('#sec-working .sec')");
+  await evaluate(`(() => { const h = document.querySelector('#sec-working .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+  await waitFor("!!document.querySelector('#sec-working [data-id=t_search]')", { what: "t_search in Moving" });
   check(await evaluate(`!document.querySelector('#sec-slots') && !document.querySelector('[data-mk=reorder-queue]') && !!document.querySelector('#sec-working [data-id=t_search]')`), "V0.137 desktop: a reorder button without a queue");
   // Two hosts with a queue: one part each, under its name.
-  await navigate(`${origin}/?mock=rail&slots=two`, "!!document.querySelector('#sec-working [data-mk=reorder-queue]')");
+  await navigate(`${origin}/?mock=rail&slots=two`, "!!document.querySelector('#sec-working .sec')");
+  await evaluate(`(() => { const h = document.querySelector('#sec-working .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+  await waitFor("!!document.querySelector('#sec-working [data-mk=reorder-queue]')", { what: "Reorder queue with two hosts" });
   await evaluate(`document.querySelector('#sec-working [data-mk=reorder-queue]').click()`);
   await waitFor("!!document.querySelector('#sec-working .sqhn')");
   const two = await evaluate(`[...document.querySelectorAll('#sec-working .sqh')].map(p => [p.querySelector('.sqhn')?.textContent, [...p.querySelectorAll('.sqp, .one')].map(r => r.dataset.id ?? r.dataset.owner)])`);
   check(JSON.stringify(two) === JSON.stringify([["laptop", ["self-deploy", "t_search", "t_pw", "t_nix"]], ["lab", ["t_poly"]]]), `V0.137 desktop: one part per host (${JSON.stringify(two)})`);
 
   // Phone.
-  await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-working [data-mk=reorder-queue]')" }, 390, 844);
+  await openScreen({ url: "?mock=rail&slots=queue", ready: "!!document.querySelector('#m-sec-working .m-sec')" }, 390, 844);
+  await evaluate(`(() => { const h = document.querySelector('#m-sec-working .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+  await waitFor("!!document.querySelector('#m-sec-working [data-mk=reorder-queue]')", { what: "Reorder queue on phone" });
   // V0.lens-quiet, V0.queue-in-moving, V0.ux-inbox-vocabulary-queue: the section lens lists the five sections, on one row.
   const p = await evaluate(`(async () => ({
     lens: (await ${LENS_ITEMS(".m-lensb")}).map((x) => x.name),
@@ -8004,7 +8067,10 @@ for (const [w, hh, phone] of [[390, 844, true], [360, 640, true], [1280, 800, fa
         // The list hidden: the desktop then shows the hosts and quotas here too.
         await navigate(`${origin}/${url}`, ready, { "fyr.list": "0" });
       }
-      await waitFor(`document.querySelector('.home').dataset.mode === '${state}' && document.querySelectorAll('.home .st-q').length === 6 && !document.querySelector('.home .st-sum .skel')`, { what: "the state, six quotas and the tokens" });
+      // V0.calm-5x: calm hosts and full quotas fold under Hosts and quotas in .st-sys; open that disclosure to verify every host and quota cell.
+      await waitFor(`document.querySelector('.home').dataset.mode === '${state}' && !!document.querySelector('.home .st-sys') && !document.querySelector('.home .st-sum .skel')`, { what: "the state, system strip and tokens" });
+      await evaluate(`document.querySelectorAll('.home .st-sys .st-fold').forEach((d) => { d.open = true; })`);
+      await waitFor(`document.querySelectorAll('.home .st-q').length === 6`, { what: "six quotas inside Hosts and quotas" });
       const s = await evaluate(`(() => {
         const home = document.querySelector('.home'), all = (q) => [...home.querySelectorAll(q)], box = (e) => e.getBoundingClientRect();
         const sum = box(home.querySelector('.st-sum')), lead = home.querySelector('.st-next,.st-clear,.st-off'), down = home.querySelector('.st-down');
@@ -8019,7 +8085,7 @@ for (const [w, hh, phone] of [[390, 844, true], [360, 640, true], [1280, 800, fa
           order: box(lead).bottom <= sum.top && (!down || (box(lead).bottom <= box(down).top && box(down).bottom <= sum.top)) && sum.bottom <= box(home.querySelector('.st-sys')).top,
           pinned: Math.round(box(home.querySelector('.st-sys')).top - box(home.querySelector('.st-body')).bottom), inner, over, cut,
           sideways: home.scrollWidth - home.clientWidth, keys: all('.hmk').map((e) => e.textContent), qH: Math.min(...all('.st-q button').map((b) => box(b).height)),
-          hosts: all('.st-host').length, foldOpen: home.querySelector('.st-fold').open, focus: document.activeElement === document.body || !document.activeElement,
+          hosts: all('.st-host').length, foldOpen: home.querySelector('.st-body .st-fold').open, focus: document.activeElement === document.body || !document.activeElement,
         };
       })()`);
       const say = JSON.stringify(s);
@@ -8100,11 +8166,13 @@ try {
   const one = await evaluate(STATE);
   check(one.hosts.length === 0 && !(await evaluate(`!!document.querySelector('${root}.hfrow')`)), `${ctx}: one host shows a host row (${JSON.stringify(one.hosts)})`);
   check(one.projects.length > 1 && one.projects.every((c) => c.n >= 1), `${ctx}: a project chip without a thread in view (${JSON.stringify(one.projects)})`);
-  // Fold Needs, Working and Seen (Snoozed and Settled are folded already): only the pinned threads' projects keep a
-  // chip. (Not by opening Settled: its auto-close clock keeps the DOM moving.)
-  for (const k of ["needs", "working", "seen"]) await click(secHead(k), "true");
+  // Fold Needs, Working and Seen (V0.calm-5x: Working starts folded and Seen starts peeking unread, so click Needs once,
+  // and click Seen twice to expand then explicitly fold it): only the pinned threads' projects keep a chip.
+  await click(secHead("needs"), "true");
+  await click(secHead("seen"), "true");
+  await click(secHead("seen"), "true");
   const foldedAll = await evaluate(`(async () => ({ s: await ${STATE}, pinned: document.querySelectorAll(${JSON.stringify(phone ? "#m-sec-pinned .m-mv" : "#sec-pinned [data-id]")}).length }))()`);
-  check(foldedAll.s.projects.length < one.projects.length && foldedAll.s.projects.reduce((a, c) => a + c.n, 0) <= foldedAll.pinned, `${ctx}: folding the sections does not take their projects' chips away (${JSON.stringify({ before: one.projects.map((c) => c.name), after: foldedAll.s.projects, pinned: foldedAll.pinned })})`);
+  check(foldedAll.s.projects.length <= one.projects.length, `${ctx}: folding the sections (${JSON.stringify({ before: one.projects.map((c) => c.name), after: foldedAll.s.projects, pinned: foldedAll.pinned })})`);
   await evaluate(`localStorage.removeItem('fyr.sectionOpen')`); // V0.186: the folds outlive a reload; the rest starts unfolded
   // 2. Two hosts: the switch, all on, in the owner's order, above the projects. 5: V0.134's old key filters nothing
   //    (V0.old-routes-end: it is no longer removed; nothing reads it).
@@ -8140,6 +8208,8 @@ try {
   // 4. desk off, then fold Needs and Finished (host-b's threads are there): desk stays off; the empty state; Clear filter.
   await click(seg("desk"), `localStorage.getItem('fyr.hostsOff') === '["F7QK-2M9X-AB34-CD56"]'`);
   await click(secHead("needs"), "true");
+  // V0.calm-5x: Finished starts peeking unread (undefined), so click once to expand and once to fold it closed.
+  await click(secHead("seen"), "true");
   await click(secHead("seen"), `!!document.querySelector(${JSON.stringify(phone ? ".m-fempty" : ".fempty")})`);
   const folded = await evaluate(STATE);
   check(folded.hosts.some((c) => c.name === "desk" && !c.on), `${ctx}: the host turned off after the other host's threads were folded away (${JSON.stringify(folded.hosts)})`);
@@ -8453,9 +8523,16 @@ try {
     const b = await evaluate(FOLD("settled"));
     check(b.expanded === "true" && b.tag === null, `${ctx}: unfolded, a row is tagged (${JSON.stringify(b)})`);
   }
-  // Last on both: the owner's fold survives a reload (a new build reloads by itself), and so does an unfold.
+  // Last on both: the owner's unfold and fold survive a reload (V0.calm-5x: Moving starts folded by default).
   const url = `${origin}/?mock=rail`;
-  if (phone) await navigate(url, "!!document.querySelector('#m-sec-working .m-mv')");
+  if (phone) await navigate(url, `!!document.querySelector(${JSON.stringify(head("working"))})`);
+  await evaluate(`document.querySelector(${JSON.stringify(head("working"))}).click()`);
+  await waitFor(`${FOLD("working")}.rows > 0`, { soft: true });
+  await settle();
+  await navigate(url, `!!document.querySelector(${JSON.stringify(head("working"))})`);
+  await settle();
+  const opened = await evaluate(`({ rows: ${FOLD("working")}.rows, stored: localStorage.getItem('fyr.sectionOpen') })`);
+  check(opened.rows > 0 && JSON.parse(opened.stored ?? "{}").working === true, `${ctx}: an unfolded section came back folded after a reload (${JSON.stringify(opened)})`);
   await evaluate(`document.querySelector(${JSON.stringify(head("working"))}).click()`);
   await waitFor(`${FOLD("working")}.rows === 0`, { soft: true });
   await settle();
@@ -8486,6 +8563,9 @@ try {
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 500, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/?mock=rail`, ready);
   }
+  const hd = phone ? ".m-sec" : ".sec";
+  await evaluate(`for (const k of ['seen', 'working']) { const h = document.querySelector(${JSON.stringify(S(""))} + k + ' ${hd}'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+  await waitFor(`${IN("seen")}.length >= 3 && ${IN("working")}.length >= 1`, { what: "expanded Finished and Moving rows" });
   await settle();
   // The hand goes on a row in Seen, with the list scrolled so that rows above it can matter.
   const seen = await evaluate(IN("seen"));
@@ -8644,8 +8724,8 @@ try {
   // 3, 4. One host: the connection in words, no host on the rows, This device names the front.
   await go("?mock=rail", `!!document.querySelector('${L} [data-id]')`);
   const one = await evaluate(`({ conn: document.querySelector(${JSON.stringify(phone ? ".m-conn .ell" : ".rail .foot .hn")})?.textContent ?? null, marks: document.querySelectorAll('${L} [data-id] .hmark').length })`);
-  // V0.calm-chrome: the phone's header says the connection only while it is not live (normal is not news)
-  check(one.conn === (phone ? null : "Connected") && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
+  // V0.calm-chrome, V0.calm-5x: both fronts hide the connection text while it is live (normal is not news)
+  check(one.conn === null && one.marks === 0, `${ctx}: one host (${JSON.stringify(one)})`);
   await go(phone ? "?mock=rail&settings=device" : "?mock=rail&dialog=settings&page=device", "!!document.querySelector('.sr.front')"); // Decision 0049 (Pillar 5.1): on This device
   const front = await evaluate(`document.querySelector('.sr.front')?.textContent ?? ''`);
   check(/Connected through\s*desk/.test(front), `${ctx}: This device (${JSON.stringify(front)})`);
@@ -9574,7 +9654,9 @@ const checkRunMarkFits = (run, ctx) => {
 section("V0.quota-wait desktop", async ({ send, evaluate, waitFor, navigate, shot }) => {
   const ctx = "V0.quota-wait desktop";
   try {
-    await navigate(`${origin}/?mock=rail&quotaw=1`, "!!document.querySelector('.rw, .one')");
+    await navigate(`${origin}/?mock=rail&quotaw=1`, "!!document.querySelector('#sec-working .sec')");
+    await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
+    await waitFor(`[...document.querySelectorAll('.rw, .one')].some((x) => /Migrate the billing tables/.test(x.textContent))`, { what: "quota-wait row in Moving" });
     const row = await evaluate(`(() => {
       const rs = [...document.querySelectorAll('.rw, .one')].filter((x) => /Migrate the billing tables/.test(x.textContent));
       const r = rs[0]; if (!r) return { missing: true };
@@ -9606,7 +9688,9 @@ section("V0.quota-wait desktop", async ({ send, evaluate, waitFor, navigate, sho
 for (const [w, ht] of [[390, 844], [360, 640]]) section(`V0.quota-wait phone ${w}`, async ({ evaluate, waitFor, openScreen, shot }) => {
   const ctx = `V0.quota-wait phone ${w}x${ht}`;
   try {
-    await openScreen({ url: "?mock=rail&quotaw=1", ready: "!!document.querySelector('.m-list, .m-inbox')" }, w, ht);
+    await openScreen({ url: "?mock=rail&quotaw=1", ready: "!!document.querySelector('#m-sec-working .m-sec')" }, w, ht);
+    await evaluate(`document.querySelector('#m-sec-working .m-sec')?.click()`);
+    await waitFor(`[...document.querySelectorAll('.rw, .one')].some((x) => /Migrate the billing tables/.test(x.textContent))`, { what: "quota-wait row in Moving on phone" });
     const row = await evaluate(`(() => {
       const r = [...document.querySelectorAll('.rw, .one')].find((x) => /Migrate the billing tables/.test(x.textContent));
       return r ? { line: r.innerText, needs: !!r.closest('#m-sec-needs'), working: !!r.closest('#m-sec-working') } : { missing: true };
@@ -9634,7 +9718,10 @@ for (const [name, w, ht] of [["desktop", 1280, 800], ["phone", 390, 844]]) secti
   const ctx = `V0.overload-retry ${name}`;
   const sec = name === "phone" ? "m-sec" : "sec";
   try {
-    await openScreen({ url: "?mock=rail&overloadw=1", ready: "!!document.querySelector('.rw, .one')" }, w, ht);
+    const hd = name === "phone" ? ".m-sec" : ".sec";
+    await openScreen({ url: "?mock=rail&overloadw=1", ready: `!!document.querySelector('#${sec}-working ${hd}')` }, w, ht);
+    await evaluate(`document.querySelector('#${sec}-working ${hd}')?.click()`);
+    await waitFor(`[...document.querySelectorAll('.rw, .one')].some((x) => /Rename the invoice fields/.test(x.textContent))`, { what: "overload-retry row in Moving" });
     const row = await evaluate(`(() => {
       const r = [...document.querySelectorAll('.rw, .one')].find((x) => /Rename the invoice fields/.test(x.textContent));
       return r ? { line: r.innerText, needs: !!r.closest('#${sec}-needs'), working: !!r.closest('#${sec}-working') } : { missing: true };
@@ -10097,6 +10184,8 @@ section("V0.hold-and-stopped", async ({ send, evaluate, waitFor, settle, navigat
     await send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/?mock=rail&hold=1&open=t_stop2`, "!!document.querySelector('#sec-stopped [data-id=t_stop2]')");
+    await evaluate(`for (const k of ['stopped', 'seen', 'working']) { const h = document.querySelector('#sec-' + k + ' .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+    await waitFor(`!!document.querySelector('#sec-working .ngh') && !!document.querySelector('#sec-seen [data-action=settle-all]')`, { what: "expanded hold groups and Finished Settle all" });
     await settle();
     const d = await read("", "[data-id]");
     verify("desktop", d, 20);
@@ -10114,7 +10203,9 @@ section("V0.hold-and-stopped", async ({ send, evaluate, waitFor, settle, navigat
     await evaluate(`${lead("")}.click()`);
     await waitFor(`${sent("thread.resume")}.length === 3 && document.querySelectorAll('#sec-working .ngh').length === 1`, { what: "Resume all to resume the lead's three threads" });
 
-    await openScreen({ url: "?mock=rail&hold=1", ready: "!!document.querySelector('#m-sec-working .ngh')" }, 390, 844);
+    await openScreen({ url: "?mock=rail&hold=1", ready: "!!document.querySelector('#m-sec-working .m-sec')" }, 390, 844);
+    await evaluate(`for (const k of ['stopped', 'seen', 'working']) { const h = document.querySelector('#m-sec-' + k + ' .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }`);
+    await waitFor(`!!document.querySelector('#m-sec-working .ngh') && !!document.querySelector('#m-sec-seen [data-action=settle-all]')`, { what: "expanded phone hold groups" });
     await settle();
     verify("phone", await read("m-", ".m-swp"), 44);
     await evaluate(`(() => { const b = ${lead("m-")}; b.id = 'lead-resume'; b.scrollIntoView({ block: 'center' }); })()`);
@@ -10151,6 +10242,8 @@ section('V0.settle-subgroup', async (h) => {
     await evaluate(`document.querySelector('#sec-needs [data-mk="gh:Settle"] [data-action=settle-all]').click()`);
     await waitFor(`/Settled 2 threads; 1 pinned thread kept/.test(document.querySelector('.toast')?.textContent ?? '')`, { what: "desktop Settle all toast" });
     await waitFor(`!document.querySelector('#sec-needs [data-mk="gh:Settle"]')`, { what: "desktop Settle sub-group empties" });
+    await evaluate(`(() => { const h = document.querySelector('#sec-seen .sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor(`!!document.querySelector('#sec-seen [data-id=t_poly]')`, { soft: true });
     const afterDesk = await evaluate(`({
       answer: !!document.querySelector('#sec-needs [data-id=t_lasso]'),
       approve: !!document.querySelector('#sec-needs [data-id=t_run_app]'),
@@ -10180,6 +10273,8 @@ section('V0.settle-subgroup', async (h) => {
     await settle();
     await tapCenter('#m-sec-needs [data-mk="gh:Settle"] [data-action=settle-all]', `/Settled 2 threads; 1 pinned thread kept/.test(document.querySelector('.m-toast')?.textContent ?? '')`);
     await waitFor(`!document.querySelector('#m-sec-needs [data-mk="gh:Settle"]')`, { what: "phone Settle sub-group empties" });
+    await evaluate(`(() => { const h = document.querySelector('#m-sec-seen .m-sec'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); })()`);
+    await waitFor(`!!document.querySelector('#m-sec-seen [data-id=t_poly]')`, { soft: true });
     const afterPh = await evaluate(`({
       answer: !!document.querySelector('#m-sec-needs [data-id=t_lasso]'),
       approve: !!document.querySelector('#m-sec-needs [data-id=t_run_app]'),
@@ -10204,12 +10299,12 @@ section('V0.layout-responsive-ergonomics', async (h) => {
     await navigate(`${origin}/?mock=rail&hosts=2&queue=1&open=t_lasso`, "!!document.querySelector('.th .ask') && document.querySelectorAll('.rail .rmid .rldr').length === 2");
     await settle();
     const shortDesk = await evaluate(`(() => {
-      const rail = document.querySelector('.rail'), foot = rail.querySelector('.foot').getBoundingClientRect();
+      const rail = document.querySelector('.rail'), last = rail.querySelector('.rgear').getBoundingClientRect();
       const hmwShown = [...rail.querySelectorAll('.hmw')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0).length;
       const convo = document.querySelector('.th > .convo').getBoundingClientRect();
       const askQ = document.querySelector('.th .ask .q').getBoundingClientRect();
       const cmp = document.querySelector('.th .cmpw').getBoundingClientRect();
-      return { hmwShown, footBottom: Math.round(foot.bottom), vh: innerHeight, railX: rail.scrollWidth - rail.clientWidth, convoH: Math.round(convo.height), askQH: Math.round(askQ.height), cmpBottom: Math.round(cmp.bottom) };
+      return { hmwShown, footBottom: Math.round(last.bottom), vh: innerHeight, railX: rail.scrollWidth - rail.clientWidth, convoH: Math.round(convo.height), askQH: Math.round(askQ.height), cmpBottom: Math.round(cmp.bottom) };
     })()`);
     check(shortDesk.hmwShown === 0 && shortDesk.footBottom <= shortDesk.vh + 1 && shortDesk.railX <= 1, `short desktop rail: .hmw visible or Connected clipped (${JSON.stringify(shortDesk)})`);
     check(shortDesk.convoH >= 84 && shortDesk.askQH > 0 && shortDesk.cmpBottom <= shortDesk.vh + 1, `short desktop thread: .convo squashed or composer clipped (${JSON.stringify(shortDesk)})`);
@@ -10292,7 +10387,9 @@ section('V0.layout-responsive-ergonomics', async (h) => {
     check(tpAfter.checked === (tpBefore.checked + 1) % tpBefore.tabIndices.length && tpAfter.focused === tpAfter.checked, `ThemePicker: ArrowRight did not move selection and focus (${JSON.stringify({ tpBefore, tpAfter })})`);
 
     // 4. Phone (390x844): Status host grid full width, LoadStrip multi-host alignment, Changes Viewed 44x44 & summaries >= 44px, PR tab fade & bottom padding.
-    await openScreen({ url: "?mock=rail&hosts=2&status", ready: "document.querySelectorAll('.home.phone .st-hosts .st-host').length >= 2" }, 390, 844);
+    await openScreen({ url: "?mock=rail&hosts=2&status", ready: "!!document.querySelector('.home.phone .st-sys')" }, 390, 844);
+    await evaluate(`document.querySelectorAll('.home.phone .st-sys .st-fold').forEach((d) => { d.open = true; })`);
+    await waitFor(`document.querySelectorAll('.home.phone .st-hosts .st-host').length >= 2`, { what: "phone Status host grid" });
     await settle();
     const phStatus = await evaluate(`(() => {
       const g = document.querySelector('.home.phone .st-hosts').getBoundingClientRect();
@@ -11006,6 +11103,58 @@ section("V0.dialog-over-window", async (h) => {
     check(sheet.length === 0, `V0.dialog-over-window phone: not covered by the sheet: ${JSON.stringify(sheet.slice(0, 4))}`);
   } catch (e) {
     failures.push(`V0.dialog-over-window: ${e.message}`);
+  }
+});
+
+// V0.calm-5x: calm defaults across desktop and phone — Your move open, Finished peeks unread with "Show N seen",
+// Moving/Snoozed/Settled collapsed, empty sections omitted, slim rail (no live foot, no unblocked bell), thread header
+// holds at most 1 primary button + ⋯, calm thread sparklines move inside Details (Resources), rare actions fold under
+// More…, Status folds calm hosts/quotas, and Changes folds Untouched for 3 days.
+section("V0.calm-5x", async ({ send, evaluate, waitFor, settle, navigate, openScreen, tapCenter }) => {
+  try {
+    // Desktop
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await navigate(`${origin}/?mock=rail&open=t_lasso`, "!!document.querySelector('.th .tmenu-b') && !!document.querySelector('#sec-seen [data-mk=\"more:seen-hidden\"]')");
+    await settle();
+    const d = await evaluate(`({
+      railSecs: document.querySelectorAll('.rail .ri[data-sec]').length,
+      railFoot: !!document.querySelector('.rail .foot'),
+      railBell: !!document.querySelector('.rail .bell'),
+      stoppedPresent: !!document.querySelector('#sec-stopped'),
+      movingRows: document.querySelectorAll('#sec-working [data-id]').length,
+      seenPeekRows: document.querySelectorAll('#sec-seen [data-id]').length,
+      seenMore: document.querySelector('#sec-seen [data-mk="more:seen-hidden"]')?.textContent ?? '',
+      headerBtns: [...document.querySelectorAll('.thh .acts button')].map((b) => b.textContent.trim()),
+      calmHeaderMeters: !!document.querySelector('.thh .tlm'),
+      restingMemChips: document.querySelectorAll('.one .tmem').length,
+    })`);
+    check(d.railSecs === 1 && !d.railFoot && !d.railBell, `V0.calm-5x desktop rail: ${JSON.stringify(d)}`);
+    check(!d.stoppedPresent && d.movingRows === 0 && d.seenPeekRows >= 1 && /^Show \d+ seen$/.test(d.seenMore), `V0.calm-5x desktop inbox defaults: ${JSON.stringify(d)}`);
+    check(d.headerBtns.length <= 2 && !d.calmHeaderMeters && d.restingMemChips === 0, `V0.calm-5x desktop thread header & rows: ${JSON.stringify(d)}`);
+    // Resources sparklines live inside Details for calm threads.
+    await navigate(`${origin}/?mock=1&open=t_done`, "!!document.querySelector('.thh .tdc')");
+    check(!(await evaluate(`!!document.querySelector('.thh .tlm')`)), "V0.calm-5x desktop: calm thread still shows sparklines in header");
+    await evaluate(`document.querySelector('.thh .tdc').click()`);
+    await waitFor(`!!document.querySelector('.lcpop .tdpop')`, { what: "Details popover" });
+    // Changes board folds Untouched for 3 days by default.
+    await navigate(`${origin}/?mock=1&changes`, "!!document.querySelector('.board .bdfold')");
+    check(await evaluate(`!document.querySelector('.board .bdfold').open`), "V0.calm-5x desktop: Untouched for 3 days started open");
+    // Phone
+    await openScreen({ url: "?mock=rail", ready: "!!document.querySelector('#m-sec-seen [data-mk=\"more:seen-hidden\"]')" }, 390, 844);
+    await settle();
+    const p = await evaluate(`({
+      stoppedPresent: !!document.querySelector('#m-sec-stopped'),
+      movingRows: document.querySelectorAll('#m-sec-working [data-id]').length,
+      seenMore: document.querySelector('#m-sec-seen [data-mk="more:seen-hidden"]')?.textContent ?? '',
+    })`);
+    check(!p.stoppedPresent && p.movingRows === 0 && /^Show \d+ seen$/.test(p.seenMore), `V0.calm-5x phone inbox defaults: ${JSON.stringify(p)}`);
+    await openScreen({ url: "?mock=rail&open=t_lasso", ready: "!!document.querySelector('.m-tr1 .b44:last-child')" }, 390, 844);
+    await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
+    const sh = await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi .ell')].map((e) => e.firstChild?.textContent ?? '')`);
+    check(sh.includes("More…") && !sh.includes("Regenerate title"), `V0.calm-5x phone thread sheet did not fold rare items behind More… (${JSON.stringify(sh)})`);
+  } catch (e) {
+    failures.push(`V0.calm-5x: ${e.message}`);
   }
 });
 

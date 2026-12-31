@@ -13,8 +13,8 @@ import type { useAppState } from "./app-state.tsx";
 import type { useThreadActions } from "./app-actions.tsx";
 import { type SendArgs } from "../features/thread/composer.tsx";
 
-export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | "route" | "setLastOpen" | "sel" | "setZone" | "setSectionOpen" | "setExpanded" | "cmds" | "limits" | "listed" | "rows" | "sec" | "guest" | "order"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
-  const { store, route, setLastOpen, sel, setZone, setSectionOpen, setExpanded, cmds, limits, listed, rows, sec, guest, order, openThread } = c;
+export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | "route" | "setLastOpen" | "sel" | "setZone" | "sectionOpen" | "setSectionOpen" | "setExpanded" | "cmds" | "limits" | "listed" | "rows" | "sec" | "guest" | "order"> & Pick<ReturnType<typeof useThreadActions>, "openThread">) {
+  const { store, route, setLastOpen, sel, setZone, sectionOpen, setSectionOpen, setExpanded, cmds, limits, listed, rows, sec, guest, order, openThread } = c;
   // ---- the thread list (V0.40): hideable, hidden by default in a narrow window ----
   const [listPrefState, setListPrefState] = useState<boolean | null>(() => listPref());
   const [winW, setWinW] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1440));
@@ -32,7 +32,8 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
   /** V0.ux-inbox-vocabulary-queue: toggling a section header or jumping from the Rail/lens uses the same persistent fold state (no auto-hide timer). */
   const toggleSection = (k: SectionKey) => {
     markListFilter(); // V0.list-motion (7): a fold changes what is shown, as a filter does
-    setSectionOpen((o) => ({ ...o, [k]: !isOpen(k, o) }));
+    const next = !isOpen(k, sectionOpen);
+    setSectionOpen((o) => ({ ...o, [k]: next }));
   };
   const nameSection = (k: SectionKey) => {
     markListFilter();
@@ -63,9 +64,9 @@ export function useThreadList(c: Pick<ReturnType<typeof useAppState>, "store" | 
   const openSection = openRow && listed[openRow] ? sectionOf(listed[openRow]) : openId && store.threads[openId] ? sectionOf(store.threads[openId]) : null;
   /* eslint-disable react-hooks/exhaustive-deps -- expands the open thread's section only when the open thread, the open section or whether it is listed changes; on every rows update it would re-expand a section the owner folded */
   useEffect(() => {
-    const k = cutSection(rows, openRow, limits);
-    if (k) (markListFilter(), setExpanded((x) => ({ ...x, [k]: true })));
-  }, [openRow, openSection, !!(openRow && listed[openRow]), limits]);
+    const k = cutSection(rows, openRow, limits, sectionOpen);
+    if (k) (markListFilter(), setExpanded((x) => (x[k] ? x : { ...x, [k]: true })));
+  }, [openRow, openSection, !!(openRow && listed[openRow]), limits, sectionOpen]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   // Keep the mark visible: when it changes, moves to another section or the pinned block, or is drawn again.
