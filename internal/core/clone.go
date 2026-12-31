@@ -129,6 +129,7 @@ func cloneConversation(cv Conversation) Conversation {
 		f.Keys = slices.Clone(f.Keys)
 		cv.Frozen = &f
 	}
+	cv.ThawedAt = cloneTimePtr(cv.ThawedAt)
 	if cv.Handover != nil {
 		h := *cv.Handover
 		h.Effort = clonePtr(h.Effort)

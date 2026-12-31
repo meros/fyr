@@ -84,6 +84,7 @@ func fullTestThread() *Thread {
 			MachineWait:       &MachineWait{Since: *testTimePtr(17), Why: "load"},
 			GateHold:          &GateHold{Since: *testTimePtr(18), Why: "short"},
 			Frozen:            &Frozen{Since: *testTimePtr(19), Why: "mem", Keys: []string{"job"}},
+			ThawedAt:          testTimePtr(19),
 			Handover:          &Handover{To: "claude-b", Model: "opus", Effort: &effort, At: *testTimePtr(20), Auto: true},
 			SlotQueued:        true,
 			ProgressAt:        testTimePtr(21),

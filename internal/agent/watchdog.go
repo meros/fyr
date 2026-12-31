@@ -37,6 +37,17 @@ func (m *Manager) guardFrozen(thread string) (bool, string) {
 	return true, t.Frozen.Why
 }
 
+// guardThawed is guardFrozen, and when the last freeze ended (zero for never).
+// Both come from one read of the thread, so a thaw between two looks is
+// always seen: a look finds the freeze or its end (V0.ack-from-thaw).
+func (m *Manager) guardThawed(thread string) (frozen bool, at time.Time) {
+	t, ok := m.host.Thread(thread)
+	if ok && t.ThawedAt != nil {
+		at = *t.ThawedAt
+	}
+	return ok && t.Frozen != nil, at
+}
+
 // write sends a user message and arms its acknowledgement check.
 func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 	now := time.Now()
@@ -44,8 +55,6 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 	s.sentAt[id] = now
 	if s.lifecycle { // an older CLI reports no delivery
 		sent := now
-		from := now // the ack time counts from here: the send, or the guard's thaw
-		frozen := false
 		var check func()
 		check = func() {
 			m.mu.Lock()
@@ -62,16 +71,13 @@ func (m *Manager) write(s *session, id string, content []cli.Msg) error {
 			}
 			// nor is one that waits on the job the guard froze; it gets
 			// a whole AckTimeout again once the job is thawed.
-			if ok, _ := m.guardFrozen(s.thread); ok {
-				frozen = true
+			frozen, thawed := m.guardThawed(s.thread)
+			if frozen {
 				m.afterSession(s, min(m.cfg.AckTimeout/4, m.poll()), check)
 				return
 			}
-			if frozen { // seen thawed: count from here
-				frozen, from = false, time.Now()
-			}
-			if time.Since(from) < m.cfg.AckTimeout {
-				m.afterSession(s, m.cfg.AckTimeout-time.Since(from), check)
+			if left := m.cfg.AckTimeout - time.Since(later(sent, thawed)); left > 0 {
+				m.afterSession(s, left, check)
 				return
 			}
 			// on a thrashing host a slow CLI is not a deaf one.
@@ -375,6 +381,14 @@ func runningTasks(t core.Thread) []string {
 	return out
 }
 
+// later is the later of two times.
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
 // short writes a duration as "60 s" or "10 min".
 func short(d time.Duration) string {
 	if d >= time.Minute && d%time.Minute == 0 {
@@ -419,24 +433,25 @@ func (m *Manager) checkSilence(s *session) (next time.Duration, again bool) {
 	// answer waits on something Fyr cannot see; it is not deaf.
 	quiet := s.live && !s.answered && s.openTools == 0 && len(s.judging) == 0 && len(s.asks) == 0 && s.bg == 0 && !s.unresponsive
 	heard := s.lastOut
-	silent := time.Since(heard)
 	after, wait := m.cfg.SilentAfter, m.cfg.SilentPressureWait
 	m.mu.Unlock()
-	switch {
-	case !quiet:
+	if !quiet {
 		return after, true
-	case silent < after:
-		return after - silent, true
 	}
-	ok, why := m.pressured()
-	if f, _ := m.guardFrozen(s.thread); f {
+	frozen, thawed := m.guardThawed(s.thread)
+	if frozen {
 		// the guard froze its work: not deaf; look again later.
 		return after, true
 	}
+	silent := time.Since(later(heard, thawed)) // it could say nothing while frozen
+	if silent < after {
+		return after - silent, true
+	}
+	ok, why := m.pressured()
 	if ok && silent < after+wait {
 		return min(after+wait-silent, max(after/10, m.poll())), true
 	}
-	reason := fmt.Sprintf("it said nothing for %s in a running turn", short(silent.Round(time.Second)))
+	reason := fmt.Sprintf("it said nothing for %s in a running turn", short(time.Since(heard).Round(time.Second)))
 	if ok {
 		reason += ", under " + why
 	}

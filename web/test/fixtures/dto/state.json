@@ -138,6 +138,7 @@
             "x"
           ]
         },
+        "thawedAt": "2026-01-01T00:00:00Z",
         "handover": {
           "to": "x",
           "model": "x",
@@ -1657,6 +1658,7 @@
     ".threads[].machineWait",
     ".threads[].gateHold",
     ".threads[].frozen",
+    ".threads[].thawedAt",
     ".threads[].handover",
     ".threads[].handover.model",
     ".threads[].handover.effort",

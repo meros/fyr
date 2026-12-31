@@ -1502,7 +1502,7 @@ In v0 the residence host lists what a thread waits on as **claims** (`core.Claim
 | 2 | handover | moving | waiting | the thread moves to another provider |
 | 3 | quota | moving | waiting | the provider's quota stopped the run and a reset is still ahead (its own, or its account's when later, V0.quota-account-out), or the owner's message is kept for its account's reset |
 | 4 | failure | yours | failed | the last run failed (and it is not a quota wait) |
-| 5 | unresponsive | yours | blocked | the agent's process takes nothing Fyr writes, and not because Fyr holds it: not while the owner's freeze, a thrashing host (V0.153) or the memory guard's freeze of its work (claim 11a, V0.watchdog-guard-frozen) holds |
+| 5 | unresponsive | yours | blocked | the agent's process takes nothing Fyr writes, and not because Fyr holds it: not while the owner's freeze, a thrashing host (V0.153) or the memory guard's freeze of its work (claim 11a, V0.watchdog-guard-frozen) holds; the time it has to answer counts from the end of that freeze when that is later (V0.ack-from-thaw) |
 | 6 | no-progress | yours | blocked | a live run has been silent too long |
 | 7 | run | moving | working | a run is live |
 | 8 | starting | moving | working | a message that starts a turn was sent: the owner's, a notice that wakes the agent, a pressed agent action |

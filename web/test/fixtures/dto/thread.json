@@ -131,6 +131,7 @@
         "x"
       ]
     },
+    "thawedAt": "2026-01-01T00:00:00Z",
     "handover": {
       "to": "x",
       "model": "x",
@@ -1091,6 +1092,7 @@
     ".machineWait",
     ".gateHold",
     ".frozen",
+    ".thawedAt",
     ".handover",
     ".handover.model",
     ".handover.effort",

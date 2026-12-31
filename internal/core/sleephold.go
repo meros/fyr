@@ -32,12 +32,12 @@ type SleepStoodArgs struct {
 }
 
 func init() {
-	RegisterKind(&InputKind{Name: KindSleepStood, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+	RegisterKind(&InputKind{Name: KindSleepStood, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 		a, ok := in.Args.(SleepStoodArgs)
 		if !ok {
 			return Result{}, errors.New("sleep.stood needs SleepStoodArgs")
 		}
-		unfreeze(r.T, SleepKey)
+		unfreeze(r.T, SleepKey, now)
 		return Result{Events: []Event{{EventSlot, map[string]any{"stood": true, "from": a.From.UTC().Format(time.RFC3339), "to": a.To.UTC().Format(time.RFC3339)}}}}, nil
 	}})
 }
