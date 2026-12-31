@@ -36,3 +36,5 @@ Measured back-to-back on the same host (200 threads × 400 events, 20 updates/s,
 | 15 s tick renders (total / rows) | phone | 2932 / 200 | 151 / 2 |
 | search `"("` renders (total / rows) | desktop | 2321 / 180 | 250 / 0 |
 | search `"("` renders (total / rows) | phone | 2673 / 180 | 2133 / 180 |
+
+*Amended by V0.row-placeholder-height: the rows' placeholder sizes leave out the padding (24 px and 38 px).*

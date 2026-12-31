@@ -138,8 +138,10 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .one .m>.lead{flex:none;overflow:visible}
 /* Heavy work is news and never cut: allow row 2 to wrap so its full status stays visible alongside chips */
 .one.has-lead .m{flex-wrap:wrap;row-gap:2px}
-.list .one{content-visibility:auto;contain-intrinsic-size:auto 46px}
-.list .one.no-meta{contain-intrinsic-size:auto 32px}
+/* V0.row-placeholder-height: the size of the content box, so without the row's 4 + 4 px padding: the row holds 46 and
+   32 px before it is rendered, as after */
+.list .one{content-visibility:auto;contain-intrinsic-size:auto 38px}
+.list .one.no-meta{contain-intrinsic-size:auto 24px}
 /* the text gives way first (it adds nothing to the row's least width), then a PR or wake chip, which ends in "…" */
 .one .m i{flex:1 1 0;min-width:0;contain:inline-size;font:var(--t-meta);font-style:normal}
 .one .m i:empty{display:none}
