@@ -17,3 +17,5 @@
 (7) **Amended: the bridge's answer is made in the message's context.** The first build made each `fyrPush` answer in a JavaScript context of its own, and WebKitGTK hands such a value to the page as an empty object. So the window's Settings read the app's notifications as off, and turning them on said "did not turn notifications on", while the app was in fact a device and received pushes. The answer is now made in the context the message came in (`jsc_value_get_context`). Checked by hand: in the window, `status` and `on` answer `{"on":true,"endpoint":"native:…"}`.
 
 *Amended by V0.linux-quick-entry: the tray also has "New thread…", and the app starts threads from quick entry.*
+
+*Amended by V0.linux-offers: notifications carry actions and a reply, the tray lists what waits, and turning notifications off keeps the app a quiet device.*

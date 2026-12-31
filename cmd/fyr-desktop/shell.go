@@ -3,9 +3,9 @@
 package main
 
 // The GTK side of the Linux app (decision 0038): a GtkApplication (one
-// instance; a second start shows the first one's window), an Ayatana
-// AppIndicator (StatusNotifierItem) tray item, and
-// org.freedesktop.Notifications over GDBus. The window is Chromium, which
+// instance; a second start shows the first one's window) and an Ayatana
+// AppIndicator (StatusNotifierItem) tray item. The notifications are
+// internal/desktop/bus.go. The window is Chromium, which
 // the Go side starts and drives (internal/desktop/chrome.go). Everything here runs on the
 // GTK main thread; Go reaches it through the shell_* calls, which queue an
 // idle callback, and GTK reaches Go through the go* exports in main.go.
@@ -16,16 +16,15 @@ package main
 #include <stdlib.h>
 #include <string.h>
 #include <gtk/gtk.h>
+#include <glib/gstdio.h>
+#include <unistd.h>
 #include <libayatana-appindicator/app-indicator.h>
 
 extern void goStartup(void);
 extern void goActivate(void);
 extern void goMenu(int item);
 extern void goPauseConfirmed(void);
-extern void goNotified(int token, guint32 id);
-extern void goNotifyAction(guint32 id, char *action);
-extern void goNotifyClosed(guint32 id);
-extern void goActivationToken(char *token);
+extern void goTrayRow(char *path);
 extern void goQuick(char *token);
 
 enum { MENU_OPEN, MENU_BROWSER, MENU_PAUSE, MENU_LOG, MENU_QUIT, MENU_QUICK };
@@ -33,9 +32,10 @@ enum { MENU_OPEN, MENU_BROWSER, MENU_PAUSE, MENU_LOG, MENU_QUIT, MENU_QUICK };
 static GtkApplication *app;
 static AppIndicator *ind;
 static GtkWidget *status_item, *pause_item;
-static GDBusConnection *bus;
+enum { WAIT_ROWS = 10 }; // desktop.TrayLines
+static GtkWidget *wait_sep, *wait_head, *wait_rows[WAIT_ROWS];
+static char *icon_dir; // where the tray finds its icons: the app's, and the ones with a count
 static char *icon_path;
-static char *desktop_entry; // the .desktop file's name (desktop.AppID)
 static int start_hidden;
 static int start_quick; // -quick: open quick entry, here or in the running app
 
@@ -82,15 +82,97 @@ static GtkWidget *menu_item(GtkWidget *menu, const char *label, int item) {
 	return i;
 }
 
+static void on_wait_row(GtkMenuItem *i, gpointer d) {
+	const char *path = g_object_get_data(G_OBJECT(i), "path");
+	if (path) goTrayRow((char *)path);
+}
+
+// make_icon_dir is a folder of this session's with the app's icon in it; the
+// tray looks for every icon of the item in one folder.
+static void make_icon_dir(void) {
+	char *dir = g_build_filename(g_get_user_runtime_dir(), "fyr-desktop", NULL);
+	char *link = g_build_filename(dir, "io.github.meros.Fyr.png", NULL);
+	gboolean ok = g_mkdir_with_parents(dir, 0700) == 0;
+	if (ok && icon_path && icon_path[0] != '\0') {
+		g_unlink(link);
+		ok = symlink(icon_path, link) == 0;
+	}
+	if (ok) icon_dir = g_strdup(dir);
+	g_free(link);
+	g_free(dir);
+}
+
+// badge_icon draws the app's icon with the count on it, once per count, and
+// returns its name in icon_dir (a name of its own: trays keep what they have
+// read under a name), NULL when it cannot.
+static char *badge_icon(const char *count) {
+	if (!icon_dir) return NULL;
+	char *name = g_strdup_printf("fyr-waiting-%s", count);
+	if (g_str_has_suffix(name, "+")) name[strlen(name) - 1] = 'p';
+	char *file = g_strdup_printf("%s/%s.png", icon_dir, name);
+	const double size = 64, r = 20, c = size - r;
+	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
+	cairo_t *cr = cairo_create(s);
+	GdkPixbuf *app_icon = icon_path && icon_path[0] != '\0' ? gdk_pixbuf_new_from_file_at_size(icon_path, size, size, NULL) : NULL;
+	if (app_icon) {
+		gdk_cairo_set_source_pixbuf(cr, app_icon, 0, 0);
+		cairo_paint(cr);
+		g_object_unref(app_icon);
+	}
+	cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR); // a gap around the badge, on a panel of any colour
+	cairo_arc(cr, c, c, r + 4, 0, 2 * G_PI);
+	cairo_fill(cr);
+	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+	cairo_set_source_rgb(cr, 0.94, 0.66, 0.24);
+	cairo_arc(cr, c, c, r, 0, 2 * G_PI);
+	cairo_fill(cr);
+	cairo_set_source_rgb(cr, 0.12, 0.09, 0.06);
+	cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+	cairo_set_font_size(cr, strlen(count) > 1 ? 25 : 32);
+	cairo_text_extents_t e;
+	cairo_text_extents(cr, count, &e);
+	cairo_move_to(cr, c - e.width / 2 - e.x_bearing, c - e.height / 2 - e.y_bearing);
+	cairo_show_text(cr, count);
+	cairo_destroy(cr);
+	gboolean ok = cairo_surface_write_to_png(s, file) == CAIRO_STATUS_SUCCESS;
+	cairo_surface_destroy(s);
+	g_free(file);
+	if (ok) return name;
+	g_free(name);
+	return NULL;
+}
+
+// set_waiting shows what waits: head and a line each, and the count on the
+// icon. The items are there from the start and only shown or hidden, so a menu
+// that is open keeps its other lines under the pointer's.
+static void set_waiting(const char *head, char **labels, char **paths, const char *badge) {
+	gboolean any = head[0] != '\0';
+	int n = any ? g_strv_length(labels) : 0;
+	if (any) gtk_menu_item_set_label(GTK_MENU_ITEM(wait_head), head);
+	for (int i = 0; i < WAIT_ROWS; i++) {
+		if (i < n) {
+			gtk_menu_item_set_label(GTK_MENU_ITEM(wait_rows[i]), labels[i]);
+			g_object_set_data_full(G_OBJECT(wait_rows[i]), "path", g_strdup(paths[i]), g_free);
+		}
+		gtk_widget_set_visible(wait_rows[i], i < n);
+	}
+	gtk_widget_set_visible(wait_head, any);
+	gtk_widget_set_visible(wait_sep, any);
+	char *title = any ? g_strdup_printf("Fyr: %s", head) : g_strdup("Fyr");
+	app_indicator_set_title(ind, title);
+	g_free(title);
+	if (any) {
+		char *icon = badge_icon(badge);
+		app_indicator_set_attention_icon_full(ind, icon ? icon : "io.github.meros.Fyr", head);
+		g_free(icon);
+	}
+	app_indicator_set_status(ind, any ? APP_INDICATOR_STATUS_ATTENTION : APP_INDICATOR_STATUS_ACTIVE);
+}
+
 static void make_tray(void) {
-	if (icon_path && icon_path[0] != '\0') {
-		char *dir = g_path_get_dirname(icon_path);
-		char *base = g_path_get_basename(icon_path);
-		char *dot = strrchr(base, '.');
-		if (dot) *dot = 0;
-		ind = app_indicator_new_with_path("io.github.meros.Fyr", base, APP_INDICATOR_CATEGORY_APPLICATION_STATUS, dir);
-		g_free(dir);
-		g_free(base);
+	make_icon_dir();
+	if (icon_dir && icon_path && icon_path[0] != '\0') {
+		ind = app_indicator_new_with_path("io.github.meros.Fyr", "io.github.meros.Fyr", APP_INDICATOR_CATEGORY_APPLICATION_STATUS, icon_dir);
 	} else {
 		ind = app_indicator_new("io.github.meros.Fyr", "io.github.meros.Fyr", APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
 	}
@@ -98,8 +180,16 @@ static void make_tray(void) {
 	GtkWidget *m = gtk_menu_new();
 	GtkWidget *open = menu_item(m, "Open Fyr", MENU_OPEN);
 	menu_item(m, "New thread…", MENU_QUICK);
-	menu_item(m, "Open in Browser", MENU_BROWSER);
+	wait_sep = gtk_separator_menu_item_new();
+	gtk_menu_shell_append(GTK_MENU_SHELL(m), wait_sep);
+	wait_head = menu_item(m, "", -1);
+	gtk_widget_set_sensitive(wait_head, FALSE);
+	for (int i = 0; i < WAIT_ROWS; i++) {
+		wait_rows[i] = menu_item(m, "", -1);
+		g_signal_connect(wait_rows[i], "activate", G_CALLBACK(on_wait_row), NULL);
+	}
 	gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+	menu_item(m, "Open in Browser", MENU_BROWSER);
 	status_item = menu_item(m, "Fyr", -1);
 	gtk_widget_set_sensitive(status_item, FALSE);
 	pause_item = menu_item(m, "Pause", MENU_PAUSE);
@@ -107,42 +197,13 @@ static void make_tray(void) {
 	gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
 	menu_item(m, "Quit Fyr (agents keep running)", MENU_QUIT);
 	gtk_widget_show_all(m);
+	set_waiting("", NULL, NULL, "");
 	app_indicator_set_menu(ind, GTK_MENU(m));
 	app_indicator_set_secondary_activate_target(ind, open); // a middle click opens the window
-	app_indicator_set_status(ind, APP_INDICATOR_STATUS_ACTIVE);
-}
-
-static void on_notify_signal(GDBusConnection *c, const char *sender, const char *path, const char *iface,
-                             const char *signal, GVariant *params, gpointer d) {
-	guint32 id;
-	if (g_strcmp0(signal, "ActionInvoked") == 0) {
-		const char *action;
-		g_variant_get(params, "(u&s)", &id, &action);
-		goNotifyAction(id, (char *)action);
-	} else if (g_strcmp0(signal, "ActivationToken") == 0) {
-		// Wayland gives focus only with the server's token (spec 1.2).
-		const char *token;
-		g_variant_get(params, "(u&s)", &id, &token);
-		goActivationToken((char *)token);
-	} else if (g_strcmp0(signal, "NotificationClosed") == 0) {
-		guint32 reason;
-		g_variant_get(params, "(uu)", &id, &reason);
-		goNotifyClosed(id);
-	}
 }
 
 static void on_startup(GApplication *a, gpointer d) {
 	g_application_hold(a); // the app lives in the tray when the window is closed
-	GError *err = NULL;
-	bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &err);
-	if (bus) {
-		g_dbus_connection_signal_subscribe(bus, NULL, "org.freedesktop.Notifications", NULL,
-			"/org/freedesktop/Notifications", NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_notify_signal, NULL, NULL);
-	} else {
-		g_warning("fyr-desktop: no session bus: %s; no notifications", err ? err->message : "?");
-		g_clear_error(&err);
-	}
-
 	make_tray();
 	goStartup();
 }
@@ -169,7 +230,6 @@ static void on_quick(GSimpleAction *a, GVariant *token, gpointer d) {
 
 static int shell_run(char *icon, char *entry, int hidden, int quick) {
 	icon_path = icon;
-	desktop_entry = entry;
 	start_hidden = hidden;
 	start_quick = quick;
 	g_set_application_name("Fyr");
@@ -206,36 +266,13 @@ static int shell_run(char *icon, char *entry, int hidden, int quick) {
 
 // ---- calls from Go, run on the main thread ----
 
-enum { OP_STATUS, OP_OPEN_URI, OP_OPEN_FILE, OP_QUIT, OP_NOTIFY, OP_CLOSE_NOTE, OP_CONFIRM_PAUSE, OP_ERROR };
+enum { OP_STATUS, OP_OPEN_URI, OP_OPEN_FILE, OP_QUIT, OP_WAITING, OP_CONFIRM_PAUSE, OP_ERROR };
 
 typedef struct {
 	int op;
-	char *a, *b;
-	int i, j, k;
-	guint32 u;
+	char *a, *b, *c, *d;
+	int i;
 } shell_op;
-
-static void close_note(guint32 id) {
-	if (!bus) return;
-	g_dbus_connection_call(bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-		"org.freedesktop.Notifications", "CloseNotification", g_variant_new("(u)", id),
-		NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
-}
-
-static void notify_done(GObject *src, GAsyncResult *res, gpointer token) {
-	GError *err = NULL;
-	GVariant *v = g_dbus_connection_call_finish(G_DBUS_CONNECTION(src), res, &err);
-	if (!v) {
-		g_warning("fyr-desktop: notify: %s", err ? err->message : "?");
-		g_clear_error(&err);
-		goNotified(GPOINTER_TO_INT(token), 0);
-		return;
-	}
-	guint32 id;
-	g_variant_get(v, "(u)", &id);
-	g_variant_unref(v);
-	goNotified(GPOINTER_TO_INT(token), id);
-}
 
 static void on_pause_response(GtkDialog *d, gint resp, gpointer data) {
 	gtk_widget_destroy(GTK_WIDGET(d));
@@ -262,25 +299,6 @@ static void show_error_dialog(const char *title, const char *detail) {
 	gtk_widget_show_all(d);
 }
 
-static void notify(shell_op *o) {
-	if (!bus) {
-		goNotified(o->i, 0);
-		return;
-	}
-	GVariantBuilder actions, hints;
-	g_variant_builder_init(&actions, G_VARIANT_TYPE("as"));
-	g_variant_builder_add(&actions, "s", "default");
-	g_variant_builder_add(&actions, "s", "Open");
-	g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
-	g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string(desktop_entry));
-	g_variant_builder_add(&hints, "{sv}", "urgency", g_variant_new_byte((guchar)o->j));
-	const char *note_icon = (icon_path && icon_path[0] != '\0') ? icon_path : "io.github.meros.Fyr";
-	g_dbus_connection_call(bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-		"org.freedesktop.Notifications", "Notify",
-		g_variant_new("(susssasa{sv}i)", "Fyr", o->u, note_icon, o->a, o->b, &actions, &hints, -1),
-		G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, notify_done, GINT_TO_POINTER(o->i));
-}
-
 static gboolean run_op(gpointer p) {
 	shell_op *o = p;
 	switch (o->op) {
@@ -292,20 +310,27 @@ static gboolean run_op(gpointer p) {
 	case OP_OPEN_URI: open_external(o->a); break;
 	case OP_OPEN_FILE: open_local_file(o->a); break;
 	case OP_QUIT: quit_app(); break;
-	case OP_NOTIFY: notify(o); break;
-	case OP_CLOSE_NOTE: close_note(o->u); break;
+	case OP_WAITING: {
+		char **labels = g_strsplit(o->b, "\n", -1), **paths = g_strsplit(o->c, "\n", -1);
+		set_waiting(o->a, labels, paths, o->d);
+		g_strfreev(labels);
+		g_strfreev(paths);
+		break;
+	}
 	case OP_CONFIRM_PAUSE: show_confirm_pause(); break;
 	case OP_ERROR: show_error_dialog(o->a, o->b); break;
 	}
 	free(o->a);
 	free(o->b);
+	free(o->c);
+	free(o->d);
 	free(o);
 	return G_SOURCE_REMOVE;
 }
 
-static void shell_op_post(int op, char *a, char *b, int i, int j, guint32 u) {
+static void shell_op_post(int op, char *a, char *b, char *c, char *d, int i) {
 	shell_op *o = calloc(1, sizeof *o);
-	o->op = op; o->a = a; o->b = b; o->i = i; o->j = j; o->u = u;
+	o->op = op; o->a = a; o->b = b; o->c = c; o->d = d; o->i = i;
 	g_idle_add(run_op, o);
 }
 */
@@ -314,6 +339,7 @@ import "C"
 import (
 	"log"
 	"runtime"
+	"strings"
 
 	"github.com/meros/fyr/internal/desktop"
 )
@@ -341,31 +367,33 @@ func shellOpenURI(uri string) {
 		log.Printf("fyr-desktop: blocked external URI %q", uri)
 		return
 	}
-	C.shell_op_post(C.OP_OPEN_URI, cstr(uri), nil, 0, 0, 0)
+	C.shell_op_post(C.OP_OPEN_URI, cstr(uri), nil, nil, nil, 0)
 }
-func shellOpenFile(uri string) { C.shell_op_post(C.OP_OPEN_FILE, cstr(uri), nil, 0, 0, 0) }
-func shellQuit()               { C.shell_op_post(C.OP_QUIT, nil, nil, 0, 0, 0) }
+func shellOpenFile(uri string) { C.shell_op_post(C.OP_OPEN_FILE, cstr(uri), nil, nil, nil, 0) }
+func shellQuit()               { C.shell_op_post(C.OP_QUIT, nil, nil, nil, nil, 0) }
 
 func shellStatus(words, pause string, canPause bool) {
 	i := 0
 	if canPause {
 		i = 1
 	}
-	C.shell_op_post(C.OP_STATUS, cstr(words), cstr(pause), C.int(i), 0, 0)
+	C.shell_op_post(C.OP_STATUS, cstr(words), cstr(pause), nil, nil, C.int(i))
 }
 
-func shellNotify(token int, summary, body string, urgency byte, replaces uint32) {
-	C.shell_op_post(C.OP_NOTIFY, cstr(summary), cstr(body), C.int(token), C.int(urgency), C.guint32(replaces))
-}
-
-func shellCloseNotification(id uint32) {
-	C.shell_op_post(C.OP_CLOSE_NOTE, nil, nil, 0, 0, C.guint32(id))
+// shellWaiting puts what waits in the tray.
+func shellWaiting(w desktop.Waiting) {
+	head, lines := desktop.TrayList(w)
+	labels, paths := make([]string, len(lines)), make([]string, len(lines))
+	for i, l := range lines {
+		labels[i], paths[i] = l.Label, l.Path
+	}
+	C.shell_op_post(C.OP_WAITING, cstr(head), cstr(strings.Join(labels, "\n")), cstr(strings.Join(paths, "\n")), cstr(desktop.Badge(w.Count)), 0)
 }
 
 func shellConfirmPause() {
-	C.shell_op_post(C.OP_CONFIRM_PAUSE, nil, nil, 0, 0, 0)
+	C.shell_op_post(C.OP_CONFIRM_PAUSE, nil, nil, nil, nil, 0)
 }
 
 func shellError(title, detail string) {
-	C.shell_op_post(C.OP_ERROR, cstr(title), cstr(detail), 0, 0, 0)
+	C.shell_op_post(C.OP_ERROR, cstr(title), cstr(detail), nil, nil, 0)
 }

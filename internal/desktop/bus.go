@@ -96,6 +96,9 @@ func (b *BusScreen) signal(s *dbus.Signal) {
 func (b *BusScreen) call(method string, args ...any) *dbus.Call {
 	ctx, cancel := context.WithTimeout(context.Background(), busWait)
 	defer cancel()
+	if b.conn == nil {
+		return &dbus.Call{Err: dbus.ErrClosed}
+	}
 	return b.conn.Object(notifyDest, notifyPath).CallWithContext(ctx, notifyDest+"."+method, 0, args...)
 }
 
