@@ -2,6 +2,8 @@
 
 → SPEC 6.2a (claim 5). Amends V0.143 (2) and (3); the same exception as V0.153 (3) makes for a thrashing host and the owner's freeze makes for a frozen CLI. Follows V0.freeze-visible and V0.restart-frozen-job.
 
+*Amended by V0.ack-from-thaw: both checks count from the thaw the engine recorded, not from a look that happened to see the freeze.*
+
 The cause: the memory guard froze a thread's heavy job (`cargo bench`) and, with every agent slot taken, did not thaw it. The agent's CLI waited on that job and took no message, so after `AckTimeout` the watchdog marked it "Agent not responding … a background task holds the process" and offered Restart. That line took the place of "Frozen by Fyr" and asked the owner for something that could not help. The owner pressed Restart. A restart does not thaw the job, and its kill takes the CLI's process group, which a job in the thread's `job/` group need not be in. So the job stayed frozen after the restart. The new process's note also said "Its background tasks ended with it", which was false.
 
 The change (`internal/agent/watchdog.go`):

@@ -17,13 +17,19 @@ import (
 type frozenHost struct {
 	cwd    string
 	frozen atomic.Bool
-	mu     sync.Mutex
-	obs    []core.Input
+	// thawedAt is the engine's record of the last thaw.
+	thawedAt atomic.Pointer[time.Time]
+	mu       sync.Mutex
+	obs      []core.Input
+	marked   time.Time
 }
 
 func (h *frozenHost) Apply(in core.Input) (any, error) {
 	h.mu.Lock()
 	h.obs = append(h.obs, in)
+	if in.Kind == core.KindUnresponsive && h.marked.IsZero() {
+		h.marked = time.Now()
+	}
 	h.mu.Unlock()
 	return nil, nil
 }
@@ -31,10 +37,27 @@ func (h *frozenHost) Apply(in core.Input) (any, error) {
 func (h *frozenHost) Thread(id string) (core.Thread, bool) {
 	t := core.Thread{ID: id, Profile: "stub", Cwd: h.cwd, SessionID: "s1"}
 	t.Tasks = []core.Task{{ID: "b1", Description: "cargo bench", Status: core.TaskRunning}}
-	if h.frozen.Load() {
+	frozen := h.frozen.Load()
+	t.ThawedAt = h.thawedAt.Load() // read after frozen: a thaw stores it first
+	if frozen {
 		t.Frozen = &core.Frozen{Since: time.Now(), Why: "memory is short", Keys: []string{"job"}}
 	}
 	return t, true
+}
+
+// thaw ends the freeze and says when, before any look can see it.
+func (h *frozenHost) thaw() time.Time {
+	now := time.Now()
+	h.thawedAt.Store(&now)
+	h.frozen.Store(false)
+	return now
+}
+
+// markedAt is when the manager first marked the thread unresponsive.
+func (h *frozenHost) markedAt() time.Time {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.marked
 }
 
 func (h *frozenHost) count(kind string) int {
@@ -93,11 +116,72 @@ func TestAckCheckWaitsWhileGuardFreezesTheJob(t *testing.T) {
 	if n := h.count(core.KindUnresponsive); n != 0 {
 		t.Fatalf("marked not responding %d times while the guard held its job frozen", n)
 	}
-	thawed := time.Now()
-	h.frozen.Store(false)
+	wantWholeAckAfterThaw(t, h, h.thaw(), ack)
+}
+
+func wantWholeAckAfterThaw(t *testing.T, h *frozenHost, thawed time.Time, ack time.Duration) {
+	t.Helper()
 	waitUntil(t, "a CLI still deaf after the thaw was never marked", func() bool { return h.count(core.KindUnresponsive) > 0 })
-	if d := time.Since(thawed); d < ack {
+	if d := h.markedAt().Sub(thawed); d < ack {
 		t.Fatalf("marked %s after the thaw, want a whole AckTimeout (%s) to catch up", d, ack)
+	}
+}
+
+// V0.ack-from-thaw: the freeze begins and ends before the ack check's first
+// look, so no look ever sees it. The CLI still gets a whole AckTimeout from
+// the thaw. A late timer only marks later: load cannot fail this test.
+func TestAckCheckCountsFromAThawItNeverSaw(t *testing.T) {
+	t.Parallel()
+	h := &frozenHost{cwd: t.TempDir()}
+	h.frozen.Store(true)
+	const ack = 200 * time.Millisecond
+	m := frozenManager(t, h, &stubAdapter{}, Config{AckTimeout: ack, RestartAfter: time.Hour})
+	s, err := m.ensure("t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.mu.Lock()
+	s.lifecycle = true
+	m.mu.Unlock()
+	if err := m.Do("t1", core.Effect{Kind: core.EffectSend, SendFx: &core.SendFx{MessageID: "m1", Text: "hi"}}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(ack / 2)
+	wantWholeAckAfterThaw(t, h, h.thaw(), ack)
+}
+
+// V0.ack-from-thaw: a turn that was silent while its job was frozen gets a
+// whole SilentAfter from the thaw too, though its last output is older.
+func TestSilenceCountsFromTheThaw(t *testing.T) {
+	t.Parallel()
+	h := &frozenHost{cwd: t.TempDir()}
+	const after = 30 * time.Minute
+	m := frozenManager(t, h, &stubAdapter{}, Config{SilentAfter: after, RestartAfter: time.Hour})
+	s, err := m.ensure("t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	silentFor := func(d time.Duration) {
+		m.mu.Lock()
+		s.live, s.lastOut = true, time.Now().Add(-d)
+		m.mu.Unlock()
+	}
+	thawedAgo := func(d time.Duration) {
+		at := time.Now().Add(-d)
+		h.thawedAt.Store(&at)
+	}
+	silentFor(time.Hour)
+	thawedAgo(10 * time.Minute)
+	if next, again := m.checkSilence(s); !again || next > 20*time.Minute || next < 19*time.Minute {
+		t.Fatalf("looks again in %s (%t), want the 20 min left of SilentAfter since the thaw", next, again)
+	}
+	if n := h.count(core.KindUnresponsive); n != 0 {
+		t.Fatal("marked silent 10 min after the thaw")
+	}
+	thawedAgo(31 * time.Minute)
+	m.checkSilence(s)
+	if n := h.count(core.KindUnresponsive); n != 1 {
+		t.Fatalf("marked %d times, want once: silent for a whole SilentAfter since the thaw", n)
 	}
 }
 
