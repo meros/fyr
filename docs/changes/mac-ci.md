@@ -10,3 +10,5 @@ Why: Fyr.app must come signed with one certificate, so a permission given once s
 4. **A change to fyrd alone builds no new app.** The app carries fyrd only as a seed; an installed app updates fyrd itself (decision 0027).
 
 Not yet: an installed app learning that a newer app release exists (decision 0037, "Shell updates").
+
+*Amended by V0.mac-ci-hosted: the build runs on a GitHub-hosted Mac.*

@@ -9,7 +9,7 @@ macos/build.sh --dmg      # and build/Fyr.dmg
 
 Needs Xcode's command line tools (Swift 5.9+). An ad hoc build that replaces a registered one in place is killed by launchd; run `Fyr.app/Contents/MacOS/Fyr --agent unregister` and then `--agent register`, or sign with a certificate (`FYR_SIGN_IDENTITY`, see `build.sh`).
 
-CI builds the official app on the Mac runner when `macos/` changes on main (`.github/workflows/mac.yml`, `docs/changes/mac-ci.md`): `https://github.com/meros/fyr/releases/latest/download/Fyr.dmg`. A PR that changes `macos/` also compiles it there when the Mac is up (`.github/workflows/mac-pr.yml`, `docs/changes/ci-gates.md`); that check is advisory and never holds a merge, so the build on main stays the gate. To build it by hand with a certificate:
+CI builds the official app on a GitHub-hosted Mac when `macos/` changes on main (`.github/workflows/mac.yml`, `docs/changes/mac-ci-hosted.md`): `https://github.com/meros/fyr/releases/latest/download/Fyr.dmg`. A PR that changes `macos/` runs the tests and the same build, with a throwaway certificate (`.github/workflows/mac-pr.yml`); it gates the merge. To build it by hand with a certificate:
 
 ```sh
 FYR_SIGN_P12=/path/to/cert.p12 FYR_SIGN_P12_PASSWORD=… macos/build.sh --dmg

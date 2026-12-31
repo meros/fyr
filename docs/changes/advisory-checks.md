@@ -9,3 +9,5 @@ Why: a job for a self-hosted runner that is offline (a Mac that sleeps) stays qu
 (2) **Shown.** The PR's detail still lists an advisory check with its state, so a failure is visible; only the merge gate and the card's CI state ignore it.
 
 (3) **First use.** The PR-time Fyr.app build (`.github/workflows/mac-pr.yml`, V0.ci-gates) names its job `swift build (advisory)`: it runs when the Mac is up and never gates a merge; the build on main (`mac.yml`) stays the gate for the app.
+
+*Amended by V0.mac-ci-hosted: the build of Fyr.app is no longer advisory; no job uses the suffix now.*

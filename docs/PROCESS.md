@@ -59,7 +59,7 @@ type-checks the Go code and its tests for macOS, arm64 and amd64 (`make go-vet-d
 
 Every push to main runs one job on the self-hosted Linux runner (`.github/workflows/test.yml`: gitleaks, the
 tests, the nix build, the release); `gh workflow run test.yml` starts it by hand. When a PR's gate already passed on the exact tree the merge made, that job skips the tests and the nix build and only scans and releases (V0.fast-to-installed). A PR runs `.github/workflows/pr.yml` on the same runner (V0.ci-self-hosted; a fork's PR never runs there, and it has the Nix store and Chrome), and Fyr's merge waits for
-its check; when the runner is down, `scripts/ci-local.sh` on the host posts the status `local/test`, which counts the same. A PR runs what main runs (V0.ci-gates): `make test-ci` and `nix build .#fyr .#fyr-desktop`, the only build of the cgo GTK shell. A PR that changes `macos/` also compiles Fyr.app on the Mac runner when it is up (`.github/workflows/mac-pr.yml`); that check is advisory (V0.advisory-checks) and never holds a merge.
+its check; when the runner is down, `scripts/ci-local.sh` on the host posts the status `local/test`, which counts the same. A PR runs what main runs (V0.ci-gates): `make test-ci` and `nix build .#fyr .#fyr-desktop`, the only build of the cgo GTK shell. A PR that changes `macos/` also tests and builds Fyr.app on a GitHub-hosted Mac (`.github/workflows/mac-pr.yml`, V0.mac-ci-hosted), and that check gates the merge.
 
 `CGO_ENABLED=0` everywhere: the SQLite driver is pure Go, and NixOS has no global C compiler.
 
