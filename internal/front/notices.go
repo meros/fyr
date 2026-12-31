@@ -80,6 +80,21 @@ type noticeClosed struct {
 	Told bool `json:"told,omitempty"`
 }
 
+// copy is n for use without the book's lock: the parts the book changes in place
+// are its own.
+func (n *notice) copy() notice {
+	c := *n
+	if n.Try != nil {
+		t := *n.Try
+		c.Try = &t
+	}
+	if n.Closed != nil {
+		x := *n.Closed
+		c.Closed = &x
+	}
+	return c
+}
+
 func (n notice) offers(action string) bool { return slices.Contains(n.Actions, action) }
 
 // ref is the thread as a client opens it.
@@ -142,7 +157,7 @@ func newNoticeBook(store kvstore.Table, logf func(string, ...any), withdraw func
 	defer b.mu.Unlock()
 	for _, n := range b.all {
 		if n.Closed != nil && !n.Closed.Told { // fyrd stopped before the devices heard
-			b.tellLocked(*n)
+			b.tellLocked(n.copy())
 		}
 	}
 	return b
@@ -222,7 +237,7 @@ func (b *noticeBook) get(id string) (notice, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if n := b.all[id]; n != nil {
-		return *n, true
+		return n.copy(), true
 	}
 	return notice{}, false
 }
@@ -234,7 +249,7 @@ func (b *noticeBook) openOn(host, hostID, thread string) []notice {
 	var out []notice
 	for _, n := range b.all {
 		if n.Closed == nil && (thread == "" || n.Thread == thread) && n.on(host, hostID) {
-			out = append(out, *n)
+			out = append(out, n.copy())
 		}
 	}
 	return out
@@ -299,7 +314,7 @@ func (b *noticeBook) close(id, code, word string, now time.Time) {
 
 func (b *noticeBook) closeLocked(n *notice, code, word string, now time.Time) {
 	n.Closed = &noticeClosed{At: now, Code: code, Word: word}
-	b.tellLocked(*n)
+	b.tellLocked(n.copy())
 }
 
 // answered puts how a question was answered on the notices about it, for a

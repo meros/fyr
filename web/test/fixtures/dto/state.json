@@ -1566,7 +1566,8 @@
       }
     },
     "capabilities": {
-      "workspaces": true
+      "workspaces": true,
+      "answerAtHead": true
     }
   },
   "nullable": [
@@ -2367,7 +2368,8 @@
     ".groupProviders.*.allowPaidFallback",
     ".groupProviders.*.strict",
     ".capabilities",
-    ".capabilities.workspaces"
+    ".capabilities.workspaces",
+    ".capabilities.answerAtHead"
   ],
   "zero": {
     "now": "0001-01-01T00:00:00Z",
