@@ -12,7 +12,7 @@ import (
 
 func askSession(m *Manager, thread, id string) (*session, chan core.Effect) {
 	ch := make(chan core.Effect, 1)
-	s := &session{thread: thread, asks: map[string]chan core.Effect{id: ch}, reqs: map[string]string{}, digest: newDigest()}
+	s := &session{thread: thread, asks: map[string]chan core.Effect{id: ch}, reqs: map[string]*permRequest{}, digest: newDigest()}
 	m.mu.Lock()
 	m.sessions[thread] = s
 	m.mu.Unlock()

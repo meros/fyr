@@ -129,3 +129,38 @@ func TestPermissionAfterExitBeforeTool(t *testing.T) {
 		t.Fatalf("openPerms has %d leaked entries after exit", n)
 	}
 }
+
+// TestPermissionIsNotedFirst: the request is noted before Permission gets it,
+// so the Cancel of an exit in between is not lost (V0.cancel-wins).
+func TestPermissionIsNotedFirst(t *testing.T) {
+	t.Parallel()
+	p := newChanPipe()
+	noted := make(chan string, 1)
+	asked := make(chan bool, 1)
+	s := openACP(p, acpSpec{SessionID: "s1", Model: "m1", PermissionMode: "default"}, cli.Handlers{
+		Requested: func(id string) { noted <- id },
+		Permission: func(r cli.PermissionRequest) cli.PermissionReply {
+			select {
+			case id := <-noted:
+				asked <- id == r.ID
+			default:
+				asked <- false
+			}
+			return cli.Deny("no")
+		},
+	}, true)
+	go func() {
+		for range s.Events() {
+		}
+	}()
+	t.Cleanup(func() { p.Kill(); <-s.Done() })
+	p.push(`{"jsonrpc":"2.0","id":7,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"c1","name":"run_command","args":{"CommandLine":"echo hi"}},"options":[{"optionId":"deny","kind":"reject_once"}]}}`)
+	select {
+	case ok := <-asked:
+		if !ok {
+			t.Fatal("Permission ran before its request was noted")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Permission was not called")
+	}
+}

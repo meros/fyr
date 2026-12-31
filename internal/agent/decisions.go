@@ -16,10 +16,47 @@ import (
 // Decisions (SPEC 4): a permission request becomes a Decision on the
 // thread; the owner's answer goes back to the CLI.
 
+// permRequest is one permission request of the CLI until it is answered.
+// Its context ends when the CLI withdraws it, whatever permission is doing
+// then (V0.cancel-wins).
+type permRequest struct {
+	ctx      context.Context
+	withdraw context.CancelFunc
+}
+
+const deniedWithdrawn = "The request was cancelled."
+
+// requested notes a permission request on the CLI's reader, so a cancel that
+// overtakes the permission call finds it. permission forgets it.
+func (m *Manager) requested(s *session, reqID string) {
+	m.mu.Lock()
+	m.requestLocked(s, reqID)
+	m.mu.Unlock()
+}
+
+func (m *Manager) requestLocked(s *session, reqID string) *permRequest {
+	r := s.reqs[reqID]
+	if r == nil {
+		r = &permRequest{}
+		r.ctx, r.withdraw = context.WithCancel(context.Background())
+		s.reqs[reqID] = r
+	}
+	return r
+}
+
 // permission turns a permission request into a Decision and waits for the
 // answer (SPEC 5.6, 12.3). AskUserQuestion becomes kind "ask".
 func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.PermissionReply {
 	tool, input, reqID, agentID := req.Tool, req.Input, req.ID, req.Agent
+	m.mu.Lock()
+	r := m.requestLocked(s, reqID)
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(s.reqs, reqID)
+		m.mu.Unlock()
+		r.withdraw()
+	}()
 	// a request the runner asks again after a restart finds the
 	// Decision the last fyrd opened.
 	d := core.Decision{ID: decisionID(s.proc, reqID), Assignee: core.Owner, Agent: agentID}
@@ -45,6 +82,11 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 	}
 	ch, pre := s.asks[d.ID]
 	delete(s.adopted, d.ID)
+	if r.ctx.Err() != nil {
+		delete(s.asks, d.ID) // an adopted question: cancelRequest closed its card
+		m.mu.Unlock()
+		return cli.Deny(deniedWithdrawn)
+	}
 	m.mu.Unlock()
 	known := pre || m.hasDecision(s.thread, d.ID)
 
@@ -52,7 +94,7 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 	// tool approval requests before waking the owner.
 	if d.Kind == core.DecisionApproval && !known && m.cfg.ApprovalContext != nil {
 		if ac := m.cfg.ApprovalContext(s.thread); ac.AutoJudge {
-			jctx, jcancel := context.WithCancel(context.Background())
+			jctx, jcancel := context.WithCancel(r.ctx)
 			m.mu.Lock()
 			if s.closed || m.sessions[s.thread] != s {
 				m.mu.Unlock()
@@ -102,20 +144,32 @@ func (m *Manager) permission(s *session, req cli.PermissionRequest) cli.Permissi
 		m.mu.Unlock()
 		return cli.Deny("The agent process ended.")
 	}
+	if r.ctx.Err() != nil {
+		delete(s.asks, d.ID)
+		m.mu.Unlock()
+		return cli.Deny(deniedWithdrawn)
+	}
 	if ch == nil {
 		ch = make(chan core.Effect, 1)
 		s.asks[d.ID] = ch
 	}
-	s.reqs[reqID] = d.ID
 	m.mu.Unlock()
 	if !known {
 		m.observe(s.thread, core.KindDecisionOpened, d)
+		// A cancel, or the end of the process, may have closed the card
+		// before it opened: close it again, now that it is there. One that
+		// comes after this look finds the card open.
+		m.mu.Lock()
+		late := r.ctx.Err() != nil || (s.closed && !s.detached)
+		m.mu.Unlock()
+		if late {
+			m.observe(s.thread, core.KindDecisionGone, d.ID)
+		}
 	}
 
 	ans, ok := <-ch
 	m.mu.Lock()
 	delete(s.asks, d.ID)
-	delete(s.reqs, reqID)
 	m.mu.Unlock()
 	if !ok || ans.Kind == core.EffectCancel {
 		return cli.Deny("The owner closed the question without answering it.")
@@ -210,19 +264,28 @@ func (m *Manager) cancelAsk(threadID, id string) error {
 	return nil
 }
 
+// cancelRequest withdraws a permission request for the CLI. It wins wherever
+// permission is: not started, at the judge, opening the card or waiting.
 func (m *Manager) cancelRequest(s *session, reqID string) {
 	m.mu.Lock()
-	if cancel := s.judging[reqID]; cancel != nil {
-		cancel()
-		delete(s.judging, reqID)
+	if r := s.reqs[reqID]; r != nil {
+		r.withdraw()
 	}
-	id := s.reqs[reqID]
+	// The id is made from the request's, so the card of an adopted process
+	// is found before the runner asked its request again.
+	id := decisionID(s.proc, reqID)
 	ch := s.asks[id]
 	if ch != nil {
 		select {
 		case ch <- core.Effect{Kind: core.EffectCancel}:
 		default:
 		}
+	}
+	if s.reqs[reqID] == nil && s.adopted[id] {
+		// Withdrawn before this fyrd got the request: no permission call
+		// comes to take the channel away.
+		delete(s.adopted, id)
+		delete(s.asks, id)
 	}
 	m.mu.Unlock()
 	if ch == nil {

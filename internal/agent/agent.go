@@ -295,7 +295,12 @@ type session struct {
 	// adopted: Decisions an adopted process had open, whose
 	// request the runner has not asked again yet.
 	adopted map[string]bool
-	reqs    map[string]string // control request id → decision id
+	// reqs: the permission requests not answered yet, by control request
+	// id, from the moment the reader saw them (V0.cancel-wins).
+	reqs map[string]*permRequest
+	// detached: closed because fyrd stops while the process lives on; its
+	// open cards wait for the next fyrd.
+	detached bool
 	// subs: the subagents seen in a hook that have not stopped, by agent id; under Manager.mu.
 	subs map[string]bool
 	// in-flight approval judge calls by control
@@ -955,7 +960,7 @@ func (m *Manager) start(ctx context.Context, threadID string, o *as) (*session, 
 		l.Key = k
 	}
 	sctx, scancel := context.WithCancel(context.Background())
-	s := &session{thread: threadID, proc: threadID + "-" + randHex(6), profile: p.ID, cwd: t.Cwd, asks: map[string]chan core.Effect{}, reqs: map[string]string{}, digest: newDigest(),
+	s := &session{thread: threadID, proc: threadID + "-" + randHex(6), profile: p.ID, cwd: t.Cwd, asks: map[string]chan core.Effect{}, reqs: map[string]*permRequest{}, digest: newDigest(),
 		out: map[string]string{}, cancelling: map[string]bool{}, effort: l.Effort,
 		lastOut: time.Now(), sentAt: map[string]time.Time{}, held: map[string]bool{}, gone: make(chan struct{}),
 		ctx: sctx, cancel: scancel}

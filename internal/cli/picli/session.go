@@ -715,6 +715,9 @@ func (c *session) answer(id string, req map[string]any) cli.Msg {
 			return cli.Msg{"allow": false, "reason": reason}
 		}
 		if d == clikit.GateAsk {
+			if c.h.Requested != nil {
+				c.h.Requested(id) // before the exit can find it open and Cancel it
+			}
 			c.mu.Lock()
 			if c.exited || clikit.IsClosed(c.readDone) {
 				c.mu.Unlock()

@@ -54,6 +54,7 @@ func HookConfig(cp cli.Checkpoints) streamjson.Msg {
 func wire(c *streamjson.Client, h cli.Handlers) {
 	if h.Permission != nil {
 		c.OnCanUseTool = func(req streamjson.Msg) streamjson.Msg { return Permission(h, req) }
+		c.OnRequest = h.Requested
 	}
 	c.OnCancel = h.Cancel
 	c.OnHook = func(id string, in streamjson.Msg) streamjson.Msg { return Hook(h, id, in) }

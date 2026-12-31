@@ -73,6 +73,9 @@ func (c *acpSession) handleServerRequest(rawID any, idKey, method string, rawPar
 	}
 
 	// Ask the owner through Fyr's Permission handler (blocks until answered).
+	if c.h.Requested != nil {
+		c.h.Requested(idKey) // before the exit can find it open and Cancel it
+	}
 	c.mu.Lock()
 	if c.exited || clikit.IsClosed(c.readDone) {
 		c.mu.Unlock()

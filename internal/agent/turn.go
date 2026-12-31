@@ -42,6 +42,7 @@ func (m *Manager) read(s *session) {
 		// detached during shutdown; the process lives on in the runner
 		// for the next fyrd, so do not Forget, release its cgroup, or report exit.
 		m.mu.Lock()
+		s.detached = true
 		m.closeSessionLocked(s)
 		if m.sessions[s.thread] == s {
 			delete(m.sessions, s.thread)

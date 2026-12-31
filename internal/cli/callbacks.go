@@ -85,6 +85,12 @@ type Checkpoints struct {
 // A nil handler is no opinion: a permission is allowed, a check passes.
 type Handlers struct {
 	Permission func(PermissionRequest) PermissionReply
+	// Requested: the CLI asked for a permission, with this id. An adapter
+	// calls it before anything that could Cancel the request can run, and
+	// always calls Permission after it unless the process ended, on whatever
+	// goroutine: so a Cancel that overtakes Permission is not lost
+	// (V0.cancel-wins).
+	Requested func(requestID string)
 	// Cancel: the CLI withdrew the permission request with this id.
 	Cancel     func(requestID string)
 	BeforeTool func(ToolCheck) Verdict

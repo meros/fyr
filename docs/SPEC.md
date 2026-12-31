@@ -1255,7 +1255,7 @@ When the user approves a blocking Decision, they can choose "allow this exact ca
 | `effect` | the agent's `change_request` (5.10) | no | stays open |
 
 - **Answering.** Only the owner answers, with `thread.answer`. An `ask` answer and an `approval` yes or no resolve the waiting callback of the run. An `effect` yes runs the effect (5.10); a no is reported to the agent.
-- **Withdrawn.** When the CLI cancels a request (after an interrupt), the Decision goes (`decision.withdrawn`).
+- **Withdrawn.** When the CLI cancels a request (after an interrupt), the Decision goes (`decision.withdrawn`). The withdrawal wins whatever the order: one that comes before the Decision opened, or while it opens, leaves no card (V0.cancel-wins).
 - **Asking.** While a Decision is open the thread is `asking` (6.1) and `thread.send` is unavailable.
 
 **Post-v1** (D1 as an entity): `question`, `plan` (ExitPlanMode) and `proposal` (coordinators) kinds; merging by `dedupKey` (approvals by `payloadHash`, I8); a default that never approves and a 24 h deadline that counts as a deny; parking of a blocking Blocker when its run ends, after 10 min when the governor needs the slot, or at a restart; answers to a parked Blocker as an allowance or a user message; "the first valid answer wins"; proposals that the user accepts in part; a coordinator may answer a `question` in its grant and nothing else.
