@@ -68,6 +68,11 @@ The front's own calls (its stream, its state reads) are `kind=install` with its 
 
 `400` is a missing `commandId` or an action that was not offered, `404` an unknown endpoint. The device that pressed gets the `withdraw` too, maybe before the answer.
 
+**Quick entry** (owner socket; V0.native-quick-entry):
+
+- `GET /quick/projects` → `[{ref, name, host, online, last?}]`: the projects of every host the front follows, the one used last first, with `last: true`.
+- `POST /quick/thread {endpoint, project, text, images?, commandId}` → `200 {ok, code, word, ref?}`. `endpoint` is the app's own from `POST /push/native`, `project` a `ref` of the list, `ref` the new thread. `images` is at most 4 of `{mediaType, data: <base64>}`; the whole body at most 25 MB, and `text` may be empty when there is an image. The codes are those of `act`: `done`, `locked` (starting a thread is a write), `offline`, `changed` (the project is gone, or the host refused; the word says why) and `unsure`. Keep the text until `done`, and send it again with the same `commandId`: the thread is made once. `400` is a request that cannot be right, `404` an unknown endpoint. Allow 20 s.
+
 ## `GET /api/state`
 
 ```json
@@ -197,7 +202,7 @@ Actions and their args:
 
 | action | args |
 |---|---|
-| `thread.create` (no `threadId`) | `cwd?`, `text`, `projectId?` (file it there by hand; without `cwd` it starts in the project's folder, V0.42, V0.55), `images?`, `profile?`, `model?`, `effort?` (V0.50: `low`…`max`; empty is the provider's default when the model takes effort), `title?`, `view?: true` (start with a live view, V0.37), `goal?: true \| {title?, projects?, stackId?}` (it leads a new workspace) or `goalId?`, `point?`, `asLead?` (it joins a workspace, optionally as mid-flight Lead; V0.goals-record, V0.workspace-core). Without `cwd` and without a project folder the host makes a fresh `~/.local/share/fyr/scratch/<YYYYMMDD-HHMMSS>-<slug>` (V0.42) |
+| `thread.create` (no `threadId`) | `pick?: true` (with `projectId` and no `profile`: the host chooses the provider, model and effort by the project's policy, V0.native-quick-entry), `cwd?`, `text`, `projectId?` (file it there by hand; without `cwd` it starts in the project's folder, V0.42, V0.55), `images?`, `profile?`, `model?`, `effort?` (V0.50: `low`…`max`; empty is the provider's default when the model takes effort), `title?`, `view?: true` (start with a live view, V0.37), `goal?: true \| {title?, projects?, stackId?}` (it leads a new workspace) or `goalId?`, `point?`, `asLead?` (it joins a workspace, optionally as mid-flight Lead; V0.goals-record, V0.workspace-core). Without `cwd` and without a project folder the host makes a fresh `~/.local/share/fyr/scratch/<YYYYMMDD-HHMMSS>-<slug>` (V0.42) |
 | `thread.send` | `text`, `images?`, `from?: "view"` (a press in the live view, V0.37) |
 | `thread.setView` | `on: bool`: turn the live view on or off (V0.37). The running agent can fill the view at once (V0.107); its next process gets the view's prompt |
 | `thread.answer` | `decisionId` (a merge ask's may be `<id>@<head>`: `409` when the ask names another head now, V0.native-offers), then `answers: {question: label}` for `ask` (multi-select: labels joined with ", "; Other: the free text) and `skipped: [question]` for the questions the owner left without an answer (V0.ask-cancel: at least one question must be answered), or `allow: bool` for `approval` and `effect` |

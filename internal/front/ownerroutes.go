@@ -105,6 +105,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 		})
 	}
 	f.nativeRoutes(mux)
+	f.quickRoutes(mux)
 	if f.opt.OwnerRoutes != nil {
 		f.opt.OwnerRoutes(mux)
 	}

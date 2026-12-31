@@ -149,6 +149,30 @@ func (e *Engine) threadPickSnapshots() []providerpick.Thread {
 // decision 0047 group policy resolution) when starting an agent child thread.
 // Call without e.mu.
 func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID, model, effort string, err error) {
+	return e.pickIn(project, reqModel, providerpick.ChildPolicy)
+}
+
+// pickForOwner is the provider, model and effort of a thread the owner starts
+// in project without choosing one (quick entry, V0.native-quick-entry), as the
+// New thread form fills them in: the pick of the project's policy; its first
+// entry when none can run now, and the thread then waits as any on an account
+// that is out; all "" for a project with no provider of its own.
+func (e *Engine) pickForOwner(project *core.Project) (profileID, model, effort string) {
+	policy, _ := e.resolveProjectPolicy(project)
+	if len(policy.Primary)+len(policy.Fallback) == 0 {
+		return "", "", ""
+	}
+	whole := func(p core.ProviderPolicy, _ []provider.Profile) core.ProviderPolicy { return p }
+	if profileID, model, effort, err := e.pickIn(project, "", whole); err == nil {
+		return profileID, model, effort
+	}
+	first := policy.First()
+	return first.Profile, first.Model, first.Effort
+}
+
+// pickIn runs providerpick.Pick for project on the part of its policy narrow
+// keeps.
+func (e *Engine) pickIn(project *core.Project, reqModel string, narrow func(core.ProviderPolicy, []provider.Profile) core.ProviderPolicy) (profileID, model, effort string, err error) {
 	policy, group := e.resolveProjectPolicy(project)
 	if policy.Strict && len(policy.Primary) == 0 && len(policy.Fallback) == 0 {
 		return "", "", "", errors.New(providerpick.DeniedReason("", nil, project, group, policy))
@@ -209,7 +233,7 @@ func (e *Engine) pickForChild(project *core.Project, reqModel string) (profileID
 		}
 	}
 	res := providerpick.Pick(providerpick.Input{
-		Policy:   providerpick.ChildPolicy(policy, ps),
+		Policy:   narrow(policy, ps),
 		Project:  project,
 		Profiles: ps,
 		Quotas:   quotas,

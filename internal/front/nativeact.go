@@ -273,9 +273,10 @@ func (f *Front) refusedPress(ctx context.Context, l *link, n notice, atHead bool
 }
 
 type commandReply struct {
-	OK     bool   `json:"ok"`
-	Error  string `json:"error"`
-	Locked bool   `json:"locked"`
+	OK       bool   `json:"ok"`
+	ThreadID string `json:"threadId"`
+	Error    string `json:"error"`
+	Locked   bool   `json:"locked"`
 }
 
 // threadCommand sends one owner command to a host. An error means that nobody
