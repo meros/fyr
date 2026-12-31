@@ -26,7 +26,7 @@ func reduceFrozen(r Rec, in Input, now time.Time) (Result, error) {
 		a.Key = "job"
 	}
 	if a.Why == "" {
-		if !unfreeze(r.T, a.Key) {
+		if !unfreeze(r.T, a.Key, now) {
 			return Result{}, nil
 		}
 		return Result{Events: []Event{{"agent.frozen", map[string]any{"done": a.Key}}}}, nil
@@ -49,13 +49,21 @@ func reduceFrozen(r Rec, in Input, now time.Time) (Result, error) {
 
 // unfreeze ends the freeze key; the record goes with the last one. It
 // reports whether anything changed.
-func unfreeze(t *Thread, key string) bool {
+func unfreeze(t *Thread, key string, now time.Time) bool {
 	if t.Frozen == nil || !slices.Contains(t.Frozen.Keys, key) {
 		return false
 	}
 	t.Frozen.Keys = slices.DeleteFunc(t.Frozen.Keys, func(k string) bool { return k == key })
 	if len(t.Frozen.Keys) == 0 {
-		t.Frozen = nil
+		endFreeze(t, now)
 	}
 	return true
+}
+
+// endFreeze drops the whole record of a thread whose process lives on, and
+// keeps when it ended.
+func endFreeze(t *Thread, now time.Time) {
+	if t.Frozen != nil {
+		t.Frozen, t.ThawedAt = nil, &now
+	}
 }

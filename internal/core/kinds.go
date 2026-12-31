@@ -410,7 +410,7 @@ func reduceRestarted(r Rec, in Input, now time.Time) (Result, error) {
 	}
 	// so did the freeze. The frozen work itself is thawed
 	// at the start and runs on, so no wake is owed.
-	t.Frozen = nil
+	endFreeze(t, now)
 	if t.MachineWait != nil {
 		t.MachineWait = nil
 		res.Events = append(res.Events, Event{"agent.machineWait", map[string]any{"done": true}})

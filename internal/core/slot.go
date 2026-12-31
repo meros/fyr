@@ -81,7 +81,7 @@ func init() {
 		}
 		return Result{Events: []Event{{EventSlot, map[string]any{"over": a.Class, "live": a.Live, "predicted": a.Predicted}}}}, nil
 	}})
-	RegisterKind(&InputKind{Name: KindSlotPause, From: observed, Reduce: func(r Rec, in Input, _ time.Time) (Result, error) {
+	RegisterKind(&InputKind{Name: KindSlotPause, From: observed, Reduce: func(r Rec, in Input, now time.Time) (Result, error) {
 		d := mapArgs(in)
 		_, p := d["paused"].(string)
 		_, k := d["killed"].(string)
@@ -95,7 +95,7 @@ func init() {
 			return Result{}, errors.New("slot.pause needs paused, resumed, waits, retry, killed, ended or oom")
 		}
 		if k || d["resumed"] == true {
-			unfreeze(r.T, FreezeKey(d["work"]))
+			unfreeze(r.T, FreezeKey(d["work"]), now)
 		}
 		return Result{Events: []Event{{EventSlot, map[string]any(d)}}}, nil
 	}})
