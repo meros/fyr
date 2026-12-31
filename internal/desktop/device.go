@@ -29,6 +29,7 @@ type Device struct {
 	mu   sync.Mutex
 	wake chan struct{}
 	stop context.CancelFunc // the current read
+	sess string             // the window's session, as SignedIn last heard
 }
 
 func (d *Device) poke() {
@@ -90,7 +91,7 @@ func (d *Device) Run(ctx context.Context) {
 }
 
 func (d *Device) read(ctx context.Context, ep string) error {
-	ep, err := d.Owner.Register(ep, d.Name)
+	ep, err := d.Owner.Register(ep, d.Name, d.session())
 	if err != nil {
 		return err
 	}
@@ -101,6 +102,34 @@ func (d *Device) read(ctx context.Context, ep string) error {
 	d.mu.Unlock()
 	defer cancel()
 	return d.Owner.Follow(rctx, ep, Feed{Up: func() { d.Up(true) }, Show: d.Show, Waiting: d.Waiting})
+}
+
+func (d *Device) session() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.sess
+}
+
+// SignedIn stores the device again with the window's session when it is a new
+// one. A device that is not stored now sends it when it is.
+func (d *Device) SignedIn(cookie string) {
+	d.mu.Lock()
+	same := cookie == "" || cookie == d.sess
+	if !same {
+		d.sess = cookie
+	}
+	d.mu.Unlock()
+	if ep, off := d.Load(); same || off || ep == "" {
+		return
+	} else if got, err := d.Owner.Register(ep, d.Name, cookie); err == nil && got != ep {
+		d.Save(got, false)
+		d.mu.Lock()
+		if d.stop != nil {
+			d.stop() // read the new one
+		}
+		d.mu.Unlock()
+	}
+	// After an error the stream is down too, and its next start sends it.
 }
 
 // Reply is the bridge's answer to the page: { on, endpoint?, error? }.
@@ -127,7 +156,7 @@ func (d *Device) Bridge(msg []byte, close func(threadID, state string)) (Reply, 
 		}
 		return Reply{On: true, Endpoint: ep}, nil
 	case "on":
-		ep, err := d.Owner.Register(ep, d.Name)
+		ep, err := d.Owner.Register(ep, d.Name, d.session())
 		if err != nil {
 			return Reply{On: false, Error: err.Error()}, nil
 		}

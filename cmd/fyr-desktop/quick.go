@@ -67,7 +67,7 @@ func goQuickSend() {
 }
 
 //export goQuickRow
-func goQuickRow(ref *C.char) { the.openRef(C.GoString(ref)) }
+func goQuickRow(path *C.char) { the.openPath(C.GoString(path)) }
 
 //export goQuickLost
 func goQuickLost(why *C.char) {

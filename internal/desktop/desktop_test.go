@@ -219,13 +219,15 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	}
 	var mu sync.Mutex
 	known := map[string]bool{}
+	var cookies []string
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch r.URL.Path {
 		case "/push/native":
-			var b struct{ Endpoint, Device string }
+			var b struct{ Endpoint, Device, Cookie string }
 			json.NewDecoder(r.Body).Decode(&b)
+			cookies = append(cookies, b.Cookie)
 			if !known[b.Endpoint] {
 				b.Endpoint = "native:e1"
 				known[b.Endpoint] = true
@@ -268,6 +270,13 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	}
 	if err := o.Follow(context.Background(), "native:e1", Feed{Show: d.Show, Waiting: func(w Waiting) { waits = append(waits, w) }}); err == nil || len(got) != 1 || got[0].Ref != "H/t" || got[0].State != "asking" {
 		t.Fatalf("follow %v %+v", err, got)
+	}
+	// The window signed in: the device is stored again with its session, once.
+	d.SignedIn("c1")
+	d.SignedIn("c1")
+	d.SignedIn("")
+	if n := len(cookies); n != 2 || cookies[1] != "c1" {
+		t.Fatalf("cookies %q", cookies)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"off"}`), nil); r.On || r.Endpoint != "native:e1" || !off {
 		t.Fatalf("off %+v", r)

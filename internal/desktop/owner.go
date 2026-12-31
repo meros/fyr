@@ -64,9 +64,15 @@ func unwrapOwnerErr(err error) error {
 var ErrUnknown = errors.New("fyrd does not know this device")
 
 // Register stores this app as a native push device (POST /push/native) and returns its endpoint: the one it holds while fyrd
-// still knows it, so the device's settings survive restarts.
-func (o Owner) Register(endpoint, device string) (string, error) {
-	body, _ := json.Marshal(map[string]string{"endpoint": endpoint, "device": device})
+// still knows it, so the device's settings survive restarts. cookie is the
+// window's session: it ties the app to the client the window is signed in as,
+// which is who a press or a quick entry comes from; "" keeps the tie there is.
+func (o Owner) Register(endpoint, device, cookie string) (string, error) {
+	req := map[string]string{"endpoint": endpoint, "device": device}
+	if cookie != "" {
+		req["cookie"] = cookie
+	}
+	body, _ := json.Marshal(req)
 	resp, err := o.client(5*time.Second).Post("http://owner"+session.OwnerPathPushNative, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return "", err

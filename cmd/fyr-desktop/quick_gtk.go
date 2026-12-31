@@ -21,7 +21,7 @@ extern void goQuickImage(char *png, int n);
 extern void goQuickClearImages(void);
 extern void goQuickChoose(char *ref);
 extern void goQuickSend(void);
-extern void goQuickRow(char *ref);
+extern void goQuickRow(char *path);
 extern void goQuickLost(char *why);
 extern void goActivationToken(char *token);
 
@@ -139,7 +139,7 @@ static void on_row(GtkListBox *l, GtkListBoxRow *r, gpointer d) {
 		g_object_unref(info);
 	}
 	g_object_unref(ctx);
-	goQuickRow(g_object_get_data(G_OBJECT(r), "ref"));
+	goQuickRow(g_object_get_data(G_OBJECT(r), "path"));
 	hide();
 }
 
@@ -195,13 +195,6 @@ static void on_paste(GtkTextView *v, gpointer d) {
 
 static void on_pics(GtkButton *b, gpointer d) { goQuickClearImages(); gtk_widget_grab_focus(view); }
 
-// Layer-shell gives the keyboard at once only to a window that takes it whole.
-// Once it has it, the other windows can be used again.
-static gboolean on_focus_in(GtkWidget *w, GdkEventFocus *e, gpointer d) {
-	if (layered) gtk_layer_set_keyboard_mode(GTK_WINDOW(win), GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
-	return FALSE;
-}
-
 static void build(void) {
 	GtkCssProvider *p = gtk_css_provider_new();
 	gtk_css_provider_load_from_data(p, css, -1, NULL);
@@ -223,12 +216,14 @@ static void build(void) {
 		gtk_layer_init_for_window(GTK_WINDOW(win));
 		gtk_layer_set_namespace(GTK_WINDOW(win), "fyr-quick");
 		gtk_layer_set_layer(GTK_WINDOW(win), GTK_LAYER_SHELL_LAYER_OVERLAY);
+		// It has the keyboard until it closes, as a launcher does: with "on
+		// demand" Sway gives the keys back to the window under it.
+		gtk_layer_set_keyboard_mode(GTK_WINDOW(win), GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
 		gtk_layer_set_anchor(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
 		gtk_layer_set_margin(GTK_WINDOW(win), GTK_LAYER_SHELL_EDGE_TOP, 160);
 	}
 	g_signal_connect(win, "delete-event", G_CALLBACK(gtk_widget_hide_on_delete), NULL);
 	g_signal_connect_after(win, "key-press-event", G_CALLBACK(on_win_key), NULL);
-	g_signal_connect(win, "focus-in-event", G_CALLBACK(on_focus_in), NULL);
 
 	card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	add_class(card, "card");
@@ -333,7 +328,7 @@ static void set_rows(q_op *o) {
 		if (*o->l[3][n]) gtk_box_pack_end(GTK_BOX(h), m, FALSE, FALSE, 0);
 		else gtk_widget_destroy(g_object_ref_sink(m));
 		gtk_container_add(GTK_CONTAINER(r), h);
-		g_object_set_data_full(G_OBJECT(r), "ref", g_strdup(o->l[0][n]), g_free);
+		g_object_set_data_full(G_OBJECT(r), "path", g_strdup(o->l[0][n]), g_free);
 		gtk_container_add(GTK_CONTAINER(list), r);
 		gtk_widget_show_all(r);
 	}
@@ -353,7 +348,6 @@ static void open_win(q_op *o) {
 		else gtk_style_context_remove_class(gtk_widget_get_style_context(win), "dark");
 		g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", o->i, NULL);
 	}
-	if (layered) gtk_layer_set_keyboard_mode(GTK_WINDOW(win), GTK_LAYER_SHELL_KEYBOARD_MODE_EXCLUSIVE);
 	if (o->a && *o->a) gtk_window_set_startup_id(GTK_WINDOW(win), o->a);
 	arrange();
 	gtk_widget_grab_focus(view);
@@ -455,7 +449,7 @@ func quickOpen(token string, dark bool, rows []desktop.WaitingRow) {
 		d = 1
 	}
 	C.q_post(C.Q_OPEN, C.int(d), C.CString(token),
-		clist(len(rows), func(i int) string { return rows[i].Ref }),
+		clist(len(rows), func(i int) string { return rows[i].Path() }),
 		clist(len(rows), func(i int) string { return rows[i].Title }),
 		clist(len(rows), func(i int) string { return rows[i].Subject }),
 		clist(len(rows), func(i int) string { return rows[i].Move }))

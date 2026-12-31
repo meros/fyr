@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/meros/fyr/internal/session"
 )
 
 // Quick entry (decision 0057, V0.linux-quick-entry): start a thread from
@@ -55,6 +57,15 @@ type WaitingRow struct {
 	Title   string `json:"title"`
 	Move    string `json:"move"`
 	Subject string `json:"subject"`
+	URL     string `json:"url"` // a workspace's own page
+}
+
+// Path is the page of Fyr the row opens.
+func (r WaitingRow) Path() string {
+	if strings.HasPrefix(r.URL, "/") && !strings.HasPrefix(r.URL, "//") {
+		return r.URL
+	}
+	return OpenPath(r.Ref)
 }
 
 // Waiting is what needs the owner now: how many, how many threads work, and
@@ -76,9 +87,10 @@ func WaitingWords(n int) string {
 	return fmt.Sprintf("%d wait for you", n)
 }
 
-// maxQuickImage bounds one picture; an agent's provider takes no larger one.
+// maxQuickImage bounds one picture, so that all of them fit in the 25 MB
+// fyrd takes, base64 included.
 const (
-	maxQuickImage  = 5 << 20
+	maxQuickImage  = 9 << 19 // 4.5 MB
 	maxQuickImages = 4
 )
 
@@ -88,6 +100,9 @@ var errNoFyrd = errors.New("Fyr is not answering.")
 // window, so closing the window keeps them.
 type Quick struct {
 	Owner Owner
+	// Endpoint is the app's own (POST /push/native): the thread starts as the
+	// client the app's window is signed in as.
+	Endpoint func() string
 	// Remembered is the project of the last entry, kept between starts; Save
 	// is told a new one.
 	Remembered string
@@ -103,7 +118,7 @@ type Quick struct {
 
 // Refresh reads the projects.
 func (q *Quick) Refresh() error {
-	resp, err := q.Owner.client(5 * time.Second).Get("http://owner/quick/projects")
+	resp, err := q.Owner.client(5 * time.Second).Get("http://owner" + session.OwnerPathQuickProjects)
 	if err != nil {
 		return errNoFyrd
 	}
@@ -200,7 +215,7 @@ func (q *Quick) AddImage(png []byte) error {
 	defer q.mu.Unlock()
 	switch {
 	case len(png) > maxQuickImage:
-		return errors.New("That picture is too large. The limit is 5 MB.")
+		return errors.New("That picture is too large. The limit is 4.5 MB.")
 	case len(q.images) >= maxQuickImages:
 		return fmt.Errorf("An entry holds at most %d pictures.", maxQuickImages)
 	}
@@ -230,17 +245,21 @@ func (q *Quick) Send() error {
 		MediaType string `json:"mediaType"`
 		Data      string `json:"data"`
 	}
+	endpoint := q.Endpoint()
 	q.mu.Lock()
 	text := strings.TrimSpace(q.text)
 	p, ok := q.project()
 	var refuse error
 	switch {
-	case text == "":
+	case text == "" && len(q.images) == 0:
 		refuse = errors.New("Write what to do first.")
 	case !ok:
 		refuse = errors.New("There is no project to start in.")
 	case !p.Online:
 		refuse = fmt.Errorf("%s is offline. Choose another project, or wait until it is back.", p.Host)
+	}
+	if refuse == nil && endpoint == "" {
+		refuse = errors.New("Turn on Fyr's notifications on this computer first (Settings, This device). Quick entry needs them for now.")
 	}
 	if refuse != nil {
 		q.mu.Unlock()
@@ -259,16 +278,21 @@ func (q *Quick) Send() error {
 	q.mu.Unlock()
 
 	body, _ := json.Marshal(struct {
+		Endpoint  string  `json:"endpoint"`
 		Project   string  `json:"project"`
 		Text      string  `json:"text"`
 		Images    []image `json:"images,omitempty"`
 		CommandID string  `json:"commandId"`
-	}{p.Ref, text, imgs, id})
-	resp, err := q.Owner.client(20*time.Second).Post("http://owner/quick/thread", "application/json", bytes.NewReader(body))
+	}{endpoint, p.Ref, text, imgs, id})
+	resp, err := q.Owner.client(25*time.Second).Post("http://owner"+session.OwnerPathQuickThread, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return errNoFyrd
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		// fyrd lost the app, or is too old: the stream's next start stores it.
+		return errors.New("Fyr does not know this app right now. Try again in a moment.")
+	}
 	var out struct {
 		OK          bool
 		Word, Error string

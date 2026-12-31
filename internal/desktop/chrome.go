@@ -92,6 +92,7 @@ type Chrome struct {
 	External   func(url string)                                                      // open url in the default browser
 	Bridge     func(msg []byte) (any, error)                                         // a fyrPush message from the page
 	Confirm    func(cookie string) (any, error)                                      // the page's {op: "confirm"}, with the window's session
+	SignedIn   func(cookie string)                                                   // the window's session, when a page of Fyr has loaded with a new one
 	Bounds     func(Geometry)                                                        // the window's size changed
 	Start      func(args []string) (*exec.Cmd, io.ReadCloser, io.WriteCloser, error) // tests replace it
 
@@ -101,6 +102,7 @@ type Chrome struct {
 	want     string // the page to load when the window opens or once it is up
 	last     string // the Fyr page the window showed last
 	showing  bool   // the owner asked for the window before Fyr's origin was known
+	told     string // the session SignedIn was last told
 	activate string // a Wayland activation token for the next start
 }
 
@@ -444,6 +446,7 @@ func (w *Chrome) event(r *chromeRun, m cdp.Msg) {
 			w.mu.Lock()
 			w.last = p.Frame.URL
 			w.mu.Unlock()
+			go w.tellSession(r, m.SessionID)
 		}
 	}
 }
@@ -604,19 +607,12 @@ func (w *Chrome) bindingCalled(r *chromeRun, session string, raw json.RawMessage
 		case op.Op == "confirm" && w.Confirm != nil:
 			// the owner socket confirms the window's own
 			// session, read from the browser's jar (the page cannot read it).
-			var jar struct {
-				Cookies []struct{ Name, Value string } `json:"cookies"`
-			}
-			if err = r.c.call(session, "Network.getCookies", map[string]any{"urls": []string{w.origin() + "/"}}, &jar); err == nil {
-				have := ""
-				for _, ck := range jar.Cookies {
-					if ck.Name == sessionCookie {
-						have = ck.Value
-					}
-				}
+			var have string
+			if have, err = w.windowSession(r.c, session); err == nil {
 				res, err = w.Confirm(have)
 			}
 		case w.Bridge != nil:
+			w.tellSession(r, session) // the page may have signed in without a load
 			res, err = w.Bridge(msg.M)
 		}
 		ok := err == nil
@@ -753,4 +749,40 @@ func (w *Chrome) bringForward(r *chromeRun) {
 // with, else one on PATH.
 func FindChromium(built string) string {
 	return cdp.Find(built, "chromium", "chromium-browser", "google-chrome-stable", "google-chrome")
+}
+
+// windowSession is the window's session cookie, read from the browser's jar
+// (the page cannot read it); "" when it has none.
+func (w *Chrome) windowSession(c *cdpConn, sid string) (string, error) {
+	var jar struct {
+		Cookies []struct{ Name, Value string } `json:"cookies"`
+	}
+	if err := c.call(sid, "Network.getCookies", map[string]any{"urls": []string{w.origin() + "/"}}, &jar); err != nil {
+		return "", err
+	}
+	have := ""
+	for _, ck := range jar.Cookies {
+		if ck.Name == sessionCookie {
+			have = ck.Value
+		}
+	}
+	return have, nil
+}
+
+// tellSession gives the app the window's session when it is a new one.
+func (w *Chrome) tellSession(r *chromeRun, sid string) {
+	if w.SignedIn == nil {
+		return
+	}
+	have, err := w.windowSession(r.c, sid)
+	if err != nil || have == "" {
+		return
+	}
+	w.mu.Lock()
+	news := have != w.told
+	w.told = have
+	w.mu.Unlock()
+	if news {
+		w.SignedIn(have)
+	}
 }

@@ -49,11 +49,13 @@ const threeProjects = `[{"ref":"H/a","name":"acme","host":"host-a","online":true
  {"ref":"H/b","name":"site","host":"host-a","online":true,"last":true},
  {"ref":"I/c","name":"far","host":"host-b","online":false}]`
 
-func okReply(w http.ResponseWriter) { w.Write([]byte(`{"ok":true,"ref":"H/t_1"}`)) }
+func okReply(w http.ResponseWriter) {
+	w.Write([]byte(`{"ok":true,"code":"done","word":"Started","ref":"H/t_1"}`))
+}
 
 func TestQuickEntryStartsAThreadInTheChosenProject(t *testing.T) {
 	f := &quickFyrd{projects: threeProjects, reply: okReply}
-	q := &Quick{Owner: f.start(t)}
+	q := &Quick{Endpoint: func() string { return "native:e1" }, Owner: f.start(t)}
 	if err := q.Refresh(); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +71,7 @@ func TestQuickEntryStartsAThreadInTheChosenProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := f.got[0]
-	if m["project"] != "H/a" || m["text"] != "Fix the export\nplease" || m["commandId"] == "" {
+	if m["endpoint"] != "native:e1" || m["project"] != "H/a" || m["text"] != "Fix the export\nplease" || m["commandId"] == "" {
 		t.Fatalf("sent %v", m)
 	}
 	img := m["images"].([]any)[0].(map[string]any)
@@ -88,13 +90,12 @@ func TestQuickEntryStartsAThreadInTheChosenProject(t *testing.T) {
 // commandId, so an answer that was lost starts no second thread.
 func TestQuickEntryKeepsTheTextWhenItWasNotSent(t *testing.T) {
 	f := &quickFyrd{projects: threeProjects, reply: func(w http.ResponseWriter) {
-		w.WriteHeader(502)
-		w.Write([]byte(`{"ok":false,"code":"offline","word":"host-a does not answer. Nothing was sent."}`))
+		w.Write([]byte(`{"ok":false,"code":"unsure","word":"No answer from host-a. Send again or open Fyr"}`))
 	}}
-	q := &Quick{Owner: f.start(t)}
+	q := &Quick{Endpoint: func() string { return "native:e1" }, Owner: f.start(t)}
 	q.Refresh()
 	q.SetText("one")
-	if err := q.Send(); err == nil || err.Error() != "host-a does not answer. Nothing was sent." {
+	if err := q.Send(); err == nil || err.Error() != "No answer from host-a. Send again or open Fyr" {
 		t.Fatalf("the front's word is shown: %v", err)
 	}
 	if q.Text() != "one" {
@@ -110,7 +111,7 @@ func TestQuickEntryKeepsTheTextWhenItWasNotSent(t *testing.T) {
 
 func TestQuickEntryRefusesWhatCannotStart(t *testing.T) {
 	f := &quickFyrd{projects: threeProjects, reply: okReply}
-	q := &Quick{Owner: f.start(t)}
+	q := &Quick{Endpoint: func() string { return "native:e1" }, Owner: f.start(t)}
 	if err := q.Send(); err == nil {
 		t.Fatal("no text")
 	}
@@ -140,7 +141,7 @@ func TestQuickEntryRefusesWhatCannotStart(t *testing.T) {
 // does.
 func TestQuickEntryRefreshKeepsTheChoice(t *testing.T) {
 	f := &quickFyrd{projects: threeProjects, reply: okReply}
-	q := &Quick{Owner: f.start(t), Remembered: "H/a"}
+	q := &Quick{Endpoint: func() string { return "native:e1" }, Owner: f.start(t), Remembered: "H/a"}
 	q.Refresh()
 	if q.Project() != "H/a" {
 		t.Fatalf("remembered between starts: %q", q.Project())
@@ -190,6 +191,40 @@ func TestKeyLinePerDesktop(t *testing.T) {
 	} {
 		if got := KeyLineFor(desk); got.Line != want || (got.Where == "") {
 			t.Errorf("%q: %+v", desk, got)
+		}
+	}
+}
+
+func TestQuickEntryTakesAPictureWithoutText(t *testing.T) {
+	f := &quickFyrd{projects: threeProjects, reply: okReply}
+	q := &Quick{Owner: f.start(t), Endpoint: func() string { return "" }}
+	q.Refresh()
+	q.AddImage([]byte("x"))
+	if err := q.Send(); err == nil || len(f.got) != 0 {
+		t.Fatalf("an app with no endpoint sends nothing and says why: %v", err)
+	}
+	q.Endpoint = func() string { return "native:e1" }
+	if err := q.Send(); err != nil || len(f.got) != 1 {
+		t.Fatalf("a picture alone: %v", err)
+	}
+}
+
+// Four pictures and the text fit in the 25 MB fyrd takes, base64 included.
+func TestQuickEntryPicturesFitTheRequest(t *testing.T) {
+	if n := maxQuickImages * maxQuickImage * 4 / 3; n > 25<<20-1<<20 {
+		t.Fatalf("%d bytes", n)
+	}
+}
+
+func TestWaitingRowOpensItsOwnPage(t *testing.T) {
+	for want, r := range map[string]WaitingRow{
+		"/?open=H%2Ft": {Ref: "H/t"},
+		"/?ws=w1":      {Ref: "H/t", URL: "/?ws=w1"},
+		"/?open=H%2Fu": {Ref: "H/u", URL: "https://example.com/"},
+		"/?open=H%2Fv": {Ref: "H/v", URL: "//example.com/"},
+	} {
+		if got := r.Path(); got != want {
+			t.Errorf("%+v: %q", r, got)
 		}
 	}
 }

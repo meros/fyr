@@ -117,8 +117,9 @@ func main() {
 		Bridge:     the.bridge,
 		Confirm:    the.confirm,
 		Bounds:     the.windowSize,
+		SignedIn:   func(c string) { the.device.SignedIn(c) },
 	}
-	the.quick = &desktop.Quick{Owner: the.owner, Remembered: the.prefs.QuickProject, Save: func(ref string) {
+	the.quick = &desktop.Quick{Owner: the.owner, Endpoint: the.endpoint, Remembered: the.prefs.QuickProject, Save: func(ref string) {
 		the.setPrefs(func(p *desktop.Prefs) { p.QuickProject = ref })
 	}}
 	the.key = &desktop.QuickKey{Desktop: os.Getenv("XDG_CURRENT_DESKTOP"), Press: the.openQuick,
@@ -422,14 +423,27 @@ func goNotifyAction(id C.guint32, action *C.char) {
 	the.openRef(ref)
 }
 
-// openRef shows the window on a thread's card, the inbox for "".
-func (a *app) openRef(ref string) {
+// endpoint is the app's native device, "" while its notifications are off.
+func (a *app) endpoint() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.prefs.PushOff {
+		return ""
+	}
+	return a.prefs.Endpoint
+}
+
+// openPath shows the window on a page of Fyr.
+func (a *app) openPath(path string) {
 	if o := a.originNow(); o != "" {
-		go a.win.Show(o + desktop.OpenPath(ref))
+		go a.win.Show(o + path)
 	} else {
 		go a.win.Show("")
 	}
 }
+
+// openRef shows the window on a thread's card, the inbox for "".
+func (a *app) openRef(ref string) { a.openPath(desktop.OpenPath(ref)) }
 
 //export goNotifyClosed
 func goNotifyClosed(id C.guint32) { the.notes.Closed(uint32(id)) }

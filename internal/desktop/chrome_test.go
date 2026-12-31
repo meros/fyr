@@ -517,3 +517,27 @@ func TestChromeWindowConfirmSendsTheWindowsSession(t *testing.T) {
 		t.Fatalf("a frame's confirm reached the hook: %q", rec.got)
 	}
 }
+
+// V0.linux-quick-entry: the app acts as the client its window is signed in as,
+// so it learns the window's session when a page of Fyr loads, and again only
+// when it is another one. A frame's load says nothing about it.
+func TestChromeWindowTellsTheAppItsSession(t *testing.T) {
+	w, f, rec := newTestWindow(t)
+	f.cookies = `[{"name":"` + sessionCookie + `","value":"sess-1"}]`
+	w.SignedIn = func(c string) { rec.add("session " + c) }
+	open(t, w, f, "")
+	f.waitFor("Page.navigate", nil)
+	nav := func(frame, parent, u string) {
+		f.event("S", "Page.frameNavigated", `{"frame":{"id":"`+frame+`","parentId":"`+parent+`","url":"`+u+`"}}`)
+	}
+	nav("F2", "T", "http://fyr.localhost:7777/api/previews/x")
+	nav("T", "", "http://fyr.localhost:7777/")
+	rec.has(t, "session sess-1")
+	nav("T", "", "http://fyr.localhost:7777/?open=t_1")
+	f.waitFor("Network.getCookies", nil)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if len(rec.got) != 1 {
+		t.Fatalf("told more than once: %q", rec.got)
+	}
+}
