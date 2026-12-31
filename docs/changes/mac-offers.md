@@ -18,3 +18,5 @@ The situations (`docs/INFORMATION.md`): "A push", "Triage the inbox", "Decide a 
 **The list needs the notifications to be on for this Mac in Fyr's settings**, because it comes on the same stream; the popover says so when they are off. Notifications that macOS blocks do not stop it.
 
 **The difference between desktop and phone** is decision 0057's: the phone's notifications open the thread until its own slice.
+
+*Amended by V0.mac-quiet-device: the list and quick entry work with this Mac's notifications off.*
