@@ -124,48 +124,6 @@ func TestOpenPathOpensTheThread(t *testing.T) {
 	}
 }
 
-func TestNotificationsReplacePerThreadAndMapClicks(t *testing.T) {
-	var ns Notifications
-	a := ns.Plan(Notice{Title: "Add login", Body: "1 question · Which?", State: "asking", Ref: "H/a"})
-	if a.Replaces != 0 || a.Urgency != 1 || a.Summary != "Add login" {
-		t.Fatalf("first %+v", a)
-	}
-	ns.Posted("H/a", "asking", 7)
-	if b := ns.Plan(Notice{Title: "Add login", Body: "Done", State: "done", Ref: "H/a"}); b.Replaces != 7 || b.Urgency != 0 {
-		t.Fatalf("second %+v", b)
-	}
-	ns.Posted("H/a", "done", 7)
-	if st := ns.Stale("a", "done"); len(st) != 0 {
-		t.Fatalf("a notification that fits its thread stays: %v", st)
-	}
-	if st := ns.Stale("a", "working"); len(st) != 1 || st[0] != 7 {
-		t.Fatalf("stale %v", st)
-	}
-	if ref, ok := ns.Clicked(7); !ok || ref != "H/a" {
-		t.Fatalf("click %q %v", ref, ok)
-	}
-	if _, ok := ns.Clicked(8); ok {
-		t.Fatal("another app's notification")
-	}
-	ns.Closed(7)
-	if c := ns.Plan(Notice{Title: "x", Ref: "H/a"}); c.Replaces != 0 {
-		t.Fatal("a closed notification is not replaced")
-	}
-	// Summary notifications share a stable replacement key per title, use low urgency, and clear on open.
-	s1 := ns.Plan(Notice{Title: "Fyr", Body: "2 finished", State: "summary"})
-	if s1.Urgency != 0 || s1.Key != "summary:Fyr" || s1.Ref != "" || s1.Replaces != 0 {
-		t.Fatalf("summary 1: %+v", s1)
-	}
-	ns.PostedKey(s1.Key, s1.Ref, "summary", 21)
-	s2 := ns.Plan(Notice{Title: "Fyr", Body: "3 finished", State: "summary"})
-	if s2.Replaces != 21 {
-		t.Fatalf("summary 2 did not replace prior summary: %+v", s2)
-	}
-	if st := ns.Stale("", "summary"); len(st) != 1 || st[0] != 21 {
-		t.Fatalf("stale summaries: %v", st)
-	}
-}
-
 func TestServiceStateAndEnsure(t *testing.T) {
 	state := "LoadState=loaded\nActiveState=inactive\nUnitFileState=disabled"
 	var calls []string
@@ -279,7 +237,7 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 		t.Fatalf("cookies %q", cookies)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"off"}`), nil); r.On || r.Endpoint != "native:e1" || !off {
-		t.Fatalf("off %+v", r)
+		t.Fatalf("off, with a fyrd that knows no quiet device: %+v", r)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"status"}`), nil); r.On {
 		t.Fatal("off stays off")

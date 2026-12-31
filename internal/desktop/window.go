@@ -160,6 +160,15 @@ func OpenPath(ref string) string {
 	return "/?open=" + url.QueryEscape(ref)
 }
 
+// pagePath is the page of a push or a row: its own url when it names a page of
+// Fyr, else its thread.
+func pagePath(u, ref string) string {
+	if strings.HasPrefix(u, "/") && !strings.HasPrefix(u, "//") && !strings.HasPrefix(u, "/\\") {
+		return u
+	}
+	return OpenPath(ref)
+}
+
 // Signin decides when a signed-out window asks the owner socket for a new
 // link: at once the first time, then not again within Gap, so a front
 // that refuses the link (a revoked device, enforce mode without the owner

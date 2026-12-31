@@ -61,12 +61,7 @@ type WaitingRow struct {
 }
 
 // Path is the page of Fyr the row opens.
-func (r WaitingRow) Path() string {
-	if strings.HasPrefix(r.URL, "/") && !strings.HasPrefix(r.URL, "//") {
-		return r.URL
-	}
-	return OpenPath(r.Ref)
-}
+func (r WaitingRow) Path() string { return pagePath(r.URL, r.Ref) }
 
 // Waiting is what needs the owner now: how many, how many threads work, and
 // the first rows.
@@ -259,7 +254,7 @@ func (q *Quick) Send() error {
 		refuse = fmt.Errorf("%s is offline. Choose another project, or wait until it is back.", p.Host)
 	}
 	if refuse == nil && endpoint == "" {
-		refuse = errors.New("Turn on Fyr's notifications on this computer first (Settings, This device). Quick entry needs them for now.")
+		refuse = errors.New("Fyr does not know this app yet. Try again in a moment.")
 	}
 	if refuse != nil {
 		q.mu.Unlock()

@@ -18,3 +18,5 @@ On layer-shell the window has the keyboard until it closes. With "on demand" Swa
 Not yet: while Fyr's notifications are off on the computer the app has no device at fyrd, and quick entry says that it needs them.
 
 Tests: `internal/desktop/quick_test.go`, `internal/desktop/shortcut_test.go` (a portal on a private bus), `TestChromeWindowTellsTheAppItsSession`, `web/test/desktop-app.test.ts`. By hand in a headless Sway, with a fake owner socket and with a real `fyrd` and Chromium: long texts, long titles, pictures, a refusal, a failure after closing, the same key twice.
+
+*Amended by V0.linux-offers: quick entry works with notifications off too.*

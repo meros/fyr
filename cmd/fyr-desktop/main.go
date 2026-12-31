@@ -2,8 +2,9 @@
 
 // fyr-desktop is Fyr's Linux app (decision 0038, #461): Fyr in its own
 // window, signed in through the owner socket, a tray item (Open, New
-// thread, Open in Browser, Pause or Resume, Show Log, Quit) and the desktop's own
-// notifications for what would be a push.
+// thread, what waits, Open in Browser, Pause or Resume, Show Log, Quit), quick
+// entry, and the desktop's own notifications for what would be a push, with
+// answers.
 //
 //	fyr-desktop [-background | -quick] [-data DIR] [-unit fyr.service] [-icon PNG]
 //
@@ -25,7 +26,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/godbus/dbus/v5"
+
 	"github.com/meros/fyr/internal/desktop"
+	"github.com/meros/fyr/internal/logind"
 	"github.com/meros/fyr/internal/session"
 )
 
@@ -34,6 +38,7 @@ type app struct {
 	svc       desktop.Service
 	nixos     bool
 	logFile   string
+	icon      string // a path, or the icon's name
 	prefsPath string
 
 	mu     sync.Mutex
@@ -42,22 +47,21 @@ type app struct {
 	origin atomic.Value // string: the origin the window signed in to
 
 	signin    desktop.Signin
-	notes     desktop.Notifications
+	notes     desktop.Center
+	screen    desktop.BusScreen
 	offline   atomic.Bool // the window's last load failed: load again when fyrd answers
 	feedOK    atomic.Bool // fyrd's feed answers now
 	running   atomic.Bool // fyrd's unit runs, as the tray last read it
 	installed atomic.Bool // fyrd's systemd unit is installed
 	refresh   chan struct{}
-	tokenMu   sync.Mutex
-	tokens    map[int][3]string // a notification sent (key, ref, state), by token, until the server gives its id
 	device    *desktop.Device
-	nextTok   int
 	started   sync.Once
 	stopFeed  context.CancelFunc
 	win       *desktop.Chrome
 	quick     *desktop.Quick
 	key       *desktop.QuickKey
 	waiting   desktop.Waiting // what needs the owner, as fyrd last said (mu)
+	forget    *time.Timer     // takes the list away while fyrd is silent (mu)
 	dark      atomic.Bool     // the desktop prefers dark, as last read
 }
 
@@ -94,7 +98,9 @@ func main() {
 		logFile:   filepath.Join(*data, "daemon.log"),
 		prefsPath: filepath.Join(cfg, "fyr", "desktop.json"),
 		refresh:   make(chan struct{}, 1),
-		tokens:    map[int][3]string{},
+	}
+	if the.icon = *icon; the.icon == "" {
+		the.icon = "io.github.meros.Fyr"
 	}
 	the.prefs = desktop.LoadPrefs(the.prefsPath)
 	the.origin.Store(the.prefs.Origin)
@@ -167,13 +173,20 @@ func (a *app) start() {
 			a.mu.Unlock()
 			a.persist()
 		},
-		Show: a.show, Up: a.feedUp,
-		Waiting: func(w desktop.Waiting) {
-			a.mu.Lock()
-			a.waiting = w
-			a.mu.Unlock()
-		}}
-	go a.device.Run(ctx)
+		Show: a.notes.Show, Withdraw: a.notes.Withdraw, Up: a.feedUp, Waiting: a.setWaiting}
+	a.notes.Screen, a.notes.Open = &a.screen, a.openPath
+	a.notes.Act = func(notice, action, text, id string) (desktop.Pressed, error) {
+		return a.owner.Act(a.endpoint(), notice, action, text, id)
+	}
+	a.screen = desktop.BusScreen{Icon: a.icon, Server: a.notes.SetServer, Token: a.win.ActivationToken,
+		Invoked: a.notes.Invoked, Replied: a.notes.Replied, Closed: a.notes.Closed}
+	go func() {
+		a.watchLock(ctx)
+		if err := a.screen.Start(ctx); err != nil {
+			log.Printf("fyr-desktop: no session bus: %v; no notifications", err)
+		}
+		a.device.Run(ctx)
+	}()
 	if o := a.originNow(); o == "" {
 		go a.signIn() // the window opens on the first link
 	}
@@ -226,6 +239,15 @@ func (a *app) signIn() {
 // failed to load loads again.
 func (a *app) feedUp(up bool) {
 	a.feedOK.Store(up)
+	a.mu.Lock()
+	if a.forget != nil {
+		a.forget.Stop()
+		a.forget = nil
+	}
+	if !up { // a list nobody updates is not shown as true; a restart is over sooner
+		a.forget = time.AfterFunc(feedGone, func() { a.setWaiting(desktop.Waiting{}) })
+	}
+	a.mu.Unlock()
 	if up && a.offline.Load() {
 		a.offline.Store(false)
 		if o := a.originNow(); o != "" {
@@ -237,21 +259,44 @@ func (a *app) feedUp(up bool) {
 	a.poke()
 }
 
-func (a *app) show(n desktop.Notice) {
-	p := a.notes.Plan(n)
-	a.tokenMu.Lock()
-	a.nextTok++
-	tok := a.nextTok
-	a.tokens[tok] = [3]string{p.Key, p.Ref, n.State}
-	a.tokenMu.Unlock()
-	shellNotify(tok, p.Summary, p.Body, p.Urgency, p.Replaces)
+// feedGone is how long fyrd may be silent before what it last said waits is
+// taken away.
+const feedGone = 20 * time.Second
+
+func (a *app) setWaiting(w desktop.Waiting) {
+	a.mu.Lock()
+	a.waiting = w
+	shellWaiting(w)
+	a.mu.Unlock()
 }
 
-func (a *app) clearSummaries() {
-	for _, id := range a.notes.Stale("", "summary") {
-		shellCloseNotification(id)
+// watchLock hears whether the screen is locked. Without logind it is never
+// known to be.
+func (a *app) watchLock(ctx context.Context) {
+	conn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		log.Printf("fyr-desktop: no system bus: %v; the lock is not known", err)
+		return
+	}
+	first := make(chan struct{})
+	var once sync.Once
+	go func() {
+		defer conn.Close()
+		err := logind.Watch(ctx, conn, logind.Handler{Lock: func(locked, known bool) {
+			a.notes.SetLocked(known && locked)
+			once.Do(func() { close(first) })
+		}})
+		if ctx.Err() == nil {
+			log.Printf("fyr-desktop: %v; the lock is not known", err)
+		}
+	}()
+	select { // so a first notification does not come before it
+	case <-first:
+	case <-time.After(3 * time.Second):
 	}
 }
+
+func (a *app) clearSummaries() { go a.notes.Stale("", "summary") }
 
 func (a *app) poke() {
 	select {
@@ -365,9 +410,6 @@ func goActivate() {
 	go the.win.Show("")
 }
 
-//export goActivationToken
-func goActivationToken(token *C.char) { the.win.ActivationToken(C.GoString(token)) }
-
 // signedOut: the window's main page answered 401. It asks the owner socket for
 // a new link, at most once in desktop.Signin's gap; inside it the signed-out
 // page shows.
@@ -403,33 +445,13 @@ func (a *app) windowSize(g desktop.Geometry) {
 //export goMenu
 func goMenu(item C.int) { the.menu(int(item)) }
 
-//export goNotified
-func goNotified(token C.int, id C.guint32) {
-	the.tokenMu.Lock()
-	rs, ok := the.tokens[int(token)]
-	delete(the.tokens, int(token))
-	the.tokenMu.Unlock()
-	if ok && id != 0 {
-		the.notes.PostedKey(rs[0], rs[1], rs[2], uint32(id))
-	}
-}
+//export goTrayRow
+func goTrayRow(path *C.char) { the.openPath(C.GoString(path)) }
 
-//export goNotifyAction
-func goNotifyAction(id C.guint32, action *C.char) {
-	ref, ok := the.notes.Clicked(uint32(id))
-	if !ok {
-		return // another app's
-	}
-	the.openRef(ref)
-}
-
-// endpoint is the app's native device, "" while its notifications are off.
+// endpoint is the app's native device; it is there with notifications off too.
 func (a *app) endpoint() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.prefs.PushOff {
-		return ""
-	}
 	return a.prefs.Endpoint
 }
 
@@ -441,12 +463,6 @@ func (a *app) openPath(path string) {
 		go a.win.Show("")
 	}
 }
-
-// openRef shows the window on a thread's card, the inbox for "".
-func (a *app) openRef(ref string) { a.openPath(desktop.OpenPath(ref)) }
-
-//export goNotifyClosed
-func goNotifyClosed(id C.guint32) { the.notes.Closed(uint32(id)) }
 
 // confirm answers the page's {op: "confirm"}: the owner
 // socket confirms the window's session, so approving or adding a device and
@@ -468,9 +484,5 @@ func (a *app) bridge(m []byte) (any, error) {
 	if r, ok := a.key.Bridge(context.Background(), m); ok {
 		return r, nil
 	}
-	return a.device.Bridge(m, func(threadID, state string) {
-		for _, id := range a.notes.Stale(threadID, state) {
-			shellCloseNotification(id)
-		}
-	})
+	return a.device.Bridge(m, a.notes.Stale)
 }

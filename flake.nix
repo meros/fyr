@@ -108,6 +108,7 @@
               ./internal/core
               ./internal/fsutil
               ./internal/kvstore
+              ./internal/logind # the lock (V0.linux-offers)
               ./internal/session
               ./internal/toolname # core's texts name tools by constant (V0.typed-tools)
               ./internal/webauthn # the session store checks passkeys (V0.passkey-unlock)

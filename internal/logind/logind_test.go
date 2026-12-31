@@ -249,7 +249,41 @@ func TestNoLogindIsAnError(t *testing.T) {
 	defer conn.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := Watch(ctx, conn, Handler{}); err == nil || errors.Is(err, context.DeadlineExceeded) {
+	if err := Watch(ctx, conn, Handler{Sleep: func() {}}); err == nil || errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Watch without logind: %v, want an error at once", err)
+	}
+}
+
+// The Linux app hears the lock and holds no sleep up.
+func TestTheLockAloneTakesNoInhibitor(t *testing.T) {
+	addr := bus(t)
+	f := newFake(t, addr, true)
+	conn, err := dbus.Connect(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	locks := make(chan lockSeen, 8)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Watch(ctx, conn, Handler{Lock: func(l, k bool) { locks <- lockSeen{l, k} }})
+	next := func() lockSeen {
+		select {
+		case l := <-locks:
+			return l
+		case <-time.After(5 * time.Second):
+			t.Fatal("no lock")
+			return lockSeen{}
+		}
+	}
+	if l := next(); l != (lockSeen{false, true}) {
+		t.Fatalf("%+v", l)
+	}
+	f.session.SetMust(Session, "LockedHint", true)
+	if l := next(); l != (lockSeen{true, true}) {
+		t.Fatalf("%+v", l)
+	}
+	if f.pipe(0) != nil {
+		t.Fatal("an inhibitor was taken")
 	}
 }

@@ -51,7 +51,7 @@ type Watcher struct {
 }
 
 // Watch takes the inhibitor, reads the session's lock and calls h until
-// ctx ends or the connection closes. conn is the system bus
+// ctx ends or the connection closes. Without h.Sleep it takes none. conn is the system bus
 // (dbus.ConnectSystemBus); tests give a private one.
 func Watch(ctx context.Context, conn *dbus.Conn, h Handler) error {
 	w := &Watcher{conn: conn, h: h}
@@ -64,10 +64,13 @@ func Watch(ctx context.Context, conn *dbus.Conn, h Handler) error {
 	ch := make(chan *dbus.Signal, 16)
 	conn.Signal(ch)
 	defer conn.RemoveSignal(ch)
-	if err := w.take(); err != nil {
-		return err
+	// One that only hears the lock (the Linux app) does not hold a sleep up.
+	if h.Sleep != nil {
+		if err := w.take(); err != nil {
+			return err
+		}
+		defer w.release()
 	}
-	defer w.release()
 	w.readSession()
 	for {
 		select {
@@ -119,7 +122,7 @@ func (w *Watcher) signal(s *dbus.Signal) {
 			return
 		}
 		w.logf("logind: the host woke")
-		if w.inhibit == nil {
+		if w.inhibit == nil && w.h.Sleep != nil {
 			if err := w.take(); err != nil {
 				w.logf("%v: the next sleep freezes nothing first", err)
 			}

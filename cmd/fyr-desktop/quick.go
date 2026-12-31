@@ -71,5 +71,8 @@ func goQuickRow(path *C.char) { the.openPath(C.GoString(path)) }
 
 //export goQuickLost
 func goQuickLost(why *C.char) {
-	the.show(desktop.Notice{Title: "The thread did not start", Body: C.GoString(why) + " Your text is kept in quick entry."})
+	go the.notes.Show(desktop.Notice{Title: "The thread did not start", Body: C.GoString(why) + " Your text is kept in quick entry."})
 }
+
+//export goActivationToken
+func goActivationToken(token *C.char) { the.win.ActivationToken(C.GoString(token)) }
