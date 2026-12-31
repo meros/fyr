@@ -64,11 +64,19 @@ type SleepHold struct {
 	Deps SleepDeps
 	e    *Engine
 
-	mu sync.Mutex
-	// markMu orders the rows' updates: each reads the phase under it, so
-	// the last one written says the phase now (a freeze's late update
-	// cannot overwrite the wake's).
+	// The locks, in the order they are taken: markMu, jobsMu, mu.
+	//
+	// markMu orders the rows' updates (mark and tick), each from reading
+	// the hold to its last write, so the last one written says the hold
+	// now: a freeze's late mark cannot overwrite the wake's, and cannot
+	// come after the thaw that ended it (V0.sleep-mark-order).
 	markMu sync.Mutex
+	// jobsMu keeps a freeze (Prepare) and a tick's thaw apart, so a tick
+	// cannot end the hold over work that is just being frozen. No thread
+	// record is written under it: Prepare runs inside logind's delay.
+	jobsMu sync.Mutex
+	// mu guards the fields below; no lock but the clock's is taken under it.
+	mu     sync.Mutex
 	h      sleephold.Hold
 	locked *bool
 	// asleepAt is time.Now at the freeze, with its monotonic clock, which
@@ -79,7 +87,11 @@ type SleepHold struct {
 	jobs     int
 	calm     bool
 	sent     SleepState
-	why      atomic.Pointer[string] // the pool's Hold, read under its lock
+	// why is the pool's Hold, read under the pool's lock; written under mu
+	// with the phase it belongs to.
+	why atomic.Pointer[string]
+	// beforeMark runs before a mark's write, for the tests; nil otherwise.
+	beforeMark func(thread string)
 }
 
 // missedWake is how long the hold waits, awake, for logind's wake signal.
@@ -107,15 +119,17 @@ func (s *SleepHold) Prepare() {
 	if s.Deps.SleepJobs == nil {
 		return
 	}
+	s.jobsMu.Lock()
 	s.mu.Lock()
 	s.h.Sleep(s.e.Now())
 	s.asleepAt = time.Now()
-	s.mu.Unlock()
 	s.setWhy("the computer sleeps")
+	s.mu.Unlock()
 	leaves := s.Deps.SleepJobs.FreezeForSleep()
 	s.record(leaves)
+	s.jobsMu.Unlock()
 	log.Printf("sleep-hold: froze %d pieces of heavy work before the sleep", len(leaves))
-	go s.mark(leaves)
+	go s.mark()
 }
 
 // SleepResumed is the host awake again (logind.Handler.Resume).
@@ -123,17 +137,15 @@ func (s *SleepHold) Resumed() {
 	s.mu.Lock()
 	was := s.h.Phase
 	s.h.Resume(s.e.Now())
+	if was == sleephold.Asleep {
+		s.setWhy("the computer wakes up; heavy jobs go on one by one once the owner is back")
+	}
 	s.mu.Unlock()
 	if was != sleephold.Asleep {
 		return
 	}
-	s.setWhy("the computer wakes up; heavy jobs go on one by one once the owner is back")
 	log.Printf("sleep-hold: the host woke; the held work waits for the unlock and a calm minute")
-	var leaves []cgroup.SleepLeaf
-	if s.Deps.SleepJobs != nil {
-		leaves = s.Deps.SleepJobs.SleepLeaves()
-	}
-	s.mark(leaves)
+	s.mark()
 }
 
 // SleepLock is the owner's session lock (logind.Handler.Lock).
@@ -158,10 +170,15 @@ func (s *SleepHold) GoOn() SleepState {
 }
 
 // mark puts the hold's why, as the phase says now, on the rows of the
-// threads it keeps.
-func (s *SleepHold) mark(leaves []cgroup.SleepLeaf) {
+// threads it keeps now. It can run late (Prepare does not wait for it), so it
+// reads both under markMu.
+func (s *SleepHold) mark() {
+	if s.Deps.SleepJobs == nil {
+		return
+	}
 	s.markMu.Lock()
 	defer s.markMu.Unlock()
+	leaves := s.Deps.SleepJobs.SleepLeaves()
 	threads := map[string]bool{}
 	for _, l := range leaves {
 		if l.Thread != "" {
@@ -186,6 +203,9 @@ func (s *SleepHold) mark(leaves []cgroup.SleepLeaf) {
 	}
 	s.mu.Unlock()
 	for th := range threads {
+		if s.beforeMark != nil {
+			s.beforeMark(th)
+		}
 		if _, err := s.e.Apply(core.Input{Source: core.Observer(core.ObsHost), Kind: core.KindFrozen, Thread: th, Args: core.FrozenArgs{Key: core.SleepKey, Why: why}}); err != nil {
 			log.Printf("sleep-hold %s: %v", th, err)
 		}
@@ -196,11 +216,20 @@ func (s *SleepHold) mark(leaves []cgroup.SleepLeaf) {
 // sleepTick moves the hold on (the engine's tick): it thaws what the rule
 // says, tells each thread whose work runs again, and ends the hold.
 func (s *SleepHold) tick() {
+	if s.step() && s.e.Slots != nil {
+		s.e.Slots.Fill()
+	}
+}
+
+// step is the tick's work; true when the hold ended.
+func (s *SleepHold) step() bool {
+	s.markMu.Lock()
+	defer s.markMu.Unlock()
 	jobs := s.Deps.SleepJobs
 	s.mu.Lock()
 	if !s.h.Holding() || jobs == nil {
 		s.mu.Unlock()
-		return
+		return false
 	}
 	now := s.e.Now()
 	if s.h.Phase == sleephold.Asleep && !s.asleepAt.IsZero() && time.Since(s.asleepAt) > missedWake {
@@ -216,6 +245,7 @@ func (s *SleepHold) tick() {
 		calm, _ = guard.HostCalm(sig, resource.Snapshot{})
 		memShort = sig.SwapFull || stalls(sig.Stall) || stalls(sig.AgentsStall)
 	}
+	s.jobsMu.Lock()
 	leaves := jobs.SleepLeaves()
 	s.mu.Lock()
 	since := s.h.Since
@@ -252,18 +282,19 @@ func (s *SleepHold) tick() {
 		s.h = sleephold.Hold{}
 		ended = true
 	}
+	if ended {
+		s.setWhy("")
+	}
 	s.mu.Unlock()
+	s.jobsMu.Unlock()
 	for _, th := range freed {
 		s.stood(th, since, now)
 	}
 	if ended {
-		s.setWhy("")
 		log.Printf("sleep-hold: ended; new heavy jobs may start")
-		if s.e.Slots != nil {
-			s.e.Slots.Fill()
-		}
 	}
 	s.publish()
+	return ended
 }
 
 func stalls(l resource.Stall) bool {

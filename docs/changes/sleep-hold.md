@@ -25,3 +25,5 @@ The rows are updated in order and each says the phase at its write, so a fast wa
 (10) **Tests.** The hold's rule with a fake clock (`internal/sleephold`). The logind watcher against a private `dbus-daemon` with a fake logind on it: the inhibitor is let go only after the freeze returns and is taken again at the wake, the lock follows `LockedHint`, a user with no display session is unknown, and a bus with no logind is an error (`internal/logind`; the dev shell has `dbus` for it). The cgroup holds on a fake cgroupfs, the pool's hold, the launcher's thaw, the engine's whole flow with fake logind events, and the web line, decoder and banner order. A measurement on a real sleep is left to the owner's go-ahead.
 
 *Amended by V0.quiet-turns: the pool's `Hold` is asked per job, since a quiet turn holds some jobs and not others. The sleep hold still holds them all.*
+
+*Amended by V0.sleep-mark-order: the tick that clears the rows takes the same order as the marks, so a late mark cannot outlive the thaw.*
