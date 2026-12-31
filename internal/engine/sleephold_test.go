@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,9 +22,14 @@ type fakeSleepJobs struct {
 	thawed []string
 	ended  int
 	kept   [][]string // what SleepRecord kept, each time
+	// freezing runs before a freeze holds anything; nil: nothing.
+	freezing func()
 }
 
 func (f *fakeSleepJobs) FreezeForSleep() []cgroup.SleepLeaf {
+	if f.freezing != nil {
+		f.freezing()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.held = slices.Clone(f.start)
@@ -192,6 +198,69 @@ func TestSleepHoldGoOn(t *testing.T) {
 		t.Fatalf("hold after go on: %+v", h.e.Sleep.State())
 	}
 	h.wait(a, "runs again", func(t core.Thread, _ core.Attention) bool { return t.Frozen == nil })
+}
+
+// overtakes gives fn, started now, the time to finish before what the caller
+// does next. When the locks keep fn waiting it goes on without it: a slow host
+// can only hide an overtaking here, never report one that is not there.
+func overtakes(fn func()) (done chan struct{}) {
+	done = make(chan struct{})
+	go func() { defer close(done); fn() }()
+	select {
+	case <-done:
+	case <-time.After(300 * time.Millisecond):
+	}
+	return done
+}
+
+// V0.sleep-mark-order: a mark that is about to write its row when the owner
+// presses Go on does not leave the row waiting after the work was thawed.
+func TestSleepHoldGoOnDuringALateMark(t *testing.T) {
+	t.Parallel()
+	h, clk, _, a, b := sleepHarness(t)
+	var armed atomic.Bool
+	var goOn chan struct{}
+	h.e.Sleep.beforeMark = func(string) {
+		if armed.CompareAndSwap(true, false) {
+			goOn = overtakes(func() { h.e.Sleep.GoOn() })
+		}
+	}
+	h.e.Sleep.Prepare()
+	h.wait(a, "asleep row", frozenWhy(core.SleepWhyAsleep))
+	h.wait(b, "asleep row", frozenWhy(core.SleepWhyAsleep))
+	clk.add(time.Hour)
+	h.e.Sleep.Resumed()
+	armed.Store(true)
+	h.e.Sleep.mark() // the freeze's own mark, late
+	<-goOn
+	for _, id := range []string{a, b} {
+		if d, _ := h.e.Thread(id); d.Frozen != nil {
+			t.Errorf("%s still waits after Go on: %+v", id, d.Frozen)
+		}
+	}
+	if h.e.Sleep.HoldWhy() != "" || h.e.Sleep.State().Phase != "" {
+		t.Fatalf("the hold did not end: why %q state %+v", h.e.Sleep.HoldWhy(), h.e.Sleep.State())
+	}
+	// a mark that comes after the end writes nothing.
+	h.e.Sleep.mark()
+	if d, _ := h.e.Thread(a); d.Frozen != nil {
+		t.Fatalf("a mark after the end froze the row: %+v", d.Frozen)
+	}
+}
+
+// V0.sleep-mark-order: a tick while the work is just being frozen sees
+// nothing held yet; it does not end the hold, which would leave the work
+// frozen with nobody to thaw it.
+func TestSleepHoldTickDuringTheFreeze(t *testing.T) {
+	t.Parallel()
+	h, _, jobs, _, _ := sleepHarness(t)
+	var tick chan struct{}
+	jobs.freezing = func() { tick = overtakes(h.e.Sleep.tick) }
+	h.e.Sleep.Prepare()
+	<-tick
+	if st := h.e.Sleep.State(); st.Phase != "asleep" || h.e.Sleep.HoldWhy() == "" {
+		t.Fatalf("the tick ended the hold: %+v, why %q, still frozen: %v", st, h.e.Sleep.HoldWhy(), jobs.SleepLeaves())
+	}
 }
 
 // Nobody unlocks: the work goes on 10 min after the wake.
