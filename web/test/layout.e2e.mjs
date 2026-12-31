@@ -1074,13 +1074,27 @@ function harness(t) {
   // ends with touchCancel: headless Chrome has no long-press gesture and turns a lifted touch into a click at
   // the same point, which would land on the sheet that just opened (a phone sends no click after a long press).
   const tapCenter = async (sel, until, { long = false } = {}) => {
-    const c = await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const c = await evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(sel)});
+      if (!el) return null;
+      window.__touched = 'nothing: the page got no touch';
+      window.addEventListener('pointerdown', (e) => { window.__touched = (el.contains(e.target) ? 'it' : 'something else') + ': ' + e.target.tagName.toLowerCase() + '.' + (e.target.getAttribute('class') ?? '') + ' "' + (e.target.textContent ?? '').slice(0, 40) + '"'; }, { capture: true, once: true });
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    })()`);
     if (!c) throw new Error(`no element ${sel}`);
+    // V0.press-under-load: a state that never comes says what the touch landed on, and the finger is lifted all the same.
+    const reached = (what) => waitFor(until, { what }).catch(async (e) => {
+      throw new Error(`${e.message}; the touch landed on ${await evaluate("window.__touched ?? 'a page that is gone'")}`);
+    });
     await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c[0], y: c[1] }] });
-    if (long) await waitFor(until, { what: `${until} during a long press on ${sel}` });
-    else await sleep(40);
-    await send("Input.dispatchTouchEvent", { type: long ? "touchCancel" : "touchEnd", touchPoints: [] });
-    await waitFor(until, { what: `${until} after a tap on ${sel}` });
+    try {
+      if (long) await reached(`${until} during a long press on ${sel}`);
+      else await sleep(40);
+    } finally {
+      await send("Input.dispatchTouchEvent", { type: long ? "touchCancel" : "touchEnd", touchPoints: [] });
+    }
+    await reached(`${until} after a tap on ${sel}`);
     await settle();
   };
   const key = async (k, code = k, modifiers = 0) => {
@@ -1287,7 +1301,9 @@ const prof = { nav: 0, wait: 0, settle: 0, reset: 0 };
 // IndexedDB, CacheStorage or cookies), reset emulated media, and mark firstNav so navigate() calls
 // Page.resetNavigationHistory on the job's first load (V0.layout-fresh-history) without an about:blank round-trip.
 async function resetTab(t) {
-  const ops = [];
+  // V0.press-under-load: a section that failed with a finger down leaves it down in the tab, and Chrome then drops the
+  // next section's first touch. With no finger down this is refused, which is fine.
+  const ops = [t.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })];
   if (t.throttled) ops.push(t.send("Emulation.setCPUThrottlingRate", { rate: 1 }));
   if (t.onOrigin) {
     ops.push(
@@ -1296,7 +1312,7 @@ async function resetTab(t) {
       t.send("Runtime.evaluate", { expression: `(() => { if (window.__vv) { window.__vv.h = null; window.__vv.top = 0; } if (window.__setHidden) window.__setHidden(false); })()` }),
     );
   }
-  if (ops.length) await Promise.all(ops);
+  await Promise.all(ops);
   t.pendingClear = true;
   t.firstNav = true;
   t.attached.length = 0;
@@ -5809,9 +5825,13 @@ section('V0.189', async (h) => {
     await waitFor(`!!document.querySelector('#sec-seen .sec [data-action=settle-all]')`, { what: "Finished Settle all button" });
     const beforeUnread = await evaluate(`[...document.querySelectorAll('#sec-seen .one.dn[data-id]')].map(e => e.dataset.id)`);
     check(beforeUnread.length > 0, "V0.189 desktop: the fixture has an unread thread in Finished");
+    // The open thread settles too, so the app opens the next one, an unread thread, and soon marks it seen: the rows are
+    // followed by id, not by how they look (V0.press-under-load).
+    const beforeSeen = await evaluate(`[...document.querySelectorAll('#sec-seen [data-id]:not(.dn)')].map(e => e.dataset.id)`);
+    const stillIn = (ids) => `${JSON.stringify(ids)}.filter(id => document.querySelector('#sec-seen [data-id="' + id + '"]'))`;
     await evaluate(`document.querySelector('#sec-seen .sec [data-action=settle-all]').click()`);
-    await waitFor(`document.querySelectorAll('#sec-seen [data-id]:not(.dn)').length === 0`, { what: "Finished Settle all to settle seen rows" });
-    const r = await evaluate(`({ left: [...document.querySelectorAll('#sec-seen .one.dn[data-id]')].map(e => e.dataset.id), sent: (window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle').map(c => c.threadId) })`);
+    await waitFor(`${stillIn(beforeSeen)}.length === 0`, { what: "Finished Settle all to settle seen rows" });
+    const r = await evaluate(`({ left: ${stillIn(beforeUnread)}, sent: (window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle').map(c => c.threadId) })`);
     check(JSON.stringify(r.left) === JSON.stringify(beforeUnread) && !beforeUnread.some((id) => r.sent.includes(id)), `V0.189 desktop: Finished Settle all touched unread rows (${JSON.stringify(r)})`);
     // From an unread row in Finished (after seen rows are swept), ⇧E sweeps nothing and says so; picking with x settles it.
     await navigate(`${origin}/?mock=rail&open=t_triage`, isUnreadRow("", "t_triage"));
@@ -5870,6 +5890,9 @@ section('V0.189', async (h) => {
     await evaluate(`document.querySelector('.m-selbar .m-bt.p').click()`);
     await waitFor(`/1 unread thread kept/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { what: "the toast of Select all" });
     check((await evaluate(sentFor)) === 0 && (await evaluate(isUnreadRow("m-", "t_triage"))), "V0.189 phone: Select all settled the unread thread");
+    // The toast comes with the host's reply; the settled rows leave after it, and the list above and below closes up. The
+    // next press waits for that, or it lands where the row was (V0.press-under-load).
+    await waitFor(`(window.__fyrCommands ?? []).filter(c => c.action === 'thread.settle').every(c => !document.querySelector('#m-sec-seen [data-id="' + c.threadId + '"], #m-sec-needs [data-id="' + c.threadId + '"]'))`, { what: "the settled rows to leave the list" });
     await pressRow("seen", "t_triage", `!!${item("Select")}`);
     await evaluate(menuItem("Select"));
     await waitFor(`!!document.querySelector('.m-selbar') && !document.querySelector('.m-sheet')`, { what: "the selection of one row" });
