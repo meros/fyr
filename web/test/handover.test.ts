@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dividerLine, effectivePlan, gitLimitationNote, handoverTargets, handoverTargetsForHost, parsePlan, planGuess, rungDone, rungText, suggestTargetFolder } from "../src/features/thread/handover.ts";
 import { modelChoices, nearestModel } from "../src/features/providers/model-choice.ts";
 import { buildConversation } from "../src/features/thread/conversation.ts";
-import { threadMenu } from "../src/ui/menu.ts";
+import { flatMenuItems, threadMenu } from "../src/ui/menu.ts";
 import { hid, thread } from "./helpers.ts";
 import type { Profile, Project } from "../src/state/types/project.ts";
 
@@ -56,12 +56,12 @@ test("a handover event becomes a divider; a failed one a failed line", () => {
 
 test("V0.runs-on-sheet: the menu's one entry opens while a run is live; an archived thread's is off with the reason", () => {
   const t = thread("t1", "working", "working", { unavailable: { "thread.handover": "Wait for the run to end" } });
-  const it = threadMenu(t).find((x) => !("sep" in x) && x.id === "handover");
-  assert.ok(it && !("sep" in it));
+  const it = flatMenuItems(threadMenu(t)).find((x) => x.id === "handover");
+  assert.ok(it);
   assert.equal(it.label, "Change model or provider…");
   assert.equal(it.disabled, undefined);
-  const gone = threadMenu(thread("t1", "archived", "settled", { unavailable: { "thread.handover": "Archived", "thread.setModel": "Archived" } })).find((x) => !("sep" in x) && x.id === "handover");
-  assert.ok(gone && !("sep" in gone));
+  const gone = flatMenuItems(threadMenu(thread("t1", "archived", "settled", { unavailable: { "thread.handover": "Archived", "thread.setModel": "Archived" } }))).find((x) => x.id === "handover");
+  assert.ok(gone);
   assert.equal(gone.disabled, "Archived");
 });
 

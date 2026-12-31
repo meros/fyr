@@ -15,9 +15,9 @@ import type { Api } from "../../api/contract.ts";
 import { InboxSections } from "./inbox-sections.tsx";
 import { AiSearchPanel, useAiSearch } from "./ai-search-ui.tsx";
 import { type Guest, type GuestWhy } from "./selection.ts";
-import { SECTIONS, rowKey, rowSection, type SectionKey, type Sections } from "./inbox-order.ts";
+import { rowKey, rowSection, type SectionKey, type Sections } from "./inbox-order.ts";
 import { connLabel, connWords, type Conn } from "../../state/store.ts";
-import { BrandMark, StateIcon } from "../../ui/icons.tsx";
+import { BrandMark } from "../../ui/icons.tsx";
 import { count } from "../../ui/format.ts";
 import { QuietGate } from "../snooze-quiet/quiet-ui.tsx";
 import { lensCount } from "./lens-ui.tsx";
@@ -65,44 +65,37 @@ interface RailProps {
 export const Rail = memo(function Rail(p: RailProps) {
   // Decision 0031 2.6: the connection is this browser's link to Fyr, the same words through every front; which front it
   // is goes in Settings → This device only.
+  // V0.calm-5x: slim rail — Lighthouse (Status), Inbox (with Your move badge; toggles list when clicked while open),
+  // Changes, Settings. Host load renders only when abnormal; connection footer renders only when not live (matching
+  // the phone header's V0.calm-chrome rule). Keyboard shortcuts g1–g6, gw and \ remain active.
   const title = connWords(p.conn);
+  const inboxActive = !!p.listOn && !p.changesOn && !p.settingsOn;
   return (
-    <nav class="rail" aria-label="Sections">
+    <nav class="rail" aria-label="Primary">
       {/* V0.93, Decision 0049 (Pillar 2.1): the isometric lighthouse navigates to home/status on both fronts */}
       <button type="button" class={`brand${p.homeOn ? " on" : ""}`} aria-current={p.homeOn ? "page" : undefined} title="Fyr · Status" aria-label="Status" onClick={p.onHome}>
         <BrandMark size={32} lit={p.yours > 0} />
       </button>
-      {SECTIONS.filter((s) => s.key !== "workspaces" || p.sec.workspaces.length).map((s) => {
-        const rows = p.sec[s.key].length;
-        const n = s.key === "needs" ? p.yours : rows;
-        const g = ` (g${s.g})`;
-        return (
-          <button class={`ri${s.key === "needs" && n > 0 ? " att" : ""}${p.active === s.key && rows > 0 ? " on" : ""}`} data-sec={s.key} title={n ? `${s.label}: ${n}${g}` : `${s.label}: none`} disabled={rows === 0} onClick={() => p.onJump(s.key)}>
-            <StateIcon state={s.state} />
-            {/* V0.lens-quiet: Your move's count is the loud one; the others are faint, and Settled has none */}
-            <span class="n">{lensCount(s.key, n, count)}</span>
-            <span class="l">{s.short}</span>
-            <span class="k">g{s.g}</span>
-          </button>
-        );
-      })}
-      {p.onToggleList && (
-        <button class={`ri lt${p.listOn ? " on" : ""}`} aria-pressed={p.listOn} title={p.listOn ? "Hide the thread list (\\)" : "Show the thread list (\\)"} onClick={p.onToggleList}>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16" />
-          </svg>
-          <span class="l">List</span>
-          <span class="k">\</span>
-        </button>
-      )}
-      {/* V0.141: the load is the rail's middle, its own scroll area; the sections above and controls below keep their size. */}
-      {p.profiles && (
-        <div class="rmid">
-          <LoadRail profiles={p.profiles} />
-        </div>
-      )}
-      {p.extra && <div class="railx">{p.extra}</div>}
+      <button
+        type="button"
+        class={`ri${p.yours > 0 ? " att" : ""}${inboxActive ? " on" : ""}`}
+        data-sec="needs"
+        aria-pressed={p.listOn}
+        title={p.yours ? `Inbox: ${p.yours} in Your move (g1 · \\ to toggle list)` : "Inbox (\\ to toggle list)"}
+        aria-label={`Inbox${p.yours ? `, ${p.yours} in Your move` : ""}`}
+        onClick={() => {
+          if (!p.listOn && p.onToggleList) p.onToggleList();
+          else if (p.sec.needs.length > 0 && (p.changesOn || p.settingsOn || p.active !== "needs")) p.onJump("needs");
+          else if (p.onToggleList) p.onToggleList();
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </svg>
+        {p.yours > 0 && <span class="n">{lensCount("needs", p.yours, count)}</span>}
+        <span class="l">Inbox</span>
+      </button>
       {p.onChanges && (
         <button type="button" class={`ri rchg${p.changesOn ? " on" : ""}`} aria-current={p.changesOn ? "page" : undefined} title={p.changesTrain ?? "Changes across threads"} aria-label={`Changes${p.changesNeeds ? `, ${p.changesNeeds} need you` : ""}${p.changesTrain ? `. ${p.changesTrain}` : ""}`} onClick={p.onChanges}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LINE_ICONS["layout-dashboard"] }} />
@@ -115,21 +108,29 @@ export const Rail = memo(function Rail(p: RailProps) {
           )}
         </button>
       )}
-      {p.onSettings && <SettingsGear onClick={p.onSettings} on={p.settingsOn} />}
-      {p.update && <div class="rupd">{p.update}</div>}
-      {p.conn === "offline" && p.onRetry ? (
-        // V0.stream-liveness: offline, the foot is the Retry now of the phone's Reconnecting strip
-        <button type="button" class={`foot ${p.conn}`} title={`${title}. Press to try now.`} onClick={p.onRetry}>
-          <i />
-          <span class="hn">{connLabel(p.conn)}</span>
-          <span class="hn rtry">Retry now</span>
-        </button>
-      ) : (
-        <div class={`foot ${p.conn}`} title={title}>
-          <i />
-          <span class="hn">{connLabel(p.conn)}</span>
+      {/* V0.141, V0.calm-5x: host load renders only while a host is abnormal (hot, queued, undeclared, leftovers). */}
+      {p.profiles && (
+        <div class="rmid">
+          <LoadRail profiles={p.profiles} />
         </div>
       )}
+      {p.extra && <div class="railx">{p.extra}</div>}
+      {p.onSettings && <SettingsGear onClick={p.onSettings} on={p.settingsOn} />}
+      {p.update && <div class="rupd">{p.update}</div>}
+      {p.conn !== "live" &&
+        (p.conn === "offline" && p.onRetry ? (
+          // V0.stream-liveness: offline, the foot is the Retry now of the phone's Reconnecting strip
+          <button type="button" class={`foot ${p.conn}`} title={`${title}. Press to try now.`} onClick={p.onRetry}>
+            <i />
+            <span class="hn">{connLabel(p.conn)}</span>
+            <span class="hn rtry">Retry now</span>
+          </button>
+        ) : (
+          <div class={`foot ${p.conn}`} title={title}>
+            <i />
+            <span class="hn">{connLabel(p.conn)}</span>
+          </div>
+        ))}
     </nav>
   );
 });

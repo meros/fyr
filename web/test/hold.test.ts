@@ -46,7 +46,7 @@ test("the holds are last in Moving, each holder's together under one line with i
     ),
   );
   assert.deepEqual(ids(sec.working), ["w", "own", "self", "h1", "h2"]);
-  const view = inboxSectionView({ key: "working", sec, rows: sec, open: {}, expanded: {}, guest: null, queue: [], ordering: false, now: Date.parse(at(10)), phone: false });
+  const view = inboxSectionView({ key: "working", sec, rows: sec, open: { working: true }, expanded: {}, guest: null, queue: [], ordering: false, now: Date.parse(at(10)), phone: false });
   assert.deepEqual(view.holds, {
     own: { label: "On hold · 2 threads", ids: ["own", "self"] },
     h1: { label: "On hold by Lead · 2 threads", ids: ["h1"] },

@@ -2,7 +2,7 @@
 // another thread, a notification, ?open=, the keyboard, a new thread). The list keeps no cursor of its own.
 // V0.186: a folded section stays folded. V0.192: the current thread's row still shows, alone, in its place (Guest).
 import { asObject } from "../../api/decode.ts";
-import { SECTIONS, groupOf, isOpen, matchesQuery, restKey, sectionOf, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
+import { SECTIONS, groupOf, isOpen, isUnreadPeek, matchesQuery, restKey, sectionOf, unpinned, type SectionKey, type Sections } from "./inbox-order.ts";
 import type { Thread } from "../../state/types/thread.ts";
 
 type Open = Partial<Record<SectionKey, boolean>>;
@@ -44,9 +44,10 @@ export function markedRow(openId: string | null, lastOpen: string | null): strin
  * `limits` is what each section draws now (0 when folded). null: the row is drawn, it is in a folded section (which
  * stays folded and draws it as the guest), or no section holds it (search hides it, or a locked quiet project).
  */
-export function cutSection(sec: Sections, id: string | null, limits: Partial<Record<SectionKey, number>>): SectionKey | null {
+export function cutSection(sec: Sections, id: string | null, limits: Partial<Record<SectionKey, number>>, open?: Open): SectionKey | null {
   if (!id || sec.pinned.some((t) => t.id === id)) return null;
   for (const { key } of SECTIONS) {
+    if (open && !isOpen(key, open)) continue;
     const i = unpinned(sec[key]).findIndex((t) => t.id === id);
     if (i < 0) continue;
     const limit = limits[key] ?? Infinity;
@@ -62,7 +63,7 @@ export function foldedRow(sec: Sections, id: string | null, open: Open): { secti
   for (const { key } of SECTIONS) {
     const thread = unpinned(sec[key]).find((t) => t.id === id);
     if (!thread) continue;
-    return !isOpen(key, open) ? { section: key, thread } : null;
+    return !isOpen(key, open) && !isUnreadPeek(thread, open) ? { section: key, thread } : null;
   }
   return null;
 }

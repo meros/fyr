@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Thread } from "../state/types/thread.ts";
 import { useApi } from "../api/api-context.ts";
 import { useThreadCommands } from "../state/commands.ts";
-import { SECTIONS, flatOrder, groupOf, matchesQuery, restKey, rowKey, sections, queuedIds, type Arrival, type SectionKey } from "../features/inbox/inbox-order.ts";
+import { SECTIONS, flatOrder, groupOf, isUnread, matchesQuery, restKey, rowKey, sections, queuedIds, unpinned, type Arrival, type SectionKey } from "../features/inbox/inbox-order.ts";
 import { initialStore, type Store, viewOf, profilesByHost, hostOfThread } from "../state/store.ts";
 import { UNDO_MS } from "../state/undo.ts";
 import { placeOf, steadyThreads, stillRows, trackArrivals, type FinishHold, type RowPlace } from "../features/inbox/still-list.ts";
@@ -82,8 +82,8 @@ export function useAppState() {
   const [cards, setCards] = useState<Record<string, CardState>>({});
   // V0.186: the owner's folds, kept per device; a reload (a new build does one by itself) must not undo them.
   // V0.fold-stored-at-press: the fold is stored in the press itself, not in an effect after the next paint.
-  const [sectionOpen, setSectionOpenState] = useState<Partial<Record<SectionKey, boolean>>>(() => storedJson(SECTION_OPEN_KEY, decodeSectionOpen, {}));
-  const sectionOpenRef = useRef(sectionOpen);
+  const [rawSectionOpen, setSectionOpenState] = useState<Partial<Record<SectionKey, boolean>>>(() => storedJson(SECTION_OPEN_KEY, decodeSectionOpen, {}));
+  const sectionOpenRef = useRef(rawSectionOpen);
   const setSectionOpen = useMemo(
     () => (u: Partial<Record<SectionKey, boolean>> | ((o: Partial<Record<SectionKey, boolean>>) => Partial<Record<SectionKey, boolean>>)) => {
       const next = typeof u === "function" ? u(sectionOpenRef.current) : u;
@@ -186,6 +186,12 @@ export function useAppState() {
   const filterProject = findProject(store.projects, projectFilter);
   const filterId = filterProject?.id ?? projectFilter;
   const filterOn = !!filterProject;
+  // V0.calm-5x: when filtering to a specific project, expand active sections that were only collapsed by default
+  // (respecting explicit user folds `false` and keeping Snoozed/Settled folded) so picking a project shows its threads.
+  const sectionOpen = useMemo<Partial<Record<SectionKey, boolean>>>(
+    () => (!filterOn ? rawSectionOpen : { stopped: true, seen: true, working: true, ...rawSectionOpen }),
+    [filterOn, rawSectionOpen],
+  );
   // V0.207: a hidden host or project is no filter value: it would leave a chip behind.
   const filterSel = useMemo<FilterSel>(() => {
     const gone = (key: string) => fullStore.hostList.some((h) => hostKey(h) === key) && !store.hostList.some((h) => hostKey(h) === key);
@@ -307,11 +313,16 @@ export function useAppState() {
     };
   }, [store.threads, store.projects, store.hostList, filterSel, sectionOpen, searchable, quietClock, store.clockOffset, goalsOpen, inView, goalRows]);
   /* eslint-enable react-hooks/exhaustive-deps */
+  const seenPeek = sectionOpen.seen === undefined ? unpinned(sec.seen).filter(isUnread).length : 0;
   const limits = useMemo(() => {
     const l: Partial<Record<SectionKey, number>> = {};
-    for (const s of SECTIONS) l[s.key] = !isOpen(s.key, sectionOpen) ? 0 : expanded[s.key] ? Infinity : SECTION_LIMIT[s.key];
+    for (const s of SECTIONS) {
+      if (isOpen(s.key, sectionOpen)) l[s.key] = expanded[s.key] ? Infinity : SECTION_LIMIT[s.key];
+      else if (s.key === "seen" && sectionOpen.seen === undefined) l.seen = seenPeek;
+      else l[s.key] = 0;
+    }
     return l;
-  }, [expanded, sectionOpen]);
+  }, [expanded, sectionOpen, seenPeek]);
   // V0.114: a quiet thread does not open until its quiet is lifted, whatever path opened it.
   const admittedRef = useRef<string | null>(null);
   const wantId = phone ? (nav.screen.name === "thread" ? nav.screen.id : null) : (route.kind === "thread" ? route.id : null);

@@ -37,6 +37,9 @@ import { stateLine } from "../inbox/rows.ts";
 import { threadFolder } from "../projects/folder.ts";
 import { unavailableReason } from "../../state/store.ts";
 import { usageLabel, usageTitle } from "../providers/usage.ts";
+import { useLoad } from "../hosts/load-ui.tsx";
+import { threadRow } from "./thread-load.ts";
+import { ThreadMeters } from "./thread-load-ui.tsx";
 import { AnchoredOverlay, Button, CopyButton } from "../../ui/index.ts";
 import { useFront } from "../../app/front.ts";
 import { Chevron } from "../../ui/Glyphs.tsx";
@@ -126,6 +129,7 @@ export function ThreadDetails(p: ThreadDetailsProps) {
       </div>
       {/* V0.usage-ledger, SPEC U17: the tokens only where the owner asks for them, here or on hover */}
       {tokens && row("Tokens", <span title={usageTitle(t.usage)}>{tokens}</span>)}
+      <ResourcesRow t={t} />
       <QuotaRow t={t} name={provider.name} run={p.run} wakeDisabled={reason("thread.wakeOnQuota")} />
       {wake &&
         row(
@@ -221,6 +225,22 @@ function FolderValue({ path }: { path: string }) {
         errorClass="fldfail"
       />
     </span>
+  );
+}
+
+/** V0.calm-5x: CPU & memory sparklines and process breakdown live in Details on demand (the thread header shows them
+ *  only while abnormal). */
+function ResourcesRow({ t }: { t: Thread }) {
+  const { phone } = useFront();
+  const has = !!threadRow(useLoad(), t.id);
+  if (!has) return null;
+  return (
+    <div class={phone ? "m-kvrow m-resrow" : "tdrow tdres"}>
+      <span class="k">Resources</span>
+      <span class="v">
+        <ThreadMeters t={t} inDetails />
+      </span>
+    </div>
   );
 }
 

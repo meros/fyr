@@ -1,6 +1,6 @@
 # V0.lens-quiet: only what needs you is counted, and the projects are one filter control
 
-→ U19, U24, V0.99, V0.100, V0.134, V0.137, V0.169, V0.204, V0.your-move. *Amends V0.100 (2) and V0.134 (the project chip row: now one menu button), V0.137 (1) (the phone's strip: now the section lens) and V0.169 (2) (row 2: now the button).* Move 7 of the attention redesign.
+→ U19, U24, V0.99, V0.100, V0.134, V0.137, V0.169, V0.204, V0.your-move. *Amends V0.100 (2) and V0.134 (the project chip row: now one menu button), V0.137 (1) (the phone's strip: now the section lens) and V0.169 (2) (row 2: now the button).* Move 7 of the attention redesign. *Amended by V0.calm-5x: the desktop rail trims to four primary targets and multi-host toggles move into ProjectFilter, with host pills shown only while a host is hidden or offline.*
 
 What was wrong: the desktop rail showed seven state counters at the same weight (Settled reached four digits), and each section head said the same numbers again. The project chips wrapped to three rows, about 100 px, above the queue. On the phone a six-segment strip and a clipped row of project chips took more than a quarter of the screen before the first row. The count of Your move showed in three places at once. U19 puts lenses in a filter menu and U24 allows only the name, the host chips and the search field in the header; the chip rows broke both.
 

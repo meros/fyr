@@ -400,6 +400,13 @@ button.al,button.subprompt{width:-webkit-fill-available;width:stretch;text-align
 .tlm.phone{flex-direction:column;gap:0;justify-content:center;height:44px;padding:0 4px;margin:0}
 .tlm.phone .tlm-m{min-width:0}
 .tlm.phone .tlm-v{font:var(--t-mono-s);font-weight:500;gap:4px;justify-content:flex-end;width:100%}
+/* V0.calm-5x: ThreadMeters inside Details popover/sheet keeps full labels & expands processes inline */
+.tlm-det{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tlm.in-det{padding:4px 6px;margin:-4px -6px;height:auto;flex-direction:row;flex-wrap:wrap;gap:12px}
+.tlm.in-det.phone{height:auto;min-height:44px;align-items:center}
+.tlm.in-det.phone .tlm-v{justify-content:flex-start}
+.tlm-det .tlpop{padding:0;min-width:0;max-width:none}
+.tdrow.tdres .v{display:flex;flex-direction:column;min-width:0}
 /* V0.header-meters-narrow: a narrow desktop pane (a half-screen window) has no room for the labelled meters beside
    Pin, Snooze, Settle and ⋯, which then left the window. The meters fold as the phone's do (two lines, no labels),
    then lose their sparklines; the figures stay and a press still lists the processes. The phone is always folded. */

@@ -5,7 +5,7 @@ import { useCommands, useInbox, useNav, useView } from "../app/shell-context.tsx
 import { BottomSheet } from "../ui/motion-ui.tsx";
 import { layers } from "../app/back-layer.ts";
 import { type ComponentChildren } from "preact";
-import { useContext, useRef } from "preact/hooks";
+import { useContext, useRef, useState } from "preact/hooks";
 import { BusyCommandsContext, isCommandBusy } from "../state/commands.ts";
 import type { Thread } from "../state/types/thread.ts";
 import { LoadSheetBody, useLoad } from "../features/hosts/load-ui.tsx";
@@ -60,6 +60,45 @@ function MLoadItem({ hosts, onClick }: { hosts: HostInfo[]; onClick(): void }) {
   const several = list.length > 1;
   const news = list.flatMap((h) => (!h.load ? [`${h.name} offline`] : [quietNews(h.load), loadNews(h.load)].flatMap((n) => (n ? [several ? `${h.name} ${n}` : n] : []))));
   return <Item label="Host load" icon={<LineIcon name="cpu" />} sub={news.length ? news.join(" · ") : "Nothing slows new jobs"} onClick={onClick} />;
+}
+
+/** V0.calm-5x: thread & row action sheet with secondary/rare actions folded behind a single "More…" disclosure,
+ *  matching desktop's ContextMenu and ThreadMenu. */
+function ThreadActionGroups({
+  actions,
+  look,
+  pick,
+}: {
+  actions: ThreadAction[];
+  look(a: ThreadAction): { icon?: ComponentChildren; right?: string };
+  pick(a: ThreadAction): () => void;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const primary = actions.filter((a) => !a.secondary);
+  const secondary = actions.filter((a) => a.secondary);
+  const renderGroups = (list: ThreadAction[], ruleFirst: boolean) =>
+    actionGroups(list).map((g, k) => (
+      <div key={`${g[0].group}-${g[0].id}`} class={`m-mig${ruleFirst || k ? " rule" : ""}`} role="group">
+        {g.map((a) => {
+          const l = look(a);
+          // A row that is off names no swipe: the swipe does nothing then either.
+          return <Item key={a.id} label={a.label} icon={l.icon} sub={a.disabled ?? a.hint} disabled={!!a.disabled} right={a.disabled ? undefined : l.right} onClick={pick(a)} />;
+        })}
+      </div>
+    ));
+  return (
+    <>
+      {renderGroups(primary, false)}
+      {secondary.length > 0 &&
+        (moreOpen ? (
+          renderGroups(secondary, primary.length > 0)
+        ) : (
+          <div class={`m-mig${primary.length > 0 ? " rule" : ""}`} role="group">
+            <Item label="More…" icon={I.more} onClick={() => setMoreOpen(true)} />
+          </div>
+        ))}
+    </>
+  );
 }
 
 /** V0.166, V0.host-tabs: the host load sheet: what the desktop rail's tooltips say, as text, and the host's provider quotas. */
@@ -279,21 +318,15 @@ export function MSheets(p: { sheet: Sheet; t: Thread | undefined }) {
           </div>
         )}
         {!peek && <div class="m-shh ell">{t.title}</div>}
-        {/* V0.dialogs-review: the one order and the groups of the action list (actions.ts), a rule between groups,
-            as the desktop's two menus draw a line; Archive is last. */}
-        {actionGroups(
-          actionsFor("phone", t, peek ? "row" : "thread", goals.of.get(t.id)).map((item) =>
+        {/* V0.dialogs-review, V0.calm-5x: primary actions in one order, rare actions folded under More… (matching desktop). */}
+        <ThreadActionGroups
+          key={`${t.id}:${peek ? "row" : "thread"}`}
+          actions={actionsFor("phone", t, peek ? "row" : "thread", goals.of.get(t.id)).map((item) =>
             item.id === "markUnseen" && isCommandBusy(busyKeys, "thread.markUnseen", t.id) ? { ...item, disabled: "Marking unseen…" } : item,
-          ),
-        ).map((g, k) => (
-          <div key={g[0].group} class={`m-mig${k ? " rule" : ""}`} role="group">
-            {g.map((a) => {
-              const l = look(a);
-              // A row that is off names no swipe: the swipe does nothing then either.
-              return <Item key={a.id} label={a.label} icon={l.icon} sub={a.disabled ?? a.hint} disabled={!!a.disabled} right={a.disabled ? undefined : l.right} onClick={pick(a)} />;
-            })}
-          </div>
-        ))}
+          )}
+          look={look}
+          pick={pick}
+        />
       </MSheet>
     );
   }

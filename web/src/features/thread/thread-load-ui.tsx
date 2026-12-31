@@ -12,7 +12,7 @@ import type { HostId } from "../../state/hostid.ts";
 import { refreshLoad, useLoad } from "../hosts/load-ui.tsx";
 import { entryText, threadEntry } from "../hosts/heavy-queue.ts";
 import { HeavyEntryCard } from "../hosts/heavy-queue-ui.tsx";
-import { headerMeters, procRows, procsEmpty, sparkLines, threadRow, type Meter, type ThreadLoadReply, type ThreadProcs } from "./thread-load.ts";
+import { headerMeters, isThreadLoadAbnormal, procRows, procsEmpty, sparkLines, threadRow, type Meter, type ThreadLoadReply, type ThreadProcs } from "./thread-load.ts";
 import { AnchoredOverlay } from "../../ui/index.ts";
 import { useFront } from "../../app/front.ts";
 
@@ -33,7 +33,7 @@ function Spark({ m, w, h }: { m: Meter; w: number; h: number }) {
 // focus comes back reads it.
 const visible = () => typeof document === "undefined" || (document.visibilityState !== "hidden" && !isAway());
 
-export function ThreadMeters({ t }: { t: { id: string; hostId: HostId; title?: string } }) {
+export function ThreadMeters({ t, inDetails = false }: { t: { id: string; hostId: HostId; title?: string }; /** V0.calm-5x: inside Details, always show sparklines and expand processes inline; in the thread header, show only when abnormal. */ inDetails?: boolean }) {
   const { phone } = useFront();
   const api = useApi();
   const row = threadRow(useLoad(), t.id);
@@ -41,7 +41,8 @@ export function ThreadMeters({ t }: { t: { id: string; hostId: HostId; title?: s
   const [open, setOpen] = useState(false);
   const [procs, setProcs] = useState<{ id: string; p?: ThreadProcs; failed: boolean } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const read = !!row;
+  const show = !!row && (inDetails || open || isThreadLoadAbnormal(row));
+  const read = show;
   useEffect(() => setOpen(false), [t.id]);
   useEffect(() => {
     if (!read) return;
@@ -80,7 +81,7 @@ export function ThreadMeters({ t }: { t: { id: string; hostId: HostId; title?: s
     };
   }, [api, open, t.id, t.hostId]);
 
-  const m = headerMeters(row, hist?.id === t.id ? hist.r : null);
+  const m = show ? headerMeters(row, hist?.id === t.id ? hist.r : null) : null;
   if (!m) return null;
   const p = procs?.id === t.id ? procs : null;
   const empty = procsEmpty(p?.p, !!p?.failed);
@@ -107,24 +108,35 @@ export function ThreadMeters({ t }: { t: { id: string; hostId: HostId; title?: s
       {rows.length > 0 && <p class="tlp-f">CPU in cores over the last seconds · memory is each process's share of RAM</p>}
     </div>
   );
+  const trigger = (
+    <button ref={btnRef} type="button" class={`tlm${phone ? " phone" : ""}${inDetails ? " in-det" : ""}`} aria-expanded={open} aria-label={label} onClick={() => setOpen((o) => !o)}>
+      <span class={`tlm-m${m.cpu.hot ? " hot" : ""}`}>
+        {(!phone || inDetails) && <small>{m.cpu.label}</small>}
+        <span class="tlm-v">
+          {m.cpu.text}
+          <Spark m={m.cpu} w={phone && !inDetails ? 28 : 50} h={phone && !inDetails ? 12 : 14} />
+        </span>
+      </span>
+      <span class="tlm-m mem">
+        {(!phone || inDetails) && <small>{m.mem.label}</small>}
+        <span class="tlm-v">
+          {m.mem.text}
+          <Spark m={m.mem} w={phone && !inDetails ? 28 : 50} h={phone && !inDetails ? 12 : 14} />
+        </span>
+      </span>
+    </button>
+  );
+  if (inDetails) {
+    return (
+      <div class="tlm-det">
+        {trigger}
+        {open && body}
+      </div>
+    );
+  }
   return (
     <>
-      <button ref={btnRef} type="button" class={`tlm${phone ? " phone" : ""}`} aria-expanded={open} aria-label={label} onClick={() => setOpen((o) => !o)}>
-        <span class={`tlm-m${m.cpu.hot ? " hot" : ""}`}>
-          {!phone && <small>{m.cpu.label}</small>}
-          <span class="tlm-v">
-            {m.cpu.text}
-            <Spark m={m.cpu} w={phone ? 28 : 50} h={phone ? 12 : 14} />
-          </span>
-        </span>
-        <span class="tlm-m mem">
-          {!phone && <small>{m.mem.label}</small>}
-          <span class="tlm-v">
-            {m.mem.text}
-            <Spark m={m.mem} w={phone ? 28 : 50} h={phone ? 12 : 14} />
-          </span>
-        </span>
-      </button>
+      {trigger}
       <AnchoredOverlay
         open={open}
         anchor={btnRef}

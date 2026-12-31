@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PRESS_MAX, bridgeMessage, composerAnswers, defaultTab, showsDecision, liveViewOf, rowSummary, staleLabel, stateMessage, viewDimmed, viewHeight } from "../src/features/thread/view.ts";
-import { threadMenu } from "../src/ui/menu.ts";
+import { flatMenuItems, threadMenu } from "../src/ui/menu.ts";
 import { buildConversation } from "../src/features/thread/conversation.ts";
 import { decodeThread } from "../src/api/decode.ts";
 import { TH, thread } from "./helpers.ts";
@@ -68,9 +68,9 @@ test("bridge: only the view's own frame, only well-formed MCP Apps messages", ()
 });
 
 test("menu offers the live view; a press renders as a message from the view", () => {
-  const items = threadMenu(thread("t", "done", "needs")).filter((x) => "id" in x) as { id: string; label: string }[];
+  const items = flatMenuItems(threadMenu(thread("t", "done", "needs")));
   assert.equal(items.find((x) => x.id === "liveView")?.label, "Turn on live view");
-  const on = threadMenu(thread("t", "done", "needs", { liveView: true })).filter((x) => "id" in x) as { id: string; label: string }[];
+  const on = flatMenuItems(threadMenu(thread("t", "done", "needs", { liveView: true })));
   assert.equal(on.find((x) => x.id === "liveView")?.label, "Turn off live view");
   const items2 = buildConversation([
     { seq: 1, at: "2026-11-14T09:00:00Z", subject: "t", type: "user", data: { id: "m1", text: "Ship it", from: "view" } },

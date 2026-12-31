@@ -6,7 +6,7 @@ import type { Goal } from "../goals/goals.ts";
 import { needsHeads } from "./rows.ts";
 import { holdHeads, onHold, type HoldHead } from "../snooze-quiet/hold.ts";
 import { canReorder, queuedRows, type QueueEntry } from "./slot-queue.ts";
-import { finishedToSettle, isOpen, restKey, SECTIONS, settleGroupToSettle, unpinned, type SectionKey, type Sections, type WorkspaceGroup } from "./inbox-order.ts";
+import { finishedToSettle, isOpen, isUnread, restKey, SECTIONS, settleGroupToSettle, unpinned, type SectionKey, type Sections, type WorkspaceGroup } from "./inbox-order.ts";
 import { isAvailable } from "../../state/store.ts";
 import { isQuiet } from "../snooze-quiet/quiet.ts";
 import type { Thread } from "../../state/types/thread.ts";
@@ -21,7 +21,6 @@ export function inboxSectionHint(k: SectionKey, list: Thread[], now: number): st
     return [waiting && `${waiting} waiting`, held && `${held} on hold`].filter(Boolean).join(", ");
   }
   if (k === "snoozed") return snoozedHint(list, now);
-  if (k === "settled") return "last 24 h";
   return "";
 }
 
@@ -66,6 +65,10 @@ export interface SectionView {
   holds: Record<string, HoldHead>;
   /** true when "Show all N" should render */
   hasMore: boolean;
+  /** V0.calm-5x: Finished is peeking its unread rows above the fold (not explicitly opened or folded yet) */
+  peekingUnread: boolean;
+  /** V0.calm-5x: number of already-seen rows hidden behind the unread peek */
+  hiddenSeen: number;
 }
 
 /** Computes all derived section state for one inbox section on desktop or phone. */
@@ -84,14 +87,17 @@ export function inboxSectionView(i: SectionViewInput): SectionView {
   const inQueue = queuedRows(i.queue, waiting);
   const ord = i.ordering && open && inQueue.length > 0;
   const reorder = i.key === "working" && open && !i.selecting && (ord || reorderable);
-  const shown = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, i.guest);
+  const shownBase = drawnRows(ord ? rows.filter((t) => !inQueue.includes(t)) : rows, open, limit, i.guest);
+  const peekUnread = i.key === "seen" && !open && i.open.seen === undefined && rows.some(isUnread);
+  const shown = peekUnread ? rows.filter((t, idx) => (isUnread(t) && idx < limit) || t.id === i.guest?.id) : shownBase;
+  const hiddenSeen = peekUnread ? Math.max(0, rows.length - shown.length) : 0;
   const hint = inboxSectionHint(i.key, list, i.now);
   const settleOffers = i.key === "needs" ? settleGroupToSettle(i.sec.needs) : { ids: [], any: false };
   const finishedSettle = i.key === "seen" ? finishedToSettle(i.sec.seen) : { ids: [], any: false };
   const heads = i.key === "needs" ? needsHeads(shown) : {};
   const holds = i.key === "working" ? holdHeads(shown, rows) : {};
   const hasMore = open && rows.length > shown.length + (ord ? inQueue.filter((t) => rows.includes(t)).length : 0);
-  return { list, rows, open, inQueue, ord, reorder, shown, hint, settleOffers, finishedSettle, heads, holds, hasMore };
+  return { list, rows, open, inQueue, ord, reorder, shown, hint, settleOffers, finishedSettle, heads, holds, hasMore, peekingUnread: peekUnread, hiddenSeen };
 }
 
 export interface GroupView {

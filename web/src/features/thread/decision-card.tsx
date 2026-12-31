@@ -342,11 +342,9 @@ function AskCard(p: CardProps & { card: CardState }) {
               Question {card.index + 1} of {qs.length}
             </button>
           ) : (
-            <b class="qn">
-              Question {card.index + 1} of {qs.length}
-            </b>
+            <b class="qn">Question</b>
           )}
-          <span class="ell">{asker(d)}</span>
+          {d.agent && <span class="ell">{asker(d)}</span>}
         </>
       }
       headerEnd={

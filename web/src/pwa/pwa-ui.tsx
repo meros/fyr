@@ -40,7 +40,10 @@ interface PwaControlsProps {
 }
 
 export function PwaControls(p: PwaControlsProps) {
-  const hideBell = p.push === "unsupported" && !p.showUnsupported;
+  // V0.calm-5x: Notifications live in Settings → This device; only show the bell when notifications are blocked/denied,
+  // and Install only when the browser offers installation.
+  const showBell = p.push === "denied" || (p.push === "unsupported" && p.showUnsupported);
+  if (!p.canInstall && !showBell) return null;
   return (
     <>
       {p.canInstall && (
@@ -48,7 +51,7 @@ export function PwaControls(p: PwaControlsProps) {
           {INSTALL}
         </IconButton>
       )}
-      {!hideBell && (
+      {showBell && (
         <IconButton
           variant="ghost"
           class={cx("ibtn bell", p.push)}

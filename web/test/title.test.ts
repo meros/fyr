@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildConversation } from "../src/features/thread/conversation.ts";
-import { threadMenu } from "../src/ui/menu.ts";
+import { flatMenuItems, threadMenu } from "../src/ui/menu.ts";
 import { thread } from "./helpers.ts";
 
 test("a failed title call becomes a failed line in the thread", () => {
@@ -16,8 +16,8 @@ test("a failed title call becomes a failed line in the thread", () => {
 });
 
 test("the row menu offers Regenerate title, disabled with the host's reason", () => {
-  const ok = threadMenu(thread("t1", "seen", "seen")).find((x) => !("sep" in x) && x.id === "regenTitle");
-  assert.ok(ok && !("sep" in ok) && ok.label === "Regenerate title" && !ok.disabled);
-  const off = threadMenu(thread("t2", "seen", "seen", { unavailable: { "thread.regenerateTitle": "Offline" } })).find((x) => !("sep" in x) && x.id === "regenTitle");
-  assert.equal(off && !("sep" in off) ? off.disabled : "", "Offline");
+  const ok = flatMenuItems(threadMenu(thread("t1", "seen", "seen"))).find((x) => x.id === "regenTitle");
+  assert.ok(ok && ok.label === "Regenerate title" && !ok.disabled);
+  const off = flatMenuItems(threadMenu(thread("t2", "seen", "seen", { unavailable: { "thread.regenerateTitle": "Offline" } }))).find((x) => x.id === "regenTitle");
+  assert.equal(off ? off.disabled : "", "Offline");
 });

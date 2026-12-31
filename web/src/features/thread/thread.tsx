@@ -2,7 +2,6 @@
 // decision card and the composer are their own modules (the rail direction (decision 0006)).
 
 import type { AnswerMove } from "../inbox/arrived.ts";
-import { PIN_ICON } from "../inbox/row-ui.tsx";
 import { useApi } from "../../api/api-context.ts";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useLatest } from "../../app/latest.ts";
@@ -16,7 +15,7 @@ import { StateChip } from "./state-chip.tsx";
 import { ThreadHeavyChip, ThreadMeters } from "./thread-load-ui.tsx";
 import { type CardState } from "./question.ts";
 import { isAvailable, unavailableReason } from "../../state/store.ts";
-import { deskThreadMenu, type ThreadAction } from "./actions.ts";
+import { deskHeaderButtons, deskThreadMenu, type ThreadAction } from "./actions.ts";
 import { entryForKey, menuEntries } from "../../ui/menu.ts";
 import { MenuDrop, shouldStopMenuKey } from "../../ui/menu-ui.tsx";
 import { type HostProfiles } from "../hosts/hosts.ts";
@@ -110,16 +109,13 @@ export function ThreadPane(p: ThreadPaneProps) {
   const { decision, dock, tabs, prs: allPrs, activePr, selectPr, openPr } = useThreadView(t, setTab);
   const hs = useHosts();
   const dir = useDirectory();
-  const st = t.attention.state;
   const busyKeys = useContext(BusyCommandsContext);
   const retrying = isCommandBusy(busyKeys, "thread.retry", t.id);
-  const pinning = isCommandBusy(busyKeys, "thread.pin", t.id) || isCommandBusy(busyKeys, "thread.unpin", t.id);
-  const snoozing = isCommandBusy(busyKeys, "thread.snooze", t.id) || isCommandBusy(busyKeys, "thread.snoozeUntilWait", t.id);
   const settling = isCommandBusy(busyKeys, "thread.settle", t.id);
   const markingUnseen = isCommandBusy(busyKeys, "thread.markUnseen", t.id);
   const settleReason = unavailableReason(t, "thread.settle");
   const { gone, close } = useMergedElsewhere(t, decision);
-  const snoozeReason = unavailableReason(t, "thread.snooze");
+  const headerButtons = deskHeaderButtons(t);
   const goal = useGoals().of.get(t.id);
   const menuItems = deskThreadMenu(t, goal).map((item) =>
     item.id === "markUnseen" && markingUnseen ? { ...item, disabled: "Marking unseen…" } : item,
@@ -149,28 +145,18 @@ export function ThreadPane(p: ThreadPaneProps) {
           {/* V0.thread-load-header: CPU and memory with their last ten minutes; a press lists the processes */}
           <ThreadMeters t={t} />
           <div class="acts">
-            {st === "failed" && (
+            {/* V0.calm-5x: at most one context-relevant primary button (Retry when failed, else Settle when not settled) + ⋯ */}
+            {headerButtons.includes("retry") && (
               <Button class={cx("btn", retrying && "busy")} kbd={!retrying ? "r" : undefined} disabled={!isAvailable(t, "thread.retry") || retrying} aria-busy={retrying || undefined} title={retrying ? "Retrying…" : (unavailableReason(t, "thread.retry") ?? "Retry (r)")} onClick={() => p.onRun("thread.retry")}>
                 {retrying ? "Retrying…" : "Retry"}
               </Button>
             )}
-            {(() => {
-              // V0.104: the owner's pin; the phone has it in the thread's ⋯ sheet.
-              const act = t.pinnedAt ? "thread.unpin" : "thread.pin";
-              const why = unavailableReason(t, act);
-              return (
-                <Button class={cx("btn pinb", t.pinnedAt && "on", pinning && "busy")} pressed={!!t.pinnedAt} aria-busy={pinning || undefined} aria-label={t.pinnedAt ? "Unpin" : "Pin"} disabled={!!why || pinning} title={pinning ? (t.pinnedAt ? "Unpinning…" : "Pinning…") : (why ?? (t.pinnedAt ? "Unpin" : "Pin: keep it on top of the list"))} onClick={() => p.onRun(act)}>
-                  {PIN_ICON}
-                </Button>
-              );
-            })()}
-            <Button class={cx("btn", snoozing && "busy")} kbd={!snoozing ? "s" : undefined} disabled={!!snoozeReason || snoozing} aria-busy={snoozing || undefined} title={snoozing ? "Snoozing…" : (snoozeReason ?? "Snooze (s)")} onClick={p.onSnooze}>
-              {snoozing ? "Snoozing…" : "Snooze"}
-            </Button>
-            <Button class={cx("btn", settling && "busy")} kbd={!settling ? "e" : undefined} disabled={!!settleReason || settling} aria-busy={settling || undefined} title={settling ? "Settling…" : (settleReason ?? (t.running ? "Settle now and stop the run (e)" : "Settle now (e)"))} onClick={() => p.onRun("thread.settle")}>
-              {settling ? "Settling…" : "Settle"}
-            </Button>
-            {/* V0.one-action-list: the buttons above are DESK_HEADER_BUTTONS; the ⋯ menu holds the rest of the thread's actions */}
+            {headerButtons.includes("settle") && (
+              <Button class={cx("btn", settling && "busy")} kbd={!settling ? "e" : undefined} disabled={!!settleReason || settling} aria-busy={settling || undefined} title={settling ? "Settling…" : (settleReason ?? (t.running ? "Settle now and stop the run (e)" : "Settle now (e)"))} onClick={() => p.onRun("thread.settle")}>
+                {settling ? "Settling…" : "Settle"}
+              </Button>
+            )}
+            {/* V0.one-action-list: the ⋯ menu holds the rest of the thread's actions, with rare items folded under More… */}
             {p.onAction && <ThreadMenu items={menuItems} onPick={p.onAction} />}
           </div>
         </div>

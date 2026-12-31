@@ -72,17 +72,18 @@ export function ScopeFilterBar({ filter, now, unit = "thread", search, leading, 
   );
 }
 
-/** Desktop and phone (V0.100, V0.134, V0.169, V0.204): the host toggle row under the primary filter row, a small pill
- *  per host (its mark and its count in view; the name is in the tooltip and aria-label). A click turns the host off or
- *  back on, and a click on the only host still on shows every host again. */
+/** Desktop and phone (V0.100, V0.134, V0.169, V0.204, V0.calm-5x): the host toggle row appears only while a host is
+ *  filtered out or offline so normal multi-host views take no permanent pill bar (all host toggles live inside the
+ *  ProjectFilter menu). A click turns the host back on, or shows every host again. */
 export function FilterRow({ f, now, unit = "thread", openProject }: { f: FilterView; now: number; unit?: "thread" | "change"; openProject?(id: string): void }) {
   const picked = f.projects.find((c) => c.selected)?.project;
   const gate = openProject && picked && isQuiet(picked, now);
-  if (!f.hosts.length && !gate) return null;
+  const showHosts = f.hosts.some((h) => !h.on || (h.info && !h.info.online));
+  if (!showHosts && !gate) return null;
   const n = (x: number) => `${x.toLocaleString()} ${unit}${x === 1 ? "" : "s"} in view`;
   return (
     <>
-      {f.hosts.length > 0 && (
+      {showHosts && (
         <div class="frows">
           <div class="hfrow" role="group" aria-label="Hosts">
             {f.hosts.map((h) => {

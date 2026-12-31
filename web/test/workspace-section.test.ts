@@ -200,7 +200,7 @@ test("both fronts: the arrow is a button that folds, a waiting thread names its 
     const pressed: string[] = [];
     const drawn = new Map<string, RowContext>();
     const props = (rows: Sections, unfolded: string[]) => ({
-      sec: rows, yours: 1, rows, guest: null, now: NOW, open: {}, expanded: {}, unfolded: new Set(unfolded), onFold: (k: string) => void pressed.push(k), onToggle() {}, onExpand() {}, onOpenThread() {},
+      sec: rows, yours: 1, rows, guest: null, now: NOW, open: { working: true }, expanded: {}, unfolded: new Set(unfolded), onFold: (k: string) => void pressed.push(k), onToggle() {}, onExpand() {}, onOpenThread() {},
       renderRow: (t: Thread, ctx: RowContext) => (drawn.set(t.id, ctx), h("div", { "data-row": t.id }, ctx.lead)),
     });
     const draw = (rows: Sections, unfolded: string[]) =>

@@ -157,6 +157,8 @@ export function InboxSections(p: InboxSectionsProps) {
           now: p.now,
           phone,
         });
+        // V0.calm-5x: empty sections take no vertical space in the inbox list.
+        if (v.list.length === 0 && v.rows.length === 0 && !v.reorder) return null;
         const showFinishedSettle = s.key === "seen" && v.open && !p.selecting && v.finishedSettle.any && !!p.onSettleAll;
         const n = s.key === "needs" ? p.yours : v.list.length;
         const showRound = s.key === "needs" && n > 0 && !p.selecting && !!p.onRound;
@@ -242,6 +244,11 @@ export function InboxSections(p: InboxSectionsProps) {
               ) : (
                 lone(t, { density: "compact" })
               ),
+            )}
+            {v.peekingUnread && v.hiddenSeen > 0 && (
+              <Button variant="ghost" size={phone ? undefined : "sm"} class={phone ? "m-more" : "more"} data-mk="more:seen-hidden" onClick={() => p.onToggle("seen")}>
+                Show {v.hiddenSeen.toLocaleString()} seen
+              </Button>
             )}
             {v.hasMore && (
               <Button variant="ghost" size={phone ? undefined : "sm"} class={phone ? "m-more" : "more"} data-mk={`more:${s.key}`} onClick={() => p.onExpand(s.key)}>
