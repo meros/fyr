@@ -88,9 +88,17 @@ func TestInterruptCancelsPendingQuestion(t *testing.T) {
 	c := start(t)
 	cancelled := make(chan string, 1)
 	c.OnCancel = func(id string) { cancelled <- id }
-	c.OnCanUseTool = func(req Msg) Msg { time.Sleep(10 * time.Second); return Msg{} }
+	// The fake drops an interrupt that comes before its turn, so the test
+	// interrupts only once the question has arrived. No answer is given
+	// while the test runs.
+	asked := make(chan struct{})
+	c.OnCanUseTool = func(Msg) Msg { close(asked); <-t.Context().Done(); return Msg{} }
 	c.SendUser([]Msg{{"type": "text", "text": "ask"}}, "")
-	time.Sleep(100 * time.Millisecond)
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no question")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := c.Interrupt(ctx); err != nil {
