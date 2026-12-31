@@ -103,6 +103,16 @@ func (h notifyView) named(host string) *link {
 	return nil
 }
 
+func (h notifyView) answersAtHead(host string) bool {
+	l := h.named(host)
+	if l == nil {
+		return false
+	}
+	h.f.mu.Lock()
+	defer h.f.mu.Unlock()
+	return l.answersAtHead()
+}
+
 func (h notifyView) threadNamed(host, id string) (string, map[string]any, bool) {
 	l := h.named(host)
 	if l == nil {

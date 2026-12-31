@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/meros/fyr/internal/api"
-	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/httpguard"
-	"github.com/meros/fyr/internal/push"
 	"github.com/meros/fyr/internal/session"
 )
 
@@ -106,7 +104,7 @@ func (f *Front) OwnerHandler(origin string) http.Handler {
 			api.WriteJSON(w, 200, f.opt.HostBusy())
 		})
 	}
-	nativeRoutes(mux, f.opt.Push)
+	f.nativeRoutes(mux)
 	if f.opt.OwnerRoutes != nil {
 		f.opt.OwnerRoutes(mux)
 	}
@@ -122,65 +120,6 @@ type HostBusy struct {
 	Runs   int  `json:"runs"`
 	Tasks  int  `json:"tasks"`
 	Deploy bool `json:"deploy"`
-}
-
-// NativePusher is the part of a Pusher that serves native devices
-// (*push.Pusher implements it).
-type NativePusher interface {
-	NewNative(user, endpoint, device string) (string, error)
-	Listen(endpoint string) (<-chan []byte, func())
-}
-
-// nativeRoutes serve Fyr.app on the owner socket (decision 0037): POST /push/native stores the app as a device, keeping the
-// endpoint it already holds, and GET /push/native/stream?endpoint= sends its
-// pushes as one JSON line each, an empty line every 30 s to show the link
-// lives.
-func nativeRoutes(mux *http.ServeMux, p Pusher) {
-	np, ok := p.(NativePusher)
-	if !ok {
-		return
-	}
-	mux.HandleFunc("POST "+session.OwnerPathPushNative, api.Handle(httpguard.SmallBody, api.ShapeFail,
-		func(r *http.Request, b struct{ Endpoint, Device string }) (map[string]any, error) {
-			ep, err := np.NewNative(core.Owner, b.Endpoint, nameOr(b.Device, "Fyr.app"))
-			if err != nil {
-				return nil, err // 500
-			}
-			return map[string]any{"ok": true, "endpoint": ep}, nil
-		}))
-	mux.HandleFunc("GET "+session.OwnerPathPushNativeStream, func(w http.ResponseWriter, r *http.Request) {
-		ep := r.URL.Query().Get("endpoint")
-		if !push.IsNative(ep) || !p.Known(ep) {
-			api.Fail(w, http.StatusNotFound, "no such native device")
-			return
-		}
-		fl, _ := w.(http.Flusher)
-		w.Header().Set("Content-Type", "application/x-ndjson")
-		w.WriteHeader(200)
-		if fl != nil {
-			fl.Flush()
-		}
-		ch, stop := np.Listen(ep)
-		defer stop()
-		tick := time.NewTicker(30 * time.Second)
-		defer tick.Stop()
-		for {
-			select {
-			case <-r.Context().Done():
-				return
-			case b, ok := <-ch:
-				if !ok {
-					return // another listener took over, or the device was removed
-				}
-				w.Write(append(b, '\n'))
-			case <-tick.C:
-				w.Write([]byte("\n"))
-			}
-			if fl != nil {
-				fl.Flush()
-			}
-		}
-	})
 }
 
 func nameOr(n, d string) string {

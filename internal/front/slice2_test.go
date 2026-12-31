@@ -18,6 +18,7 @@ import (
 	"github.com/meros/fyr/internal/core"
 	"github.com/meros/fyr/internal/core/coretest"
 	"github.com/meros/fyr/internal/engine"
+	"github.com/meros/fyr/internal/principal"
 	"github.com/meros/fyr/internal/provider"
 	"github.com/meros/fyr/internal/push"
 	"github.com/meros/fyr/internal/server"
@@ -82,6 +83,11 @@ func fullHostID(t *testing.T, name, profile, id string) *host {
 	h.hs = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h.down.Load() {
 			panic(http.ErrAbortHandler)
+		}
+		if r.URL.Path == "/api/command" {
+			h.focusMu.Lock()
+			h.actors = append(h.actors, r.Header.Get(principal.Header))
+			h.focusMu.Unlock()
 		}
 		inner.ServeHTTP(w, r)
 	}))

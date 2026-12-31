@@ -45,6 +45,9 @@ type Subscription struct {
 	// QuotaReset: this device asked for a push when a provider's quota window
 	// resets and a thread still waits.
 	QuotaReset bool `json:"quotaReset,omitempty"`
+	// Offers is the version of the offers this native device reads (offer.go);
+	// 0 is an app from before them.
+	Offers int `json:"offers,omitempty"`
 }
 
 // Prefs is what one device chose to be told about.
@@ -100,6 +103,9 @@ type Payload struct {
 	// URL is an optional deep-link path (e.g. "/?ws=<hostId>/<wsId>") when the
 	// notification targets a workspace rather than a single thread.
 	URL string `json:"url,omitempty"`
+	// Offer is what the notification offers, for a native device that reads
+	// offers; nothing else is sent it.
+	Offer *Offer `json:"-"`
 	// Origin is the thread's host and project; nil for a push about no
 	// thread, which every device gets. It is not sent.
 	Origin *Origin `json:"-"`
@@ -287,7 +293,7 @@ func (p *Pusher) NotifyOne(user, endpoint string, pl Payload) int {
 func (p *Pusher) deliver(s Subscription, pl Payload) int {
 	body, _ := json.Marshal(pl)
 	if IsNative(s.Endpoint) { // the app reads it over the owner socket
-		return p.deliverNative(s.Endpoint, pl, body)
+		return p.deliverNative(s, pl, body)
 	}
 	var code int
 	var err error

@@ -166,6 +166,8 @@ type Front struct {
 
 	// notes sends the pushes (notify.go); its lock is below mu.
 	notes *notifier
+	// wait makes the list of what waits, for the native apps (waiting.go).
+	wait waitingList
 
 	mu sync.Mutex // guards the caches of every link
 	// order is the owner's project order; receipts the replies of

@@ -35,7 +35,7 @@ func onePRChange(t *Thread, url string, now time.Time) *Change {
 	keep := ""
 	for i := range t.Changes {
 		c := &t.Changes[i]
-		if !onPR(c, url) {
+		if !OnPR(c, url) {
 			continue
 		}
 		ids = append(ids, c.ID)
@@ -49,7 +49,7 @@ func onePRChange(t *Thread, url string, now time.Time) *Change {
 	if keep == "" {
 		keep = ids[0]
 	}
-	foldPRChanges(t, keep, now, func(x *Change) bool { return onPR(x, url) })
+	foldPRChanges(t, keep, now, func(x *Change) bool { return OnPR(x, url) })
 	return findByID(t, keep)
 }
 
@@ -63,7 +63,7 @@ func joinPRWork(t *Thread, c *Change, now time.Time) *Change {
 	id, url, key := c.ID, c.PRURL(), c.Key
 	branch, targets, kind := c.Branch, c.Targets, c.Kind
 	foldPRChanges(t, id, now, func(x *Change) bool {
-		if url != "" && onPR(x, url) {
+		if url != "" && OnPR(x, url) {
 			return true
 		}
 		return kind != KindCode && branch != "" && x.Branch == branch && x.Phase.InFlight() && url == "" && sameRepo(targets, x.Targets)

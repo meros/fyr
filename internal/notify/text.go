@@ -41,7 +41,7 @@ func AttentionDetail(d api.Thread) (meta, detail string) {
 		// without the word Blocked.
 		return "", d.Attention.Reason
 	}
-	if x := firstAsk(d.Decisions); x != nil {
+	if x := FirstAsk(d.Decisions); x != nil {
 		switch {
 		case x.Kind == core.DecisionAsk && len(x.Questions) > 0:
 			meta = "1 question"
@@ -59,9 +59,9 @@ func AttentionDetail(d api.Thread) (meta, detail string) {
 	return "", d.Attention.Reason
 }
 
-// firstAsk is the decision a push is about: a question when there is one,
+// FirstAsk is the decision a push is about: a question when there is one,
 // since a thread with a question and a merge ask is in Answer, else the oldest.
-func firstAsk(ds []core.Decision) *core.Decision {
+func FirstAsk(ds []core.Decision) *core.Decision {
 	for i := range ds {
 		if ds[i].Kind == core.DecisionAsk {
 			return &ds[i]

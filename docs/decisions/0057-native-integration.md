@@ -1,6 +1,6 @@
 # 0057 Native integration: one offer from the front to every native client, notifications the owner can finish the job from, the list of what waits, and quick entry
 
-Date: 2026-12-31 · Status: **accepted**: the owner answered three of four questions (see "The owner's answers"); nothing is built · Builds on 0028 and 0030 (who may act), 0037 and 0038 (the two apps), V0.mac-notify and V0.linux-desktop (the native push device), V0.merge-brief (the risk) · Amends 0042 (6): a notification action may write, under the rules below
+Date: 2026-12-31 · Status: **accepted**: the owner answered three of four questions (see "The owner's answers"); slice 1 is built but for quick entry (V0.native-offers) · Builds on 0028 and 0030 (who may act), 0037 and 0038 (the two apps), V0.mac-notify and V0.linux-desktop (the native push device), V0.merge-brief (the risk) · Amends 0042 (6): a notification action may write, under the rules below
 
 ## Context
 
@@ -135,6 +135,17 @@ The owner left this question open, so this is a direction and starts nothing. By
 | Which merges a notification may approve | low risk only | **low risk only** |
 | A paid Apple membership | not now | **not now** |
 | Android | a better web app first, then a thin app | left open |
+
+## Amended while slice 1 was built
+
+`docs/API-v0.md` ("Native apps") has the wire format. It differs from section 1 in this:
+
+- **`POST /push/native` also takes `cookie`** and answers `signedIn`: "the app is the client its window signed in as" needs the app to say which. An app tied to no client gets `locked` for every press.
+- **A sixth code, `unsure`**: the press was sent and no answer came. `offline` promises that nothing was sent, which nobody knows then.
+- **`action: "reply"`** carries the typed text. The ids of the other actions are in the API page.
+- **The head is part of the decision's id** (`<id>@<head>`) in the command to the host, so that a host that does not know it refuses.
+- **A `waiting` row may have `url`**: a workspace that asks something of its own is a row of Your move too.
+- **A closed notice is kept for a day**, so that a late press hears how the thing was handled.
 
 ## Sources
 

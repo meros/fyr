@@ -38,6 +38,9 @@ type notifier struct {
 	delay time.Duration // Options.NotifyDelay
 	hosts notifyHosts
 
+	// book: the offers on the notifications of the native apps (notices.go).
+	book *noticeBook
+
 	presence *notify.Presence
 	// held: the pushes held for quiet hours and the away batch.
 	held *notify.Queue
@@ -61,6 +64,9 @@ type notifier struct {
 type notifyHosts interface {
 	// hostCount is how many hosts the front follows.
 	hostCount() int
+	// answersAtHead: the host of that name checks a merge's head with the
+	// answer, so Merge may be offered on a notification.
+	answersAtHead(host string) bool
 	// threadNamed is a host's install id and its thread's DTO; ok false when
 	// the front follows no host of that name, m nil when the host has no
 	// such thread.
@@ -87,6 +93,11 @@ func newNotifier(opt Options, hosts notifyHosts) *notifier {
 		opt.Logf("front: push: %v", err)
 	}
 	n.loadPending(time.Now())
+	var withdraw func(notice, ref, why string)
+	if np, ok := opt.Push.(NativePusher); ok {
+		withdraw = np.Withdraw
+	}
+	n.book = newNoticeBook(opt.Store, opt.Logf, withdraw)
 	return n
 }
 
@@ -519,7 +530,39 @@ func (n *notifier) payloadOf(host, hostID string, d api.Thread) push.Payload {
 	pl := push.PayloadFor(d.ID, d.Title, string(d.Attention.State), meta, detail)
 	pl.Host = hostID
 	pl.Origin = &push.Origin{Host: host, ProjectID: d.ProjectID} // a device may hide either
+	pl.Offer = n.offer(host, hostID, d, offerFor)
 	return pl
+}
+
+// offer keeps the offer make makes of d and returns it for the push; nil when
+// no native device reads offers, or the thing was handled meanwhile.
+func (n *notifier) offer(host, hostID string, d api.Thread, make func(api.Thread, bool) offered) *push.Offer {
+	np, ok := n.push.(NativePusher)
+	if !ok || !np.WantsOffers(core.Owner) {
+		return nil
+	}
+	atHead := n.hosts.answersAtHead(host)
+	o := make(d, atHead)
+	o.Host, o.HostID = host, hostID
+	id := n.book.open(o.notice, time.Now())
+	// The thread may have changed since d was read, before the notice was kept:
+	// then no frame closes it. From here on each does (Front.noticesLocked).
+	if _, m, ok := n.hosts.threadNamed(host, d.ID); ok {
+		var now *api.Thread
+		if m != nil {
+			t, err := dtoOf(m)
+			if err != nil {
+				t = d
+			}
+			now = &t
+		}
+		if code, word, over := o.over(now, atHead); over {
+			n.book.close(id, code, word, time.Now())
+		}
+	}
+	o.offer.Notice = id
+	o.offer.Live = func() bool { return n.book.live(id) }
+	return &o.offer
 }
 
 // flushHeld sends the held pushes that are due at now:
@@ -642,8 +685,11 @@ func (n *notifier) sendQuotaReset(host, hostID string, m map[string]any, window 
 	pl := push.PayloadFor(d.ID, d.Title, "quota", meta, detail)
 	pl.Host = hostID
 	pl.Origin = &push.Origin{Host: host, ProjectID: d.ProjectID}
+	pl.Offer = n.offer(host, hostID, d, openOnly)
 	n.push.Notify(core.Owner, pl)
 }
+
+func openOnly(d api.Thread, _ bool) offered { return openOffer(d) }
 
 func dtoOf(m map[string]any) (api.Thread, error) {
 	var d api.Thread

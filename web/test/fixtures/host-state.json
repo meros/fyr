@@ -194,6 +194,7 @@
   ],
   "buildId": "b1",
   "capabilities": {
+    "answerAtHead": true,
     "workspaces": true
   },
   "deploy": null,

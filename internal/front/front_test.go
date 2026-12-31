@@ -30,6 +30,8 @@ type host struct {
 	// focus records the host's focus calls: "device thread on|off".
 	focusMu sync.Mutex
 	focus   []string
+	// actors are who sent it commands (Fyr-Actor), under focusMu.
+	actors []string
 }
 
 func (h *host) focused() []string {

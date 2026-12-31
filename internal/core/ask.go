@@ -508,6 +508,16 @@ func replaceAsks(t *Thread, ids []string, by string) []Event {
 	return evs
 }
 
+// AtHead names a merge ask as it stands at one head, for thread.answer's
+// decisionId (decision 0057): Fyr updates an open ask in place when its branch
+// moves, so its id alone does not say which code the owner saw. It is in the id
+// and not an argument beside it, because a host from before it ignores an
+// argument it does not know and would merge; such an id it does not find.
+func AtHead(id, head string) string { return id + "@" + head }
+
+// HeadNotSeen is the refusal of an answer to another head than the ask names now.
+const HeadNotSeen = "The code changed after you saw this ask"
+
 func init() {
 	register(&OwnerCommand{Name: "thread.answer", Label: "Answer",
 		Available: func(t *Thread, _ *View, _ time.Time) string {
@@ -517,17 +527,22 @@ func init() {
 			return ""
 		},
 		Apply: func(t *Thread, v *View, a Args, now time.Time) (Result, error) {
-			id := a.Str("decisionId")
-			idx := -1
-			for i, d := range t.Decisions {
-				if d.ID == id {
-					idx = i
-				}
+			id, seen, bound := a.Str("decisionId"), "", false
+			find := func() int {
+				return slices.IndexFunc(t.Decisions, func(d Decision) bool { return d.ID == id })
+			}
+			idx := find()
+			if i := strings.LastIndex(id, "@"); idx < 0 && i > 0 {
+				id, seen, bound = id[:i], id[i+1:], true
+				idx = find()
 			}
 			if idx < 0 {
 				return Result{}, fmt.Errorf("%w: no open decision %q", ErrBadArgs, id)
 			}
 			d := t.Decisions[idx]
+			if bound && (!isMergeAsk(d) || !sameHead(d.Effect.Args["head"], seen)) {
+				return Result{}, reject(RejectConflict, "%s", HeadNotSeen)
+			}
 			e := Effect{Kind: EffectAnswer, AnswerFx: &AnswerFx{DecisionID: id}}
 			if d.Kind == DecisionAsk {
 				raw, _ := a["answers"].(map[string]any)

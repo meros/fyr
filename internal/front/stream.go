@@ -319,6 +319,8 @@ func (f *Front) loadRead(l *link, s snapshot) (tell bool) {
 	}
 	f.goalsLocked(l, goals)
 	f.rearmPendingLocked(l, time.Now())
+	f.noticesReadLocked(l)
+	f.wait.poke()
 	l.dirty = true
 	// as for threads, a newer copy of a project taken
 	// from the live stream meanwhile is kept over the snapshot's.
@@ -553,6 +555,7 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			was := l.goals
 			l.env["goals"], l.goals = d["goals"], goalsOf(d["goals"])
 			f.goalsLocked(l, was)
+			f.wait.poke()
 			l.dirty = true
 			f.mu.Unlock()
 		}
@@ -593,7 +596,10 @@ func (f *Front) apply(ctx context.Context, l *link, conn map[string]map[string]a
 			l.lt.heard.Store(m.N)
 		}
 	case "ping": // the host's keepalive; the front's own stream pings its browsers
-	default: // event and anything newer: the client ignores what it does not know
+	case stream.FrameEvent:
+		f.decisionClosed(l, data)
+		f.publishFrame(l, ev, data)
+	default: // anything newer: the client ignores what it does not know
 		f.publishFrame(l, ev, data)
 	}
 }
@@ -624,6 +630,8 @@ func (f *Front) take(l *link, m map[string]any) {
 	}
 	l.raw[id] = d
 	l.dirty = true
+	f.noticesLocked(l, id, d)
+	f.wait.poke()
 	// The host's own thread, whole, named by its host. Encoded from m and
 	// handed to the streams decoded, rather than decoding d.b again. A copy of
 	// the top level: m stays the connection's base for the next patch.
