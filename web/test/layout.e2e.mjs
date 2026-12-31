@@ -225,6 +225,7 @@ async function newTab() {
   await tab.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => {
     window.__fyrFastMock = true;
+    window.__fyrHoldToast = true; // V0.passing-states: no check races a toast's (and its Undo's) wall-clock lifetime
     const rmStyle = () => {
       if (!document.head || document.getElementById("__fyr_rm")) return;
       const s = document.createElement("style");
@@ -1005,6 +1006,7 @@ function harness(t) {
     const tNav0 = Date.now();
     try {
       const loaded = t.next("Page.loadEventFired", POLL_CEIL_MS);
+      loaded.catch(() => {}); // awaited below: a timeout during the navigate call fails the section, not the process
       if (t.firstNav && t.onOrigin) {
         t.firstNav = false;
         await send("Runtime.evaluate", { expression: `location.replace(${JSON.stringify(url)})` });
@@ -1436,9 +1438,6 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await navigate(`${origin}/?mock=rail&open=t_e2e`, "!!document.querySelector('.th .convo')");
     await evaluate(`document.activeElement?.blur()`);
-    // The Undo toast lives UNDO_MS of wall time; on a loaded host the next thread can open after it is gone. Hold it
-    // (V0.toast-spot-hold): this section checks where the toast stands, not how long it lives.
-    await evaluate(`window.__fyrHoldToast = true`);
     await key("e", "KeyE");
     await waitFor(`/Undo/.test(document.querySelector('.toast')?.textContent ?? '') && !/open=t_e2e/.test(location.search) && !!document.querySelector('.th .convo')`, { soft: true });
     await settle();
@@ -1451,7 +1450,6 @@ section("V0.toast-spot", async ({ send, evaluate, waitFor, settle, navigate, tap
   }
   try {
     await openScreen({ url: "?mock=rail&open=t_e2e" }, 390, 844);
-    await evaluate(`window.__fyrHoldToast = true`);
     await tapCenter(".m-tr1 .b44:last-child", "!!document.querySelector('.m-sheet .m-mi')");
     await evaluate(`[...document.querySelectorAll('.m-sheet .m-mi')].find(b => b.textContent.startsWith('Settle'))?.click()`);
     await waitFor(`!!document.querySelector('.m-lens') && /Undo/.test(document.querySelector('.m-toast')?.textContent ?? '')`, { soft: true });
@@ -5921,14 +5919,19 @@ section('V0.162', async (h) => {
     await evaluate(`[...document.querySelectorAll('.ctxm-i')].find(x => x.querySelector('.ell')?.textContent === 'Pin')?.click()`);
     await waitFor(`!!document.querySelector('#sec-pinned [data-id=t_poly]')`, { soft: true });
     await evaluate(`document.activeElement?.blur()`);
+    // The open thread settles too, so the app opens the next one, an unread thread, and marks it seen SEEN_DELAY_MS later:
+    // "no seen row" holds only until then. The rows are followed by id (V0.passing-states, as V0.press-under-load).
+    const seenIds = await evaluate(`[...document.querySelectorAll('#sec-seen [data-id]:not(.dn)')].map(e => e.dataset.id)`);
+    check(seenIds.length > 0 && !seenIds.includes("t_poly"), `V0.162 desktop: the fixture has seen unpinned rows in Finished (${JSON.stringify(seenIds)})`);
+    const left = `${JSON.stringify(seenIds)}.filter(id => document.querySelector('#sec-seen [data-id="' + id + '"]'))`;
     await key("E", "KeyE", 8);
     await waitFor(`/1 pinned/.test(document.querySelector('.toast')?.textContent ?? '')`, { soft: true });
     // V0.bulk-settle-seen-flake, V0.ux-inbox-vocabulary-queue: seen unpinned rows leave Finished while unread rows stay.
-    await waitFor(`document.querySelectorAll('#sec-seen [data-id]:not(.dn)').length === 0`, { soft: true });
-    const r = await evaluate(`({ toast: document.querySelector('.toast')?.textContent ?? '', pinned: !!document.querySelector('#sec-pinned [data-id=t_poly] .hd .pin'), seen: document.querySelectorAll('#sec-seen [data-id]:not(.dn)').length, sent: ${settledPinned} })`);
+    await waitFor(`${left}.length === 0`, { soft: true });
+    const r = await evaluate(`({ toast: document.querySelector('.toast')?.textContent ?? '', pinned: !!document.querySelector('#sec-pinned [data-id=t_poly] .hd .pin'), left: ${left}, sent: ${settledPinned} })`);
     check(/^Settled \d+ threads; 1 pinned (thread|and \d+ unread threads?) kept/.test(r.toast), `V0.162 desktop: the toast does not name the kept pinned thread ("${r.toast}")`);
     check(r.pinned && !r.sent, `V0.162 desktop: ⇧E settled or unpinned the pinned thread (${JSON.stringify(r)})`);
-    check(r.seen === 0, `V0.162 desktop: ⇧E left ${r.seen} unpinned seen rows`);
+    check(r.left.length === 0, `V0.162 desktop: ⇧E left unpinned seen rows (${r.left.join(", ")})`);
     // The owner's own Settle on the pinned thread (the header button, as `e` and the row menu) still settles it and
     // removes the pin: it sends no `now`, so the host's bulk refusal does not apply.
     await evaluate(`document.querySelector('#sec-pinned [data-id=t_poly]')?.click()`);

@@ -79,6 +79,10 @@ interface CommandOptions {
   hostIdOf(threadId: string): HostId | undefined;
 }
 
+/** window.__fyrHoldToast, set only by the layout test (V0.toast-spot-hold, V0.passing-states): a toast stays until the
+ *  next one and its Undo works as long, so no check races their wall-clock lifetime on a loaded host. */
+const toastHeld = () => !!(globalThis as { __fyrHoldToast?: boolean }).__fyrHoldToast;
+
 export function useThreadCommands(o: CommandOptions): ThreadCommands {
   const api = useApi();
   const [toast, setToast] = useState<Toast | null>(null);
@@ -104,13 +108,12 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
   opts.current = o;
   const undoRef = useRef(undo);
   undoRef.current = undo;
+  const undoWindow = () => (toastHeld() ? Infinity : opts.current.undoMs);
   const dedupeSend = useRef(createSendDedupe<boolean>()).current;
 
   useEffect(() => {
     if (!toast) return;
-    // window.__fyrHoldToast (set only by the layout test, V0.toast-spot-hold): the toast stays until the next one, so a
-    // check of where it stands does not race its wall-clock lifetime on a loaded host.
-    if ((globalThis as { __fyrHoldToast?: boolean }).__fyrHoldToast) return;
+    if (toastHeld()) return;
     const ms = toast.undo ? opts.current.undoMs : 4000;
     const id = setTimeout(() => setToast((t) => (t === toast ? null : t)), ms);
     return () => clearTimeout(id);
@@ -218,14 +221,14 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
   const doUndo = async () => {
     const entry = undoRef.current;
     if (entry?.run) {
-      if (!undoLive(entry, Date.now(), opts.current.undoMs)) return;
+      if (!undoLive(entry, Date.now(), undoWindow())) return;
       setUndo(null);
       const e = await entry.run();
       if (e) showError(`Undo failed: ${e}`);
       else notify("Undone");
       return;
     }
-    const cmds = undoCommands(entry, Date.now(), opts.current.undoMs);
+    const cmds = undoCommands(entry, Date.now(), undoWindow());
     if (!entry || !cmds) return;
     setUndo(null);
     const res = await Promise.all(cmds.map((c) => to(c.threadId, c.action, c.args)));
@@ -235,5 +238,5 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
     opts.current.onUndone?.(entry, !bad);
   };
 
-  return { toast, undo, canUndo: () => undoLive(undo, Date.now(), opts.current.undoMs), run, took, send, setModel, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
+  return { toast, undo, canUndo: () => undoLive(undo, Date.now(), undoWindow()), run, took, send, setModel, handover, handoverMany, handoverHost, doUndo, offerUndo, regenerateTitle, notify, showError, busyKeys, isBusy: (action, id) => isCommandBusy(busyKeys, action, id) };
 }
