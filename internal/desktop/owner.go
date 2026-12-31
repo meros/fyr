@@ -63,31 +63,67 @@ func unwrapOwnerErr(err error) error {
 // the app stores itself again.
 var ErrUnknown = errors.New("fyrd does not know this device")
 
-// Register stores this app as a native push device (POST /push/native) and returns its endpoint: the one it holds while fyrd
-// still knows it, so the device's settings survive restarts. cookie is the
-// window's session: it ties the app to the client the window is signed in as,
-// which is who a press or a quick entry comes from; "" keeps the tie there is.
-func (o Owner) Register(endpoint, device, cookie string) (string, error) {
-	req := map[string]string{"endpoint": endpoint, "device": device}
-	if cookie != "" {
-		req["cookie"] = cookie
-	}
-	body, _ := json.Marshal(req)
+// Registration is what the app says of itself (POST /push/native).
+type Registration struct {
+	// Endpoint is the one the app holds, while fyrd still knows it, so the
+	// device's settings survive restarts; "" asks for a new one.
+	Endpoint string `json:"endpoint"`
+	Device   string `json:"device"`
+	// Offers: the app draws actions, and takes withdraw and waiting lines.
+	Offers int `json:"offers"`
+	// Quiet: notifications are off; the list and quick entry go on.
+	Quiet bool `json:"quiet,omitempty"`
+	// Cookie is the window's session: it ties the app to the client the window
+	// is signed in as, which is who a press or a quick entry comes from; ""
+	// keeps the tie there is.
+	Cookie string `json:"cookie,omitempty"`
+}
+
+// Register stores this app as a native push device and returns its endpoint,
+// and whether fyrd took it as a quiet one (an older fyrd does not say so, and
+// goes on sending notifications).
+func (o Owner) Register(reg Registration) (endpoint string, quiet bool, err error) {
+	reg.Offers = 1
+	body, _ := json.Marshal(reg)
 	resp, err := o.client(5*time.Second).Post("http://owner"+session.OwnerPathPushNative, "application/json", bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer resp.Body.Close()
 	var out struct {
 		OK       bool
+		Quiet    bool
 		Endpoint string
 		Error    string
 	}
 	json.NewDecoder(resp.Body).Decode(&out)
 	if resp.StatusCode != 200 || !strings.HasPrefix(out.Endpoint, NativePrefix) {
-		return "", fmt.Errorf("POST /push/native: %s %s", resp.Status, out.Error)
+		return "", false, fmt.Errorf("POST /push/native: %s %s", resp.Status, out.Error)
 	}
-	return out.Endpoint, nil
+	return out.Endpoint, out.Quiet, nil
+}
+
+// Act sends a press on a notification. The same id again is the same press.
+func (o Owner) Act(endpoint, notice, action, text, id string) (Pressed, error) {
+	m := map[string]string{"endpoint": endpoint, "notice": notice, "action": action, "commandId": id}
+	if text != "" {
+		m["text"] = text
+	}
+	body, _ := json.Marshal(m)
+	resp, err := o.client(25*time.Second).Post("http://owner"+session.OwnerPathPushNativeAct, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return Pressed{}, err
+	}
+	defer resp.Body.Close()
+	var out struct{ Code, Word, Error string }
+	err = json.NewDecoder(resp.Body).Decode(&out)
+	switch {
+	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
+		return Pressed{Code: "changed", Word: "This notification no longer works. Open Fyr."}, nil
+	case resp.StatusCode != 200 || err != nil || out.Code == "":
+		return Pressed{}, fmt.Errorf("POST /push/native/act: %s %s", resp.Status, out.Error)
+	}
+	return Pressed{Code: out.Code, Word: out.Word}, nil
 }
 
 // Confirm asks the owner socket to confirm the window's session (POST

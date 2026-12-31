@@ -237,7 +237,7 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 		t.Fatalf("cookies %q", cookies)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"off"}`), nil); r.On || r.Endpoint != "native:e1" || !off {
-		t.Fatalf("off %+v", r)
+		t.Fatalf("off, with a fyrd that knows no quiet device: %+v", r)
 	}
 	if r, _ := d.Bridge([]byte(`{"op":"status"}`), nil); r.On {
 		t.Fatal("off stays off")

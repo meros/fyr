@@ -20,8 +20,8 @@ type BusScreen struct {
 	Address string // the bus; "" is the session's
 	Icon    string // a path or an icon's name
 
-	Server  func(Server)       // which server it is: at the start, and when another takes over
-	Token   func(token string) // Wayland gives focus only with a press's token; it comes before the press
+	Server func(Server)       // which server it is: at the start, and when another takes over
+	Token  func(token string) // Wayland gives focus only with a press's token; it comes before the press
 	// Invoked and Replied take a press; the func they return may take long.
 	Invoked func(id uint32, key string) func()
 	Replied func(id uint32, text string) func()

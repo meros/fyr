@@ -24,12 +24,15 @@ type Device struct {
 	Show func(Notice)
 	// Waiting hears what needs the owner (optional).
 	Waiting func(Waiting)
-	Up      func(bool)
+	// Withdraw hears that what a notice was about is handled (optional).
+	Withdraw func(notice string)
+	Up       func(bool)
 
 	mu   sync.Mutex
 	wake chan struct{}
 	stop context.CancelFunc // the current read
 	sess string             // the window's session, as SignedIn last heard
+	deaf bool               // fyrd is older and knows no quiet device
 }
 
 func (d *Device) poke() {
@@ -65,13 +68,17 @@ func (d *Device) waitWake(ctx context.Context, after time.Duration) {
 
 // Run keeps the stream open until ctx ends: it stores the device, reads,
 // and starts again after a pause (1 s, doubling to 15 s) when fyrd restarts
-// or forgets the device. While the owner has notifications off it waits for
-// On.
+// or forgets the device. While the owner has notifications off the device is a
+// quiet one: the stream still says what waits. With a fyrd that knows none it
+// waits for On.
 func (d *Device) Run(ctx context.Context) {
 	pause := time.Second
 	for ctx.Err() == nil {
 		ep, off := d.Load()
-		if off {
+		d.mu.Lock()
+		deaf := d.deaf
+		d.mu.Unlock()
+		if off && deaf {
 			d.Up(d.Owner.Ping())
 			d.waitWake(ctx, 15*time.Second)
 			continue
@@ -80,7 +87,8 @@ func (d *Device) Run(ctx context.Context) {
 		err := d.read(ctx, ep)
 		d.Up(false)
 		if errors.Is(err, ErrUnknown) {
-			d.Save("", false) // removed elsewhere: store a new device
+			_, off := d.Load()
+			d.Save("", off) // removed elsewhere: store a new device
 		}
 		if time.Since(start) > time.Minute {
 			pause = time.Second
@@ -90,18 +98,45 @@ func (d *Device) Run(ctx context.Context) {
 	}
 }
 
+func (d *Device) register(ep string, quiet bool) (string, bool, error) {
+	return d.Owner.Register(Registration{Endpoint: ep, Device: d.Name, Cookie: d.session(), Quiet: quiet})
+}
+
 func (d *Device) read(ctx context.Context, ep string) error {
-	ep, err := d.Owner.Register(ep, d.Name, d.session())
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	d.mu.Lock()
+	d.stop = cancel // before the device is stored, so Off always ends this read
+	d.mu.Unlock()
+	_, off := d.Load()
+	ep, quiet, err := d.register(ep, off)
 	if err != nil {
 		return err
 	}
-	d.Save(ep, false)
-	rctx, cancel := context.WithCancel(ctx)
+	if _, now := d.Load(); now != off || rctx.Err() != nil {
+		return errors.New("notifications were turned on or off meanwhile")
+	}
+	d.Save(ep, off)
+	if off && !quiet {
+		d.setDeaf(true)
+		return errors.New("this fyrd knows no quiet device")
+	}
+	return d.Owner.Follow(rctx, ep, Feed{Up: func() { d.Up(true) }, Waiting: d.Waiting, Withdraw: d.Withdraw, Show: func(n Notice) {
+		if _, off := d.Load(); !off { // one that was on its way when they went off
+			d.Show(n)
+		}
+	}})
+}
+
+func (d *Device) setDeaf(v bool) { d.mu.Lock(); d.deaf = v; d.mu.Unlock() }
+
+// stopReading ends the current read; the next starts by itself.
+func (d *Device) stopReading() {
 	d.mu.Lock()
-	d.stop = cancel
-	d.mu.Unlock()
-	defer cancel()
-	return d.Owner.Follow(rctx, ep, Feed{Up: func() { d.Up(true) }, Show: d.Show, Waiting: d.Waiting})
+	defer d.mu.Unlock()
+	if d.stop != nil {
+		d.stop()
+	}
 }
 
 func (d *Device) session() string {
@@ -119,15 +154,13 @@ func (d *Device) SignedIn(cookie string) {
 		d.sess = cookie
 	}
 	d.mu.Unlock()
-	if ep, off := d.Load(); same || off || ep == "" {
+	ep, off := d.Load()
+	if same || ep == "" {
 		return
-	} else if got, err := d.Owner.Register(ep, d.Name, cookie); err == nil && got != ep {
-		d.Save(got, false)
-		d.mu.Lock()
-		if d.stop != nil {
-			d.stop() // read the new one
-		}
-		d.mu.Unlock()
+	}
+	if got, _, err := d.register(ep, off); err == nil && got != ep {
+		d.Save(got, off)
+		d.stopReading() // read the new one
 	}
 	// After an error the stream is down too, and its next start sends it.
 }
@@ -151,12 +184,10 @@ func (d *Device) Bridge(msg []byte, close func(threadID, state string)) (Reply, 
 	ep, off := d.Load()
 	switch m.Op {
 	case "status":
-		if off || ep == "" {
-			return Reply{On: false}, nil
-		}
-		return Reply{On: true, Endpoint: ep}, nil
+		// A quiet device is named too: its list leaves out what the window hides.
+		return Reply{On: !off && ep != "", Endpoint: ep}, nil
 	case "on":
-		ep, err := d.Owner.Register(ep, d.Name, d.session())
+		ep, _, err := d.register(ep, false)
 		if err != nil {
 			return Reply{On: false, Error: err.Error()}, nil
 		}
@@ -164,14 +195,19 @@ func (d *Device) Bridge(msg []byte, close func(threadID, state string)) (Reply, 
 		d.poke()
 		return Reply{On: true, Endpoint: ep}, nil
 	case "off":
-		// Stop reading first, so the read does not store the device again
-		// after the page removes it.
 		d.Save(ep, true)
-		d.mu.Lock()
-		if d.stop != nil {
-			d.stop()
+		if got, quiet, err := d.register(ep, true); err == nil && quiet {
+			d.Save(got, true)
+			if got != ep {
+				d.stopReading()
+			}
+			return Reply{On: false}, nil // no endpoint: the page removes the one it is told
 		}
-		d.mu.Unlock()
+		// An older fyrd: the page removes the device. Stop reading first, so the
+		// read does not store it again after.
+		d.setDeaf(true)
+		d.stopReading()
+		d.Save("", true)
 		return Reply{On: false, Endpoint: ep}, nil
 	case "clear":
 		if (m.ThreadID != "" || m.State == "summary") && close != nil {
