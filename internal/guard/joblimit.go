@@ -89,10 +89,13 @@ func unknownHigh(high string, n int, budget uint64, cores float64, undeclared bo
 	if v, err := strconv.ParseUint(high, 10, 64); err == nil && v >= p {
 		return high, "unknown"
 	}
+	// Up to a whole page, not down: 1/N of the budget is seldom whole pages,
+	// and the kernel drops the part page (V0.prior-page-round).
+	p = (p + page - 1) / page * page
 	if p >= budget {
 		return "max", "prior"
 	}
-	return strconv.FormatUint(max(p/page*page, page), 10), "prior"
+	return strconv.FormatUint(p, 10), "prior"
 }
 
 // grown is memory.high as the job's hits and its own stall leave it. The load simulation ran a class learned at
