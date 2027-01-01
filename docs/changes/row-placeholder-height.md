@@ -8,3 +8,5 @@ The situation: the owner opens a folded section or scrolls the desktop's list. C
 2. **The layout test compares the two heights** of each compact row, on a copy measured before its first frame, so it fails every time and not only under load. The V0.135 check measures the rows as rendered.
 
 The phone's list does not use `content-visibility`, so it had no placeholder and does not change.
+
+*Amended by V0.row-text-line-height: a row whose second line is text alone is 46 px too, so it no longer shrinks.*

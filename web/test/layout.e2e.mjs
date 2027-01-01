@@ -3648,7 +3648,7 @@ section('V0.142', async (h) => {
 // phone (the phone's Working section).
 section('S5 paused', async (h) => {
   const { send, evaluate, navigate, waitFor, settle } = h;
-  const read = `(() => { const s = [...document.querySelectorAll('.tslot')].find((x) => /paused: memory/i.test(x.textContent)); if (!s) return null; const a = s.closest('.one').getBoundingClientRect(), b = s.getBoundingClientRect(), e = s.closest('.ell').getBoundingClientRect(); return { text: s.textContent, inside: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 && b.right <= Math.min(a.right, e.right) + 0.5 }; })()`;
+  const read = `(() => { ${RENDER_ROWS} const s = [...document.querySelectorAll('.tslot')].find((x) => /paused: memory/i.test(x.textContent)); if (!s) return null; const a = s.closest('.one').getBoundingClientRect(), b = s.getBoundingClientRect(), e = s.closest('.ell').getBoundingClientRect(); return { text: s.textContent, inside: b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 && b.right <= Math.min(a.right, e.right) + 0.5 }; })()`;
   try {
     await navigate(`${origin}/?mock=rail&paused=1`, "!!document.querySelector('#sec-working .sec')");
     await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
@@ -3789,6 +3789,9 @@ section('V0.188 guard', async (h) => {
 // conversation keeps its scroll; the phone's Settings buttons are 44 px high; nothing is wider than the screen. V0.209:
 // work that merely runs has no strip and no buttons; Remove and the thresholds send the owner's commands.
 // ?undeclared=1 (Map perf), =paused, =2 (two threads) feed it.
+// V0.row-text-line-height: a row's box as rendered. `content-visibility: auto` holds a placeholder height until the row's
+// first frame, so a check that reads a row just put in the page (its height, or what lies inside it) renders it first.
+const RENDER_ROWS = `for (const row of document.querySelectorAll('.list .one')) row.style.contentVisibility = 'visible';`;
 const UND_INK = `(() => { const p = document.createElement('i'); p.style.color = 'var(--beam-ink)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()`;
 const UND_COMMANDS = (action) => `(window.__fyrCommands || []).filter((c) => c.action === '${action}').map((c) => c.args)`;
 for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`, async ({ send, evaluate, waitFor, settle, navigate, key, shot }) => {
@@ -3796,7 +3799,7 @@ for (const dark of [false, true]) section(`V0.164 desktop${dark ? " dark" : ""}`
   const tag = dark ? "dark" : "light";
   try {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
-    const rowH = `(() => { const r = document.querySelector('.one[data-id="t_mapperf"]'); return r ? Math.round(r.getBoundingClientRect().height * 10) / 10 : 0; })()`;
+    const rowH = `(() => { ${RENDER_ROWS} const r = document.querySelector('.one[data-id="t_mapperf"]'); return r ? Math.round(r.getBoundingClientRect().height * 10) / 10 : 0; })()`;
     await navigate(`${origin}/?mock=rail`, "!!document.querySelector('#sec-working .sec')");
     await evaluate(`document.querySelector('#sec-working .sec')?.click()`);
     await waitFor("!!document.querySelector('.one[data-id=\"t_mapperf\"]')", { what: "Map perf row" });
@@ -7071,6 +7074,7 @@ try {
   await waitFor(`document.querySelectorAll('.list .rw, .list .one').length >= 8`, { what: "expanded inbox rows" });
   const r = await evaluate(`(() => {
     const bad = [];
+    ${RENDER_ROWS}
     const rows = [...document.querySelectorAll('.list .rw, .list .one')];
     for (const row of rows) {
       const id = row.dataset.id, box = row.getBoundingClientRect();
@@ -7115,7 +7119,8 @@ try {
   // V0.row-placeholder-height: a desktop row Chrome has not rendered yet (content-visibility: auto) holds a placeholder
   // height, and it is the row's real one: else the list moves under the pointer as rows render. A row just put in the
   // page is not rendered before the next frame, so a clone measured at once shows the placeholder.
-  // A metadata line of text alone is 2 px lower than one with a chip, which the placeholder is made for.
+  // V0.row-text-line-height: also when the metadata line is text alone. Heavy work may wrap to more lines, so such a row
+  // may grow when it renders, but it does not shrink.
   const ph = await evaluate(`(() => [...document.querySelectorAll('${list} .one')].map((row) => {
     const c = row.cloneNode(true);
     row.after(c);
@@ -7125,11 +7130,11 @@ try {
     c.remove();
     return { id: row.dataset.id, lead: row.matches('.has-lead'), meta: !row.matches('.no-meta'), held, real };
   }))()`);
-  const off = ph.filter((x) => !x.lead && Math.abs(x.held - x.real) > (x.meta ? 2.5 : 0.5));
+  const off = ph.filter((x) => x.held - x.real > 0.5 || (!x.lead && x.real - x.held > 0.5));
   check(ph.some((x) => x.meta) && ph.some((x) => !x.meta) && off.length === 0, `V0.row-placeholder-height ${front}: rows not rendered yet have another height (${JSON.stringify(off)} of ${JSON.stringify(ph)})`);
   const r = await evaluate(`(() => {
     const bad = [], rows = [...document.querySelectorAll('${list} .rw, ${list} .one')];
-    for (const row of rows) row.style.contentVisibility = 'visible'; // the rows as rendered, also before their first frame
+    ${RENDER_ROWS}
     let marks = 0, named = 0, clamped = 0, seenRows = 0;
     for (const row of rows) {
       const id = row.dataset.id || row.textContent.slice(0, 24), box = row.getBoundingClientRect();

@@ -133,7 +133,9 @@ button.foot:hover,button.foot:focus-visible{background:var(--sunken)}
 .one.dn .t{font-weight:600}
 .one .hd{--tlh:18px}
 .one.no-age .hd{grid-column:2/4}
-.one .m{grid-column:2/4;grid-row:2;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+/* V0.row-text-line-height: the line is as high as a chip (18 px) also when it is text alone, so every two-line row has
+   the height its placeholder below holds */
+.one .m{grid-column:2/4;grid-row:2;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0;min-height:18px}
 .one .m>.from.mark{flex:none;margin-right:0}
 .one .m>.lead{flex:none;overflow:visible}
 /* Heavy work is news and never cut: allow row 2 to wrap so its full status stays visible alongside chips */
