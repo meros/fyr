@@ -1,6 +1,6 @@
 # 0057 Native integration: one offer from the front to every native client, notifications the owner can finish the job from, the list of what waits, and quick entry
 
-Date: 2026-12-31 · Status: **accepted**: the owner answered three of four questions (see "The owner's answers"); slice 1 is built (V0.native-offers, V0.native-quick-entry, V0.native-quiet-device) · Builds on 0028 and 0030 (who may act), 0037 and 0038 (the two apps), V0.mac-notify and V0.linux-desktop (the native push device), V0.merge-brief (the risk) · Amends 0042 (6): a notification action may write, under the rules below
+Date: 2026-12-31 · Status: **accepted**: the owner answered three of four questions (see "The owner's answers"); slice 1 is built (V0.native-offers, V0.native-quick-entry, V0.native-quiet-device), and slice 3 (V0.mac-offers, V0.mac-quiet-device) · Builds on 0028 and 0030 (who may act), 0037 and 0038 (the two apps), V0.mac-notify and V0.linux-desktop (the native push device), V0.merge-brief (the risk) · Amends 0042 (6): a notification action may write, under the rules below
 
 ## Context
 
@@ -119,6 +119,8 @@ What was seen, and where (`macos/spike/notify`, V0.mac-offers). GitHub's Mac ran
 | Does `RegisterEventHotKey` with Control-Option-Space ask for a permission | no: it registered, the press came, and the app had no Accessibility permission | open |
 
 The app is built so that a bad answer costs comfort, not safety: it looks at the lock itself before it sends, it looks again every 3 s while a notification waits for its words, and a replaced notification is `passive` and has no sound. macOS uses Control-Option-Space for "select the next input source" too, which matters with more than one keyboard layout; the key's window says so.
+
+**On 1 January 2027, on a real Mac.** The installed app had updated itself to the newest release. Two questions were sent, with two and three answers, and both were answered; whether that was on the notification or in Fyr was not noted. The owner then took the rest as good without trying it, so "open" in the table still means that nobody has seen it. The questions come back if a notification on the Mac does something odd; `macos/spike/notify` answers them in a few minutes.
 
 ## Not now
 
