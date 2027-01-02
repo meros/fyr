@@ -1,7 +1,7 @@
 // The thread's composer of both fronts (SPEC V0.18, V0.128; V0.composer-focus-reach (1)): the field, the commands list,
 // attachments and Send. `useComposer` is all of it but the markup; `Composer` (desktop) and `PhoneComposer` are two
 // thin views over it, and each difference left between them says why next to it.
-import { useDraft } from "../../state/drafts.ts";
+import { draftNow, useDraft } from "../../state/drafts.ts";
 import { ComposerStatusBar } from "./composer-status-ui.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Thread } from "../../state/types/thread.ts";
@@ -116,6 +116,7 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
     if (sendReason || !plan.ok || guard.busy()) return;
     const args = plan.args;
     const sentText = text;
+    const fromDraft = !answer;
     void guard.run(async () => {
       const ok = await onSend(args);
       if (ok) {
@@ -123,7 +124,9 @@ export function useComposer(t: Thread, onSend: (a: SendArgs) => Promise<boolean>
         setStopHeldMs(stopHold.left(t.id, Date.now()));
         haptic();
         // V0.no-interrupt (U26): preserve anything the owner typed while the send was in flight.
-        setTextRef.current(remainingAfterSend(textRef.current, sentText));
+        // V0.send-once (2): the draft is read where it is kept, as this composer may have been replaced since.
+        if (fromDraft) setDraft(remainingAfterSend(draftNow(t.id), sentText));
+        else setTextRef.current(remainingAfterSend(textRef.current, sentText));
         att.clear();
       }
       return ok;

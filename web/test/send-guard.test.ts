@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSendDedupe, createSubmitGuard } from "../src/features/thread/send-guard.ts";
+import { SEND_REPEAT_MS, createSendDedupe, createSubmitGuard } from "../src/features/thread/send-guard.ts";
 
 // V0.quota-auto-continue: synchronous submit guard prevents rapid double/triple
 // sends in the same tick (before a re-render disables the button) and always
@@ -58,9 +58,11 @@ test("submit guard releases after a rejected promise", async () => {
 
 // V0.quota-auto-continue: useThreadCommands.send deduplicates identical
 // concurrent in-flight sends on the same thread without blocking distinct
-// messages or later repeats.
+// messages or later repeats. V0.send-once (1): the same text stays one message
+// for SEND_REPEAT_MS after the host took it.
 test("send dedupe shares one in-flight request for identical concurrent sends", async () => {
-  const dedupe = createSendDedupe<boolean>();
+  let now = 1_000_000;
+  const dedupe = createSendDedupe(() => now);
   let calls = 0;
   let finish!: (ok: boolean) => void;
 
@@ -96,11 +98,29 @@ test("send dedupe shares one in-flight request for identical concurrent sends", 
   finish(true);
   assert.equal(await a, true);
 
-  // After the first request settles, sending "Status?" again later proceeds normally.
-  const again = await dedupe("t_1", { text: "Status?" }, async () => {
+  const count = (ok: boolean) => async () => {
     calls++;
-    return true;
-  });
-  assert.equal(again, true);
-  assert.equal(calls, 2);
+    return ok;
+  };
+  calls = 0;
+  await dedupe("t_3", { text: "Status?" }, count(true));
+  now += SEND_REPEAT_MS - 1;
+  assert.equal(await dedupe("t_3", { text: "Status? " }, count(true)), true);
+  assert.equal(calls, 1, "the same text just after the host took it is the same message");
+  now += 1;
+  await dedupe("t_3", { text: "Status?" }, count(true));
+  assert.equal(calls, 2, "after the window it is a new one");
+  await dedupe("t_3", { text: "Go" }, count(true));
+  await dedupe("t_3", { text: "Status?" }, count(true));
+  assert.equal(calls, 4, "another message in between makes it a new one");
+
+  // What may be meant twice, and what the host did not take, is never held back.
+  calls = 0;
+  for (const args of [{ text: "Next", from: "view" }, { text: "Look", attachments: ["att_1"] }]) {
+    await dedupe("t_4", args, count(true));
+    await dedupe("t_4", args, count(true));
+  }
+  await dedupe("t_5", { text: "Status?" }, count(false));
+  assert.equal(await dedupe("t_5", { text: "Status?" }, count(true)), true);
+  assert.equal(calls, 6);
 });

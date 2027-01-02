@@ -109,7 +109,7 @@ export function useThreadCommands(o: CommandOptions): ThreadCommands {
   const undoRef = useRef(undo);
   undoRef.current = undo;
   const undoWindow = () => (toastHeld() ? Infinity : opts.current.undoMs);
-  const dedupeSend = useRef(createSendDedupe<boolean>()).current;
+  const dedupeSend = useRef(createSendDedupe()).current;
 
   useEffect(() => {
     if (!toast) return;
