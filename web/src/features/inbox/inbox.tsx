@@ -151,6 +151,7 @@ interface RowProps {
   lead?: VNode;
   ws?: string;
   line?: string;
+  leads?: boolean;
 }
 
 function rowAttrs({ t, sel, onOpen }: Pick<RowProps, "t" | "sel" | "onOpen">) {
@@ -159,7 +160,7 @@ function rowAttrs({ t, sel, onOpen }: Pick<RowProps, "t" | "sel" | "onOpen">) {
 
 const DeskRow = memo(
   function DeskRow(p: RowProps) {
-    return <ThreadRow t={p.t} now={p.now} density={p.density} guest={p.guest} lead={p.lead} ws={p.ws} line={p.line} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
+    return <ThreadRow t={p.t} now={p.now} density={p.density} guest={p.guest} lead={p.lead} ws={p.ws} leads={p.leads} line={p.line} extra={`${p.sel ? " sel" : ""}${p.picked ? " picked" : ""}`} attrs={rowAttrs(p)} />;
   },
   (a, b) =>
     a.t === b.t &&
@@ -169,6 +170,7 @@ const DeskRow = memo(
     a.guest === b.guest &&
     a.lead === b.lead &&
     a.ws === b.ws &&
+    a.leads === b.leads &&
     a.line === b.line &&
     a.onOpen === b.onOpen &&
     a.api === b.api &&
@@ -285,7 +287,7 @@ export function Inbox(p: InboxProps) {
           onResumeAll={p.onResumeAll}
           onRound={p.onRound}
           onOpenThread={p.onClick}
-          renderRow={(t, { density, queue: a, lead, ws, line, marked = true }) =>
+          renderRow={(t, { density, queue: a, lead, ws, leads, line, marked = true }) =>
             a ? (
               <ThreadRow
                 key={t.id}
@@ -298,7 +300,7 @@ export function Inbox(p: InboxProps) {
                 attrs={{ ...rowAttrs({ t, sel: p.selected === t.id, onOpen }), ref: a.attrs.ref }}
               />
             ) : (
-              <DeskRow key={t.id} t={t} now={p.now} api={api} density={density} lead={lead} ws={ws} line={line} sel={marked && p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
+              <DeskRow key={t.id} t={t} now={p.now} api={api} density={density} lead={lead} ws={ws} leads={leads} line={line} sel={marked && p.selected === t.id} picked={p.picked.has(t.id)} guest={why(t)} onOpen={onOpen} />
             )
           }
         />

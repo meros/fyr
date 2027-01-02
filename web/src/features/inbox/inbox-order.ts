@@ -219,10 +219,12 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
   // the pinned ones and those a search found.
   const home = new Map<string, WorkspaceGroup>();
   const place = new Map<string, number>();
+  const leads = new Set<string>();
   for (const id in threads) {
     const t = threads[id];
     if (!t.goal || t.goalAsk) continue;
     const g = (groups[t.id] = { members: [], rest: [], pinned: [], yours: 0, lone: 0 });
+    if (t.goal.lead) leads.add(t.goal.lead);
     for (const x of t.goal.threads) if (!home.has(x)) home.set(x, g), place.set(x, place.size);
   }
   const queued = queue.length ? queuedIds(queue) : null;
@@ -237,14 +239,16 @@ export function sections(threads: Record<string, Thread>, queue: readonly QueueE
       if (at === "needs" && !covered) g.yours++;
       else if (!covered && grouping.lone?.has(t.id)) g.lone++;
       else {
-        (at === "working" || at === "stopped" ? g.members : g.rest).push(t);
+        // V0.lead-row: the lead stands first in its group as long as the workspace is open, so the owner always finds it there;
+        // one they snoozed is put away like any other.
+        (at === "working" || at === "stopped" || (leads.has(t.id) && at !== "snoozed") ? g.members : g.rest).push(t);
         continue;
       }
     } else if (g) g.pinned.push(t);
     if (t.goalAsk && groups[t.id]) groups[t.id].yours++;
     out[at].push(t);
   }
-  const joined = (a: Thread, b: Thread) => place.get(a.id)! - place.get(b.id)!;
+  const joined = (a: Thread, b: Thread) => Number(leads.has(b.id)) - Number(leads.has(a.id)) || place.get(a.id)! - place.get(b.id)!;
   for (const id in groups) groups[id].members.sort(joined), groups[id].rest.sort(joined);
   const born = (t: Thread) => ts(t.createdAt);
   if (out.workspaces.length > 1) out.workspaces.sort((a, b) => born(a) - born(b) || compareId(a.id, b.id));

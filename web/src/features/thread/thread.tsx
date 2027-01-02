@@ -44,6 +44,7 @@ import { DecisionCard } from "./decision-card.tsx";
 import { ruleOffer, RULE_SUGGEST_ACTION } from "./approval.ts";
 import { recordOf } from "../projects/projects.ts";
 import { useGoals } from "../../app/app-goals.tsx";
+import { LeadChip } from "../goals/lead-ui.tsx";
 import { Conversation } from "./conversation-ui.tsx";
 import { Button, cx } from "../../ui/index.ts";
 import { Chevron } from "../../ui/Glyphs.tsx";
@@ -162,6 +163,7 @@ export function ThreadPane(p: ThreadPaneProps) {
         </div>
         <div class="chips">
           <StateChip t={t} />
+          <LeadChip t={t} />
           {/* V0.heavy-queue: its heavy job's state in the chip strip (matching phone .m-chips and V0.quiet-header), keeping the title row uncluttered */}
           <ThreadHeavyChip t={t} />
           {/* V0.quiet-header: the one chip that needs the owner (a PR that is ready or failing, a change that needs them,

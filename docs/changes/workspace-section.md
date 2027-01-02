@@ -2,6 +2,8 @@
 
 → amends SPEC 6.4 (the sections as built), 13.1 (U1) and 13.6b, V0.goals-client, V0.workspace-ux, V0.one-needs-count, V0.queue-in-moving and V0.hold-and-stopped.
 
+*Amended by V0.lead-row: the lead is the first row of its group, with a mark and the name "Lead".*
+
 **Situation (`docs/INFORMATION.md`): Triage the inbox.** A workspace's row stood in for all its threads and moved between Your move, Moving and Finished. So a question from one of its threads was a count on a row ("1 choice, 2 to merge") and took one more press to read, and a workspace was never in the same place twice. A switch, Grouped or All threads, was the way around it: the owner had to choose between the threads and the workspaces.
 
 Now what waits is always a row, and each workspace has one fixed place. The same on the desktop and the phone.

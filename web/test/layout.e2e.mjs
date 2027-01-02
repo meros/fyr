@@ -10875,6 +10875,9 @@ section("V0.workspace-section", async (h) => {
       await waitFor(open("goal_search"), { what: `${ctx}: the unfolded group` });
       const g = await evaluate(`({ group: ${group}, ids: ${ids}, note: document.querySelector('.wsn')?.textContent ?? '', url: location.search, wide: ${wide}, low: [...document.querySelectorAll('.wsg [data-id], .wsr')].some((x) => x.offsetHeight < 44) })`);
       check(g.group === "t_w1,t_w2,t_w3" && g.note.includes("2 wait in Your move") && !g.url.includes("ws=") && new Set(g.ids).size === g.ids.length && g.wide <= 1 && !(phone && g.low), `${ctx}: the group: ${JSON.stringify(g)}`);
+      // V0.lead-row: the first row is the lead, by its mark and its name; the workspace's title is not said again.
+      const ld = await evaluate(`(() => { const r = document.querySelector('.wsg [data-id]'); return { id: r.dataset.id, t: r.querySelector('.hd .t').textContent, mark: !!r.querySelector('.ldmark svg'), marks: document.querySelectorAll('.wsg .ldmark').length }; })()`);
+      check(ld.id === "t_w1" && ld.t === "Lead" && ld.mark && ld.marks === 1, `${ctx}: the lead's row: ${JSON.stringify(ld)}`);
       await at("?mock=1&goals=1", ready);
       check(await evaluate(open("goal_search")), `${ctx}: a reload folded the group`);
       if (!phone) {
