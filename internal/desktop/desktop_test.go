@@ -6,11 +6,14 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 func TestExternalLinksLeaveForTheBrowser(t *testing.T) {
@@ -258,5 +261,27 @@ func TestDeviceFollowsItsStream(t *testing.T) {
 	}
 	if _, err := (Owner{Socket: filepath.Join(t.TempDir(), "none.sock")}).Once(); err == nil || !strings.Contains(err.Error(), "does not answer") || strings.Contains(err.Error(), "http://owner") {
 		t.Fatalf("no fyrd: %v", err)
+	}
+}
+
+// V0.desktop-open-links: the program gets the link as one argument, and no shell reads it.
+func TestOpenWithGivesTheLinkAsOneArgument(t *testing.T) {
+	dir := t.TempDir()
+	prog, out := filepath.Join(dir, "open"), filepath.Join(dir, "out")
+	script := "#!/bin/sh\nprintf '%s|%s' \"$#\" \"$1\" > '" + out + ".new'\nmv '" + out + ".new' '" + out + "'\n"
+	fakebin.Write(t, prog, script)
+	link := "https://example.com/?a=1&b=$(touch x) ;'\""
+	if err := OpenWith(prog, link); err != nil {
+		t.Fatal(err)
+	}
+	var got []byte
+	for end := time.Now().Add(10 * time.Second); got == nil && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		got, _ = os.ReadFile(out)
+	}
+	if want := "1|" + link; string(got) != want {
+		t.Errorf("the program got %q, want %q", got, want)
+	}
+	if err := OpenWith(filepath.Join(dir, "missing"), link); err == nil {
+		t.Error("a program that is not there gave no error, so the link would be lost")
 	}
 }

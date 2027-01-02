@@ -367,6 +367,13 @@ func shellOpenURI(uri string) {
 		log.Printf("fyr-desktop: blocked external URI %q", uri)
 		return
 	}
+	if openLinks != "" {
+		err := desktop.OpenWith(openLinks, uri)
+		if err == nil {
+			return
+		}
+		log.Printf("fyr-desktop: open links with the desktop's own way: %v", err)
+	}
 	C.shell_op_post(C.OP_OPEN_URI, cstr(uri), nil, nil, nil, 0)
 }
 func shellOpenFile(uri string) { C.shell_op_post(C.OP_OPEN_FILE, cstr(uri), nil, nil, nil, 0) }

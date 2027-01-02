@@ -3,8 +3,10 @@ package desktop
 import (
 	"encoding/json"
 	"github.com/meros/fyr/internal/fsutil"
+	"log"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -102,6 +104,24 @@ func AllowedExternalURI(link string) bool {
 		return true
 	}
 	return false
+}
+
+// OpenWith starts program with link as its one argument, for a desktop where
+// the browser comes forward only for a link that carries an activation token
+// (V0.desktop-open-links). No shell reads the link. The error says that program
+// did not start; what it says when it fails later goes to the log.
+func OpenWith(program, link string) error {
+	cmd := exec.Command(program, link)
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			log.Printf("fyr-desktop: %s: %v", program, err)
+		}
+	}()
+	return nil
 }
 
 // FileURI returns a properly percent-encoded file:// URI for path.
