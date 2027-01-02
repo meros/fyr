@@ -6,7 +6,7 @@
 // entry, and the desktop's own notifications for what would be a push, with
 // answers.
 //
-//	fyr-desktop [-background | -quick] [-data DIR] [-unit fyr.service] [-icon PNG]
+//	fyr-desktop [-background | -quick] [-data DIR] [-unit fyr.service] [-icon PNG] [-open-links PROGRAM]
 //
 // Its logic is internal/desktop; the GTK side is shell.go.
 package main
@@ -69,6 +69,10 @@ type app struct {
 // without it the app looks for one on PATH.
 var chromium string
 
+// openLinks is the program that opens a link outside Fyr (-open-links), ""
+// for the desktop's own way.
+var openLinks string
+
 var the *app
 
 func main() {
@@ -84,6 +88,7 @@ func main() {
 	background := flag.Bool("background", false, "start in the tray without the window (autostart)")
 	quick := flag.Bool("quick", false, "open quick entry, in the running app when there is one")
 	browser := flag.String("chromium", "", "the Chromium that draws the window (default: the bundled one, else one on PATH)")
+	flag.StringVar(&openLinks, "open-links", "", "a program that opens a link, its one argument, in the browser (default: the desktop's own way)")
 	flag.Parse()
 
 	cfg, _ := os.UserConfigDir()

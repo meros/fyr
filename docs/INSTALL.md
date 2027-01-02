@@ -87,6 +87,8 @@ services.fyr.desktop.enable = true;
 
 It installs `fyr-desktop`, starts it in the tray at login, and lets you pause and resume `fyr.service` from the tray without a password (`install-linux.sh`'s polkit rule does the same). GNOME shows tray items only with the AppIndicator extension; the window and the notifications work without it. Elsewhere, build it with `nix build .#fyr-desktop`, or with `CGO_ENABLED=1 go build ./cmd/fyr-desktop` and the GTK 3, gtk-layer-shell and libayatana-appindicator development packages; its window needs Chromium or Chrome on `PATH` (or `-chromium <path>`). fyrd's updates need nothing from the app: it reconnects after each one.
 
+On a desktop such as Sway, a link you click in the app may only mark the browser's workspace urgent, because the link carries no activation token. Start the app with `-open-links <program>` to open links with a program of your own that gets a token first. It is given the link as its one argument.
+
 ## The phone
 
 The app is a PWA: open it in the phone's browser and add it to the home screen. Allow notifications in Settings → This device.
