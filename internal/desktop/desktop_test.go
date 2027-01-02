@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/meros/fyr/internal/testkit/fakebin"
 )
 
 func TestExternalLinksLeaveForTheBrowser(t *testing.T) {
@@ -267,9 +269,7 @@ func TestOpenWithGivesTheLinkAsOneArgument(t *testing.T) {
 	dir := t.TempDir()
 	prog, out := filepath.Join(dir, "open"), filepath.Join(dir, "out")
 	script := "#!/bin/sh\nprintf '%s|%s' \"$#\" \"$1\" > '" + out + ".new'\nmv '" + out + ".new' '" + out + "'\n"
-	if err := os.WriteFile(prog, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakebin.Write(t, prog, script)
 	link := "https://example.com/?a=1&b=$(touch x) ;'\""
 	if err := OpenWith(prog, link); err != nil {
 		t.Fatal(err)
