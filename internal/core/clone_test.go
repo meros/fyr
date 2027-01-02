@@ -134,6 +134,7 @@ func fullTestThread() *Thread {
 		QuietMerge:  "c_1",
 		NotYet:      map[string]string{"https://example.com/acme/app/pull/1": "deadbeef"},
 		SplitNudged: true,
+		LeadNudged:  "goal_1",
 		NoGoalOffer: true,
 		GoalActs:    []GoalAct{{Goal: "goal_1", Rule: GoalRuleSettle, At: *testTimePtr(15)}},
 		DepLanded:   map[string]DepLandedFact{"t_up/c_up": {Thread: "t_up", Change: "c_up", Project: "acme-wm", Repo: "acme/acme-wm", PRURL: "https://example.com/acme/acme-wm/pull/108", PRNumber: 108, MergeSHA: "deadbeef1234", At: *testTimePtr(16)}},

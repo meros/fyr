@@ -87,9 +87,9 @@ func threadRenameTool(h Host) mcp.Tool {
 
 func threadNewTool(h Host) mcp.Tool {
 	type args struct {
-		Cwd      string `json:"cwd" mcp:"raw" desc:"The folder to work in (absolute path). Required unless project is given."`
+		Cwd      string `json:"cwd" mcp:"raw" desc:"The folder to work in (absolute path). Default: the project's folder, else this thread's."`
 		Project  string `json:"project" desc:"Optional: a project name or id on this host; resolves cwd from its folder and applies its provider policy and playbook."`
-		Text     string `json:"text" mcp:"required,raw" desc:"The first message: a full brief."`
+		Text     string `json:"text" mcp:"required,raw" desc:"The first message: a full brief (the goal, what you found, links, what is done and what is left). In a workspace the new thread already knows its workspace, its point, its lead and to report to it: leave those out."`
 		Title    string `json:"title" mcp:"raw" desc:"A short title."`
 		Model    string `json:"model" mcp:"raw" desc:"Optional model id."`
 		Point    string `json:"point" desc:"When this thread is in a goal: the id of the point the new thread works on."`
@@ -100,9 +100,6 @@ func threadNewTool(h Host) mcp.Tool {
 			if strings.TrimSpace(a.Text) == "" { // empty-thread start is the owner's only; an agent's thread carries its brief
 				return "", errors.New("text is required: the new thread's first message, a full brief")
 			}
-			if strings.TrimSpace(a.Cwd) == "" && a.Project == "" {
-				return "", errors.New("cwd or project is required")
-			}
 			args := core.Args{}
 			for k, v := range map[string]string{"cwd": a.Cwd, "project": a.Project, "text": a.Text, "title": a.Title, "model": a.Model} {
 				if v != "" {
@@ -112,6 +109,9 @@ func threadNewTool(h Host) mcp.Tool {
 			id, err := h.StartThread(self, args, !a.Separate, a.Point)
 			if err != nil {
 				return "", err
+			}
+			if t, ok := h.Thread(id); ok && a.Cwd == "" && a.Project == "" {
+				return fmt.Sprintf("Started thread %s in %s.", id, t.Cwd), nil
 			}
 			return fmt.Sprintf("Started thread %s.", id), nil
 		})

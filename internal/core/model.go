@@ -65,6 +65,9 @@ type Thread struct {
 	// SplitNudged: Fyr told the agent once to start its other topics in
 	// threads of their own.
 	SplitNudged bool `json:"splitNudged,omitempty"`
+	// LeadNudged is the workspace whose lead this thread was when Fyr told it
+	// once to hand its own change to a thread.
+	LeadNudged string `json:"leadNudged,omitempty"`
 	// NoGoalOffer: the owner said No to making this thread a goal; it is not offered again.
 	NoGoalOffer bool `json:"noGoalOffer,omitempty"`
 	// Changes are the thread's change records (decision 0018). A PR

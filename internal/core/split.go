@@ -19,12 +19,20 @@ const SplitAtPieces = 3
 // EventSplitNudge is the event of the one-time nudge.
 const EventSplitNudge = "thread.splitNudge"
 
+// EventLeadNudge is the event of the one-time word to a workspace's lead
+// that opened a change itself.
+const EventLeadNudge = "thread.leadNudge"
+
 // splitAfter runs at the end of each reduce: when this reduce added a
 // change and the thread now holds SplitAtPieces separate pieces of work, or
 // the new change is the first in a second repo and not tied to the others,
 // it marks the thread and says why. Once per thread.
-func splitAfter(before, t *Thread) []Event {
-	if t.SplitNudged {
+//
+// The lead of workspace g is told at its first new piece of work instead,
+// once per workspace, when there are other threads: its work goes to them.
+func splitAfter(g *Goal, before, t *Thread) []Event {
+	leads := g != nil && g.FinishedAt == nil && g.Lead == t.ID && len(g.Threads) > 1
+	if leads && t.LeadNudged == g.ID || !leads && t.SplitNudged {
 		return nil
 	}
 	var added *Change
@@ -38,6 +46,14 @@ func splitAfter(before, t *Thread) []Event {
 		return nil
 	}
 	pieces := splitPieces(t)
+	if leads {
+		// A change that belongs with one the lead already had is that work going on.
+		if k := pieceOf(pieces, added.ID); k < 0 || len(pieces[k]) > 1 {
+			return nil
+		}
+		t.LeadNudged = g.ID
+		return []Event{{EventLeadNudge, map[string]any{"workspace": g.Title, "title": added.Title, "change": added.ID}}}
+	}
 	if len(pieces) < 2 {
 		return nil
 	}
@@ -170,10 +186,20 @@ func SplitNudgeText(why, pieces string) string {
 		"A change that belongs with another one is not a new topic: open it with after (a stack) or the same group. Fyr says this once."
 }
 
-// split: the one-time nudge.
+// LeadNudgeText is what a lead that opened a change is told.
+func LeadNudgeText(workspace, title string) string {
+	return fmt.Sprintf("This thread leads the workspace %q and opened the change %q itself. Unless the owner asked you to do it here, hand it over: "+
+		"start mcp__fyr__thread_new with the goal, what you found and the branch if it has commits, and take this card off with change_update {phase: \"abandoned\"}. "+
+		"The new thread joins the workspace and already knows its lead and to report to it. Fyr says this once and blocks nothing.", workspace, title)
+}
+
+// split: the one-time nudges.
 func splitNotices(r Reduced) []Notice {
 	for _, ev := range r.Events {
 		d, _ := ev.Data.(map[string]any)
+		if ev.Type == EventLeadNudge {
+			return []Notice{{About: "thread", Key: "split", What: LeadNudgeText(str(d["workspace"]), str(d["title"]))}}
+		}
 		if ev.Type != EventSplitNudge {
 			continue
 		}

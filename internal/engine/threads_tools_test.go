@@ -386,8 +386,9 @@ func TestThreadNewWithProject(t *testing.T) {
 		t.Fatalf("points: %+v", r)
 	}
 
-	// Missing both cwd and project fails cleanly.
-	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"text": "brief"}); !isErr || !strings.Contains(out, "cwd or project") {
+	// V0.lead-hands-over: a brief alone is enough; the new thread works in
+	// this thread's folder, and the answer says which.
+	if out, isErr := callAs(t, h.e, parent, "thread_new", map[string]any{"text": "brief"}); isErr || !strings.Contains(out, " in "+wmDir+".") {
 		t.Fatalf("missing cwd & project: isErr=%v out=%q", isErr, out)
 	}
 	// Unknown project and folder-less project fail cleanly.
