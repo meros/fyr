@@ -30,6 +30,7 @@ type MRowProps = {
   lead?: VNode;
   /** V0.workspace-section: see ThreadRowProps */
   ws?: string;
+  leads?: boolean;
   line?: string;
   now: number;
   selecting: boolean;
@@ -56,7 +57,7 @@ export function mrowProps(p: { now: number; list: ListState; inbox: Pick<InboxSl
 /** A row with swipes (right settles, left snoozes), long press (actions) and selection. V0.native-feel: the row follows
  *  the finger without a render, a flick commits, and it leaves or returns on a spring that starts at the finger's speed. */
 export const MRow = memo(
-  function MRow({ t, density, lead: own, now, selecting, picked, guest, live, ws, line }: MRowProps) {
+  function MRow({ t, density, lead: own, now, selecting, picked, guest, live, ws, leads, line }: MRowProps) {
   const avail: SwipeAvail = useMemo(() => swipeAvail(t), [t]);
   const availRef = useRef(avail);
   availRef.current = avail;
@@ -247,7 +248,7 @@ export const MRow = memo(
   const side = under ? (under.dir > 0 ? avail.right : avail.left) : null;
   const lead = selecting && !t.goal ? <i class={`m-ck${picked ? " on" : ""}`} /> : own;
   const pre = t.hostOffline ? <MHost t={t} /> : undefined;
-  const body = <ThreadRow t={t} now={now} density={density} lead={lead} pre={pre} guest={guest} ws={ws} line={line} />;
+  const body = <ThreadRow t={t} now={now} density={density} lead={lead} pre={pre} guest={guest} ws={ws} leads={leads} line={line} />;
   return (
     <div ref={boxRef} class={`m-swp${picked ? " picked" : ""}${moving ? " moving" : ""}`} data-mk={`row:${rowKey(t)}`} data-sec={rowSection(t)}>
       {under && side && (
@@ -269,7 +270,7 @@ export const MRow = memo(
         onClick={onClick}
         onContextMenu={(e) => e.preventDefault()}
         role="button"
-        aria-label={`${t.goal ? `Workspace: ${t.title}, ${[line ?? t.attention.reason, goalDoneText(t.goal)].filter(Boolean).join(", ")}` : `${t.title}, ${stateLine(t)}`}${guest ? `, ${GUEST_TEXT[guest].tag}` : ""}`}
+        aria-label={`${t.goal ? `Workspace: ${t.title}, ${[line ?? t.attention.reason, goalDoneText(t.goal)].filter(Boolean).join(", ")}` : `${leads ? (ws ? `Lead: ${t.title}` : "Lead") : t.title}, ${stateLine(t)}`}${guest ? `, ${GUEST_TEXT[guest].tag}` : ""}`}
       >
         {body}
       </div>
@@ -280,6 +281,7 @@ export const MRow = memo(
   a.density === b.density &&
   a.lead === b.lead &&
   a.ws === b.ws &&
+  a.leads === b.leads &&
   a.line === b.line &&
   a.selecting === b.selecting &&
   a.picked === b.picked &&

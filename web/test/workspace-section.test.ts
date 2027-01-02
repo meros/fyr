@@ -13,6 +13,7 @@ import { decodeGoals, elsewhereLine, goalAskRows, goalRow, goalsByThread, groupL
 import { bulkSettle, flatOrder, restKey, rowKey, sectionOf, sections, settleGroupToSettle, type Grouping, type Sections } from "../src/features/inbox/inbox-order.ts";
 import { groupView, heldIds, inboxSectionView } from "../src/features/inbox/inbox-sections.ts";
 import { InboxSections, type RowContext } from "../src/features/inbox/inbox-sections.tsx";
+import { ThreadRow } from "../src/features/inbox/row-ui.tsx";
 import { decodeUnfolded, guestOf, stepRow, toggledFold } from "../src/features/inbox/selection.ts";
 import { placeOf, stillRows } from "../src/features/inbox/still-list.ts";
 import type { QueueEntry } from "../src/features/inbox/slot-queue.ts";
@@ -228,4 +229,38 @@ test("⇧E over a group settles what a sweep settles", () => {
   const seen = thread("seen", "seen", "seen");
   const g = inbox([lead, stop, done, seen], [goal({ threads: ["lead", "stop", "done", "seen"] })]).groups.goal_a;
   assert.deepEqual(bulkSettle([...g.members, ...g.rest], true).ids.filter((id) => id !== "lead"), ["seen"]);
+});
+
+// V0.lead-row: the lead is the group's first row, wherever it joined and also when its work is over.
+test("the lead stands first in its group, also when it is finished or settled, and is not counted as moving", () => {
+  const late = { threads: ["move", "done", "lead"], needs: {} };
+  const at = (l: Thread) => inbox([move, done, l], [goal(late)]).groups.goal_a;
+  for (const l of [lead, thread("lead", "done", "seen"), thread("lead", "settled", "settled")]) assert.deepEqual([ids(at(l).members), ids(at(l).rest)], [["lead", "move"], ["done"]], l.attention.state);
+  assert.deepEqual(ids(at(thread("lead", "snoozed", "snoozed")).rest), ["lead", "done"], "what the owner snoozed is put away");
+  const ownerLed = inbox([move, done, thread("lead", "settled", "settled")], [goal({ ...late, lead: "" })]).groups.goal_a;
+  assert.deepEqual([ids(ownerLed.members), ids(ownerLed.rest)], [["move"], ["done", "lead"]]);
+  const words = (l: Thread, ts: Thread[]) => {
+    const g = goal({ threads: [...ids(ts), "lead"], needs: {} });
+    return groupLine(g, inbox([...ts, l], [g]).groups.goal_a, {}, true);
+  };
+  assert.equal(words(thread("lead", "settled", "settled"), [move]), "1 moving");
+  assert.equal(words(thread("lead", "done", "seen"), [old]), "1 finished, 1 unread · 1 settled");
+});
+
+test("both fronts: the lead's row has a mark and \"Lead\" in its group, its own title outside it, and no merged tag", () => {
+  const pr = { url: "https://github.com/acme/web/pull/7", repo: "acme/web", number: 7, state: "MERGED" };
+  const t = thread("lead", "working", "working", { title: "Ship the importer", pr } as never);
+  for (const front of ["desktop", "phone"] as const) {
+    const row = (o: Record<string, unknown>, x: Thread = t) => h(ApiContext.Provider, { value: fakeApi([] as Calls) }, h(ThreadRow, { t: x, now: NOW, ...o }));
+    withMount(row({ leads: true }), (m) => {
+      assert.equal(m.one(".hd .t").text, "Lead");
+      assert.ok(m.one(".ldmark"));
+      assert.doesNotMatch(m.text(), /Ship the importer|merged/);
+    }, { front });
+    withMount(row({ leads: true, ws: "Ship the importer" }, { ...t, attention: { state: "asking", section: "needs", group: "answer", reason: "" } } as Thread), (m) => {
+      assert.equal(m.one(".hd .t").text, "Ship the importer");
+      assert.equal(m.one(".ldmark").getAttribute("aria-label"), "Lead", "not by shape or colour alone");
+    }, { front });
+    withMount(row({}), (m) => assert.match(m.text(), /Ship the importer.*merged/s, "a worker keeps its tag"), { front });
+  }
 });

@@ -243,3 +243,4 @@ button.gp-t:hover,.gt-b:hover,.gn button:hover{background:var(--sunken)}
 .gl.phone .ws-try-lnk{min-height:44px;display:inline-flex;align-items:center}
 .rd.phone .rd-gl{font:var(--tm-copy)}
 .m-new .nt-wspill{min-height:44px;padding:6px 12px;font:var(--tm-label)}
+.gt-t b>svg{vertical-align:-2px;margin-right:6px;color:var(--harbour)}

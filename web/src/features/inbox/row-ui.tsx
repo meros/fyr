@@ -22,7 +22,7 @@ import { rowHost, usualProvider } from "../projects/usual.ts";
 import { useDirectory } from "../projects/project-ui.tsx";
 import { StateIcon, ThreadIcon, stateClass } from "../../ui/icons.tsx";
 import { rowClockEqual as pureRowClockEqual } from "./row-clock.ts";
-import { rowDetail, rowState, stateNamesPr } from "./rows.ts";
+import { rowDetail, rowState, stateLine, stateNamesPr } from "./rows.ts";
 import { relTime, whenLabel } from "../../ui/format.ts";
 import { snoozeLine } from "../snooze-quiet/snooze.ts";
 import { onHold } from "../snooze-quiet/hold.ts";
@@ -33,6 +33,7 @@ import { WakeChip } from "../thread/wake-ui.tsx";
 import { DeliveryChip, hasDelivery } from "../thread/delivery-ui.tsx";
 import { GUEST_TEXT, type GuestWhy } from "./selection.ts";
 import { goalDoneShort, goalNeedsText, workspaceLiveLabel, workspaceMetaLine, type Goal } from "../goals/goals.ts";
+import { LeadMark } from "../goals/lead-ui.tsx";
 import { GoalBar } from "../goals/goal-bar-ui.tsx";
 import { useFront } from "../../app/front.ts";
 
@@ -57,6 +58,8 @@ export interface ThreadRowProps {
   guest?: GuestWhy;
   /** V0.workspace-section: the thread's workspace, by name, on a row drawn outside its workspace's group */
   ws?: string;
+  /** V0.lead-row: the thread leads its open workspace. In its group (no `ws`) the row says "Lead" instead of its title */
+  leads?: boolean;
   /** V0.workspace-section: the words of a workspace's fixed row (goals.ts `groupLine`), which depend on its fold */
   line?: string;
 }
@@ -214,21 +217,27 @@ export const PIN_ICON = (
   </svg>
 );
 
-function RowHead({ t }: { t: Thread }) {
+function RowHead({ t, leads, own }: { t: Thread; /** the lead's mark in place of the project's icon */ leads?: boolean; /** in its group: "Lead" in place of the title, which repeats the workspace's */ own?: boolean }) {
   const look = useFront();
   // V0.rows-quiet: one leading icon, the project's; the host's mark, when the row names one, sits by the age (RowHostMark).
   return (
     // The icon and the pin sit over the title's first-line indent (app.css): inside the clamped box an element would
     // become a block of its own (-webkit-box), and Safari clamps only plain text.
     <span class={`hd${t.pinnedAt ? " pinned" : ""}${t.title ? "" : " untitled"}`} style={{ "--ri": `${look.icon}px` }}>
-      <RowProject t={t} size={look.icon} />
+      {leads ? (
+        <span class="rpi ldmark" role="img" aria-label={own ? undefined : "Lead"} aria-hidden={own} title="Leads the workspace">
+          <LeadMark size={look.icon} />
+        </span>
+      ) : (
+        <RowProject t={t} size={look.icon} />
+      )}
       {t.pinnedAt && (
         <span class="pin" title="Pinned" aria-label="Pinned" role="img">
           {PIN_ICON}
         </span>
       )}
       <span class="t" title={t.title}>
-        {t.title || "Untitled"}
+        {own ? "Lead" : t.title || "Untitled"}
       </span>
     </span>
   );
@@ -395,7 +404,8 @@ function GoalRow({ t, g, now, extra = "", lead, pre, attrs, guest, line: own }: 
   );
 }
 
-function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, attrs, guest, ws }: ThreadRowProps) {
+function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, attrs, guest, ws, leads }: ThreadRowProps) {
+  const own = !!leads && !ws; // the lead in its own group
   const look = useFront();
   const st = t.attention.state;
   const isNeeds = density === "needs";
@@ -424,7 +434,7 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
             <StateIcon state={st} />
           </span>
         )}
-        <RowHead t={t} />
+        <RowHead t={t} leads={leads} />
         <RowAge host={host} when={relTime(t.activityAt ?? t.updatedAt, now)} />
         <span class="m ell">
           {guest && <GuestTag why={guest} />}
@@ -454,14 +464,16 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
   const working = t.attention.section === "working";
   const agents = groupTasks(t.tasks).running;
   // V0.ci-wait-moves & V0.chip-in-moving: a working row shows its PR chip too, so the line does not repeat the number.
-  const own = working ? threadPrs(t).map((p) => `#${p.number}`) : [];
+  const prs = working ? threadPrs(t).map((p) => `#${p.number}`) : [];
   const detail = working
-    ? workingLine(t, now).replace(/ on (#\d+)(?=\W|$)/, (m, n: string) => (own.includes(n) ? "" : m))
+    ? workingLine(t, now).replace(/ on (#\d+)(?=\W|$)/, (m, n: string) => (prs.includes(n) ? "" : m))
     : st === "snoozed"
       ? snoozeLine(t, now)
       : t.attention.section === "needs"
         ? [said ? "" : word, rowDetail(t, { keys: look.keys })].filter(Boolean).join(" · ")
-        : "";
+        : own
+          ? stateLine(t)
+          : "";
   const firstTask = working ? agents.map((x) => x.startedAt).filter(Boolean).sort()[0] : undefined;
   const when = working ? relTime(onHold(t) ? t.hold?.at : (t.runStartedAt ?? firstTask), now) : whenLabel(t.activityAt ?? t.updatedAt, now);
   const sub = working && !agents.length && !!t.subagents; // "0 sub" says nothing
@@ -470,19 +482,20 @@ function PlainRow({ t, now, density = "compact", action, extra = "", lead, pre, 
   // V0.calm-5x: hide resting memory and calm CPU chips on inbox rows; show only when load is abnormal (hot).
   const load = !und && !!use && use.level === "hot";
   const wake = !working && !!t.wakes?.length;
-  const hasChg = hasChange(t) || hasDelivery(t); // V0.delivery-row: the slot shows a delivery when there is no PR
+  // V0.lead-row: a change of the lead's own says nothing about the workspace; one that needs the owner is a row of Your move.
+  const hasChg = !leads && (hasChange(t) || hasDelivery(t)); // V0.delivery-row: the slot shows a delivery when there is no PR
   const chips = sub || load || hasChg || wake || !!inlineAction;
   const sw = wake && !!t.settledAt;
   const hasInline = !!(guest || pre || ws || provider || detail || service);
-  const hasMeta = !!((t.parent && !ws) || alert || chips || hasInline);
+  const hasMeta = !!((t.parent && !ws && !own) || alert || chips || hasInline);
   const hasAge = !!(host || when);
   return (
     <div {...attrs} class={`one${st === "done" ? " dn" : ""}${agents.length ? " has-agents" : ""}${inlineAction ? " hasneed" : ""}${guest ? " guest" : ""}${sw ? " swake" : ""}${alert ? " has-lead" : ""}${hasMeta ? "" : " no-meta"}${hasAge ? "" : " no-age"}${extra}`}>
       {lead ?? <ThreadIcon t={t} as={queued && !working ? "waiting" : undefined} />}
-      <RowHead t={t} />
+      <RowHead t={t} leads={leads} own={own} />
       {hasMeta && (
         <span class="m">
-          {t.parent && !ws && <StartedBy parentId={t.parent} link={look.link} mark />}
+          {t.parent && !ws && !own && <StartedBy parentId={t.parent} link={look.link} mark />}
           {alert && (
             <span class="ell lead">
               <RowHeavyStatus id={t.id} heavy={heavy} und={!!und} now={now} />

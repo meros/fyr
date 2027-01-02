@@ -20,6 +20,7 @@ import { Boundary } from "../app/boundary.tsx";
 import { LoadStrip, useLoad } from "../features/hosts/load-ui.tsx";
 import { HomeScreen } from "../features/inbox/home-ui.tsx";
 import { RoundScreen, RoundTools } from "../features/round/round-ui.tsx";
+import { LeadChip } from "../features/goals/lead-ui.tsx";
 import { useGoals } from "../app/app-goals.tsx";
 import { GoalBody, GoalMenu, goalKicker } from "../features/goals/goal-ui.tsx";
 import { stripHosts, stripNews } from "../features/hosts/host-load.ts";
@@ -453,13 +454,13 @@ function MInbox() {
           onResumeAll={(ids) => resumeHeld(commands, ids)}
           onRound={round.start}
           onOpenThread={(id) => nav.go({ screen: { name: "thread", id }, sheet: null })}
-          renderRow={(t, { density, queue: a, lead, ws, line }) =>
+          renderRow={(t, { density, queue: a, lead, ws, leads, line }) =>
             a ? (
               <div key={t.id} ref={a.attrs.ref} class={a.attrs.class || undefined} data-id={t.id}>
                 <MRow t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density="compact" lead={a.lead} />
               </div>
             ) : (
-              <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density={density} lead={lead} ws={ws} line={line} />
+              <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density={density} lead={lead} ws={ws} leads={leads} line={line} />
             )
           }
         />
@@ -541,7 +542,7 @@ function MSearch() {
         {needle && hits.length === 0 && !quietHits && <div class="m-empty">No title or project has “{q.trim()}”.</div>}
         {!needle && <div class="m-empty">Find a thread by its title, project or PR number, or describe it and ask AI.</div>}
         {hits.map((t) => (
-          <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density="compact" ws={wsOf(t)} />
+          <MRow key={t.id} t={t} {...mrowProps({ now, list, inbox }, live, t, api)} density="compact" ws={wsOf(t)} leads={!!wsOf(t) && goalOf.get(t.id)?.lead === t.id} />
         ))}
       </div>
     </div>
@@ -614,6 +615,7 @@ function MThread(p: { t: Thread; tab: string; pr?: string }) {
           {/* V0.quiet-header: the desktop header's row: the state, at most one chip that needs the owner, and the quiet
               details line that opens Details. The same components; the host offline is the line under the row here. */}
           <StateChip t={t} />
+          <LeadChip t={t} />
           <AttentionChip t={t} look={PHONE_CHIPS} activePr={p.tab === "pr" ? activePr?.url : undefined} onOpenPr={openPr} onChanges={() => setTab("changes")} />
           {/* V0.heavy-queue: the desktop header's heavy-job chip. On the chip row, not beside the meters: the title needs the
               390 px first row. A tap opens its own sheet (Run now, Cancel) */}

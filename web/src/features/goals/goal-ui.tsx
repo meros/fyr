@@ -56,6 +56,7 @@ import { findProject, projectOf, projectRecords, recordOf } from "../projects/pr
 import { ProjectIcon, ProjectList } from "../projects/project-ui.tsx";
 import { stateLine } from "../inbox/rows.ts";
 import { NeedButton } from "../inbox/row-ui.tsx";
+import { LeadMark } from "./lead-ui.tsx";
 import { rowNeed } from "../thread/offers.ts";
 import { ChangeCard } from "../thread/offers-ui.tsx";
 import { boardItems, greenMerges, mergeAllGreen, type BoardItem } from "../changes/board.ts";
@@ -182,12 +183,17 @@ function ThreadButton({ g, t, projects }: { g: Goal; t: Thread; projects?: Proje
   const goals = useGoals();
   const multiProj = g.projects.length > 1;
   const proj = multiProj && projects ? projectOf(t, projects)?.name : undefined;
-  const status = t.id === g.lead ? `Lead · ${threadLine({ ...t, said: undefined })}` : threadLine(t);
+  // V0.lead-row: the lead's mark and "Lead", as in the inbox: its own title is often the page's
+  const isLead = t.id === g.lead;
+  const status = isLead ? threadLine({ ...t, said: undefined }) : threadLine(t);
   return (
     <button type="button" class="gt-b" onClick={() => goals.openThread(g, t.id)}>
       <StateIcon state={t.attention.state} size={16} />
       <span class="gt-t">
-        <b class="ell">{t.title || "Untitled"}</b>
+        <b class="ell" title={isLead ? t.title : undefined}>
+          {isLead && <LeadMark size={14} />}
+          {isLead ? "Lead" : t.title || "Untitled"}
+        </b>
         <span class="ell">{proj ? `${proj} · ${status}` : status}</span>
       </span>
     </button>

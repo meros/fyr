@@ -61,6 +61,8 @@ export interface RowContext {
   marked?: boolean;
   /** V0.workspace-section: the workspace of a thread drawn outside its group */
   ws?: string;
+  /** V0.lead-row: the thread leads its workspace */
+  leads?: boolean;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -84,7 +86,7 @@ export function InboxSections(p: InboxSectionsProps) {
   /** A row of a thread outside its workspace's group says which workspace it is in. */
   const lone = (t: Thread, ctx: RowContext) => {
     const g = t.goal ? undefined : goalOf.get(t.id);
-    return p.renderRow(t, g && !g.finishedAt ? { ...ctx, ws: g.title || "Untitled" } : ctx);
+    return p.renderRow(t, g && !g.finishedAt ? { ...ctx, ws: g.title || "Untitled", leads: g.lead === t.id } : ctx);
   };
   const workspace = (t: Thread) => {
     const g = t.goal!;
@@ -102,7 +104,7 @@ export function InboxSections(p: InboxSectionsProps) {
         })}
         {(v.open || v.members.length + v.rest.length > 0) && (
           <div class={phone ? "wsg phone" : "wsg"} role="group" aria-label={`Threads of ${t.title || "this workspace"}`}>
-            {v.members.map((m) => p.renderRow(m, { density: "compact" }))}
+            {v.members.map((m) => p.renderRow(m, { density: "compact", leads: m.id === g.lead }))}
             {v.open && v.held.n > 0 && (
               <NeedsGroupHead mk={`hold:${g.id}`} label={`${v.held.n} on hold`} action={v.held.ids.length > 0 && p.onResumeAll && !p.selecting ? <ResumeAllButton onResume={() => p.onResumeAll?.(v.held.ids)} /> : undefined} />
             )}
@@ -119,7 +121,7 @@ export function InboxSections(p: InboxSectionsProps) {
                 <span class="ell">{rest}</span>
               </button>
             )}
-            {v.rest.map((m) => p.renderRow(m, { density: "compact" }))}
+            {v.rest.map((m) => p.renderRow(m, { density: "compact", leads: m.id === g.lead }))}
           </div>
         )}
       </Fragment>

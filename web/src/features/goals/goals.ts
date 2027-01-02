@@ -453,7 +453,8 @@ export function groupLine(g: Goal, group: WorkspaceGroup, threads: Record<string
   const held = group.members.filter(onHold).length;
   const isStopped = (t: Thread) => t.attention.section === "seen" && t.attention.group === "stopped";
   const stopped = group.members.filter(isStopped).length;
-  const moves = group.members.filter((t) => !isStopped(t) && !onHold(t));
+  // the lead stands among the members also when it is finished or settled (V0.lead-row)
+  const moves = group.members.filter((t) => !isStopped(t) && !onHold(t) && t.attention.section !== "seen" && t.attention.section !== "settled");
   const pinned = group.pinned.filter((t) => t.attention.section === "needs").length;
   const about = open ? undefined : (moves.filter((t) => t.id !== g.lead).at(-1)?.title ?? "");
   const parts = [
@@ -467,7 +468,7 @@ export function groupLine(g: Goal, group: WorkspaceGroup, threads: Record<string
   if (!g.threads.length) return "No threads yet";
   const local = workspaceLocalBranches(g, threads);
   if (local) return local === 1 ? "1 local branch" : `${local} local branches`;
-  return restLine(group);
+  return restLine({ rest: [...group.members, ...group.rest] }); // only what is over: a finished lead stands among the members
 }
 
 /** The one line that stands for what is over or put away in a group: "3 finished, 1 unread · 1 snoozed · 12 settled". */
