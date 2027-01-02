@@ -1,5 +1,7 @@
 # V0.quota-auto-continue: auto-continue quota-stopped threads at reset, fall back to notice resets, and guard rapid duplicate sends
 
+*Amended by V0.send-once: the same text within 3 s after the host took it is not sent again.*
+
 → V0.quota-wait (quota stops wait for the reset), V0.quota-wait-midturn (mid-turn detection, snooze and settle-when-done), V0.quota-reset-wake (quota wakes and `WhenQuota`). *Amends V0.quota-wait (2, 4, 5) and V0.quota-reset-wake (1, 2, 4).*
 
 When a quota-stopped thread's parsed reset time passed, `QuotaWaitText` returned empty and `Attention` dropped the thread straight into **Failed** in Needs you with the hours-old `"Resets in …"` message instead of continuing the thread. In addition, `thread.wakeOnQuota` and `mcp__fyr__watch {when: {kind: "quota"}}` could not resolve providers without `quota.Service` polling even when the thread's own quota notice named a future reset time, and neither the desktop nor the phone composer guarded against rapid duplicate `thread.send` submissions while a send was in flight.
