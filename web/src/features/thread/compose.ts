@@ -30,10 +30,11 @@ export function composerPlaceholder(t: { running: boolean }, sendReason: string 
 
 /** V0.no-interrupt (U26): what remains in the composer after a send succeeds. If the owner typed more
  *  text while the send was in flight, only the sent prefix is removed (or, if they replaced the text,
- *  their new text is preserved untouched). */
+ *  their new text is preserved untouched). White space at the ends is not text: a phone's keyboard adds and removes
+ *  it by itself, and the host trims it (V0.send-once (3)). */
 export function remainingAfterSend(current: string, sent: string): string {
-  if (current === sent) return "";
   if (sent === "") return current;
+  if (current.trim() === sent.trim()) return "";
   if (current.startsWith(sent)) return current.slice(sent.length);
   return current;
 }

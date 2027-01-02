@@ -31,19 +31,34 @@ export function createSubmitGuard(onBusy?: (busy: boolean) => void): SubmitGuard
   };
 }
 
-/** Deduplicates identical concurrent in-flight thread.send calls on the same
- *  thread so rapid duplicate UI events reuse one request (and one commandId)
- *  instead of dispatching back-to-back copies. Once the in-flight request
- *  settles, subsequent intentional sends with the same text proceed normally. */
-export function createSendDedupe<T>() {
-  const inFlight = new Map<string, Promise<T>>();
-  return (threadId: string, args: { text: string; attachments?: string[]; from?: string }, fn: () => Promise<T>): Promise<T> => {
+/** V0.send-once (1): how long the same text on the same thread counts as the message the host just took. The same span
+ *  as the host's check for a doubled message (InvDuplicateSendWindow). */
+export const SEND_REPEAT_MS = 3000;
+
+/** Sends one message once. Identical thread.send calls on a thread share the request under way (and its commandId).
+ *  For SEND_REPEAT_MS after the host took a message, the same text again is that message, not a new one (V0.send-once
+ *  (1)): a phone's keyboard can write its words back into the field after the send emptied it, and a second tap then
+ *  finds them. The call answers true, so the composer empties its field. A failed send can be sent again at once, and
+ *  so can a message with files and a press in a live view, which may be meant twice. */
+export function createSendDedupe(now: () => number = Date.now) {
+  const inFlight = new Map<string, Promise<boolean>>();
+  const taken = new Map<string, { text: string; at: number }>(); // by thread: the last message the host took
+  return (threadId: string, args: { text: string; attachments?: string[]; from?: string }, fn: () => Promise<boolean>): Promise<boolean> => {
+    const text = args.text.trim();
+    const last = taken.get(threadId);
+    const age = last ? now() - last.at : -1;
+    if (text && !args.attachments?.length && !args.from && last?.text === text && age >= 0 && age < SEND_REPEAT_MS) return Promise.resolve(true);
     const key = JSON.stringify([threadId, args.text, args.attachments ?? null, args.from ?? null]);
     const existing = inFlight.get(key);
     if (existing) return existing;
-    const p = fn().finally(() => {
-      if (inFlight.get(key) === p) inFlight.delete(key);
-    });
+    const p = fn()
+      .then((ok) => {
+        if (ok) taken.set(threadId, { text: args.attachments?.length || args.from ? "" : text, at: now() });
+        return ok;
+      })
+      .finally(() => {
+        if (inFlight.get(key) === p) inFlight.delete(key);
+      });
     inFlight.set(key, p);
     return p;
   };
