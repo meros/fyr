@@ -882,7 +882,7 @@
       "inputSchema": {
         "properties": {
           "cwd": {
-            "description": "The folder to work in (absolute path). Required unless project is given.",
+            "description": "The folder to work in (absolute path). Default: the project's folder, else this thread's.",
             "type": "string"
           },
           "model": {
@@ -902,7 +902,7 @@
             "type": "boolean"
           },
           "text": {
-            "description": "The first message: a full brief.",
+            "description": "The first message: a full brief (the goal, what you found, links, what is done and what is left). In a workspace the new thread already knows its workspace, its point, its lead and to report to it: leave those out.",
             "type": "string"
           },
           "title": {

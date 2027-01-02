@@ -326,6 +326,7 @@
           "key": "x"
         },
         "splitNudged": true,
+        "leadNudged": "x",
         "noGoalOffer": true,
         "issues": [
           {
@@ -1745,6 +1746,7 @@
     ".threads[].quietMerge",
     ".threads[].notYet",
     ".threads[].splitNudged",
+    ".threads[].leadNudged",
     ".threads[].noGoalOffer",
     ".threads[].changes",
     ".threads[].changes[].targets",

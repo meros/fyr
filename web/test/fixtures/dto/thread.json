@@ -319,6 +319,7 @@
       "key": "x"
     },
     "splitNudged": true,
+    "leadNudged": "x",
     "noGoalOffer": true,
     "issues": [
       {
@@ -1179,6 +1180,7 @@
     ".quietMerge",
     ".notYet",
     ".splitNudged",
+    ".leadNudged",
     ".noGoalOffer",
     ".changes",
     ".changes[].targets",

@@ -269,7 +269,9 @@ func (e *Engine) StartThread(self string, args core.Args, joinGoal bool, point s
 		}
 	}
 	if strings.TrimSpace(args.Str("cwd")) == "" {
-		return "", errors.New("cwd or project is required")
+		if t, ok := e.Thread(self); ok {
+			args["cwd"] = t.Cwd
+		}
 	}
 	if !e.newLimit.allow(self, e.Now()) {
 		return "", errors.New("limit: 12 new threads an hour per thread")

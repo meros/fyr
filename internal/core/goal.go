@@ -693,7 +693,7 @@ func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 	res := goalDone(g, in, map[string]any{"threads": g.Threads, "projects": g.Projects})
 	for _, id := range g.Threads {
 		if id == g.Lead {
-			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner made the workspace %q of this thread's work, and this thread leads it. %s", g.Title, leadText), true))
+			res.Follow = append(res.Follow, told(id, fmt.Sprintf("The owner made the workspace %q of this thread's work, and this thread leads it. %s %s", g.Title, leadRole, leadText), true))
 		} else {
 			res.Follow = append(res.Follow, told(id, joinedText(g), false))
 		}
@@ -701,9 +701,15 @@ func reduceGoalCreate(r Rec, in Input, now time.Time) (Result, error) {
 	return res, nil
 }
 
+// leadRole is what a lead does and does not do: it hands the work to threads,
+// so it is free when the owner writes to it. It holds from the start, also
+// before the workspace has another thread: nothing would tell a lead alone
+// to hand over the second piece. Only work that is one piece stays with it.
+const leadRole = "You lead the work and do not do it: plan, start a thread with a full brief for each piece of work (a small fix too), follow the threads, clear what blocks them and report to the owner. Do not change code, run long tests or builds, or open PRs here. Yours are reading, short checks, questions and Run cards, your notes, and what the owner explicitly asks you to do yourself. Finish a change you already have open here. If the whole workspace is one piece of work and has no other thread, do it here."
+
 // leadText explains optional points to the lead: each point is closed by an
 // observed fact (merged change or approved Run card) or by the owner's check.
-const leadText = "Points are optional: for structured goals or releases, you may write short \"done when\" points with workspace {points: [{text}]} in the owner's terms (leave the list empty for iterative local work). Each point is closed by a merged change (workspace {point, change}), an owner-approved Run card (workspace {point, run}), or a check: true that the owner judges. Keep any list finite; the owner may edit it and you do not need to wait before working."
+const leadText = "Points are optional: for structured goals or releases, you may write short \"done when\" points with workspace {points: [{text}]} in the owner's terms (leave the list empty for iterative local work). Each point is closed by a merged change (workspace {point, change}), an owner-approved Run card (workspace {point, run}), or a check: true that the owner judges. Keep any list finite; the owner may edit it and you do not need to wait for that."
 
 func joinedText(g *Goal) string {
 	return fmt.Sprintf("The owner put this thread in the workspace %q. Call workspace {} to read live projects, threads, changes and points; link work to a point with workspace {point, change} or workspace {point, run}.", g.Title)
@@ -737,7 +743,7 @@ func reduceGoalUpdate(r Rec, in Input, _ time.Time) (Result, error) {
 			if g.Lead != "" {
 				prev := g.Lead
 				g.Lead = ""
-				res.Follow = append(res.Follow, toldKey(prev, "workspace:members", fmt.Sprintf("The owner stepped this thread down as lead of the workspace %q; the owner now leads it.", g.Title), false))
+				res.Follow = append(res.Follow, toldKey(prev, "workspace:members", fmt.Sprintf("The owner stepped this thread down as lead of the workspace %q; the owner now leads it, and this thread does its own work again.", g.Title), false))
 			}
 		case !slices.Contains(g.Threads, l):
 			return Result{}, reject(RejectBadArgs, "the lead must be one of the goal's threads")
@@ -746,14 +752,15 @@ func reduceGoalUpdate(r Rec, in Input, _ time.Time) (Result, error) {
 			g.Lead = l
 			if prev == "" {
 				manifest := WorkspaceText(g, l, r.GoalEnv)
-				res.Follow = append(res.Follow, toldKey(l, "workspace:members", fmt.Sprintf("This thread now leads the workspace %q.\n\n%s", g.Title, manifest), false))
+				res.Follow = append(res.Follow, toldKey(l, "workspace:members", fmt.Sprintf("This thread now leads the workspace %q. %s\n\n%s", g.Title, leadRole, manifest), false))
 				for _, mid := range g.Threads {
 					if mid != l {
 						res.Follow = append(res.Follow, toldKey(mid, "workspace:members", fmt.Sprintf("The owner made thread %s the lead of the workspace %q.", l, g.Title), false))
 					}
 				}
 			} else {
-				res.Follow = append(res.Follow, toldKey(l, "workspace:members", fmt.Sprintf("This thread now leads the workspace %q. workspace {} reads it.", g.Title), false))
+				res.Follow = append(res.Follow, toldKey(l, "workspace:members", fmt.Sprintf("This thread now leads the workspace %q. %s workspace {} reads it.", g.Title, leadRole), false))
+				res.Follow = append(res.Follow, toldKey(prev, "workspace:members", fmt.Sprintf("The owner made thread %s the lead of the workspace %q in this thread's place. This thread is a member and does its own work again.", l, g.Title), false))
 			}
 		}
 	}
@@ -1111,7 +1118,7 @@ func GoalPrompt(g *Goal, thread string) string {
 		return ""
 	}
 	if thread == g.Lead {
-		s := fmt.Sprintf("This thread leads the workspace %q: a working room above threads that the owner sees as one row. workspace {} reads its live projects, threads, changes and points. The workspace page shows the start of your last message to the owner, so begin it with where the workspace stands. Threads you start with thread_new join it; give them the point they work on if points exist, or separate: true for work that does not belong to it.", g.Title)
+		s := fmt.Sprintf("This thread leads the workspace %q. "+leadRole+" workspace {} reads its live projects, threads, changes and points. The workspace page shows the start of your last message to the owner, so begin it with where the workspace stands. Threads you start with thread_new join it; give them the point they work on if points exist, or separate: true for work that does not belong to it.", g.Title)
 		if len(g.Points) == 0 {
 			s += " " + leadText
 			if g.TitleBy == "" {
@@ -1125,6 +1132,9 @@ func GoalPrompt(g *Goal, thread string) string {
 		if slices.Contains(p.Threads, thread) {
 			s += fmt.Sprintf(" It works on the point %s: %q.", p.ID, p.Text)
 		}
+	}
+	if g.Lead != "" {
+		s += fmt.Sprintf(" Its lead is thread %s: tell it with thread_send, in a few lines, when your work is delivered or something it can clear stands in your way.", g.Lead)
 	}
 	return s + " workspace {} reads the workspace; link work to a point with workspace {point, change} or workspace {point, run}."
 }
